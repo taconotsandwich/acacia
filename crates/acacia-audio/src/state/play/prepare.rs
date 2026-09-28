@@ -190,7 +190,9 @@ impl AudioState {
             graph: None,
             granular: None,
             tape_speed: 1.0,
-            modulators: preset.modulators,
+            modulators: preset
+                .modulators
+                .map(|value| value.map(crate::voice::modulation::control::ModulatorSlot::new)),
             oscillator: source.oscillator(),
             automation: Default::default(),
             pcm: std::array::from_fn(|_| None),

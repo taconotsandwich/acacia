@@ -189,7 +189,7 @@ impl AudioEvents {
                 .enumerate()
             {
                 if *current != desired {
-                    audio.set_modulator(voice.id, slot, desired)?;
+                    audio.set_modulator(voice.id, slot, desired.map(|value| value.definition))?;
                     *current = desired;
                 }
             }

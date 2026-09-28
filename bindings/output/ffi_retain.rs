@@ -551,6 +551,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_subscribe_pcm();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_modulator_get();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_modulator_remove();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_output_device_selection_supported();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_pcm_get_format();
@@ -3328,6 +3332,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_mixer_stop_spectrum as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_subscribe_pcm as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_modulator_get as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_modulator_remove as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_output_device_selection_supported as *const () as usize);
     #[cfg(feature = "acacia-audio")]

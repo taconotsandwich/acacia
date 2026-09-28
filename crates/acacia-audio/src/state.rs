@@ -42,7 +42,8 @@ pub(crate) struct TrackedVoice {
     pub(crate) time_stretch_format: Option<(u32, u16)>,
     pub(crate) time_stretch_prepared: bool,
     pub(crate) transpose_automation: crate::clock::automation::AutomationTrack,
-    pub(crate) modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
+    pub(crate) modulators:
+        [Option<crate::voice::modulation::control::ModulatorSlot>; crate::MAX_MODULATORS],
     pub(crate) oscillator: Option<crate::OscillatorOptions>,
     pub(crate) graph: Option<crate::source_graph::runtime::replacement_control::VoiceGraphControl>,
     pub(crate) granular: Option<granular::TrackedGranular>,

@@ -223,24 +223,26 @@ public sealed class AudioEventInstance : IDisposable
     public void Resume() { ThrowIfReleased(); AudioInterop.Check(NativeMethods.acacia_audio_event_resume(Id), "Audio event resume failed"); }
 
     /// <summary>Configure one of eight modulators for current and future voices. Event updates retry when the audio command queue is full.</summary>
-    public unsafe void SetModulator(int slot, AudioModulator? modulator)
+    public unsafe AudioModulation? SetModulator(int slot, AudioModulator? modulator)
     {
         AudioModulator.ValidateSlot(slot);
         FfiAudioModulator value = modulator?.ToNative() ?? default;
         ThrowIfReleased();
-        AudioInterop.Check(NativeMethods.acacia_audio_event_set_modulator(Id, (uint)slot, (IntPtr)(&value)),
+        FfiAudioModulatorHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_event_set_modulator(Id, (uint)slot, (IntPtr)(&value), (IntPtr)(&handle)),
             "Event modulator change failed");
+        return AudioModulation.FromNative(handle);
     }
 
-    /// <summary>Read the desired configuration, or null for an empty slot.</summary>
-    public unsafe AudioModulator? GetModulator(int slot)
+    /// <summary>Read the desired installation handle, or null for an empty slot.</summary>
+    public unsafe AudioModulation? GetModulator(int slot)
     {
         AudioModulator.ValidateSlot(slot);
         ThrowIfReleased();
-        FfiAudioModulator value;
+        FfiAudioModulatorHandle value;
         AudioInterop.Check(NativeMethods.acacia_audio_event_get_modulator(Id, (uint)slot, (IntPtr)(&value)),
             "Event modulator read failed");
-        return AudioModulator.FromNative(value);
+        return AudioModulation.FromNative(value);
     }
 
     /// <summary>Set a route on current and future voices. Zero removes it; updates retry when the command queue is full.</summary>

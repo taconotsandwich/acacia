@@ -23,7 +23,8 @@ pub(super) struct EventVoice {
     pub layer_volume: f32,
     pub layer_playback_rate: f32,
     pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
-    pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
+    pub modulators:
+        [Option<crate::voice::modulation::control::ModulatorSlot>; crate::MAX_MODULATORS],
     pub id: VoiceId,
     pub monitor: VoiceMonitor,
     pub volume: f32,
@@ -49,7 +50,8 @@ pub struct EventInstance {
     pub(super) inherited: super::nested::InheritedControls,
     pub(super) effects: Vec<crate::EffectPreset>,
     pub(super) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
-    pub(super) modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
+    pub(super) modulators:
+        [Option<crate::voice::modulation::control::ModulatorSlot>; crate::MAX_MODULATORS],
     pub(super) definition: Arc<AudioEventDefinition>,
     pub(super) state: EventState,
     pub(super) parameters: Vec<ParameterValue>,
@@ -110,7 +112,13 @@ impl EventInstance {
                 })
                 .collect(),
             sends: definition.initial_sends().expect("validated event sends"),
-            modulators: std::array::from_fn(|slot| definition.modulators.get(slot).copied()),
+            modulators: std::array::from_fn(|slot| {
+                definition
+                    .modulators
+                    .get(slot)
+                    .copied()
+                    .map(crate::voice::modulation::control::ModulatorSlot::new)
+            }),
             parameters: definition
                 .parameters
                 .iter()

@@ -11,24 +11,26 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     public AudioVoiceId Id { get; }
 
     /// <summary>Install or clear one of eight modulators, restarting its phase. Schedule playback in the future to configure slots before the first sample.</summary>
-    public unsafe void SetModulator(int slot, AudioModulator? modulator)
+    public unsafe AudioModulation? SetModulator(int slot, AudioModulator? modulator)
     {
         AudioModulator.ValidateSlot(slot);
         FfiAudioModulator value = modulator?.ToNative() ?? default;
         ThrowIfInvalid();
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_modulator(Id.NativeValue, (uint)slot, (IntPtr)(&value)),
+        FfiAudioModulatorHandle handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_modulator(Id.NativeValue, (uint)slot, (IntPtr)(&value), (IntPtr)(&handle)),
             "Modulator change failed");
+        return AudioModulation.FromNative(handle);
     }
 
-    /// <summary>Read the accepted configuration, or null for an empty slot.</summary>
-    public unsafe AudioModulator? GetModulator(int slot)
+    /// <summary>Read the current installation handle, or null for an empty slot.</summary>
+    public unsafe AudioModulation? GetModulator(int slot)
     {
         AudioModulator.ValidateSlot(slot);
         ThrowIfInvalid();
-        FfiAudioModulator value;
+        FfiAudioModulatorHandle value;
         AudioInterop.Check(NativeMethods.acacia_audio_voice_get_modulator(Id.NativeValue, (uint)slot, (IntPtr)(&value)),
             "Modulator read failed");
-        return AudioModulator.FromNative(value);
+        return AudioModulation.FromNative(value);
     }
 
     /// <summary>Read or retune a live oscillator, preserving its phase. Other voice sources reject this operation.</summary>

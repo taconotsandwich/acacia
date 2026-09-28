@@ -1,8 +1,10 @@
 use serde::{Deserialize, Serialize};
 
 mod combination;
+pub(crate) mod control;
 pub use combination::ModulationCombination;
 pub(crate) use combination::evaluate;
+pub use control::{ModulatorHandle, ModulatorOwner};
 
 pub const MAX_MODULATORS: usize = 8;
 

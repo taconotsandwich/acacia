@@ -100,7 +100,9 @@ impl AudioState {
             .expect("validated voice");
         tracked.effects = prepared.controls;
         tracked.time_stretch_prepared |= prepared_now;
-        tracked.modulators = prepared.modulators;
+        tracked.modulators = prepared
+            .modulators
+            .map(|value| value.map(crate::voice::modulation::control::ModulatorSlot::new));
         let automation = crate::voice::routing::remap_send_values(
             &tracked.sends,
             &prepared.sends,

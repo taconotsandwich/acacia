@@ -618,6 +618,15 @@ pub struct FfiAudioModulator {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioModulatorHandle {
+    pub id: u64,
+    pub owner: u32,
+    pub kind: u8,
+    pub slot: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioGraphClip {
     pub key: *const u8,
     pub key_length: u32,

@@ -1,5 +1,75 @@
 use super::*;
 
+#[test]
+fn event_modulator_handles_survive_stop_start_and_reject_replacement_and_release() {
+    let mut h = Harness::new(8);
+    h.clip("tone", 48_000);
+    let id = h.events.create(Arc::new(event(vec![gain(0.5)]))).unwrap();
+    let first = h.events.modulator_handle(id, 0).unwrap().unwrap();
+    assert_eq!(first.owner(), crate::ModulatorOwner::Event(id));
+    assert!(h.audio.modulator(first).is_err());
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    h.render(1);
+    h.events.stop(id, Fade::NONE).unwrap();
+    h.tick();
+    h.render(1);
+    h.tick();
+    assert_eq!(h.events.modulator(first).unwrap(), gain(0.5));
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    h.render(1);
+    assert_eq!(h.events.modulator_handle(id, 0).unwrap(), Some(first));
+    let next = h
+        .events
+        .set_modulator(id, 0, Some(gain(0.5)))
+        .unwrap()
+        .unwrap();
+    assert_ne!(first, next);
+    assert!(h.events.remove_modulator(first).is_err());
+    assert_eq!(h.events.modulator(next).unwrap(), gain(0.5));
+    h.events.remove_modulator(next).unwrap();
+    assert!(h.events.modulator(next).is_err());
+    let last = h
+        .events
+        .set_modulator(id, 0, Some(gain(0.25)))
+        .unwrap()
+        .unwrap();
+    h.events.release(id).unwrap();
+    assert!(h.events.modulator(last).is_err());
+    assert!(h.events.remove_modulator(last).is_err());
+}
+
+#[test]
+fn identical_event_modulator_replacement_restarts_phase_after_queue_retry() {
+    let mut h = Harness::new(1);
+    h.clip("tone", 48_000);
+    let lfo = Modulator::volume(ModulatorSource::Lfo {
+        waveform: LfoWaveform::Saw,
+        frequency_hz: 1000.0,
+        phase: 0.0,
+        min: 0.0,
+        max: 1.0,
+    });
+    let id = h.events.create(Arc::new(event(vec![lfo]))).unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    h.render(12);
+    let first = h.events.modulator_handle(id, 0).unwrap().unwrap();
+    h.audio.set_paused(false).unwrap();
+    let second = h.events.set_modulator(id, 0, Some(lfo)).unwrap().unwrap();
+    h.tick();
+    assert_ne!(first, second);
+    assert!(h.events.modulator(first).is_err());
+    assert_eq!(h.events.modulator(second).unwrap(), lfo);
+    assert_level(&h.render(1), 0.25);
+    h.tick();
+    assert_level(&h.render(1), 0.0);
+    h.tick();
+    assert!(h.receiver.is_empty());
+    assert_level(&h.render(1), 1.0 / 48.0);
+}
+
 fn gain(value: f32) -> Modulator {
     Modulator::volume(crate::ModulatorSource::Random {
         min: value,
@@ -152,8 +222,20 @@ fn cleared_slots_keep_later_indices_on_live_voices_and_after_restart() {
     h.render(1);
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
-    assert_eq!(h.events.modulator(id, 0).unwrap(), None);
-    assert_eq!(h.events.modulator(id, 1).unwrap(), Some(gain(0.25)));
+    assert_eq!(
+        h.events
+            .modulator_handle(id, 0)
+            .unwrap()
+            .map(|handle| h.events.modulator(handle).unwrap()),
+        None
+    );
+    assert_eq!(
+        h.events
+            .modulator_handle(id, 1)
+            .unwrap()
+            .map(|handle| h.events.modulator(handle).unwrap()),
+        Some(gain(0.25))
+    );
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     assert_level(&h.render(1), 0.25);
@@ -161,7 +243,7 @@ fn cleared_slots_keep_later_indices_on_live_voices_and_after_restart() {
     h.tick();
     assert_level(&h.render(1), 0.75);
     h.events.release(id).unwrap();
-    assert!(h.events.modulator(id, 0).is_err());
+    assert!(h.events.modulator_handle(id, 0).is_err());
     assert!(h.events.set_modulator(id, 0, None).is_err());
 }
 
@@ -220,7 +302,13 @@ fn modulation_phase_freezes_on_pause_and_is_not_reset_by_event_ticks() {
     assert_level(&h.render(1), 0.25);
     assert!(h.events.set_modulator(id, 8, None).is_err());
     assert!(h.events.set_modulator(id, 0, Some(gain(f32::NAN))).is_err());
-    assert_eq!(h.events.modulator(id, 0).unwrap(), Some(lfo));
+    assert_eq!(
+        h.events
+            .modulator_handle(id, 0)
+            .unwrap()
+            .map(|handle| h.events.modulator(handle).unwrap()),
+        Some(lfo)
+    );
 }
 
 #[test]

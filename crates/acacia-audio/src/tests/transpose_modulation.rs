@@ -151,16 +151,30 @@ fn transpose_modulation_and_presets_prepare_atomically_and_reject_generators() {
             if apply_preset {
                 f.audio.apply_preset(f.voice, &preset)
             } else {
-                f.audio.set_modulator(f.voice, 0, Some(modulator))
+                f.audio
+                    .set_modulator(f.voice, 0, Some(modulator))
+                    .map(|_| ())
             }
         };
         assert!(matches!(install(&mut f), Err(AudioError::CommandQueueFull)));
-        assert_eq!(f.audio.modulator(f.voice, 0).unwrap(), None);
+        assert_eq!(
+            f.audio
+                .modulator_handle(f.voice, 0)
+                .unwrap()
+                .map(|handle| f.audio.modulator(handle).unwrap()),
+            None
+        );
         assert_eq!(f.audio.time_stretch_lookahead_frames(f.voice).unwrap(), 0);
         f.drain();
         install(&mut f).unwrap();
         assert_eq!(f.commands.len(), 1);
-        assert_eq!(f.audio.modulator(f.voice, 0).unwrap(), Some(modulator));
+        assert_eq!(
+            f.audio
+                .modulator_handle(f.voice, 0)
+                .unwrap()
+                .map(|handle| f.audio.modulator(handle).unwrap()),
+            Some(modulator)
+        );
         assert!(f.audio.time_stretch_lookahead_frames(f.voice).unwrap() > 0);
         assert_frequency(&mut f, 750.0);
         f.audio

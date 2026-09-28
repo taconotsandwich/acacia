@@ -9,7 +9,7 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::{alloc_asset_handle, release_asset_handle};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiAudioModulator, FfiVec2, FfiVec3, StatusCode};
+use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 
 #[path = "event_concurrency.rs"]
 mod concurrency;
@@ -17,6 +17,8 @@ mod concurrency;
 mod effects;
 #[path = "event_layers.rs"]
 mod layers;
+#[path = "event_modulation.rs"]
+mod modulation;
 #[path = "event_snapshots.rs"]
 mod snapshots;
 #[path = "event_time_stretch.rs"]
@@ -81,124 +83,6 @@ fn create(asset: u64) -> u32 {
     let id = written(|out| acacia_audio_event_create(asset, out)).unwrap();
     assert_ne!(id, 0);
     id
-}
-
-#[test]
-fn event_modulator_ffi_copies_validates_and_initializes_voice_slots() {
-    let (mut world, rx) = audio_world();
-    world.insert_resource(AudioEvents::default());
-    let mut input = FfiAudioModulator {
-        seed: 0x1234_5678_abcd_ef01,
-        kind: 3,
-        waveform: 0,
-        target: 0,
-        target_pre_fader: 0,
-        target_slot: 0,
-        target_effect: 0,
-        target_parameter: 0,
-        amount: 0.0,
-        source_bus: 0,
-        source_inverted: 0,
-        combination: 0,
-        floor_db: 0.0,
-        ceiling_db: 0.0,
-        target_bus: 0,
-        min: 0.25,
-        max: 0.5,
-        rate_hz: 0.0,
-        phase: 0.0,
-        attack: 0.0,
-        hold: 0.0,
-        decay: 0.0,
-        sustain: 0.0,
-        release: 0.0,
-    };
-    let empty = FfiAudioModulator {
-        seed: 0,
-        kind: 0,
-        min: 0.0,
-        max: 0.0,
-        ..input
-    };
-    let read = |id, slot| kept(empty, |out| acacia_audio_event_get_modulator(id, slot, out));
-    enter_world(&mut world, |scope| {
-        let definition = asset();
-        let id = create(definition);
-        release_asset_handle(definition).unwrap();
-        assert_eq!(
-            acacia_audio_event_set_modulator(id, 1, Some(&input)),
-            StatusCode::Ok
-        );
-        let seed = input.seed;
-        input.max = -1.0;
-        assert_eq!(
-            acacia_audio_event_set_modulator(id, 1, Some(&input)),
-            StatusCode::InvalidArgument
-        );
-        let (status, value) = read(id, 1);
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(
-            (value.kind, value.min, value.max, value.seed),
-            (3, 0.25, 0.5, seed)
-        );
-        assert_eq!(
-            acacia_audio_event_get_modulator(id, 1, Out::null()),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_audio_event_set_modulator(id, 8, None),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(read(id, 8).0, StatusCode::InvalidArgument);
-        input.kind = 255;
-        assert_eq!(
-            acacia_audio_event_set_modulator(id, 1, Some(&input)),
-            StatusCode::InvalidArgument
-        );
-        let clip = make_audio_handle();
-        assert_eq!(
-            acacia_audio_event_set_programmer_clip(id, clip),
-            StatusCode::Ok
-        );
-        release_asset_handle(clip).unwrap();
-        assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
-        scope.with_mut(tick);
-        let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
-            panic!("play voice")
-        };
-        assert_eq!(start.modulators[0], None);
-        assert_eq!(
-            start.modulators[1],
-            Some(Modulator::volume(ModulatorSource::Random {
-                min: 0.25,
-                max: 0.5,
-                rate_hz: 0.0,
-                seed,
-            }))
-        );
-        assert_eq!(
-            acacia_audio_event_set_modulator(id, 1, None),
-            StatusCode::Ok
-        );
-        let (status, value) = read(id, 1);
-        assert_eq!((status, value.kind), (StatusCode::Ok, 0));
-        scope.with_mut(tick);
-        assert!(matches!(
-            rx.recv().unwrap(),
-            AudioCommand::SetVoiceModulator {
-                slot: 1,
-                modulator: None,
-                ..
-            }
-        ));
-        assert_eq!(acacia_audio_event_release(id), StatusCode::Ok);
-        assert_eq!(read(id, 0).0, StatusCode::InvalidArgument);
-        assert_eq!(
-            acacia_audio_event_set_modulator(id, 0, None),
-            StatusCode::InvalidArgument
-        );
-    })
-    .expect("no world is bound");
 }
 
 fn tick(world: &mut World) {

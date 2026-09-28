@@ -1,34 +1,45 @@
-use super::{mutate, read};
+use super::{change, read};
 use crate::AudioEventId;
-use crate::ffi::{modulation, value};
+use crate::ffi::{modulation, modulator_control, value};
 use acacia_scripting_core::abi::{In, Out};
-use acacia_scripting_core::{FfiAudioModulator, StatusCode};
+use acacia_scripting_core::{FfiAudioModulator, FfiAudioModulatorHandle, StatusCode};
 
-/// Replaces the event's modulator in `slot`; a null `modulator` clears it.
+/// Configures the event's modulator in `slot` for current and future voices;
+/// a null `modulator` clears it. Writes the new installation handle to `out`,
+/// id zero when cleared. A null `out` is refused without mutation.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_modulator(
     event: u32,
     slot: u32,
     modulator: In<'_, FfiAudioModulator>,
+    out: Out<'_, FfiAudioModulatorHandle>,
 ) -> StatusCode {
-    let modulator = match modulator.copied().map(modulation::resolve) {
-        None => None,
-        Some(Ok(value)) => value,
-        Some(Err(error)) => return error,
+    let out = match value::output(out) {
+        Ok(out) => out,
+        Err(status) => return status,
     };
-    mutate(|events| events.set_modulator(AudioEventId(event), slot as usize, modulator))
+    let modulator = match modulation::resolve_optional(modulator) {
+        Ok(value) => value,
+        Err(error) => return error,
+    };
+    value::write(
+        out,
+        change(|events| events.set_modulator(AudioEventId(event), slot as usize, modulator))
+            .map(modulator_control::encode),
+    )
 }
 
-/// Writes the event's modulator in `slot` to `out`. Kind zero means an empty
-/// slot.
+/// Writes the event's installation handle in `slot` to `out`. Id zero means
+/// an empty slot.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_modulator(
     event: u32,
     slot: u32,
-    out: Out<'_, FfiAudioModulator>,
+    out: Out<'_, FfiAudioModulatorHandle>,
 ) -> StatusCode {
     value::write(
         out,
-        read(|events| events.modulator(AudioEventId(event), slot as usize)).map(modulation::encode),
+        read(|events| events.modulator_handle(AudioEventId(event), slot as usize))
+            .map(modulator_control::encode),
     )
 }

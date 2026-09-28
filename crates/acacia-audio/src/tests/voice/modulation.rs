@@ -240,12 +240,24 @@ fn failed_modulator_edit_preserves_game_side_state_and_invalid_commands_are_igno
         seed: 0,
     });
     assert!(audio.set_modulator(voice, 0, Some(definition)).is_err());
-    assert_eq!(audio.modulator(voice, 0).unwrap(), None);
+    assert_eq!(
+        audio
+            .modulator_handle(voice, 0)
+            .unwrap()
+            .map(|handle| audio.modulator(handle).unwrap()),
+        None
+    );
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     mixer.apply_command(receiver.recv().unwrap()).unwrap();
     audio.set_modulator(voice, 0, Some(definition)).unwrap();
     mixer.apply_command(receiver.recv().unwrap()).unwrap();
-    assert_eq!(audio.modulator(voice, 0).unwrap(), Some(definition));
+    assert_eq!(
+        audio
+            .modulator_handle(voice, 0)
+            .unwrap()
+            .map(|handle| audio.modulator(handle).unwrap()),
+        Some(definition)
+    );
     assert!(audio.set_modulator(voice, 8, None).is_err());
     mixer
         .apply_command(AudioCommand::SetVoiceModulator {

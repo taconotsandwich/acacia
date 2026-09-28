@@ -4,7 +4,7 @@ use acacia_audio::{AudioCommand, DspEffectKind};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
     FfiAudioEffectHandle, FfiAudioEffectParameter, FfiAudioEffectPreset, FfiAudioModulator,
-    FfiAudioVoicePreset, FfiAudioVoiceSend, StatusCode,
+    FfiAudioModulatorHandle, FfiAudioVoicePreset, FfiAudioVoiceSend, StatusCode,
 };
 
 #[test]
@@ -93,8 +93,18 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
             max: 0.0,
             ..modulator
         };
-        let (status, copied) = kept(empty, |out| {
+        let empty_handle = FfiAudioModulatorHandle {
+            id: 0,
+            owner: 0,
+            kind: 0,
+            slot: 0,
+        };
+        let (status, modulator_handle) = kept(empty_handle, |out| {
             acacia_audio_voice_get_modulator(voice, 0, out)
+        });
+        assert_eq!(status, StatusCode::Ok);
+        let (status, copied) = kept(empty, |out| {
+            acacia_audio_modulator_get(Some(&modulator_handle), out)
         });
         assert_eq!(status, StatusCode::Ok);
         assert_eq!((copied.kind, copied.min, copied.seed), (3, 0.25, 123));

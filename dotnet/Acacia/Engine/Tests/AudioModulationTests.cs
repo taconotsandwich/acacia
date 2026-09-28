@@ -6,6 +6,28 @@ namespace Acacia.Engine.Tests;
 public class AudioModulationTests
 {
     [Fact]
+    public void InstallationHandlesRetainIdentityAndRejectDefaultBeforeNativeCalls()
+    {
+        Assert.Null(AudioModulation.FromNative(default));
+        Assert.Throws<InvalidOperationException>(() => default(AudioModulation).Definition);
+        Assert.Throws<InvalidOperationException>(() => default(AudioModulation).Remove());
+        var first = AudioModulation.FromNative(new FfiAudioModulatorHandle { Id = 1, Owner = 42, Kind = 1, Slot = 7 })!.Value;
+        var same = AudioModulation.FromNative(new FfiAudioModulatorHandle { Id = 1, Owner = 42, Kind = 1, Slot = 7 })!.Value;
+        var replacement = AudioModulation.FromNative(new FfiAudioModulatorHandle { Id = 2, Owner = 42, Kind = 1, Slot = 7 })!.Value;
+        Assert.Equal(AudioModulatorOwner.Event, first.Owner);
+        Assert.Equal(42u, first.OwnerId);
+        Assert.Equal(7, first.Slot);
+        Assert.Equal(first, same);
+        Assert.Equal(first.GetHashCode(), same.GetHashCode());
+        Assert.NotEqual(first, replacement);
+        Assert.Throws<InvalidOperationException>(() => first.Definition);
+        Assert.Throws<InvalidOperationException>(() => first.Remove());
+        Assert.Equal(16, Marshal.SizeOf<FfiAudioModulatorHandle>());
+        Assert.Equal(8, Marshal.OffsetOf<FfiAudioModulatorHandle>(nameof(FfiAudioModulatorHandle.Owner)).ToInt32());
+        Assert.Equal(13, Marshal.OffsetOf<FfiAudioModulatorHandle>(nameof(FfiAudioModulatorHandle.Slot)).ToInt32());
+    }
+
+    [Fact]
     public void EventEffectControlsValidateArgumentsAndOwnership()
     {
         var instance = new AudioEventInstance(42);

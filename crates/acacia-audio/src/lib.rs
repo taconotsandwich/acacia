@@ -179,7 +179,7 @@ pub use voice::{
     granular::{GrainEnvelope, GranularMonitor, GranularOptions, GranularStatus},
     modulation::{
         LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget, Modulator,
-        ModulatorSource,
+        ModulatorHandle, ModulatorOwner, ModulatorSource,
     },
     oscillator::OscillatorOptions,
     pool::VoicePool,

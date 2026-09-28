@@ -3381,33 +3381,59 @@ fields = [
     { name = "combination", type = "u8" },
 ]
 
+[[types]]
+name = "AudioModulatorHandle"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioModulatorHandle"
+fields = [
+    { name = "id", type = "u64" },
+    { name = "owner", type = "u32" },
+    { name = "kind", type = "u8" },
+    { name = "slot", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_modulator_get"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "handle", type = "*const AudioModulatorHandle" }, { name = "out", type = "*mut AudioModulator" }]
+doc = "Read the accepted definition through a live installation handle. Kind 0/1 selects voice/event ownership. Zero, stale, replaced or retired handles are rejected without changing output."
+
+[[functions]]
+name = "acacia_audio_modulator_remove"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "handle", type = "*const AudioModulatorHandle" }]
+doc = "Remove this installation and invalidate its handle. A stale handle cannot remove a replacement. Full voice command queues preserve the accepted installation."
+
 [[functions]]
 name = "acacia_audio_voice_set_modulator"
 package = "acacia-audio"
 returns = "StatusCode"
-params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioModulator" }]
-doc = "Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3/4 are LFO/AHDSR/random/sidechain. Sidechain uses source_bus, floor_db, ceiling_db, attack/release seconds, and source_inverted (0/1). Target 0 is volume, 1 is playback rate, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Target 3 scales the source by amount for an effect parameter selected by target_slot/effect/parameter; limiter lookahead is excluded. Target 4 is stereo pan or spatial balance, clamped to -1..1. Target 5 scales the source by amount in semitones for independent transposition, clamped to -24..24 after all slots; it requires a clip or PCM stream and retains the pitch processor analysis window/lookahead. Combination 0/1/2 is multiply/add/replace, applied in ascending slot order after clock automation, saturating to finite float range per operation and the target range after all slots. Replacement restarts phase."
+params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioModulator" }, { name = "out", type = "*mut AudioModulatorHandle" }]
+doc = "Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3/4 are LFO/AHDSR/random/sidechain. Sidechain uses source_bus, floor_db, ceiling_db, attack/release seconds, and source_inverted (0/1). Target 0 is volume, 1 is playback rate, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Target 3 scales the source by amount for an effect parameter selected by target_slot/effect/parameter; limiter lookahead is excluded. Target 4 is stereo pan or spatial balance, clamped to -1..1. Target 5 scales the source by amount in semitones for independent transposition, clamped to -24..24 after all slots; it requires a clip or PCM stream and retains the pitch processor analysis window/lookahead. Combination 0/1/2 is multiply/add/replace, applied in ascending slot order after clock automation, saturating to finite float range per operation and the target range after all slots. Replacement restarts phase. Returns a new installation handle, or id zero when cleared; replacement invalidates prior handles. Null output is rejected without mutation."
 
 [[functions]]
 name = "acacia_audio_voice_get_modulator"
 package = "acacia-audio"
 returns = "StatusCode"
-params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "out", type = "*mut AudioModulator" }]
-doc = "Read the accepted modulator configuration; kind 0 means empty. Does not read its render-thread phase."
+params = [{ name = "voice", type = "u32" }, { name = "slot", type = "u32" }, { name = "out", type = "*mut AudioModulatorHandle" }]
+doc = "Read the current installation handle; id zero means an empty slot. Use acacia_audio_modulator_get to read its definition."
 
 [[functions]]
 name = "acacia_audio_event_set_modulator"
 package = "acacia-audio"
 returns = "StatusCode"
-params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioModulator" }]
-doc = "Configure a modulator for current and future event voices. Updates retry on queue pressure; null or kind 0 clears."
+params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "modulator", type = "*const AudioModulator" }, { name = "out", type = "*mut AudioModulatorHandle" }]
+doc = "Configure a modulator for current and future event voices. Updates retry on queue pressure; null or kind 0 clears. Returns a new installation handle, or id zero when cleared; replacement invalidates prior handles. Null output is rejected without mutation."
 
 [[functions]]
 name = "acacia_audio_event_get_modulator"
 package = "acacia-audio"
 returns = "StatusCode"
-params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "out", type = "*mut AudioModulator" }]
-doc = "Read an event's desired modulator; kind 0 means empty."
+params = [{ name = "event", type = "u32" }, { name = "slot", type = "u32" }, { name = "out", type = "*mut AudioModulatorHandle" }]
+doc = "Read the current installation handle; id zero means an empty slot. Use acacia_audio_modulator_get to read its definition."
 
 [[functions]]
 name = "acacia_audio_event_set_send"

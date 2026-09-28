@@ -52,7 +52,13 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
         )
         .unwrap();
     assert_eq!(rx.len(), 1);
-    assert_eq!(audio.modulator(voice, 0).unwrap(), Some(modulator));
+    assert_eq!(
+        audio
+            .modulator_handle(voice, 0)
+            .unwrap()
+            .map(|handle| audio.modulator(handle).unwrap()),
+        Some(modulator)
+    );
     let mut output = [0.0; 4];
     for _ in 0..2 {
         let command = rx.recv().unwrap();
@@ -64,14 +70,26 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
         assert_eq!(output, [0.0, 0.1, 0.2, 0.3]);
         audio.apply_preset(voice, &preset).unwrap();
         assert!(audio.apply_preset(voice, &VoicePreset::default()).is_err());
-        assert_eq!(audio.modulator(voice, 0).unwrap(), Some(modulator));
+        assert_eq!(
+            audio
+                .modulator_handle(voice, 0)
+                .unwrap()
+                .map(|handle| audio.modulator(handle).unwrap()),
+            Some(modulator)
+        );
     }
     engine.apply_command(rx.recv().unwrap()).unwrap();
     audio.apply_preset(voice, &VoicePreset::default()).unwrap();
     engine.apply_command(rx.recv().unwrap()).unwrap();
     engine.render(&mut output, 4, 1, 1000);
     assert_eq!(output, [1.0; 4]);
-    assert_eq!(audio.modulator(voice, 0).unwrap(), None);
+    assert_eq!(
+        audio
+            .modulator_handle(voice, 0)
+            .unwrap()
+            .map(|handle| audio.modulator(handle).unwrap()),
+        None
+    );
     for modulators in [
         vec![Some(modulator); 9],
         vec![Some(Modulator::volume(crate::ModulatorSource::Ahdsr {
@@ -99,7 +117,13 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
                 .is_err()
         );
         assert!(rx.is_empty());
-        assert_eq!(audio.modulator(voice, 0).unwrap(), None);
+        assert_eq!(
+            audio
+                .modulator_handle(voice, 0)
+                .unwrap()
+                .map(|handle| audio.modulator(handle).unwrap()),
+            None
+        );
     }
 }
 

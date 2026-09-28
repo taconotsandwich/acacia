@@ -1,0 +1,45 @@
+namespace Acacia.Engine;
+
+public enum AudioModulatorOwner : byte { Voice, Event }
+
+/// <summary>An installed modulator. Replacing or clearing its slot, applying a voice preset or retiring its owner invalidates it. Event handles survive stop/start.</summary>
+public readonly struct AudioModulation : IEquatable<AudioModulation>
+{
+    private readonly FfiAudioModulatorHandle _handle;
+    private AudioModulation(FfiAudioModulatorHandle handle) => _handle = handle;
+    internal static AudioModulation? FromNative(FfiAudioModulatorHandle handle) => handle.Id == 0 ? null : new(handle);
+    public AudioModulatorOwner Owner => (AudioModulatorOwner)_handle.Kind;
+    public uint OwnerId => _handle.Owner;
+    public int Slot => _handle.Slot;
+
+    private FfiAudioModulatorHandle RequireHandle()
+    {
+        if (_handle.Id == 0) throw new InvalidOperationException("Modulator handle is invalid");
+        return _handle;
+    }
+
+    /// <summary>The accepted settings. Reading a stale handle throws; this does not read the render thread's phase.</summary>
+    public unsafe AudioModulator Definition
+    {
+        get
+        {
+            FfiAudioModulatorHandle handle = RequireHandle();
+            FfiAudioModulator value;
+            AudioInterop.Check(NativeMethods.acacia_audio_modulator_get((IntPtr)(&handle), (IntPtr)(&value)), "Modulator read failed");
+            return AudioModulator.FromNative(value) ?? throw new InvalidOperationException("Modulator definition is missing");
+        }
+    }
+
+    /// <summary>Clear this installation. A stale handle cannot remove its replacement.</summary>
+    public unsafe void Remove()
+    {
+        FfiAudioModulatorHandle handle = RequireHandle();
+        AudioInterop.Check(NativeMethods.acacia_audio_modulator_remove((IntPtr)(&handle)), "Modulator removal failed");
+    }
+
+    public bool Equals(AudioModulation other) => _handle.Id == other._handle.Id && _handle.Owner == other._handle.Owner && _handle.Kind == other._handle.Kind && _handle.Slot == other._handle.Slot;
+    public override bool Equals(object? obj) => obj is AudioModulation other && Equals(other);
+    public override int GetHashCode() => HashCode.Combine(_handle.Id, _handle.Owner, _handle.Kind, _handle.Slot);
+    public static bool operator ==(AudioModulation left, AudioModulation right) => left.Equals(right);
+    public static bool operator !=(AudioModulation left, AudioModulation right) => !left.Equals(right);
+}

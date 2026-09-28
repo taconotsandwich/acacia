@@ -28,7 +28,10 @@ impl EventVoiceOptions {
             preset: Some(crate::VoicePreset {
                 effects: instance.effects.clone(),
                 sends: instance.sends.iter().flatten().copied().collect(),
-                modulators: instance.modulators.to_vec(),
+                modulators: instance
+                    .modulators
+                    .map(|value| value.map(|value| value.definition))
+                    .to_vec(),
             }),
             use_clip_markers: false,
             spatializer: instance.definition.spatializer.clone(),

@@ -1,11 +1,16 @@
 use super::{status_from_audio_error, value};
 use crate::{
     AudioState, LfoWaveform, ModulationCombination, ModulationTarget, Modulator, ModulatorSource,
-    VoiceId,
 };
-use acacia_scripting_core::abi::{In, Out};
-use acacia_scripting_core::ffi::access::read_resource_optional;
+use acacia_scripting_core::abi::In;
 use acacia_scripting_core::{FfiAudioModulator, StatusCode};
+
+/// The modulator a script passed; null or kind zero clears the slot.
+pub(super) fn resolve_optional(
+    modulator: In<'_, FfiAudioModulator>,
+) -> Result<Option<Modulator>, StatusCode> {
+    modulator.map_or(Ok(None), |value| resolve(*value))
+}
 
 pub(super) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, StatusCode> {
     if value.kind == 0 {
@@ -182,45 +187,6 @@ pub(super) fn encode(value: Option<Modulator>) -> FfiAudioModulator {
         amount,
         ..encoded
     }
-}
-
-/// Replaces the modulator in `slot`; a null `modulator` clears it.
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_set_modulator(
-    voice: u32,
-    slot: u32,
-    modulator: In<'_, FfiAudioModulator>,
-) -> StatusCode {
-    let modulator = match modulator.copied().map(resolve) {
-        None => None,
-        Some(Ok(value)) => value,
-        Some(Err(error)) => return error,
-    };
-    super::voice::with_audio_state_mut(|audio| {
-        audio.set_modulator(VoiceId(voice), slot as usize, modulator)
-    })
-}
-
-/// Writes the modulator in `slot` to `out`. Kind zero means an empty slot.
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_get_modulator(
-    voice: u32,
-    slot: u32,
-    out: Out<'_, FfiAudioModulator>,
-) -> StatusCode {
-    let result = read_resource_optional::<AudioState, _>(|audio| {
-        audio.modulator(VoiceId(voice), slot as usize)
-    })
-    .flatten()
-    .ok_or_else(|| {
-        acacia_scripting_core::error_buffer::set_last_error(
-            "AudioState resource or world not found",
-        );
-        StatusCode::InternalError
-    })
-    .and_then(|result| result.map_err(status_from_audio_error))
-    .map(encode);
-    value::write(out, result)
 }
 
 fn empty() -> FfiAudioModulator {

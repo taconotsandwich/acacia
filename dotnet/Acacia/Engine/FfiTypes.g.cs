@@ -624,6 +624,15 @@ internal struct FfiAudioModulator
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioModulatorHandle
+{
+    public ulong Id;
+    public uint Owner;
+    public byte Kind;
+    public byte Slot;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioGraphClip
 {
     public IntPtr Key;
