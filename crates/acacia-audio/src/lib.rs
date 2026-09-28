@@ -90,7 +90,10 @@ pub use clip::{
     AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioCodec, AudioCue,
     AudioSampleLoop, Waveform,
 };
-pub use clock::{AutomationCurve, AutomationPoint, BeatClock, DspClock, Quantization};
+pub use clock::{
+    AutomationCurve, AutomationHandle, AutomationPoint, BeatClock, ClockAutomationTarget, DspClock,
+    Quantization,
+};
 pub use command::{AudioCommand, SpatialParams, VoiceStart};
 pub use components::{
     AudioListener2D, AudioListener3D, AudioSource2D, AudioSource3D, AudioSourceComponent,

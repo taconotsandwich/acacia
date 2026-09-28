@@ -18,13 +18,6 @@ public sealed class AudioBus : IEquatable<AudioBus>
         }
     }
 
-    /// <summary>DSP-clock gain curve, multiplied with ordinary volume. Endpoint gains are held.</summary>
-    public AudioAutomationPoint[] FadePoints => AudioFadePoints.Get(1, Id.Value);
-
-    public void SetFadePoints(ReadOnlySpan<AudioAutomationPoint> points) => AudioFadePoints.Set(1, Id.Value, points);
-    public void AddFadePoint(AudioAutomationPoint point) => AudioFadePoints.Add(1, Id.Value, point);
-    public void RemoveFadePoints(ulong first, ulong last) => AudioFadePoints.Remove(1, Id.Value, first, last);
-
     public unsafe ulong EffectLatencyFrames
     {
         get

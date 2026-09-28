@@ -2,10 +2,8 @@ use super::*;
 
 impl MixerEngine {
     pub(super) fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
-        if let AudioCommand::SetVoiceFadePoints { curve, .. }
-        | AudioCommand::SetBusFadePoints { curve, .. } = command
-        {
-            return curve.validate_range(0.0, f32::MAX).is_err();
+        if let AudioCommand::SetAutomation { target, curve } = command {
+            return target.validate(curve).is_err();
         }
         if self.time_stretch_exceeds_render_limits(command) {
             return true;

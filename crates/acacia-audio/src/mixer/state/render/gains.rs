@@ -25,11 +25,12 @@ pub(super) fn apply_voice_gains(
             spatial.min_distance,
             spatial.max_distance,
         ) * spatial.cone.map_or(1.0, |cone| cone.gain(toward_listener));
-        let (pan_left, pan_right) = pan_balance_gains(voice.pan);
         for frame in 0..shape.frames {
             let gain = attenuation * voice.fade.advance() * voice.seek_ramp.advance();
             let start = frame * shape.channels;
             if shape.channels == 2 {
+                let (pan_left, pan_right) =
+                    pan_balance_gains(pan_at(&voice.pan_automation, voice.pan, shape, frame));
                 let input = std::array::from_fn(|channel| {
                     spatial_state.filter.process(
                         scratch
@@ -60,8 +61,11 @@ pub(super) fn apply_voice_gains(
     }
 
     if shape.channels == 2 {
-        let (left_gain, right_gain) = constant_power_pan(voice.pan * std::f32::consts::FRAC_PI_2);
         for frame in 0..shape.frames {
+            let (left_gain, right_gain) = constant_power_pan(
+                pan_at(&voice.pan_automation, voice.pan, shape, frame)
+                    * std::f32::consts::FRAC_PI_2,
+            );
             let gain = voice.fade.advance() * voice.seek_ramp.advance();
             scratch.processed[frame * 2] = scratch
                 .channel_matched
@@ -89,6 +93,17 @@ pub(super) fn apply_voice_gains(
         }
     }
     apply_fader(voice, shape, scratch);
+}
+
+fn pan_at(
+    curve: &crate::AutomationCurve,
+    base: f32,
+    shape: RenderCallbackShape,
+    frame: usize,
+) -> f32 {
+    curve
+        .value_at(shape.dsp_sample.saturating_add(frame as u64))
+        .unwrap_or(base)
 }
 
 fn pan_balance_gains(pan: f32) -> (f32, f32) {
@@ -130,7 +145,7 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
             * ducking
             * voice.volume_fade.advance()
             * voice
-                .fade_points
+                .gain_automation
                 .value_at(shape.dsp_sample.saturating_add(index as u64))
                 .unwrap_or(1.0);
         for sample in frame {

@@ -1,0 +1,249 @@
+use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_scripting_core::error_buffer::{report, set_last_error};
+use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
+use acacia_scripting_core::{FfiAudioAutomationPoint, StatusCode};
+
+use super::{status_from_audio_error, value, value::invalid};
+use crate::{
+    AudioError, AudioMixer, AudioState, AutomationCurve, AutomationHandle, AutomationPoint, BusId,
+    ClockAutomationTarget, VoiceId,
+};
+
+fn resolve(point: FfiAudioAutomationPoint) -> Result<AutomationPoint, StatusCode> {
+    Ok(AutomationPoint {
+        dsp_sample: point.dsp_sample,
+        value: point.value,
+        shape: super::options::resolve_fade(0.0, point.shape)
+            .map_err(status_from_audio_error)?
+            .shape,
+    })
+}
+
+fn resolve_points(points: &[FfiAudioAutomationPoint]) -> Result<Vec<AutomationPoint>, StatusCode> {
+    if points.len() > AutomationCurve::MAX_POINTS {
+        return Err(invalid("too many automation points"));
+    }
+    points.iter().map(|point| resolve(*point)).collect()
+}
+
+fn target(kind: u8, owner: u32) -> Result<ClockAutomationTarget, StatusCode> {
+    match kind {
+        0 => Ok(ClockAutomationTarget::VoiceGain(VoiceId(owner))),
+        1 => Ok(ClockAutomationTarget::VoicePan(VoiceId(owner))),
+        2 => Ok(ClockAutomationTarget::BusGain(BusId(owner))),
+        _ => Err(invalid("unknown clock automation target")),
+    }
+}
+
+fn change<T>(
+    target: ClockAutomationTarget,
+    voice: impl FnOnce(&mut AudioState) -> Result<T, AudioError>,
+    bus: impl FnOnce(&mut AudioMixer) -> Result<T, AudioError>,
+) -> Result<T, StatusCode> {
+    if matches!(target, ClockAutomationTarget::BusGain(_)) {
+        return super::mixer::change(bus);
+    }
+    match write_resource::<AudioState, _>(voice) {
+        Ok(result) => result.map_err(status_from_audio_error),
+        Err(_) => {
+            set_last_error("AudioState resource or world not found");
+            Err(StatusCode::InternalError)
+        }
+    }
+}
+
+fn edit(
+    target_kind: u8,
+    owner: u32,
+    id: u64,
+    voice: impl FnOnce(&mut AudioState, AutomationHandle) -> Result<(), AudioError>,
+    bus: impl FnOnce(&mut AudioMixer, AutomationHandle) -> Result<(), AudioError>,
+) -> StatusCode {
+    let target = match target(target_kind, owner) {
+        Ok(target) => target,
+        Err(error) => return error,
+    };
+    let handle = AutomationHandle { id, target };
+    change(
+        target,
+        |state| voice(state, handle),
+        |mixer| bus(mixer, handle),
+    )
+    .map_or_else(|error| error, |()| StatusCode::Ok)
+}
+
+/// Schedule a curve on a target, replacing the target's prior handle.
+///
+/// # Safety
+/// `pointer` must be null or point to `count` readable elements.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_automation_schedule(
+    target_kind: u8,
+    owner: u32,
+    pointer: *const FfiAudioAutomationPoint,
+    count: i32,
+    out_id: Out<'_, u64>,
+) -> StatusCode {
+    if out_id.is_null() {
+        return report("out_id", ArgError::Null { len: None });
+    }
+    // SAFETY: the caller passes `pointer` as null or readable for `count`
+    // elements, as this export's contract states.
+    let points = match unsafe { abi::slice(pointer, count) } {
+        Ok(points) => points,
+        Err(err) => return report("pointer", err),
+    };
+    let target = match target(target_kind, owner) {
+        Ok(target) => target,
+        Err(error) => return error,
+    };
+    let points = match resolve_points(points) {
+        Ok(points) => points,
+        Err(error) => return error,
+    };
+    value::write(
+        out_id,
+        change(
+            target,
+            |state| state.schedule_automation(target, &points),
+            |mixer| mixer.schedule_automation(target, &points),
+        )
+        .map(|handle| handle.id),
+    )
+}
+
+/// Replace a handle's points; zero points expose the underlying control.
+///
+/// # Safety
+/// `pointer` must be null or point to `count` readable elements.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_automation_replace(
+    target: u8,
+    owner: u32,
+    id: u64,
+    pointer: *const FfiAudioAutomationPoint,
+    count: i32,
+) -> StatusCode {
+    // SAFETY: the caller passes `pointer` as null or readable for `count`
+    // elements, as this export's contract states.
+    let points = match unsafe { abi::slice(pointer, count) } {
+        Ok(points) => points,
+        Err(err) => return report("pointer", err),
+    };
+    let points = match resolve_points(points) {
+        Ok(points) => points,
+        Err(error) => return error,
+    };
+    edit(
+        target,
+        owner,
+        id,
+        |state, handle| state.replace_automation(handle, &points),
+        |mixer, handle| mixer.replace_automation(handle, &points),
+    )
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_automation_add_point(
+    target: u8,
+    owner: u32,
+    id: u64,
+    dsp_sample: u64,
+    value: f32,
+    shape: u8,
+) -> StatusCode {
+    let point = match resolve(FfiAudioAutomationPoint {
+        dsp_sample,
+        value,
+        shape,
+    }) {
+        Ok(point) => point,
+        Err(error) => return error,
+    };
+    edit(
+        target,
+        owner,
+        id,
+        |state, handle| state.add_automation_point(handle, point),
+        |mixer, handle| mixer.add_automation_point(handle, point),
+    )
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_automation_remove_points(
+    target: u8,
+    owner: u32,
+    id: u64,
+    first: u64,
+    last: u64,
+) -> StatusCode {
+    edit(
+        target,
+        owner,
+        id,
+        |state, handle| state.remove_automation_points(handle, first..=last),
+        |mixer, handle| mixer.remove_automation_points(handle, first..=last),
+    )
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_automation_cancel(target: u8, owner: u32, id: u64) -> StatusCode {
+    edit(
+        target,
+        owner,
+        id,
+        |state, handle| state.cancel_automation(handle),
+        |mixer, handle| mixer.cancel_automation(handle),
+    )
+}
+
+/// Returns count, or -1 on error. A null or short buffer is left untouched.
+///
+/// # Safety
+/// `out` must be null or point to `capacity` writable elements.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_automation_get_points(
+    target_kind: u8,
+    owner: u32,
+    id: u64,
+    out: *mut FfiAudioAutomationPoint,
+    capacity: i32,
+) -> i32 {
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // elements, as this export's contract states.
+    let out = match unsafe { abi::query_out_slice(out, capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out", err);
+            return -1;
+        }
+    };
+    let Ok(target) = target(target_kind, owner) else {
+        return -1;
+    };
+    let handle = AutomationHandle { id, target };
+    let copy = |points: &[AutomationPoint]| {
+        if let Some(front) = out.get_mut(..points.len()) {
+            for (slot, point) in front.iter_mut().zip(points) {
+                slot.write(FfiAudioAutomationPoint {
+                    dsp_sample: point.dsp_sample,
+                    value: point.value,
+                    shape: point.shape as u8,
+                });
+            }
+        }
+        points.len() as i32
+    };
+    let result = if matches!(target, ClockAutomationTarget::BusGain(_)) {
+        super::mixer::read(|mixer| mixer.automation_points(handle).map(copy))
+    } else {
+        read_resource_optional::<AudioState, _>(|state| state.automation_points(handle).map(copy))
+            .flatten()
+            .ok_or_else(|| {
+                set_last_error("AudioState resource or world not found");
+                StatusCode::InternalError
+            })
+            .and_then(|result| result.map_err(status_from_audio_error))
+    };
+    result.unwrap_or(-1)
+}

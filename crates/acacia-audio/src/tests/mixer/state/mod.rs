@@ -40,7 +40,7 @@ include!("playhead.rs");
 include!("stream_playhead.rs");
 include!("stop_at.rs");
 
-mod fade_points;
+mod automation;
 mod groups;
 mod time_stretch;
 

@@ -302,7 +302,7 @@ files = [
   "AudioCaptureTypes.cs",
   "AudioClipAsset.cs",
   "AudioClipAnalysis.cs",
-  "AudioFadePoints.cs",
+  "AudioAutomation.cs",
   "AudioClock.cs",
   "AudioCone.cs",
   "AudioDevices.cs",

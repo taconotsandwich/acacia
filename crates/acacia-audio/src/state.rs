@@ -46,7 +46,7 @@ pub(crate) struct TrackedVoice {
     pub(crate) graph: Option<crate::source_graph::runtime::replacement_control::VoiceGraphControl>,
     pub(crate) granular: Option<granular::TrackedGranular>,
     pub(crate) tape_speed: f32,
-    pub(crate) fade_points: crate::AutomationCurve,
+    pub(crate) automation: [crate::clock::automation::AutomationTrack; 2],
     pub(crate) pcm: [Option<Arc<crate::pcm::Shared>>; crate::pcm::MAX_SUBSCRIPTIONS],
     pub(crate) monitor: crate::VoiceMonitor,
     pub(crate) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
@@ -399,8 +399,8 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
     delta / dt
 }
 
+mod automation;
 mod effects;
-mod fade_points;
 mod granular;
 mod modulation;
 mod options;

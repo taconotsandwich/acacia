@@ -183,7 +183,7 @@ impl AudioState {
             tape_speed: 1.0,
             modulators: preset.modulators,
             oscillator: source.oscillator(),
-            fade_points: Default::default(),
+            automation: Default::default(),
             pcm: std::array::from_fn(|_| None),
             sends: preset.sends,
             effects: preset.controls,

@@ -12,12 +12,12 @@ use acacia_audio::ffi::DOMAIN_FFI_EXPORTS;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
 mod audio_web_output;
+mod automation;
 mod clip;
 mod clock;
 mod discovery;
 mod effects;
 mod events;
-mod fade_points;
 mod global;
 mod granular;
 mod listener;

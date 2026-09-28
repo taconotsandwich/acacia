@@ -1,9 +1,9 @@
 use super::*;
-use crate::PlaybackState;
 use crate::command::{AudioCommand, VoiceStart};
 use crate::mixer::reclaim::Reclaim;
 use crate::mixer::voice_table::{ScheduledVoice, TableInsert};
 use crate::voice::fade::FadeState;
+use crate::{ClockAutomationTarget, PlaybackState};
 
 mod generators;
 mod limits;
@@ -230,18 +230,20 @@ impl MixerEngine {
                     voice.playback_rate = clamp_playback_rate(playback_rate, max_playback_rate);
                 }
             }
-            AudioCommand::SetVoiceFadePoints {
-                voice_id,
-                mut curve,
-            } => {
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    std::mem::swap(&mut voice.fade_points, &mut curve);
-                }
-                self.reclaimer.defer(Reclaim::AutomationCurve(curve));
-            }
-            AudioCommand::SetBusFadePoints { bus, mut curve } => {
-                if let Some(bus) = self.find_bus_mut(bus) {
-                    std::mem::swap(&mut bus.fade_points, &mut curve);
+            AudioCommand::SetAutomation { target, mut curve } => {
+                let slot = match target {
+                    ClockAutomationTarget::VoiceGain(id) => {
+                        self.voice_mut(&id).map(|voice| &mut voice.gain_automation)
+                    }
+                    ClockAutomationTarget::VoicePan(id) => {
+                        self.voice_mut(&id).map(|voice| &mut voice.pan_automation)
+                    }
+                    ClockAutomationTarget::BusGain(id) => {
+                        self.find_bus_mut(id).map(|bus| &mut bus.gain_automation)
+                    }
+                };
+                if let Some(slot) = slot {
+                    std::mem::swap(slot, &mut curve);
                 }
                 self.reclaimer.defer(Reclaim::AutomationCurve(curve));
             }

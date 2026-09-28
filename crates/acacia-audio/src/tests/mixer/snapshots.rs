@@ -308,3 +308,38 @@ fn reactivation_uses_the_current_weight_and_registration_revalidates_effect_slot
     assert!(h.mixer.activate_snapshot("filter", Fade::NONE).is_err());
     assert!(h.mixer.register_snapshot(&data).is_err());
 }
+
+#[test]
+fn cancelling_clock_automation_preserves_snapshot_and_latest_base_gain() {
+    let mut h = Harness::new(32);
+    let clip = AudioClip::buffered(Arc::from([1.0; 1024]), 1_000, 1, 1024, 1.024);
+    let voice = h.audio.play(&clip, &PlayOptions::default()).unwrap();
+    let point = AutomationPoint {
+        dsp_sample: 0,
+        value: 0.5,
+        shape: FadeShape::Linear,
+    };
+    let gain = h
+        .audio
+        .schedule_automation(ClockAutomationTarget::VoiceGain(voice), &[point])
+        .unwrap();
+    let bus = h
+        .mixer
+        .schedule_automation(ClockAutomationTarget::BusGain(BusId(0)), &[point])
+        .unwrap();
+    h.activate(snapshot("quiet", -6.0, 0.0));
+    h.mixer.update_snapshots().unwrap();
+    h.audio.set_volume(voice, 0.8, Fade::NONE).unwrap();
+    h.mixer.set_bus_volume(BusId(0), 0.4, Fade::NONE).unwrap();
+    let expected = 0.8 * 0.4 * 10.0_f32.powf(-6.0 / 20.0);
+    assert!((h.render(1)[0] - expected * 0.25).abs() < 1e-6);
+    h.audio.cancel_automation(gain).unwrap();
+    assert!((h.render(1)[0] - expected * 0.5).abs() < 1e-6);
+    h.mixer.cancel_automation(bus).unwrap();
+    assert!((h.render(1)[0] - expected).abs() < 1e-6);
+    assert!(h.audio.automation_points(gain).is_err());
+    assert!(h.mixer.automation_points(bus).is_err());
+    h.mixer.deactivate_snapshot("quiet", Fade::NONE).unwrap();
+    h.mixer.update_snapshots().unwrap();
+    assert!((h.render(1)[0] - 0.32).abs() < 1e-6);
+}

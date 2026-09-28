@@ -2205,10 +2205,12 @@ acacia_status_code acacia_audio_pcm_stream_get_status(uint64_t id, acacia_audio_
 acacia_status_code acacia_audio_pcm_stream_flush(uint64_t id, uint64_t* generation);
 acacia_status_code acacia_audio_pcm_stream_finish(uint64_t id);
 acacia_status_code acacia_audio_pcm_stream_release(uint64_t id);
-acacia_status_code acacia_audio_set_fade_points(uint8_t target, uint32_t id, const acacia_audio_automation_point* points, int32_t count);
-int32_t acacia_audio_get_fade_points(uint8_t target, uint32_t id, acacia_audio_automation_point* out, int32_t capacity);
-acacia_status_code acacia_audio_add_fade_point(uint8_t target, uint32_t id, uint64_t dsp_sample, float volume, uint8_t shape);
-acacia_status_code acacia_audio_remove_fade_points(uint8_t target, uint32_t id, uint64_t first, uint64_t last);
+acacia_status_code acacia_audio_automation_schedule(uint8_t target, uint32_t owner, const acacia_audio_automation_point* pointer, int32_t count, uint64_t* out_id);
+acacia_status_code acacia_audio_automation_replace(uint8_t target, uint32_t owner, uint64_t id, const acacia_audio_automation_point* pointer, int32_t count);
+int32_t acacia_audio_automation_get_points(uint8_t target, uint32_t owner, uint64_t id, acacia_audio_automation_point* out, int32_t capacity);
+acacia_status_code acacia_audio_automation_add_point(uint8_t target, uint32_t owner, uint64_t id, uint64_t dsp_sample, float value, uint8_t shape);
+acacia_status_code acacia_audio_automation_remove_points(uint8_t target, uint32_t owner, uint64_t id, uint64_t first, uint64_t last);
+acacia_status_code acacia_audio_automation_cancel(uint8_t target, uint32_t owner, uint64_t id);
 acacia_status_code acacia_audio_voice_apply_preset(uint32_t voice, const acacia_audio_voice_preset* preset);
 acacia_status_code acacia_audio_bus_get_effect(uint32_t bus, uint32_t slot, acacia_audio_effect_handle* out);
 acacia_status_code acacia_audio_clip_generated(uint8_t waveform, double hz, double seconds, uint32_t sample_rate, uint8_t* out_id, uint64_t* out_handle);

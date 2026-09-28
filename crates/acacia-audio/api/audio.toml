@@ -447,53 +447,81 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_audio_set_fade_points"
+name = "acacia_audio_automation_schedule"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "target", type = "u8" },
-    { name = "id", type = "u32" },
-    { name = "points", type = "*const AudioAutomationPoint" },
+    { name = "owner", type = "u32" },
+    { name = "pointer", type = "*const AudioAutomationPoint" },
     { name = "count", type = "i32" },
+    { name = "out_id", type = "*mut u64" },
 ]
-doc = "Replace a voice (target 0) or bus (target 1) DSP-clock gain curve. Zero points clears it."
+doc = "Schedule voice gain (0), voice pan (1) or bus gain (2). Replaces the prior target handle. Gain multiplies base gain and snapshots; pan overrides base pan. Endpoints are held."
 
 [[functions]]
-name = "acacia_audio_get_fade_points"
+name = "acacia_audio_automation_replace"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "target", type = "u8" },
+    { name = "owner", type = "u32" },
+    { name = "id", type = "u64" },
+    { name = "pointer", type = "*const AudioAutomationPoint" },
+    { name = "count", type = "i32" },
+]
+doc = "Replace points while preserving the handle. Empty points expose the underlying control."
+
+[[functions]]
+name = "acacia_audio_automation_get_points"
 package = "acacia-audio"
 returns = "i32"
 params = [
     { name = "target", type = "u8" },
-    { name = "id", type = "u32" },
+    { name = "owner", type = "u32" },
+    { name = "id", type = "u64" },
     { name = "out", type = "*mut AudioAutomationPoint" },
     { name = "capacity", type = "i32" },
 ]
-doc = "Return fade point count or -1 on error; a null or short output buffer is left untouched."
+doc = "Return point count or -1 on error. A null or short buffer is untouched."
 
 [[functions]]
-name = "acacia_audio_add_fade_point"
+name = "acacia_audio_automation_add_point"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "target", type = "u8" },
-    { name = "id", type = "u32" },
+    { name = "owner", type = "u32" },
+    { name = "id", type = "u64" },
     { name = "dsp_sample", type = "u64" },
-    { name = "volume", type = "f32" },
+    { name = "value", type = "f32" },
     { name = "shape", type = "u8" },
 ]
-doc = "Insert or replace a point at a DSP sample. Shape describes the outgoing transition."
+doc = "Insert or replace a point at a DSP sample. Shape controls the outgoing transition."
 
 [[functions]]
-name = "acacia_audio_remove_fade_points"
+name = "acacia_audio_automation_remove_points"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "target", type = "u8" },
-    { name = "id", type = "u32" },
+    { name = "owner", type = "u32" },
+    { name = "id", type = "u64" },
     { name = "first", type = "u64" },
     { name = "last", type = "u64" },
 ]
-doc = "Remove fade points in the inclusive DSP sample range."
+doc = "Remove points in the inclusive DSP sample range."
+
+[[functions]]
+name = "acacia_audio_automation_cancel"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "target", type = "u8" },
+    { name = "owner", type = "u32" },
+    { name = "id", type = "u64" },
+]
+doc = "Invalidate the handle and restore the underlying control. Stale handles are rejected."
 
 [[types]]
 name = "AudioEffectParameter"

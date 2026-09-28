@@ -46,10 +46,10 @@ mod modulation;
 pub use modulation::*;
 mod clip_metadata;
 pub use clip_metadata::*;
-mod fade_points;
+mod automation;
 pub use bus_cost::*;
 mod preset;
-pub use fade_points::*;
+pub use automation::*;
 pub use preset::acacia_audio_voice_apply_preset;
 mod routing;
 pub use routing::*;
@@ -270,10 +270,12 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_pcm_stream_flush,
         acacia_audio_pcm_stream_finish,
         acacia_audio_pcm_stream_release,
-        acacia_audio_set_fade_points,
-        acacia_audio_get_fade_points,
-        acacia_audio_add_fade_point,
-        acacia_audio_remove_fade_points,
+        acacia_audio_automation_schedule,
+        acacia_audio_automation_replace,
+        acacia_audio_automation_get_points,
+        acacia_audio_automation_add_point,
+        acacia_audio_automation_remove_points,
+        acacia_audio_automation_cancel,
         acacia_audio_clip_generated,
         acacia_audio_get_diagnostics,
         acacia_audio_get_web_autoplay_resumed,

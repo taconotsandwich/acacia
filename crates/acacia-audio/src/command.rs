@@ -266,18 +266,14 @@ pub enum AudioCommand {
         fade: Fade,
         dsp_sample: u64,
     },
-    SetVoiceFadePoints {
-        voice_id: VoiceId,
+    SetAutomation {
+        target: crate::ClockAutomationTarget,
         curve: crate::AutomationCurve,
     },
     SetVoiceModulator {
         voice_id: VoiceId,
         slot: usize,
         modulator: Option<crate::Modulator>,
-    },
-    SetBusFadePoints {
-        bus: BusId,
-        curve: crate::AutomationCurve,
     },
     SetVoiceTapeSpeed {
         voice_id: VoiceId,

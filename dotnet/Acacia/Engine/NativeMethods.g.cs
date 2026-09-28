@@ -3028,97 +3028,145 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Replace a voice (target 0) or bus (target 1) DSP-clock gain curve. Zero points clears it.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_fade_points")]
+    /// <summary>Schedule voice gain (0), voice pan (1) or bus gain (2). Replaces the prior target handle. Gain multiplies base gain and snapshots; pan overrides base pan. Endpoints are held.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_schedule")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_set_fade_points_native(byte target, uint id, IntPtr points, int count);
+    private static partial StatusCode acacia_audio_automation_schedule_native(byte target, uint owner, IntPtr pointer, int count, IntPtr out_id);
 
-    internal static StatusCode acacia_audio_set_fade_points(byte target, uint id, IntPtr points, int count)
+    internal static StatusCode acacia_audio_automation_schedule(byte target, uint owner, IntPtr pointer, int count, IntPtr out_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_set_fade_points_native(target, id, points, count);
+            return acacia_audio_automation_schedule_native(target, owner, pointer, count, out_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_set_fade_points_native(target, id, points, count);
+            return acacia_audio_automation_schedule_native(target, owner, pointer, count, out_id);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_set_fade_points", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_automation_schedule", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Return fade point count or -1 on error; a null or short output buffer is left untouched.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_fade_points")]
+    /// <summary>Replace points while preserving the handle. Empty points expose the underlying control.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_replace")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_get_fade_points_native(byte target, uint id, IntPtr @out, int capacity);
+    private static partial StatusCode acacia_audio_automation_replace_native(byte target, uint owner, ulong id, IntPtr pointer, int count);
 
-    internal static int acacia_audio_get_fade_points(byte target, uint id, IntPtr @out, int capacity)
+    internal static StatusCode acacia_audio_automation_replace(byte target, uint owner, ulong id, IntPtr pointer, int count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_get_fade_points_native(target, id, @out, capacity);
+            return acacia_audio_automation_replace_native(target, owner, id, pointer, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_get_fade_points_native(target, id, @out, capacity);
+            return acacia_audio_automation_replace_native(target, owner, id, pointer, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_get_fade_points", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_automation_replace", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Insert or replace a point at a DSP sample. Shape describes the outgoing transition.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_add_fade_point")]
+    /// <summary>Return point count or -1 on error. A null or short buffer is untouched.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_get_points")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_add_fade_point_native(byte target, uint id, ulong dsp_sample, float volume, byte shape);
+    private static partial int acacia_audio_automation_get_points_native(byte target, uint owner, ulong id, IntPtr @out, int capacity);
 
-    internal static StatusCode acacia_audio_add_fade_point(byte target, uint id, ulong dsp_sample, float volume, byte shape)
+    internal static int acacia_audio_automation_get_points(byte target, uint owner, ulong id, IntPtr @out, int capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_add_fade_point_native(target, id, dsp_sample, volume, shape);
+            return acacia_audio_automation_get_points_native(target, owner, id, @out, capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_add_fade_point_native(target, id, dsp_sample, volume, shape);
+            return acacia_audio_automation_get_points_native(target, owner, id, @out, capacity);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_add_fade_point", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_automation_get_points", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Remove fade points in the inclusive DSP sample range.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_remove_fade_points")]
+    /// <summary>Insert or replace a point at a DSP sample. Shape controls the outgoing transition.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_add_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_remove_fade_points_native(byte target, uint id, ulong first, ulong last);
+    private static partial StatusCode acacia_audio_automation_add_point_native(byte target, uint owner, ulong id, ulong dsp_sample, float value, byte shape);
 
-    internal static StatusCode acacia_audio_remove_fade_points(byte target, uint id, ulong first, ulong last)
+    internal static StatusCode acacia_audio_automation_add_point(byte target, uint owner, ulong id, ulong dsp_sample, float value, byte shape)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_remove_fade_points_native(target, id, first, last);
+            return acacia_audio_automation_add_point_native(target, owner, id, dsp_sample, value, shape);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_remove_fade_points_native(target, id, first, last);
+            return acacia_audio_automation_add_point_native(target, owner, id, dsp_sample, value, shape);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_remove_fade_points", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_automation_add_point", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Remove points in the inclusive DSP sample range.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_remove_points")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_automation_remove_points_native(byte target, uint owner, ulong id, ulong first, ulong last);
+
+    internal static StatusCode acacia_audio_automation_remove_points(byte target, uint owner, ulong id, ulong first, ulong last)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_automation_remove_points_native(target, owner, id, first, last);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_automation_remove_points_native(target, owner, id, first, last);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_automation_remove_points", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Invalidate the handle and restore the underlying control. Stale handles are rejected.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_automation_cancel")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_automation_cancel_native(byte target, uint owner, ulong id);
+
+    internal static StatusCode acacia_audio_automation_cancel(byte target, uint owner, ulong id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_automation_cancel_native(target, owner, id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_automation_cancel_native(target, owner, id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_automation_cancel", __ffiStart);
         }
     }
 

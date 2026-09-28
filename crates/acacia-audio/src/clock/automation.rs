@@ -1,3 +1,7 @@
+mod control;
+pub(crate) use control::AutomationTrack;
+pub use control::{AutomationHandle, ClockAutomationTarget};
+
 use std::{ops::RangeInclusive, sync::Arc};
 
 use crate::{AudioError, FadeShape};

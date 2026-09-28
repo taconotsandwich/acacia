@@ -1,5 +1,5 @@
-mod automation;
-pub use automation::{AutomationCurve, AutomationPoint};
+pub(crate) mod automation;
+pub use automation::{AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget};
 pub mod beat_clock;
 pub mod dsp_clock;
 pub mod scheduling;

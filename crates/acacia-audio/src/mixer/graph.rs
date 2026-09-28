@@ -226,7 +226,7 @@ impl BusGraph {
                         .map_or(1.0, |vca| self.vcas[vca as usize].gains[frame_index]);
                     let gain = bus.fade.advance()
                         * bus
-                            .fade_points
+                            .gain_automation
                             .value_at(start_sample.saturating_add(frame_index as u64))
                             .unwrap_or(1.0)
                         * bus
@@ -323,7 +323,7 @@ impl BusGraph {
             bus.volume = *volume;
             bus.fade = FadeState::new_instant(*volume);
             bus.snapshot = Default::default();
-            bus.fade_points.disable();
+            bus.gain_automation.disable();
             bus.muted = false;
             bus.soloed = false;
             bus.paused = false;
