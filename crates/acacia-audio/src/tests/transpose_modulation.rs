@@ -355,6 +355,7 @@ fn unprepared_and_mismatched_transposition_commands_are_rejected_without_callbac
         )),
     ] {
         let command = AudioCommand::SetVoiceModulator {
+            initial_control: None,
             voice_id: f.voice,
             slot: 0,
             modulator: Some(Modulator::transposition(12.0, constant(1.0))),

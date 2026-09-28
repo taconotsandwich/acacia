@@ -1,6 +1,8 @@
 use super::AudioState;
 use crate::voice::modulation::control::{ModulatorSlot, invalid_handle, validate_slot};
-use crate::{AudioCommand, AudioError, Modulator, ModulatorHandle, ModulatorOwner, VoiceId};
+use crate::{
+    AudioCommand, AudioError, Modulator, ModulatorAction, ModulatorHandle, ModulatorOwner, VoiceId,
+};
 
 impl AudioState {
     fn modulator_voice(&self, voice: VoiceId) -> Result<&super::TrackedVoice, AudioError> {
@@ -44,6 +46,34 @@ impl AudioState {
         self.set_modulator(voice, handle.slot, None).map(|_| ())
     }
 
+    /// Reset phase, random seed and sidechain history; retrigger AHDSR even after
+    /// key-off. Preserves the handle, source position, loop state and pause state.
+    pub fn restart_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
+        self.control_modulator(handle, ModulatorAction::Restart { release: false })
+    }
+
+    /// Begin AHDSR release from its current level. Other source kinds reject
+    /// release; repeated release is idempotent until the envelope is restarted.
+    pub fn release_modulator(&mut self, handle: ModulatorHandle) -> Result<(), AudioError> {
+        self.control_modulator(handle, ModulatorAction::Release)
+    }
+
+    pub(crate) fn control_modulator(
+        &mut self,
+        handle: ModulatorHandle,
+        action: ModulatorAction,
+    ) -> Result<(), AudioError> {
+        action.validate(self.modulator(handle)?)?;
+        let ModulatorOwner::Voice(voice_id) = handle.owner else {
+            return Err(invalid_handle());
+        };
+        self.send_control(AudioCommand::ControlVoiceModulator {
+            voice_id,
+            slot: handle.slot,
+            action,
+        })
+    }
+
     /// Install or clear a sample-rate modulator. Installation restarts its
     /// phase; voice or bus pause freezes it, while seek and looping do not.
     /// Schedule the voice in the future to install slots before its first sample.
@@ -53,10 +83,23 @@ impl AudioState {
         slot: usize,
         modulator: Option<Modulator>,
     ) -> Result<Option<ModulatorHandle>, AudioError> {
+        self.install_modulator(voice, slot, modulator, None)
+    }
+
+    pub(crate) fn install_modulator(
+        &mut self,
+        voice: VoiceId,
+        slot: usize,
+        modulator: Option<Modulator>,
+        initial_control: Option<ModulatorAction>,
+    ) -> Result<Option<ModulatorHandle>, AudioError> {
         validate_slot(slot)?;
         self.modulator_voice(voice)?;
         if let Some(modulator) = modulator {
             modulator.validate()?;
+            if let Some(action) = initial_control {
+                action.validate(modulator)?;
+            }
         }
         let prepared = if modulator.is_some_and(|m| m.transposes()) {
             self.prepare_transposition(voice)?
@@ -68,6 +111,7 @@ impl AudioState {
             voice_id: voice,
             slot,
             modulator,
+            initial_control,
             prepared,
         })?;
         let tracked = self

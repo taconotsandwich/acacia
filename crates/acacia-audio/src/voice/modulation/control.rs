@@ -4,6 +4,40 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
+fn next_id() -> u64 {
+    NEXT_ID
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+        .expect("modulator identity exhausted")
+}
+
+/// A render-thread modulator operation; a combined restart/release is atomic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModulatorAction {
+    Restart { release: bool },
+    Release,
+}
+
+impl ModulatorAction {
+    pub(crate) fn validate(self, definition: Modulator) -> Result<(), AudioError> {
+        if matches!(self, Self::Release | Self::Restart { release: true })
+            && !matches!(definition.source, super::ModulatorSource::Ahdsr { .. })
+        {
+            return Err(AudioError::InvalidParameter {
+                name: "modulator release",
+                reason: "requires an AHDSR envelope",
+            });
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct ControlRequest {
+    revision: u64,
+    restart: u64,
+    released: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ModulatorOwner {
     Voice(VoiceId),
@@ -41,14 +75,49 @@ impl ModulatorHandle {
 pub(crate) struct ModulatorSlot {
     id: u64,
     pub definition: Modulator,
+    control: ControlRequest,
 }
 
 impl ModulatorSlot {
     pub fn new(definition: Modulator) -> Self {
-        let id = NEXT_ID
-            .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
-            .expect("modulator identity exhausted");
-        Self { id, definition }
+        Self {
+            id: next_id(),
+            definition,
+            control: Default::default(),
+        }
+    }
+
+    pub fn same_installation(self, other: Self) -> bool {
+        self.id == other.id
+    }
+
+    pub fn request(&mut self, action: ModulatorAction) {
+        let revision = next_id();
+        self.control.revision = revision;
+        match action {
+            ModulatorAction::Restart { release } => {
+                self.control.restart = revision;
+                self.control.released = release;
+            }
+            ModulatorAction::Release => self.control.released = true,
+        }
+    }
+
+    pub fn control_since(self, previous: Option<Self>) -> Option<ModulatorAction> {
+        let previous = previous
+            .filter(|value| self.same_installation(*value))
+            .map(|value| value.control)
+            .unwrap_or_default();
+        if self.control.revision == previous.revision {
+            return None;
+        }
+        Some(if self.control.restart != previous.restart {
+            ModulatorAction::Restart {
+                release: self.control.released,
+            }
+        } else {
+            ModulatorAction::Release
+        })
     }
 
     pub fn handle(self, owner: ModulatorOwner, slot: usize) -> ModulatorHandle {

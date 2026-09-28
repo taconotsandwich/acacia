@@ -47,6 +47,7 @@ impl MixerEngine {
                 voice_id,
                 slot,
                 modulator,
+                initial_control,
                 mut prepared,
             } => {
                 if slot < crate::MAX_MODULATORS
@@ -57,12 +58,30 @@ impl MixerEngine {
                     voice.modulators[slot] =
                         modulator.map(crate::voice::modulation::ModulatorState::new);
                     voice.effects.sync_modulation(&voice.modulators);
-                    if voice.key_off {
-                        voice.key_off();
+                    if let Some(modulator) = &mut voice.modulators[slot] {
+                        if voice.key_off {
+                            modulator.key_off();
+                        }
+                        if let Some(action) = initial_control {
+                            modulator.control(action);
+                        }
                     }
                 }
                 if let Some(retired) = prepared {
                     self.reclaimer.defer(Reclaim::TimeStretch(retired));
+                }
+            }
+            AudioCommand::ControlVoiceModulator {
+                voice_id,
+                slot,
+                action,
+            } => {
+                if let Some(modulator) = self
+                    .voice_mut(&voice_id)
+                    .and_then(|voice| voice.modulators.get_mut(slot))
+                    .and_then(Option::as_mut)
+                {
+                    modulator.control(action);
                 }
             }
             _ => unreachable!("voice modulation command"),

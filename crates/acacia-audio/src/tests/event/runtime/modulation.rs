@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "modulation/retrigger.rs"]
+mod retrigger;
+
 #[test]
 fn event_modulator_handles_survive_stop_start_and_reject_replacement_and_release() {
     let mut h = Harness::new(8);

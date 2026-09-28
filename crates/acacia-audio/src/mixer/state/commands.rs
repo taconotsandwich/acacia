@@ -219,7 +219,8 @@ impl MixerEngine {
             }
             command @ (AudioCommand::SetVoiceTapeSpeed { .. }
             | AudioCommand::SetVoiceDucking { .. }
-            | AudioCommand::SetVoiceModulator { .. }) => {
+            | AudioCommand::SetVoiceModulator { .. }
+            | AudioCommand::ControlVoiceModulator { .. }) => {
                 self.apply_voice_modulation_command(command)
             }
             AudioCommand::SetVoicePlaybackRate {

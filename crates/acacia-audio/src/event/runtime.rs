@@ -178,7 +178,16 @@ impl AudioEvents {
         Ok(())
     }
     pub fn key_off(&mut self, id: AudioEventId) -> Result<(), AudioError> {
-        self.instance_mut(id)?.key_off = true;
+        let instance = self.instance_mut(id)?;
+        instance.key_off_modulators();
+        if let Some(child) = instance.nested.child
+            && self
+                .instances
+                .get(&child)
+                .is_some_and(|instance| !instance.released)
+        {
+            self.key_off(child)?;
+        }
         Ok(())
     }
     pub fn pause(&mut self, id: AudioEventId) -> Result<(), AudioError> {

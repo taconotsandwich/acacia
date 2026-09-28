@@ -4,6 +4,9 @@ use crate::{
 };
 use std::sync::Arc;
 
+#[path = "modulator_handles/retrigger.rs"]
+mod retrigger;
+
 fn definition() -> Modulator {
     Modulator::volume(ModulatorSource::Random {
         min: 0.5,

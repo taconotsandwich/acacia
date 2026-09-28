@@ -164,7 +164,9 @@ impl AudioEvents {
             child.position = instance.position;
             child.builtins = instance.builtins;
         }
-        child.key_off |= instance.key_off;
+        if instance.key_off && !child.key_off {
+            child.key_off_modulators();
+        }
         Ok(())
     }
 

@@ -19,6 +19,8 @@ mod effects;
 mod layers;
 #[path = "event_modulation.rs"]
 mod modulation;
+#[path = "event_modulation_control.rs"]
+mod modulation_control;
 #[path = "event_snapshots.rs"]
 mod snapshots;
 #[path = "event_time_stretch.rs"]

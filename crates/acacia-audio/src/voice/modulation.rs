@@ -4,7 +4,7 @@ mod combination;
 pub(crate) mod control;
 pub use combination::ModulationCombination;
 pub(crate) use combination::evaluate;
-pub use control::{ModulatorHandle, ModulatorOwner};
+pub use control::{ModulatorAction, ModulatorHandle, ModulatorOwner};
 
 pub const MAX_MODULATORS: usize = 8;
 
@@ -298,6 +298,21 @@ pub(crate) struct ModulatorState {
 }
 
 impl ModulatorState {
+    pub(crate) fn control(&mut self, action: ModulatorAction) {
+        if action.validate(self.definition).is_err() {
+            return;
+        }
+        match action {
+            ModulatorAction::Restart { release } => {
+                *self = Self::new(self.definition);
+                if release {
+                    self.key_off();
+                }
+            }
+            ModulatorAction::Release => self.key_off(),
+        }
+    }
+
     pub(crate) fn new(definition: Modulator) -> Self {
         let phase = match definition.source {
             ModulatorSource::Lfo { phase, .. } => f64::from(phase),

@@ -208,10 +208,14 @@ impl MixerEngine {
                 voice_id,
                 slot,
                 modulator,
+                initial_control,
                 prepared,
             } => {
                 if *slot >= crate::MAX_MODULATORS
                     || modulator.is_some_and(|m| m.validate().is_err())
+                    || initial_control.is_some_and(|action| {
+                        modulator.is_none_or(|value| action.validate(value).is_err())
+                    })
                 {
                     return true;
                 }

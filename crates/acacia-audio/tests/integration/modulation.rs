@@ -3,8 +3,8 @@ use std::sync::Arc;
 use acacia_audio::dsp::Limiter;
 use acacia_audio::ffi::{
     acacia_audio_get_modulation_latency_frames, acacia_audio_modulator_get,
-    acacia_audio_modulator_remove, acacia_audio_voice_get_modulator,
-    acacia_audio_voice_set_modulator,
+    acacia_audio_modulator_release, acacia_audio_modulator_remove, acacia_audio_modulator_restart,
+    acacia_audio_voice_get_modulator, acacia_audio_voice_set_modulator,
 };
 use acacia_audio::{AudioClip, AudioState, DspEffectKind, PlayOptions};
 use acacia_scripting_core::abi::Out;
@@ -90,6 +90,9 @@ fn definition(handle: FfiAudioModulatorHandle) -> Result<FfiAudioModulator, Stat
 fn read(voice: u32) -> Result<FfiAudioModulator, StatusCode> {
     definition(handle(voice)?)
 }
+
+#[path = "modulation_retrigger.rs"]
+mod retrigger;
 
 #[test]
 fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
@@ -415,6 +418,14 @@ fn modulator_handle_ffi_rejects_stale_forged_and_null_handles_without_mutation()
             );
             assert_eq!(
                 acacia_audio_modulator_remove(Some(&handle)),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_audio_modulator_restart(Some(&handle)),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_audio_modulator_release(Some(&handle)),
                 StatusCode::InvalidArgument
             );
             assert!(receiver.is_empty());

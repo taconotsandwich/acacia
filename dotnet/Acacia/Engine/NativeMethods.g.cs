@@ -9160,6 +9160,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Reset phase, random seed and sidechain history; retrigger AHDSR even after key-off. Preserves the handle, source position, loops and pause. Event controls affect current voices; updates retry on queue pressure and preserve control order.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_modulator_restart")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_modulator_restart_native(IntPtr handle);
+
+    internal static StatusCode acacia_audio_modulator_restart(IntPtr handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_modulator_restart_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_modulator_restart_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_modulator_restart", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Begin AHDSR release from the current level. Other source kinds reject release. Preserves source loops; event controls affect current voices without changing future starts. Repeated release is idempotent until restart.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_modulator_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_modulator_release_native(IntPtr handle);
+
+    internal static StatusCode acacia_audio_modulator_release(IntPtr handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_modulator_release_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_modulator_release_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_modulator_release", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Remove this installation and invalidate its handle. A stale handle cannot remove a replacement. Full voice command queues preserve the accepted installation.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_modulator_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

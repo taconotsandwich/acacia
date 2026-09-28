@@ -2490,6 +2490,8 @@ int32_t acacia_audio_analysis_read_spectrum(uint64_t id, acacia_audio_spectrum_s
 int32_t acacia_audio_analysis_read_constant_q(uint64_t id, acacia_audio_constant_q_snapshot* out, float* magnitudes, float* phases, int32_t capacity);
 int32_t acacia_audio_analysis_read_loudness_histogram(uint64_t id, acacia_audio_loudness_snapshot* out, uint64_t* counts, int32_t capacity);
 acacia_status_code acacia_audio_modulator_get(const acacia_audio_modulator_handle* handle, acacia_audio_modulator* out);
+acacia_status_code acacia_audio_modulator_restart(const acacia_audio_modulator_handle* handle);
+acacia_status_code acacia_audio_modulator_release(const acacia_audio_modulator_handle* handle);
 acacia_status_code acacia_audio_modulator_remove(const acacia_audio_modulator_handle* handle);
 acacia_status_code acacia_audio_voice_set_modulator(uint32_t voice, uint32_t slot, const acacia_audio_modulator* modulator, acacia_audio_modulator_handle* out);
 acacia_status_code acacia_audio_voice_get_modulator(uint32_t voice, uint32_t slot, acacia_audio_modulator_handle* out);

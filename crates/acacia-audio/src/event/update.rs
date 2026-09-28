@@ -182,21 +182,11 @@ impl AudioEvents {
             }
             super::effects::sync_effects(voice.id, &instance.effects, audio)?;
             super::routing::sync_sends(voice, &instance.sends, audio)?;
-            for (slot, (current, desired)) in voice
-                .modulators
-                .iter_mut()
-                .zip(instance.modulators)
-                .enumerate()
-            {
-                if *current != desired {
-                    audio.set_modulator(voice.id, slot, desired.map(|value| value.definition))?;
-                    *current = desired;
-                }
-            }
             if instance.key_off && !voice.key_off_sent {
                 audio.key_off(voice.id)?;
                 voice.key_off_sent = true;
             }
+            super::modulation::sync_modulators(voice, &instance.modulators, audio)?;
             if voice.paused != paused {
                 if paused {
                     audio.pause(voice.id)?;

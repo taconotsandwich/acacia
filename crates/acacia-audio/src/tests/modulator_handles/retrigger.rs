@@ -1,0 +1,208 @@
+use super::*;
+use crate::{Fade, LfoWaveform, ModulatorHandle};
+
+struct Fixture {
+    audio: AudioState,
+    engine: crate::mixer::state::MixerEngine,
+    receiver: crossbeam_channel::Receiver<AudioCommand>,
+    voice: crate::VoiceId,
+    handle: ModulatorHandle,
+}
+
+impl Fixture {
+    fn new(source: ModulatorSource) -> Self {
+        let config = AudioConfig {
+            sample_rate: 1000,
+            buffer_size: 64,
+            ..Default::default()
+        };
+        let (sender, receiver) = crossbeam_channel::bounded(8);
+        let mut audio = AudioState::new(sender, &config);
+        let mut engine = crate::mixer::state::MixerEngine::new_from_config(&config);
+        engine.clock = audio.clock_handle();
+        let clip = AudioClip::buffered(Arc::from([1.0; 8192]), 1000, 1, 8192, 8.192);
+        let voice = audio
+            .play(
+                &clip,
+                &PlayOptions {
+                    looping: true,
+                    preset: Some(VoicePreset {
+                        modulators: vec![Some(Modulator::volume(source))],
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let handle = audio.modulator_handle(voice, 0).unwrap().unwrap();
+        for command in receiver.try_iter() {
+            engine.apply_command(command).unwrap();
+        }
+        Self {
+            audio,
+            engine,
+            receiver,
+            voice,
+            handle,
+        }
+    }
+
+    fn render(&mut self, frames: usize, chunk: usize) -> Vec<f32> {
+        let mut output = vec![0.0; frames];
+        let operations = crate::test_allocation::measure_memory_operations(|| {
+            for command in self.receiver.try_iter() {
+                self.engine.apply_command(command).unwrap();
+            }
+            for block in output.chunks_mut(chunk) {
+                self.engine.render(block, block.len(), 1, 1000);
+                self.engine.advance_clock(block.len() as u64);
+            }
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        output
+    }
+}
+
+fn envelope() -> ModulatorSource {
+    ModulatorSource::Ahdsr {
+        attack: 0.01,
+        hold: 0.0,
+        decay: 0.0,
+        sustain: 1.0,
+        release: 0.01,
+    }
+}
+
+#[test]
+fn modulator_restart_replays_phase_and_seed_without_changing_handle_or_transport() {
+    for source in [
+        ModulatorSource::Lfo {
+            waveform: LfoWaveform::Saw,
+            frequency_hz: 7.0,
+            phase: 0.25,
+            min: 0.0,
+            max: 1.0,
+        },
+        ModulatorSource::Random {
+            min: 0.0,
+            max: 1.0,
+            rate_hz: 123.0,
+            seed: 456,
+        },
+        envelope(),
+    ] {
+        let mut f = Fixture::new(source);
+        let expected = f.render(64, 1);
+        for chunk in [3, 16, 64] {
+            let before = f.audio.voice_monitor(f.voice).unwrap().position_seconds();
+            f.audio.restart_modulator(f.handle).unwrap();
+            assert_eq!(f.render(64, chunk), expected);
+            assert_eq!(
+                f.audio.modulator_handle(f.voice, 0).unwrap(),
+                Some(f.handle)
+            );
+            let after = f.audio.voice_monitor(f.voice).unwrap().position_seconds();
+            assert!((after - before - 0.064).abs() < 1e-6);
+        }
+    }
+}
+
+#[test]
+fn modulator_release_uses_current_level_and_restart_reopens_only_its_envelope() {
+    let mut f = Fixture::new(envelope());
+    f.render(5, 5);
+    f.audio.release_modulator(f.handle).unwrap();
+    let released = f.render(5, 1);
+    for (index, value) in released.iter().enumerate() {
+        assert!((value - (0.5 - index as f32 * 0.05)).abs() < 1e-5);
+    }
+    f.audio.release_modulator(f.handle).unwrap();
+    assert!((f.render(1, 1)[0] - 0.25).abs() < 1e-5);
+    f.audio.key_off(f.voice).unwrap();
+    f.audio.restart_modulator(f.handle).unwrap();
+    assert_eq!(f.render(5, 1)[0], 0.0);
+    f.audio
+        .set_modulator(
+            f.voice,
+            1,
+            Some(Modulator::volume(ModulatorSource::Random {
+                min: 1.0,
+                max: 1.0,
+                rate_hz: 0.0,
+                seed: 0,
+            })),
+        )
+        .unwrap();
+    let continued = f.render(6, 3);
+    assert!((continued[0] - 0.5).abs() < 1e-5);
+    assert!(
+        (continued[5] - 1.0).abs() < 1e-5,
+        "unrelated slot installation must not release the restarted envelope"
+    );
+    f.render(8192, 64);
+    assert_eq!(
+        f.audio.voice_monitor(f.voice).unwrap().read().state,
+        crate::PlaybackState::Finished
+    );
+}
+
+#[test]
+fn modulator_restart_clears_sidechain_history() {
+    let definition = Modulator::volume(ModulatorSource::Sidechain {
+        key_bus: crate::BusId(0),
+        attack: 0.0,
+        release: 1.0,
+        floor_db: -60.0,
+        ceiling_db: 0.0,
+        min: 0.0,
+        max: 1.0,
+        invert: false,
+    });
+    let mut state = crate::voice::modulation::ModulatorState::new(definition);
+    assert!(state.next(1000, 1.0) > 0.9);
+    assert!(state.next(1000, 0.0) > 0.9);
+    state.control(crate::ModulatorAction::Restart { release: false });
+    assert_eq!(state.next(1000, 0.0), 0.0);
+}
+
+#[test]
+fn modulator_controls_preserve_pause_and_fail_without_changing_queue_or_identity() {
+    let mut f = Fixture::new(envelope());
+    f.render(5, 1);
+    f.audio.pause(f.voice).unwrap();
+    f.audio.restart_modulator(f.handle).unwrap();
+    let before = f.audio.voice_monitor(f.voice).unwrap().position_seconds();
+    assert_eq!(f.render(64, 64), vec![0.0; 64]);
+    assert_eq!(
+        f.audio.voice_monitor(f.voice).unwrap().position_seconds(),
+        before
+    );
+    f.audio.resume(f.voice).unwrap();
+    assert_eq!(f.render(1, 1), vec![0.0]);
+    for _ in 0..8 {
+        f.audio.set_volume(f.voice, 1.0, Fade::NONE).unwrap();
+    }
+    assert!(matches!(
+        f.audio.restart_modulator(f.handle),
+        Err(AudioError::CommandQueueFull)
+    ));
+    assert!(matches!(
+        f.audio.release_modulator(f.handle),
+        Err(AudioError::CommandQueueFull)
+    ));
+    assert_eq!(
+        f.audio.modulator_handle(f.voice, 0).unwrap(),
+        Some(f.handle)
+    );
+    assert!((f.render(1, 1)[0] - 0.1).abs() < 1e-5);
+    let stale = f.handle;
+    let random = f
+        .audio
+        .set_modulator(f.voice, 0, Some(definition()))
+        .unwrap()
+        .unwrap();
+    assert!(f.audio.restart_modulator(stale).is_err());
+    assert!(f.audio.release_modulator(stale).is_err());
+    assert!(f.audio.release_modulator(random).is_err());
+    assert_eq!(f.receiver.len(), 1);
+}

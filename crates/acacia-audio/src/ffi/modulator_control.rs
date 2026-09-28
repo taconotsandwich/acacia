@@ -136,3 +136,46 @@ pub extern "C" fn acacia_audio_modulator_remove(
     }
     .map_or_else(|error| error, |()| StatusCode::Ok)
 }
+
+/// Restarts or releases the installation behind a live handle.
+fn control(handle: In<'_, FfiAudioModulatorHandle>, release: bool) -> StatusCode {
+    let handle = match resolve(handle) {
+        Ok(handle) => handle,
+        Err(error) => return error,
+    };
+    match handle.owner {
+        ModulatorOwner::Voice(_) => change(|audio| {
+            if release {
+                audio.release_modulator(handle)
+            } else {
+                audio.restart_modulator(handle)
+            }
+        }),
+        ModulatorOwner::Event(_) => super::event::change(|events| {
+            if release {
+                events.release_modulator(handle)
+            } else {
+                events.restart_modulator(handle)
+            }
+        }),
+    }
+    .map_or_else(|error| error, |()| StatusCode::Ok)
+}
+
+/// Reset phase/seed/history and retrigger AHDSR, preserving handle and transport.
+/// Event controls affect current voices and retry delivery under queue pressure.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_modulator_restart(
+    handle: In<'_, FfiAudioModulatorHandle>,
+) -> StatusCode {
+    control(handle, false)
+}
+
+/// Release AHDSR from its current level. Other kinds reject release. Preserves
+/// transport; event controls affect current voices, not future starts.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_modulator_release(
+    handle: In<'_, FfiAudioModulatorHandle>,
+) -> StatusCode {
+    control(handle, true)
+}

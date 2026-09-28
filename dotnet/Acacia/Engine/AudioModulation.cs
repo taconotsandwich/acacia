@@ -37,6 +37,20 @@ public readonly struct AudioModulation : IEquatable<AudioModulation>
         AudioInterop.Check(NativeMethods.acacia_audio_modulator_remove((IntPtr)(&handle)), "Modulator removal failed");
     }
 
+    /// <summary>Reset phase, random seed and sidechain history; retrigger AHDSR even after key-off. Preserves the handle, playback position, loops and pause. Event controls affect current voices and retry delivery when the queue is full.</summary>
+    public unsafe void Restart()
+    {
+        FfiAudioModulatorHandle handle = RequireHandle();
+        AudioInterop.Check(NativeMethods.acacia_audio_modulator_restart((IntPtr)(&handle)), "Modulator restart failed");
+    }
+
+    /// <summary>Begin AHDSR release from the current level. Other source kinds reject release. Preserves source loops; event controls affect current voices without changing future starts.</summary>
+    public unsafe void Release()
+    {
+        FfiAudioModulatorHandle handle = RequireHandle();
+        AudioInterop.Check(NativeMethods.acacia_audio_modulator_release((IntPtr)(&handle)), "Modulator release failed");
+    }
+
     public bool Equals(AudioModulation other) => _handle.Id == other._handle.Id && _handle.Owner == other._handle.Owner && _handle.Kind == other._handle.Kind && _handle.Slot == other._handle.Slot;
     public override bool Equals(object? obj) => obj is AudioModulation other && Equals(other);
     public override int GetHashCode() => HashCode.Combine(_handle.Id, _handle.Owner, _handle.Kind, _handle.Slot);

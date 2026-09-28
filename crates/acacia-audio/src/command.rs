@@ -275,7 +275,13 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         slot: usize,
         modulator: Option<crate::Modulator>,
+        initial_control: Option<crate::ModulatorAction>,
         prepared: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+    },
+    ControlVoiceModulator {
+        voice_id: VoiceId,
+        slot: usize,
+        action: crate::ModulatorAction,
     },
     SetVoiceTapeSpeed {
         voice_id: VoiceId,

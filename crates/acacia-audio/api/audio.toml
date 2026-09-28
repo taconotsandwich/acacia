@@ -3401,6 +3401,20 @@ params = [{ name = "handle", type = "*const AudioModulatorHandle" }, { name = "o
 doc = "Read the accepted definition through a live installation handle. Kind 0/1 selects voice/event ownership. Zero, stale, replaced or retired handles are rejected without changing output."
 
 [[functions]]
+name = "acacia_audio_modulator_restart"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "handle", type = "*const AudioModulatorHandle" }]
+doc = "Reset phase, random seed and sidechain history; retrigger AHDSR even after key-off. Preserves the handle, source position, loops and pause. Event controls affect current voices; updates retry on queue pressure and preserve control order."
+
+[[functions]]
+name = "acacia_audio_modulator_release"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "handle", type = "*const AudioModulatorHandle" }]
+doc = "Begin AHDSR release from the current level. Other source kinds reject release. Preserves source loops; event controls affect current voices without changing future starts. Repeated release is idempotent until restart."
+
+[[functions]]
 name = "acacia_audio_modulator_remove"
 package = "acacia-audio"
 returns = "StatusCode"
