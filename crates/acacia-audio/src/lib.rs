@@ -28,6 +28,7 @@ pub mod source_graph;
 pub mod spatial;
 pub mod state;
 pub mod stream;
+mod time_pitch;
 mod transport;
 pub mod voice;
 

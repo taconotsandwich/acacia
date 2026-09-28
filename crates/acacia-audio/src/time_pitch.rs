@@ -1,0 +1,252 @@
+use std::collections::VecDeque;
+
+use timestretch::stretch::PhaseVocoder;
+
+use crate::resample::{
+    MAX_FILTER_LOOKAHEAD, ResampleScratch, ResampleSpec, convert_source_format_into,
+    snap_source_frame,
+};
+
+pub(crate) const WINDOW: usize = 2048;
+pub(crate) const HOP: usize = WINDOW / 32;
+pub(crate) const MIN_RATE: f64 = 0.25;
+pub(crate) const MAX_RATE: f64 = 4.0;
+const MAX_STRETCH: f64 = MAX_RATE / MIN_RATE;
+
+struct Segment {
+    position: f64,
+    frames: usize,
+    pitch: f64,
+}
+
+/// A prepared streaming phase vocoder followed by band-limited resampling.
+/// Input advances in analysis hops; output duration and musical pitch are
+/// independent. All storage, FFT plans and filter tables are prepared here,
+/// before ownership moves to the render thread.
+pub(crate) struct TimePitchProcessor {
+    channels: usize,
+    sample_rate: u32,
+    vocoders: Vec<PhaseVocoder>,
+    windows: Vec<Vec<f32>>,
+    chunks: Vec<Vec<f32>>,
+    filled: usize,
+    stretched: Vec<f32>,
+    synthesis_end: f64,
+    output_fraction: f64,
+    segments: VecDeque<Segment>,
+    resample: ResampleScratch,
+    converted: Vec<f32>,
+    output: VecDeque<f32>,
+}
+
+impl TimePitchProcessor {
+    pub(crate) fn new(channels: usize, sample_rate: u32) -> Self {
+        assert!((1..=crate::dsp::MAX_CHANNELS).contains(&channels));
+        let sample_rate = sample_rate.max(1);
+        let vocoders = (0..channels)
+            .map(|_| {
+                let mut vocoder = PhaseVocoder::new(WINDOW, HOP, 1.0, sample_rate, 0.0);
+                vocoder.reserve_streaming_capacity(WINDOW, MAX_STRETCH);
+                vocoder
+            })
+            .collect();
+        let mut result = Self {
+            channels,
+            sample_rate,
+            vocoders,
+            windows: (0..channels).map(|_| vec![0.0; WINDOW]).collect(),
+            chunks: (0..channels)
+                .map(|_| Vec::with_capacity(HOP * MAX_STRETCH as usize + 1))
+                .collect(),
+            filled: 0,
+            stretched: Vec::with_capacity((WINDOW * 2 + MAX_FILTER_LOOKAHEAD * 2) * channels),
+            synthesis_end: MAX_FILTER_LOOKAHEAD as f64,
+            output_fraction: 0.0,
+            segments: VecDeque::with_capacity(WINDOW / HOP + MAX_FILTER_LOOKAHEAD + 1),
+            resample: ResampleScratch::default(),
+            converted: Vec::with_capacity((HOP * MAX_RATE as usize + 1) * channels),
+            output: VecDeque::with_capacity((WINDOW * MAX_RATE as usize + HOP * 8) * channels),
+        };
+        result.reset();
+        result
+    }
+
+    /// Upper bound for priming a one-input/one-output pitch effect, including
+    /// the sinc lookahead at the minimum supported transposition ratio.
+    pub(crate) const fn pitch_latency() -> usize {
+        WINDOW + MAX_FILTER_LOOKAHEAD * 4 + HOP
+    }
+
+    /// Return false without consuming input when the caller must drain output.
+    pub(crate) fn push(&mut self, frame: &[f32], tempo: f64, pitch: f64) -> bool {
+        assert_eq!(frame.len(), self.channels);
+        let maximum_batch = (MAX_FILTER_LOOKAHEAD + HOP) * 4 + 2;
+        if self.output.capacity() - self.output.len() < maximum_batch * self.channels {
+            return false;
+        }
+        for (channel, window) in self.windows.iter_mut().enumerate() {
+            // Mid/side analysis keeps a centered stereo signal phase coherent.
+            let sample = if self.channels == 2 {
+                if channel == 0 {
+                    (frame[0] + frame[1]) * 0.5
+                } else {
+                    (frame[0] - frame[1]) * 0.5
+                }
+            } else {
+                frame[channel]
+            };
+            window[self.filled] = if sample.is_finite() { sample } else { 0.0 };
+        }
+        self.filled += 1;
+        if self.filled == WINDOW {
+            let tempo = if tempo.is_finite() {
+                tempo.clamp(MIN_RATE, MAX_RATE)
+            } else {
+                1.0
+            };
+            let pitch = if pitch.is_finite() {
+                pitch.clamp(MIN_RATE, MAX_RATE)
+            } else {
+                1.0
+            };
+            self.synthesize(tempo, pitch);
+            for window in &mut self.windows {
+                window.copy_within(HOP.., 0);
+            }
+            self.filled -= HOP;
+        }
+        true
+    }
+
+    pub(crate) fn pop(&mut self, frame: &mut [f32]) -> bool {
+        assert_eq!(frame.len(), self.channels);
+        if self.output.len() < self.channels {
+            return false;
+        }
+        for sample in frame {
+            *sample = self.output.pop_front().expect("complete output frame");
+        }
+        true
+    }
+
+    pub(crate) fn reset(&mut self) {
+        for vocoder in &mut self.vocoders {
+            vocoder.reset_streaming_state();
+        }
+        for window in &mut self.windows {
+            window.fill(0.0);
+        }
+        self.filled = 0;
+        self.stretched.clear();
+        self.stretched
+            .resize(MAX_FILTER_LOOKAHEAD * self.channels, 0.0);
+        self.synthesis_end = MAX_FILTER_LOOKAHEAD as f64;
+        self.output_fraction = 0.0;
+        self.segments.clear();
+        self.output.clear();
+    }
+
+    fn synthesize(&mut self, tempo: f64, pitch: f64) {
+        let ratio = pitch / tempo;
+        for ((vocoder, window), chunk) in self
+            .vocoders
+            .iter_mut()
+            .zip(&self.windows)
+            .zip(&mut self.chunks)
+        {
+            vocoder.set_stretch_ratio(ratio);
+            vocoder
+                .process_streaming_into(window, chunk)
+                .expect("prepared analysis window");
+        }
+        let frames = self.chunks[0].len();
+        assert!(self.stretched.len() + frames * self.channels <= self.stretched.capacity());
+        for frame in 0..frames {
+            for chunk in &self.chunks {
+                self.stretched.push(chunk[frame]);
+            }
+        }
+
+        // Place output samples on one continuous clock. Rounding each hop's
+        // duration separately would change tempo and drift at fractional rates.
+        let duration = HOP as f64 / tempo;
+        let end = snap_source_frame(self.output_fraction + duration);
+        let first_offset = self.output_fraction.ceil() - self.output_fraction;
+        let output_frames = (end.ceil() - self.output_fraction.ceil()) as usize;
+        assert!(self.segments.len() < self.segments.capacity());
+        self.segments.push_back(Segment {
+            position: self.synthesis_end + first_offset * pitch,
+            frames: output_frames,
+            pitch,
+        });
+        self.output_fraction = end.fract();
+        self.synthesis_end += HOP as f64 * ratio;
+        self.render_ready();
+    }
+
+    fn render_ready(&mut self) {
+        let ready_end =
+            (self.stretched.len() / self.channels).saturating_sub(MAX_FILTER_LOOKAHEAD) as f64;
+        while let Some(segment) = self.segments.front_mut() {
+            let available =
+                snap_source_frame((ready_end - segment.position).max(0.0) / segment.pitch).ceil()
+                    as usize;
+            let frames = segment.frames.min(available);
+            if frames == 0 {
+                break;
+            }
+            segment.position = convert_source_format_into(
+                &self.stretched,
+                ResampleSpec {
+                    history: &[],
+                    input_channels: self.channels,
+                    source_rate: (segment.pitch * f64::from(self.sample_rate)).into(),
+                    output_rate: self.sample_rate,
+                    source_phase: segment.position,
+                    output_channels: self.channels,
+                    max_output_frames: frames,
+                },
+                &mut self.converted,
+                &mut self.resample,
+            );
+            assert_eq!(self.converted.len(), frames * self.channels);
+            assert!(self.output.len() + self.converted.len() <= self.output.capacity());
+            if self.channels == 2 {
+                for pair in self.converted.as_chunks_mut::<2>().0 {
+                    let (mid, side) = (pair[0], pair[1]);
+                    pair[0] = mid + side;
+                    pair[1] = mid - side;
+                }
+            }
+            self.output.extend(
+                self.converted
+                    .iter()
+                    .map(|&sample| if sample.is_finite() { sample } else { 0.0 }),
+            );
+            segment.frames -= frames;
+            if segment.frames == 0 {
+                self.segments.pop_front();
+            } else {
+                break;
+            }
+        }
+        let next = self
+            .segments
+            .front()
+            .map_or(self.synthesis_end, |segment| segment.position);
+        let discarded = (next.floor() as usize).saturating_sub(MAX_FILTER_LOOKAHEAD);
+        if discarded != 0 {
+            let samples = discarded * self.channels;
+            self.stretched.copy_within(samples.., 0);
+            self.stretched.truncate(self.stretched.len() - samples);
+            self.synthesis_end -= discarded as f64;
+            for segment in &mut self.segments {
+                segment.position -= discarded as f64;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/time_pitch.rs"]
+mod tests;

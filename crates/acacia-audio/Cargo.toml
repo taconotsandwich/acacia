@@ -104,6 +104,7 @@ crossbeam-channel.workspace = true
 crossbeam-utils.workspace = true
 rtrb.workspace = true
 realfft                     = { workspace = true, optional = true }
+timestretch.workspace = true
 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 cpal.workspace = true

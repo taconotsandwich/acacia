@@ -9,7 +9,7 @@ impl DspEffectConfig {
     ) -> Box<dyn DspEffect> {
         let mut effect: Box<dyn DspEffect> = match self {
             Self::MultibandDynamics { .. } => Box::new(MultibandDynamics::new(sample_rate)),
-            Self::PitchShift { .. } => Box::new(PitchShift::new(channels)),
+            Self::PitchShift { .. } => Box::new(PitchShift::new(channels, sample_rate)),
             Self::Normalize { .. } => Box::new(Normalize::new(sample_rate)),
             Self::LowPass { .. } => Box::new(LowPass::new(sample_rate)),
             Self::HighPass { .. } => Box::new(HighPass::new(sample_rate)),

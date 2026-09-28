@@ -208,6 +208,7 @@ hashbrown = "=0.17.1"
 foldhash = "=0.2.0"
 proptest = "=1.12.0"
 realfft = "=3.5.1"
+timestretch = "=0.15.0"
 xxhash-rust = { version = "=0.8.19", features = ["xxh3", "xxh64"] }
 linkme = "=0.3.37"
 bytemuck = { version = "=1.25.2", features = ["derive"] }
