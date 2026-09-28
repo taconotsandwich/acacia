@@ -134,6 +134,7 @@ fn nested_global_and_local_pitch_curves_compose_before_start_and_react_live() {
     h.definitions.insert("leaf".into(), handle);
     let mut parent = mapped(
         Instrument::Nested {
+            inherit_bus: false,
             inherit_parameters: false,
             event: "leaf".into(),
             parameters: Default::default(),

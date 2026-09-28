@@ -70,6 +70,7 @@ impl AudioEvents {
         ) {
             let time_stretch = self.effective_time_stretch(source);
             let child = self.instances.get_mut(&child).expect("created child");
+            child.nested.inherited_bus = source.nested.inherit_bus.then(|| source.bus().to_owned());
             super::nested::parameters::apply(source, child);
             child.inherited = super::nested::InheritedControls {
                 ducking: source.ducking_envelope(

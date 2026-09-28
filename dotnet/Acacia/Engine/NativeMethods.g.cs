@@ -9662,6 +9662,78 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read the effective playback and automation bus name, inherited or authored. Returns UTF-8 length, or -1 on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_bus")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_event_get_bus_native(uint id, IntPtr @out, int capacity);
+
+    internal static int acacia_audio_event_get_bus(uint id, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_bus_native(id, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_bus_native(id, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_bus", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read nested bus inheritance (0/1), or 255 on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_inherit_bus")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_audio_event_get_inherit_bus_native(uint id);
+
+    internal static byte acacia_audio_event_get_inherit_bus(uint id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_inherit_bus_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_inherit_bus_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_inherit_bus", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Select parent bus inheritance before starting or after stopping a nested instrument. Child effects, sends and timeline remain independent.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_inherit_bus")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_set_inherit_bus_native(uint id, byte enabled);
+
+    internal static StatusCode acacia_audio_event_set_inherit_bus(uint id, byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_set_inherit_bus_native(id, enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_set_inherit_bus_native(id, enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_inherit_bus", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read nested parameter inheritance (0/1), or 255 on error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_inherit_parameters")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

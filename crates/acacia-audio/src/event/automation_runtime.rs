@@ -20,8 +20,8 @@ impl AudioEvents {
                 AutomationTarget::Transposition => {}
                 AutomationTarget::EffectParam { slot, index } => {
                     let bus = mixer
-                        .find_bus(&instance.definition.bus)
-                        .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?;
+                        .find_bus(instance.bus())
+                        .ok_or_else(|| AudioError::InvalidBus(instance.bus().to_owned()))?;
                     let current = mixer
                         .bus(bus)
                         .and_then(|b| b.effects.get(*slot as usize))
@@ -40,8 +40,8 @@ impl AudioEvents {
                 }
                 AutomationTarget::SendLevel { target_bus } => {
                     let source = mixer
-                        .find_bus(&instance.definition.bus)
-                        .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?;
+                        .find_bus(instance.bus())
+                        .ok_or_else(|| AudioError::InvalidBus(instance.bus().to_owned()))?;
                     let target = mixer
                         .find_bus(target_bus)
                         .ok_or_else(|| AudioError::InvalidBus(target_bus.clone()))?;

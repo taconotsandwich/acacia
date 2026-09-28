@@ -9,10 +9,13 @@ use super::{
 use crate::{AudioError, AudioMixer, Placement};
 
 pub(super) mod parameters;
+mod routing;
 
 #[derive(Default)]
 pub(super) struct NestedState {
     pub inherit_parameters: bool,
+    pub inherit_bus: bool,
+    pub inherited_bus: Option<String>,
     pub inherited_parameters: Vec<Option<f32>>,
     pub parent: Option<AudioEventId>,
     pub reference: String,

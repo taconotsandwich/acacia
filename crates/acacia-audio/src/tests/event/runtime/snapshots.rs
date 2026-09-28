@@ -277,6 +277,7 @@ fn snapshot_assets_roundtrip_validate_references_and_work_as_nested_children() {
     let parent = h
         .events
         .create(Arc::new(definition(Instrument::Nested {
+            inherit_bus: false,
             inherit_parameters: false,
             event: "snapshot-event".into(),
             parameters: Default::default(),

@@ -61,6 +61,27 @@ public sealed class AudioEventInstance : IDisposable
         get { ThrowIfReleased(); return AudioInterop.ReadText(Id, NativeMethods.acacia_audio_event_get_asset_reference); }
     }
 
+    /// <summary>Effective playback and bus-automation destination, inherited or authored.</summary>
+    public string BusName
+    {
+        get { ThrowIfReleased(); return AudioInterop.ReadText(Id, NativeMethods.acacia_audio_event_get_bus); }
+    }
+
+    /// <summary>For nested instruments, route children through this event's effective bus. Change before Start or after stopping; effects, sends and timeline remain the child's. The choice survives restarts.</summary>
+    public bool InheritBus
+    {
+        get
+        {
+            ThrowIfReleased();
+            return AudioInterop.ReadBool(NativeMethods.acacia_audio_event_get_inherit_bus(Id), "Bus inheritance read failed");
+        }
+        set
+        {
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_inherit_bus(Id, value ? (byte)1 : (byte)0), "Bus inheritance change failed");
+        }
+    }
+
     /// <summary>For nested instruments, follow matching local parent parameters on the next update. Explicit overrides and read-only child parameters are excluded. Numeric kinds must match and values clamp to child ranges; labels map by name. Disabling restores independently edited child values. Unloaded children are validated on load.</summary>
     public bool InheritParameters
     {

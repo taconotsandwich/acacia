@@ -263,6 +263,7 @@ fn command_cycles_and_shared_nested_depth_limit_bound_each_update() {
                 launch(&format!("event-{}", i + 1))
             } else {
                 definition(Instrument::Nested {
+                    inherit_bus: false,
                     inherit_parameters: false,
                     event: format!("event-{}", i + 1),
                     parameters: Default::default(),

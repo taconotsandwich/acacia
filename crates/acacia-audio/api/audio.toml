@@ -3552,6 +3552,27 @@ params = []
 doc = "Fixed sidechain modulation key delay in DSP samples, or -1 on error. Independent of callback length."
 
 [[functions]]
+name = "acacia_audio_event_get_bus"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "id", type = "u32" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+doc = "Read the effective playback and automation bus name, inherited or authored. Returns UTF-8 length, or -1 on error."
+
+[[functions]]
+name = "acacia_audio_event_get_inherit_bus"
+package = "acacia-audio"
+returns = "u8"
+params = [{ name = "id", type = "u32" }]
+doc = "Read nested bus inheritance (0/1), or 255 on error."
+
+[[functions]]
+name = "acacia_audio_event_set_inherit_bus"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u32" }, { name = "enabled", type = "u8" }]
+doc = "Select parent bus inheritance before starting or after stopping a nested instrument. Child effects, sends and timeline remain independent."
+
+[[functions]]
 name = "acacia_audio_event_get_inherit_parameters"
 package = "acacia-audio"
 returns = "u8"

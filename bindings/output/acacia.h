@@ -2511,6 +2511,9 @@ acacia_status_code acacia_audio_event_set_effect_param(uint32_t event, uint32_t 
 uint8_t acacia_audio_event_get_effect_bypass(uint32_t event, uint32_t slot);
 acacia_status_code acacia_audio_event_set_effect_bypass(uint32_t event, uint32_t slot, uint8_t bypass);
 int32_t acacia_audio_get_modulation_latency_frames(void);
+int32_t acacia_audio_event_get_bus(uint32_t id, uint8_t* out, int32_t capacity);
+uint8_t acacia_audio_event_get_inherit_bus(uint32_t id);
+acacia_status_code acacia_audio_event_set_inherit_bus(uint32_t id, uint8_t enabled);
 uint8_t acacia_audio_event_get_inherit_parameters(uint32_t id);
 acacia_status_code acacia_audio_event_set_inherit_parameters(uint32_t id, uint8_t enabled);
 acacia_status_code acacia_audio_event_get_child(uint32_t id, uint32_t* out);

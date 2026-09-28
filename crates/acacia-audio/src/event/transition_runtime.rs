@@ -191,8 +191,8 @@ impl AudioEvents {
         let options = super::voice_options::EventVoiceOptions {
             time_stretch: self.effective_time_stretch(instance),
             bus: mixer
-                .find_bus(&instance.definition.bus)
-                .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?,
+                .find_bus(instance.bus())
+                .ok_or_else(|| AudioError::InvalidBus(instance.bus().to_owned()))?,
             volume,
             playback_rate,
             seconds,

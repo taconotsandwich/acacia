@@ -6,6 +6,22 @@ namespace Acacia.Engine.Tests;
 public class AudioEventApiTests
 {
     [Fact]
+    public void BusInheritanceReportsUnavailableAndReleasedInstances()
+    {
+        Assert.Equal(byte.MaxValue, NativeMethods.acacia_audio_event_get_inherit_bus(1));
+        Assert.NotEqual(0, (int)NativeMethods.acacia_audio_event_set_inherit_bus(1, 1));
+        Assert.Equal(-1, NativeMethods.acacia_audio_event_get_bus(1, IntPtr.Zero, 0));
+        var instance = new AudioEventInstance(1);
+        Assert.Throws<InvalidOperationException>(() => instance.InheritBus);
+        Assert.Throws<InvalidOperationException>(() => instance.InheritBus = true);
+        Assert.Throws<InvalidOperationException>(() => instance.BusName);
+        instance.Invalidate();
+        Assert.Throws<ObjectDisposedException>(() => instance.InheritBus);
+        Assert.Throws<ObjectDisposedException>(() => instance.InheritBus = false);
+        Assert.Throws<ObjectDisposedException>(() => instance.BusName);
+    }
+
+    [Fact]
     public void ParameterInheritanceReportsUnavailableAndReleasedInstances()
     {
         Assert.Equal(byte.MaxValue, NativeMethods.acacia_audio_event_get_inherit_parameters(1));

@@ -46,8 +46,8 @@ pub enum Instrument {
         #[serde(default)]
         duration_seconds: Option<f32>,
     },
-    /// Own one instance of another event asset. The child keeps its own bus,
-    /// effects and timeline; parent gain, playback rate, pause and placement are inherited.
+    /// Own one instance of another event asset. The child keeps its own effects
+    /// and timeline; parent gain, playback rate, pause and placement are inherited.
     Nested {
         event: String,
         #[serde(default)]
@@ -56,6 +56,10 @@ pub enum Instrument {
         /// overrides above take precedence. Child base values remain independent.
         #[serde(default)]
         inherit_parameters: bool,
+        /// Route the child through the parent's effective bus. Otherwise the
+        /// child uses its own authored bus. Selected when the child starts.
+        #[serde(default)]
+        inherit_bus: bool,
     },
     /// Up to sixteen clips, loaded and submitted together. The event timeline
     /// measures output time; each layer keeps its own pitched clip playhead.

@@ -96,6 +96,13 @@ impl EventInstance {
             layer_start: None,
             auto_release: false,
             nested: super::nested::NestedState {
+                inherit_bus: matches!(
+                    definition.instrument,
+                    super::Instrument::Nested {
+                        inherit_bus: true,
+                        ..
+                    }
+                ),
                 inherit_parameters: matches!(
                     definition.instrument,
                     super::Instrument::Nested {
@@ -182,6 +189,15 @@ impl EventInstance {
 
     pub fn definition(&self) -> &AudioEventDefinition {
         &self.definition
+    }
+
+    /// Effective bus for playback and bus automation. A nested parent may
+    /// override the asset's bus when creating this instance.
+    pub fn bus(&self) -> &str {
+        self.nested
+            .inherited_bus
+            .as_deref()
+            .unwrap_or(&self.definition.bus)
     }
     pub fn state(&self) -> EventState {
         self.state

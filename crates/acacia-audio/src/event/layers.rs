@@ -40,8 +40,8 @@ impl AudioEvents {
             clips.push(clip);
         }
         let bus = mixer
-            .find_bus(&instance.definition.bus)
-            .ok_or_else(|| AudioError::InvalidBus(instance.definition.bus.clone()))?;
+            .find_bus(instance.bus())
+            .ok_or_else(|| AudioError::InvalidBus(instance.bus().to_owned()))?;
         let start = beat.quantize(
             instance
                 .requested_start

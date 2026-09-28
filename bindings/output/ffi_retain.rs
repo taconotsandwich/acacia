@@ -273,6 +273,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_asset_reference();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_bus();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_child();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_concurrency_owner();
@@ -286,6 +288,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_event_get_effect_type();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_inherit_bus();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_inherit_parameters();
         #[cfg(feature = "acacia-audio")]
@@ -329,6 +333,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_event_set_effect_bypass();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_set_effect_param();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_set_inherit_bus();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_set_inherit_parameters();
         #[cfg(feature = "acacia-audio")]
@@ -3071,6 +3077,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_asset_reference as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_bus as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_child as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_concurrency_owner as *const () as usize);
@@ -3084,6 +3092,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_event_get_effect_type as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_inherit_bus as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_inherit_parameters as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -3127,6 +3137,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_event_set_effect_bypass as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_set_effect_param as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_set_inherit_bus as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_set_inherit_parameters as *const () as usize);
     #[cfg(feature = "acacia-audio")]
