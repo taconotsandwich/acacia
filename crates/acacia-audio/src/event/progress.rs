@@ -1,6 +1,7 @@
 use super::instance::{AudioEventId, EventInstance, EventState};
 use super::{AudioEvents, AudioNotice, Instrument};
 use crate::AudioMixer;
+mod layered;
 
 impl AudioEvents {
     pub(super) fn update_progress(
@@ -116,13 +117,22 @@ impl AudioEvents {
                 paused |= control.paused;
                 bus = control.parent;
             }
-            if let Some(start) = instance.start_at.as_ref().filter(|_| !paused) {
-                instance.timeline +=
-                    endpoint.saturating_sub(last.max(start.dsp_sample())) as f64 / rate;
+            let frames = instance
+                .start_at
+                .as_ref()
+                .filter(|_| !paused)
+                .map_or(0, |start| {
+                    endpoint.saturating_sub(last.max(start.dsp_sample()))
+                });
+            let elapsed = frames as f64 / rate;
+            if matches!(instance.definition.instrument, Instrument::Layered { .. }) {
+                self.advance_layered_timeline(id, instance, frames, endpoint, rate);
+            } else {
+                instance.timeline += elapsed;
+                self.emit_markers(id, instance, previous, endpoint, rate);
             }
-            self.emit_markers(id, instance, previous, endpoint, rate);
-            instance.played_seconds += instance.timeline - previous;
-            instance.timeline - previous
+            instance.played_seconds += elapsed;
+            elapsed
         } else {
             let mut played = instance.played_seconds;
             for voice in &mut instance.voices {

@@ -116,36 +116,43 @@ fn automatic_region_transitions_resolve_the_same_offset() {
 
 #[test]
 fn a_region_offset_preserves_the_clip_loop_and_rearms_its_markers() {
-    let mut data = with_destination(
-        false,
-        TransitionDestination::Region {
-            name: "chorus".into(),
-            offset_seconds: 0.125,
-        },
-    );
-    data.timeline.loop_region = Some(Region {
-        name: "loop".into(),
-        start: 0.5,
-        end: 0.75,
-    });
-    data.timeline.markers.push(Marker {
-        name: "loop".into(),
-        position_seconds: 0.5,
-    });
-    let mut h = Harness::new(16);
-    let id = start_pcm(&mut h, data);
-    h.events.trigger_transition(id, "to-chorus", None).unwrap();
-    h.tick();
-    let output = h.render(6480);
-    assert!((output[6000 * 2] - 0.5 * std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6);
-    h.tick();
-    assert!((h.events.timeline_position(id) - 0.51).abs() < 1e-8);
-    assert!(h.events.drain_notices().any(|notice| notice
-        == AudioNotice::Marker {
-            event: id,
-            marker: 4,
-            dsp_sample: 6016,
-        }));
+    for layered in [false, true] {
+        let mut data = with_destination(
+            layered,
+            TransitionDestination::Region {
+                name: "chorus".into(),
+                offset_seconds: 0.125,
+            },
+        );
+        data.timeline.loop_region = Some(Region {
+            name: "loop".into(),
+            start: 0.5,
+            end: 0.75,
+        });
+        data.timeline.markers.push(Marker {
+            name: "loop".into(),
+            position_seconds: 0.5,
+        });
+        let mut h = Harness::new(16);
+        let id = start_pcm(&mut h, data);
+        h.events.trigger_transition(id, "to-chorus", None).unwrap();
+        h.tick();
+        let output = h.render(6480);
+        let expected = 0.5 * std::f32::consts::FRAC_1_SQRT_2 * if layered { 2.0 } else { 1.0 };
+        assert!((output[6000 * 2] - expected).abs() < 1e-6);
+        h.tick();
+        assert!(
+            (h.events.timeline_position(id) - 0.51).abs() < 1e-8,
+            "layered={layered}, timeline={}",
+            h.events.timeline_position(id)
+        );
+        assert!(h.events.drain_notices().any(|notice| notice
+            == AudioNotice::Marker {
+                event: id,
+                marker: 4,
+                dsp_sample: 6016,
+            }));
+    }
 }
 
 #[test]

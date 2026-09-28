@@ -21,6 +21,8 @@ mod layer_seek;
 mod layer_stream_seek;
 #[path = "runtime/layers.rs"]
 mod layers;
+#[path = "runtime/loop_progress.rs"]
+mod loop_progress;
 #[path = "runtime/modulation.rs"]
 mod modulation;
 #[path = "runtime/musical_starts.rs"]
