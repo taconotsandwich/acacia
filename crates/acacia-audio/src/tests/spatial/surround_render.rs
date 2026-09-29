@@ -65,6 +65,7 @@ impl Harness {
     fn pan(&self, pan: f32) {
         self.sender
             .send(AudioCommand::UpdateVoice {
+                source_rotation: None,
                 voice_id: self.voice,
                 listeners: Default::default(),
                 volume: 1.0,

@@ -2,6 +2,18 @@ use super::*;
 
 impl MixerEngine {
     pub(super) fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
+        if let AudioCommand::UpdateVoice {
+            source_rotation: Some(rotation),
+            ..
+        }
+        | AudioCommand::SetVoicePosition {
+            source_rotation: Some(rotation),
+            ..
+        } = command
+            && crate::channels::ambisonics::normalize_rotation(*rotation).is_err()
+        {
+            return true;
+        }
         if let AudioCommand::SetAmbisonicRotation { rotation, .. } = command {
             return crate::channels::ambisonics::normalize_rotation(*rotation).is_err();
         }

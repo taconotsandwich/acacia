@@ -339,6 +339,7 @@ pub enum AudioCommand {
         spatial: SpatialParams,
     },
     SetVoicePosition {
+        source_rotation: Option<glam::Quat>,
         voice_id: VoiceId,
         position: Vec3,
     },
@@ -351,6 +352,7 @@ pub enum AudioCommand {
         occlusion: crate::OcclusionParams,
     },
     UpdateVoice {
+        source_rotation: Option<glam::Quat>,
         voice_id: VoiceId,
         listeners: crate::ListenerSelection,
         volume: f32,

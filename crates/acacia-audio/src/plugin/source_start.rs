@@ -51,12 +51,20 @@ fn reset_added(
 fn start_sources(
     #[cfg(feature = "dimension-3d")] mut sources_3d: Query<
         '_,
-        (Entity, &'static mut AudioSource3D),
+        (
+            Entity,
+            &'static mut AudioSource3D,
+            Option<&'static acacia_ecs::GlobalTransform3D>,
+        ),
         Active,
     >,
     #[cfg(feature = "dimension-2d")] mut sources_2d: Query<
         '_,
-        (Entity, &'static mut AudioSource2D),
+        (
+            Entity,
+            &'static mut AudioSource2D,
+            Option<&'static acacia_ecs::GlobalTransform2D>,
+        ),
         Active,
     >,
     state: Option<ResMut<'_, AudioState>>,
@@ -66,7 +74,7 @@ fn start_sources(
     let Some(mut state) = state else { return };
     starts.seen.clear();
     #[cfg(feature = "dimension-3d")]
-    for (entity, source) in sources_3d.iter_mut() {
+    for (entity, source, transform) in sources_3d.iter_mut() {
         update_source(
             &mut state,
             server.as_deref(),
@@ -76,10 +84,11 @@ fn start_sources(
                 domain: AudioSourceDomain::Source3D,
             },
             &mut source.settings,
+            transform.map(|transform| (transform.position, transform.rotation)),
         );
     }
     #[cfg(feature = "dimension-2d")]
-    for (entity, source) in sources_2d.iter_mut() {
+    for (entity, source, transform) in sources_2d.iter_mut() {
         update_source(
             &mut state,
             server.as_deref(),
@@ -89,6 +98,12 @@ fn start_sources(
                 domain: AudioSourceDomain::Source2D,
             },
             &mut source.settings,
+            transform.map(|transform| {
+                (
+                    transform.position.extend(0.0),
+                    glam::Quat::from_rotation_z(transform.rotation),
+                )
+            }),
         );
     }
     let starts = &mut *starts;
@@ -101,8 +116,14 @@ fn update_source(
     starts: &mut SourceStarts,
     key: AudioSourceKey,
     source: &mut AudioSourceSettings,
+    pose: Option<(glam::Vec3, glam::Quat)>,
 ) {
     starts.seen.insert(key);
+    if let Some((position, rotation)) = pose
+        && state.observe_source_pose(key, position, rotation).is_err()
+    {
+        return;
+    }
     // Authored components carry an ID-only handle. Resolve it through the same
     // server used by explicit playback, retaining the handle while loading.
     if let Some(id) = source

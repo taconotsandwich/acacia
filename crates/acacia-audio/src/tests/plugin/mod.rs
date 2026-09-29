@@ -10,6 +10,7 @@ use acacia_node::{
 };
 use uuid::Uuid;
 
+mod ambisonics;
 mod lifecycle;
 mod spatial;
 
@@ -475,6 +476,10 @@ fn spatial_update_sends_component_runtime_properties() {
     app.add_resource(AudioSourceVelocityCache::default());
     app.add_system(Phase::LateUpdate, audio_source_spatial_update);
     let entity = app.world.spawn();
+    app.world
+        .resource_mut::<AudioState>()
+        .tracked_audio_sources
+        .insert(source3d_key(entity), vec![VoiceId(17)]);
     app.world.add_component(
         entity,
         AudioSource3D {

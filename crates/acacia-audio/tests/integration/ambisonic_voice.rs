@@ -46,6 +46,185 @@ fn options(voice: u32, copied: &mut FfiAudioAmbisonicOptions, present: &mut u8) 
     acacia_audio_voice_get_ambisonic_options(voice, Out::from(copied), Out::from(present))
 }
 
+#[cfg(feature = "test-support")]
+#[test]
+fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
+    use acacia_audio::testing::MixerEngine;
+    use acacia_audio::{AmbisonicFormat, AudioConfig, AudioSource2D, AudioSource3D, AudioState};
+    use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+    use acacia_scripting_core::FfiVec3;
+    use glam::{Quat, Vec3};
+    for dimension in [2, 3] {
+        let (mut world, rx) = super::support::source_world();
+        let entity = world.spawn();
+        let rotation = if dimension == 3 {
+            Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)
+        } else {
+            Quat::from_rotation_z(std::f32::consts::PI)
+        };
+        if dimension == 3 {
+            world.add_component(entity, AudioSource3D::default());
+            world.add_component(
+                entity,
+                GlobalTransform3D {
+                    rotation,
+                    ..Default::default()
+                },
+            );
+        } else {
+            world.add_component(entity, AudioSource2D::default());
+            world.add_component(
+                entity,
+                GlobalTransform2D {
+                    rotation: std::f32::consts::PI,
+                    ..Default::default()
+                },
+            );
+        }
+        let frame = if dimension == 3 {
+            [1.0, 0.0, 0.0, 1.0]
+        } else {
+            [1.0, 1.0, 0.0, 0.0]
+        };
+        let asset = Handle::<AudioClip>::new(AssetId::new());
+        asset.set_loading();
+        assert!(
+            asset.set_loaded(
+                AudioClip::buffered(frame.repeat(128).into(), 48_000, 4, 128, 0.0)
+                    .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
+                    .unwrap(),
+            )
+        );
+        let handle = alloc_asset_handle(UntypedHandle::from_typed(&asset));
+        let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+        let mut render = |expected: [f32; 2]| {
+            for command in rx.try_iter() {
+                mixer.apply_command(command).unwrap();
+            }
+            let mut output = [0.0; 16];
+            mixer.render(&mut output, 8, 2, 48_000);
+            for frame in output.as_chunks::<2>().0 {
+                for (sample, expected) in frame.iter().zip(expected) {
+                    assert!((sample - expected).abs() < 1e-5, "{frame:?} != {expected}");
+                }
+            }
+        };
+        enter_world(&mut world, |scope| {
+            let mut voice = 0;
+            // SAFETY: the spatializer name and the markers are null with zero
+            // lengths.
+            let status = unsafe {
+                if dimension == 3 {
+                    acacia_audio_source3d_play(
+                        entity.into(),
+                        handle,
+                        None,
+                        std::ptr::null(),
+                        0,
+                        None,
+                        std::ptr::null(),
+                        0,
+                        None,
+                        None,
+                        None,
+                        Out::from(&mut voice),
+                    )
+                } else {
+                    acacia_audio_source2d_play(
+                        entity.into(),
+                        handle,
+                        None,
+                        std::ptr::null(),
+                        0,
+                        None,
+                        std::ptr::null(),
+                        0,
+                        None,
+                        None,
+                        None,
+                        Out::from(&mut voice),
+                    )
+                }
+            };
+            assert_eq!(status, StatusCode::Ok);
+            render(if dimension == 3 {
+                [1.0, 0.0]
+            } else {
+                [0.0, 1.0]
+            });
+            let inverse = rotation.inverse();
+            assert_eq!(
+                acacia_audio_voice_set_ambisonic_rotation(
+                    voice, inverse.x, inverse.y, inverse.z, inverse.w
+                ),
+                StatusCode::Ok
+            );
+            render(if dimension == 3 {
+                [0.5, 0.5]
+            } else {
+                [1.0, 0.0]
+            });
+            let mut copied = field();
+            let mut present = 0;
+            assert_eq!(options(voice, &mut copied, &mut present), StatusCode::Ok);
+            assert_eq!(present, 1);
+            assert!(
+                Quat::from_xyzw(
+                    copied.rotation_x,
+                    copied.rotation_y,
+                    copied.rotation_z,
+                    copied.rotation_w
+                )
+                .abs_diff_eq(inverse, 1e-6)
+            );
+            if dimension == 3 {
+                scope.with_mut(|world| {
+                    world
+                        .get_component_mut::<GlobalTransform3D>(entity)
+                        .unwrap()
+                        .rotation = rotation * rotation;
+                });
+                assert_eq!(
+                    acacia_audio_voice_attach(voice, entity.into(), 3),
+                    StatusCode::Ok
+                );
+                render([1.0, 0.0]);
+                assert_eq!(
+                    acacia_audio_voice_set_position3d(
+                        voice,
+                        FfiVec3 {
+                            x: 0.0,
+                            y: 0.0,
+                            z: 0.0
+                        }
+                    ),
+                    StatusCode::Ok
+                );
+                render([0.0, 1.0]);
+                scope.with_mut(|world| {
+                    assert!(
+                        world
+                            .resource::<AudioState>()
+                            .tracked_audio_sources
+                            .is_empty()
+                    );
+                    world
+                        .get_component_mut::<GlobalTransform3D>(entity)
+                        .unwrap()
+                        .position = Vec3::NAN;
+                });
+                assert_eq!(
+                    acacia_audio_voice_attach(voice, entity.into(), 3),
+                    StatusCode::InvalidArgument
+                );
+                assert!(rx.is_empty());
+            }
+        })
+        .expect("no world is bound");
+        acacia_scripting_core::assets::release_asset_handle(handle).unwrap();
+    }
+}
+
 #[test]
 fn ambisonic_ffi_copies_normalizes_and_rolls_back_rejected_controls() {
     let (mut world, rx) = audio_world_with_queue_capacity(1);

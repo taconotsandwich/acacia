@@ -247,14 +247,20 @@ impl AudioState {
         {
             return Err(AudioError::NoVoiceSlot);
         }
-        let position = position.unwrap_or(Vec3::ZERO);
+        let pose = source.and_then(|key| self.source_poses.get(&key));
+        let position = pose.map_or(position.unwrap_or(Vec3::ZERO), |pose| pose.position);
+        let source_rotation = pose.map_or(glam::Quat::IDENTITY, |pose| pose.rotation);
         if !position.is_finite() {
             return Err(AudioError::InvalidParameter {
                 name: "position",
                 reason: "must be finite",
             });
         }
-        self.send_control(AudioCommand::SetVoicePosition { voice_id, position })?;
+        self.send_control(AudioCommand::SetVoicePosition {
+            voice_id,
+            position,
+            source_rotation: Some(source_rotation),
+        })?;
         self.tracked_audio_sources.retain(|_, voices| {
             voices.retain(|id| *id != voice_id);
             !voices.is_empty()

@@ -17,6 +17,47 @@ fn close(output: &[f32], expected: [f32; 2]) {
 }
 
 #[test]
+fn invalid_ambisonic_source_rotations_reject_the_entire_voice_update() {
+    let (mut audio, mut mixer, rx) = engine(8);
+    let clip = AudioClip::buffered([1.0, 0.0, 0.0, 1.0].repeat(128).into(), 48_000, 4, 128, 0.0);
+    let voice = audio.play(&clip, &options()).unwrap();
+    let mut output = [0.0; 16];
+    render(&mut mixer, &rx, &mut output);
+    close(&output, [0.5, 0.5]);
+    for rotation in [Quat::from_array([0.0; 4]), Quat::from_array([f32::NAN; 4])] {
+        audio
+            .try_send(AudioCommand::UpdateVoice {
+                source_rotation: Some(rotation),
+                voice_id: voice,
+                listeners: ListenerSelection {
+                    mask: 0,
+                    ..Default::default()
+                },
+                volume: 0.0,
+                playback_rate: 1.0,
+                pan: 0.0,
+                spatial: None,
+            })
+            .unwrap();
+        render(&mut mixer, &rx, &mut output);
+        close(&output, [0.5, 0.5]);
+    }
+    audio
+        .try_send(AudioCommand::UpdateVoice {
+            source_rotation: Some(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2) * 2.0),
+            voice_id: voice,
+            listeners: ListenerSelection::default(),
+            volume: 1.0,
+            playback_rate: 1.0,
+            pan: 0.0,
+            spatial: None,
+        })
+        .unwrap();
+    render(&mut mixer, &rx, &mut output);
+    close(&output, [1.0, 0.0]);
+}
+
+#[test]
 fn ambisonic_rotation_updates_scheduled_paused_and_playing_voices() {
     let (mut audio, mut mixer, rx) = engine(16);
     let source = AudioClip::buffered([1.0, 0.0, 0.0, 1.0].repeat(256).into(), 48_000, 4, 256, 0.0);

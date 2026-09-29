@@ -327,6 +327,7 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
         assert!(h.events.start(event, Quantization::Immediate).is_err());
         h.audio
             .try_send(AudioCommand::SetVoicePosition {
+                source_rotation: None,
                 voice_id: voice,
                 position: glam::Vec3::X * 17.0,
             })

@@ -169,6 +169,7 @@ fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
     let voice = state.play(&clip(), &options).unwrap();
     state
         .try_send(AudioCommand::UpdateVoice {
+            source_rotation: None,
             listeners: Default::default(),
             voice_id: voice,
             volume: 0.5,
@@ -186,6 +187,7 @@ fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
         };
         state
             .try_send(AudioCommand::UpdateVoice {
+                source_rotation: None,
                 listeners: selection,
                 voice_id: voice,
                 volume: 0.5,

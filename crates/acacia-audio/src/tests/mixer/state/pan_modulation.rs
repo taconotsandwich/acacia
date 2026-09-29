@@ -14,6 +14,7 @@ fn configure(mixer: &mut MixerEngine, spatial: bool, modulated: bool) {
     if spatial {
         mixer
             .apply_command(AudioCommand::SetVoicePosition {
+                source_rotation: None,
                 voice_id: VoiceId(1),
                 position: glam::Vec3::NEG_Z,
             })

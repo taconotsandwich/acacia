@@ -19,6 +19,7 @@ pub enum AmbisonicSpace {
 pub struct AmbisonicOptions {
     pub format: AmbisonicFormat,
     /// Source orientation in Acacia coordinates: +Z forward, +Y up, +X left.
+    /// World playback composes an attached entity's orientation with this offset.
     pub rotation: Quat,
     pub space: AmbisonicSpace,
 }
@@ -45,6 +46,7 @@ impl AmbisonicOptions {
 #[derive(Debug)]
 pub struct PreparedAmbisonic {
     pub(crate) options: AmbisonicOptions,
+    pub(crate) source_rotation: Quat,
     decoder: ChannelMixMatrix,
     matrix: ChannelMixMatrix,
     pub(crate) gain: f32,
@@ -55,6 +57,7 @@ impl PreparedAmbisonic {
     pub fn new(options: AmbisonicOptions, output: &SpeakerLayout) -> Result<Self, AudioError> {
         Ok(Self {
             options: options.validate()?,
+            source_rotation: Quat::IDENTITY,
             decoder: AmbisonicFormat::Ambix.decoding_matrix(output)?,
             matrix: ChannelMixMatrix::new(
                 4,
@@ -96,7 +99,12 @@ impl PreparedAmbisonic {
             .sum();
         self.gain = total.min(f64::from(f32::MAX)) as f32;
         let basis = Mat3::from_cols(Vec3::Z, Vec3::X, Vec3::Y);
-        let source = Mat3::from_quat(self.options.rotation) * basis;
+        let orientation = if self.options.space == AmbisonicSpace::World {
+            self.source_rotation * self.options.rotation
+        } else {
+            self.options.rotation
+        };
+        let source = Mat3::from_quat(orientation) * basis;
         let mut gains = [0.0f64; 18 * 4];
         for (_, listener, weight) in selected.iter() {
             let listener_basis = if self.options.space == AmbisonicSpace::Listener {

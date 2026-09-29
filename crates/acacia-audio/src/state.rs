@@ -81,6 +81,7 @@ pub struct AudioState {
     command_tx: AudioCommandSender,
     pub voice_pool: VoicePool,
     pub tracked_audio_sources: HashMap<AudioSourceKey, Vec<VoiceId>>,
+    pub(crate) source_poses: HashMap<AudioSourceKey, source_pose::SourcePose>,
     diagnostics: AudioDiagnostics,
     reclaim_rx: ReclaimReceiver,
     clock: Arc<DspClock>,
@@ -273,6 +274,7 @@ impl AudioState {
             spatializers: Default::default(),
             voice_pool,
             tracked_audio_sources: HashMap::new(),
+            source_poses: HashMap::new(),
             diagnostics,
             reclaim_rx,
             clock,
@@ -323,6 +325,7 @@ impl AudioState {
                 .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES),
         );
         self.tracked_audio_sources.clear();
+        self.source_poses.clear();
         self.master_volume = 1.0;
         self.speed_of_sound = config.speed_of_sound;
         self.runtime_control = Some(runtime_control);
@@ -406,6 +409,7 @@ impl acacia_ecs::Resource for AudioState {}
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct CachedVoiceUpdate {
+    pub(crate) source_rotation: glam::Quat,
     pub(crate) listeners: crate::ListenerSelection,
     pub(crate) volume: f32,
     pub(crate) playback_rate: f32,
@@ -450,6 +454,7 @@ pub(crate) mod output;
 mod pcm;
 mod play;
 mod source_graph;
+mod source_pose;
 pub(crate) use play::validate_clip;
 mod playback;
 mod playhead;

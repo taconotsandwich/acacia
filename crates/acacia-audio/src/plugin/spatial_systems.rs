@@ -101,9 +101,9 @@ pub(super) fn audio_source_spatial_update(
     >,
     velocity_cache: Option<ResMut<'_, AudioSourceVelocityCache>>,
     time: Option<Res<'_, Time>>,
-    state: Option<Res<'_, AudioState>>,
+    state: Option<ResMut<'_, AudioState>>,
 ) {
-    let Some(state) = state else { return };
+    let Some(mut state) = state else { return };
     let Some(mut velocity_cache) = velocity_cache else {
         return;
     };
@@ -113,12 +113,12 @@ pub(super) fn audio_source_spatial_update(
     {
         for (entity, source, transform) in sources_3d.iter() {
             update_source_spatial(
-                &state,
+                &mut state,
                 &mut velocity_cache,
                 entity,
                 AudioSourceDomain::Source3D,
                 source.settings(),
-                (transform.position, transform.rotation * glam::Vec3::Z),
+                (transform.position, transform.rotation),
                 dt,
             );
         }
@@ -128,14 +128,14 @@ pub(super) fn audio_source_spatial_update(
     {
         for (entity, source, transform) in sources_2d.iter() {
             update_source_spatial(
-                &state,
+                &mut state,
                 &mut velocity_cache,
                 entity,
                 AudioSourceDomain::Source2D,
                 source.settings(),
                 (
                     glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
-                    glam::Vec3::new(-transform.rotation.sin(), transform.rotation.cos(), 0.0),
+                    glam::Quat::from_rotation_z(transform.rotation),
                 ),
                 dt,
             );
@@ -144,39 +144,39 @@ pub(super) fn audio_source_spatial_update(
 }
 
 pub(super) fn update_source_spatial(
-    state: &AudioState,
+    state: &mut AudioState,
     velocity_cache: &mut AudioSourceVelocityCache,
     entity: Entity,
     domain: AudioSourceDomain,
     source: &AudioSourceSettings,
-    pose: (glam::Vec3, glam::Vec3),
+    pose: (glam::Vec3, glam::Quat),
     dt: f32,
 ) {
-    let (position, forward) = pose;
+    let (position, rotation) = pose;
+    let key = AudioSourceKey { entity, domain };
+    if state.observe_source_pose(key, position, rotation).is_err() {
+        return;
+    }
+    let pose = state.source_poses[&key];
     let prev = velocity_cache.positions.get(&entity).copied();
     let velocity = velocity_from_delta(prev, position, dt);
     velocity_cache.positions.insert(entity, position);
 
     let mut spatial = source.spatial_params_at_with_velocity(position, velocity);
     if let Some(cone) = &mut spatial.cone {
-        cone.forward = forward;
+        cone.forward = pose.forward(domain);
     }
     let desired = CachedVoiceUpdate {
+        source_rotation: pose.rotation,
         listeners: source.listeners,
         volume: source.volume,
         playback_rate: source.playback_rate,
         pan: source.pan,
         spatial: Some(spatial),
     };
-    for &voice_id in &source.instances {
-        send_voice_update(state, velocity_cache, voice_id, &desired);
-    }
-    let key = AudioSourceKey { entity, domain };
     if let Some(tracked) = state.tracked_audio_sources.get(&key) {
         for &voice_id in tracked {
-            if !source.instances.contains(&voice_id) {
-                send_voice_update(state, velocity_cache, voice_id, &desired);
-            }
+            send_voice_update(state, velocity_cache, voice_id, &desired);
         }
     }
 }
@@ -191,6 +191,7 @@ fn send_voice_update(
         return;
     }
     let command = AudioCommand::UpdateVoice {
+        source_rotation: Some(desired.source_rotation),
         voice_id,
         listeners: desired.listeners,
         volume: desired.volume,
@@ -261,6 +262,9 @@ pub(super) fn audio_source_cleanup(
         }
     }
 
+    state
+        .source_poses
+        .retain(|key, _| scratch.alive_sources.contains(key));
     for key in scratch.dead_entries.drain(..) {
         if let Some(mut voice_ids) = state.tracked_audio_sources.remove(&key) {
             let mut failed = 0;

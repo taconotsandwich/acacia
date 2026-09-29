@@ -14,33 +14,36 @@ fn source_listener_changes_retry_without_advancing_the_accepted_selection() {
         },
         ..Default::default()
     };
+    state
+        .tracked_audio_sources
+        .insert(source3d_key(Entity::new(1, 0)), vec![voice]);
     let mut cache = AudioSourceVelocityCache::default();
-    let mut update = |settings: &AudioSourceSettings| {
+    let mut update = |state: &mut AudioState, settings: &AudioSourceSettings| {
         update_source_spatial(
-            &state,
+            state,
             &mut cache,
             Entity::new(1, 0),
             AudioSourceDomain::Source3D,
             settings,
-            (glam::Vec3::ZERO, glam::Vec3::Z),
+            (glam::Vec3::ZERO, glam::Quat::IDENTITY),
             0.1,
         );
     };
-    update(&settings);
+    update(&mut state, &settings);
     assert_eq!(
         state.voice_listeners(voice).unwrap(),
         crate::ListenerSelection::default()
     );
     assert!(matches!(rx.recv().unwrap(), AudioCommand::PlayVoice { .. }));
-    update(&settings);
+    update(&mut state, &settings);
     assert_eq!(state.voice_listeners(voice).unwrap(), settings.listeners);
     assert!(
         matches!(rx.recv().unwrap(), AudioCommand::UpdateVoice { listeners, .. } if listeners == settings.listeners)
     );
-    update(&settings);
+    update(&mut state, &settings);
     assert!(rx.is_empty());
     settings.listeners.mask = 0;
-    update(&settings);
+    update(&mut state, &settings);
     assert_eq!(state.voice_listeners(voice).unwrap().mask, 0);
     assert!(
         matches!(rx.recv().unwrap(), AudioCommand::UpdateVoice { listeners, .. } if listeners.mask == 0)
@@ -63,9 +66,12 @@ fn drain_spatial_velocity(rx: &crossbeam_channel::Receiver<AudioCommand>) -> Opt
 
 #[test]
 fn source_velocity_zero_on_first_frame_then_nonzero_when_moving() {
-    let (state, rx) = test_audio_state();
+    let (mut state, rx) = test_audio_state();
     let mut cache = AudioSourceVelocityCache::default();
     let entity = Entity::new(1, 0);
+    state
+        .tracked_audio_sources
+        .insert(source3d_key(entity), vec![VoiceId(1)]);
     let settings = AudioSourceSettings {
         instances: vec![VoiceId(1)],
         ..Default::default()
@@ -73,24 +79,24 @@ fn source_velocity_zero_on_first_frame_then_nonzero_when_moving() {
 
     // First observation -> velocity zero.
     update_source_spatial(
-        &state,
+        &mut state,
         &mut cache,
         entity,
         AudioSourceDomain::Source3D,
         &settings,
-        (glam::Vec3::ZERO, glam::Vec3::Z),
+        (glam::Vec3::ZERO, glam::Quat::IDENTITY),
         0.1,
     );
     assert_eq!(drain_spatial_velocity(&rx), Some(glam::Vec3::ZERO));
 
     // Moved 1 unit on x over 0.1s -> velocity (10, 0, 0).
     update_source_spatial(
-        &state,
+        &mut state,
         &mut cache,
         entity,
         AudioSourceDomain::Source3D,
         &settings,
-        (glam::Vec3::new(1.0, 0.0, 0.0), glam::Vec3::Z),
+        (glam::Vec3::new(1.0, 0.0, 0.0), glam::Quat::IDENTITY),
         0.1,
     );
     assert_eq!(
@@ -101,33 +107,36 @@ fn source_velocity_zero_on_first_frame_then_nonzero_when_moving() {
 
 #[test]
 fn source_velocity_zero_on_teleport() {
-    let (state, rx) = test_audio_state();
+    let (mut state, rx) = test_audio_state();
     let mut cache = AudioSourceVelocityCache::default();
     let entity = Entity::new(2, 0);
+    state
+        .tracked_audio_sources
+        .insert(source3d_key(entity), vec![VoiceId(1)]);
     let settings = AudioSourceSettings {
         instances: vec![VoiceId(1)],
         ..Default::default()
     };
 
     update_source_spatial(
-        &state,
+        &mut state,
         &mut cache,
         entity,
         AudioSourceDomain::Source3D,
         &settings,
-        (glam::Vec3::ZERO, glam::Vec3::Z),
+        (glam::Vec3::ZERO, glam::Quat::IDENTITY),
         0.1,
     );
     let _ = drain_spatial_velocity(&rx);
 
     // Jump 200 units in one frame -> treated as teleport -> velocity zero.
     update_source_spatial(
-        &state,
+        &mut state,
         &mut cache,
         entity,
         AudioSourceDomain::Source3D,
         &settings,
-        (glam::Vec3::new(200.0, 0.0, 0.0), glam::Vec3::Z),
+        (glam::Vec3::new(200.0, 0.0, 0.0), glam::Quat::IDENTITY),
         0.1,
     );
     assert_eq!(drain_spatial_velocity(&rx), Some(glam::Vec3::ZERO));
@@ -135,21 +144,27 @@ fn source_velocity_zero_on_teleport() {
 
 #[test]
 fn changing_source_orientation_updates_directional_cone_without_motion() {
-    let (state, rx) = test_audio_state();
+    let (mut state, rx) = test_audio_state();
     let mut cache = AudioSourceVelocityCache::default();
     let settings = AudioSourceSettings {
         instances: vec![VoiceId(1)],
         cone: Some(crate::DirectionalCone::default()),
         ..Default::default()
     };
+    state
+        .tracked_audio_sources
+        .insert(source3d_key(Entity::new(1, 0)), vec![VoiceId(1)]);
     for forward in [glam::Vec3::Z, glam::Vec3::X] {
         update_source_spatial(
-            &state,
+            &mut state,
             &mut cache,
             Entity::new(1, 0),
             AudioSourceDomain::Source3D,
             &settings,
-            (glam::Vec3::ZERO, forward),
+            (
+                glam::Vec3::ZERO,
+                glam::Quat::from_rotation_arc(glam::Vec3::Z, forward),
+            ),
             0.1,
         );
         let AudioCommand::UpdateVoice {
@@ -159,7 +174,7 @@ fn changing_source_orientation_updates_directional_cone_without_motion() {
         else {
             panic!("expected source update");
         };
-        assert_eq!(spatial.cone.unwrap().forward, forward);
+        assert!(spatial.cone.unwrap().forward.abs_diff_eq(forward, 1e-6));
     }
 }
 

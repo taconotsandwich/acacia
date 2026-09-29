@@ -354,6 +354,7 @@ fn spatial_pan_automation_balances_each_output_sample() {
     for mixer in [&mut reference, &mut automated] {
         mixer
             .apply_command(AudioCommand::SetVoicePosition {
+                source_rotation: None,
                 voice_id: VoiceId(1),
                 position: glam::Vec3::NEG_Z,
             })

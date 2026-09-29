@@ -47,7 +47,12 @@ impl AudioState {
             StartSource::Clip(clip) => clip.speaker_layout()?,
             _ => crate::SpeakerLayout::for_channels(source.mix_channels())?,
         };
-        let ambisonic = self.prepare_ambisonic(
+        let (mut position, tracked_source) = placement_details(options.placement);
+        let pose = tracked_source.and_then(|key| self.source_poses.get(&key).copied());
+        if let Some(pose) = pose {
+            position = Some(pose.position);
+        }
+        let mut ambisonic = self.prepare_ambisonic(
             options.ambisonic.or_else(|| {
                 source
                     .clip()
@@ -59,6 +64,9 @@ impl AudioState {
             }),
             source.mix_channels(),
         )?;
+        if let (Some(soundfield), Some(pose)) = (&mut ambisonic, pose) {
+            soundfield.source_rotation = pose.rotation;
+        }
         if ambisonic.is_some() && (options.mix_matrix.is_some() || options.spatializer.is_some()) {
             return Err(crate::channels::invalid(
                 "ambisonic playback owns channel decoding and cannot use a point spatializer or a custom mix matrix",
@@ -104,7 +112,6 @@ impl AudioState {
                 reason: "at most 4096 cues within the clip are supported",
             });
         }
-        let (position, tracked_source) = placement_details(options.placement);
         if position.is_some_and(|position| !position.is_finite()) {
             return Err(AudioError::InvalidParameter {
                 name: "position",
@@ -120,7 +127,12 @@ impl AudioState {
                 min_distance: attenuation.min_distance,
                 max_distance: attenuation.max_distance,
                 attenuation_model: attenuation.model.clone(),
-                cone: options.cone,
+                cone: options.cone.map(|mut cone| {
+                    if let (Some(pose), Some(key)) = (pose, tracked_source) {
+                        cone.forward = pose.forward(key.domain);
+                    }
+                    cone
+                }),
                 occlusion: options.occlusion,
             });
         let voice_position = position.unwrap_or(Vec3::ZERO);

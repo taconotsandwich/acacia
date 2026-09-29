@@ -82,6 +82,7 @@ fn batched_source_controls_switch_the_rendered_listener_without_resetting_time()
     for (mask, expected) in [(0x80, [0.0, 0.5]), (0, [0.0, 0.0])] {
         engine
             .apply_command(AudioCommand::UpdateVoice {
+                source_rotation: None,
                 voice_id: VoiceId(1),
                 listeners: selection(mask, ListenerBlend::Nearest),
                 volume: 0.5,
@@ -407,6 +408,7 @@ fn finite_extreme_positions_preserve_pitch_and_playback_progress() {
     let monitor = play(&mut engine, 1, &[1.0; 4], VoiceStart::default());
     engine
         .apply_command(AudioCommand::SetVoicePosition {
+            source_rotation: None,
             voice_id: VoiceId(1),
             position: Vec3::X * f32::MAX,
         })
@@ -431,6 +433,7 @@ fn returning_from_nonspatial_playback_does_not_replay_spatializer_history() {
     close(&render::<2>(&mut engine), &[0.0; 2]);
     engine
         .apply_command(AudioCommand::UpdateVoice {
+            source_rotation: None,
             listeners: Default::default(),
             voice_id: VoiceId(1),
             volume: 1.0,

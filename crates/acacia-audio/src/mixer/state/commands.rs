@@ -265,8 +265,13 @@ impl MixerEngine {
                     voice.pan = sanitize_pan(pan);
                 }
             }
-            AudioCommand::SetVoicePosition { voice_id, position } => {
+            AudioCommand::SetVoicePosition {
+                voice_id,
+                position,
+                source_rotation,
+            } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {
+                    rotate_attached_soundfield(voice, source_rotation);
                     let spatial = voice.spatial.get_or_insert_with(SpatialParams::default);
                     spatial.position = position;
                     spatial.velocity = glam::Vec3::ZERO;
@@ -303,6 +308,7 @@ impl MixerEngine {
                 }
             }
             AudioCommand::UpdateVoice {
+                source_rotation,
                 voice_id,
                 listeners,
                 volume,
@@ -312,6 +318,7 @@ impl MixerEngine {
             } => {
                 let max_playback_rate = self.render_limits.max_playback_rate;
                 if let Some(voice) = self.voice_mut(&voice_id) {
+                    rotate_attached_soundfield(voice, source_rotation);
                     let volume = sanitize_volume(volume);
                     voice.listeners = listeners;
                     if voice.volume != volume {
@@ -492,6 +499,14 @@ impl MixerEngine {
             .flatten()
             .flat_map(|group| group.voices.iter_mut().flatten())
             .find(|voice| voice.id == *voice_id)
+    }
+}
+
+/// Turns an attached soundfield with its source's validated rotation.
+fn rotate_attached_soundfield(voice: &mut ActiveVoice, source_rotation: Option<glam::Quat>) {
+    if let (Some(soundfield), Some(rotation)) = (&mut voice.ambisonic, source_rotation) {
+        soundfield.source_rotation = crate::channels::ambisonics::normalize_rotation(rotation)
+            .expect("validated source rotation");
     }
 }
 

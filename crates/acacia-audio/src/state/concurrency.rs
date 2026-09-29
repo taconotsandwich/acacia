@@ -19,9 +19,9 @@ impl ConcurrencyControl {
             AudioCommand::SetVoiceVolume {
                 voice_id, volume, ..
             } => Some(Self::Volume(*voice_id, *volume)),
-            AudioCommand::SetVoicePosition { voice_id, position } => {
-                Some(Self::Position(*voice_id, *position))
-            }
+            AudioCommand::SetVoicePosition {
+                voice_id, position, ..
+            } => Some(Self::Position(*voice_id, *position)),
             AudioCommand::SetVoiceSpatial { voice_id, spatial } => {
                 Some(Self::Position(*voice_id, spatial.position))
             }

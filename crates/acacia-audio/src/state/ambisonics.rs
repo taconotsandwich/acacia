@@ -35,8 +35,9 @@ impl AudioState {
         }))
     }
 
-    /// Rotate a playing soundfield in Acacia world coordinates. Listener-relative
-    /// playback uses the same axes with the default listener as its reference.
+    /// Rotate a playing soundfield. World playback uses an offset from the
+    /// attached entity, or world axes when detached. Listener-relative playback
+    /// uses default-listener axes and ignores the entity's orientation.
     pub fn set_ambisonic_rotation(
         &self,
         voice: VoiceId,

@@ -36,8 +36,8 @@ pub(super) trait AudioSourceFfiDomain {
     const DOMAIN: AudioSourceDomain;
 
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3;
-    fn forward(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3;
-    fn placement(position: Vec3) -> Placement;
+    fn rotation(world: &acacia_ecs::World, entity: acacia_core::Entity) -> glam::Quat;
+    fn placement(entity: acacia_core::Entity) -> Placement;
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -58,14 +58,14 @@ impl AudioSourceFfiDomain for AudioSource3DDomain {
             .map_or(Vec3::ZERO, |transform| transform.position)
     }
 
-    fn forward(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
+    fn rotation(world: &acacia_ecs::World, entity: acacia_core::Entity) -> glam::Quat {
         world
             .get_component::<acacia_ecs::GlobalTransform3D>(entity)
-            .map_or(Vec3::Z, |transform| transform.rotation * Vec3::Z)
+            .map_or(glam::Quat::IDENTITY, |transform| transform.rotation)
     }
 
-    fn placement(position: Vec3) -> Placement {
-        Placement::At3D(position)
+    fn placement(entity: acacia_core::Entity) -> Placement {
+        Placement::Attached3D(entity)
     }
 }
 
@@ -89,16 +89,16 @@ impl AudioSourceFfiDomain for AudioSource2DDomain {
             })
     }
 
-    fn forward(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
+    fn rotation(world: &acacia_ecs::World, entity: acacia_core::Entity) -> glam::Quat {
         world
             .get_component::<acacia_ecs::GlobalTransform2D>(entity)
-            .map_or(Vec3::Y, |transform| {
-                Vec3::new(-transform.rotation.sin(), transform.rotation.cos(), 0.0)
+            .map_or(glam::Quat::IDENTITY, |transform| {
+                glam::Quat::from_rotation_z(transform.rotation)
             })
     }
 
-    fn placement(position: Vec3) -> Placement {
-        Placement::At2D(glam::Vec2::new(position.x, position.y))
+    fn placement(entity: acacia_core::Entity) -> Placement {
+        Placement::Attached2D(entity)
     }
 }
 
@@ -195,6 +195,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             }
         };
         let position = D::position(world, e);
+        let rotation = D::rotation(world, e);
         let mut resolved = match resolve_play_options(
             options,
             spatializer,
@@ -209,19 +210,17 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             Ok(options) => options,
             Err(error) => return status_from_audio_error(error),
         };
-        resolved.placement = Some(D::placement(position));
-        if let Some(cone) = &mut resolved.cone {
-            cone.forward = D::forward(world, e);
+        resolved.placement = Some(D::placement(e));
+        if let Err(error) = world.resource_mut::<AudioState>().observe_source_pose(
+            source_key::<D>(e),
+            position,
+            rotation,
+        ) {
+            return status_from_audio_error(error);
         }
 
         match world.resource_mut::<AudioState>().play(&clip, &resolved) {
             Ok(voice_id) => {
-                world
-                    .resource_mut::<AudioState>()
-                    .tracked_audio_sources
-                    .entry(source_key::<D>(e))
-                    .or_default()
-                    .push(voice_id);
                 if let Some(component) = world.get_component_mut::<D::Component>(e) {
                     component.settings_mut().instances.push(voice_id);
                 }
