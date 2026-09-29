@@ -117,49 +117,6 @@ fn changing_source_orientation_updates_directional_cone_without_motion() {
 }
 
 #[test]
-fn listener_velocity_from_successive_syncs() {
-    let (state, rx) = test_audio_state();
-    let mut listener_state = ListenerState::default();
-    let mut cache = AudioSourceVelocityCache::default();
-
-    // First sync establishes the previous position -> velocity zero.
-    send_listener_state(
-        &mut listener_state,
-        &mut cache,
-        &state,
-        glam::Vec3::ZERO,
-        glam::Vec3::NEG_Z,
-        glam::Vec3::Y,
-        0.5,
-    );
-    assert_eq!(listener_state.velocity, glam::Vec3::ZERO);
-
-    // Second sync after moving 2 units over 0.5s -> velocity (4, 0, 0).
-    send_listener_state(
-        &mut listener_state,
-        &mut cache,
-        &state,
-        glam::Vec3::new(2.0, 0.0, 0.0),
-        glam::Vec3::NEG_Z,
-        glam::Vec3::Y,
-        0.5,
-    );
-    assert_eq!(listener_state.velocity, glam::Vec3::new(4.0, 0.0, 0.0));
-
-    let mut last_velocity = None;
-    while let Ok(cmd) = rx.try_recv() {
-        if let AudioCommand::SetListener {
-            listener: Some(listener),
-            ..
-        } = cmd
-        {
-            last_velocity = Some(listener.state.velocity);
-        }
-    }
-    assert_eq!(last_velocity, Some(glam::Vec3::new(4.0, 0.0, 0.0)));
-}
-
-#[test]
 fn cleanup_prunes_velocity_cache_for_dead_entities() {
     let (mut app, _rx) = setup_app();
     let alive = app.world.spawn();

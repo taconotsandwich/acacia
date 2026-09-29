@@ -1,7 +1,6 @@
 use super::*;
 use crate::VoiceId;
 use crate::components::{AudioSource3D, AudioSourceSettings};
-use crate::spatial::ListenerState;
 use crate::state::{AudioSourceDomain, AudioSourceKey, AudioSourceVelocityCache};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Phase;
@@ -48,7 +47,11 @@ fn plugin_without_output_installs_audio_resources() {
     app.add_plugin(AudioPlugin::without_output());
 
     assert!(app.world.get_resource::<AudioState>().is_some());
-    assert!(app.world.get_resource::<ListenerState>().is_some());
+    assert!(
+        app.world
+            .get_resource::<listener_sync::ListenerSync>()
+            .is_some()
+    );
     assert!(app.world.get_resource::<AudioCleanupScratch>().is_some());
     assert!(
         app.world
@@ -236,8 +239,13 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             },
         },
     );
-    app.world
-        .add_component(entity, AudioListener3D { volume: 0.8 });
+    app.world.add_component(
+        entity,
+        AudioListener3D {
+            volume: 0.8,
+            ..Default::default()
+        },
+    );
 
     let registry = app
         .world

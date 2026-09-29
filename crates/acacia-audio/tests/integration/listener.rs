@@ -1,7 +1,13 @@
-//! Listener volume, including the deferred read-through path.
+//! Listener volume, index and weight, including the deferred read-through path.
 
-use acacia_audio::AudioListener3D;
-use acacia_audio::ffi::{acacia_audio_listener3d_get_volume, acacia_audio_listener3d_set_volume};
+use acacia_audio::ffi::{
+    acacia_audio_listener2d_get_index, acacia_audio_listener2d_get_weight,
+    acacia_audio_listener2d_set_index, acacia_audio_listener2d_set_weight,
+    acacia_audio_listener3d_get_index, acacia_audio_listener3d_get_volume,
+    acacia_audio_listener3d_get_weight, acacia_audio_listener3d_set_index,
+    acacia_audio_listener3d_set_volume, acacia_audio_listener3d_set_weight,
+};
+use acacia_audio::{AudioListener2D, AudioListener3D};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -12,6 +18,117 @@ use acacia_scripting_core::script_commands::{
 use super::support::{audio_world, reset_dispatch_state};
 
 #[test]
+fn deferred_listener_indices_and_weights_are_isolated_by_component_and_validated() {
+    reset_dispatch_state();
+    let (mut world, _rx) = audio_world();
+    world.register_component::<AudioListener3D>("AudioListener3D");
+    world.register_component::<AudioListener2D>("AudioListener2D");
+    let entity = world.spawn();
+    world.add_component(entity, AudioListener3D::default());
+    world.add_component(entity, AudioListener2D::default());
+    let ffi = entity.into();
+    enter_world(&mut world, |scope| {
+        enter_deferred();
+        begin_script_overlay();
+        assert_eq!(acacia_audio_listener3d_set_index(ffi, 7), StatusCode::Ok);
+        assert_eq!(acacia_audio_listener2d_set_index(ffi, 2), StatusCode::Ok);
+        assert_eq!(acacia_audio_listener3d_set_weight(ffi, 3.0), StatusCode::Ok);
+        assert_eq!(acacia_audio_listener2d_set_weight(ffi, 0.0), StatusCode::Ok);
+        assert_eq!(acacia_audio_listener3d_set_volume(ffi, 0.5), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_listener3d_set_index(ffi, 8),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_listener2d_set_index(ffi, 255),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_listener3d_set_weight(ffi, f32::NAN),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_listener2d_set_weight(ffi, -1.0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            (
+                acacia_audio_listener3d_get_index(ffi),
+                acacia_audio_listener2d_get_index(ffi)
+            ),
+            (7, 2)
+        );
+        assert_eq!(
+            (
+                acacia_audio_listener3d_get_weight(ffi),
+                acacia_audio_listener2d_get_weight(ffi)
+            ),
+            (3.0, 0.0)
+        );
+        assert_eq!(acacia_audio_listener3d_get_volume(ffi), 0.5);
+        scope.with_mut(|world| {
+            assert_eq!(
+                world
+                    .get_component::<AudioListener3D>(entity)
+                    .unwrap()
+                    .index,
+                0
+            );
+            assert_eq!(
+                world
+                    .get_component::<AudioListener2D>(entity)
+                    .unwrap()
+                    .weight,
+                1.0
+            );
+        });
+
+        end_script_overlay();
+        exit_deferred();
+        scope.with_mut(flush_core_commands);
+
+        scope.with_mut(|world| {
+            let a = world.get_component::<AudioListener3D>(entity).unwrap();
+            assert_eq!((a.index, a.weight, a.volume), (7, 3.0, 0.5));
+            let b = world.get_component::<AudioListener2D>(entity).unwrap();
+            assert_eq!((b.index, b.weight, b.volume), (2, 0.0, 1.0));
+        });
+        assert_eq!(acacia_audio_listener3d_set_index(ffi, 4), StatusCode::Ok);
+        assert_eq!(acacia_audio_listener2d_set_weight(ffi, 2.0), StatusCode::Ok);
+        scope.with_mut(|world| {
+            assert_eq!(
+                world
+                    .get_component::<AudioListener3D>(entity)
+                    .unwrap()
+                    .index,
+                4
+            );
+            assert_eq!(
+                world
+                    .get_component::<AudioListener2D>(entity)
+                    .unwrap()
+                    .weight,
+                2.0
+            );
+            world.despawn(entity);
+        });
+        assert_eq!(acacia_audio_listener3d_get_index(ffi), -1);
+        assert!(acacia_audio_listener2d_get_weight(ffi).is_nan());
+        assert_eq!(
+            acacia_audio_listener3d_set_index(ffi, 3),
+            StatusCode::ComponentNotFound
+        );
+        reset_dispatch_state();
+    })
+    .expect("no world is bound");
+    assert_eq!(acacia_audio_listener2d_get_index(ffi), -1);
+    assert_eq!(
+        acacia_audio_listener3d_set_weight(ffi, 1.0),
+        StatusCode::InternalError
+    );
+}
+
+#[test]
 fn listener_get_volume_returns_value() {
     let (mut world, _rx) = audio_world();
     world.register_component::<AudioListener3D>("AudioListener3D");
@@ -19,7 +136,13 @@ fn listener_get_volume_returns_value() {
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         with_world_mut(|w| {
             let e = acacia_core::Entity::from(entity);
-            w.add_component(e, AudioListener3D { volume: 0.6 });
+            w.add_component(
+                e,
+                AudioListener3D {
+                    volume: 0.6,
+                    ..Default::default()
+                },
+            );
         });
 
         assert!((acacia_audio_listener3d_get_volume(entity) - 0.6).abs() < f32::EPSILON);
@@ -63,7 +186,15 @@ fn deferred_listener_volume_reads_through_and_flushes() {
     enter_world(&mut world, |scope| {
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        scope.with_mut(|world| world.add_component(e, AudioListener3D { volume: 0.25 }));
+        scope.with_mut(|world| {
+            world.add_component(
+                e,
+                AudioListener3D {
+                    volume: 0.25,
+                    ..Default::default()
+                },
+            )
+        });
 
         enter_deferred();
         begin_script_overlay();

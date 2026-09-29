@@ -137,8 +137,13 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
     app.world.add_component(entity, Camera3D::default());
     app.world
         .add_component(entity, DirectionalLight3D::default());
-    app.world
-        .add_component(entity, AudioListener3D { volume: 0.5 });
+    app.world.add_component(
+        entity,
+        AudioListener3D {
+            volume: 0.5,
+            ..Default::default()
+        },
+    );
 
     let node_file = save_world_node(&app.world, Uuid::new_v4(), "Core Vertical", &[entity])
         .expect("core node should save");

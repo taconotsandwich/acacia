@@ -1,0 +1,203 @@
+use acacia_app::{App, Time};
+use acacia_core::Entity;
+#[cfg(feature = "dimension-2d")]
+use acacia_ecs::GlobalTransform2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{Active, Phase, Query, Res, ResMut};
+
+#[cfg(feature = "dimension-2d")]
+use crate::AudioListener2D;
+#[cfg(feature = "dimension-3d")]
+use crate::AudioListener3D;
+use crate::{AudioListener, AudioState, ListenerState, MAX_LISTENERS};
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Owner {
+    dimension: u8,
+    entity: Entity,
+}
+
+#[derive(Clone, Copy)]
+struct Candidate {
+    owner: Owner,
+    listener: AudioListener,
+}
+
+#[derive(Default)]
+struct Slot {
+    published_owner: Option<Owner>,
+    observed: Option<(Owner, glam::Vec3)>,
+}
+
+#[derive(Default)]
+pub(super) struct ListenerSync {
+    slots: [Slot; MAX_LISTENERS],
+    generation: Option<u64>,
+    cursor: usize,
+}
+
+impl acacia_ecs::Resource for ListenerSync {}
+
+pub(super) fn install(app: &mut App) {
+    app.add_resource(ListenerSync::default());
+    app.add_system(Phase::LateUpdate, sync);
+}
+
+fn collect(slots: &mut [Option<Candidate>; MAX_LISTENERS], index: u8, candidate: Candidate) {
+    let Some(slot) = slots.get_mut(usize::from(index)) else {
+        return;
+    };
+    if candidate.listener.validate().is_err() {
+        return;
+    }
+    if slot.is_none_or(|current| candidate.owner < current.owner) {
+        *slot = Some(candidate);
+    }
+}
+
+fn sync(
+    #[cfg(feature = "dimension-3d")] listeners_3d: Query<
+        '_,
+        (Entity, &'static AudioListener3D, &'static GlobalTransform3D),
+        Active,
+    >,
+    #[cfg(feature = "dimension-2d")] listeners_2d: Query<
+        '_,
+        (Entity, &'static AudioListener2D, &'static GlobalTransform2D),
+        Active,
+    >,
+    mut cache: ResMut<'_, ListenerSync>,
+    time: Option<Res<'_, Time>>,
+    state: Option<Res<'_, AudioState>>,
+) {
+    let Some(state) = state else { return };
+    let mut candidates = [None; MAX_LISTENERS];
+    #[cfg(feature = "dimension-3d")]
+    for (entity, listener, transform) in listeners_3d.iter() {
+        collect(
+            &mut candidates,
+            listener.index,
+            Candidate {
+                owner: Owner {
+                    dimension: 0,
+                    entity,
+                },
+                listener: AudioListener {
+                    state: ListenerState {
+                        position: transform.position,
+                        forward: transform.rotation * glam::Vec3::Z,
+                        up: transform.rotation * glam::Vec3::Y,
+                        velocity: glam::Vec3::ZERO,
+                    },
+                    volume: listener.volume,
+                    weight: listener.weight,
+                    enabled: true,
+                },
+            },
+        );
+    }
+    #[cfg(feature = "dimension-2d")]
+    for (entity, listener, transform) in listeners_2d.iter() {
+        collect(
+            &mut candidates,
+            listener.index,
+            Candidate {
+                owner: Owner {
+                    dimension: 1,
+                    entity,
+                },
+                listener: AudioListener {
+                    state: ListenerState {
+                        position: transform.position.extend(0.0),
+                        forward: glam::Vec3::NEG_Z,
+                        up: glam::Vec3::Y,
+                        velocity: glam::Vec3::ZERO,
+                    },
+                    volume: listener.volume,
+                    weight: listener.weight,
+                    enabled: true,
+                },
+            },
+        );
+    }
+    cache.update(
+        &state,
+        candidates,
+        time.map_or(0.0, |time| time.delta_secs()),
+    );
+}
+
+impl ListenerSync {
+    fn update(
+        &mut self,
+        state: &AudioState,
+        mut candidates: [Option<Candidate>; MAX_LISTENERS],
+        dt: f32,
+    ) {
+        let generation = state.schedule_generation();
+        if self.generation != Some(generation) {
+            *self = Self {
+                generation: Some(generation),
+                ..Default::default()
+            };
+        }
+        // Observe every pose before publishing: a full queue must not turn
+        // elapsed movement into an artificial velocity spike on a later frame.
+        for (slot, candidate) in self.slots.iter_mut().zip(&mut candidates) {
+            if let Some(candidate) = candidate {
+                let previous = slot
+                    .observed
+                    .filter(|(owner, _)| *owner == candidate.owner)
+                    .map(|(_, position)| position);
+                let position = candidate.listener.state.position;
+                candidate.listener.state.velocity = crate::state::velocity_from_delta(
+                    previous,
+                    position,
+                    if dt.is_finite() { dt } else { 0.0 },
+                );
+                slot.observed = Some((candidate.owner, position));
+            } else {
+                slot.observed = None;
+            }
+        }
+        for offset in 0..MAX_LISTENERS {
+            let index = (self.cursor + offset) % MAX_LISTENERS;
+            self.slots[index].publish(state, index, candidates[index]);
+        }
+        self.cursor = (self.cursor + 1) % MAX_LISTENERS;
+    }
+}
+
+impl Slot {
+    fn publish(&mut self, state: &AudioState, index: usize, candidate: Option<Candidate>) {
+        let current = state.listener(index).expect("bounded listener index");
+        let Some(candidate) = candidate else {
+            if self.published_owner.is_some()
+                && (current.is_none() || state.set_listener(index, None).is_ok())
+            {
+                self.published_owner = None;
+            }
+            return;
+        };
+        if self.published_owner != Some(candidate.owner) && current.is_some() {
+            // Clear old DSP history before another entity takes this index.
+            // The accepted listener set remembers successful clears if the
+            // following add has to wait for command-queue space.
+            if state.set_listener(index, None).is_err() {
+                return;
+            }
+            self.published_owner = None;
+        }
+        if self.published_owner == Some(candidate.owner) && current == Some(candidate.listener) {
+            return;
+        }
+        if state.set_listener(index, Some(candidate.listener)).is_ok() {
+            self.published_owner = Some(candidate.owner);
+        }
+    }
+}
+
+#[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
+#[path = "../tests/plugin/listeners.rs"]
+mod tests;

@@ -4574,6 +4574,102 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Get the listener slot an entity's AudioListener3D drives, or -1.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener3d_get_index")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_listener3d_get_index_native(Entity entity);
+
+    internal static int acacia_audio_listener3d_get_index(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_listener3d_get_index_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_listener3d_get_index_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_listener3d_get_index", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set the listener slot an entity's AudioListener3D drives.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener3d_set_index")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_listener3d_set_index_native(Entity entity, byte index);
+
+    internal static StatusCode acacia_audio_listener3d_set_index(Entity entity, byte index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_listener3d_set_index_native(entity, index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_listener3d_set_index_native(entity, index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_listener3d_set_index", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Get the AudioListener3D blend weight for an entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener3d_get_weight")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial float acacia_audio_listener3d_get_weight_native(Entity entity);
+
+    internal static float acacia_audio_listener3d_get_weight(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_listener3d_get_weight_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_listener3d_get_weight_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_listener3d_get_weight", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set the AudioListener3D blend weight for an entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener3d_set_weight")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_listener3d_set_weight_native(Entity entity, float weight);
+
+    internal static StatusCode acacia_audio_listener3d_set_weight(Entity entity, float weight)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_listener3d_set_weight_native(entity, weight);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_listener3d_set_weight_native(entity, weight);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_listener3d_set_weight", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Get the AudioListener2D volume for an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener2d_get_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4617,6 +4713,102 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_listener2d_set_volume", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Get the listener slot an entity's AudioListener2D drives, or -1.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener2d_get_index")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_listener2d_get_index_native(Entity entity);
+
+    internal static int acacia_audio_listener2d_get_index(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_listener2d_get_index_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_listener2d_get_index_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_listener2d_get_index", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set the listener slot an entity's AudioListener2D drives.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener2d_set_index")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_listener2d_set_index_native(Entity entity, byte index);
+
+    internal static StatusCode acacia_audio_listener2d_set_index(Entity entity, byte index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_listener2d_set_index_native(entity, index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_listener2d_set_index_native(entity, index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_listener2d_set_index", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Get the AudioListener2D blend weight for an entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener2d_get_weight")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial float acacia_audio_listener2d_get_weight_native(Entity entity);
+
+    internal static float acacia_audio_listener2d_get_weight(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_listener2d_get_weight_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_listener2d_get_weight_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_listener2d_get_weight", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set the AudioListener2D blend weight for an entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener2d_set_weight")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_listener2d_set_weight_native(Entity entity, float weight);
+
+    internal static StatusCode acacia_audio_listener2d_set_weight(Entity entity, float weight)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_listener2d_set_weight_native(entity, weight);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_listener2d_set_weight_native(entity, weight);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_listener2d_set_weight", __ffiStart);
         }
     }
 

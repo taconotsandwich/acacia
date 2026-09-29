@@ -104,7 +104,7 @@ public static partial class Audio
         }
     }
 
-    private static void RequireListenerIndex(int index)
+    internal static void RequireListenerIndex(int index)
     {
         if (index < 0 || index >= MaxListeners) throw new ArgumentOutOfRangeException(nameof(index));
     }

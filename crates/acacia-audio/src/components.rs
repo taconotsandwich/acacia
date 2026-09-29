@@ -181,8 +181,24 @@ pub struct AudioListener3D {
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
         node_component(
+            rename = "Index",
+            group = crate::node_descriptors::listener::ListenerIndexKey
+        )
+    )]
+    pub index: u8,
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(
+            rename = "Weight",
+            group = crate::node_descriptors::listener::ListenerGainKey
+        )
+    )]
+    pub weight: f32,
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(
             rename = "Volume",
-            group = crate::node_descriptors::listener::ListenerVolumeKey
+            group = crate::node_descriptors::listener::ListenerGainKey
         )
     )]
     pub volume: f32,
@@ -190,7 +206,11 @@ pub struct AudioListener3D {
 
 impl Default for AudioListener3D {
     fn default() -> Self {
-        Self { volume: 1.0 }
+        Self {
+            index: 0,
+            weight: 1.0,
+            volume: 1.0,
+        }
     }
 }
 
@@ -211,8 +231,24 @@ pub struct AudioListener2D {
     #[cfg_attr(
         any(feature = "dimension-2d", feature = "dimension-3d"),
         node_component(
+            rename = "Index",
+            group = crate::node_descriptors::listener::ListenerIndexKey
+        )
+    )]
+    pub index: u8,
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(
+            rename = "Weight",
+            group = crate::node_descriptors::listener::ListenerGainKey
+        )
+    )]
+    pub weight: f32,
+    #[cfg_attr(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        node_component(
             rename = "Volume",
-            group = crate::node_descriptors::listener::ListenerVolumeKey
+            group = crate::node_descriptors::listener::ListenerGainKey
         )
     )]
     pub volume: f32,
@@ -220,7 +256,11 @@ pub struct AudioListener2D {
 
 impl Default for AudioListener2D {
     fn default() -> Self {
-        Self { volume: 1.0 }
+        Self {
+            index: 0,
+            weight: 1.0,
+            volume: 1.0,
+        }
     }
 }
 

@@ -2364,8 +2364,16 @@ acacia_status_code acacia_audio_source3d_stop_all(acacia_entity entity, uint32_t
 acacia_status_code acacia_audio_source2d_stop_all(acacia_entity entity, uint32_t fade_ms);
 float acacia_audio_listener3d_get_volume(acacia_entity entity);
 acacia_status_code acacia_audio_listener3d_set_volume(acacia_entity entity, float volume);
+int32_t acacia_audio_listener3d_get_index(acacia_entity entity);
+acacia_status_code acacia_audio_listener3d_set_index(acacia_entity entity, uint8_t index);
+float acacia_audio_listener3d_get_weight(acacia_entity entity);
+acacia_status_code acacia_audio_listener3d_set_weight(acacia_entity entity, float weight);
 float acacia_audio_listener2d_get_volume(acacia_entity entity);
 acacia_status_code acacia_audio_listener2d_set_volume(acacia_entity entity, float volume);
+int32_t acacia_audio_listener2d_get_index(acacia_entity entity);
+acacia_status_code acacia_audio_listener2d_set_index(acacia_entity entity, uint8_t index);
+float acacia_audio_listener2d_get_weight(acacia_entity entity);
+acacia_status_code acacia_audio_listener2d_set_weight(acacia_entity entity, float weight);
 acacia_status_code acacia_audio_source3d_get(acacia_entity entity, acacia_audio_source* out);
 acacia_status_code acacia_audio_source3d_set(acacia_entity entity, const acacia_audio_source* data);
 acacia_status_code acacia_audio_source2d_get(acacia_entity entity, acacia_audio_source* out);

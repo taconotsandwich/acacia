@@ -11,11 +11,10 @@ use acacia_ecs::{Active, IncludeInactive, Phase, Query, Res, ResMut, With};
 use crate::Fade;
 use crate::command::AudioCommand;
 #[cfg(feature = "dimension-2d")]
-use crate::components::{AudioListener2D, AudioSource2D};
+use crate::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
-use crate::components::{AudioListener3D, AudioSource3D};
+use crate::components::AudioSource3D;
 use crate::components::{AudioSourceComponent, AudioSourceSettings};
-use crate::spatial::ListenerState;
 use crate::state::{
     AudioSourceDomain, AudioSourceKey, AudioSourceVelocityCache, AudioState, CachedVoiceUpdate,
     velocity_from_delta,
@@ -32,10 +31,6 @@ pub(super) struct AudioCleanupScratch {
 impl acacia_ecs::Resource for AudioCleanupScratch {}
 
 pub(super) fn ensure_resources(app: &mut App) {
-    if app.world.get_resource::<ListenerState>().is_none() {
-        app.add_resource(ListenerState::default());
-    }
-
     if app
         .world
         .get_resource::<AudioSourceVelocityCache>()
@@ -50,7 +45,7 @@ pub(super) fn ensure_resources(app: &mut App) {
 }
 
 pub(super) fn install_systems(app: &mut App) {
-    app.add_system(Phase::LateUpdate, audio_listener_sync);
+    super::listener_sync::install(app);
     super::source_start::install(app);
     app.add_system(Phase::LateUpdate, audio_source_spatial_update);
     app.add_system(Phase::LateUpdate, audio_source_cleanup);
@@ -91,98 +86,6 @@ fn retain_component_instances<T>(
                 .retain(|voice_id| should_retain(voice_id));
         });
     }
-}
-
-pub(super) fn audio_listener_sync(
-    #[cfg(feature = "dimension-3d")] listeners_3d: Query<
-        '_,
-        (&'static AudioListener3D, &'static GlobalTransform3D),
-        Active,
-    >,
-    #[cfg(feature = "dimension-2d")] listeners_2d: Query<
-        '_,
-        (&'static AudioListener2D, &'static GlobalTransform2D),
-        Active,
-    >,
-    listener_state: Option<ResMut<'_, ListenerState>>,
-    velocity_cache: Option<ResMut<'_, AudioSourceVelocityCache>>,
-    time: Option<Res<'_, Time>>,
-    state: Option<Res<'_, AudioState>>,
-) {
-    let Some(mut listener_state) = listener_state else {
-        return;
-    };
-    let Some(mut velocity_cache) = velocity_cache else {
-        return;
-    };
-    let Some(state) = state else { return };
-    let dt = time.map_or(0.0, |t| t.delta_secs());
-
-    // A 3D listener wins when both dimensions have one.
-    #[cfg(feature = "dimension-3d")]
-    let listener = listeners_3d.iter().next().map(|(_listener, transform)| {
-        (
-            transform.position,
-            transform.rotation * glam::Vec3::Z,
-            transform.rotation * glam::Vec3::Y,
-        )
-    });
-    #[cfg(not(feature = "dimension-3d"))]
-    let listener: Option<(glam::Vec3, glam::Vec3, glam::Vec3)> = None;
-    #[cfg(feature = "dimension-2d")]
-    let listener = listener.or_else(|| {
-        listeners_2d.iter().next().map(|(_listener, transform)| {
-            (
-                glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
-                glam::Vec3::NEG_Z,
-                glam::Vec3::Y,
-            )
-        })
-    });
-
-    if let Some((position, forward, up)) = listener {
-        send_listener_state(
-            &mut listener_state,
-            &mut velocity_cache,
-            &state,
-            position,
-            forward,
-            up,
-            dt,
-        );
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(super) fn send_listener_state(
-    listener_state: &mut ListenerState,
-    velocity_cache: &mut AudioSourceVelocityCache,
-    state: &AudioState,
-    position: glam::Vec3,
-    forward: glam::Vec3,
-    up: glam::Vec3,
-    dt: f32,
-) {
-    let velocity = velocity_from_delta(velocity_cache.listener_position, position, dt);
-    velocity_cache.listener_position = Some(position);
-
-    listener_state.position = position;
-    listener_state.forward = forward;
-    listener_state.up = up;
-    listener_state.velocity = velocity;
-
-    let _ = state.try_send(AudioCommand::SetListener {
-        index: 0,
-        listener: Some(crate::AudioListener {
-            state: crate::ListenerState {
-                position,
-                forward,
-                up,
-                velocity,
-            },
-            ..Default::default()
-        }),
-    });
 }
 
 pub(super) fn audio_source_spatial_update(

@@ -7,6 +7,32 @@ namespace Acacia.Engine.Tests;
 public sealed class AudioListenerTests
 {
     [Fact]
+    public void SceneListenerIndicesAndWeightsValidateAndRequireNativeComponents()
+    {
+        var entity = new EntityRef(new Entity { Bits = 1 });
+        var a = new AudioListener3D(entity);
+        var b = new AudioListener2D(entity);
+        foreach (int index in new[] { -1, 8, 256 })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => a.Index = index);
+            Assert.Throws<ArgumentOutOfRangeException>(() => b.Index = index);
+        }
+        foreach (float weight in new[] { -1, float.NaN, float.PositiveInfinity })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => a.Weight = weight);
+            Assert.Throws<ArgumentOutOfRangeException>(() => b.Weight = weight);
+        }
+        Assert.Throws<InvalidOperationException>(() => a.Index);
+        Assert.Throws<InvalidOperationException>(() => b.Index);
+        Assert.Throws<InvalidOperationException>(() => a.Weight);
+        Assert.Throws<InvalidOperationException>(() => b.Weight);
+        Assert.Throws<InvalidOperationException>(() => a.Index = 7);
+        Assert.Throws<InvalidOperationException>(() => b.Index = 0);
+        Assert.Throws<InvalidOperationException>(() => a.Weight = 0);
+        Assert.Throws<InvalidOperationException>(() => b.Weight = 2);
+    }
+
+    [Fact]
     public void ListenerPoseRoundTripsWithoutNarrowingItsRange()
     {
         var value = new AudioListener {

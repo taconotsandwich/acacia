@@ -45,13 +45,14 @@ use crate::stream::wav::WavLoader;
 use crate::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+mod listener_sync;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod source_start;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod spatial_systems;
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
 use spatial_systems::{
-    AudioCleanupScratch, audio_source_cleanup, audio_source_spatial_update, send_listener_state,
-    update_source_spatial,
+    AudioCleanupScratch, audio_source_cleanup, audio_source_spatial_update, update_source_spatial,
 };
 
 pub(crate) mod output;

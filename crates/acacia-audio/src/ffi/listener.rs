@@ -7,22 +7,84 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-#[cfg(feature = "dimension-3d")]
-const AUDIO_LISTENER3D_VOLUME_KEY: &str = "acacia.audio_listener3d.volume";
-#[cfg(feature = "dimension-2d")]
-const AUDIO_LISTENER2D_VOLUME_KEY: &str = "acacia.audio_listener2d.volume";
+/// A listener value scripts read and write. Each travels as `f32` through the
+/// deferred overlay, so one read and one write path serve all three.
+#[derive(Clone, Copy)]
+enum Field {
+    Volume,
+    Index,
+    Weight,
+}
 
-fn audio_listener_get_volume<T>(entity: FfiEntity, overlay_key: &'static str) -> f32
-where
-    T: acacia_ecs::Component + AudioListenerVolume,
-{
+impl Field {
+    /// Why `value` cannot be stored in this field, if it cannot.
+    fn rejection(self, value: f32) -> Option<&'static str> {
+        match self {
+            Field::Index if !(0.0..crate::MAX_LISTENERS as f32).contains(&value) => {
+                Some("listener index must be in 0..8")
+            }
+            Field::Volume if !value.is_finite() || value < 0.0 => {
+                Some("listener volume must be non-negative and finite")
+            }
+            Field::Weight if !value.is_finite() || value < 0.0 => {
+                Some("listener weight must be non-negative and finite")
+            }
+            _ => None,
+        }
+    }
+}
+
+trait AudioListenerFields: acacia_ecs::Component {
+    const NAME: &'static str;
+    /// Overlay keys, indexed by `Field`.
+    const KEYS: [&'static str; 3];
+
+    fn field(&self, field: Field) -> f32;
+    fn set_field(&mut self, field: Field, value: f32);
+}
+
+macro_rules! audio_listener_fields {
+    ($component:ident, $prefix:literal) => {
+        impl AudioListenerFields for $component {
+            const NAME: &'static str = stringify!($component);
+            const KEYS: [&'static str; 3] = [
+                concat!($prefix, ".volume"),
+                concat!($prefix, ".index"),
+                concat!($prefix, ".weight"),
+            ];
+
+            fn field(&self, field: Field) -> f32 {
+                match field {
+                    Field::Volume => self.volume,
+                    Field::Index => f32::from(self.index),
+                    Field::Weight => self.weight,
+                }
+            }
+
+            fn set_field(&mut self, field: Field, value: f32) {
+                match field {
+                    Field::Volume => self.volume = value,
+                    Field::Index => self.index = value as u8,
+                    Field::Weight => self.weight = value,
+                }
+            }
+        }
+    };
+}
+
+#[cfg(feature = "dimension-3d")]
+audio_listener_fields!(AudioListener3D, "acacia.audio_listener3d");
+#[cfg(feature = "dimension-2d")]
+audio_listener_fields!(AudioListener2D, "acacia.audio_listener2d");
+
+fn audio_listener_get<T: AudioListenerFields>(entity: FfiEntity, field: Field) -> f32 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
-        if let Some(volume) = script_commands::overlay_get_value(e, overlay_key) {
-            return volume;
+        if let Some(value) = script_commands::overlay_get_value(e, T::KEYS[field as usize]) {
+            return value;
         }
         match world.get_component::<T>(e) {
-            Some(listener) => listener.volume(),
+            Some(listener) => listener.field(field),
             None => {
                 set_last_error("entity does not have audio listener component");
                 f32::NAN
@@ -35,125 +97,137 @@ where
     })
 }
 
-fn audio_listener_set_volume<T>(
+/// Reads the index as an integer, `-1` where the float path reports NaN.
+fn audio_listener_get_index<T: AudioListenerFields>(entity: FfiEntity) -> i32 {
+    let index = audio_listener_get::<T>(entity, Field::Index);
+    if index.is_finite() { index as i32 } else { -1 }
+}
+
+fn audio_listener_set<T: AudioListenerFields>(
     entity: FfiEntity,
-    volume: f32,
-    overlay_key: &'static str,
-    component_name: &'static str,
-) -> StatusCode
-where
-    T: acacia_ecs::Component + AudioListenerVolume,
-{
-    if !volume.is_finite() || volume < 0.0 {
-        set_last_error("listener volume must be non-negative and finite");
+    field: Field,
+    value: f32,
+) -> StatusCode {
+    if let Some(message) = field.rejection(value) {
+        set_last_error(message);
         return StatusCode::InvalidArgument;
     }
-    if script_commands::is_deferred() {
-        return match with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
+    let e = acacia_core::Entity::from(entity);
+    let status = if script_commands::is_deferred() {
+        with_world(|world| {
             if !world.is_alive(e) {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
             if world.get_component::<T>(e).is_none() {
-                set_last_error(&format!("entity does not have {component_name} component"));
+                set_last_error(&format!("entity does not have {} component", T::NAME));
                 return StatusCode::ComponentNotFound;
             }
-            script_commands::overlay_record_value(e, overlay_key, volume);
+            script_commands::overlay_record_value(e, T::KEYS[field as usize], value);
             script_commands::push_world_command(move |world| {
                 if let Some(listener) = world.get_component_mut::<T>(e) {
-                    listener.set_volume(volume);
+                    listener.set_field(field, value);
                 }
             });
             StatusCode::Ok
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
+        })
+    } else {
+        with_world_mut(|world| {
+            if let Some(listener) = world.get_component_mut::<T>(e) {
+                listener.set_field(field, value);
+                StatusCode::Ok
+            } else {
+                set_last_error(&format!("entity does not have {} component", T::NAME));
+                StatusCode::ComponentNotFound
             }
-        };
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if let Some(listener) = world.get_component_mut::<T>(e) {
-            listener.set_volume(volume);
-            StatusCode::Ok
-        } else {
-            set_last_error(&format!("entity does not have {component_name} component"));
-            StatusCode::ComponentNotFound
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-trait AudioListenerVolume {
-    fn volume(&self) -> f32;
-    fn set_volume(&mut self, volume: f32);
-}
-
-#[cfg(feature = "dimension-3d")]
-impl AudioListenerVolume for AudioListener3D {
-    fn volume(&self) -> f32 {
-        self.volume
-    }
-
-    fn set_volume(&mut self, volume: f32) {
-        self.volume = volume;
-    }
-}
-
-#[cfg(feature = "dimension-2d")]
-impl AudioListenerVolume for AudioListener2D {
-    fn volume(&self) -> f32 {
-        self.volume
-    }
-
-    fn set_volume(&mut self, volume: f32) {
-        self.volume = volume;
-    }
+        })
+    };
+    status.unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
 }
 
 /// Get the AudioListener3D volume for an entity.
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_get_volume(entity: FfiEntity) -> f32 {
-    audio_listener_get_volume::<AudioListener3D>(entity, AUDIO_LISTENER3D_VOLUME_KEY)
+    audio_listener_get::<AudioListener3D>(entity, Field::Volume)
 }
 
 /// Set the AudioListener3D volume for an entity.
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_set_volume(entity: FfiEntity, volume: f32) -> StatusCode {
-    audio_listener_set_volume::<AudioListener3D>(
-        entity,
-        volume,
-        AUDIO_LISTENER3D_VOLUME_KEY,
-        "AudioListener3D",
-    )
+    audio_listener_set::<AudioListener3D>(entity, Field::Volume, volume)
+}
+
+/// Get the listener slot an entity's AudioListener3D drives, or -1.
+#[cfg(feature = "dimension-3d")]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_listener3d_get_index(entity: FfiEntity) -> i32 {
+    audio_listener_get_index::<AudioListener3D>(entity)
+}
+
+/// Set the listener slot an entity's AudioListener3D drives.
+#[cfg(feature = "dimension-3d")]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_listener3d_set_index(entity: FfiEntity, index: u8) -> StatusCode {
+    audio_listener_set::<AudioListener3D>(entity, Field::Index, f32::from(index))
+}
+
+/// Get the AudioListener3D blend weight for an entity.
+#[cfg(feature = "dimension-3d")]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_listener3d_get_weight(entity: FfiEntity) -> f32 {
+    audio_listener_get::<AudioListener3D>(entity, Field::Weight)
+}
+
+/// Set the AudioListener3D blend weight for an entity.
+#[cfg(feature = "dimension-3d")]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_listener3d_set_weight(entity: FfiEntity, weight: f32) -> StatusCode {
+    audio_listener_set::<AudioListener3D>(entity, Field::Weight, weight)
 }
 
 /// Get the AudioListener2D volume for an entity.
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_get_volume(entity: FfiEntity) -> f32 {
-    audio_listener_get_volume::<AudioListener2D>(entity, AUDIO_LISTENER2D_VOLUME_KEY)
+    audio_listener_get::<AudioListener2D>(entity, Field::Volume)
 }
 
 /// Set the AudioListener2D volume for an entity.
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_set_volume(entity: FfiEntity, volume: f32) -> StatusCode {
-    audio_listener_set_volume::<AudioListener2D>(
-        entity,
-        volume,
-        AUDIO_LISTENER2D_VOLUME_KEY,
-        "AudioListener2D",
-    )
+    audio_listener_set::<AudioListener2D>(entity, Field::Volume, volume)
+}
+
+/// Get the listener slot an entity's AudioListener2D drives, or -1.
+#[cfg(feature = "dimension-2d")]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_listener2d_get_index(entity: FfiEntity) -> i32 {
+    audio_listener_get_index::<AudioListener2D>(entity)
+}
+
+/// Set the listener slot an entity's AudioListener2D drives.
+#[cfg(feature = "dimension-2d")]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_listener2d_set_index(entity: FfiEntity, index: u8) -> StatusCode {
+    audio_listener_set::<AudioListener2D>(entity, Field::Index, f32::from(index))
+}
+
+/// Get the AudioListener2D blend weight for an entity.
+#[cfg(feature = "dimension-2d")]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_listener2d_get_weight(entity: FfiEntity) -> f32 {
+    audio_listener_get::<AudioListener2D>(entity, Field::Weight)
+}
+
+/// Set the AudioListener2D blend weight for an entity.
+#[cfg(feature = "dimension-2d")]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_listener2d_set_weight(entity: FfiEntity, weight: f32) -> StatusCode {
+    audio_listener_set::<AudioListener2D>(entity, Field::Weight, weight)
 }

@@ -30,8 +30,6 @@ impl Default for ListenerState {
     }
 }
 
-impl acacia_ecs::Resource for ListenerState {}
-
 #[cfg(test)]
 #[path = "../tests/spatial/extensions.rs"]
 mod extensions;

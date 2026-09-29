@@ -1341,6 +1341,40 @@ params = [
 doc = "Set the AudioListener3D volume for an entity."
 
 [[functions]]
+name = "acacia_audio_listener3d_get_index"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Get the listener slot an entity's AudioListener3D drives, or -1."
+
+[[functions]]
+name = "acacia_audio_listener3d_set_index"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "u8" },
+]
+doc = "Set the listener slot an entity's AudioListener3D drives."
+
+[[functions]]
+name = "acacia_audio_listener3d_get_weight"
+package = "acacia-audio"
+returns = "f32"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Get the AudioListener3D blend weight for an entity."
+
+[[functions]]
+name = "acacia_audio_listener3d_set_weight"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "weight", type = "f32" },
+]
+doc = "Set the AudioListener3D blend weight for an entity."
+
+[[functions]]
 name = "acacia_audio_listener2d_get_volume"
 package = "acacia-audio"
 returns = "f32"
@@ -1356,6 +1390,40 @@ params = [
     { name = "volume", type = "f32" },
 ]
 doc = "Set the AudioListener2D volume for an entity."
+
+[[functions]]
+name = "acacia_audio_listener2d_get_index"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Get the listener slot an entity's AudioListener2D drives, or -1."
+
+[[functions]]
+name = "acacia_audio_listener2d_set_index"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "u8" },
+]
+doc = "Set the listener slot an entity's AudioListener2D drives."
+
+[[functions]]
+name = "acacia_audio_listener2d_get_weight"
+package = "acacia-audio"
+returns = "f32"
+params = [{ name = "entity", type = "Entity" }]
+doc = "Get the AudioListener2D blend weight for an entity."
+
+[[functions]]
+name = "acacia_audio_listener2d_set_weight"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "weight", type = "f32" },
+]
+doc = "Set the AudioListener2D blend weight for an entity."
 
 # --- AudioSource get/set (struct-based) ---
 

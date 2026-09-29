@@ -348,10 +348,26 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_listener2d_get_volume,
         #[cfg(feature = "dimension-2d")]
         acacia_audio_listener2d_set_volume,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_listener2d_get_index,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_listener2d_set_index,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_listener2d_get_weight,
+        #[cfg(feature = "dimension-2d")]
+        acacia_audio_listener2d_set_weight,
         #[cfg(feature = "dimension-3d")]
         acacia_audio_listener3d_get_volume,
         #[cfg(feature = "dimension-3d")]
         acacia_audio_listener3d_set_volume,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_listener3d_get_index,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_listener3d_set_index,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_listener3d_get_weight,
+        #[cfg(feature = "dimension-3d")]
+        acacia_audio_listener3d_set_weight,
         acacia_audio_mixer_get_bus_muted,
         acacia_audio_mixer_get_bus_paused,
         acacia_audio_mixer_get_bus_volume,

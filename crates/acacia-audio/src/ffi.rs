@@ -154,10 +154,8 @@ pub use global::{
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod listener;
 mod listeners;
-#[cfg(feature = "dimension-2d")]
-pub use listener::{acacia_audio_listener2d_get_volume, acacia_audio_listener2d_set_volume};
-#[cfg(feature = "dimension-3d")]
-pub use listener::{acacia_audio_listener3d_get_volume, acacia_audio_listener3d_set_volume};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub use listener::*;
 pub use listeners::{
     acacia_audio_get_listener, acacia_audio_get_listeners, acacia_audio_set_listener,
     acacia_audio_voice_get_listeners, acacia_audio_voice_set_listeners,

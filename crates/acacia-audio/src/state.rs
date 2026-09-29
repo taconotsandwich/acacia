@@ -412,7 +412,6 @@ pub(crate) struct CachedVoiceUpdate {
 #[derive(Debug, Default)]
 pub struct AudioSourceVelocityCache {
     pub positions: HashMap<Entity, Vec3>,
-    pub listener_position: Option<Vec3>,
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     pub(crate) voice_updates: HashMap<VoiceId, CachedVoiceUpdate>,
 }
