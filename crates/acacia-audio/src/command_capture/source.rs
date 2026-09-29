@@ -25,7 +25,7 @@ pub struct RecordedVoiceStart<E = super::RecordedEffectChain> {
     pub priority: u8,
     pub protected: bool,
     pub evicted_voice: Option<crate::VoiceId>,
-    pub start_at: Option<u64>,
+    pub start_at: Option<super::RecordedScheduledTime>,
     pub start_frame: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
@@ -41,11 +41,10 @@ impl<'a> RecordedVoiceStart<super::effects::BorrowedEffectChain<'a>> {
         if start.spatializer.is_some() {
             return None;
         }
-        let start_at = match &start.start_at {
-            Some(crate::ScheduledTime::DspSample(sample)) => Some(*sample),
-            Some(crate::ScheduledTime::Musical(_)) => return None,
-            None => None,
-        };
+        let start_at = start
+            .start_at
+            .as_ref()
+            .map(super::RecordedScheduledTime::from);
         Some(Self {
             effects: super::effects::BorrowedEffectChain::capture(&start.effects)?,
             ambisonic: start
@@ -89,6 +88,7 @@ impl RecordedVoiceStart {
         self,
         channels: u16,
         layout: &crate::SpeakerLayout,
+        schedule: &mut crate::clock::deadline::ReplaySchedule,
     ) -> Result<VoiceStart, AudioError> {
         let ambisonic = self
             .ambisonic
@@ -119,7 +119,7 @@ impl RecordedVoiceStart {
             priority: self.priority,
             protected: self.protected,
             evicted_voice: self.evicted_voice,
-            start_at: self.start_at.map(crate::ScheduledTime::DspSample),
+            start_at: self.start_at.map(|time| schedule.time(time)).transpose()?,
             start_frame: self.start_frame,
             looping: self.looping,
             loop_region: self.loop_region,
@@ -308,6 +308,9 @@ impl RecordedPlayback {
             stretch.validate()?;
         }
         self.start.effects.validate()?;
+        if let Some(at) = &self.start.start_at {
+            at.validate()?;
+        }
         if let Some((options, rotation)) = self.start.ambisonic {
             options.validate()?;
             crate::channels::ambisonics::normalize_rotation(rotation)?;
@@ -330,6 +333,7 @@ impl RecordedPlayback {
         self,
         layout: &crate::SpeakerLayout,
         output_rate: u32,
+        schedule: &mut crate::clock::deadline::ReplaySchedule,
     ) -> Result<AudioCommand, AudioError> {
         let voice_id = self.voice_id;
         Ok(match self.source {
@@ -346,7 +350,7 @@ impl RecordedPlayback {
                     clip_data: samples.into(),
                     clip_sample_rate: sample_rate,
                     clip_channels: channels,
-                    start: self.start.prepare(channels, layout)?,
+                    start: self.start.prepare(channels, layout, schedule)?,
                 }
             }
             RecordedSource::Oscillator { options } => {
@@ -354,7 +358,7 @@ impl RecordedPlayback {
                 AudioCommand::PlayOscillator {
                     voice_id,
                     oscillator: options,
-                    start: self.start.prepare(1, layout)?,
+                    start: self.start.prepare(1, layout, schedule)?,
                 }
             }
             RecordedSource::Granular {
@@ -376,7 +380,7 @@ impl RecordedPlayback {
                 AudioCommand::PlayGranular {
                     voice_id,
                     granular,
-                    start: self.start.prepare(2, layout)?,
+                    start: self.start.prepare(2, layout, schedule)?,
                 }
             }
         })

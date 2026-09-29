@@ -10,6 +10,7 @@ macro_rules! value_commands {
             $($name { $($field: $ty),* },)*
             Playback { playback: Box<super::source::RecordedPlayback> },
             Prepared { command: Box<super::RecordedPreparedCommand> },
+            Timed { command: Box<super::RecordedTimedCommand> },
             /// A command whose owned replay recipe is not available.
             Unavailable { command: String },
         }
@@ -20,6 +21,7 @@ macro_rules! value_commands {
             $($name { $($field: &'a $ty),* },)*
             Playback { playback: Box<super::source::BorrowedPlayback<'a>> },
             Prepared { command: Box<super::prepared::BorrowedPrepared<'a>> },
+            Timed { command: Box<super::schedule::BorrowedTimed<'a>> },
             Unavailable { command: &'static str },
         }
 
@@ -30,7 +32,10 @@ macro_rules! value_commands {
                     Some(playback) => BorrowedCommand::Playback { playback: Box::new(playback) },
                     None => match super::prepared::BorrowedPrepared::capture(other) {
                         Some(command) => BorrowedCommand::Prepared { command: Box::new(command) },
-                        None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                        None => match super::schedule::BorrowedTimed::capture(other) {
+                            Some(command) => BorrowedCommand::Timed { command: Box::new(command) },
+                            None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                        },
                     },
                 },
             };
@@ -42,11 +47,12 @@ macro_rules! value_commands {
         }
 
         impl RecordedAudioCommand {
-            pub(super) fn prepare(self, layout: &crate::SpeakerLayout, rate: u32) -> Result<AudioCommand, crate::AudioError> {
+            pub(super) fn prepare(self, layout: &crate::SpeakerLayout, rate: u32, schedule: &mut crate::clock::deadline::ReplaySchedule) -> Result<AudioCommand, crate::AudioError> {
                 Ok(match self {
                     $(Self::$name { $($field),* } => AudioCommand::$name { $($field),* },)*
-                    Self::Playback { playback } => return playback.prepare(layout, rate),
+                    Self::Playback { playback } => return playback.prepare(layout, rate, schedule),
                     Self::Prepared { command } => return command.prepare(),
+                    Self::Timed { command } => return command.prepare(schedule),
                     Self::Unavailable { .. } => return Err(super::replay::invalid("recording contains an unavailable replay recipe")),
                 })
             }

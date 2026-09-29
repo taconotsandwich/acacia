@@ -1,4 +1,4 @@
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct SnapshotRamp {
     pub from_weight: f32,
     pub to_weight: f32,
@@ -35,7 +35,7 @@ impl SnapshotRamp {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct SnapshotLayer {
     pub volume_db: f32,
     pub ramps: Vec<SnapshotRamp>,
@@ -43,10 +43,10 @@ pub struct SnapshotLayer {
 
 /// Prepared on the control thread, ordered by ascending snapshot priority.
 /// Each layer owns its envelopes; replacing it defers reclamation off-thread.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize)]
 pub struct SnapshotMix {
     pub layers: Vec<SnapshotLayer>,
-    enabled: bool,
+    pub(crate) enabled: bool,
 }
 
 impl SnapshotMix {

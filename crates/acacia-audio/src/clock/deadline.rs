@@ -5,6 +5,9 @@ use std::sync::{
 
 use super::{BeatClock, DspClock, Quantization};
 use crate::{AudioCommand, AudioError, AudioState, state::command_sink::CommandSink};
+mod recording;
+pub(crate) use recording::ReplaySchedule;
+pub use recording::{RecordedDeadline, RecordedDeadlineUpdate, RecordedScheduledTime};
 
 /// An absolute sample or a retained position on a musical clock.
 #[derive(Clone, Debug, PartialEq)]
@@ -77,6 +80,7 @@ impl PartialEq for MusicalTime {
 
 #[derive(Debug)]
 struct Deadline {
+    id: u64,
     beat: f64,
     sample: AtomicU64,
     triggered: AtomicBool,
@@ -203,6 +207,7 @@ impl BeatClock {
             ));
         }
         let point = Arc::new(Deadline {
+            id: recording::next_id(),
             beat,
             sample: AtomicU64::new(self.sample_for_beat(beat)),
             triggered: AtomicBool::new(false),

@@ -3,6 +3,8 @@ use crate::*;
 
 #[path = "effects.rs"]
 mod effects;
+#[path = "schedule.rs"]
+mod schedule;
 
 struct Run {
     audio: AudioState,

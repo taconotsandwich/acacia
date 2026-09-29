@@ -39,8 +39,10 @@ pub use command_capture::{
     AudioCommandApplication, AudioCommandCapture, AudioCommandCaptureLog,
     AudioCommandCaptureOptions, AudioCommandCaptureStatus, AudioCommandDisposition,
     AudioCommandRecord, AudioCommandReplay, AudioRecordedRenderBlock, RecordedAudioCommand,
-    RecordedEffect, RecordedEffectChain, RecordedPlayback, RecordedPreparedCommand, RecordedSource,
-    RecordedTimeStretch, RecordedVoiceStart,
+    RecordedDeadline, RecordedDeadlineUpdate, RecordedEffect, RecordedEffectChain,
+    RecordedPlayback, RecordedPreparedCommand, RecordedScheduledTime, RecordedSnapshotLayer,
+    RecordedSnapshotMix, RecordedSnapshotRamp, RecordedSource, RecordedTimeStretch,
+    RecordedTimedCommand, RecordedVoiceStart,
 };
 pub mod mixer;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

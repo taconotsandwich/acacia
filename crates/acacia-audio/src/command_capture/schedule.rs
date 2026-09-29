@@ -1,0 +1,156 @@
+use crate::clock::deadline::{DeadlineUpdate, ReplaySchedule};
+use crate::mixer::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
+use crate::{AudioCommand, AudioError, BusId, Fade, FadeShape, VoiceId};
+use serde::{Deserialize, Serialize};
+
+pub use crate::clock::deadline::{RecordedDeadline, RecordedDeadlineUpdate, RecordedScheduledTime};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedSnapshotRamp {
+    pub from_weight: f32,
+    pub to_weight: f32,
+    pub start_at: RecordedScheduledTime,
+    pub duration_samples: u64,
+    pub shape: FadeShape,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedSnapshotLayer {
+    pub volume_db: f32,
+    pub ramps: Vec<RecordedSnapshotRamp>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedSnapshotMix {
+    pub layers: Vec<RecordedSnapshotLayer>,
+    pub enabled: bool,
+}
+
+impl RecordedSnapshotMix {
+    fn validate(&self) -> Result<(), AudioError> {
+        if self.layers.len() > 1_000_000 {
+            return Err(super::replay::invalid("too many snapshot layers"));
+        }
+        for layer in &self.layers {
+            if !layer.volume_db.is_finite() || layer.ramps.len() > 1_000_000 {
+                return Err(super::replay::invalid("invalid recorded snapshot layer"));
+            }
+            for ramp in &layer.ramps {
+                if !(0.0..=1.0).contains(&ramp.from_weight)
+                    || !(0.0..=1.0).contains(&ramp.to_weight)
+                {
+                    return Err(super::replay::invalid("invalid snapshot ramp weight"));
+                }
+                ramp.start_at.validate()?;
+            }
+        }
+        Ok(())
+    }
+
+    fn prepare(self, schedule: &mut ReplaySchedule) -> Result<SnapshotMix, AudioError> {
+        let layers = self
+            .layers
+            .into_iter()
+            .map(|layer| {
+                let ramps = layer
+                    .ramps
+                    .into_iter()
+                    .map(|ramp| {
+                        Ok(SnapshotRamp {
+                            from_weight: ramp.from_weight,
+                            to_weight: ramp.to_weight,
+                            start_at: schedule.time(ramp.start_at)?,
+                            duration_samples: ramp.duration_samples,
+                            shape: ramp.shape,
+                        })
+                    })
+                    .collect::<Result<_, AudioError>>()?;
+                Ok(SnapshotLayer {
+                    volume_db: layer.volume_db,
+                    ramps,
+                })
+            })
+            .collect::<Result<_, AudioError>>()?;
+        Ok(SnapshotMix {
+            layers,
+            enabled: self.enabled,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "operation", rename_all = "snake_case")]
+pub enum RecordedTimedCommand<M = RecordedSnapshotMix, U = Vec<RecordedDeadlineUpdate>> {
+    StopVoiceAt {
+        voice_id: VoiceId,
+        at: RecordedScheduledTime,
+        fade: Fade,
+    },
+    UpdateMusicalDeadlines {
+        updates: U,
+    },
+    SetBusSnapshot {
+        bus: BusId,
+        mix: M,
+    },
+}
+
+pub(super) type BorrowedTimed<'a> = RecordedTimedCommand<&'a SnapshotMix, &'a DeadlineUpdate>;
+
+impl<'a> BorrowedTimed<'a> {
+    pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
+        Some(match command {
+            AudioCommand::StopVoiceAt { voice_id, at, fade } => Self::StopVoiceAt {
+                voice_id: *voice_id,
+                at: at.into(),
+                fade: *fade,
+            },
+            AudioCommand::UpdateMusicalDeadlines(updates) => {
+                Self::UpdateMusicalDeadlines { updates }
+            }
+            AudioCommand::SetBusSnapshot { bus, mix } => Self::SetBusSnapshot { bus: *bus, mix },
+            _ => return None,
+        })
+    }
+}
+
+impl RecordedTimedCommand {
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        match self {
+            Self::StopVoiceAt { at, fade, .. } => {
+                at.validate()?;
+                if !fade.seconds.is_finite() || fade.seconds < 0.0 {
+                    return Err(super::replay::invalid("invalid scheduled fade"));
+                }
+            }
+            Self::UpdateMusicalDeadlines { updates } => {
+                if updates.len() > 4096 {
+                    return Err(super::replay::invalid("too many musical deadline updates"));
+                }
+                for update in updates {
+                    update.deadline.validate()?;
+                }
+            }
+            Self::SetBusSnapshot { mix, .. } => mix.validate()?,
+        }
+        Ok(())
+    }
+
+    pub(super) fn prepare(self, schedule: &mut ReplaySchedule) -> Result<AudioCommand, AudioError> {
+        self.validate()?;
+        Ok(match self {
+            Self::StopVoiceAt { voice_id, at, fade } => AudioCommand::StopVoiceAt {
+                voice_id,
+                at: schedule.time(at)?,
+                fade,
+            },
+            Self::UpdateMusicalDeadlines { updates } => {
+                AudioCommand::UpdateMusicalDeadlines(schedule.update(updates)?)
+            }
+            Self::SetBusSnapshot { bus, mix } => AudioCommand::SetBusSnapshot {
+                bus,
+                mix: mix.prepare(schedule)?,
+            },
+        })
+    }
+}

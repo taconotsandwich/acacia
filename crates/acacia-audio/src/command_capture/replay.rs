@@ -13,6 +13,7 @@ mod validation;
 /// blocks are rendered intact; caller read sizes do not change DSP boundaries.
 pub struct AudioCommandReplay {
     mixer: MixerEngine,
+    schedule: crate::clock::deadline::ReplaySchedule,
     commands: VecDeque<(AudioCommandApplication, RecordedAudioCommand)>,
     blocks: VecDeque<AudioRecordedRenderBlock>,
     block_buffer: Vec<f32>,
@@ -54,8 +55,11 @@ impl AudioCommandReplay {
         }
         let rate = config.sample_rate;
         let mixer = MixerEngine::new_with_diagnostics(&config, Default::default());
+        let schedule =
+            crate::clock::deadline::ReplaySchedule::new(std::sync::Arc::clone(&mixer.clock));
         Ok(Self {
             mixer,
+            schedule,
             commands,
             blocks: log.render_blocks.into(),
             block_buffer: vec![0.0; max_frames * channels],
@@ -155,7 +159,7 @@ impl AudioCommandReplay {
             }
             self.mixer.clock.set_replay_sample(at.dsp_sample);
             self.mixer.drain_reclaims();
-            let command = command.prepare(&self.layout, self.rate)?;
+            let command = command.prepare(&self.layout, self.rate, &mut self.schedule)?;
             self.mixer
                 .apply_command(command)
                 .map_err(|_| invalid("replay reclamation capacity exhausted"))?;

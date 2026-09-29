@@ -19,6 +19,11 @@ mod effects;
 pub use effects::{RecordedEffect, RecordedEffectChain};
 mod prepared;
 pub use prepared::RecordedPreparedCommand;
+mod schedule;
+pub use schedule::{
+    RecordedDeadline, RecordedDeadlineUpdate, RecordedScheduledTime, RecordedSnapshotLayer,
+    RecordedSnapshotMix, RecordedSnapshotRamp, RecordedTimedCommand,
+};
 mod replay;
 pub use replay::AudioCommandReplay;
 
