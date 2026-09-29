@@ -4481,3 +4481,27 @@ name = "acacia_audio_schedule_release"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [{ name = "handle", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_ambisonic_encoding_matrix"
+returns = "StatusCode"
+params = [{ name = "format", type = "u8" }, { name = "x", type = "f32" }, { name = "y", type = "f32" }, { name = "z", type = "f32" }, { name = "gains", type = "*mut f32", web_length = "count" }, { name = "count", type = "u32" }]
+doc = "Build a mono-to-first-order matrix. Format is ambiX ACN/SN3D (0) or FuMa (1). Direction axes are X forward, Y left, Z up. Count must be four."
+
+[[functions]]
+name = "acacia_audio_ambisonic_conversion_matrix"
+returns = "StatusCode"
+params = [{ name = "source", type = "u8" }, { name = "destination", type = "u8" }, { name = "gains", type = "*mut f32", web_length = "count" }, { name = "count", type = "u32" }]
+doc = "Build a first-order channel-order and normalization conversion. Count must be sixteen."
+
+[[functions]]
+name = "acacia_audio_ambisonic_rotation_matrix"
+returns = "StatusCode"
+params = [{ name = "format", type = "u8" }, { name = "x", type = "f32" }, { name = "y", type = "f32" }, { name = "z", type = "f32" }, { name = "w", type = "f32" }, { name = "gains", type = "*mut f32", web_length = "count" }, { name = "count", type = "u32" }]
+doc = "Build an active soundfield rotation from a finite nonzero quaternion in Ambisonics axes. Count must be sixteen."
+
+[[functions]]
+name = "acacia_audio_ambisonic_decoding_matrix"
+returns = "StatusCode"
+params = [{ name = "format", type = "u8" }, { name = "layout", type = "*const AudioSpeakerLayout", web_single_value = true }, { name = "gains", type = "*mut f32", web_length = "count" }, { name = "count", type = "u32" }]
+doc = "Decode first-order audio to named speakers. Mono uses W, stereo uses W/Y, other layouts use in-phase cardioid sampling with silent LFE. Count must equal four times output channels."

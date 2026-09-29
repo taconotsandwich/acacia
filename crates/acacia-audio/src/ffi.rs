@@ -41,7 +41,9 @@ pub(crate) fn status_from_audio_error(
     status
 }
 
+mod ambisonics;
 mod bus_cost;
+pub use ambisonics::*;
 mod channels;
 pub use channels::*;
 mod voice_mix;

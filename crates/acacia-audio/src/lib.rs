@@ -91,7 +91,7 @@ pub use analysis::{EnvelopeMode, EnvelopeOptions, EnvelopeSnapshot};
 pub use analysis::{LoudnessHistogram, LoudnessSnapshot};
 #[cfg(feature = "analysis")]
 pub use analysis::{OnsetEvent, OnsetOptions, OnsetSnapshot};
-pub use channels::{ChannelMixMatrix, MAX_AUDIO_CHANNELS, Speaker, SpeakerLayout};
+pub use channels::{AmbisonicFormat, ChannelMixMatrix, MAX_AUDIO_CHANNELS, Speaker, SpeakerLayout};
 pub use clip::{
     AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioCodec, AudioCue,
     AudioSampleLoop, Waveform,

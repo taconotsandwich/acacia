@@ -11463,6 +11463,94 @@ internal static partial class NativeMethods
     }
 
 #endif
+    /// <summary>Build a mono-to-first-order matrix. Format is ambiX ACN/SN3D (0) or FuMa (1). Direction axes are X forward, Y left, Z up. Count must be four.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_ambisonic_encoding_matrix")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_ambisonic_encoding_matrix_native(byte format, float x, float y, float z, IntPtr gains, uint count);
+
+    internal static StatusCode acacia_audio_ambisonic_encoding_matrix(byte format, float x, float y, float z, IntPtr gains, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_ambisonic_encoding_matrix_native(format, x, y, z, gains, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_ambisonic_encoding_matrix_native(format, x, y, z, gains, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_ambisonic_encoding_matrix", __ffiStart);
+        }
+    }
+
+    /// <summary>Build a first-order channel-order and normalization conversion. Count must be sixteen.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_ambisonic_conversion_matrix")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_ambisonic_conversion_matrix_native(byte source, byte destination, IntPtr gains, uint count);
+
+    internal static StatusCode acacia_audio_ambisonic_conversion_matrix(byte source, byte destination, IntPtr gains, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_ambisonic_conversion_matrix_native(source, destination, gains, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_ambisonic_conversion_matrix_native(source, destination, gains, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_ambisonic_conversion_matrix", __ffiStart);
+        }
+    }
+
+    /// <summary>Build an active soundfield rotation from a finite nonzero quaternion in Ambisonics axes. Count must be sixteen.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_ambisonic_rotation_matrix")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_ambisonic_rotation_matrix_native(byte format, float x, float y, float z, float w, IntPtr gains, uint count);
+
+    internal static StatusCode acacia_audio_ambisonic_rotation_matrix(byte format, float x, float y, float z, float w, IntPtr gains, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_ambisonic_rotation_matrix_native(format, x, y, z, w, gains, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_ambisonic_rotation_matrix_native(format, x, y, z, w, gains, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_ambisonic_rotation_matrix", __ffiStart);
+        }
+    }
+
+    /// <summary>Decode first-order audio to named speakers. Mono uses W, stereo uses W/Y, other layouts use in-phase cardioid sampling with silent LFE. Count must equal four times output channels.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_ambisonic_decoding_matrix")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_ambisonic_decoding_matrix_native(byte format, IntPtr layout, IntPtr gains, uint count);
+
+    internal static StatusCode acacia_audio_ambisonic_decoding_matrix(byte format, IntPtr layout, IntPtr gains, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_ambisonic_decoding_matrix_native(format, layout, gains, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_ambisonic_decoding_matrix_native(format, layout, gains, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_ambisonic_decoding_matrix", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_processor_register_dsp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

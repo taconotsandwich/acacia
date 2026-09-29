@@ -92,6 +92,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_asset_type_compatible_ref();
         fn acacia_asset_type_name_ref();
         fn acacia_asset_unload_label();
+        fn acacia_audio_ambisonic_conversion_matrix();
+        fn acacia_audio_ambisonic_decoding_matrix();
+        fn acacia_audio_ambisonic_encoding_matrix();
+        fn acacia_audio_ambisonic_rotation_matrix();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_analysis_create();
         #[cfg(feature = "acacia-audio")]
@@ -2972,6 +2976,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_asset_type_compatible_ref as *const () as usize);
     black_box(acacia_asset_type_name_ref as *const () as usize);
     black_box(acacia_asset_unload_label as *const () as usize);
+    black_box(acacia_audio_ambisonic_conversion_matrix as *const () as usize);
+    black_box(acacia_audio_ambisonic_decoding_matrix as *const () as usize);
+    black_box(acacia_audio_ambisonic_encoding_matrix as *const () as usize);
+    black_box(acacia_audio_ambisonic_rotation_matrix as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_analysis_create as *const () as usize);
     #[cfg(feature = "acacia-audio")]

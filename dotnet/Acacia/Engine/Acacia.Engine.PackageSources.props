@@ -306,6 +306,7 @@
     <Compile Include="AudioListeners.cs" />
     <Compile Include="AudioSpeakerLayout.cs" />
     <Compile Include="AudioChannelMixMatrix.cs" />
+    <Compile Include="AudioAmbisonics.cs" />
     <Compile Include="AudioSourceGraph.cs" />
     <Compile Include="AudioSourceGraphPlayback.cs" />
     <Compile Include="AudioSourceGraphComposition.cs" />

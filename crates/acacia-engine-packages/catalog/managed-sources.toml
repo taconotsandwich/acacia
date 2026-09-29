@@ -335,6 +335,7 @@ files = [
   "AudioListeners.cs",
   "AudioSpeakerLayout.cs",
   "AudioChannelMixMatrix.cs",
+  "AudioAmbisonics.cs",
   "AudioSourceGraph.cs",
   "AudioSourceGraphPlayback.cs",
   "AudioSourceGraphComposition.cs",
