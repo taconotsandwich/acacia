@@ -134,6 +134,7 @@ fn update_source(
         _ => None,
     };
     let options = PlayOptions {
+        listeners: source.listeners,
         bus: source.bus,
         volume: source.volume,
         playback_rate: source.playback_rate,

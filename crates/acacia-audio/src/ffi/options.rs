@@ -99,6 +99,7 @@ pub(crate) fn resolve_play_options(
 ) -> Result<PlayOptions, crate::AudioError> {
     let mut resolved = PlayOptions::default();
     if let Some(defaults) = defaults {
+        resolved.listeners = defaults.listeners;
         resolved.bus = defaults.bus;
         resolved.volume = defaults.volume;
         resolved.playback_rate = defaults.playback_rate;

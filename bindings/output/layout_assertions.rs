@@ -220,6 +220,8 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioSource, tempo) == 48);
     assert!(std::mem::offset_of!(FfiAudioSource, transpose_semitones) == 52);
     assert!(std::mem::offset_of!(FfiAudioSource, time_stretch_quality) == 56);
+    assert!(std::mem::offset_of!(FfiAudioSource, listener_mask) == 57);
+    assert!(std::mem::offset_of!(FfiAudioSource, listener_blend) == 58);
     assert!(std::mem::size_of::<FfiAudioBusInfo>() == 16);
     assert!(std::mem::offset_of!(FfiAudioBusInfo, id) == 0);
     assert!(std::mem::offset_of!(FfiAudioBusInfo, parent) == 4);

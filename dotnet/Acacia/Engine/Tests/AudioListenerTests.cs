@@ -7,6 +7,24 @@ namespace Acacia.Engine.Tests;
 public sealed class AudioListenerTests
 {
     [Fact]
+    public void SourceListenerAssignmentsValidateAndUseTheSharedSourceStruct()
+    {
+        Assert.Equal(60, Marshal.SizeOf<FfiAudioSource>());
+        Assert.Equal(57, Marshal.OffsetOf<FfiAudioSource>(nameof(FfiAudioSource.ListenerMask)).ToInt32());
+        Assert.Equal(58, Marshal.OffsetOf<FfiAudioSource>(nameof(FfiAudioSource.ListenerBlend)).ToInt32());
+        var entity = new EntityRef(new Entity { Bits = 1 });
+        var a = new AudioSource3D(entity);
+        var b = new AudioSource2D(entity);
+        var invalid = new AudioListenerSelection(1, (AudioListenerBlend)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => a.Listeners = invalid);
+        Assert.Throws<ArgumentOutOfRangeException>(() => b.Listeners = invalid);
+        Assert.Throws<InvalidOperationException>(() => a.Listeners);
+        Assert.Throws<InvalidOperationException>(() => b.Listeners);
+        Assert.Throws<InvalidOperationException>(() => a.Listeners = new(0, AudioListenerBlend.Nearest));
+        Assert.Throws<InvalidOperationException>(() => b.Listeners = new(128, AudioListenerBlend.Weighted));
+    }
+
+    [Fact]
     public void SceneListenerIndicesAndWeightsValidateAndRequireNativeComponents()
     {
         var entity = new EntityRef(new Entity { Bits = 1 });

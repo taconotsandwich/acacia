@@ -605,6 +605,8 @@ struct acacia_audio_source {
     float tempo;
     float transpose_semitones;
     uint8_t time_stretch_quality;
+    uint8_t listener_mask;
+    uint8_t listener_blend;
 };
 
 struct acacia_audio_bus_info {

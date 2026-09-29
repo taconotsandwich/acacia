@@ -15,6 +15,47 @@ fn resolve(options: &FfiAudioPlayOptions) -> Result<PlayOptions, crate::AudioErr
 }
 
 #[test]
+fn source_listener_defaults_can_be_overridden_with_an_explicit_empty_mask() {
+    let defaults = AudioSourceSettings {
+        listeners: crate::ListenerSelection {
+            mask: 128,
+            blend: crate::ListenerBlend::Weighted,
+        },
+        ..Default::default()
+    };
+    let resolve_over_defaults = |options: Option<&FfiAudioPlayOptions>| {
+        resolve_play_options(
+            options,
+            &[],
+            None,
+            &[],
+            Default::default(),
+            Some(&defaults),
+            true,
+        )
+    };
+    assert_eq!(
+        resolve_over_defaults(None).unwrap().listeners,
+        defaults.listeners
+    );
+    let mut options = FfiAudioPlayOptions::default();
+    assert_eq!(
+        resolve_over_defaults(Some(&options)).unwrap().listeners,
+        defaults.listeners
+    );
+    options.flags = PLAY_OPT_LISTENERS;
+    assert_eq!(
+        resolve_over_defaults(Some(&options)).unwrap().listeners,
+        crate::ListenerSelection {
+            mask: 0,
+            blend: crate::ListenerBlend::Nearest
+        }
+    );
+    options.listener_blend = 2;
+    assert!(resolve_over_defaults(Some(&options)).is_err());
+}
+
+#[test]
 fn playback_options_end_with_time_stretch_in_the_c_layout() {
     assert_eq!(std::mem::size_of::<FfiAudioPlayOptions>(), 112);
     assert_eq!(std::mem::offset_of!(FfiAudioPlayOptions, loop_start), 80);

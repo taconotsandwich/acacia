@@ -74,6 +74,8 @@ pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
             Some(component) => {
                 let source = component.settings();
                 out.write(FfiAudioSource {
+                    listener_mask: source.listeners.mask,
+                    listener_blend: source.listeners.blend as u8,
                     cone_enabled: u8::from(source.cone.is_some()),
                     cone_inner_angle: source.cone.unwrap_or_default().inner_angle,
                     cone_outer_angle: source.cone.unwrap_or_default().outer_angle,
@@ -110,6 +112,8 @@ pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
 }
 
 pub(super) fn apply_source_data(source: &mut AudioSourceSettings, data: FfiAudioSource) {
+    source.listeners = crate::ffi::listeners::selection(data.listener_mask, data.listener_blend)
+        .expect("validated source listener selection");
     source.cone = source_cone(data);
     source.occlusion = crate::OcclusionParams {
         occlusion: data.occlusion,
@@ -135,6 +139,9 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
         Ok(data) => *data,
         Err(err) => return report("data", err),
     };
+    if let Err(error) = crate::ffi::listeners::selection(data.listener_mask, data.listener_blend) {
+        return crate::ffi::status_from_audio_error(error);
+    }
     if data.cone_enabled > 1 {
         return crate::ffi::value::invalid("source cone_enabled must be 0 or 1");
     }

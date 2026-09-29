@@ -1,5 +1,52 @@
 use super::*;
 
+#[test]
+fn source_listener_changes_retry_without_advancing_the_accepted_selection() {
+    let (tx, rx) = crossbeam_channel::bounded(1);
+    let mut state = AudioState::new(tx, &AudioConfig::default());
+    let clip = crate::AudioClip::buffered(vec![0.25; 480].into(), 48_000, 1, 480, 0.01);
+    let voice = state.play(&clip, &Default::default()).unwrap();
+    let mut settings = AudioSourceSettings {
+        instances: vec![voice],
+        listeners: crate::ListenerSelection {
+            mask: 0x80,
+            blend: crate::ListenerBlend::Weighted,
+        },
+        ..Default::default()
+    };
+    let mut cache = AudioSourceVelocityCache::default();
+    let mut update = |settings: &AudioSourceSettings| {
+        update_source_spatial(
+            &state,
+            &mut cache,
+            Entity::new(1, 0),
+            AudioSourceDomain::Source3D,
+            settings,
+            (glam::Vec3::ZERO, glam::Vec3::Z),
+            0.1,
+        );
+    };
+    update(&settings);
+    assert_eq!(
+        state.voice_listeners(voice).unwrap(),
+        crate::ListenerSelection::default()
+    );
+    assert!(matches!(rx.recv().unwrap(), AudioCommand::PlayVoice { .. }));
+    update(&settings);
+    assert_eq!(state.voice_listeners(voice).unwrap(), settings.listeners);
+    assert!(
+        matches!(rx.recv().unwrap(), AudioCommand::UpdateVoice { listeners, .. } if listeners == settings.listeners)
+    );
+    update(&settings);
+    assert!(rx.is_empty());
+    settings.listeners.mask = 0;
+    update(&settings);
+    assert_eq!(state.voice_listeners(voice).unwrap().mask, 0);
+    assert!(
+        matches!(rx.recv().unwrap(), AudioCommand::UpdateVoice { listeners, .. } if listeners.mask == 0)
+    );
+}
+
 fn drain_spatial_velocity(rx: &crossbeam_channel::Receiver<AudioCommand>) -> Option<glam::Vec3> {
     let mut velocity = None;
     while let Ok(cmd) = rx.try_recv() {

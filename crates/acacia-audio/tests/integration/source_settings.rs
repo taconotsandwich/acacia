@@ -25,6 +25,8 @@ fn ffi_source_data() -> FfiAudioSource {
         tempo: 0.75,
         transpose_semitones: 7.0,
         time_stretch_quality: 0,
+        listener_mask: 129,
+        listener_blend: 1,
         pan: -0.25,
         min_distance: 4.0,
         max_distance: 40.0,
@@ -97,13 +99,19 @@ fn source_processing_round_trips_and_invalid_updates_preserve_defaults() {
                     data.tempo,
                     data.transpose_semitones,
                     data.time_stretch_quality,
+                    data.listener_mask,
+                    data.listener_blend,
                 )
             };
-            assert_eq!(read(), (1.0, 0.0, 1));
+            assert_eq!(read(), (1.0, 0.0, 1, 255, 0));
             let valid = ffi_source_data();
             assert_eq!(write(&valid), StatusCode::Ok);
-            assert_eq!(read(), (0.75, 7.0, 0));
+            assert_eq!(read(), (0.75, 7.0, 0, 129, 1));
             for invalid in [
+                FfiAudioSource {
+                    listener_blend: 255,
+                    ..valid
+                },
                 FfiAudioSource {
                     tempo: 0.0,
                     ..valid
@@ -118,7 +126,7 @@ fn source_processing_round_trips_and_invalid_updates_preserve_defaults() {
                 },
             ] {
                 assert_eq!(write(&invalid), StatusCode::InvalidArgument);
-                assert_eq!(read(), (0.75, 7.0, 0));
+                assert_eq!(read(), (0.75, 7.0, 0, 129, 1));
             }
         }
     })
@@ -155,6 +163,7 @@ fn deferred_source3d_set_reads_through_and_flushes() {
         });
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.volume, 0.8);
+        assert_eq!((out.listener_mask, out.listener_blend), (129, 1));
         scope.with_mut(|world| {
             assert_eq!(world.get_component::<AudioSource3D>(e).unwrap().volume, 0.2)
         });
@@ -166,6 +175,13 @@ fn deferred_source3d_set_reads_through_and_flushes() {
         scope.with_mut(|world| {
             let flushed = world.get_component::<AudioSource3D>(e).unwrap();
             assert_eq!(flushed.volume, 0.8);
+            assert_eq!(
+                flushed.listeners,
+                acacia_audio::ListenerSelection {
+                    mask: 129,
+                    blend: acacia_audio::ListenerBlend::Weighted
+                }
+            );
             assert_eq!(flushed.instances, vec![VoiceId(3)]);
         });
 

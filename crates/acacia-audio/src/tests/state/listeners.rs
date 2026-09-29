@@ -148,6 +148,7 @@ fn farthest_admission_uses_each_voice_selection_and_tracks_live_changes() {
 fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
     let (tx, _rx) = crossbeam_channel::bounded(16);
     let mut state = AudioState::new(tx, &AudioConfig::default());
+    state.set_listener(7, Some(listener(4.0))).unwrap();
     state
         .configure_concurrency(
             "space",
@@ -168,6 +169,7 @@ fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
     let voice = state.play(&clip(), &options).unwrap();
     state
         .try_send(AudioCommand::UpdateVoice {
+            listeners: Default::default(),
             voice_id: voice,
             volume: 0.5,
             playback_rate: 1.0,
@@ -177,17 +179,29 @@ fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
         .unwrap();
     options.placement = Some(Placement::At3D(glam::Vec3::X));
     assert!(state.play(&clip(), &options).is_err());
-    state
-        .try_send(AudioCommand::UpdateVoice {
-            voice_id: voice,
-            volume: 0.5,
-            playback_rate: 1.0,
-            pan: 0.0,
-            spatial: Some(SpatialParams {
-                position: glam::Vec3::X * 3.0,
-                ..Default::default()
-            }),
-        })
-        .unwrap();
-    state.play(&clip(), &options).unwrap();
+    for mask in [0x80, 1] {
+        let selection = ListenerSelection {
+            mask,
+            blend: ListenerBlend::Nearest,
+        };
+        state
+            .try_send(AudioCommand::UpdateVoice {
+                listeners: selection,
+                voice_id: voice,
+                volume: 0.5,
+                playback_rate: 1.0,
+                pan: 0.0,
+                spatial: Some(SpatialParams {
+                    position: glam::Vec3::X * 3.0,
+                    ..Default::default()
+                }),
+            })
+            .unwrap();
+        assert_eq!(state.voice_listeners(voice).unwrap(), selection);
+        if mask == 0x80 {
+            assert!(state.play(&clip(), &options).is_err());
+        } else {
+            state.play(&clip(), &options).unwrap();
+        }
+    }
 }

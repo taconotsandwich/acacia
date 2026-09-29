@@ -336,6 +336,7 @@ pub enum AudioCommand {
     },
     UpdateVoice {
         voice_id: VoiceId,
+        listeners: crate::ListenerSelection,
         volume: f32,
         playback_rate: f32,
         pan: f32,

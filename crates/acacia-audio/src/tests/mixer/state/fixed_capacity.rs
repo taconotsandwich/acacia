@@ -161,6 +161,7 @@ fn update_voice_defers_replaced_spatial_storage() {
 
     let operations = measure_memory_operations(|| {
         mixer.apply_command(AudioCommand::UpdateVoice {
+            listeners: Default::default(),
             voice_id,
             volume: 0.5,
             playback_rate: 2.0,
@@ -193,6 +194,7 @@ fn update_voice_changes_a_voice_waiting_for_its_scheduled_start() {
     )).unwrap();
 
     mixer.apply_command(AudioCommand::UpdateVoice {
+            listeners: Default::default(),
         voice_id,
         volume: 0.4,
         playback_rate: 2.0,

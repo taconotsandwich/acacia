@@ -14,6 +14,8 @@ fn source_registry() -> NodeComponentRegistry {
 
 fn full_source_table(sound_id: AssetId) -> Table {
     let mut table = Table::new();
+    table.insert("ListenerMask".into(), Value::Integer(129));
+    table.insert("ListenerBlend".into(), Value::String("Weighted".into()));
     table.insert("Sound".to_string(), Value::String(sound_id.to_string()));
     table.insert("Bus".to_string(), Value::Integer(7));
     table.insert("Volume".to_string(), Value::Float(0.75));
@@ -48,6 +50,8 @@ fn full_source_table(sound_id: AssetId) -> Table {
 
 fn default_source_table() -> Table {
     let mut table = Table::new();
+    table.insert("ListenerMask".into(), Value::Integer(255));
+    table.insert("ListenerBlend".into(), Value::String("Nearest".into()));
     table.insert("Bus".to_string(), Value::Integer(0));
     table.insert("Volume".to_string(), Value::Float(1.0));
     table.insert("PlaybackRate".to_string(), Value::Float(1.0));
@@ -97,6 +101,13 @@ fn assert_full_round_trip<T>(
     let component = world.get_component::<T>(entity).unwrap();
     let settings = component.settings();
     assert_eq!(settings.sound_id, Some(sound_id));
+    assert_eq!(
+        settings.listeners,
+        crate::ListenerSelection {
+            mask: 129,
+            blend: crate::ListenerBlend::Weighted
+        }
+    );
     assert_eq!(
         settings.sound.as_ref().map(|sound| sound.id()),
         Some(sound_id)
@@ -149,6 +160,7 @@ where
     assert_eq!(settings.volume, 1.0);
     assert_eq!(settings.playback_rate, 1.0);
     assert_eq!(settings.time_stretch, crate::TimeStretchOptions::default());
+    assert_eq!(settings.listeners, crate::ListenerSelection::default());
     assert_eq!(settings.pan, 0.0);
     assert_eq!(settings.min_distance, 1.0);
     assert_eq!(settings.max_distance, 100.0);
@@ -193,6 +205,9 @@ fn source_processing_rejects_invalid_authored_controls() {
     for name in ["AudioSource3D", "AudioSource2D"] {
         let descriptor = registry.get_by_name(name).unwrap();
         for (key, value) in [
+            ("ListenerMask", Value::Integer(-1)),
+            ("ListenerMask", Value::Integer(256)),
+            ("ListenerBlend", Value::String("Unknown".into())),
             ("Tempo", Value::Float(0.0)),
             ("Tempo", Value::Float(f64::NAN)),
             ("TransposeSemitones", Value::Float(25.0)),

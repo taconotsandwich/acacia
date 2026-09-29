@@ -404,6 +404,8 @@ pub struct FfiAudioSource {
     pub tempo: f32,
     pub transpose_semitones: f32,
     pub time_stretch_quality: u8,
+    pub listener_mask: u8,
+    pub listener_blend: u8,
 }
 
 #[repr(C)]

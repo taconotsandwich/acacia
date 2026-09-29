@@ -116,6 +116,8 @@ pub fn blank_source_data() -> FfiAudioSource {
         tempo: 0.0,
         transpose_semitones: 0.0,
         time_stretch_quality: 0,
+        listener_mask: 255,
+        listener_blend: 0,
         pan: 0.0,
         min_distance: 0.0,
         max_distance: 0.0,

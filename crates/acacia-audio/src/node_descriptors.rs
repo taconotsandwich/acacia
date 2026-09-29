@@ -1,8 +1,8 @@
 //! Derived node descriptors and codecs for the audio components.
 //!
 //! The listeners author their own field list, so `#[derive(NodeComponent)]` on
-//! the component describes them, and only the one key whose accepted input the
-//! leaf conversion does not reproduce stays written out, in [`listener`].
+//! the component describes them, and only the keys whose accepted input the
+//! leaf conversions do not reproduce stay written out, in [`listener`].
 //!
 //! Each source is a one-field wrapper around [`AudioSourceSettings`]. The
 //! shared [`AudioSourceSettingsFields`] adapter flattens the authored settings
@@ -48,6 +48,12 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
 
     fn group_fields(_field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
         vec![
+            field("ListenerMask", "Listener Mask", desc::FieldType::U32),
+            field(
+                "ListenerBlend",
+                "Listener Blend",
+                desc::enum_field_type!(vec!["Nearest".into(), "Weighted".into()]),
+            ),
             field(
                 "Sound",
                 "Sound",
@@ -97,6 +103,20 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
     }
 
     fn encode_group(value: &Self::Value, _field: &str, table: &mut Table) {
+        table.insert(
+            "ListenerMask".into(),
+            Value::Integer(i64::from(value.listeners.mask)),
+        );
+        table.insert(
+            "ListenerBlend".into(),
+            Value::String(
+                match value.listeners.blend {
+                    crate::ListenerBlend::Nearest => "Nearest",
+                    crate::ListenerBlend::Weighted => "Weighted",
+                }
+                .into(),
+            ),
+        );
         if let Some(sound_id) = value.sound_id {
             table.insert("Sound".to_string(), Value::String(sound_id.to_string()));
         }
@@ -167,6 +187,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
         let sound_id = optional_asset_id_field(component, table, "Sound")?;
         let sound = sound_id.map(Handle::<AudioClip>::new);
         Ok(AudioSourceSettings {
+            listeners: listener_selection(component, table)?,
             sound_id,
             sound,
             instances: Vec::new(),
@@ -204,6 +225,25 @@ fn field(
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
+}
+
+fn listener_selection(
+    component: &str,
+    table: &Table,
+) -> Result<crate::ListenerSelection, NodeError> {
+    let mask = u8::try_from(u32_field(component, table, "ListenerMask", 255)?)
+        .map_err(|_| component_error(component, "ListenerMask must be in 0..=255"))?;
+    let blend = match string_field(component, table, "ListenerBlend", "Nearest")? {
+        "Nearest" => crate::ListenerBlend::Nearest,
+        "Weighted" => crate::ListenerBlend::Weighted,
+        _ => {
+            return Err(component_error(
+                component,
+                "ListenerBlend must be Nearest or Weighted",
+            ));
+        }
+    };
+    Ok(crate::ListenerSelection { mask, blend })
 }
 
 fn time_stretch_field(

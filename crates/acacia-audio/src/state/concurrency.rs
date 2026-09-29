@@ -7,7 +7,7 @@ pub(super) enum ConcurrencyControl {
     Stop(VoiceId),
     Volume(VoiceId, f32),
     Position(VoiceId, glam::Vec3),
-    Update(VoiceId, f32, Option<glam::Vec3>),
+    Update(VoiceId, f32, Option<glam::Vec3>, crate::ListenerSelection),
     Selection(VoiceId, crate::ListenerSelection),
     Listener(usize, Option<crate::AudioListener>),
 }
@@ -29,11 +29,13 @@ impl ConcurrencyControl {
                 voice_id,
                 volume,
                 spatial,
+                listeners,
                 ..
             } => Some(Self::Update(
                 *voice_id,
                 *volume,
                 spatial.as_ref().map(|spatial| spatial.position),
+                *listeners,
             )),
             AudioCommand::SetVoiceListeners {
                 voice_id,
@@ -67,10 +69,16 @@ impl ConcurrencyControl {
                     member.distance = listeners.select(member.listeners, position).distance();
                 }
             }
-            Self::Update(id, volume, position) => {
+            Self::Update(id, volume, position, selection) => {
+                if let Some(tracked) = audio.tracked_voices.get(&id) {
+                    tracked
+                        .listeners
+                        .store(selection.bits(), std::sync::atomic::Ordering::Release);
+                }
                 if let Some(member) = concurrency.members.get_mut(&ConcurrencyPlayback::Voice(id)) {
                     member.volume = volume;
                     member.position = position;
+                    member.listeners = selection;
                     member.distance = position.map_or(0.0, |position| {
                         listeners.select(member.listeners, position).distance()
                     });

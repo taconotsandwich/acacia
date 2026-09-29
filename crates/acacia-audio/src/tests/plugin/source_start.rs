@@ -37,6 +37,10 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
         AudioSource3D {
             settings: AudioSourceSettings {
                 sound: Some(handle.clone()),
+                listeners: crate::ListenerSelection {
+                    mask: 0x80,
+                    blend: crate::ListenerBlend::Weighted,
+                },
                 play_on_start: true,
                 volume: 0.3,
                 playback_rate: 1.5,
@@ -69,6 +73,13 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
         (0.3, 1.5, -0.25)
     );
     assert!(start.looping);
+    assert_eq!(
+        start.listeners,
+        crate::ListenerSelection {
+            mask: 0x80,
+            blend: crate::ListenerBlend::Weighted
+        }
+    );
     assert_eq!(
         start.time_stretch.as_ref().unwrap().options,
         crate::TimeStretchOptions {

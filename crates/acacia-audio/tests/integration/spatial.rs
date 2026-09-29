@@ -147,6 +147,8 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                 tempo: 1.0,
                 transpose_semitones: 0.0,
                 time_stretch_quality: 1,
+                listener_mask: 128,
+                listener_blend: 1,
                 pan: 0.0,
                 min_distance: 1.0,
                 max_distance: 10.0,
@@ -214,6 +216,13 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                 panic!("source play command")
             };
             assert_eq!(start.volume, 0.25);
+            assert_eq!(
+                start.listeners,
+                acacia_audio::ListenerSelection {
+                    mask: 128,
+                    blend: acacia_audio::ListenerBlend::Weighted
+                }
+            );
             let spatial = start.spatial.unwrap();
             assert!((spatial.cone.unwrap().forward - glam::Vec3::X).length() < 1e-5);
             assert_eq!(spatial.cone.unwrap().inner_angle, 30.0);

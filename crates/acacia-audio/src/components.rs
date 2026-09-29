@@ -7,6 +7,7 @@ use glam::Vec3;
 
 #[derive(Debug, Clone)]
 pub struct AudioSourceSettings {
+    pub listeners: crate::ListenerSelection,
     pub sound_id: Option<AssetId>,
     pub sound: Option<Handle<AudioClip>>,
     pub instances: Vec<VoiceId>,
@@ -30,6 +31,7 @@ pub struct AudioSourceSettings {
 impl Default for AudioSourceSettings {
     fn default() -> Self {
         Self {
+            listeners: Default::default(),
             sound_id: None,
             sound: None,
             instances: Vec::new(),

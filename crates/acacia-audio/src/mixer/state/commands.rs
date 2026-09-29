@@ -284,6 +284,7 @@ impl MixerEngine {
             }
             AudioCommand::UpdateVoice {
                 voice_id,
+                listeners,
                 volume,
                 playback_rate,
                 pan,
@@ -292,6 +293,7 @@ impl MixerEngine {
                 let max_playback_rate = self.render_limits.max_playback_rate;
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     let volume = sanitize_volume(volume);
+                    voice.listeners = listeners;
                     if voice.volume != volume {
                         voice.volume = volume;
                         voice.volume_fade = FadeState::new_instant(volume);

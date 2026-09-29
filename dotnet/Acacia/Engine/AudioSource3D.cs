@@ -104,6 +104,24 @@ public sealed partial class AudioSource3D : Component3D
     /// <summary>Whether this component has at least one playing voice.</summary>
     public bool IsPlaying => ReadData().IsPlaying != 0;
 
+    /// <summary>Listener slots this component's voices are heard through, and how they blend.</summary>
+    public AudioListenerSelection Listeners
+    {
+        get
+        {
+            FfiAudioSource data = ReadData();
+            return new(data.ListenerMask, (AudioListenerBlend)data.ListenerBlend);
+        }
+        set
+        {
+            value.Validate();
+            FfiAudioSource data = ReadData();
+            data.ListenerMask = value.Mask;
+            data.ListenerBlend = (byte)value.Blend;
+            WriteData(in data);
+        }
+    }
+
     /// <summary>Default linear volume for new voices played by this component.</summary>
     public float Volume
     {

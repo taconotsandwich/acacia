@@ -213,6 +213,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         entity,
         AudioSource3D {
             settings: AudioSourceSettings {
+                listeners: Default::default(),
                 sound_id: Some(sound),
                 sound: Some(acacia_loader::Handle::new(sound)),
                 instances: vec![VoiceId(7)],
@@ -506,6 +507,7 @@ fn spatial_update_sends_component_runtime_properties() {
         playback_rate,
         pan,
         spatial: Some(spatial),
+        ..
     } = command
     else {
         panic!("expected one coalesced UpdateVoice command");

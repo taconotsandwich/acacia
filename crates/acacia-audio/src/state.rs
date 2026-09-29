@@ -403,6 +403,7 @@ impl acacia_ecs::Resource for AudioState {}
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct CachedVoiceUpdate {
+    pub(crate) listeners: crate::ListenerSelection,
     pub(crate) volume: f32,
     pub(crate) playback_rate: f32,
     pub(crate) pan: f32,

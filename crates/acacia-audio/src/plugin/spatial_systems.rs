@@ -162,6 +162,7 @@ pub(super) fn update_source_spatial(
         cone.forward = forward;
     }
     let desired = CachedVoiceUpdate {
+        listeners: source.listeners,
         volume: source.volume,
         playback_rate: source.playback_rate,
         pan: source.pan,
@@ -191,6 +192,7 @@ fn send_voice_update(
     }
     let command = AudioCommand::UpdateVoice {
         voice_id,
+        listeners: desired.listeners,
         volume: desired.volume,
         playback_rate: desired.playback_rate,
         pan: desired.pan,

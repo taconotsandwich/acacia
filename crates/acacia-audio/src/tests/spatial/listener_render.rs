@@ -73,6 +73,29 @@ fn close(actual: &[f32], expected: &[f32]) {
 }
 
 #[test]
+fn batched_source_controls_switch_the_rendered_listener_without_resetting_time() {
+    let mut engine = engine(1);
+    set_listener(&mut engine, 0, Some(listener(-1.0, 1.0)));
+    set_listener(&mut engine, 7, Some(listener(1.0, 1.0)));
+    let monitor = play(&mut engine, 1, &[1.0; 32], VoiceStart::default());
+    close(&render::<2>(&mut engine), &[1.0, 0.0]);
+    for (mask, expected) in [(0x80, [0.0, 0.5]), (0, [0.0, 0.0])] {
+        engine
+            .apply_command(AudioCommand::UpdateVoice {
+                voice_id: VoiceId(1),
+                listeners: selection(mask, ListenerBlend::Nearest),
+                volume: 0.5,
+                playback_rate: 1.0,
+                pan: 0.0,
+                spatial: Some(SpatialParams::default()),
+            })
+            .unwrap();
+        close(&render::<2>(&mut engine), &expected);
+    }
+    assert_eq!(monitor.position_seconds(), 3.0 / 48_000.0);
+}
+
+#[test]
 fn weighted_output_keeps_listener_orientation_and_advances_the_voice_once() {
     let mut engine = engine(1);
     set_listener(&mut engine, 0, Some(listener(-1.0, 1.0)));
@@ -408,6 +431,7 @@ fn returning_from_nonspatial_playback_does_not_replay_spatializer_history() {
     close(&render::<2>(&mut engine), &[0.0; 2]);
     engine
         .apply_command(AudioCommand::UpdateVoice {
+            listeners: Default::default(),
             voice_id: VoiceId(1),
             volume: 1.0,
             playback_rate: 1.0,

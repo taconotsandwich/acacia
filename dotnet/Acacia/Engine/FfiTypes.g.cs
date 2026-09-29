@@ -400,6 +400,8 @@ internal struct FfiAudioSource
     public float Tempo;
     public float TransposeSemitones;
     public byte TimeStretchQuality;
+    public byte ListenerMask;
+    public byte ListenerBlend;
 }
 
 #endif
