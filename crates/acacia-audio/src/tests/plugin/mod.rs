@@ -422,7 +422,6 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
     let state = app.world.resource::<AudioState>();
     assert!(state.tracked_audio_sources.is_empty());
     assert_eq!(state.voice_pool.virtual_count(), 0);
-    assert_eq!(state.voice_pool.physical_count(), 0);
 
     let component = app.world.get_component::<AudioSource3D>(entity).unwrap();
     assert!(component.instances.is_empty());

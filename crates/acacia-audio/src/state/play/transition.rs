@@ -119,7 +119,6 @@ impl AudioState {
             return Err(AudioError::NoVoiceSlot);
         }
         let old_virtual = self.voice_pool.virtual_voices.clone();
-        let old_physical = self.voice_pool.physical_slots.clone();
         if !overlap {
             for &id in old {
                 self.voice_pool.free(id);
@@ -138,7 +137,6 @@ impl AudioState {
         );
         if result.is_err() {
             self.voice_pool.virtual_voices = old_virtual;
-            self.voice_pool.physical_slots = old_physical;
         } else if !overlap {
             for voice in old_virtual
                 .into_iter()

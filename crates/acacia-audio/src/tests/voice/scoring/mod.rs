@@ -1,78 +1,8 @@
-use super::*;
-
-fn make_voice(position: Vec3, volume: f32, priority: u8) -> VirtualVoice {
-    VirtualVoice {
-        id: VoiceId(0),
-        position,
-        velocity: Vec3::ZERO,
-        volume,
-        playback_rate: 1.0,
-        pan: 0.0,
-        priority,
-        protected: false,
-        min_distance: 1.0,
-        max_distance: 100.0,
-        attenuation_model: AttenuationModel::InverseSquared,
-        state: VoiceState::Playing,
-        bus: BusId(1),
-        playback_position: 0,
-    }
-}
-
-fn default_listener() -> ListenerState {
-    ListenerState::default()
-}
+use super::priority_score;
 
 #[test]
-fn score_at_origin_max_priority() {
-    let voice = make_voice(Vec3::ZERO, 1.0, 255);
-    let listener = default_listener();
-    let score = compute_voice_score(&voice, &listener);
-    // At distance ~0 (clamped to min=1.0), attenuation = 1.0, audibility = 1.0
-    // priority_boost = 10.0
-    assert!((score - 11.0).abs() < 0.1);
-}
-
-#[test]
-fn score_at_origin_zero_priority() {
-    let voice = make_voice(Vec3::ZERO, 1.0, 0);
-    let listener = default_listener();
-    let score = compute_voice_score(&voice, &listener);
-    // audibility = 1.0, priority_boost = 0.0
-    assert!((score - 1.0).abs() < 0.1);
-}
-
-#[test]
-fn score_decreases_with_distance() {
-    let near = make_voice(Vec3::new(2.0, 0.0, 0.0), 1.0, 128);
-    let far = make_voice(Vec3::new(50.0, 0.0, 0.0), 1.0, 128);
-    let listener = default_listener();
-    let near_score = compute_voice_score(&near, &listener);
-    let far_score = compute_voice_score(&far, &listener);
-    assert!(near_score > far_score);
-}
-
-#[test]
-fn score_increases_with_volume() {
-    let quiet = make_voice(Vec3::new(5.0, 0.0, 0.0), 0.1, 128);
-    let loud = make_voice(Vec3::new(5.0, 0.0, 0.0), 1.0, 128);
-    let listener = default_listener();
-    assert!(compute_voice_score(&loud, &listener) > compute_voice_score(&quiet, &listener));
-}
-
-#[test]
-fn score_increases_with_priority() {
-    let low = make_voice(Vec3::new(5.0, 0.0, 0.0), 1.0, 0);
-    let high = make_voice(Vec3::new(5.0, 0.0, 0.0), 1.0, 255);
-    let listener = default_listener();
-    assert!(compute_voice_score(&high, &listener) > compute_voice_score(&low, &listener));
-}
-
-#[test]
-fn priority_boost_is_significant() {
-    // High priority far away should beat low priority close
-    let far_high = make_voice(Vec3::new(50.0, 0.0, 0.0), 1.0, 255);
-    let near_low = make_voice(Vec3::new(2.0, 0.0, 0.0), 0.1, 0);
-    let listener = default_listener();
-    assert!(compute_voice_score(&far_high, &listener) > compute_voice_score(&near_low, &listener));
+fn priority_and_audibility_order_physical_candidates() {
+    assert!(priority_score(128, 1.0) > priority_score(128, 0.1));
+    assert!(priority_score(255, 0.0) > priority_score(0, 1.0));
+    assert_eq!(priority_score(128, f32::NAN), f32::NEG_INFINITY);
 }

@@ -1,7 +1,7 @@
 use crate::{
     AttenuationModel, AudioClip, AudioClipData, AudioCommand, AudioConfig, AudioError, BusId,
-    DspClock, Fade, FadeState, ListenerState, MixerEngine, VirtualVoice, VoiceId, VoicePool,
-    VoiceSource, VoiceStart, VoiceState, compute_pan_angle, constant_power_pan, doppler_pitch,
+    DspClock, Fade, FadeState, ListenerState, MixerEngine, PlaybackState, SpatialParams, VoiceId,
+    VoiceMonitor, VoiceSource, VoiceStart, compute_pan_angle, constant_power_pan, doppler_pitch,
 };
 use glam::Vec3;
 use std::sync::Arc;
@@ -10,23 +10,35 @@ fn default_config() -> AudioConfig {
     AudioConfig::default()
 }
 
-fn make_voice_at(position: Vec3, priority: u8, volume: f32) -> VirtualVoice {
-    VirtualVoice {
-        id: VoiceId(0),
-        position,
-        velocity: Vec3::ZERO,
-        volume,
-        playback_rate: 1.0,
-        pan: 0.0,
-        priority,
-        protected: false,
-        min_distance: 1.0,
-        max_distance: 100.0,
-        attenuation_model: AttenuationModel::InverseSquared,
-        state: VoiceState::Playing,
-        bus: BusId(1),
-        playback_position: 0,
-    }
+fn start_spatial_voice(
+    mixer: &mut MixerEngine,
+    id: u32,
+    position: Vec3,
+    priority: u8,
+    volume: f32,
+) -> VoiceMonitor {
+    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0);
+    mixer
+        .apply_command(AudioCommand::PlayVoice {
+            voice_id: VoiceId(id),
+            source: VoiceSource::Buffer,
+            clip_data: Arc::from([0.25; 128]),
+            clip_sample_rate: 48_000,
+            clip_channels: 1,
+            start: VoiceStart {
+                monitor: Some(monitor.clone()),
+                volume,
+                priority,
+                spatial: Some(SpatialParams {
+                    position,
+                    attenuation_model: AttenuationModel::InverseSquared,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        })
+        .unwrap();
+    monitor
 }
 
 #[test]
@@ -112,42 +124,46 @@ fn command_pipeline_pause_resume_dsp_clock() {
 
 #[test]
 fn voice_scoring_and_stealing_8_voices_4_slots() {
-    let mut pool = VoicePool::new(4);
-
-    // 8 voices at increasing distances, varying priorities
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig {
+        physical_voices: 4,
+        virtual_voices: 8,
+        ..default_config()
+    });
     let voices = [
-        (Vec3::new(1.0, 0.0, 0.0), 200u8, 1.0f32), // very close, high pri
-        (Vec3::new(2.0, 0.0, 0.0), 180, 1.0),      // close, high pri
-        (Vec3::new(5.0, 0.0, 0.0), 100, 1.0),      // medium
-        (Vec3::new(10.0, 0.0, 0.0), 150, 0.8),     // medium-far, decent pri
-        (Vec3::new(20.0, 0.0, 0.0), 50, 1.0),      // far, low pri
-        (Vec3::new(30.0, 0.0, 0.0), 30, 0.5),      // far, low pri, quiet
-        (Vec3::new(50.0, 0.0, 0.0), 10, 0.3),      // very far, lowest
-        (Vec3::new(80.0, 0.0, 0.0), 5, 0.1),       // extreme distance
+        (1.0, 200, 1.0),
+        (2.0, 180, 1.0),
+        (5.0, 100, 1.0),
+        (10.0, 150, 0.8),
+        (20.0, 50, 1.0),
+        (30.0, 30, 0.5),
+        (50.0, 10, 0.3),
+        (80.0, 5, 0.1),
     ];
-
-    for (pos, pri, vol) in &voices {
-        pool.allocate(make_voice_at(*pos, *pri, *vol)).unwrap();
+    let monitors: Vec<_> = voices
+        .iter()
+        .enumerate()
+        .map(|(id, &(x, priority, volume))| {
+            start_spatial_voice(
+                &mut mixer,
+                id as u32,
+                Vec3::new(x, 0.0, 0.0),
+                priority,
+                volume,
+            )
+        })
+        .collect();
+    mixer.render(&mut [0.0; 32], 16, 2, 48_000);
+    assert_eq!(mixer.active_voices.len(), 8);
+    for (index, monitor) in monitors.iter().enumerate() {
+        assert_eq!(
+            monitor.read().state,
+            if index < 4 {
+                PlaybackState::Playing
+            } else {
+                PlaybackState::Virtualized
+            }
+        );
     }
-
-    let listener = ListenerState::default();
-    pool.update_physical(&listener);
-
-    assert_eq!(pool.physical_count(), 4, "should fill 4 physical slots");
-
-    let virtualized_count = pool
-        .virtual_voices
-        .iter()
-        .filter(|v| v.state == VoiceState::Virtualized)
-        .count();
-    assert_eq!(virtualized_count, 4, "4 voices should be virtualized");
-
-    let playing_count = pool
-        .virtual_voices
-        .iter()
-        .filter(|v| v.state == VoiceState::Playing)
-        .count();
-    assert_eq!(playing_count, 4, "4 voices should remain playing");
 }
 
 #[test]
@@ -232,40 +248,21 @@ fn dsp_clock_seconds_accuracy() {
 
 #[test]
 fn voice_stealing_promotes_new_high_priority() {
-    let mut pool = VoicePool::new(2);
-
-    // Two low-priority voices fill physical slots
-    pool.allocate(make_voice_at(Vec3::new(1.0, 0.0, 0.0), 10, 1.0))
-        .unwrap();
-    pool.allocate(make_voice_at(Vec3::new(2.0, 0.0, 0.0), 10, 1.0))
-        .unwrap();
-
-    let listener = ListenerState::default();
-    pool.update_physical(&listener);
-    assert_eq!(pool.physical_count(), 2);
-
-    // Add a high-priority voice far away
-    let high_pri_id = pool
-        .allocate(make_voice_at(Vec3::new(50.0, 0.0, 0.0), 255, 1.0))
-        .unwrap();
-    pool.update_physical(&listener);
-
-    // The high-priority voice should be in a physical slot
-    assert!(
-        pool.active_physical().contains(&high_pri_id),
-        "high-priority voice should be promoted to physical slot"
-    );
-
-    // One of the original voices should be virtualized
-    let virtualized = pool
-        .virtual_voices
-        .iter()
-        .filter(|v| v.state == VoiceState::Virtualized)
-        .count();
-    assert_eq!(
-        virtualized, 1,
-        "one low-priority voice should be virtualized"
-    );
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig {
+        physical_voices: 2,
+        virtual_voices: 3,
+        ..default_config()
+    });
+    let near = start_spatial_voice(&mut mixer, 0, Vec3::X, 10, 1.0);
+    let farther = start_spatial_voice(&mut mixer, 1, Vec3::X * 2.0, 10, 1.0);
+    mixer.render(&mut [0.0; 16], 8, 2, 48_000);
+    assert_eq!(near.read().state, PlaybackState::Playing);
+    assert_eq!(farther.read().state, PlaybackState::Playing);
+    let high = start_spatial_voice(&mut mixer, 2, Vec3::X * 50.0, 255, 1.0);
+    mixer.render(&mut [0.0; 16], 8, 2, 48_000);
+    assert_eq!(near.read().state, PlaybackState::Playing);
+    assert_eq!(farther.read().state, PlaybackState::Virtualized);
+    assert_eq!(high.read().state, PlaybackState::Playing);
 }
 
 #[cfg(feature = "wav")]
@@ -346,36 +343,31 @@ fn spatial_commands_emitted_on_transform_change() {
     }
 }
 
-// Test 8: two_hundred_play_voice_one_shots
-// Allocate 200 voices with OneShot source, assert pool handles all without panic.
 #[test]
 fn two_hundred_play_voice_one_shots() {
-    let mut pool = VoicePool::new(64);
-
-    let mut ids = Vec::with_capacity(200);
-    for i in 0..200 {
-        let pos = Vec3::new(i as f32, 0.0, 0.0);
-        let id = pool.allocate(make_voice_at(pos, 128, 1.0)).unwrap();
-        ids.push(id);
-    }
-
-    assert_eq!(ids.len(), 200, "should have allocated 200 voice ids");
-
-    let unique: std::collections::HashSet<u32> = ids.iter().map(|v| v.0).collect();
-    assert_eq!(unique.len(), 200, "all 200 voice ids must be unique");
-
-    let listener = ListenerState::default();
-    pool.update_physical(&listener);
-
+    let mut mixer = MixerEngine::new_from_config(&AudioConfig {
+        physical_voices: 64,
+        virtual_voices: 200,
+        ..default_config()
+    });
+    let monitors: Vec<_> = (0..200)
+        .map(|id| start_spatial_voice(&mut mixer, id, Vec3::X * id as f32, 128, 1.0))
+        .collect();
+    mixer.render(&mut [0.0; 32], 16, 2, 48_000);
+    assert_eq!(mixer.active_voices.len(), 200);
     assert_eq!(
-        pool.physical_count(),
-        64,
-        "physical count should be capped at pool max"
+        monitors
+            .iter()
+            .filter(|m| m.read().state == PlaybackState::Playing)
+            .count(),
+        64
     );
     assert_eq!(
-        pool.virtual_count(),
-        200,
-        "all 200 voices remain in virtual pool"
+        monitors
+            .iter()
+            .filter(|m| m.read().state == PlaybackState::Virtualized)
+            .count(),
+        136
     );
 }
 

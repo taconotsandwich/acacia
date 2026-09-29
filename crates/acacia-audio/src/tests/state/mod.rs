@@ -124,7 +124,6 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     );
 
     assert!(state.voice_pool.virtual_voices.is_empty());
-    assert_eq!(state.voice_pool.max_physical, 4);
     assert_eq!(state.voice_pool.max_virtual_voices, 7);
     assert!(state.tracked_audio_sources.is_empty());
     assert_eq!(state.master_volume(), 1.0);
@@ -162,7 +161,6 @@ fn queue_full_play_restores_the_voice_selected_for_eviction() {
     };
     let original = state.play(&clip, &low_priority).expect("first voice");
     rx.try_recv().expect("drain the first play command");
-    state.voice_pool.physical_slots.push(original);
     state
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .expect("fill the queue");
@@ -177,7 +175,6 @@ fn queue_full_play_restores_the_voice_selected_for_eviction() {
     assert_eq!(state.voice_pool.virtual_voices.len(), 1);
     assert_eq!(state.voice_pool.virtual_voices[0].id, original);
     assert_eq!(state.voice_pool.virtual_voices[0].priority, 10);
-    assert_eq!(state.voice_pool.physical_slots, vec![original]);
 }
 
 #[test]

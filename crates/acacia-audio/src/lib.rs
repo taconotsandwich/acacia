@@ -190,7 +190,7 @@ pub use voice::{
     },
     oscillator::OscillatorOptions,
     pool::VoicePool,
-    scoring::{VirtualVoice, compute_voice_score},
+    scoring::VirtualVoice,
     source::{VoiceSource, VoiceState},
     stream::{
         STREAMING_VOICE_LATENCY_MS, StreamingVoiceConsumer, StreamingVoiceCursor,
