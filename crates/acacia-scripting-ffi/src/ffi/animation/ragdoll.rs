@@ -75,6 +75,7 @@ fn validate_bodies(
     mapping: &RagdollMapping,
 ) -> Result<(), StatusCode> {
     use acacia_core::ComponentTypeId;
+    use acacia_ecs::IncludeInactive;
     use acacia_physics3d::{BodyType3D, Rigidbody3D};
     for bone in &mapping.bones {
         if bone.body == entity || !world.is_alive(bone.body) {
@@ -99,9 +100,9 @@ fn validate_bodies(
         }
         for owner in world
             .archetypes()
-            .tables_iter()
+            .tables(IncludeInactive)
             .filter(|table| table.has_component(ComponentTypeId::of::<RagdollMapping>()))
-            .flat_map(|table| table.entities().iter().copied())
+            .flat_map(|table| table.rows(IncludeInactive).map(|(_, entity)| entity))
             .filter(|owner| *owner != entity)
         {
             if world

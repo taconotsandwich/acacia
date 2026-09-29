@@ -25,6 +25,7 @@ pub struct AnimationSnapshot {
     version: u16,
     entity: Entity,
     animator: AnimatorState,
+    animator_enabled: bool,
     skeleton_id: AssetId,
     skeleton_identity: u128,
     local: Option<LocalTransform3D>,
@@ -45,6 +46,9 @@ impl AnimationSnapshot {
 
     pub fn capture(world: &World, entity: Entity) -> Result<Self, AnimationStateError> {
         let controller = component::<Animator3D>(world, entity)?;
+        if !world.component_is_enableable(acacia_core::ComponentTypeId::of::<Animator3D>()) {
+            return invalid("Animator3D must be registered as enableable");
+        }
         let animator = controller.capture_state()?;
         let reference = component::<SkeletonRef>(world, entity)?;
         let skeleton = reference
@@ -94,6 +98,7 @@ impl AnimationSnapshot {
             version: 1,
             entity,
             animator,
+            animator_enabled: world.is_component_enabled::<Animator3D>(entity),
             skeleton_id: reference.skeleton.id(),
             skeleton_identity: crate::state_codec::identity(&*skeleton)?,
             local: world
@@ -192,6 +197,9 @@ impl AnimationSnapshot {
         let mut model = Vec::new();
         let mut matrices = Vec::new();
         compute_skinning_matrices_into(&skeleton, &self.pose, &mut model, &mut matrices);
+        if !world.set_component_enabled::<Animator3D>(entity, self.animator_enabled) {
+            return invalid("Animator3D must be registered as enableable");
+        }
         self.assets = assets;
         world.insert(entity, animator);
         world.insert(

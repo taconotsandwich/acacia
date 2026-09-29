@@ -1,5 +1,4 @@
 use crate::ragdoll::{RagdollBodyTarget, RagdollMapping, blend_physics_pose_into};
-use acacia_ecs::Active;
 use acacia_physics3d::{BodyType3D, Rigidbody3D};
 use glam::Quat;
 use std::collections::BTreeMap;
@@ -65,9 +64,6 @@ pub fn animation_drive_physics(
     let mut reports = HashSet::new();
     for (entity, skeleton_ref, pose, mapping, global, animator, control) in controllers.iter() {
         if control.is_some() && !cache.controlled_ready.contains(&entity) {
-            continue;
-        }
-        if !animator.enabled {
             continue;
         }
         if animator.update_mode != AnimationUpdateMode::Fixed {

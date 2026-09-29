@@ -209,6 +209,11 @@ fn invalid_configuration_and_dead_deferred_bodies_publish_no_partial_mapping() {
         configure(&mut world, &binding),
         StatusCode::ReferenceOwnerMismatch
     );
+    world.set_active(other, false);
+    assert_eq!(
+        configure(&mut world, &binding),
+        StatusCode::ReferenceOwnerMismatch
+    );
     assert!(world.despawn(other));
     enter_deferred();
     assert_eq!(configure(&mut world, &binding), StatusCode::Ok);

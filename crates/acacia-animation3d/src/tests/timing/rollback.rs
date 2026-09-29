@@ -23,6 +23,40 @@ fn world_snapshot_restores_root_pose_morphs_and_next_evaluation() {
 }
 
 #[test]
+fn world_snapshot_restores_animator_enablement_and_tick_behavior() {
+    for mode in [AnimationUpdateMode::Frame, AnimationUpdateMode::Fixed] {
+        for enabled in [false, true] {
+            let (mut app, entity) = scene(mode);
+            tick(&mut app, 0.2, FrameExecution::UpdateOnly);
+            assert!(
+                app.world
+                    .set_component_enabled::<Animator3D>(entity, enabled)
+            );
+            let saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
+            let mut saved = AnimationSnapshot::from_bytes(&saved.to_bytes().unwrap()).unwrap();
+            let saved_cursor = cursor(&app, entity);
+            assert!(
+                app.world
+                    .set_component_enabled::<Animator3D>(entity, !enabled)
+            );
+            tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+
+            saved.restore(&mut app.world).unwrap();
+            assert_eq!(
+                app.world.is_component_enabled::<Animator3D>(entity),
+                enabled
+            );
+            close(cursor(&app, entity), saved_cursor);
+            tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+            close(
+                cursor(&app, entity),
+                saved_cursor + if enabled { 0.1 } else { 0.0 },
+            );
+        }
+    }
+}
+
+#[test]
 fn fixed_snapshot_preserves_presentation_endpoints_without_advancing_cursors() {
     let (mut app, entity) = scene(AnimationUpdateMode::Fixed);
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
@@ -95,7 +129,9 @@ fn changed_world_bindings_reject_restore_without_partial_changes() {
         .to_bytes()
         .unwrap();
     app.world.remove::<MorphWeights>(entity);
+    assert!(app.world.set_component_enabled::<Animator3D>(entity, false));
     assert!(saved.restore(&mut app.world).is_err());
+    assert!(!app.world.is_component_enabled::<Animator3D>(entity));
     assert_eq!(
         app.world
             .get::<PoseOutput>(entity)

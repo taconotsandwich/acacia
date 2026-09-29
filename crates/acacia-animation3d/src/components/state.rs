@@ -22,7 +22,6 @@ pub struct AnimatorState {
     next_montage_id: u64,
     root_motion_mode: RootMotionMode,
     speed: f32,
-    enabled: bool,
     update_mode: AnimationUpdateMode,
     lod_mode: AnimationLodMode,
     lod_level: u8,
@@ -112,7 +111,6 @@ impl Animator3D {
             next_montage_id: self.next_montage_id,
             root_motion_mode: self.root_motion_mode,
             speed: self.speed,
-            enabled: self.enabled,
             update_mode: self.update_mode,
             lod_mode: self.lod_mode,
             lod_level: self.lod_level,
@@ -144,7 +142,6 @@ impl Animator3D {
         self.next_montage_id = state.next_montage_id;
         self.root_motion_mode = state.root_motion_mode;
         self.speed = state.speed;
-        self.enabled = state.enabled;
         self.update_mode = state.update_mode;
         self.lod_mode = state.lod_mode;
         self.lod_level = state.lod_level;

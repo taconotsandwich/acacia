@@ -305,3 +305,6 @@ fn frame_clock_controller_does_not_drive_a_fixed_physics_target() {
 
 #[path = "animation_coupling/transitions.rs"]
 mod transitions;
+
+#[path = "animation_coupling/activity.rs"]
+mod activity;

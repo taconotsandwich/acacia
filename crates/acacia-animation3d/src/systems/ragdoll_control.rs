@@ -1,7 +1,7 @@
 use super::*;
 use crate::ragdoll::{RagdollControl, RagdollError, RagdollMapping};
 use acacia_core::ComponentTypeId;
-use acacia_ecs::World;
+use acacia_ecs::{IncludeInactive, World};
 
 struct ControlPlan {
     entity: Entity,
@@ -18,9 +18,9 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
     // mapping/backend or disabling a controller must not leave a stale lease.
     let controls: Vec<_> = world
         .archetypes()
-        .tables_iter()
+        .tables(IncludeInactive)
         .filter(|table| table.has_component(ComponentTypeId::of::<RagdollControl>()))
-        .flat_map(|table| table.entities().iter().copied())
+        .flat_map(|table| table.rows(IncludeInactive).map(|(_, entity)| entity))
         .collect();
     for entity in controls {
         world
@@ -43,10 +43,10 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
     }
     let entities: Vec<_> = world
         .archetypes()
-        .tables_iter()
+        .tables(Active)
         .filter(|table| table.has_component(ComponentTypeId::of::<RagdollMapping>()))
-        .flat_map(|table| table.entities().iter().copied())
-        .filter(|entity| world.is_active_in_hierarchy(*entity))
+        .flat_map(|table| table.rows(Active).map(|(_, entity)| entity))
+        .filter(|entity| world.is_component_enabled::<Animator3D>(*entity))
         .collect();
     let mut owners = HashMap::<Entity, usize>::new();
     for &entity in &entities {
@@ -65,10 +65,10 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
         else {
             continue;
         };
-        let enabled = world
+        let fixed = world
             .get_component::<Animator3D>(entity)
-            .is_some_and(|a| a.enabled && a.update_mode == AnimationUpdateMode::Fixed);
-        if !enabled {
+            .is_some_and(|a| a.update_mode == AnimationUpdateMode::Fixed);
+        if !fixed {
             continue;
         }
         match plan(world, entity, control, &owners, dt) {
@@ -197,6 +197,7 @@ fn plan(
         let rigidbody = world.get_component::<Rigidbody3D>(body);
         if owners.get(&body) != Some(&1)
             || !world.is_active_in_hierarchy(body)
+            || !world.is_component_enabled::<Rigidbody3D>(body)
             || rigidbody.is_none_or(|rb| rb.body_type == BodyType3D::Static)
             || world.get_component::<LocalTransform3D>(body).is_none()
         {
