@@ -101,13 +101,21 @@ impl SourceGraphDefinition {
                         .map_err(|error| fail(pin, error.to_string()))?;
                 }
                 #[cfg(feature = "convolution")]
-                SourceGraphNodeKind::Effect { .. } => {
-                    crate::voice::granular::validate_clip(&clip).map_err(|_| {
-                        fail(
+                SourceGraphNodeKind::Effect { channels, .. } => {
+                    if !matches!(&clip.data, crate::AudioClipData::Buffer(samples) if !samples.is_empty())
+                    {
+                        return Err(fail(
                             pin,
-                            "impulse response must contain buffered mono or stereo PCM".into(),
-                        )
-                    })?;
+                            "impulse response must contain nonempty buffered PCM".into(),
+                        ));
+                    }
+                    if clip.channels != 1 && clip.channels != *channels {
+                        return Err(fail(
+                            pin,
+                            "impulse response must be mono or match the effect channel count"
+                                .into(),
+                        ));
+                    }
                 }
                 _ => {}
             }

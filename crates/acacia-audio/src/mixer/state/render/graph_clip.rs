@@ -51,6 +51,7 @@ impl GraphClip {
             clip.sample_rate,
             clip.channels,
             VoiceStart {
+                resample_history: crate::PreparedResampleHistory::new(clip.channels)?,
                 default_mix_matrix: Some(default_mix_matrix),
                 looping,
                 ..VoiceStart::default()
@@ -82,13 +83,17 @@ impl GraphClip {
         self.playing = false;
     }
 
-    pub(crate) fn sample(&mut self, dsp_sample: u64, rate: f32) -> ([f32; 2], bool, u64) {
+    pub(crate) fn sample(
+        &mut self,
+        dsp_sample: u64,
+        rate: f32,
+    ) -> ([f32; crate::MAX_AUDIO_CHANNELS], bool, u64) {
         if !self.playing || rate <= 0.0 || !rate.is_finite() {
-            return ([0.0; 2], false, 0);
+            return ([0.0; crate::MAX_AUDIO_CHANNELS], false, 0);
         }
         if matches!(&self.voice.sample_source, VoiceSampleSource::Buffer(data) if data.is_empty()) {
             self.playing = false;
-            return ([0.0; 2], true, 0);
+            return ([0.0; crate::MAX_AUDIO_CHANNELS], true, 0);
         }
         let channels = usize::from(self.voice.clip_channels);
         let rate = f64::from(self.voice.clip_sample_rate) * f64::from(rate.min(4.0));
@@ -120,7 +125,7 @@ impl GraphClip {
             source::SourceRenderResult::Skipped => (false, 0),
         };
         self.playing &= !finished;
-        let mut output = [0.0; 2];
+        let mut output = [0.0; crate::MAX_AUDIO_CHANNELS];
         for (value, sample) in output.iter_mut().zip(&self.scratch.channel_matched) {
             *value = *sample;
         }

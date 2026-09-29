@@ -117,7 +117,10 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
             rendered += 1;
         }
         if frames == 0 {
-            assert_eq!(source.sample(0, 1.0), ([0.0; 2], true, 0));
+            assert_eq!(
+                source.sample(0, 1.0),
+                ([0.0; crate::MAX_AUDIO_CHANNELS], true, 0)
+            );
         }
     }
     driver.shutdown();
@@ -234,7 +237,7 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
             // The offline loop may outrun the worker. This fixture is strictly
             // positive, so silence identifies a missing output frame even when
             // a sub-unity rate has not accumulated one whole missing source frame.
-            if missing != 0 || (actual == [0.0; 2] && !ended) {
+            if missing != 0 || (actual.iter().all(|sample| *sample == 0.0) && !ended) {
                 std::thread::sleep(std::time::Duration::from_millis(1));
                 continue;
             }

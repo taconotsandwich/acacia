@@ -209,7 +209,7 @@ fn layout_defaults_and_storage_bounds_fail_before_allocating_render_state() {
     graph.node(
         13,
         SourceGraphNodeKind::Gain {
-            channels: 3,
+            channels: 65,
             gain: 1.0,
         },
     );

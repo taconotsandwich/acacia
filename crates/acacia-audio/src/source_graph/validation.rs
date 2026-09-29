@@ -60,7 +60,7 @@ pub(super) fn valid_name(name: &str) -> bool {
 }
 
 fn signal_valid(signal: GraphSignal) -> bool {
-    !matches!(signal, GraphSignal::Audio { channels } if !(1..=2).contains(&channels))
+    !matches!(signal, GraphSignal::Audio { channels } if !(1..=crate::MAX_AUDIO_CHANNELS as u16).contains(&channels))
 }
 
 fn value_valid(value: GraphValue) -> bool {
@@ -272,7 +272,7 @@ fn validate_kind(id: u32, kind: &SourceGraphNodeKind) -> Result<(), GraphError> 
                 return Err(fail("name", "requires nonempty UTF-8 of at most 128 bytes"));
             }
             if !signal_valid(*signal) {
-                return Err(fail("signal", "audio pins require one or two channels"));
+                return Err(fail("signal", "audio pins require 1..=64 channels"));
             }
             if default.is_some_and(|value| value.signal() != *signal || !value_valid(value)) {
                 return Err(fail(
@@ -310,11 +310,11 @@ fn validate_kind(id: u32, kind: &SourceGraphNodeKind) -> Result<(), GraphError> 
                 return Err(fail("frames", "a delay must contain at least one frame"));
             }
             if !signal_valid(*signal) {
-                return Err(fail("signal", "audio pins require one or two channels"));
+                return Err(fail("signal", "audio pins require 1..=64 channels"));
             }
         }
         Kind::Select { signal } if !signal_valid(*signal) => {
-            return Err(fail("signal", "audio pins require one or two channels"));
+            return Err(fail("signal", "audio pins require 1..=64 channels"));
         }
         Kind::Interval { seconds }
             if !seconds.is_finite() || *seconds <= 0.0 || *seconds > 3600.0 =>
@@ -328,9 +328,9 @@ fn validate_kind(id: u32, kind: &SourceGraphNodeKind) -> Result<(), GraphError> 
         | Kind::Effect { channels, .. }
         | Kind::Gain { channels, .. }
         | Kind::Mix { channels, .. }
-            if !(1..=2).contains(channels) =>
+            if !(1..=crate::MAX_AUDIO_CHANNELS as u16).contains(channels) =>
         {
-            return Err(fail("channels", "audio pins require one or two channels"));
+            return Err(fail("channels", "audio pins require 1..=64 channels"));
         }
         Kind::Mix { inputs, .. } | Kind::TriggerMerge { inputs } if !(1..=64).contains(inputs) => {
             return Err(fail("inputs", "requires 1..=64 inputs"));

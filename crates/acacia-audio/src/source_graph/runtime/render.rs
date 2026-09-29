@@ -8,22 +8,26 @@ impl GraphRenderer {
         self.rate
     }
 
-    pub(crate) fn sample(&mut self, dsp_sample: u64, playback_rate: f32) -> ([f32; 2], bool, u64) {
+    pub(crate) fn sample(
+        &mut self,
+        dsp_sample: u64,
+        playback_rate: f32,
+    ) -> ([f32; crate::MAX_AUDIO_CHANNELS], bool, u64) {
         if self.tail_remaining == Some(0) {
-            return ([0.0; 2], true, 0);
+            return ([0.0; crate::MAX_AUDIO_CHANNELS], true, 0);
         }
         self.pending.apply(dsp_sample, &mut self.input_values);
         let draining = self.tail_remaining.is_some();
         for &index in &self.delays {
             let node = &self.nodes[index];
-            if let NodeState::Delay { history, cursor } = &node.state {
-                self.values[node.outputs[0]] = history[*cursor];
+            if let NodeState::Delay(history) = &node.state {
+                self.values[node.outputs[0]] = history.read();
             }
         }
         let mut underruns = 0u64;
         for &index in &self.order {
             let node = &mut self.nodes[index];
-            if matches!(node.state, NodeState::Delay { .. }) {
+            if matches!(node.state, NodeState::Delay(_)) {
                 continue;
             }
             let (value, finished, missing) = execute(
@@ -43,9 +47,8 @@ impl GraphRenderer {
         }
         for &index in &self.delays {
             let node = &mut self.nodes[index];
-            if let NodeState::Delay { history, cursor } = &mut node.state {
-                history[*cursor] = self.values[node.inputs[0].expect("validated delay input")];
-                *cursor = (*cursor + 1) % history.len();
+            if let NodeState::Delay(history) = &mut node.state {
+                history.push(self.values[node.inputs[0].expect("validated delay input")]);
             }
         }
         for (value, signal) in self.input_values.iter_mut().zip(&self.input_signals) {
@@ -101,12 +104,12 @@ fn execute(
     };
     let float = |index, default| read(index, Sample::Float(default)).float();
     let trigger = |index| read(index, Sample::Trigger(false)).boolean();
-    let audio = |index| read(index, Sample::Audio([0.0; 2])).audio();
+    let audio = |index| read(index, Sample::Audio([0.0; crate::MAX_AUDIO_CHANNELS])).audio();
     let mut finished = Sample::Trigger(false);
     let mut underruns = 0;
     let value = match &mut node.state {
         NodeState::Input(index) => inputs[*index],
-        NodeState::Constant(value) => *value,
+        NodeState::Constant(value) => (*value).into(),
         NodeState::Oscillator { source, options } => {
             if trigger(1) {
                 *source = crate::voice::oscillator::Oscillator::new(*options);
@@ -116,7 +119,7 @@ fn execute(
             source.set_options(current);
             let value = source.sample(rate, playback_rate);
             finished = Sample::Float(value);
-            Sample::Audio([if draining { 0.0 } else { value }, 0.0])
+            Sample::from_audio(&[if draining { 0.0 } else { value }])
         }
         NodeState::Clip(clip) => {
             if !draining && trigger(0) {
@@ -140,7 +143,7 @@ fn execute(
                 source.key_off();
             }
             if !*playing {
-                return (Sample::Audio([0.0; 2]), finished, 0);
+                return (Sample::Audio([0.0; crate::MAX_AUDIO_CHANNELS]), finished, 0);
             }
             if node.inputs[2].is_some() {
                 source.seek(
@@ -157,7 +160,7 @@ fn execute(
             let ended = source.finished();
             *playing &= !ended;
             finished = Sample::Trigger(ended);
-            Sample::Audio(value)
+            Sample::from_audio(&value)
         }
         NodeState::Effect {
             effect,
@@ -176,19 +179,31 @@ fn execute(
             if !*bypass {
                 effect.process(&mut value[..*channels], 1, *channels, rate);
             }
-            Sample::Audio(value.map(finite))
+            for sample in &mut value[..*channels] {
+                *sample = finite(*sample);
+            }
+            Sample::Audio(value)
         }
-        NodeState::Gain(base) => {
-            Sample::Audio(audio(0).map(|value| finite(value * float(1, *base))))
+        NodeState::Gain { gain, channels } => {
+            let gain = float(1, *gain);
+            let mut value = audio(0);
+            for sample in &mut value[..*channels] {
+                *sample = finite(*sample * gain);
+            }
+            Sample::Audio(value)
         }
-        NodeState::Mix => {
-            let mut value = [0.0; 2];
+        NodeState::Mix { channels } => {
+            let mut value = [0.0; crate::MAX_AUDIO_CHANNELS];
             for index in 0..node.inputs.len() {
                 let next = audio(index);
-                value[0] += next[0];
-                value[1] += next[1];
+                for (sample, next) in value[..*channels].iter_mut().zip(next) {
+                    *sample += next;
+                }
             }
-            Sample::Audio(value.map(finite))
+            for sample in &mut value[..*channels] {
+                *sample = finite(*sample);
+            }
+            Sample::Audio(value)
         }
         NodeState::Math(operation) => {
             let (a, b) = (float(0, 0.0), float(1, 0.0));
@@ -209,7 +224,7 @@ fn execute(
         }
         NodeState::Greater => Sample::Boolean(float(0, 0.0) > float(1, 0.0)),
         NodeState::Select => read(if trigger(0) { 1 } else { 2 }, Sample::Float(0.0)),
-        NodeState::Delay { .. } => unreachable!("delay state is read before the node pass"),
+        NodeState::Delay(_) => unreachable!("delay state is read before the node pass"),
         NodeState::OnStart(started) => {
             let value = !*started;
             *started = true;
@@ -233,9 +248,9 @@ fn execute(
         NodeState::TriggerGate => Sample::Trigger(trigger(0) && trigger(1)),
         NodeState::SampleHold(value) => {
             if trigger(1) {
-                *value = read(0, *value);
+                **value = read(0, **value);
             }
-            *value
+            **value
         }
     };
     (value, finished, underruns)

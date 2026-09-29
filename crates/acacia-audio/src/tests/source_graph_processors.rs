@@ -2,12 +2,69 @@ use super::*;
 
 #[cfg(feature = "convolution")]
 #[test]
+fn graph_impulse_validation_rejects_empty_streaming_and_mismatched_pcm() {
+    let mut definition = SourceGraphDefinition::default();
+    definition
+        .node(
+            1,
+            SourceGraphNodeKind::Clip {
+                clip: "source".into(),
+                channels: 12,
+                looping: false,
+                autoplay: true,
+            },
+        )
+        .node(
+            2,
+            SourceGraphNodeKind::Effect {
+                effect: DspEffectConfig::ConvolutionReverb {
+                    ir: "ir".into(),
+                    mix: 1.0,
+                    gain_db: 0.0,
+                }
+                .into(),
+                channels: 12,
+            },
+        )
+        .connect(pin(1, "audio"), pin(2, "audio"))
+        .output("audio", pin(2, "audio"));
+    for invalid in [
+        clip(&[], 12),
+        clip(&[1.0; 2], 2),
+        Arc::new(AudioClip::streaming(
+            "ir.wav".into(),
+            AudioCodec::Wav,
+            48_000,
+            12,
+            1,
+            1.0 / 48_000.0,
+        )),
+    ] {
+        let error = definition
+            .validate_assets(48_000, |name| {
+                Some(if name == "ir" {
+                    invalid.clone()
+                } else {
+                    clip(&[1.0; 12], 12)
+                })
+            })
+            .unwrap_err();
+        assert_eq!(error.node, Some(2));
+        assert_eq!(error.pin.as_deref(), Some("effect.ir"));
+    }
+}
+
+#[cfg(feature = "convolution")]
+#[test]
 fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
     for layout in [
         SpeakerLayout::stereo(),
         SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+        SpeakerLayout::discrete(12).unwrap(),
+        SpeakerLayout::discrete(64).unwrap(),
     ] {
-        let channels = 2;
+        let channels = layout.channels() as u16;
+        let output_layout = SpeakerLayout::for_channels(channels).unwrap();
         let width = usize::from(channels);
         let mut source = vec![0.0; 2 * width];
         source[..width].fill(1.0);
@@ -19,7 +76,7 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
             })
             .collect();
         let mut ordered = impulse.clone();
-        if layout != SpeakerLayout::stereo() {
+        if layout.stereo_pair() == Some([1, 0]) {
             for frame in ordered.chunks_exact_mut(width) {
                 frame.reverse();
             }
@@ -69,8 +126,8 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
                 &graph,
                 &PlayOptions {
                     mix_matrix: Some(ChannelMixMatrix::for_layouts(
-                        &SpeakerLayout::stereo(),
-                        &SpeakerLayout::stereo(),
+                        &output_layout,
+                        &output_layout,
                     )),
                     ..Default::default()
                 },
@@ -98,7 +155,7 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
 
 #[test]
 fn graph_clip_uses_the_same_resampler_as_clip_voices() {
-    for channels in [1, 2] {
+    for channels in [1, 2, 12, 64] {
         let data: Vec<_> = (0..128)
             .flat_map(|i| (0..channels).map(move |c| ((i * (c + 1)) as f32 * 0.1).sin() * 0.25))
             .collect();

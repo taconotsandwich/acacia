@@ -21,7 +21,7 @@ pub const MAX_GRAPH_CONNECTIONS: usize = 4096;
 pub const MAX_GRAPH_INTERFACE_PINS: usize = 64;
 pub const MAX_GRAPH_DELAY_SAMPLES: usize = 16_777_216;
 
-/// Audio pins carry one or two channels. Value pins carry one typed value per
+/// Audio pins carry 1..=64 channels. Value pins carry one typed value per
 /// sample; triggers carry at most one pulse per sample. No implicit conversions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]

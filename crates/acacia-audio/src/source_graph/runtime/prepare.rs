@@ -245,7 +245,7 @@ fn node_state(
         |message: String| crate::AudioError::InvalidGraph(GraphError::new(Some(id), None, message));
     Ok(match kind {
         Kind::Input { name, .. } => NodeState::Input(inputs[name]),
-        Kind::Constant { value } => NodeState::Constant((*value).into()),
+        Kind::Constant { value } => NodeState::Constant(*value),
         Kind::Oscillator { options } => NodeState::Oscillator {
             source: crate::voice::oscillator::Oscillator::new(*options),
             options: *options,
@@ -301,15 +301,17 @@ fn node_state(
                 bypass: effect.bypass,
             }
         }
-        Kind::Gain { gain, .. } => NodeState::Gain(*gain),
-        Kind::Mix { .. } => NodeState::Mix,
+        Kind::Gain { gain, channels } => NodeState::Gain {
+            gain: *gain,
+            channels: usize::from(*channels),
+        },
+        Kind::Mix { channels, .. } => NodeState::Mix {
+            channels: usize::from(*channels),
+        },
         Kind::Math { operation } => NodeState::Math(*operation),
         Kind::Greater => NodeState::Greater,
         Kind::Select { .. } => NodeState::Select,
-        Kind::Delay { signal, frames } => NodeState::Delay {
-            history: vec![Sample::zero(*signal); *frames as usize].into_boxed_slice(),
-            cursor: 0,
-        },
+        Kind::Delay { signal, frames } => NodeState::Delay(delay::History::new(*signal, *frames)),
         Kind::OnStart => NodeState::OnStart(false),
         Kind::Interval { seconds } => NodeState::Interval {
             period: (f64::from(*seconds) * f64::from(rate)).round().max(1.0),
@@ -317,6 +319,6 @@ fn node_state(
         },
         Kind::TriggerMerge { .. } => NodeState::TriggerMerge,
         Kind::TriggerGate => NodeState::TriggerGate,
-        Kind::SampleHold { initial } => NodeState::SampleHold((*initial).into()),
+        Kind::SampleHold { initial } => NodeState::SampleHold(Box::new((*initial).into())),
     })
 }

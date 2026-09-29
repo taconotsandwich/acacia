@@ -4,14 +4,17 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 pub(crate) mod controls;
+mod delay;
 pub(crate) mod prepare;
 mod render;
 pub mod replacement;
 pub(crate) mod replacement_control;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+// Audio edges use fixed inline frames so copying an edge never allocates.
+#[allow(clippy::large_enum_variant)]
 enum Sample {
-    Audio([f32; 2]),
+    Audio([f32; crate::MAX_AUDIO_CHANNELS]),
     Float(f32),
     Integer(i32),
     Boolean(bool),
@@ -21,7 +24,7 @@ enum Sample {
 impl Sample {
     fn zero(signal: GraphSignal) -> Self {
         match signal {
-            GraphSignal::Audio { .. } => Self::Audio([0.0; 2]),
+            GraphSignal::Audio { .. } => Self::Audio([0.0; crate::MAX_AUDIO_CHANNELS]),
             GraphSignal::Float => Self::Float(0.0),
             GraphSignal::Integer => Self::Integer(0),
             GraphSignal::Boolean => Self::Boolean(false),
@@ -38,11 +41,16 @@ impl Sample {
     fn boolean(self) -> bool {
         matches!(self, Self::Boolean(true) | Self::Trigger(true))
     }
-    fn audio(self) -> [f32; 2] {
+    fn from_audio(samples: &[f32]) -> Self {
+        let mut frame = [0.0; crate::MAX_AUDIO_CHANNELS];
+        frame[..samples.len()].copy_from_slice(samples);
+        Self::Audio(frame)
+    }
+    fn audio(self) -> [f32; crate::MAX_AUDIO_CHANNELS] {
         if let Self::Audio(value) = self {
             value
         } else {
-            [0.0; 2]
+            [0.0; crate::MAX_AUDIO_CHANNELS]
         }
     }
 }
@@ -67,7 +75,7 @@ struct Node {
 #[derive(Debug)]
 enum NodeState {
     Input(usize),
-    Constant(Sample),
+    Constant(GraphValue),
     Oscillator {
         source: crate::voice::oscillator::Oscillator,
         options: crate::OscillatorOptions,
@@ -82,15 +90,17 @@ enum NodeState {
         channels: usize,
         bypass: bool,
     },
-    Gain(f32),
-    Mix,
+    Gain {
+        gain: f32,
+        channels: usize,
+    },
+    Mix {
+        channels: usize,
+    },
     Math(GraphMath),
     Greater,
     Select,
-    Delay {
-        history: Box<[Sample]>,
-        cursor: usize,
-    },
+    Delay(delay::History),
     OnStart(bool),
     Interval {
         period: f64,
@@ -98,7 +108,7 @@ enum NodeState {
     },
     TriggerMerge,
     TriggerGate,
-    SampleHold(Sample),
+    SampleHold(Box<Sample>),
 }
 
 /// All buffers and processors are constructed off the render thread. Every

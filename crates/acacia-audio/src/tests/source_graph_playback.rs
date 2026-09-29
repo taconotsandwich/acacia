@@ -11,6 +11,12 @@ mod timing;
 #[path = "source_graph_replacement.rs"]
 mod replacement;
 
+#[path = "source_graph_wide.rs"]
+mod wide;
+
+#[path = "source_graph_cost.rs"]
+mod cost;
+
 fn pin(node: u32, name: &str) -> GraphPin {
     GraphPin::new(node, name)
 }

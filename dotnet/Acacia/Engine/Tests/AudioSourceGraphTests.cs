@@ -4,6 +4,33 @@ namespace Acacia.Engine.Tests;
 
 public class AudioSourceGraphTests
 {
+    [Theory]
+    [InlineData(3)]
+    [InlineData(12)]
+    [InlineData(64)]
+    public void WidePinsAndDelayBudgetsRoundTripThroughNativeValidation(int channels)
+    {
+        var signal = AudioGraphSignal.Audio((ushort)channels);
+        var graph = new AudioSourceGraphDefinition()
+            .Node(1, AudioSourceGraphNode.Input("source", signal))
+            .Node(2, AudioSourceGraphNode.Gain((ushort)channels, 0.5f))
+            .Node(3, AudioSourceGraphNode.Delay(signal, 3))
+            .Connect(new(1, "out"), new(2, "audio"))
+            .Connect(new(2, "audio"), new(3, "in"))
+            .Output("audio", new(3, "out"));
+        var layout = graph.Validate(48_000);
+        Assert.Equal(signal, Assert.Single(layout.Inputs).Signal);
+        Assert.Equal(signal, Assert.Single(layout.Outputs).Signal);
+        Assert.Equal(3 * channels, layout.DelaySamples);
+        var restored = AudioSourceGraphDefinition.FromRuntimeBytes(graph.ToRuntimeBytes());
+        Assert.Equal(layout.DelaySamples, restored.Validate().DelaySamples);
+        Assert.Equal(graph.ToRuntimeBytes(), restored.ToRuntimeBytes());
+        var invalid = new AudioSourceGraphDefinition()
+            .Node(1, AudioSourceGraphNode.Input("source", AudioGraphSignal.Audio(65)))
+            .Output("audio", new(1, "out"));
+        Assert.Contains("1..=64", Assert.Throws<InvalidOperationException>(() => invalid.Validate()).Message);
+    }
+
     private static AudioSourceGraphDefinition Tone() => new AudioSourceGraphDefinition()
         .Node(5, AudioSourceGraphNode.Input("frequency", AudioGraphSignal.Float, new AudioGraphValue(440f)))
         .Node(8, AudioSourceGraphNode.Oscillator())

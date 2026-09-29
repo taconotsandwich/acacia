@@ -91,7 +91,11 @@ impl GraphVoice {
         }
     }
 
-    pub(crate) fn sample(&mut self, sample: u64, playback_rate: f32) -> ([f32; 2], bool, u64) {
+    pub(crate) fn sample(
+        &mut self,
+        sample: u64,
+        playback_rate: f32,
+    ) -> ([f32; crate::MAX_AUDIO_CHANNELS], bool, u64) {
         let Some(replacement) = &mut self.replacement else {
             return self.current.sample(sample, playback_rate);
         };
