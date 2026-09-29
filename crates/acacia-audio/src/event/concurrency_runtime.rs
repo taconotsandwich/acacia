@@ -3,8 +3,6 @@ use super::concurrency::{
     PlannedStop, Rejection,
 };
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, StealingMode};
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::Placement;
 use crate::{AudioError, Fade};
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -174,34 +172,21 @@ impl AudioEvents {
 }
 
 fn member(instance: &EventInstance, listeners: &crate::ListenerSet) -> Member {
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    let position: Option<glam::Vec3> = None;
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    let position: Option<glam::Vec3> = instance
-        .inherited
-        .placement
-        .or(instance.placement)
-        .and_then(|placement| match placement {
-            #[cfg(feature = "dimension-3d")]
-            Placement::At3D(position) => Some(position),
-            #[cfg(feature = "dimension-2d")]
-            Placement::At2D(position) => Some(position.extend(0.0)),
-            #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-            _ => instance.position,
-        });
+    let position = instance.spatial_position();
+    let selection = instance.effective_listeners();
     Member {
         source: MemberSource::Event(Arc::clone(&instance.definition)),
         priority: instance.definition.priority,
         protected: false,
         monitor: None,
         position,
-        listeners: Default::default(),
+        listeners: selection,
         owner: instance.concurrency_owner,
         order: 0,
         volume: (f64::from(instance.volume) * f64::from(instance.inherited.volume))
             .min(f64::from(f32::MAX)) as f32,
         distance: position.map_or(0.0, |position| {
-            listeners.select(Default::default(), position).distance()
+            listeners.select(selection, position).distance()
         }),
     }
 }

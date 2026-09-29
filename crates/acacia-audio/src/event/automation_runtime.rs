@@ -96,7 +96,8 @@ impl AudioEvents {
                 crate::state::velocity_from_delta(instance.previous_position, location, seconds)
                     .length();
             instance.previous_position = Some(location);
-            instance.builtins = spatial_builtins(&listeners, Default::default(), location, speed);
+            instance.builtins =
+                spatial_builtins(&listeners, instance.effective_listeners(), location, speed);
         }
         self.refresh_concurrency_members();
     }

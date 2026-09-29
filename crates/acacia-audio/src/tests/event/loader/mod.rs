@@ -10,6 +10,7 @@ use crate::AudioPlugin;
 #[test]
 fn audio_plugin_registers_event_and_snapshot_loaders() {
     let event = AudioEventDefinition {
+        listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
         effects: Vec::new(),

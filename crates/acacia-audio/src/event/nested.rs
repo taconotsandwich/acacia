@@ -25,6 +25,7 @@ pub(super) struct NestedState {
 }
 
 pub(super) struct InheritedControls {
+    pub listeners: Option<crate::ListenerSelection>,
     pub ducking: super::ducking::DuckEnvelope,
     pub volume: f32,
     pub playback_rate: f32,
@@ -37,6 +38,7 @@ pub(super) struct InheritedControls {
 impl Default for InheritedControls {
     fn default() -> Self {
         Self {
+            listeners: None,
             ducking: Default::default(),
             volume: 1.0,
             playback_rate: 1.0,
@@ -165,6 +167,7 @@ impl AudioEvents {
             .expect("parent retains its child");
         parameters::apply(instance, child);
         child.inherited = InheritedControls {
+            listeners: instance.listener_override(),
             ducking: instance.ducking_envelope(self.concurrency.lock().clock.current_samples()),
             volume,
             playback_rate,
@@ -175,8 +178,13 @@ impl AudioEvents {
         };
         if child.inherited.placement.is_some() {
             child.position = instance.position;
-            child.builtins = instance.builtins;
         }
+        let speed = if child.inherited.placement.is_some() {
+            instance.builtins[3]
+        } else {
+            child.builtins[3]
+        };
+        child.refresh_listener_builtins(&self.concurrency.lock().listeners, speed);
         if instance.key_off && !child.key_off {
             child.key_off_modulators();
         }

@@ -120,6 +120,34 @@ public sealed class AudioEventInstance : IDisposable
         }
     }
 
+    public unsafe AudioListenerSelection? Listeners
+    {
+        get
+        {
+            ThrowIfReleased();
+            byte present = 0, mask = 0, blend = 0;
+            AudioInterop.Check(NativeMethods.acacia_audio_event_get_listeners(Id, (IntPtr)(&present), (IntPtr)(&mask), (IntPtr)(&blend)), "Event listener read failed");
+            return present != 0 ? new AudioListenerSelection(mask, (AudioListenerBlend)blend) : null;
+        }
+        set
+        {
+            value?.Validate();
+            ThrowIfReleased();
+            AudioInterop.Check(NativeMethods.acacia_audio_event_set_listeners(Id, value.HasValue ? (byte)1 : (byte)0, value?.Mask ?? 0, (byte)(value?.Blend ?? AudioListenerBlend.Nearest)), "Event listener update failed");
+        }
+    }
+
+    public unsafe AudioListenerSelection EffectiveListeners
+    {
+        get
+        {
+            ThrowIfReleased();
+            byte mask = 0, blend = 0;
+            AudioInterop.Check(NativeMethods.acacia_audio_event_get_effective_listeners(Id, (IntPtr)(&mask), (IntPtr)(&blend)), "Effective event listener read failed");
+            return new(mask, (AudioListenerBlend)blend);
+        }
+    }
+
     public bool IsReleased => _released || AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(Id), "Audio event ownership read failed");
 
     public bool IsRuntimeOwned

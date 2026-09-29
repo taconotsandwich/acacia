@@ -74,6 +74,7 @@ impl AudioEvents {
             child.nested.inherited_bus = source.nested.inherit_bus.then(|| source.bus().to_owned());
             super::nested::parameters::apply(source, child);
             child.inherited = super::nested::InheritedControls {
+                listeners: source.listener_override(),
                 ducking: source.ducking_envelope(self.concurrency.lock().clock.current_samples()),
                 volume: (f64::from(source.volume) * f64::from(source.inherited.volume))
                     .min(f64::from(f32::MAX)) as f32,
@@ -85,7 +86,7 @@ impl AudioEvents {
                 placement: source.inherited.placement.or(source.placement),
             };
             child.position = source.position;
-            child.builtins = source.builtins;
+            child.refresh_listener_builtins(&self.concurrency.lock().listeners, source.builtins[3]);
         }
         if let Err(error) = self.start(
             child,

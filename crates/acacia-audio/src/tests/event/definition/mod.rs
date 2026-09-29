@@ -24,6 +24,7 @@ fn footstep_event() -> AudioEventDefinition {
         })
         .collect();
     AudioEventDefinition {
+        listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
         effects: Vec::new(),

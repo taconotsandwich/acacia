@@ -4,6 +4,7 @@ namespace Acacia.Engine;
 
 public readonly record struct AudioEventPlayOptions
 {
+    public AudioListenerSelection? Listeners { get; init; }
     public float? Volume { get; init; }
     public float? PlaybackRate { get; init; }
     public AudioTimeStretchOptions? TimeStretch { get; init; }
@@ -13,6 +14,7 @@ public readonly record struct AudioEventPlayOptions
 
     internal void Validate()
     {
+        Listeners?.Validate();
         if (Volume is { } volume)
             AudioGuards.RequireNonNegative(volume, nameof(Volume));
         if (PlaybackRate is { } playbackRate)
@@ -81,6 +83,8 @@ public static partial class Audio
         var instance = CreateEvent(asset);
         try
         {
+            if (options.Listeners is { } listeners)
+                instance.Listeners = listeners;
             if (options.Volume is { } volume)
                 instance.Volume = volume;
             if (options.PlaybackRate is { } playbackRate)

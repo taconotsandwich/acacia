@@ -3,6 +3,7 @@ source: crates/acacia-audio/src/event/../tests/event/definition/mod.rs
 expression: round_tripped
 ---
 AudioEventDefinition {
+    listeners: None,
     time_stretch: TimeStretchOptions {
         tempo: 1.0,
         transpose_semitones: 0.0,

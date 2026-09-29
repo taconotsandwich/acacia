@@ -1,0 +1,64 @@
+use super::{AudioEventId, AudioEvents, EventInstance};
+use crate::{AudioError, ListenerSelection, ListenerSet};
+
+impl EventInstance {
+    /// Local selection copied from the definition when the event is created.
+    /// None leaves selection to the parent, or the default for a root event.
+    pub fn listeners(&self) -> Option<ListenerSelection> {
+        self.listeners
+    }
+
+    pub fn effective_listeners(&self) -> ListenerSelection {
+        self.listener_override().unwrap_or_default()
+    }
+
+    pub(super) fn listener_override(&self) -> Option<ListenerSelection> {
+        self.inherited.listeners.or(self.listeners)
+    }
+
+    pub(super) fn spatial_position(&self) -> Option<glam::Vec3> {
+        #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
+        {
+            None
+        }
+        #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+        self.inherited
+            .placement
+            .or(self.placement)
+            .and_then(|placement| match placement {
+                #[cfg(feature = "dimension-3d")]
+                crate::Placement::At3D(position) => Some(position),
+                #[cfg(feature = "dimension-2d")]
+                crate::Placement::At2D(position) => Some(position.extend(0.0)),
+                _ => self.position,
+            })
+    }
+
+    pub(super) fn refresh_listener_builtins(&mut self, listeners: &ListenerSet, speed: f32) {
+        self.builtins = self.spatial_position().map_or([0.0; 4], |position| {
+            super::automation_runtime::spatial_builtins(
+                listeners,
+                self.effective_listeners(),
+                position,
+                speed,
+            )
+        });
+    }
+}
+
+impl AudioEvents {
+    /// Change desired listener assignment. Existing, scheduled and retiring
+    /// voices retry the change during update when the command queue is full.
+    pub fn set_listeners(
+        &mut self,
+        id: AudioEventId,
+        selection: Option<ListenerSelection>,
+    ) -> Result<(), AudioError> {
+        let listeners = self.concurrency.lock().listeners;
+        let instance = self.instance_mut(id)?;
+        instance.listeners = selection;
+        instance.refresh_listener_builtins(&listeners, instance.builtins[3]);
+        self.refresh_concurrency_members();
+        Ok(())
+    }
+}

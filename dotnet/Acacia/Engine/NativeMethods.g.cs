@@ -5526,6 +5526,72 @@ internal static partial class NativeMethods
     }
 
 #endif
+    /// <summary>Set desired local event listener selection. Present=0 clears it; an explicit parent selection overrides the child. Voice commands retry on queue backpressure.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_listeners")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_set_listeners_native(uint id, byte present, byte mask, byte blend);
+
+    internal static StatusCode acacia_audio_event_set_listeners(uint id, byte present, byte mask, byte blend)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_set_listeners_native(id, present, mask, blend);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_set_listeners_native(id, present, mask, blend);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_listeners", __ffiStart);
+        }
+    }
+
+    /// <summary>Read the desired local selection, before parent inheritance.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_listeners")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_get_listeners_native(uint id, IntPtr present, IntPtr mask, IntPtr blend);
+
+    internal static StatusCode acacia_audio_event_get_listeners(uint id, IntPtr present, IntPtr mask, IntPtr blend)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_listeners_native(id, present, mask, blend);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_listeners_native(id, present, mask, blend);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_listeners", __ffiStart);
+        }
+    }
+
+    /// <summary>Read the effective selection after the latest event update, including parent inheritance.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effective_listeners")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_event_get_effective_listeners_native(uint id, IntPtr mask, IntPtr blend);
+
+    internal static StatusCode acacia_audio_event_get_effective_listeners(uint id, IntPtr mask, IntPtr blend)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_event_get_effective_listeners_native(id, mask, blend);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_event_get_effective_listeners_native(id, mask, blend);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_effective_listeners", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_cone")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

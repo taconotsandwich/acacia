@@ -11,6 +11,9 @@ mod destination;
 mod instrument;
 #[path = "transitions/late.rs"]
 mod late;
+#[cfg(feature = "dimension-3d")]
+#[path = "transitions/listeners.rs"]
+mod listeners;
 #[path = "transitions/musical.rs"]
 mod musical;
 #[path = "transitions/status.rs"]

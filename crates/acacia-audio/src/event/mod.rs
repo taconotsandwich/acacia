@@ -16,6 +16,7 @@ pub(crate) mod forward;
 pub mod instance;
 pub mod instrument;
 mod layers;
+mod listeners;
 mod modulation;
 mod nested;
 pub mod notices;

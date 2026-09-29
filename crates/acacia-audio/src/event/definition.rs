@@ -23,6 +23,8 @@ pub enum StealingMode {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioEventDefinition {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub listeners: Option<crate::ListenerSelection>,
     /// Initial independent tempo and transposition; nested quality is selected
     /// by the leaf event. Layered/scatterer scheduling stays on the DSP clock.
     #[serde(default)]

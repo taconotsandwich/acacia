@@ -1807,6 +1807,38 @@ params = [
     { name = "blend", type = "*mut u8", web_single_value = true },
 ]
 
+[[functions]]
+name = "acacia_audio_event_set_listeners"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "present", type = "u8" },
+    { name = "mask", type = "u8" },
+    { name = "blend", type = "u8" },
+]
+doc = "Set desired local event listener selection. Present=0 clears it; an explicit parent selection overrides the child. Voice commands retry on queue backpressure."
+
+[[functions]]
+name = "acacia_audio_event_get_listeners"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "present", type = "*mut u8", web_single_value = true },
+    { name = "mask", type = "*mut u8", web_single_value = true },
+    { name = "blend", type = "*mut u8", web_single_value = true },
+]
+doc = "Read the desired local selection, before parent inheritance."
+
+[[functions]]
+name = "acacia_audio_event_get_effective_listeners"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u32" },
+    { name = "mask", type = "*mut u8", web_single_value = true },
+    { name = "blend", type = "*mut u8", web_single_value = true },
+]
+doc = "Read the effective selection after the latest event update, including parent inheritance."
+
 [[types]]
 name = "AudioCone"
 kind = "struct"

@@ -135,6 +135,7 @@ impl Harness {
 
 fn definition(instrument: Instrument) -> AudioEventDefinition {
     AudioEventDefinition {
+        listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
         effects: Vec::new(),

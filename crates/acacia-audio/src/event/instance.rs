@@ -18,6 +18,7 @@ pub enum EventState {
 }
 
 pub(super) struct EventVoice {
+    pub listeners: crate::ListenerSelection,
     pub time_stretch: crate::TimeStretchOptions,
     pub ducking_gain: f32,
     pub layer_volume: f32,
@@ -38,6 +39,7 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) listeners: Option<crate::ListenerSelection>,
     pub(super) timeline_actions: super::timeline_actions::TimelineActions,
     pub(super) time_stretch: crate::TimeStretchOptions,
     pub(super) ducking: super::ducking::DuckingState,
@@ -105,6 +107,7 @@ impl EventInstance {
 
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
+            listeners: definition.listeners,
             timeline_actions: Default::default(),
             time_stretch: definition.time_stretch,
             ducking: Default::default(),

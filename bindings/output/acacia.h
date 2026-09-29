@@ -2405,6 +2405,9 @@ acacia_status_code acacia_audio_get_listener(uint32_t index, acacia_audio_listen
 acacia_status_code acacia_audio_get_listeners(acacia_audio_listener* listeners, uint32_t count, uint8_t* present);
 acacia_status_code acacia_audio_voice_set_listeners(uint32_t voice, uint8_t mask, uint8_t blend);
 acacia_status_code acacia_audio_voice_get_listeners(uint32_t voice, uint8_t* mask, uint8_t* blend);
+acacia_status_code acacia_audio_event_set_listeners(uint32_t id, uint8_t present, uint8_t mask, uint8_t blend);
+acacia_status_code acacia_audio_event_get_listeners(uint32_t id, uint8_t* present, uint8_t* mask, uint8_t* blend);
+acacia_status_code acacia_audio_event_get_effective_listeners(uint32_t id, uint8_t* mask, uint8_t* blend);
 acacia_status_code acacia_audio_voice_set_cone(uint32_t voice, const acacia_audio_cone* value);
 acacia_status_code acacia_audio_voice_set_occlusion(uint32_t voice, float occlusion, float obstruction);
 uint16_t acacia_audio_clock_get_ticks_per_quarter_note(void);

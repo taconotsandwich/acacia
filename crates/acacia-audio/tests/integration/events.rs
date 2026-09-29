@@ -17,6 +17,8 @@ mod concurrency;
 mod effects;
 #[path = "event_layers.rs"]
 mod layers;
+#[path = "event_listeners.rs"]
+mod listeners;
 #[path = "event_modulation.rs"]
 mod modulation;
 #[path = "event_modulation_control.rs"]
@@ -38,6 +40,7 @@ fn asset_with_effects(effects: Vec<EffectPreset>) -> u64 {
 
 fn configured_asset(configure: impl FnOnce(&mut AudioEventDefinition)) -> u64 {
     let mut definition = AudioEventDefinition {
+        listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
         effects: Vec::new(),

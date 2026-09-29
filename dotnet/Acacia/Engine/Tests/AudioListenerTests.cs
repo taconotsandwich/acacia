@@ -57,6 +57,20 @@ public sealed class AudioListenerTests
     }
 
     [Fact]
+    public void EventListenerOverridesValidateBeforeNativeAccess()
+    {
+        var instance = new AudioEventInstance(42);
+        var invalid = new AudioListenerSelection(1, (AudioListenerBlend)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => instance.Listeners = invalid);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(null!, new AudioEventPlayOptions { Listeners = invalid }));
+        new AudioEventPlayOptions { Listeners = new(0, AudioListenerBlend.Weighted) }.Validate();
+        Assert.Throws<InvalidOperationException>(() => instance.Listeners);
+        Assert.Throws<InvalidOperationException>(() => instance.EffectiveListeners);
+        Assert.Throws<InvalidOperationException>(() => instance.Listeners = null);
+        Assert.Throws<InvalidOperationException>(() => instance.Listeners = new(0, AudioListenerBlend.Nearest));
+    }
+
+    [Fact]
     public void ListenerOperationsRequireAnAudioWorldAndValidVoice()
     {
         Assert.Throws<InvalidOperationException>(() => Audio.GetListener(0));

@@ -9,6 +9,7 @@ use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 
 pub(super) mod concurrency;
 mod effects;
+mod listeners;
 mod modulation;
 mod nested;
 mod parameters;
@@ -18,6 +19,7 @@ mod time_stretch;
 mod transition;
 pub use concurrency::*;
 pub use effects::*;
+pub use listeners::*;
 pub use modulation::*;
 pub use nested::*;
 pub use parameters::*;

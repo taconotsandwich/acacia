@@ -204,6 +204,7 @@ impl AudioEvents {
         let paused = instance.paused();
         let time_stretch = self.effective_time_stretch(instance);
         let placement = instance.inherited.placement.or(instance.placement);
+        let listeners = instance.effective_listeners();
         for voice in instance
             .voices
             .iter_mut()
@@ -216,6 +217,10 @@ impl AudioEvents {
             )
             .filter(|voice| !voice.monitor.read().state.is_terminal())
         {
+            if voice.listeners != listeners {
+                audio.set_voice_listeners(voice.id, listeners)?;
+                voice.listeners = listeners;
+            }
             let volume =
                 (f64::from(volume) * f64::from(voice.layer_volume)).min(f64::from(f32::MAX)) as f32;
             let playback_rate = (playback_rate * voice.layer_playback_rate).clamp(1.0 / 16.0, 4.0);
@@ -311,6 +316,7 @@ impl AudioEvents {
             );
             let voice = audio.play_event_voice(&clip, &options, instance.key_off, ducking)?;
             instance.voices.push(EventVoice {
+                listeners: options.listeners,
                 time_stretch: options.time_stretch,
                 ducking_gain: ducking.target,
                 layer_volume: 1.0,
