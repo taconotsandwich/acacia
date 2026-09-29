@@ -5,6 +5,10 @@ use crate::spatial::voice::SpatialVoiceState;
 #[path = "../../../tests/spatial/listener_render.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "../../../tests/spatial/layout_render.rs"]
+mod layout_tests;
+
 pub(super) fn advance_virtual_gains(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
@@ -60,21 +64,21 @@ pub(super) fn apply_voice_gains(
                     None => state.renderer.as_mut(),
                 };
                 let gain = gain * gains[index];
-                if shape.channels == 2 {
+                if let Some([left, right]) = shape.stereo_pair {
                     let (pan_left, pan_right) = pan_balance_gains(pan);
                     let input = std::array::from_fn(|channel| {
                         state.filter.process(
                             scratch
                                 .channel_matched
-                                .get(start + channel)
+                                .get(start + [left, right][channel])
                                 .copied()
                                 .unwrap_or(0.0),
                             channel,
                         )
                     });
                     let stereo = renderer.process(input);
-                    scratch.processed[start] += stereo[0] * gain * pan_left;
-                    scratch.processed[start + 1] += stereo[1] * gain * pan_right;
+                    scratch.processed[start + left] += stereo[0] * gain * pan_left;
+                    scratch.processed[start + right] += stereo[1] * gain * pan_right;
                 } else {
                     for channel in 0..shape.channels {
                         let input = scratch
@@ -94,7 +98,7 @@ pub(super) fn apply_voice_gains(
     }
 
     spatial_state.deactivate(voice.spatializer.as_deref_mut());
-    if shape.channels == 2 {
+    if let Some([left, right]) = shape.stereo_pair {
         for frame in 0..shape.frames {
             let pan = pan_at(
                 &voice.pan_automation,
@@ -110,16 +114,16 @@ pub(super) fn apply_voice_gains(
                 constant_power_pan(pan * std::f32::consts::FRAC_PI_2)
             };
             let gain = voice.fade.advance() * voice.seek_ramp.advance();
-            scratch.processed[frame * 2] = scratch
+            scratch.processed[frame * 2 + left] = scratch
                 .channel_matched
-                .get(frame * 2)
+                .get(frame * 2 + left)
                 .copied()
                 .unwrap_or(0.0)
                 * gain
                 * left_gain;
-            scratch.processed[frame * 2 + 1] = scratch
+            scratch.processed[frame * 2 + right] = scratch
                 .channel_matched
-                .get(frame * 2 + 1)
+                .get(frame * 2 + right)
                 .copied()
                 .unwrap_or(0.0)
                 * gain

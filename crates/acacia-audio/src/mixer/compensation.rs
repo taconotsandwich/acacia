@@ -89,6 +89,7 @@ pub struct LatencyCompensation {
     memory: Box<[f32]>,
     lines: Box<[DelayLine]>,
     channels: usize,
+    stereo_spatial: bool,
     sample_rate: u32,
     stride: usize,
     voice_count: usize,
@@ -103,11 +104,12 @@ pub struct LatencyCompensation {
 impl LatencyCompensation {
     pub(crate) fn new(
         frames: u32,
-        channels: usize,
+        speakers: &crate::SpeakerLayout,
         sample_rate: u32,
         voices: usize,
         layout: &GraphLayout,
     ) -> Result<Box<Self>, AudioError> {
+        let channels = speakers.channels();
         let invalid = || AudioError::InvalidParameter {
             name: "latency_compensation",
             reason: "delay buffers exceed the 256 MiB allocation limit",
@@ -132,6 +134,7 @@ impl LatencyCompensation {
             memory: memory.into_boxed_slice(),
             lines: (0..count).map(|_| DelayLine::default()).collect(),
             channels,
+            stereo_spatial: speakers.stereo_pair().is_some(),
             sample_rate,
             stride,
             voice_count: voices,
@@ -261,7 +264,7 @@ impl LatencyCompensation {
     }
 
     fn voice_latency(&self, voice: &ActiveVoice) -> usize {
-        let spatial = if self.channels == 2 && voice.spatial.is_some() {
+        let spatial = if self.stereo_spatial && voice.spatial.is_some() {
             voice
                 .spatializer
                 .as_ref()

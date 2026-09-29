@@ -110,7 +110,7 @@ fn pan_modulation_combines_after_automation_in_stereo_and_spatial_output() {
 fn pan_modulation_advances_without_stereo_and_freezes_on_pause() {
     for channels in [1, 4] {
         let mut mixer = constant_voice(None);
-        mixer.prepare_render(crate::mixer::RenderLimits::new(8, 4), 48_000);
+        mixer.prepare_render(crate::mixer::RenderLimits::new(8, channels), 48_000);
         configure(&mut mixer, false, true);
         let mut prefix = vec![0.0; 32 * channels];
         render(&mut mixer, &mut prefix, channels);
@@ -126,6 +126,7 @@ fn pan_modulation_advances_without_stereo_and_freezes_on_pause() {
                 voice_id: VoiceId(1),
             })
             .unwrap();
+        mixer.prepare_render(crate::mixer::RenderLimits::new(8, 2), 48_000);
         let mut output = [0.0; 2];
         render(&mut mixer, &mut output, 2);
         let theta = 0.75 * std::f32::consts::FRAC_PI_4;

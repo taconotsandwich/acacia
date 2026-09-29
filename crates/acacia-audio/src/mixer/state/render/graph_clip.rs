@@ -98,6 +98,7 @@ impl GraphClip {
                 render_samples: true,
                 frames: 1,
                 channels,
+                stereo_pair: (channels == 2).then_some([0, 1]),
                 sample_rate: self.sample_rate,
                 sample_count: channels,
                 max_playback_rate: 4.0,

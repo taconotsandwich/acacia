@@ -334,6 +334,60 @@ fn compensation_delays_the_send_envelope_together_with_its_samples() {
 
 #[test]
 #[cfg(feature = "dimension-3d")]
+fn spatial_compensation_keeps_impulses_aligned_for_two_channel_speaker_layouts() {
+    use crate::processor::test_fixture::{Counters, spatial_factory};
+    use std::sync::Arc;
+    for layout in [
+        SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+        SpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::LowFrequency]).unwrap(),
+    ] {
+        let mut h = Harness::with_layout(layout);
+        h.mixer.set_latency_compensation(8).unwrap();
+        let counts = Arc::new(Counters::default());
+        let factory = spatial_factory(&counts);
+        h.audio
+            .register_spatializer("delay", move |rate| factory.create(rate))
+            .unwrap();
+        let clip = AudioClip::buffered(Arc::from([0.25]), 1_000, 1, 1, 0.001);
+        for spatializer in ["delay", "panning"] {
+            h.audio
+                .play(
+                    &clip,
+                    &PlayOptions {
+                        spatializer: Some(spatializer.into()),
+                        placement: Some(Placement::At3D(glam::Vec3::Z)),
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        }
+        let mut output = [0.0; 32];
+        let operations = measure_memory_operations(|| {
+            h.drain();
+            h.engine.render(&mut output, 16, 2, 1_000);
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        assert!(
+            output[..16].iter().all(|value| value.abs() < 1e-6),
+            "{output:?}"
+        );
+        assert!(
+            output[16..18].iter().any(|value| *value > 0.1),
+            "{output:?}"
+        );
+        assert!(
+            output[18..].iter().all(|value| value.abs() < 1e-6),
+            "{output:?}"
+        );
+        assert_eq!(
+            h.mixer.latency_compensation().state,
+            LatencyCompensationState::Active
+        );
+    }
+}
+
+#[test]
+#[cfg(feature = "dimension-3d")]
 fn compensation_aligns_native_spatializer_and_source_effect_delays() {
     use crate::processor::test_fixture::{Counters, spatial_factory};
     use std::sync::Arc;

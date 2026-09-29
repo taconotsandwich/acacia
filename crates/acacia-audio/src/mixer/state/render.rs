@@ -41,6 +41,7 @@ struct RenderCallbackShape {
     render_samples: bool,
     frames: usize,
     channels: usize,
+    stereo_pair: Option<[usize; 2]>,
     sample_rate: u32,
     sample_count: usize,
     max_playback_rate: f32,
@@ -149,6 +150,9 @@ impl MixerEngine {
             render_samples: true,
             frames,
             channels,
+            stereo_pair: (channels == 2)
+                .then(|| self.mix_layout.stereo_pair())
+                .flatten(),
             sample_rate,
             sample_count,
             max_playback_rate,
@@ -413,7 +417,7 @@ fn process_voice(
     let source_end = source_finished
         .then(|| {
             let remaining = voice.tail_remaining.unwrap_or_else(|| {
-                let spatial_tail = if voice.spatial.is_some() && shape.channels == 2 {
+                let spatial_tail = if voice.spatial.is_some() && shape.stereo_pair.is_some() {
                     spatial_state.as_ref().map_or(0, |spatial_state| {
                         let spatial = voice.spatial.as_ref().expect("spatial voice");
                         let mix = listener.select(voice.listeners, spatial.position);

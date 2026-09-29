@@ -127,6 +127,21 @@ impl SpeakerLayout {
         }
     }
 
+    pub(crate) fn stereo_pair(&self) -> Option<[usize; 2]> {
+        let speakers = self.speakers()?;
+        if speakers.len() != 2 {
+            return None;
+        }
+        Some([
+            speakers
+                .iter()
+                .position(|speaker| *speaker == Speaker::FrontLeft)?,
+            speakers
+                .iter()
+                .position(|speaker| *speaker == Speaker::FrontRight)?,
+        ])
+    }
+
     pub fn mono() -> Self {
         Self::standard(&[Speaker::FrontCenter])
     }

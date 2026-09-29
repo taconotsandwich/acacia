@@ -14,7 +14,7 @@ impl AudioMixer {
         } else {
             Some(LatencyCompensation::new(
                 frames,
-                self.resources.limits.out_channels,
+                &self.resources.mix_layout,
                 self.resources.sample_rate,
                 self.physical_voices,
                 &self.layout,

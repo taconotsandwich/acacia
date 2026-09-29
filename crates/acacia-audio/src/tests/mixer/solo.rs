@@ -197,7 +197,7 @@ fn solo_discards_excluded_delay_history_and_callback_changes_do_not_allocate() {
     engine.prepare_render(RenderLimits::new(4, 1), 1000);
     let compensation = crate::mixer::compensation::LatencyCompensation::new(
         8,
-        1,
+        &crate::SpeakerLayout::mono(),
         1000,
         config.physical_voices as usize,
         &engine.graph.layout,
