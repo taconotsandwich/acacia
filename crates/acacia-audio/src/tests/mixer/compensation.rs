@@ -94,6 +94,38 @@ impl Harness {
 }
 
 #[test]
+fn reverb_zone_routes_deliver_delayed_samples_after_the_zone_is_removed() {
+    let mut h = Harness::new();
+    h.mixer.set_latency_compensation(8).unwrap();
+    let voice = h.play(&[0.25], 11, false);
+    h.audio
+        .try_send(AudioCommand::SetVoicePosition {
+            voice_id: voice,
+            position: glam::Vec3::ZERO,
+            source_rotation: None,
+        })
+        .unwrap();
+    let zone = h
+        .audio
+        .add_reverb_zone(ReverbZone {
+            bus: BusId(29),
+            fade_seconds: 0.0,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(h.render::<2>(), [0.0; 2]);
+    h.audio.remove_reverb_zone(zone).unwrap();
+    let output = h.render::<14>();
+    assert_eq!(output[..6], [0.0; 6]);
+    assert!((output[6] - 0.5).abs() < 1e-5, "{output:?}");
+    assert!(output[7..].iter().all(|value| value.abs() < 1e-5));
+    assert_eq!(
+        h.mixer.latency_compensation().state,
+        LatencyCompensationState::Active
+    );
+}
+
+#[test]
 fn compensation_aligns_voice_bus_and_send_paths_at_the_fixed_budget() {
     for tap in [SendTap::PreFader, SendTap::PostFader] {
         let mut h = Harness::new();

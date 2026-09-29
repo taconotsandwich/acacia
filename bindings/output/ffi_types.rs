@@ -38,6 +38,29 @@ impl FfiHandleState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioReverbZone {
+    pub center_x: f32,
+    pub center_y: f32,
+    pub center_z: f32,
+    pub size_x: f32,
+    pub size_y: f32,
+    pub size_z: f32,
+    pub rotation_x: f32,
+    pub rotation_y: f32,
+    pub rotation_z: f32,
+    pub rotation_w: f32,
+    pub level: f32,
+    pub blend_distance: f32,
+    pub fade_seconds: f32,
+    pub bus: u32,
+    pub priority: i32,
+    pub shape: u8,
+    pub listener_mask: u8,
+    pub enabled: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioGeometryOcclusionOptions {
     pub occlusion: f32,
     pub obstruction: f32,

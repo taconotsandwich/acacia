@@ -42,6 +42,7 @@ impl ActiveVoice {
         let playback_rate = clamp_playback_rate(start.playback_rate, max_playback_rate);
         let volume = sanitize_volume(start.volume);
         let mut voice = ActiveVoice {
+            reverb: Default::default(),
             listener_occlusion: [None; crate::MAX_LISTENERS],
             ambisonic: start.ambisonic,
             mix_matrix: start.mix_matrix,

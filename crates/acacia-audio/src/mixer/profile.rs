@@ -75,7 +75,7 @@ impl RenderProfile {
     pub(crate) fn voice(&mut self, voice: &ActiveVoice, layout: &GraphLayout, elapsed: Duration) {
         let primary = layout.index(voice.bus).unwrap_or(0);
         let mut destinations = self.reachable[primary];
-        for send in voice.sends.iter().flatten().filter(|send| send.level > 0.0) {
+        for send in voice.all_sends().filter(|send| send.level > 0.0) {
             if let Some(target) = layout.index(send.bus) {
                 destinations |= self.reachable[target];
             }

@@ -1,8 +1,8 @@
 use super::graph::BusGraph;
 use super::state::ActiveVoice;
+use super::state::reverb_zones::MAX_ROUTE_SENDS;
 use super::topology::{GraphLayout, MAX_BUSES};
 use super::voice_table::{MAX_PHYSICAL_VOICES, VoiceTable};
-use crate::voice::routing::MAX_VOICE_SENDS;
 use crate::{AudioError, BusId, SendTap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -24,7 +24,7 @@ impl MixBuffers<'_> {
     }
 }
 
-const VOICE_ROUTES: usize = MAX_VOICE_SENDS + 1;
+const VOICE_ROUTES: usize = MAX_ROUTE_SENDS + 1;
 const MAX_MEMORY_BYTES: usize = 256 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -205,7 +205,7 @@ impl LatencyCompensation {
                 .flatten()
                 .find(|voice| voice.physical_slot == Some(slot));
             for route in 0..VOICE_ROUTES {
-                if voice.is_none_or(|voice| route > 0 && voice.sends[route - 1].is_none()) {
+                if voice.is_none_or(|voice| route > 0 && voice.route_send(route - 1).is_none()) {
                     self.lines[slot * VOICE_ROUTES + route].reset();
                 }
             }
@@ -242,7 +242,7 @@ impl LatencyCompensation {
             let latency = self.voice_latency(voice);
             let bus = graph.layout.index(voice.bus).unwrap_or(0);
             required = required.max(latency.saturating_add(self.path[bus]));
-            for send in voice.sends.iter().flatten() {
+            for send in voice.all_sends() {
                 if let Some(bus) = graph.layout.index(send.bus) {
                     required = required.max(latency.saturating_add(self.path[bus]));
                 }
@@ -286,9 +286,7 @@ impl LatencyCompensation {
             (self.meter.budget as usize).saturating_sub(latency.saturating_add(self.path[index]))
         };
         voice
-            .sends
-            .iter()
-            .flatten()
+            .all_sends()
             .map(|send| delay(send.bus))
             .fold(delay(voice.bus), usize::max)
     }
@@ -304,9 +302,7 @@ impl LatencyCompensation {
         let delay = (self.meter.budget as usize)
             .saturating_sub(self.voice_latency(voice).saturating_add(self.path[bus]));
         let tap = voice
-            .sends
-            .get(route.wrapping_sub(1))
-            .and_then(|s| *s)
+            .route_send(route.wrapping_sub(1))
             .map_or(0, |send| if send.tap == SendTap::PreFader { 1 } else { 2 });
         self.mix(
             slot * VOICE_ROUTES + route,

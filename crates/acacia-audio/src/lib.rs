@@ -14,8 +14,13 @@ pub mod dsp;
 pub mod error;
 pub mod event;
 mod geometry;
+mod reverb_zone;
 pub use geometry::{
     GeometryDimension, GeometryOcclusionOptions, GeometryOcclusionState, GeometryOcclusionStatus,
+};
+pub use reverb_zone::{
+    MAX_REVERB_BUSES, MAX_REVERB_ZONES, PreparedReverbZones, ReverbZone, ReverbZoneBounds,
+    ReverbZoneId,
 };
 #[cfg(feature = "ffi")]
 pub mod ffi;

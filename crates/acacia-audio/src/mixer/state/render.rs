@@ -118,6 +118,7 @@ impl MixerEngine {
         self.apply_transitions_at(dispatch_sample);
         self.prepare_groups(dispatch_sample);
         self.select_physical_voices(dispatch_sample);
+        self.prepare_reverb_zones(sample_rate);
         self.graph.solo =
             crate::mixer::solo::SoloRouting::prepare(&self.graph, &self.active_voices);
         let solo = self.graph.solo;

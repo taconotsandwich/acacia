@@ -14,6 +14,29 @@ public enum HandleState : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioReverbZone
+{
+    public float CenterX;
+    public float CenterY;
+    public float CenterZ;
+    public float SizeX;
+    public float SizeY;
+    public float SizeZ;
+    public float RotationX;
+    public float RotationY;
+    public float RotationZ;
+    public float RotationW;
+    public float Level;
+    public float BlendDistance;
+    public float FadeSeconds;
+    public uint Bus;
+    public int Priority;
+    public byte Shape;
+    public byte ListenerMask;
+    public byte Enabled;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioGeometryOcclusionOptions
 {
     public float Occlusion;

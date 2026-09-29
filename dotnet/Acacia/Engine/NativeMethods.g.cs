@@ -2367,6 +2367,157 @@ internal static partial class NativeMethods
         }
     }
 
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reverb_zone_create")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_reverb_zone_create_native(IntPtr zone, IntPtr id);
+
+    internal static StatusCode acacia_audio_reverb_zone_create(IntPtr zone, IntPtr id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_reverb_zone_create_native(zone, id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_reverb_zone_create_native(zone, id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_reverb_zone_create", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reverb_zone_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_reverb_zone_get_native(ulong id, IntPtr zone);
+
+    internal static StatusCode acacia_audio_reverb_zone_get(ulong id, IntPtr zone)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_reverb_zone_get_native(id, zone);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_reverb_zone_get_native(id, zone);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_reverb_zone_get", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reverb_zone_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_reverb_zone_set_native(ulong id, IntPtr zone);
+
+    internal static StatusCode acacia_audio_reverb_zone_set(ulong id, IntPtr zone)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_reverb_zone_set_native(id, zone);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_reverb_zone_set_native(id, zone);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_reverb_zone_set", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reverb_zone_remove")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_reverb_zone_remove_native(ulong id);
+
+    internal static StatusCode acacia_audio_reverb_zone_remove(ulong id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_reverb_zone_remove_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_reverb_zone_remove_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_reverb_zone_remove", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reverb_zone_list")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_reverb_zone_list_native(IntPtr ids, uint capacity, IntPtr count);
+
+    internal static StatusCode acacia_audio_reverb_zone_list(IntPtr ids, uint capacity, IntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_reverb_zone_list_native(ids, capacity, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_reverb_zone_list_native(ids, capacity, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_reverb_zone_list", __ffiStart);
+        }
+    }
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_reverb_level")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_set_reverb_level_native(uint voice, float level);
+
+    internal static StatusCode acacia_audio_voice_set_reverb_level(uint voice, float level)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_set_reverb_level_native(voice, level);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_set_reverb_level_native(voice, level);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_reverb_level", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_reverb_level")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_get_reverb_level_native(uint voice, IntPtr level);
+
+    internal static StatusCode acacia_audio_voice_get_reverb_level(uint voice, IntPtr level)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_get_reverb_level_native(voice, level);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_get_reverb_level_native(voice, level);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_reverb_level", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_geometry_occlusion")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

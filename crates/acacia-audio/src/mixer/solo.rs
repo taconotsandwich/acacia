@@ -51,7 +51,7 @@ impl SoloRouting {
             if selected & bit(primary) == 0 {
                 continue;
             }
-            for send in voice.sends.iter().flatten().filter(|send| send.level > 0.0) {
+            for send in voice.all_sends().filter(|send| send.level > 0.0) {
                 if let Some(target) = graph.layout.index(send.bus) {
                     routing.downstream |= bit(target);
                 }

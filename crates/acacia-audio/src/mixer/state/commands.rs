@@ -260,6 +260,8 @@ impl MixerEngine {
             }
             command @ (AudioCommand::SetAutomation { .. }
             | AudioCommand::SetVoiceSend { .. }
+            | AudioCommand::SetReverbZones(_)
+            | AudioCommand::SetVoiceReverbLevel { .. }
             | AudioCommand::SetBusSend { .. }) => self.apply_routing_command(command),
             AudioCommand::SetVoicePan { voice_id, pan } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {

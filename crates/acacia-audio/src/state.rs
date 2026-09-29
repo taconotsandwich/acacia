@@ -38,6 +38,7 @@ pub struct AudioSourceKey {
 
 /// Game-side facts about a playing voice that the mixer never reports back.
 pub(crate) struct TrackedVoice {
+    pub(crate) reverb_level: f32,
     pub(crate) position: std::sync::Mutex<Option<Vec3>>,
     pub(crate) geometry: Option<crate::geometry::GeometryVoice>,
     pub(crate) listener_occlusion:
@@ -74,6 +75,7 @@ pub(crate) struct TrackedVoice {
 }
 
 pub struct AudioState {
+    reverb_zones: reverb_zones::ReverbZoneRegistry,
     pub(crate) concurrency: crate::event::concurrency::SharedConcurrency,
     #[cfg(feature = "convolution")]
     pending_voice_impulses: std::collections::BTreeMap<
@@ -271,6 +273,7 @@ impl AudioState {
         );
         Self {
             command_tx,
+            reverb_zones: Default::default(),
             concurrency: crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock)),
             tracked_voices: HashMap::new(),
             #[cfg(feature = "convolution")]
@@ -329,6 +332,7 @@ impl AudioState {
                 .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES),
         );
         self.tracked_audio_sources.clear();
+        self.reverb_zones.clear();
         self.source_poses.clear();
         self.master_volume = 1.0;
         self.speed_of_sound = config.speed_of_sound;
@@ -473,6 +477,7 @@ pub(crate) use play::validate_clip;
 mod playback;
 mod playhead;
 mod preset;
+mod reverb_zones;
 mod routing;
 mod spatial;
 mod stream;

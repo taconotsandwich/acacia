@@ -24,6 +24,7 @@ pub(crate) use render::graph_clip::GraphClip;
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub(crate) reverb: reverb_zones::ReverbSends,
     pub(crate) listener_occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS],
     pub ambisonic: Option<Box<crate::PreparedAmbisonic>>,
     pub mix_matrix: Option<crate::ChannelMixMatrix>,
@@ -124,6 +125,7 @@ pub enum VoiceSampleSource {
 
 #[derive(Debug)]
 pub struct MixerEngine {
+    reverb_zones: Box<crate::PreparedReverbZones>,
     transitions: Box<[Option<Box<crate::command::VoiceTransition>>]>,
     pub graph: Box<BusGraph>,
     compensation: Option<Box<super::compensation::LatencyCompensation>>,
@@ -163,8 +165,8 @@ struct RenderScratch {
     playback_rates: Vec<f64>,
     tape_gains: Vec<f32>,
     transpositions: Vec<f32>,
-    send_gains: Vec<[f32; crate::voice::routing::MAX_VOICE_SENDS]>,
-    send_modulated: [bool; crate::voice::routing::MAX_VOICE_SENDS],
+    send_gains: Vec<[f32; reverb_zones::MAX_ROUTE_SENDS]>,
+    send_modulated: [bool; reverb_zones::MAX_ROUTE_SENDS],
     send_buffer: Vec<f32>,
 }
 
@@ -261,6 +263,7 @@ impl MixerEngine {
             .max(physical_voices.clamp(1, crate::mixer::voice_table::MAX_PHYSICAL_VOICES))
             .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES);
         let mut state = Self {
+            reverb_zones: Box::default(),
             transitions: std::iter::repeat_with(|| None)
                 .take(virtual_voices)
                 .collect(),
@@ -416,6 +419,7 @@ impl MixerEngine {
         self.master_volume = 1.0;
         self.speed_of_sound = self.default_speed_of_sound;
         self.listeners = ListenerSet::default();
+        self.reverb_zones.clear();
         self.clock.set_paused(false);
         self.graph.reset();
         if let Some(compensation) = &mut self.compensation {
@@ -437,6 +441,7 @@ mod commands;
 mod effects;
 mod playhead;
 mod render;
+pub(crate) mod reverb_zones;
 mod stop;
 
 #[cfg(test)]

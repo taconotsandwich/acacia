@@ -4,6 +4,15 @@ use crate::ClockAutomationTarget;
 impl MixerEngine {
     pub(super) fn apply_routing_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::SetReverbZones(zones) => {
+                let retired = std::mem::replace(&mut self.reverb_zones, zones);
+                self.reclaimer.defer(Reclaim::ReverbZones(retired));
+            }
+            AudioCommand::SetVoiceReverbLevel { voice_id, level } => {
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    voice.reverb.level = level;
+                }
+            }
             AudioCommand::SetAutomation {
                 target,
                 mut curve,

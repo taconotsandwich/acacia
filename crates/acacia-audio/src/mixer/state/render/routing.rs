@@ -15,11 +15,11 @@ pub(super) fn mix_voice_routes(
         .iter()
         .position(|bus| bus.id == voice.bus)
         .unwrap_or(0);
-    for route in 0..=voice.sends.len() {
+    for route in 0..=super::super::reverb_zones::MAX_ROUTE_SENDS {
         let (bus, source, gain) = if route == 0 {
             (primary, &scratch.processed, 1.0)
         } else {
-            let Some(send) = voice.sends[route - 1] else {
+            let Some(send) = voice.route_send(route - 1) else {
                 continue;
             };
             let Some(bus) = buses.iter().position(|bus| bus.id == send.bus) else {
@@ -86,9 +86,10 @@ pub(super) fn prepare_send_modulation(
             .iter()
             .any(|curve| curve.bounds().is_some())
     {
-        scratch
-            .send_gains
-            .resize(shape.frames, [0.0; crate::voice::routing::MAX_VOICE_SENDS]);
+        scratch.send_gains.resize(
+            shape.frames,
+            [0.0; super::super::reverb_zones::MAX_ROUTE_SENDS],
+        );
         for (route, send) in voice.sends.iter().enumerate() {
             let Some(send) = send else { continue };
             scratch.send_modulated[route] = true;
@@ -134,4 +135,5 @@ pub(super) fn prepare_send_modulation(
             *gain = gain.max(0.0);
         }
     }
+    voice.prepare_reverb_gains(shape.frames, scratch);
 }

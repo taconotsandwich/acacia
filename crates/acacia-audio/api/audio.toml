@@ -1,6 +1,71 @@
 # --- Static Audio functions ---
 
 [[types]]
+name = "AudioReverbZone"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioReverbZone"
+fields = [
+    { name = "center_x", type = "f32" },
+    { name = "center_y", type = "f32" },
+    { name = "center_z", type = "f32" },
+    { name = "size_x", type = "f32" },
+    { name = "size_y", type = "f32" },
+    { name = "size_z", type = "f32" },
+    { name = "rotation_x", type = "f32" },
+    { name = "rotation_y", type = "f32" },
+    { name = "rotation_z", type = "f32" },
+    { name = "rotation_w", type = "f32" },
+    { name = "level", type = "f32" },
+    { name = "blend_distance", type = "f32" },
+    { name = "fade_seconds", type = "f32" },
+    { name = "bus", type = "u32" },
+    { name = "priority", type = "i32" },
+    { name = "shape", type = "u8" },
+    { name = "listener_mask", type = "u8" },
+    { name = "enabled", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_reverb_zone_create"
+returns = "StatusCode"
+params = [{ name = "zone", type = "*const AudioReverbZone" }, { name = "id", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_reverb_zone_get"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "zone", type = "*mut AudioReverbZone" }]
+
+[[functions]]
+name = "acacia_audio_reverb_zone_set"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "zone", type = "*const AudioReverbZone" }]
+
+[[functions]]
+name = "acacia_audio_reverb_zone_remove"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_reverb_zone_list"
+returns = "StatusCode"
+params = [
+    { name = "ids", type = "*mut u64", web_length = "capacity" },
+    { name = "capacity", type = "u32" },
+    { name = "count", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_set_reverb_level"
+returns = "StatusCode"
+params = [{ name = "voice", type = "u32" }, { name = "level", type = "f32" }]
+
+[[functions]]
+name = "acacia_audio_voice_get_reverb_level"
+returns = "StatusCode"
+params = [{ name = "voice", type = "u32" }, { name = "level", type = "*mut f32" }]
+
+[[types]]
 name = "AudioGeometryOcclusionOptions"
 kind = "struct"
 generate_ffi = true

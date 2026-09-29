@@ -36,6 +36,7 @@ mod oscillator;
 mod placement;
 mod playback;
 mod preset;
+mod reverb_zones;
 mod routing;
 mod schedule;
 mod snapshots;

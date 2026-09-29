@@ -180,6 +180,7 @@ impl AudioState {
         self.tracked_voices.insert(
             voice_id,
             TrackedVoice {
+                reverb_level: 1.0,
                 position: std::sync::Mutex::new(None),
                 geometry: None,
                 listener_occlusion: Default::default(),

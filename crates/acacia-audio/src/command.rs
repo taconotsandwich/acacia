@@ -389,6 +389,11 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         send: crate::VoiceSend,
     },
+    SetReverbZones(Box<crate::PreparedReverbZones>),
+    SetVoiceReverbLevel {
+        voice_id: VoiceId,
+        level: f32,
+    },
     MoveEffect {
         target: crate::EffectTarget,
         slot: usize,

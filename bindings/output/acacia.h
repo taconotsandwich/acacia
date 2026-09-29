@@ -17,6 +17,7 @@ extern "C" {
 
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
+typedef struct acacia_audio_reverb_zone acacia_audio_reverb_zone;
 typedef struct acacia_audio_geometry_occlusion_options acacia_audio_geometry_occlusion_options;
 typedef struct acacia_audio_cue acacia_audio_cue;
 typedef struct acacia_audio_sample_loop acacia_audio_sample_loop;
@@ -1410,6 +1411,27 @@ struct acacia_tween_debug_info_ffi {
     float progress;
 };
 
+struct acacia_audio_reverb_zone {
+    float center_x;
+    float center_y;
+    float center_z;
+    float size_x;
+    float size_y;
+    float size_z;
+    float rotation_x;
+    float rotation_y;
+    float rotation_z;
+    float rotation_w;
+    float level;
+    float blend_distance;
+    float fade_seconds;
+    uint32_t bus;
+    int32_t priority;
+    uint8_t shape;
+    uint8_t listener_mask;
+    uint8_t enabled;
+};
+
 struct acacia_audio_dsp_param {
     uint32_t kind;
     float float_min;
@@ -2307,6 +2329,13 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_reverb_zone_create(const acacia_audio_reverb_zone* zone, uint64_t* id);
+acacia_status_code acacia_audio_reverb_zone_get(uint64_t id, acacia_audio_reverb_zone* zone);
+acacia_status_code acacia_audio_reverb_zone_set(uint64_t id, const acacia_audio_reverb_zone* zone);
+acacia_status_code acacia_audio_reverb_zone_remove(uint64_t id);
+acacia_status_code acacia_audio_reverb_zone_list(uint64_t* ids, uint32_t capacity, uint32_t* count);
+acacia_status_code acacia_audio_voice_set_reverb_level(uint32_t voice, float level);
+acacia_status_code acacia_audio_voice_get_reverb_level(uint32_t voice, float* level);
 acacia_status_code acacia_audio_voice_set_geometry_occlusion(uint32_t voice, const acacia_audio_geometry_occlusion_options* options);
 acacia_status_code acacia_audio_voice_get_geometry_occlusion(uint32_t voice, acacia_audio_geometry_occlusion_options* options, uint8_t* status, uint8_t* checked, uint8_t* blocked, uint8_t* present);
 acacia_status_code acacia_audio_clip_get_speaker_layout(uint64_t handle, acacia_audio_speaker_layout* out);
