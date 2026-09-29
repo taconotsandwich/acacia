@@ -88,4 +88,52 @@ public sealed class AudioInspectionTests
         Assert.ThrowsAny<JsonException>(() => AudioInspection.FromJson("invalid"u8));
         Assert.Throws<KeyNotFoundException>(() => AudioInspection.FromJson("{}"u8));
     }
+
+    [Fact]
+    public void RustInputSnapshotDiscoversCaptureAndUninstantiatedProcessorMetadata()
+    {
+        var snapshot = Fixture("input");
+        var input = Assert.IsType<AudioInputInspection>(snapshot.Input);
+        Assert.Equal(AudioInputPermission.Granted, input.Permission);
+        var session = Assert.Single(input.Sessions);
+        Assert.True(session.Id > 0);
+        Assert.True(session.Capturing);
+        Assert.Equal("Test Microphone", session.Format!.Value.DeviceName);
+        Assert.Equal(48000u, session.Format.Value.CaptureSampleRate);
+        Assert.Equal(3ul, session.AvailableFrames);
+        Assert.Equal(3ul, session.Position.Captured);
+        Assert.Equal(0ul, session.Position.Consumed);
+        Assert.Equal(ulong.MaxValue - 1024, session.Position.DspSample);
+        Assert.Equal(AudioInputProcessingState.Unknown, session.Processing!.Value.EchoCancellation);
+        Assert.Null(session.MonitorVoice);
+        Assert.Null(session.MonitorDrift);
+        Assert.Null(session.Error);
+        var registry = Assert.IsType<AudioProcessorsInspection>(snapshot.Processors);
+        var processor = Assert.Single(registry.Factories);
+        Assert.Equal("test processor", processor.Name);
+        Assert.Equal(AudioProcessorKind.Dsp, processor.Kind);
+        Assert.Equal(0ul, processor.LiveInstances);
+        Assert.Equal(0ul, processor.FaultCount);
+        Assert.Equal(4, processor.Parameters.Count);
+        var data = Assert.IsType<AudioEffectParameterInfo.Data>(processor.Parameters[3]);
+        Assert.Equal("curve", data.Name);
+        Assert.Equal(8, data.MaxBytes);
+        Assert.Equal(new byte[] { 1 }, data.Default.ToArray());
+        Assert.Empty(registry.Plugins);
+        Assert.Null(Fixture("core").Input);
+        Assert.Null(Fixture("core").Processors);
+    }
+
+    [Fact]
+    public void RustPluginSnapshotRetainsNamesAndFactoryLinksAfterUnload()
+    {
+        var registry = Assert.IsType<AudioProcessorsInspection>(Fixture("plugins").Processors);
+        var plugin = Assert.Single(registry.Plugins);
+        Assert.Equal("fixture", plugin.Name);
+        Assert.Equal("processor", Path.GetFileNameWithoutExtension(plugin.Path));
+        Assert.Equal(2, registry.Factories.Count);
+        Assert.Equal(plugin.Processors.Order(), registry.Factories.Select(factory => factory.Id).Order());
+        Assert.Contains(registry.Factories, factory => factory.Kind == AudioProcessorKind.Dsp && factory.Name == "gain");
+        Assert.Contains(registry.Factories, factory => factory.Kind == AudioProcessorKind.Spatializer && factory.Name == "position");
+    }
 }

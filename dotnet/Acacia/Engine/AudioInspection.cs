@@ -21,6 +21,8 @@ public sealed class AudioInspection
     public IReadOnlyList<AudioVcaInspection> Vcas { get; }
     public AudioEventsInspection? Events { get; }
     public AudioBeatInspection? Beat { get; }
+    public AudioInputInspection? Input { get; }
+    public AudioProcessorsInspection? Processors { get; }
 
     private AudioInspection(byte[] json)
     {
@@ -43,6 +45,10 @@ public sealed class AudioInspection
             : AudioInspectionReader.Events(root.GetProperty("events"));
         Beat = root.GetProperty("beat").ValueKind == JsonValueKind.Null ? null
             : AudioInspectionReader.Beat(root.GetProperty("beat"));
+        Input = root.GetProperty("input").ValueKind == JsonValueKind.Null ? null
+            : AudioInspectionReader.Input(root.GetProperty("input"));
+        Processors = root.GetProperty("processors").ValueKind == JsonValueKind.Null ? null
+            : AudioInspectionReader.Processors(root.GetProperty("processors"));
     }
 
     public static AudioInspection FromJson(ReadOnlySpan<byte> json)
@@ -78,6 +84,16 @@ public sealed class AudioInspection
 }
 
 public sealed record AudioBankInspection(ulong Id, string Name, bool Pinned, int ClipCount);
+public sealed record AudioInputInspection(AudioInputPermission Permission, string? Error, IReadOnlyList<AudioInputSessionInspection> Sessions);
+public sealed record AudioInputSessionInspection(
+    ulong Id, bool Capturing, AudioInputFormat? Format, ulong AvailableFrames, AudioInputPosition Position,
+    AudioInputDiagnostics Diagnostics, AudioInputProcessingStatus? Processing, uint? MonitorVoice,
+    AudioInputDriftStatus? MonitorDrift, string? Error);
+public sealed record AudioProcessorsInspection(IReadOnlyList<AudioProcessorInspection> Factories, IReadOnlyList<AudioPluginInspection> Plugins);
+public sealed record AudioProcessorInspection(
+    ulong Id, string Name, AudioProcessorKind Kind, ulong LiveInstances, ulong FaultCount,
+    IReadOnlyList<AudioEffectParameterInfo> Parameters);
+public sealed record AudioPluginInspection(ulong Id, string Name, string Path, IReadOnlyList<ulong> Processors);
 public sealed record AudioVcaInspection(uint Id, string Name, float Volume);
 public sealed record AudioListenerInspection(int Index, AudioListener Listener);
 public sealed record AudioVoiceInspection(

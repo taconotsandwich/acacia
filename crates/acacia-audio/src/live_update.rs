@@ -115,12 +115,16 @@ impl AudioLiveSession {
         self.bind_runtime(context);
         let outcome = match request.command {
             AudioLiveCommand::Inspect => AudioLiveOutcome::Snapshot {
-                snapshot: Box::new(AudioInspection::capture(
-                    context.audio,
-                    context.mixer,
-                    context.events.as_deref(),
-                    context.beat.as_deref(),
-                )),
+                snapshot: Box::new(
+                    AudioInspection::capture(
+                        context.audio,
+                        context.mixer,
+                        context.events.as_deref(),
+                        context.beat.as_deref(),
+                    )
+                    .with_input(context.input)
+                    .with_processors(context.processors),
+                ),
             },
             AudioLiveCommand::Edit { runtime, edit } => {
                 if runtime != self.runtime {

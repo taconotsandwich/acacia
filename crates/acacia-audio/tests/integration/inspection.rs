@@ -16,6 +16,8 @@ fn read(handle: u64, bytes: &mut [u8]) -> i32 {
 fn inspection_ffi_retains_one_snapshot_across_mutation_and_world_destruction() {
     let _guard = TEST_LOCK.lock().unwrap();
     let (mut world, _receiver) = audio_world();
+    world.insert_resource(acacia_audio::AudioInput::new());
+    world.insert_resource(acacia_audio::processor::AudioProcessors::default());
     let mut handle = 0;
     let (length, mut bytes) = enter_world(&mut world, |scope| {
         assert_eq!(
@@ -47,6 +49,8 @@ fn inspection_ffi_retains_one_snapshot_across_mutation_and_world_destruction() {
     assert_eq!(snapshot.master_volume, 1.0);
     assert_eq!(snapshot.sample_memory.limit_bytes, u64::MAX);
     assert_eq!(snapshot.buses[0].path, "Master");
+    assert!(snapshot.input.unwrap().sessions.is_empty());
+    assert!(snapshot.processors.unwrap().factories.is_empty());
     assert_eq!(acacia_audio_inspection_release(handle), StatusCode::Ok);
     assert_eq!(read(handle, &mut bytes), -1);
     assert_eq!(

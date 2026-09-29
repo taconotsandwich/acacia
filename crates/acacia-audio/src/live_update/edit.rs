@@ -157,6 +157,8 @@ pub struct AudioLiveContext<'a> {
     pub mixer: &'a mut AudioMixer,
     pub events: Option<&'a mut AudioEvents>,
     pub beat: Option<&'a mut BeatClock>,
+    pub input: Option<&'a crate::AudioInput>,
+    pub processors: Option<&'a crate::processor::AudioProcessors>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

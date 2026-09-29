@@ -13,6 +13,7 @@ mod conversion;
 mod drift;
 #[cfg(feature = "ffi")]
 mod exports;
+mod inspection;
 mod monitor;
 #[cfg(feature = "ffi")]
 mod monitor_exports;

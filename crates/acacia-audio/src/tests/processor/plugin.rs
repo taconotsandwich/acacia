@@ -111,6 +111,43 @@ fn load(
 }
 
 #[test]
+fn inspection_of_loaded_plugin_does_not_retain_library_leases() {
+    let fixture = Fixture::new(0);
+    let config = AudioConfig::default();
+    let (sender, _receiver) = crossbeam_channel::bounded(32);
+    let mut audio = AudioState::new(sender, &config);
+    let mixer = AudioMixer::new(&audio, &config).unwrap();
+    let mut registry = AudioProcessors::default();
+    let plugin = load(&mut registry, &mut audio, &fixture.path).unwrap();
+    let snapshot = crate::AudioInspection::capture(&audio, &mixer, None, None)
+        .with_processors(Some(&registry));
+    let inspected = snapshot.processors.as_ref().unwrap();
+    assert_eq!(inspected.plugins[0].id, plugin);
+    assert_eq!(inspected.plugins[0].name, "fixture");
+    assert_eq!(inspected.plugins[0].processors.len(), 2);
+    assert_eq!(inspected.factories.len(), 2);
+    assert!(
+        inspected
+            .factories
+            .iter()
+            .all(|factory| factory.live_instances == 0)
+    );
+    registry.unload_plugin(&mut audio, plugin).unwrap();
+    assert_eq!(fixture.counts(), [[0, 0, 2, 2]]);
+    assert_eq!(
+        inspected.plugins[0].path,
+        fixture.path.canonicalize().unwrap().to_string_lossy()
+    );
+    if let Ok(directory) = std::env::var("ACACIA_UPDATE_AUDIO_INSPECTION_FIXTURES") {
+        std::fs::write(
+            std::path::Path::new(&directory).join("audio-inspection-plugins.json"),
+            snapshot.to_json().unwrap(),
+        )
+        .unwrap();
+    }
+}
+
+#[test]
 fn missing_shared_dependency_reports_the_loader_error_without_registering_factories() {
     let fixture = Fixture::new(6);
     let (sender, _receiver) = crossbeam_channel::bounded(16);

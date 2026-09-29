@@ -36,7 +36,8 @@ pub(super) use fake::Permission;
 pub(super) use web::Permission;
 
 /// Whether the app may open the microphone.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum AudioInputPermission {
     /// Nobody has asked the user yet; `AudioInput::request_permission` does.
     #[default]

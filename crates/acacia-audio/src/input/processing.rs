@@ -34,8 +34,9 @@ pub struct AudioInputProcessingCapabilities {
     pub automatic_gain_control: bool,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
+#[serde(rename_all = "snake_case")]
 pub enum AudioInputProcessingState {
     /// The backend cannot report it, or capture is still opening.
     #[default]
@@ -44,7 +45,7 @@ pub enum AudioInputProcessingState {
     Enabled,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioInputProcessingStatus {
     pub echo_cancellation: AudioInputProcessingState,
     pub noise_suppression: AudioInputProcessingState,

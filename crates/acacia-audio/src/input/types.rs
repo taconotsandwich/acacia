@@ -66,7 +66,7 @@ impl AudioInputOptions {
 }
 
 /// The format of an open capture on both sides of the conversion.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioInputFormat {
     pub device_id: String,
     pub device_name: String,
@@ -83,7 +83,7 @@ pub struct AudioInputFormat {
 }
 
 /// Where the capture stands, in frames at `AudioInputFormat::capture_sample_rate`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioInputPosition {
     /// Frames that entered the ring since the capture started.
     pub captured: u64,
@@ -93,7 +93,7 @@ pub struct AudioInputPosition {
     pub dsp_sample: u64,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioInputDiagnostics {
     /// Frames dropped because the ring was full.
     pub overflow_frames: u64,

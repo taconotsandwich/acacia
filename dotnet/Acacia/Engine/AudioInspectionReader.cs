@@ -18,6 +18,9 @@ internal static class AudioInspectionReader
             new JsonStringEnumConverter<AudioEffectType>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioEffectLoadState>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<EventState>(JsonNamingPolicy.SnakeCaseLower, false),
+            new JsonStringEnumConverter<AudioInputPermission>(JsonNamingPolicy.SnakeCaseLower, false),
+            new JsonStringEnumConverter<AudioInputProcessingState>(JsonNamingPolicy.SnakeCaseLower, false),
+            new JsonStringEnumConverter<AudioProcessorKind>(JsonNamingPolicy.SnakeCaseLower, false),
         },
     };
     private static readonly AudioInspectionJsonContext Context = new(Options);
@@ -106,19 +109,23 @@ internal static class AudioInspectionReader
             List(value, "parameters", EffectParameter));
     }
 
-    private static AudioEffectParameterInspection EffectParameter(JsonElement value)
+    private static AudioEffectParameterInfo Descriptor(JsonElement descriptor)
     {
-        var descriptor = value.GetProperty("descriptor");
         var kind = descriptor.GetProperty("kind").EnumerateObject().Single();
         var name = Text(descriptor, "name");
         var data = kind.Value;
-        AudioEffectParameterInfo info = kind.Name switch {
+        return kind.Name switch {
             "Float" => new AudioEffectParameterInfo.Float(name, Float(data, "min"), Float(data, "max"), Float(data, "default")),
             "Integer" => new AudioEffectParameterInfo.Integer(name, data.GetProperty("min").GetInt32(), data.GetProperty("max").GetInt32(), data.GetProperty("default").GetInt32()),
             "Boolean" => new AudioEffectParameterInfo.Boolean(name, Bool(data, "default")),
             "Data" => new AudioEffectParameterInfo.Data(name, data.GetProperty("max_bytes").GetInt32(), Bytes(data.GetProperty("default"))),
             _ => throw new JsonException("Unknown DSP parameter kind."),
         };
+    }
+
+    private static AudioEffectParameterInspection EffectParameter(JsonElement value)
+    {
+        var info = Descriptor(value.GetProperty("descriptor"));
         var current = value.GetProperty("value").EnumerateObject().Single();
         AudioEffectValue parameter = current.Name switch {
             "Float" => new AudioEffectValue.Float(current.Value.GetSingle()),
@@ -170,6 +177,17 @@ internal static class AudioInspectionReader
             signature[0].GetByte(), signature[1].GetByte(), value.GetProperty("ticks_per_quarter_note").GetUInt16(),
             value.GetProperty("origin_sample").GetUInt64(), List(value, "tempo_map", Read<AudioTempoSegmentInspection>));
     }
+
+    internal static AudioInputInspection Input(JsonElement value) => new(
+        Read<AudioInputPermission>(value.GetProperty("permission")), OptionalText(value, "error"),
+        List(value, "sessions", Read<AudioInputSessionInspection>));
+
+    internal static AudioProcessorsInspection Processors(JsonElement value) => new(
+        List(value, "factories", item => new AudioProcessorInspection(item.GetProperty("id").GetUInt64(), Text(item, "name"),
+            Read<AudioProcessorKind>(item.GetProperty("kind")), item.GetProperty("live_instances").GetUInt64(),
+            item.GetProperty("fault_count").GetUInt64(), List(item, "parameters", Descriptor))),
+        List(value, "plugins", item => new AudioPluginInspection(item.GetProperty("id").GetUInt64(), Text(item, "name"),
+            Text(item, "path"), List(item, "processors", id => id.GetUInt64()))));
 }
 
 [JsonSerializable(typeof(AudioDiagnostics))]
@@ -186,4 +204,7 @@ internal static class AudioInspectionReader
 [JsonSerializable(typeof(EventState))]
 [JsonSerializable(typeof(AudioBuiltinParameterInspection))]
 [JsonSerializable(typeof(AudioTempoSegmentInspection))]
+[JsonSerializable(typeof(AudioInputPermission))]
+[JsonSerializable(typeof(AudioInputSessionInspection))]
+[JsonSerializable(typeof(AudioProcessorKind))]
 internal partial class AudioInspectionJsonContext : JsonSerializerContext { }

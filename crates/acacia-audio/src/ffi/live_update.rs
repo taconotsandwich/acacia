@@ -79,6 +79,8 @@ fn dispatch<T>(
             .ok_or_else(|| value::invalid("audio mixer not found"))?;
         let mut events = resources.borrow_mut::<AudioEvents>();
         let mut beat = resources.borrow_mut::<BeatClock>();
+        let input = resources.borrow::<crate::AudioInput>();
+        let processors = resources.borrow::<crate::processor::AudioProcessors>();
         f(
             entry,
             &mut AudioLiveContext {
@@ -86,6 +88,8 @@ fn dispatch<T>(
                 mixer: &mut mixer,
                 events: events.as_deref_mut(),
                 beat: beat.as_deref_mut(),
+                input: input.as_deref(),
+                processors: processors.as_deref(),
             },
         )
     })

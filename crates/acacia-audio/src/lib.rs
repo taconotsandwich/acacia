@@ -147,10 +147,11 @@ pub use event::{
 pub use input::set_android_activity;
 pub use input::{
     AudioInput, AudioInputDiagnostics, AudioInputDriftOptions, AudioInputDriftStatus,
-    AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
-    AudioInputPosition, AudioInputProcessingCapabilities, AudioInputProcessingMode,
-    AudioInputProcessingOptions, AudioInputProcessingState, AudioInputProcessingStatus,
-    AudioInputSession, AudioInputSessionId, AudioPcmRead, AudioTimestampSource,
+    AudioInputFormat, AudioInputInspection, AudioInputMonitorOptions, AudioInputOptions,
+    AudioInputPermission, AudioInputPosition, AudioInputProcessingCapabilities,
+    AudioInputProcessingMode, AudioInputProcessingOptions, AudioInputProcessingState,
+    AudioInputProcessingStatus, AudioInputSession, AudioInputSessionId,
+    AudioInputSessionInspection, AudioPcmRead, AudioTimestampSource,
 };
 #[cfg(test)]
 use mixer::MixerEngine;

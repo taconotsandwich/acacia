@@ -1,7 +1,9 @@
 use super::*;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct AudioInputSessionId(pub u64);
 
 pub(super) type RetiredMonitors = Arc<Mutex<Vec<StreamingVoiceProducer>>>;
@@ -99,35 +101,7 @@ impl AudioInputSession {
     }
 
     pub fn processing_status(&self) -> Option<AudioInputProcessingStatus> {
-        let state = self.lock();
-        let capture = state.capture.as_ref()?;
-        #[cfg(target_arch = "wasm32")]
-        {
-            Some(capture._owner.as_ref().map_or_else(
-                AudioInputProcessingStatus::default,
-                web::Owner::processing_status,
-            ))
-        }
-        #[cfg(all(target_os = "android", not(test)))]
-        {
-            Some(capture._owner.as_ref().map_or_else(
-                AudioInputProcessingStatus::default,
-                android::Owner::processing_status,
-            ))
-        }
-        #[cfg(target_os = "ios")]
-        {
-            Some(capture.shared.processing_status())
-        }
-        #[cfg(all(
-            not(target_arch = "wasm32"),
-            not(target_os = "ios"),
-            any(not(target_os = "android"), test)
-        ))]
-        {
-            let _ = capture;
-            Some(AudioInputProcessingStatus::default())
-        }
+        self.lock().processing_status()
     }
     pub fn error(&self) -> Option<String> {
         self.lock().error().map(str::to_owned)
@@ -163,6 +137,39 @@ impl AudioInputSession {
             SessionState::from_capture(None, reader, format)?,
             Arc::default(),
         ))
+    }
+}
+
+impl SessionState {
+    pub(super) fn processing_status(&self) -> Option<AudioInputProcessingStatus> {
+        let capture = self.capture.as_ref()?;
+        #[cfg(target_arch = "wasm32")]
+        {
+            Some(capture._owner.as_ref().map_or_else(
+                AudioInputProcessingStatus::default,
+                web::Owner::processing_status,
+            ))
+        }
+        #[cfg(all(target_os = "android", not(test)))]
+        {
+            Some(capture._owner.as_ref().map_or_else(
+                AudioInputProcessingStatus::default,
+                android::Owner::processing_status,
+            ))
+        }
+        #[cfg(target_os = "ios")]
+        {
+            Some(capture.shared.processing_status())
+        }
+        #[cfg(all(
+            not(target_arch = "wasm32"),
+            not(target_os = "ios"),
+            any(not(target_os = "android"), test)
+        ))]
+        {
+            let _ = capture;
+            Some(AudioInputProcessingStatus::default())
+        }
     }
 }
 

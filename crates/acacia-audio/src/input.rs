@@ -21,6 +21,8 @@ pub use types::{AudioInputDiagnostics, AudioInputFormat, AudioInputOptions, Audi
 #[cfg(all(target_os = "android", not(test)))]
 mod android;
 mod convert;
+mod inspection;
+pub use inspection::{AudioInputInspection, AudioInputSessionInspection};
 pub(crate) mod drift;
 pub use drift::{AudioInputDriftOptions, AudioInputDriftStatus};
 #[cfg(any(target_os = "android", all(test, not(target_arch = "wasm32"))))]

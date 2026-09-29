@@ -29,9 +29,13 @@ pub extern "C" fn acacia_audio_inspection_capture(out: Out<'_, u64>) -> StatusCo
             let mixer = world.get_resource::<AudioMixer>();
             let events = world.get_resource::<AudioEvents>();
             let beat = world.get_resource::<BeatClock>();
+            let input = world.get_resource::<crate::AudioInput>();
+            let processors = world.get_resource::<crate::processor::AudioProcessors>();
             match (audio, mixer) {
                 (Some(audio), Some(mixer)) => {
                     AudioInspection::capture(&audio, &mixer, events.as_deref(), beat.as_deref())
+                        .with_input(input.as_deref())
+                        .with_processors(processors.as_deref())
                         .to_json()
                         .map_err(super::status_from_audio_error)
                 }

@@ -38,6 +38,8 @@ fn live_update_authentication_runtime_identity_and_queue_errors_preserve_control
         mixer: &mut mixer,
         events: None,
         beat: None,
+        input: None,
+        processors: None,
     };
     let mut session = AudioLiveSession::new(TOKEN.into()).unwrap();
     assert!(AudioLiveSession::new("short".into()).is_err());
@@ -85,6 +87,8 @@ fn live_update_authentication_runtime_identity_and_queue_errors_preserve_control
         mixer: &mut fresh_mixer,
         events: None,
         beat: None,
+        input: None,
+        processors: None,
     };
     let stale = request(AudioLiveCommand::Edit {
         runtime,
@@ -114,6 +118,8 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
         mixer: &mut mixer,
         events: None,
         beat: None,
+        input: None,
+        processors: None,
     };
     AudioLiveEdit::EffectParameter {
         effect: handle,
@@ -234,6 +240,8 @@ mod tcp {
             mixer: &mut mixer,
             events: None,
             beat: None,
+            input: None,
+            processors: None,
         };
         let mut server = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
             token: TOKEN.into(),
@@ -293,6 +301,8 @@ mod tcp {
             mixer: &mut mixer,
             events: None,
             beat: None,
+            input: None,
+            processors: None,
         };
         let mut server = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
             token: TOKEN.into(),
@@ -322,6 +332,8 @@ mod tcp {
             mixer: &mut mixer,
             events: None,
             beat: None,
+            input: None,
+            processors: None,
         };
         let mut server = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
             token: TOKEN.into(),

@@ -1,3 +1,6 @@
+use crate::processor::{
+    AudioPluginId, AudioProcessor, AudioProcessorId, AudioProcessorKind, AudioProcessors,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -28,6 +31,32 @@ pub struct AudioInspection {
     pub vcas: Vec<AudioVcaInspection>,
     pub events: Option<AudioEventsInspection>,
     pub beat: Option<AudioBeatInspection>,
+    pub input: Option<crate::AudioInputInspection>,
+    pub processors: Option<AudioProcessorsInspection>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AudioProcessorsInspection {
+    pub factories: Vec<AudioProcessorInspection>,
+    pub plugins: Vec<AudioPluginInspection>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AudioProcessorInspection {
+    pub id: AudioProcessorId,
+    pub name: String,
+    pub kind: AudioProcessorKind,
+    pub live_instances: usize,
+    pub fault_count: u64,
+    pub parameters: Vec<DspParam>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AudioPluginInspection {
+    pub id: AudioPluginId,
+    pub name: String,
+    pub path: String,
+    pub processors: Vec<AudioProcessorId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -193,7 +222,44 @@ impl AudioInspection {
                 origin_sample: beat.origin_sample(),
                 tempo_map: beat.tempo_map().segments().to_vec(),
             }),
+            input: None,
+            processors: None,
         }
+    }
+
+    pub fn with_input(mut self, input: Option<&crate::AudioInput>) -> Self {
+        self.input = input.map(crate::AudioInput::inspect);
+        self
+    }
+
+    /// Copy factory metadata without retaining plugin leases or creating processors.
+    pub fn with_processors(mut self, processors: Option<&AudioProcessors>) -> Self {
+        self.processors = processors.map(|registry| AudioProcessorsInspection {
+            factories: registry
+                .iter()
+                .map(|(id, processor)| AudioProcessorInspection {
+                    id,
+                    name: processor.name().into(),
+                    kind: processor.kind(),
+                    live_instances: processor.live_instances(),
+                    fault_count: processor.fault_count(),
+                    parameters: match processor {
+                        AudioProcessor::Dsp(factory) => factory.parameters().to_vec(),
+                        AudioProcessor::Spatializer(_) => Vec::new(),
+                    },
+                })
+                .collect(),
+            plugins: registry
+                .plugins()
+                .map(|(id, plugin)| AudioPluginInspection {
+                    id,
+                    name: plugin.name().into(),
+                    path: plugin.path().to_string_lossy().into_owned(),
+                    processors: plugin.processors().collect(),
+                })
+                .collect(),
+        });
+        self
     }
 
     /// UTF-8 JSON, preserving full-width integer IDs/counters. Consumers must

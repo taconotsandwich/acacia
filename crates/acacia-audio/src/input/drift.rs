@@ -41,7 +41,7 @@ impl AudioInputDriftOptions {
 }
 
 /// Last render block's correction and queue depth, at the device rate.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AudioInputDriftStatus {
     pub correction_ppm: f32,
     pub buffered_frames: u32,
