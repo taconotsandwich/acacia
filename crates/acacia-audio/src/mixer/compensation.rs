@@ -89,7 +89,7 @@ pub struct LatencyCompensation {
     memory: Box<[f32]>,
     lines: Box<[DelayLine]>,
     channels: usize,
-    stereo_spatial: bool,
+    spatial_rendered: bool,
     sample_rate: u32,
     stride: usize,
     voice_count: usize,
@@ -134,7 +134,7 @@ impl LatencyCompensation {
             memory: memory.into_boxed_slice(),
             lines: (0..count).map(|_| DelayLine::default()).collect(),
             channels,
-            stereo_spatial: speakers.stereo_pair().is_some(),
+            spatial_rendered: speakers.speakers().is_some(),
             sample_rate,
             stride,
             voice_count: voices,
@@ -264,7 +264,7 @@ impl LatencyCompensation {
     }
 
     fn voice_latency(&self, voice: &ActiveVoice) -> usize {
-        let spatial = if self.stereo_spatial && voice.spatial.is_some() {
+        let spatial = if self.spatial_rendered && voice.spatial.is_some() {
             voice
                 .spatializer
                 .as_ref()

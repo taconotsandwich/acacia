@@ -6,6 +6,8 @@ pub mod listeners;
 pub mod occlusion;
 pub mod panning;
 pub mod renderers;
+pub(crate) mod speaker_output;
+pub(crate) mod speakers;
 pub(crate) mod voice;
 
 use glam::Vec3;

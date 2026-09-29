@@ -334,13 +334,16 @@ fn compensation_delays_the_send_envelope_together_with_its_samples() {
 
 #[test]
 #[cfg(feature = "dimension-3d")]
-fn spatial_compensation_keeps_impulses_aligned_for_two_channel_speaker_layouts() {
+fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
     use crate::processor::test_fixture::{Counters, spatial_factory};
     use std::sync::Arc;
     for layout in [
+        SpeakerLayout::mono(),
+        SpeakerLayout::surround_7_1_4(),
         SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
         SpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::LowFrequency]).unwrap(),
     ] {
+        let channels = layout.channels();
         let mut h = Harness::with_layout(layout);
         h.mixer.set_latency_compensation(8).unwrap();
         let counts = Arc::new(Counters::default());
@@ -361,22 +364,28 @@ fn spatial_compensation_keeps_impulses_aligned_for_two_channel_speaker_layouts()
                 )
                 .unwrap();
         }
-        let mut output = [0.0; 32];
+        let mut output = vec![0.0; 16 * channels];
         let operations = measure_memory_operations(|| {
             h.drain();
-            h.engine.render(&mut output, 16, 2, 1_000);
+            h.engine.render(&mut output, 16, channels, 1_000);
         });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert!(
-            output[..16].iter().all(|value| value.abs() < 1e-6),
+            output[..8 * channels]
+                .iter()
+                .all(|value| value.abs() < 1e-6),
             "{output:?}"
         );
         assert!(
-            output[16..18].iter().any(|value| *value > 0.1),
+            output[8 * channels..9 * channels]
+                .iter()
+                .any(|value| *value > 0.1),
             "{output:?}"
         );
         assert!(
-            output[18..].iter().all(|value| value.abs() < 1e-6),
+            output[9 * channels..]
+                .iter()
+                .all(|value| value.abs() < 1e-6),
             "{output:?}"
         );
         assert_eq!(

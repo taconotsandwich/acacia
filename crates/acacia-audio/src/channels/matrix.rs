@@ -185,15 +185,23 @@ fn speaker_gains(speaker: Speaker, source: &[Speaker], destination: &[Speaker]) 
         && source.contains(&FrontRight)
         && ((source.contains(&BackLeft) && source.contains(&BackRight))
             || (source.contains(&SideLeft) && source.contains(&SideRight)));
-    if destination == [FrontCenter] {
-        gains[0] = match speaker {
-            LowFrequency => 0.0,
+    if destination.contains(&FrontCenter)
+        && destination
+            .iter()
+            .all(|speaker| matches!(speaker, FrontCenter | LowFrequency))
+    {
+        if speaker == LowFrequency {
+            put(&mut gains, destination, LowFrequency, 1.0);
+            return gains;
+        }
+        let mono = match speaker {
             FrontCenter => 1.0,
             _ if stereo(source) => 0.5,
             _ if quad => 0.25,
             FrontLeft | FrontRight => half,
             _ => 0.5,
         };
+        put(&mut gains, destination, FrontCenter, mono);
     } else if quad && stereo(destination) {
         let left = matches!(speaker, FrontLeft | BackLeft | SideLeft);
         put(
@@ -203,8 +211,13 @@ fn speaker_gains(speaker: Speaker, source: &[Speaker], destination: &[Speaker]) 
             0.5,
         );
     } else if source == [FrontCenter] && !destination.contains(&FrontCenter) {
-        put(&mut gains, destination, FrontLeft, 1.0);
-        put(&mut gains, destination, FrontRight, 1.0);
+        if !pair(&mut gains, destination, FrontLeft, FrontRight, 1.0) {
+            for (gain, speaker) in gains.iter_mut().zip(destination) {
+                if *speaker != LowFrequency {
+                    *gain = 1.0;
+                }
+            }
+        }
     } else {
         route(speaker, destination, &mut gains, 1.0);
     }

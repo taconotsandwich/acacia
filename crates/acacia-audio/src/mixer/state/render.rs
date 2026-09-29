@@ -417,7 +417,12 @@ fn process_voice(
     let source_end = source_finished
         .then(|| {
             let remaining = voice.tail_remaining.unwrap_or_else(|| {
-                let spatial_tail = if voice.spatial.is_some() && shape.stereo_pair.is_some() {
+                let spatial_tail = if voice.spatial.is_some()
+                    && scratch
+                        .speaker_output
+                        .as_ref()
+                        .is_some_and(|layout| layout.channels == shape.channels)
+                {
                     spatial_state.as_ref().map_or(0, |spatial_state| {
                         let spatial = voice.spatial.as_ref().expect("spatial voice");
                         let mix = listener.select(voice.listeners, spatial.position);

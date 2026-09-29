@@ -148,6 +148,7 @@ pub struct MixerEngine {
 
 #[derive(Debug, Default)]
 struct RenderScratch {
+    speaker_output: Option<crate::spatial::speaker_output::SpeakerOutput>,
     sidechain_inputs: crate::voice::sidechain::SidechainInputs,
     effect_modulation: crate::voice::modulation::block::ModulationBlock,
     resample: crate::resample::ResampleScratch,
@@ -313,6 +314,8 @@ impl MixerEngine {
         }
         self.graph.prepare(limits, sample_rate);
         self.render_scratch.prepare(limits);
+        self.render_scratch.speaker_output =
+            crate::spatial::speaker_output::SpeakerOutput::new(&self.mix_layout);
         self.render_limits = limits;
         self.output_sample_rate = sample_rate.max(1);
     }

@@ -6,6 +6,7 @@ use crate::AudioError;
 #[derive(Debug)]
 pub struct PreparedSpatializers {
     renderers: [Box<dyn HrtfSpatializer>; MAX_LISTENERS],
+    pub(crate) builtin: Option<super::hrtf::Spatializer>,
 }
 
 impl PreparedSpatializers {
@@ -28,6 +29,7 @@ impl PreparedSpatializers {
         }
         Ok(Self {
             renderers: renderers.try_into().expect("eight prepared spatializers"),
+            builtin: None,
         })
     }
 

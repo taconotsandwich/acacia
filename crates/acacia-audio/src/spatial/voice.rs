@@ -11,12 +11,14 @@ use crate::{SpatialParams, VoiceId};
 pub(crate) struct SpatialVoiceState {
     pub voice: Option<VoiceId>,
     pub listeners: [SpatialListenerState; MAX_LISTENERS],
+    kind: Spatializer,
 }
 
 #[derive(Debug)]
 pub(crate) struct SpatialListenerState {
     pub renderer: Box<dyn HrtfSpatializer>,
     pub filter: OcclusionFilter,
+    pub direction: glam::Vec3,
     active: bool,
 }
 
@@ -24,12 +26,17 @@ impl SpatialVoiceState {
     pub fn new(kind: Spatializer, rate: u32) -> Self {
         Self {
             voice: None,
+            kind,
             listeners: std::array::from_fn(|_| SpatialListenerState {
                 renderer: hrtf::build(kind, rate),
                 filter: OcclusionFilter::default(),
+                direction: glam::Vec3::Z,
                 active: false,
             }),
         }
+    }
+    pub fn uses_speaker_panning(&self, custom: Option<&PreparedSpatializers>) -> bool {
+        custom.map_or(Some(self.kind), |custom| custom.builtin) == Some(Spatializer::Panning)
     }
     pub fn reset(&mut self) {
         self.voice = None;
@@ -119,6 +126,13 @@ impl SpatialListenerState {
         let up = right.cross(forward).normalize_or_zero();
         let azimuth = direction.dot(right).atan2(direction.dot(forward)) as f32;
         let elevation = direction.dot(up).clamp(-1.0, 1.0).asin() as f32;
+        self.direction = glam::Vec3::new(
+            direction.dot(right) as f32,
+            direction.dot(up) as f32,
+            direction.dot(forward) as f32,
+        )
+        .try_normalize()
+        .unwrap_or(glam::Vec3::Z);
         renderer
             .unwrap_or(self.renderer.as_mut())
             .set_direction(azimuth, elevation);

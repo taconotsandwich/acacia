@@ -35,8 +35,16 @@ impl Spatializers {
         let Some(name) = selection.or(self.default.as_deref()) else {
             return Ok(None);
         };
-        crate::PreparedSpatializers::new(|| self.prepare_one(name, sample_rate))
-            .map(|prepared| Some(Box::new(prepared)))
+        crate::PreparedSpatializers::new(|| self.prepare_one(name, sample_rate)).map(
+            |mut prepared| {
+                prepared.builtin = match name {
+                    "panning" => Some(Spatializer::Panning),
+                    "hrtf" => Some(Spatializer::Hrtf),
+                    _ => None,
+                };
+                Some(Box::new(prepared))
+            },
+        )
     }
 
     fn prepare_one(

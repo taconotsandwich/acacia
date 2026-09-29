@@ -9,6 +9,10 @@ mod tests;
 #[path = "../../../tests/spatial/layout_render.rs"]
 mod layout_tests;
 
+#[cfg(test)]
+#[path = "../../../tests/spatial/surround_render.rs"]
+mod surround_tests;
+
 pub(super) fn advance_virtual_gains(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
@@ -37,6 +41,18 @@ pub(super) fn apply_voice_gains(
     scratch: &mut RenderScratch,
     spatial_state: &mut SpatialVoiceState,
 ) {
+    let speaker_output = scratch
+        .speaker_output
+        .as_ref()
+        .filter(|layout| layout.channels == shape.channels);
+    let mono_source = voice.mix_matrix.is_none() && voice.mix_input_channels() == 1;
+    let mono_normalizer = if mono_source {
+        speaker_output.map_or(1.0, |layout| {
+            layout.mono_normalizer(voice.default_mix_matrix.as_ref(), shape.channels)
+        })
+    } else {
+        1.0
+    };
     if let Some(spatial) = &voice.spatial {
         let mix = listener.select(voice.listeners, spatial.position);
         let gains = spatial_state.configure(
@@ -45,6 +61,18 @@ pub(super) fn apply_voice_gains(
             shape.sample_rate,
             voice.spatializer.as_deref_mut(),
         );
+        let panning = spatial_state.uses_speaker_panning(voice.spatializer.as_deref());
+        let mut speaker_gains = [[0.0; 18]; 8];
+        if shape.stereo_pair.is_none()
+            && panning
+            && let Some(layout) = speaker_output
+        {
+            for (index, _, _) in mix.iter() {
+                speaker_gains[index] = layout
+                    .panner
+                    .gains(spatial_state.listeners[index].direction);
+            }
+        }
         for frame in 0..shape.frames {
             let pan = pan_at(
                 &voice.pan_automation,
@@ -79,6 +107,35 @@ pub(super) fn apply_voice_gains(
                     let stereo = renderer.process(input);
                     scratch.processed[start + left] += stereo[0] * gain * pan_left;
                     scratch.processed[start + right] += stereo[1] * gain * pan_right;
+                } else if let Some(layout) = speaker_output {
+                    let input = &scratch.channel_matched[start..start + shape.channels];
+                    let output = &mut scratch.processed[start..start + shape.channels];
+                    if panning {
+                        let mono = state
+                            .filter
+                            .process(layout.mono(input) * mono_normalizer, 0);
+                        for (channel, sample) in output.iter_mut().enumerate() {
+                            *sample += mono
+                                * speaker_gains[index][channel]
+                                * gain
+                                * layout.pan_gain(channel, pan);
+                        }
+                    } else {
+                        let mut input = if mono_source {
+                            [layout.mono(input) * mono_normalizer; 2]
+                        } else {
+                            layout.stereo(input)
+                        };
+                        for (ear, sample) in input.iter_mut().enumerate() {
+                            *sample = state.filter.process(*sample, ear);
+                        }
+                        let stereo = renderer.process(input);
+                        let (left, right) = pan_balance_gains(pan);
+                        layout.add_stereo(output, [stereo[0] * left, stereo[1] * right], gain);
+                    }
+                    if let Some(lfe) = layout.lfe {
+                        output[lfe] += state.filter.process(input[lfe], 2) * gain;
+                    }
                 } else {
                     for channel in 0..shape.channels {
                         let input = scratch
@@ -130,8 +187,10 @@ pub(super) fn apply_voice_gains(
                 * right_gain;
         }
     } else {
+        let mut last_pan = f32::NAN;
+        let mut panned = [0.0; 18];
         for frame in 0..shape.frames {
-            pan_at(
+            let pan = pan_at(
                 &voice.pan_automation,
                 voice.pan,
                 &mut voice.modulators,
@@ -141,9 +200,34 @@ pub(super) fn apply_voice_gains(
             );
             let gain = voice.fade.advance() * voice.seek_ramp.advance();
             let start = frame * shape.channels;
-            for sample in start..start + shape.channels {
-                scratch.processed[sample] =
-                    scratch.channel_matched.get(sample).copied().unwrap_or(0.0) * gain;
+            let input = &scratch.channel_matched[start..start + shape.channels];
+            let output = &mut scratch.processed[start..start + shape.channels];
+            if let Some(layout) = speaker_output {
+                if mono_source {
+                    if pan != last_pan {
+                        let angle = pan * std::f32::consts::FRAC_PI_2;
+                        panned =
+                            layout
+                                .panner
+                                .gains(glam::Vec3::new(angle.sin(), 0.0, angle.cos()));
+                        last_pan = pan;
+                    }
+                    let mono = layout.mono(input) * mono_normalizer;
+                    for (channel, sample) in output.iter_mut().enumerate() {
+                        *sample = mono * gain * panned[channel];
+                    }
+                    if let Some(lfe) = layout.lfe {
+                        output[lfe] = input[lfe] * gain;
+                    }
+                } else {
+                    for (channel, sample) in output.iter_mut().enumerate() {
+                        *sample = input[channel] * gain * layout.pan_gain(channel, pan);
+                    }
+                }
+            } else {
+                for (input, output) in input.iter().zip(output) {
+                    *output = input * gain;
+                }
             }
         }
     }
