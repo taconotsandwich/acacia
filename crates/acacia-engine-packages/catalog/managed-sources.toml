@@ -326,6 +326,7 @@ files = [
   "AudioGuards.cs",
   "AudioGeometryOcclusion.cs",
   "AudioReverbZoneOptions.cs",
+  "AudioBanks.cs",
   "AudioReverbZones.cs",
   "AudioInput.cs",
   "AudioInputTypes.cs",

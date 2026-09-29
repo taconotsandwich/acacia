@@ -5,6 +5,7 @@ use crate::{AudioClipMetadata, AudioCue, AudioError, AudioSampleLoop};
 
 const MAX_ENTRIES: usize = 4096;
 const MAX_TEXT_BYTES: usize = 1 << 20;
+mod reader;
 
 impl AudioClipMetadata {
     /// Read RIFF/WAVE cue, LIST/adtl label/note, and smpl loop chunks without

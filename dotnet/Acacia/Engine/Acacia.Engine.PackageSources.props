@@ -297,6 +297,7 @@
     <Compile Include="AudioGuards.cs" />
     <Compile Include="AudioGeometryOcclusion.cs" />
     <Compile Include="AudioReverbZoneOptions.cs" />
+    <Compile Include="AudioBanks.cs" />
     <Compile Include="AudioReverbZones.cs" />
     <Compile Include="AudioInput.cs" />
     <Compile Include="AudioInputTypes.cs" />

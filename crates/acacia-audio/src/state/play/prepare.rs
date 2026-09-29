@@ -201,6 +201,10 @@ impl AudioState {
                 .as_ref()
                 .unwrap_or(&crate::VoicePreset::default()),
         )?;
+        match source {
+            StartSource::Clip(clip) | StartSource::Granular(clip, _) => self.banks.admit([clip])?,
+            _ => {}
+        }
         let Some(allocation) = self.voice_pool.allocate_reversible(voice) else {
             self.diagnostics.reject_voice();
             return Err(AudioError::NoVoiceSlot);

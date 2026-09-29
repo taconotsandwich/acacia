@@ -132,6 +132,20 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_automation_replace();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_automation_schedule();
+        fn acacia_audio_bank_clip_reference();
+        fn acacia_audio_bank_create();
+        fn acacia_audio_bank_get_clip();
+        fn acacia_audio_bank_get_clip_names();
+        fn acacia_audio_bank_get_info();
+        fn acacia_audio_bank_get_name();
+        fn acacia_audio_bank_insert_clip();
+        fn acacia_audio_bank_list();
+        fn acacia_audio_bank_load_bytes();
+        fn acacia_audio_bank_load_file();
+        fn acacia_audio_bank_remove_clip();
+        fn acacia_audio_bank_set_pinned();
+        fn acacia_audio_bank_trim();
+        fn acacia_audio_bank_unload();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_add_effect();
         #[cfg(feature = "acacia-audio")]
@@ -180,6 +194,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_clip_get_speaker_layout();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_load_type();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_sample_bytes();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_sample_rate();
         #[cfg(feature = "acacia-audio")]
@@ -753,6 +769,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_reverb_zone_list();
         fn acacia_audio_reverb_zone_remove();
         fn acacia_audio_reverb_zone_set();
+        fn acacia_audio_sample_memory();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_schedule_read();
         #[cfg(feature = "acacia-audio")]
@@ -767,6 +784,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_set_master_volume();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_paused();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_set_sample_memory_limit();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_speed_of_sound();
         #[cfg(feature = "acacia-audio")]
@@ -3043,6 +3062,20 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_automation_replace as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_automation_schedule as *const () as usize);
+    black_box(acacia_audio_bank_clip_reference as *const () as usize);
+    black_box(acacia_audio_bank_create as *const () as usize);
+    black_box(acacia_audio_bank_get_clip as *const () as usize);
+    black_box(acacia_audio_bank_get_clip_names as *const () as usize);
+    black_box(acacia_audio_bank_get_info as *const () as usize);
+    black_box(acacia_audio_bank_get_name as *const () as usize);
+    black_box(acacia_audio_bank_insert_clip as *const () as usize);
+    black_box(acacia_audio_bank_list as *const () as usize);
+    black_box(acacia_audio_bank_load_bytes as *const () as usize);
+    black_box(acacia_audio_bank_load_file as *const () as usize);
+    black_box(acacia_audio_bank_remove_clip as *const () as usize);
+    black_box(acacia_audio_bank_set_pinned as *const () as usize);
+    black_box(acacia_audio_bank_trim as *const () as usize);
+    black_box(acacia_audio_bank_unload as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_add_effect as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -3091,6 +3124,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_clip_get_speaker_layout as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_load_type as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_sample_bytes as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_sample_rate as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -3664,6 +3699,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_reverb_zone_list as *const () as usize);
     black_box(acacia_audio_reverb_zone_remove as *const () as usize);
     black_box(acacia_audio_reverb_zone_set as *const () as usize);
+    black_box(acacia_audio_sample_memory as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_schedule_read as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -3678,6 +3714,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_set_master_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_paused as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_set_sample_memory_limit as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_speed_of_sound as *const () as usize);
     #[cfg(feature = "acacia-audio")]

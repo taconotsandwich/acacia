@@ -4,6 +4,9 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::{collections::HashMap, sync::Arc};
 
+#[path = "runtime/banks.rs"]
+mod banks;
+
 #[path = "runtime/commands.rs"]
 mod commands;
 #[path = "runtime/concurrency.rs"]

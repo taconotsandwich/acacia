@@ -14,6 +14,24 @@ public enum HandleState : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioSampleMemory
+{
+    public ulong LimitBytes;
+    public ulong PcmBytes;
+    public ulong EncodedBytes;
+    public ulong PeakBytes;
+    public ulong RejectedAllocations;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioBankInfo
+{
+    public ulong Id;
+    public uint ClipCount;
+    public byte Pinned;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioReverbZone
 {
     public float CenterX;

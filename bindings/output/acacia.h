@@ -17,6 +17,8 @@ extern "C" {
 
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
+typedef struct acacia_audio_sample_memory acacia_audio_sample_memory_t;
+typedef struct acacia_audio_bank_info acacia_audio_bank_info;
 typedef struct acacia_audio_reverb_zone acacia_audio_reverb_zone;
 typedef struct acacia_audio_geometry_occlusion_options acacia_audio_geometry_occlusion_options;
 typedef struct acacia_audio_cue acacia_audio_cue;
@@ -858,6 +860,20 @@ struct acacia_terrain_settings {
 
 struct acacia_montage_handle {
     uint64_t id;
+};
+
+struct acacia_audio_sample_memory {
+    uint64_t limit_bytes;
+    uint64_t pcm_bytes;
+    uint64_t encoded_bytes;
+    uint64_t peak_bytes;
+    uint64_t rejected_allocations;
+};
+
+struct acacia_audio_bank_info {
+    uint64_t id;
+    uint32_t clip_count;
+    uint8_t pinned;
 };
 
 struct acacia_audio_cue {
@@ -2329,6 +2345,23 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_bank_create(const uint8_t* name, int32_t len, uint64_t* id);
+acacia_status_code acacia_audio_bank_unload(uint64_t id);
+acacia_status_code acacia_audio_bank_set_pinned(uint64_t id, uint8_t pinned);
+acacia_status_code acacia_audio_bank_get_info(uint64_t id, acacia_audio_bank_info* out);
+int32_t acacia_audio_bank_get_name(uint64_t id, uint8_t* out, int32_t capacity);
+int32_t acacia_audio_bank_get_clip_names(uint64_t id, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_bank_list(uint64_t* ids, uint32_t capacity, uint32_t* count);
+acacia_status_code acacia_audio_bank_insert_clip(uint64_t id, const uint8_t* name, int32_t len, uint64_t handle);
+acacia_status_code acacia_audio_bank_get_clip(uint64_t id, const uint8_t* name, int32_t len, uint8_t* out_id, uint64_t* out_handle);
+acacia_status_code acacia_audio_bank_remove_clip(uint64_t id, const uint8_t* name, int32_t len);
+int32_t acacia_audio_bank_clip_reference(uint64_t id, const uint8_t* name, int32_t len, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_bank_load_file(uint64_t id, const uint8_t* name, int32_t len, const uint8_t* path, int32_t path_len, uint8_t codec, uint8_t load_type, uint64_t max_frames);
+acacia_status_code acacia_audio_bank_load_bytes(uint64_t id, const uint8_t* name, int32_t len, const uint8_t* bytes, uint32_t byte_count, uint8_t codec, uint8_t load_type, uint64_t max_frames);
+acacia_status_code acacia_audio_sample_memory(acacia_audio_sample_memory_t* out);
+acacia_status_code acacia_audio_set_sample_memory_limit(uint64_t bytes);
+acacia_status_code acacia_audio_bank_trim(uint64_t target_bytes, acacia_audio_sample_memory_t* out);
+acacia_status_code acacia_audio_clip_sample_bytes(uint64_t handle, uint64_t* out);
 acacia_status_code acacia_audio_reverb_zone_create(const acacia_audio_reverb_zone* zone, uint64_t* id);
 acacia_status_code acacia_audio_reverb_zone_get(uint64_t id, acacia_audio_reverb_zone* zone);
 acacia_status_code acacia_audio_reverb_zone_set(uint64_t id, const acacia_audio_reverb_zone* zone);

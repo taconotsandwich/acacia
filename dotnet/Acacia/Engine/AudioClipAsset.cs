@@ -19,6 +19,16 @@ public readonly record struct AudioSampleLoop(uint Id, uint Kind, ulong Start, u
 
 public sealed partial class AudioClipAsset
 {
+    public unsafe ulong SampleBytes
+    {
+        get
+        {
+            ulong bytes;
+            AudioInterop.Check(NativeMethods.acacia_audio_clip_sample_bytes(Handle, (IntPtr)(&bytes)), "Audio clip sample size read failed");
+            return bytes;
+        }
+    }
+
     public unsafe AudioAmbisonicFormat? AmbisonicFormat
     {
         get

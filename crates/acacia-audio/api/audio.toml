@@ -1,3 +1,102 @@
+[[types]]
+name = "AudioSampleMemory"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioSampleMemory"
+fields = [{ name = "limit_bytes", type = "u64" }, { name = "pcm_bytes", type = "u64" }, { name = "encoded_bytes", type = "u64" }, { name = "peak_bytes", type = "u64" }, { name = "rejected_allocations", type = "u64" }]
+
+[[types]]
+name = "AudioBankInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioBankInfo"
+fields = [{ name = "id", type = "u64" }, { name = "clip_count", type = "u32" }, { name = "pinned", type = "u8" }]
+
+[[functions]]
+name = "acacia_audio_bank_create"
+returns = "StatusCode"
+params = [{ name = "name", type = "*const u8" }, { name = "len", type = "i32" }, { name = "id", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_bank_unload"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_bank_set_pinned"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "pinned", type = "u8" }]
+
+[[functions]]
+name = "acacia_audio_bank_get_info"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut AudioBankInfo" }]
+
+[[functions]]
+name = "acacia_audio_bank_get_name"
+returns = "i32"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+
+[[functions]]
+name = "acacia_audio_bank_get_clip_names"
+returns = "i32"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+
+[[functions]]
+name = "acacia_audio_bank_list"
+returns = "StatusCode"
+params = [{ name = "ids", type = "*mut u64" }, { name = "capacity", type = "u32" }, { name = "count", type = "*mut u32" }]
+
+[[functions]]
+name = "acacia_audio_bank_insert_clip"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "name", type = "*const u8" }, { name = "len", type = "i32" }, { name = "handle", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_bank_get_clip"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "name", type = "*const u8" }, { name = "len", type = "i32" }, { name = "out_id", type = "*mut u8" }, { name = "out_handle", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_bank_remove_clip"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "name", type = "*const u8" }, { name = "len", type = "i32" }]
+
+[[functions]]
+name = "acacia_audio_bank_clip_reference"
+returns = "i32"
+params = [{ name = "id", type = "u64" }, { name = "name", type = "*const u8" }, { name = "len", type = "i32" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+
+[[functions]]
+name = "acacia_audio_bank_load_file"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "name", type = "*const u8" }, { name = "len", type = "i32" }, { name = "path", type = "*const u8" }, { name = "path_len", type = "i32" }, { name = "codec", type = "u8" }, { name = "load_type", type = "u8" }, { name = "max_frames", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_bank_load_bytes"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "name", type = "*const u8" }, { name = "len", type = "i32" }, { name = "bytes", type = "*const u8" }, { name = "byte_count", type = "u32" }, { name = "codec", type = "u8" }, { name = "load_type", type = "u8" }, { name = "max_frames", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_sample_memory"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut AudioSampleMemory" }]
+
+[[functions]]
+name = "acacia_audio_set_sample_memory_limit"
+returns = "StatusCode"
+params = [{ name = "bytes", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_bank_trim"
+returns = "StatusCode"
+params = [{ name = "target_bytes", type = "u64" }, { name = "out", type = "*mut AudioSampleMemory" }]
+
+[[functions]]
+name = "acacia_audio_clip_sample_bytes"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }, { name = "out", type = "*mut u64" }]
+
 # --- Static Audio functions ---
 
 [[types]]

@@ -89,6 +89,7 @@ impl AudioState {
         &mut self,
         graph: &crate::SourceGraph,
     ) -> Result<Box<crate::source_graph::runtime::GraphRenderer>, AudioError> {
+        self.banks.admit(graph.0.clips())?;
         let driver = graph
             .0
             .has_streams()

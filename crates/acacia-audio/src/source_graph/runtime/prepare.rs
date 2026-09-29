@@ -185,6 +185,10 @@ impl Program {
             .values()
             .any(|clip| matches!(clip.data, crate::AudioClipData::Streaming { .. }))
     }
+
+    pub(crate) fn clips(&self) -> impl Iterator<Item = &AudioClip> {
+        self.clips.values().map(AsRef::as_ref)
+    }
     pub(crate) fn instantiate(
         &self,
         streams: Option<crate::stream::restart::GraphStreamContext<'_>>,

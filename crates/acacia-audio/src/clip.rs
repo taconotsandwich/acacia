@@ -57,6 +57,16 @@ pub struct AudioClip {
 }
 
 impl AudioClip {
+    /// Resident sample payload only; shared clones refer to the same bytes.
+    pub fn sample_bytes(&self) -> u64 {
+        match &self.data {
+            AudioClipData::Buffer(samples) => std::mem::size_of_val(samples.as_ref()) as u64,
+            AudioClipData::Streaming { encoded, .. } => {
+                encoded.as_ref().map_or(0, |bytes| bytes.len() as u64)
+            }
+        }
+    }
+
     pub fn ambisonic_format(&self) -> Option<crate::AmbisonicFormat> {
         self.metadata.ambisonic_format
     }

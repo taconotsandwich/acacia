@@ -17,6 +17,12 @@ impl AudioEvents {
         mut resolve_event: impl FnMut(&str) -> Result<Handle<super::AudioEventDefinition>, AudioError>,
         mut resolve_snapshot: impl FnMut(&str) -> Result<Handle<super::SnapshotData>, AudioError>,
     ) {
+        let banks = audio.banks().clone();
+        let mut resolve_clip = |path: &str| {
+            banks
+                .resolve_clip(path)
+                .unwrap_or_else(|| resolve_clip(path))
+        };
         assert!(
             self.concurrency.is_same(&audio.concurrency),
             "AudioEvents must update with its owning AudioState"

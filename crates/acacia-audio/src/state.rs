@@ -75,6 +75,7 @@ pub(crate) struct TrackedVoice {
 }
 
 pub struct AudioState {
+    banks: crate::AudioBanks,
     reverb_zones: reverb_zones::ReverbZoneRegistry,
     pub(crate) concurrency: crate::event::concurrency::SharedConcurrency,
     #[cfg(feature = "convolution")]
@@ -273,6 +274,7 @@ impl AudioState {
         );
         Self {
             command_tx,
+            banks: Default::default(),
             reverb_zones: Default::default(),
             concurrency: crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock)),
             tracked_voices: HashMap::new(),
@@ -380,6 +382,11 @@ impl AudioState {
 
     pub fn diagnostics(&self) -> AudioDiagnosticsSnapshot {
         self.diagnostics.snapshot()
+    }
+
+    /// Bank ownership and sample budgets survive device/runtime replacement.
+    pub fn banks(&self) -> &crate::AudioBanks {
+        &self.banks
     }
 
     /// Output activation observed from the browser context clock, updated every 100 ms.

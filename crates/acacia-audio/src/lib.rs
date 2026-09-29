@@ -1,4 +1,9 @@
 pub mod analysis;
+mod bank;
+pub use bank::{
+    AudioBankId, AudioBankInfo, AudioBankLoadOptions, AudioBanks, AudioSampleMemory,
+    MAX_AUDIO_BANK_CLIPS, MAX_AUDIO_BANKS,
+};
 #[cfg(all(target_os = "android", not(test)))]
 mod android;
 #[cfg(target_os = "ios")]

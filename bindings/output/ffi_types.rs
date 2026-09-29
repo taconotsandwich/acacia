@@ -38,6 +38,24 @@ impl FfiHandleState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioSampleMemory {
+    pub limit_bytes: u64,
+    pub pcm_bytes: u64,
+    pub encoded_bytes: u64,
+    pub peak_bytes: u64,
+    pub rejected_allocations: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioBankInfo {
+    pub id: u64,
+    pub clip_count: u32,
+    pub pinned: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioReverbZone {
     pub center_x: f32,
     pub center_y: f32,
