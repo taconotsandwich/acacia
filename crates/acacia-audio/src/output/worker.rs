@@ -1,6 +1,27 @@
 use super::OutputAccess;
 use std::sync::Arc;
 
+mod wake;
+pub(super) use wake::RenderWake;
+
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(feature = "web-worklet", target_feature = "atomics")
+))]
+fn run(output: &OutputAccess, control: &control::WorkerControl, wake: &RenderWake) {
+    #[cfg(not(target_arch = "wasm32"))]
+    wake.register();
+    loop {
+        let observed = wake.snapshot();
+        if control.stopped.load(std::sync::atomic::Ordering::Acquire) {
+            break;
+        }
+        output.pump();
+        // Poll control changes while suspended; buffer returns wake playback.
+        wake.wait(observed, std::time::Duration::from_millis(1));
+    }
+}
+
 #[cfg(any(
     not(target_arch = "wasm32"),
     all(feature = "web-worklet", target_feature = "atomics")
@@ -12,16 +33,23 @@ pub(super) struct RenderWorker {
     control: Arc<control::WorkerControl>,
     thread: Option<std::thread::JoinHandle<()>>,
     output: Arc<OutputAccess>,
+    wake: RenderWake,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl RenderWorker {
     pub(super) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
-        use std::sync::atomic::Ordering;
         let control = control::WorkerControl::new(&output.consumer.memory).map_err(|error| {
             cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
         })?;
         output.pump();
+        let wake = output
+            .producer
+            .lock()
+            .expect("new output renderer")
+            .wake
+            .clone();
+        let rendering_wake = wake.clone();
         let closing = Arc::clone(&control);
         let rendering = Arc::clone(&output);
         let thread = std::thread::Builder::new()
@@ -42,10 +70,7 @@ impl RenderWorker {
                         eprintln!("audio render worker QoS request failed: {status}");
                     }
                 }
-                while !closing.stopped.load(Ordering::Acquire) {
-                    rendering.pump();
-                    std::thread::sleep(std::time::Duration::from_millis(1));
-                }
+                run(&rendering, &closing, &rendering_wake);
             })
             .map_err(|error| {
                 cpal::Error::with_message(cpal::ErrorKind::Other, error.to_string())
@@ -54,6 +79,7 @@ impl RenderWorker {
             control,
             thread: Some(thread),
             output,
+            wake,
         })
     }
 
@@ -76,6 +102,7 @@ impl RenderWorker {
         self.control
             .stopped
             .store(true, std::sync::atomic::Ordering::Release);
+        self.wake.notify();
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }

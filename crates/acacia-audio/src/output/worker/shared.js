@@ -14,7 +14,6 @@ let started = Promise.resolve();
  */
 export async function run_audio_thread(data, managed) {
     const glue = await import(data.url);
-    const sleep = new Int32Array(new SharedArrayBuffer(4));
     const instance = glue.initSync({ module: data.module, memory: data.memory });
     globalThis.postMessage({ acaciaAudio: "thread", generation: data.generation,
         tls: instance.__tls_base.value, stack: instance.__stack_alloc.value });
@@ -25,9 +24,7 @@ export async function run_audio_thread(data, managed) {
             const bridge = await import(data.bridge);
             releaseHost = bridge.installAcaciaAudioProcessorHost(data.memory, managed);
         }
-        // Nested browser timers are clamped. This dedicated worker may block,
-        // so use the same bounded 1 ms sleep as the native producer.
-        while (glue.pump_audio_producer(data.slot)) Atomics.wait(sleep, 0, 0, 1);
+        glue.run_audio_producer_thread(data.slot);
     } finally {
         try { glue.release_audio_thread(instance); }
         finally { releaseHost?.(); }
@@ -44,7 +41,7 @@ export async function run_audio_thread(data, managed) {
  * @param {{ __wbindgen_thread_destroy(tls: number, stack: number, size: number): void,
  *     audio_producer_failed(slot: number): void }} exports
  * @param {number} slot
- * @returns {{ ready: Promise<void>, done: Promise<void>, stop(): void }}
+ * @returns {{ ready: Promise<void>, done: Promise<void> }}
  */
 export function run_audio_producer(url, module, memory, exports, slot) {
     let markStarted;
@@ -71,8 +68,6 @@ export function run_audio_producer(url, module, memory, exports, slot) {
             markFailed(error);
             throw error;
         }),
-        // Rust publishes WorkerControl.stopped before requesting shutdown.
-        stop() {},
     });
     const reportFailure = error => {
         exports.audio_producer_failed(slot);

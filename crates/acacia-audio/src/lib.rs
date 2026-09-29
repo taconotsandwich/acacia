@@ -1,3 +1,12 @@
+#![cfg_attr(
+    all(
+        target_arch = "wasm32",
+        feature = "web-worklet",
+        target_feature = "atomics"
+    ),
+    feature(stdarch_wasm_atomic_wait)
+)]
+
 pub mod analysis;
 mod backend;
 pub use backend::{AudioBackend, AudioBackendInfo};

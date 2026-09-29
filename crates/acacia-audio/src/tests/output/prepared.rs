@@ -7,6 +7,10 @@ use crate::{
     AudioCommand, AudioConfig, PlaybackState, VoiceId, VoiceMonitor, VoiceSource, VoiceStart,
 };
 
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "wake.rs"]
+mod wake;
+
 pub(super) fn bridge(
     frames: usize,
 ) -> (

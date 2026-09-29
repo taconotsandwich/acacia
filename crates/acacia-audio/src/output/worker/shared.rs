@@ -20,8 +20,6 @@ unsafe extern "C" {
     fn ready(this: &AudioProducer) -> js_sys::Promise;
     #[wasm_bindgen(method, getter)]
     fn done(this: &AudioProducer) -> js_sys::Promise;
-    #[wasm_bindgen(method)]
-    fn stop(this: &AudioProducer);
 
     #[wasm_bindgen(catch)]
     fn run_audio_producer(
@@ -73,6 +71,7 @@ fn release(slot: usize) {
 
 pub(crate) struct RenderWorker {
     producer: AudioProducer,
+    wake: super::RenderWake,
     control: Arc<WorkerControl>,
 }
 
@@ -91,6 +90,12 @@ impl RenderWorker {
             .map_err(preparation_error)?;
         let control = WorkerControl::new(&output.consumer.memory).map_err(preparation_error)?;
         output.pump();
+        let wake = output
+            .producer
+            .lock()
+            .expect("new output renderer")
+            .wake
+            .clone();
         let Some(slot) = PRODUCERS.iter().position(|slot| {
             slot.claimed
                 .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
@@ -143,6 +148,7 @@ impl RenderWorker {
         Ok(Self {
             producer: worker,
             control,
+            wake,
         })
     }
 
@@ -156,7 +162,7 @@ impl RenderWorker {
 
     pub(in crate::output) fn shutdown(&mut self) {
         self.control.stopped.store(true, Ordering::Release);
-        self.producer.stop();
+        self.wake.notify();
     }
 }
 
@@ -175,22 +181,25 @@ pub fn audio_producer_failed(slot: usize) {
     }
 }
 
-/// Drive prepared PCM from the dedicated browser worker.
+/// Run prepared PCM production on the dedicated browser worker.
 ///
-/// The worker holds the producer only while it pumps, so the owner finds it
-/// back in the slot once the worker can no longer enter WASM.
+/// The worker holds the producer until it stops, so the owner finds it back
+/// in the slot once the worker can no longer enter WASM.
 #[wasm_bindgen]
-pub fn pump_audio_producer(slot: usize) -> bool {
+pub fn run_audio_producer_thread(slot: usize) {
     let Some(slot) = PRODUCERS.get(slot) else {
-        return false;
+        return;
     };
     let Some(state) = slot.producer.take() else {
-        return false;
+        return;
     };
-    let running = !state.control.stopped.load(Ordering::Acquire);
-    if running {
-        state.output.pump();
-    }
+    let wake = state
+        .output
+        .producer
+        .lock()
+        .expect("new output renderer")
+        .wake
+        .clone();
+    super::run(&state.output, &state.control, &wake);
     slot.producer.store(Some(state));
-    running
 }

@@ -129,3 +129,48 @@ fn output_setup_preserves_native_and_larger_requested_buffers() {
         assert_eq!(output, [0.0; 128]);
     }
 }
+
+#[test]
+fn web_bursts_survive_device_resampling_with_an_inherited_mixer_clock() {
+    for mix_rate in [22_050, 48_000] {
+        for device_rate in [44_100, 48_000, 96_000] {
+            for quantum in [128, 256] {
+                let source_frames = crate::resample::streaming_input_frames(
+                    quantum,
+                    1.0,
+                    f64::from(mix_rate),
+                    device_rate,
+                );
+                let runtime = playing_output(OutputPlatform::Web, 128, mix_rate, source_frames);
+                let consumer = &runtime.access.consumer;
+                consumer.activate(601, runtime.access.clock.session.device_epoch());
+                let mut adapter = convert::FormatAdapter::new(
+                    consumer.format,
+                    crate::AudioPcmFormat {
+                        sample_rate: device_rate,
+                        channels: 1,
+                    },
+                    &consumer.mix_layout,
+                    &consumer.memory,
+                )
+                .unwrap();
+                let mut output = vec![0.0; quantum];
+                let mut queued = 0;
+                let device_frames = device_rate as usize / 100;
+                for _ in 0..100 {
+                    while queued < device_frames {
+                        let operations = measure_memory_operations(|| {
+                            assert_eq!(consumer.render(601, &mut adapter, &mut output), 0);
+                        });
+                        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+                        assert!(output.iter().all(|&sample| (sample - 0.25).abs() < 1e-5));
+                        queued += quantum;
+                    }
+                    queued -= device_frames;
+                    runtime.access.pump();
+                }
+                assert_eq!(runtime.access.clock.sample_rate(), mix_rate);
+            }
+        }
+    }
+}

@@ -35,10 +35,12 @@ pub(super) struct PreparedConsumer {
     counters: Arc<counters::FrameCounters>,
     channels: usize,
     min_frames: usize,
+    wake: super::worker::RenderWake,
     _queues: Arc<crate::memory::MemoryReservation>,
 }
 
 pub(super) struct RenderProducer {
+    pub(super) wake: super::worker::RenderWake,
     activated: bool,
     mixer: MixerEngine,
     resources: crate::mixer::control::RenderResources,
@@ -98,7 +100,9 @@ impl RenderProducer {
             max_frames,
             &control.memory,
         )?;
+        let wake = super::worker::RenderWake::new(&control.memory)?;
         let consumer = PreparedConsumer {
+            wake: wake.clone(),
             mix_layout,
             ready: ready_rx,
             recycled: recycled_tx,
@@ -112,6 +116,7 @@ impl RenderProducer {
         };
         let generation = control.current_generation();
         let producer = Self {
+            wake,
             activated: false,
             mixer,
             resources,
@@ -359,6 +364,7 @@ impl PreparedConsumer {
                 self.current = Some(block);
                 return false;
             }
+            self.wake.notify();
         }
     }
 
@@ -444,6 +450,7 @@ impl PreparedConsumer {
         let start = self.clock.current_samples();
         let mut written = 0;
         let mut missing = 0;
+        let mut returned = false;
         while written < frames {
             let sample = start.saturating_add(written as u64);
             if !self.select_block(sample) {
@@ -472,10 +479,15 @@ impl PreparedConsumer {
                 let block = self.current.take().expect("consumed prepared block");
                 if let Err(rtrb::PushError::Full(block)) = self.recycled.push(block) {
                     self.current = Some(block);
+                } else {
+                    returned = true;
                 }
             }
         }
         self.clock.advance_rendered(frames as u64);
+        if returned || missing != 0 {
+            self.wake.notify();
+        }
         missing
     }
 }
