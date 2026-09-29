@@ -26,6 +26,26 @@ fields = [
 ]
 
 [[functions]]
+name = "acacia_audio_clip_get_speaker_layout"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out", type = "*mut AudioSpeakerLayout" },
+]
+
+[[functions]]
+name = "acacia_audio_clip_with_speaker_layout"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "layout", type = "*const AudioSpeakerLayout" },
+    { name = "out_id", type = "*mut u8" },
+    { name = "out_handle", type = "*mut u64" },
+]
+
+[[functions]]
 name = "acacia_audio_clip_get_cue_count"
 package = "acacia-audio"
 returns = "i32"

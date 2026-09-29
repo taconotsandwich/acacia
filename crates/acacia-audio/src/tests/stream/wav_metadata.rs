@@ -57,6 +57,81 @@ fn metadata() -> Vec<u8> {
     result
 }
 
+fn extensible_wav(mask: u32) -> Vec<u8> {
+    let mut format = Vec::new();
+    format.extend(0xfffeu16.to_le_bytes());
+    format.extend(6u16.to_le_bytes());
+    format.extend(48_000u32.to_le_bytes());
+    format.extend((48_000u32 * 24).to_le_bytes());
+    format.extend(24u16.to_le_bytes());
+    format.extend(32u16.to_le_bytes());
+    format.extend(22u16.to_le_bytes());
+    format.extend(32u16.to_le_bytes());
+    format.extend(mask.to_le_bytes());
+    format.extend(3u16.to_le_bytes());
+    format.extend([0, 0, 0, 0, 16, 0, 128, 0, 0, 170, 0, 56, 155, 113]);
+    let mut payload = b"WAVE".to_vec();
+    payload.extend(chunk(b"fmt ", &format));
+    let data: Vec<_> = (0..96)
+        .flat_map(|index| (index as f32 / 128.0).to_le_bytes())
+        .collect();
+    payload.extend(chunk(b"data", &data));
+    chunk(b"RIFF", &payload)
+}
+
+#[test]
+fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
+    use crate::{Speaker, SpeakerLayout};
+    for mask in [0, 0x3f, 0x60f] {
+        let source = extensible_wav(mask);
+        let expected = SpeakerLayout::from_wave_mask(mask, 6).unwrap();
+        let metadata = AudioClipMetadata::from_wav(&source, 16).unwrap();
+        assert_eq!(metadata.speaker_layout.is_some(), mask != 0);
+        let mut ctx = LoadContext::new(acacia_core::AssetId::new());
+        let raw = crate::stream::wav::WavLoader
+            .load(&source, &mut ctx)
+            .unwrap();
+        assert_eq!(raw.speaker_layout().unwrap(), expected);
+        if mask != 0 {
+            assert_eq!(
+                expected.speakers().unwrap()[4],
+                if mask == 0x3f {
+                    Speaker::BackLeft
+                } else {
+                    Speaker::SideLeft
+                }
+            );
+        }
+        for load_type in [AudioClipLoadType::Buffer, AudioClipLoadType::Streaming] {
+            let mut imported = Vec::new();
+            crate::stream::imported::write_imported_audio_header(
+                AudioCodec::Wav,
+                load_type,
+                48_000,
+                6,
+                16,
+                source.len(),
+                &mut imported,
+            )
+            .unwrap();
+            imported.extend(&source);
+            let clip = crate::stream::wav::WavLoader
+                .load(&imported, &mut ctx)
+                .unwrap();
+            assert_eq!(clip.speaker_layout().unwrap(), expected);
+            assert_eq!(clip.load_type, load_type);
+            if let crate::AudioClipData::Buffer(samples) = &clip.data {
+                assert_eq!(samples[95], 95.0 / 128.0);
+            }
+        }
+    }
+    for invalid in [1, 0x8000001f] {
+        let source = extensible_wav(invalid);
+        assert!(AudioClipMetadata::from_wav(&source, 16).is_err());
+        assert!(crate::stream::probe::probe(&source).is_err());
+    }
+}
+
 #[test]
 fn cues_labels_and_sample_loops_survive_raw_buffered_and_streamed_imports() {
     let source = wav(&metadata());

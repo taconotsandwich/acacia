@@ -2368,6 +2368,52 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_get_speaker_layout")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_clip_get_speaker_layout_native(ulong handle, IntPtr @out);
+
+    internal static StatusCode acacia_audio_clip_get_speaker_layout(ulong handle, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clip_get_speaker_layout_native(handle, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clip_get_speaker_layout_native(handle, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clip_get_speaker_layout", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_with_speaker_layout")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_clip_with_speaker_layout_native(ulong handle, IntPtr layout, IntPtr out_id, IntPtr out_handle);
+
+    internal static StatusCode acacia_audio_clip_with_speaker_layout(ulong handle, IntPtr layout, IntPtr out_id, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clip_with_speaker_layout_native(handle, layout, out_id, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clip_with_speaker_layout_native(handle, layout, out_id, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clip_with_speaker_layout", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_get_cue_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_clip_get_cue_count_native(ulong handle);

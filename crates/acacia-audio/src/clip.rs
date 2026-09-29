@@ -57,6 +57,29 @@ pub struct AudioClip {
 }
 
 impl AudioClip {
+    pub fn speaker_layout(&self) -> Result<crate::SpeakerLayout, crate::AudioError> {
+        match &self.metadata.speaker_layout {
+            Some(layout) if layout.channels() != usize::from(self.channels) => Err(
+                crate::channels::invalid("clip speaker layout must match its channel count"),
+            ),
+            Some(layout) => Ok(layout.clone()),
+            None => crate::SpeakerLayout::for_channels(self.channels),
+        }
+    }
+
+    pub fn with_speaker_layout(
+        mut self,
+        layout: crate::SpeakerLayout,
+    ) -> Result<Self, crate::AudioError> {
+        if layout.channels() != usize::from(self.channels) {
+            return Err(crate::channels::invalid(
+                "clip speaker layout must match its channel count",
+            ));
+        }
+        Arc::make_mut(&mut self.metadata).speaker_layout = Some(layout);
+        Ok(self)
+    }
+
     pub fn buffered(
         data: Arc<[f32]>,
         sample_rate: u32,

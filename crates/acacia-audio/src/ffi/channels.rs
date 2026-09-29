@@ -72,7 +72,7 @@ impl From<&SpeakerLayout> for FfiAudioSpeakerLayout {
     }
 }
 
-fn layout(
+pub(super) fn layout(
     arg: &'static str,
     value: In<'_, FfiAudioSpeakerLayout>,
 ) -> Result<SpeakerLayout, StatusCode> {

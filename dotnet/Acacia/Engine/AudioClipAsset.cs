@@ -19,6 +19,27 @@ public readonly record struct AudioSampleLoop(uint Id, uint Kind, ulong Start, u
 
 public sealed partial class AudioClipAsset
 {
+    public unsafe AudioSpeakerLayout SpeakerLayout
+    {
+        get
+        {
+            FfiAudioSpeakerLayout layout;
+            AudioInterop.Check(NativeMethods.acacia_audio_clip_get_speaker_layout(Handle, (IntPtr)(&layout)), "Audio clip layout read failed");
+            return AudioSpeakerLayout.FromNative(layout);
+        }
+    }
+
+    public unsafe AssetHandle<AudioClipAsset> WithSpeakerLayout(AudioSpeakerLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        FfiAudioSpeakerLayout value = layout.ToNative();
+        byte* id = stackalloc byte[16];
+        ulong handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_clip_with_speaker_layout(
+            Handle, (IntPtr)(&value), (IntPtr)id, (IntPtr)(&handle)), "Audio clip layout assignment failed");
+        return FromNative(id, handle);
+    }
+
     public unsafe AudioCue[] Cues
     {
         get

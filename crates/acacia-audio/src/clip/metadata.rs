@@ -28,6 +28,8 @@ pub struct AudioSampleLoop {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AudioClipMetadata {
+    #[serde(default)]
+    pub speaker_layout: Option<crate::SpeakerLayout>,
     /// Ordered by source frame, then identifier.
     pub cues: Vec<AudioCue>,
     /// Stored in the sampler's original loop order.

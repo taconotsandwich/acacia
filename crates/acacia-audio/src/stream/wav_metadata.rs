@@ -21,11 +21,21 @@ impl AudioClipMetadata {
             .get(12..end)
             .ok_or_else(|| decode_error("WAV RIFF payload is truncated"))?;
         let mut metadata = Self::default();
+        let mut format_seen = false;
         let mut labels = BTreeMap::new();
         let mut notes = BTreeMap::new();
         let mut text_bytes = 0usize;
         chunks(payload, |id, data| {
             match id {
+                b"fmt " => {
+                    if format_seen {
+                        return Err(decode_error("WAV format chunk is repeated"));
+                    }
+                    format_seen = true;
+                    metadata.speaker_layout =
+                        super::wav_format::WavFormat::parse(data, data.len() as u64)?
+                            .speaker_layout;
+                }
                 b"cue " => read_cues(data, frames, &mut metadata.cues)?,
                 b"smpl" => read_loops(data, frames, &mut metadata.loops)?,
                 b"LIST" if data.get(..4) == Some(b"adtl") => {

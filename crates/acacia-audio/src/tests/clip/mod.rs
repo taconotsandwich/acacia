@@ -2,6 +2,38 @@ use super::*;
 use std::sync::Arc;
 
 #[test]
+fn assigning_speaker_layout_shares_audio_but_keeps_metadata_independent() {
+    let clip = AudioClip::buffered(vec![0.25; 96].into(), 48_000, 6, 16, 0.0);
+    assert_eq!(
+        clip.speaker_layout().unwrap(),
+        crate::SpeakerLayout::discrete(6).unwrap()
+    );
+    let mut assigned = clip
+        .clone()
+        .with_speaker_layout(crate::SpeakerLayout::surround_5_1())
+        .unwrap();
+    assert_eq!(
+        assigned.speaker_layout().unwrap(),
+        crate::SpeakerLayout::surround_5_1()
+    );
+    assert!(clip.metadata.speaker_layout.is_none());
+    let (AudioClipData::Buffer(original), AudioClipData::Buffer(shared)) =
+        (&clip.data, &assigned.data)
+    else {
+        panic!("buffered data")
+    };
+    assert!(Arc::ptr_eq(original, shared));
+    assert!(!Arc::ptr_eq(&clip.metadata, &assigned.metadata));
+    assert!(
+        clip.clone()
+            .with_speaker_layout(crate::SpeakerLayout::stereo())
+            .is_err()
+    );
+    assigned.channels = 2;
+    assert!(assigned.speaker_layout().is_err());
+}
+
+#[test]
 fn audio_clip_is_asset() {
     let clip = AudioClip {
         metadata: Default::default(),

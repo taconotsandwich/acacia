@@ -60,6 +60,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_mixer_get_bus_soloed,
         acacia_audio_mixer_get_bus_cost,
         acacia_audio_clip_get_cue_count,
+        acacia_audio_clip_get_speaker_layout,
+        acacia_audio_clip_with_speaker_layout,
         acacia_audio_clip_get_loop_count,
         acacia_audio_clip_get_cue,
         acacia_audio_clip_get_cue_text,

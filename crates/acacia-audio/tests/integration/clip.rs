@@ -17,6 +17,100 @@ fn cue_text(handle: u64, kind: u8, out: Option<&mut [u8]>, capacity: i32) -> i32
 }
 
 #[test]
+fn clip_layout_assignments_share_pcm_and_outlive_the_original_handle() {
+    use acacia_audio::SpeakerLayout;
+    use acacia_audio::ffi::{
+        acacia_audio_clip_get_speaker_layout, acacia_audio_clip_with_speaker_layout,
+    };
+    use acacia_loader::handle::{Handle, UntypedHandle};
+    use acacia_scripting_core::{FfiAudioSpeakerLayout, assets::alloc_asset_handle};
+    let clip = AudioClip::buffered(vec![0.25; 96].into(), 48_000, 6, 16, 16.0 / 48_000.0);
+    let typed = Handle::new(acacia_core::AssetId::new());
+    typed.set_loading();
+    assert!(typed.set_loaded(clip));
+    let original = alloc_asset_handle(UntypedHandle::from_typed(&typed));
+    let layout = FfiAudioSpeakerLayout::from(&SpeakerLayout::surround_5_1());
+    let mut output = FfiAudioSpeakerLayout::from(&SpeakerLayout::stereo());
+    assert_eq!(
+        acacia_audio_clip_get_speaker_layout(original, Out::from(&mut output)),
+        StatusCode::Ok
+    );
+    assert_eq!((output.channels, output.speaker_count), (6, 0));
+    let mut id = [99; 16];
+    let mut assigned = 123;
+    let invalid = FfiAudioSpeakerLayout::from(&SpeakerLayout::stereo());
+    assert_eq!(
+        acacia_audio_clip_with_speaker_layout(
+            original,
+            Some(&invalid),
+            Out::from(&mut id),
+            Out::from(&mut assigned),
+        ),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(assigned, 123);
+    assert_eq!(id, [99; 16]);
+    assert_eq!(
+        acacia_audio_clip_with_speaker_layout(
+            original,
+            Some(&layout),
+            Out::null(),
+            Out::from(&mut assigned),
+        ),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_audio_clip_with_speaker_layout(
+            original,
+            None,
+            Out::from(&mut id),
+            Out::from(&mut assigned),
+        ),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_audio_clip_with_speaker_layout(
+            original,
+            Some(&layout),
+            Out::from(&mut id),
+            Out::from(&mut assigned),
+        ),
+        StatusCode::Ok
+    );
+    let first = loaded_asset::<AudioClip>(original).unwrap();
+    let second = loaded_asset::<AudioClip>(assigned).unwrap();
+    assert!(first.metadata.speaker_layout.is_none());
+    assert_eq!(
+        second.speaker_layout().unwrap(),
+        SpeakerLayout::surround_5_1()
+    );
+    let (AudioClipData::Buffer(first), AudioClipData::Buffer(second)) = (&first.data, &second.data)
+    else {
+        panic!("buffered clips")
+    };
+    assert!(std::sync::Arc::ptr_eq(first, second));
+    release_asset_handle(original).unwrap();
+    assert_eq!(
+        acacia_audio_clip_get_speaker_layout(assigned, Out::from(&mut output)),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        SpeakerLayout::try_from(output).unwrap(),
+        SpeakerLayout::surround_5_1()
+    );
+    assert_eq!(
+        acacia_audio_clip_get_speaker_layout(original, Out::from(&mut output)),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!((output.channels, output.speaker_count), (6, 6));
+    release_asset_handle(assigned).unwrap();
+    assert_eq!(
+        acacia_audio_clip_get_speaker_layout(assigned, Out::from(&mut output)),
+        StatusCode::InvalidArgument
+    );
+}
+
+#[test]
 fn clip_metadata_roundtrips_and_rejects_invalid_reads_without_overwriting_outputs() {
     use acacia_audio::ffi::*;
     use acacia_audio::{AudioClipMetadata, AudioCue, AudioSampleLoop};
@@ -27,6 +121,7 @@ fn clip_metadata_roundtrips_and_rejects_invalid_reads_without_overwriting_output
     use super::support::kept;
     let mut clip = AudioClip::generated(Waveform::Sine, 440.0, 1.0, 48000);
     clip.metadata = std::sync::Arc::new(AudioClipMetadata {
+        speaker_layout: None,
         cues: vec![AudioCue {
             id: 17,
             frame: 123,

@@ -1,7 +1,54 @@
-use acacia_scripting_core::abi::{self, Out};
-use acacia_scripting_core::{FfiAudioCue, FfiAudioSampleLoop, StatusCode};
+use acacia_scripting_core::abi::{self, ArgError, IdOut, In, Out};
+use acacia_scripting_core::error_buffer::report;
+use acacia_scripting_core::{FfiAudioCue, FfiAudioSampleLoop, FfiAudioSpeakerLayout, StatusCode};
 
-use super::{clip::resolve_audio_clip_handle, value};
+use super::{clip::resolve_audio_clip_handle, status_from_audio_error, value};
+
+/// Read the clip's speaker layout, the default for its channel count when the
+/// source declared none. Failures leave `out` unchanged.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clip_get_speaker_layout(
+    handle: u64,
+    out: Out<'_, FfiAudioSpeakerLayout>,
+) -> StatusCode {
+    let result = resolve_audio_clip_handle(handle).and_then(|clip| {
+        clip.speaker_layout()
+            .map(|layout| FfiAudioSpeakerLayout::from(&layout))
+            .map_err(status_from_audio_error)
+    });
+    value::write(out, result)
+}
+
+/// Publishes a copy of the clip carrying `layout` and sharing its PCM. The
+/// returned asset handle owns the copy until released with `acacia_handle_release`.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clip_with_speaker_layout(
+    handle: u64,
+    layout: In<'_, FfiAudioSpeakerLayout>,
+    out_id: IdOut<'_>,
+    out_handle: Out<'_, u64>,
+) -> StatusCode {
+    if out_id.is_null() {
+        return report("out_id", ArgError::Null { len: None });
+    }
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
+    let layout = match super::channels::layout("layout", layout) {
+        Ok(layout) => layout,
+        Err(status) => return status,
+    };
+    let result = resolve_audio_clip_handle(handle).and_then(|clip| {
+        clip.as_ref()
+            .clone()
+            .with_speaker_layout(layout)
+            .map_err(status_from_audio_error)
+    });
+    match result {
+        Ok(clip) => super::clip::publish_audio_clip(clip, out_id, out_handle),
+        Err(status) => status,
+    }
+}
 
 /// Number of cues, or -1 on invalid handle or an unrepresentable count.
 #[unsafe(no_mangle)]

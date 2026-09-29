@@ -4,6 +4,25 @@ namespace Acacia.Engine.Tests;
 
 public sealed class AudioClipAssetTests
 {
+    [Fact]
+    public void ClipLayoutAssignmentHasIndependentOwnershipAndRejectsChannelMismatch()
+    {
+        using var original = AudioClipAsset.Generated(AudioWaveform.Sine, 440, 0.01);
+        Assert.Equal(AudioSpeakerLayout.Mono.Speakers.ToArray(), original.Asset.SpeakerLayout.Speakers.ToArray());
+        using var assigned = original.Asset.WithSpeakerLayout(new AudioSpeakerLayout([AudioSpeaker.FrontLeft]));
+        Assert.NotEqual(original.Ref.Id, assigned.Ref.Id);
+        Assert.Equal(new[] { AudioSpeaker.FrontLeft }, assigned.Asset.SpeakerLayout.Speakers.ToArray());
+        Assert.Equal(new[] { AudioSpeaker.FrontCenter }, original.Asset.SpeakerLayout.Speakers.ToArray());
+        Assert.Throws<InvalidOperationException>(() => original.Asset.WithSpeakerLayout(AudioSpeakerLayout.Stereo));
+        Assert.Throws<ArgumentNullException>(() => original.Asset.WithSpeakerLayout(null!));
+        original.Dispose();
+        var clip = assigned.Asset;
+        Assert.Equal(0.01, clip.Duration);
+        Assert.Equal(new[] { AudioSpeaker.FrontLeft }, clip.SpeakerLayout.Speakers.ToArray());
+        assigned.Dispose();
+        Assert.Throws<InvalidOperationException>(() => clip.SpeakerLayout);
+    }
+
     [Theory]
     [InlineData(AudioWaveform.Sine)]
     [InlineData(AudioWaveform.Square)]

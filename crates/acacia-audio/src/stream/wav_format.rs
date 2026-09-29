@@ -4,6 +4,8 @@ use super::decode_error;
 use crate::AudioError;
 
 pub(super) struct WavFormat {
+    #[cfg(feature = "wav")]
+    pub speaker_layout: Option<crate::SpeakerLayout>,
     pub sample_rate: u32,
     pub channels: u16,
     pub bytes_per_sample: usize,
@@ -55,7 +57,10 @@ impl WavFormat {
         Err(decode_error("WAV has no audio data chunk"))
     }
 
-    fn parse(bytes: &[u8], length: u64) -> Result<Self, AudioError> {
+    pub(super) fn parse(bytes: &[u8], length: u64) -> Result<Self, AudioError> {
+        if bytes.len() < 16 || length < 16 {
+            return Err(decode_error("WAV format chunk is truncated"));
+        }
         let tag = u16_at(bytes, 0);
         let channels = u16_at(bytes, 2);
         let sample_rate = u32_at(bytes, 4);
@@ -70,7 +75,7 @@ impl WavFormat {
         {
             return Err(decode_error("WAV sample format is invalid"));
         }
-        let tag = if tag == 0xfffe {
+        let (tag, mask) = if tag == 0xfffe {
             if bytes.len() < 40
                 || u16_at(bytes, 16) < 22
                 || u64::from(u16_at(bytes, 16)) + 18 > length
@@ -80,19 +85,27 @@ impl WavFormat {
                 return Err(decode_error("WAV extensible format is invalid"));
             }
             let mask = u32_at(bytes, 20);
-            if mask != 0 && mask.count_ones() != u32::from(channels) {
-                return Err(decode_error("WAV speaker mask does not match channels"));
-            }
-            u16_at(bytes, 24)
+            (u16_at(bytes, 24), mask)
         } else {
-            tag
+            (tag, 0)
         };
+        if mask != 0
+            && (mask.count_ones() != u32::from(channels) || mask >> crate::Speaker::ALL.len() != 0)
+        {
+            return Err(decode_error(
+                "WAV speaker mask contains unknown speakers or does not match channels",
+            ));
+        }
         if ![1, 3].contains(&tag) || (tag == 3 && bits != 32) {
             return Err(decode_error(
                 "WAV requires integer PCM or 32-bit float samples",
             ));
         }
         Ok(Self {
+            #[cfg(feature = "wav")]
+            speaker_layout: (mask != 0)
+                .then(|| crate::SpeakerLayout::from_wave_mask(mask, channels))
+                .transpose()?,
             sample_rate,
             channels,
             bytes_per_sample: usize::from(bits / 8),
