@@ -4,6 +4,7 @@ use acacia_core::AssetId;
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::alloc_asset_handle;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiAudioAmbisonicOptions, StatusCode};
 
@@ -147,4 +148,156 @@ fn ambisonic_ffi_rejects_invalid_formats_or_rotations_before_starting() {
     })
     .expect("no world is bound");
     assert!(rx.is_empty());
+}
+
+#[test]
+fn buffered_ffi_assets_copy_pcm_share_metadata_variants_and_select_decoding() {
+    use acacia_audio::{AmbisonicFormat, AudioClipData};
+    use acacia_scripting_core::assets::{loaded_asset, release_asset_handle};
+    let (mut world, rx) = audio_world();
+    rx.try_iter().for_each(drop);
+    let mut samples = [1.0, 1.0, 0.0, 0.0];
+    let mut id = [0; 16];
+    let (mut original, mut tagged, mut cleared) = (0, 0, 0);
+    let (mut format, mut present, mut voice) = (99, 99, 0);
+    // SAFETY: `samples` holds the four readable floats claimed.
+    let status = unsafe {
+        acacia_audio_clip_buffered(
+            samples.as_ptr(),
+            4,
+            48_000,
+            4,
+            Out::from(&mut id),
+            Out::from(&mut original),
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
+    samples.fill(99.0);
+    assert_eq!(
+        acacia_audio_clip_with_ambisonic_format(
+            original,
+            0,
+            Out::from(&mut id),
+            Out::from(&mut tagged)
+        ),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_audio_clip_with_ambisonic_format(
+            tagged,
+            -1,
+            Out::from(&mut id),
+            Out::from(&mut cleared)
+        ),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_audio_clip_get_ambisonic_format(
+            original,
+            Out::from(&mut format),
+            Out::from(&mut present)
+        ),
+        StatusCode::Ok
+    );
+    assert_eq!(present, 0);
+    assert_eq!(
+        acacia_audio_clip_get_ambisonic_format(
+            tagged,
+            Out::from(&mut format),
+            Out::from(&mut present)
+        ),
+        StatusCode::Ok
+    );
+    assert_eq!((format, present), (0, 1));
+    let left = loaded_asset::<AudioClip>(original).unwrap();
+    let right = loaded_asset::<AudioClip>(tagged).unwrap();
+    let (AudioClipData::Buffer(left), AudioClipData::Buffer(right)) = (&left.data, &right.data)
+    else {
+        unreachable!()
+    };
+    assert!(std::sync::Arc::ptr_eq(left, right));
+    assert_eq!(&**left, &[1.0, 1.0, 0.0, 0.0]);
+    assert_ne!(&**left, &samples);
+    assert_eq!(
+        loaded_asset::<AudioClip>(tagged)
+            .unwrap()
+            .ambisonic_format(),
+        Some(AmbisonicFormat::Ambix)
+    );
+    release_asset_handle(original).unwrap();
+    enter_world(&mut world, |_| {
+        // SAFETY: the spatializer name and the markers are null with zero
+        // lengths.
+        let status = unsafe {
+            acacia_audio_play(
+                tagged,
+                None,
+                std::ptr::null(),
+                0,
+                None,
+                std::ptr::null(),
+                0,
+                None,
+                None,
+                None,
+                Out::from(&mut voice),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+    })
+    .expect("no world is bound");
+    let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
+        panic!("clip play");
+    };
+    assert!(start.ambisonic.is_some());
+    assert_eq!(
+        acacia_audio_clip_get_ambisonic_format(
+            cleared,
+            Out::from(&mut format),
+            Out::from(&mut present)
+        ),
+        StatusCode::Ok
+    );
+    assert_eq!(present, 0);
+    release_asset_handle(tagged).unwrap();
+    release_asset_handle(cleared).unwrap();
+}
+
+#[test]
+fn invalid_buffered_ffi_inputs_preserve_output_storage() {
+    let samples = [0.25; 4];
+    let mut id = [99; 16];
+    let mut handle = 123;
+    for (count, rate, channels) in [(3, 48_000, 2), (4, 0, 4), (4, 48_000, 0), (0, 48_000, 65)] {
+        // SAFETY: `samples` holds at least the `count` readable floats claimed.
+        let status = unsafe {
+            acacia_audio_clip_buffered(
+                samples.as_ptr(),
+                count,
+                rate,
+                channels,
+                Out::from(&mut id),
+                Out::from(&mut handle),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(id, [99; 16]);
+        assert_eq!(handle, 123);
+    }
+    // SAFETY: a null `samples` with a nonzero length is reported before it is
+    // read.
+    let status = unsafe {
+        acacia_audio_clip_buffered(
+            std::ptr::null(),
+            4,
+            48_000,
+            4,
+            Out::from(&mut id),
+            Out::from(&mut handle),
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "samples: null pointer with length 4");
+    assert_eq!(id, [99; 16]);
+    assert_eq!(handle, 123);
 }

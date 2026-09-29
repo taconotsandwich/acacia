@@ -19,6 +19,37 @@ public readonly record struct AudioSampleLoop(uint Id, uint Kind, ulong Start, u
 
 public sealed partial class AudioClipAsset
 {
+    public unsafe AudioAmbisonicFormat? AmbisonicFormat
+    {
+        get
+        {
+            byte format, present;
+            AudioInterop.Check(NativeMethods.acacia_audio_clip_get_ambisonic_format(Handle, (IntPtr)(&format), (IntPtr)(&present)), "Audio soundfield format read failed");
+            return present == 0 ? null : (AudioAmbisonicFormat)format;
+        }
+    }
+
+    public unsafe AssetHandle<AudioClipAsset> WithAmbisonicFormat(AudioAmbisonicFormat? format)
+    {
+        if (format is { } value) EnumGuards.ThrowIfUndefined(value, nameof(format));
+        byte* id = stackalloc byte[16];
+        ulong handle;
+        AudioInterop.Check(NativeMethods.acacia_audio_clip_with_ambisonic_format(Handle, format is { } selected ? (int)selected : -1, (IntPtr)id, (IntPtr)(&handle)), "Audio soundfield format assignment failed");
+        return FromNative(id, handle);
+    }
+
+    public static unsafe AssetHandle<AudioClipAsset> Buffered(ReadOnlySpan<float> samples, uint sampleRate = 48_000, ushort channels = 2)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(sampleRate);
+        if (channels is 0 or > 64) throw new ArgumentOutOfRangeException(nameof(channels));
+        if (samples.Length % channels != 0) throw new ArgumentException("PCM must contain complete interleaved frames.", nameof(samples));
+        byte* id = stackalloc byte[16];
+        ulong handle;
+        fixed (float* data = samples)
+            AudioInterop.Check(NativeMethods.acacia_audio_clip_buffered((IntPtr)data, (uint)samples.Length, sampleRate, channels, (IntPtr)id, (IntPtr)(&handle)), "Buffered audio clip creation failed");
+        return FromNative(id, handle);
+    }
+
     public unsafe AudioSpeakerLayout SpeakerLayout
     {
         get

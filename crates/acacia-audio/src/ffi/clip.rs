@@ -3,12 +3,59 @@ use std::sync::Arc;
 use acacia_core::AssetId;
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, IdOut, Out};
+use acacia_scripting_core::abi::{self, ArgError, IdOut, Out};
 use acacia_scripting_core::assets::{alloc_asset_handle, loaded_asset};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 
 use super::value;
 use crate::{AudioClip, Waveform};
+
+/// Copies complete interleaved PCM frames into a loaded clip. The returned
+/// asset handle owns the clip until released with `acacia_handle_release`.
+///
+/// # Safety
+///
+/// `samples` points to `len` readable floats, or `len` is 0.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_clip_buffered(
+    samples: *const f32,
+    len: u32,
+    sample_rate: u32,
+    channels: u16,
+    out_id: IdOut<'_>,
+    out_handle: Out<'_, u64>,
+) -> StatusCode {
+    if out_id.is_null() {
+        return report("out_id", ArgError::Null { len: None });
+    }
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
+    if sample_rate == 0
+        || channels == 0
+        || usize::from(channels) > crate::MAX_AUDIO_CHANNELS
+        || !len.is_multiple_of(u32::from(channels))
+    {
+        return value::invalid(
+            "buffered audio requires a positive sample rate, 1..=64 channels, and whole frames",
+        );
+    }
+    // SAFETY: the caller passes `samples` as `len` readable floats, or a zero
+    // length.
+    let samples = match unsafe { abi::slice(samples, len) } {
+        Ok(samples) => samples,
+        Err(err) => return report("samples", err),
+    };
+    let frames = u64::from(len) / u64::from(channels);
+    let clip = AudioClip::buffered(
+        Arc::from(samples),
+        sample_rate,
+        channels,
+        frames,
+        frames as f64 / f64::from(sample_rate),
+    );
+    publish_audio_clip(clip, out_id, out_handle)
+}
 
 /// The returned asset handle owns the clip until released with `acacia_handle_release`.
 #[unsafe(no_mangle)]

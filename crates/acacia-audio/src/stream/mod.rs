@@ -103,6 +103,13 @@ mod clip_loader {
             }
             clip
         };
+        let clip = if let Some(format) = imported.as_ref().and_then(|value| value.ambisonic_format)
+        {
+            clip.with_ambisonic_format(Some(format))
+                .map_err(|error| AssetError::Deserialize(error.to_string()))?
+        } else {
+            clip
+        };
         Ok(clip)
     }
 

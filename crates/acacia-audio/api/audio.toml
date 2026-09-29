@@ -4531,6 +4531,43 @@ fields = [
 ]
 
 [[functions]]
+name = "acacia_audio_clip_buffered"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "samples", type = "*const f32", web_length = "len" },
+    { name = "len", type = "u32" },
+    { name = "sample_rate", type = "u32" },
+    { name = "channels", type = "u16" },
+    { name = "out_id", type = "*mut u8" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Copy complete interleaved PCM frames into a loaded clip. Outputs own a clip UUID and handle."
+
+[[functions]]
+name = "acacia_audio_clip_get_ambisonic_format"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "format", type = "*mut u8", web_single_value = true },
+    { name = "present", type = "*mut u8", web_single_value = true },
+]
+doc = "Query optional first-order soundfield metadata: 0 Ambix, 1 FuMa. Present is zero for ordinary PCM."
+
+[[functions]]
+name = "acacia_audio_clip_with_ambisonic_format"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "format", type = "i32" },
+    { name = "out_id", type = "*mut u8" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Share a clip's PCM with soundfield metadata: -1 clears, 0 Ambix, 1 FuMa. Soundfields require four channels."
+
+[[functions]]
 name = "acacia_audio_voice_get_ambisonic_options"
 package = "acacia-audio"
 returns = "StatusCode"

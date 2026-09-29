@@ -121,6 +121,7 @@ fn clip_metadata_roundtrips_and_rejects_invalid_reads_without_overwriting_output
     use super::support::kept;
     let mut clip = AudioClip::generated(Waveform::Sine, 440.0, 1.0, 48000);
     clip.metadata = std::sync::Arc::new(AudioClipMetadata {
+        ambisonic_format: None,
         speaker_layout: None,
         cues: vec![AudioCue {
             id: 17,

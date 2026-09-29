@@ -157,11 +157,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_set_sidechain();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_buffered();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_channels();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_duration();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_generated();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_get_ambisonic_format();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_get_cue();
         #[cfg(feature = "acacia-audio")]
@@ -178,6 +182,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_clip_load_type();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_sample_rate();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_clip_with_ambisonic_format();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_with_speaker_layout();
         #[cfg(feature = "acacia-audio")]
@@ -3045,11 +3051,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_set_sidechain as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_buffered as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_channels as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_duration as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_generated as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_get_ambisonic_format as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_get_cue as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -3066,6 +3076,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_clip_load_type as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_sample_rate as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_clip_with_ambisonic_format as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_with_speaker_layout as *const () as usize);
     #[cfg(feature = "acacia-audio")]

@@ -117,6 +117,7 @@ fn imported_mp3_loaders_preserve_streaming_and_decode_buffers() {
             2,
             22_050,
             VBR_ID3.len(),
+            None,
             &mut bytes,
         )
         .unwrap();

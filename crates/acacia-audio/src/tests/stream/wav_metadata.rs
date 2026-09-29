@@ -137,6 +137,7 @@ fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
                 channels,
                 16,
                 source.len(),
+                None,
                 &mut imported,
             )
             .unwrap();
@@ -196,6 +197,7 @@ fn cues_labels_and_sample_loops_survive_raw_buffered_and_streamed_imports() {
             2,
             100,
             source.len(),
+            None,
             &mut imported,
         )
         .unwrap();

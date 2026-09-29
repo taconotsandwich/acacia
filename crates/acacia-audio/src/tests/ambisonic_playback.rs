@@ -353,3 +353,50 @@ fn ambisonic_graph_output_rotates_across_surround_speakers_without_feeding_lfe()
         }
     }
 }
+
+#[test]
+fn clip_soundfield_metadata_selects_decoding_and_shares_original_pcm() {
+    let original = AudioClip::buffered([1.0, 1.0, 0.0, 0.0].repeat(64).into(), 48_000, 4, 64, 0.0);
+    let tagged = original
+        .clone()
+        .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
+        .unwrap();
+    let (AudioClipData::Buffer(left), AudioClipData::Buffer(right)) =
+        (&original.data, &tagged.data)
+    else {
+        unreachable!()
+    };
+    assert!(std::sync::Arc::ptr_eq(left, right));
+    assert_eq!(original.ambisonic_format(), None);
+    assert!(
+        tagged
+            .clone()
+            .with_speaker_layout(SpeakerLayout::quad())
+            .is_err()
+    );
+    let cleared = tagged.clone().with_ambisonic_format(None).unwrap();
+    assert!(
+        cleared
+            .clone()
+            .with_speaker_layout(SpeakerLayout::quad())
+            .is_ok()
+    );
+    assert!(
+        clip(2, 48_000)
+            .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
+            .is_err()
+    );
+    let (mut audio, mut mixer, rx) = engine(8);
+    let voice = audio.play(&tagged, &PlayOptions::default()).unwrap();
+    assert_eq!(
+        audio
+            .voice_ambisonic_options(voice)
+            .unwrap()
+            .unwrap()
+            .format,
+        AmbisonicFormat::Ambix
+    );
+    let mut output = [0.0; 16];
+    render(&mut mixer, &rx, &mut output);
+    close(&output, [1.0, 0.0]);
+}

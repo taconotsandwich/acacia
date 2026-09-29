@@ -16,6 +16,19 @@ pub const DEFAULT_STREAMING_THRESHOLD_SECONDS: f64 = 2.0;
 pub fn audio_import_settings_schema() -> ImporterSettingsSchema {
     ImporterSettingsSchema::new([
         (
+            "ambisonic_format",
+            ImporterSettingField::new(
+                ImporterSettingType::Choice {
+                    values: ["auto", "none", "ambix", "fuma"]
+                        .into_iter()
+                        .map(str::to_string)
+                        .collect(),
+                },
+                ImporterSettingValue::String("auto".to_string()),
+            )
+            .expect("ambisonic format setting must be valid"),
+        ),
+        (
             "load_type",
             ImporterSettingField::new(
                 ImporterSettingType::Choice {
@@ -71,8 +84,39 @@ impl AudioFormat {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AudioImportSettings {
+    pub ambisonic_format: AudioImportAmbisonic,
     pub load_type: AudioImportLoadType,
     pub streaming_threshold_seconds: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AudioImportAmbisonic {
+    Auto,
+    None,
+    Ambix,
+    Fuma,
+}
+
+impl AudioImportAmbisonic {
+    fn resolve(self, source: &Path) -> Option<acacia_audio::AmbisonicFormat> {
+        use acacia_audio::AmbisonicFormat;
+        match self {
+            Self::None => None,
+            Self::Ambix => Some(AmbisonicFormat::Ambix),
+            Self::Fuma => Some(AmbisonicFormat::Fuma),
+            Self::Auto => {
+                let stem = source.file_stem()?.to_str()?.to_ascii_lowercase();
+                if stem.ends_with("_ambix") {
+                    Some(AmbisonicFormat::Ambix)
+                } else if stem.ends_with("_fuma") {
+                    Some(AmbisonicFormat::Fuma)
+                } else {
+                    None
+                }
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -107,7 +151,7 @@ impl Importer for AudioImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "audio",
-            "v1",
+            "2",
             "acacia-audio",
             ["wav", "ogg", "flac", "opus", "qoa", "mp3"],
             ImportStage::Source,
@@ -166,6 +210,12 @@ impl Importer for AudioImporter {
             AssetRegistryError::Import("audio file does not declare its frame count".to_string())
         })?;
         let settings = decode_audio_settings(ctx.settings())?;
+        let ambisonic_format = settings.ambisonic_format.resolve(source);
+        if ambisonic_format.is_some() && metadata.channels != 4 {
+            return Err(AssetRegistryError::Import(
+                "ambisonic audio requires four channels".into(),
+            ));
+        }
         let load_type = match settings.load_type {
             AudioImportLoadType::Auto => {
                 let duration = frames as f64 / f64::from(metadata.sample_rate);
@@ -188,6 +238,7 @@ impl Importer for AudioImporter {
         //   [4] channel count (u32 LE)
         //   [8] frame count (u64 LE)
         //   [4] data length (u32 LE)
+        //   [4] soundfield format (0 ordinary, 1 Ambix, 2 FuMa)
         //   [N] original encoded audio data
         //
         // The pipeline keys the cache directory by exact target, so we
@@ -198,7 +249,9 @@ impl Importer for AudioImporter {
             fs::create_dir_all(parent)?;
         }
 
-        let mut data: Vec<u8> = Vec::with_capacity(36 + source_bytes.len());
+        let mut data: Vec<u8> = Vec::with_capacity(
+            acacia_audio::stream::imported::IMPORTED_AUDIO_HEADER_LEN + source_bytes.len(),
+        );
         write_imported_audio_header(
             metadata.codec,
             load_type,
@@ -206,6 +259,7 @@ impl Importer for AudioImporter {
             metadata.channels,
             frames,
             source_bytes.len(),
+            ambisonic_format,
             &mut data,
         )
         .map_err(|err| AssetRegistryError::Import(err.to_string()))?;

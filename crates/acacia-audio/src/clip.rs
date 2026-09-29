@@ -57,7 +57,38 @@ pub struct AudioClip {
 }
 
 impl AudioClip {
+    pub fn ambisonic_format(&self) -> Option<crate::AmbisonicFormat> {
+        self.metadata.ambisonic_format
+    }
+
+    /// Label the four PCM channels as a soundfield, or clear the label to
+    /// restore ordinary channel mixing. Samples are shared without conversion.
+    pub fn with_ambisonic_format(
+        mut self,
+        format: Option<crate::AmbisonicFormat>,
+    ) -> Result<Self, crate::AudioError> {
+        if format.is_some() && self.channels != 4 {
+            return Err(crate::channels::invalid(
+                "ambisonic clips require four channels",
+            ));
+        }
+        let metadata = Arc::make_mut(&mut self.metadata);
+        metadata.ambisonic_format = format;
+        if format.is_some() {
+            metadata.speaker_layout = None;
+        }
+        Ok(self)
+    }
+
     pub fn speaker_layout(&self) -> Result<crate::SpeakerLayout, crate::AudioError> {
+        if self.ambisonic_format().is_some() {
+            if self.channels != 4 {
+                return Err(crate::channels::invalid(
+                    "ambisonic clips require four channels",
+                ));
+            }
+            return crate::SpeakerLayout::discrete(4);
+        }
         match &self.metadata.speaker_layout {
             Some(layout) if layout.channels() != usize::from(self.channels) => Err(
                 crate::channels::invalid("clip speaker layout must match its channel count"),
@@ -74,6 +105,11 @@ impl AudioClip {
         if layout.channels() != usize::from(self.channels) {
             return Err(crate::channels::invalid(
                 "clip speaker layout must match its channel count",
+            ));
+        }
+        if self.ambisonic_format().is_some() {
+            return Err(crate::channels::invalid(
+                "clear the ambisonic format before assigning speaker positions",
             ));
         }
         Arc::make_mut(&mut self.metadata).speaker_layout = Some(layout);

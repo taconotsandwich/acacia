@@ -47,7 +47,18 @@ impl AudioState {
             StartSource::Clip(clip) => clip.speaker_layout()?,
             _ => crate::SpeakerLayout::for_channels(source.mix_channels())?,
         };
-        let ambisonic = self.prepare_ambisonic(options.ambisonic, source.mix_channels())?;
+        let ambisonic = self.prepare_ambisonic(
+            options.ambisonic.or_else(|| {
+                source
+                    .clip()
+                    .and_then(|clip| clip.ambisonic_format())
+                    .map(|format| crate::AmbisonicOptions {
+                        format,
+                        ..Default::default()
+                    })
+            }),
+            source.mix_channels(),
+        )?;
         if ambisonic.is_some() && (options.mix_matrix.is_some() || options.spatializer.is_some()) {
             return Err(crate::channels::invalid(
                 "ambisonic playback owns channel decoding and cannot use a point spatializer or a custom mix matrix",

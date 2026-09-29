@@ -6,6 +6,35 @@ namespace Acacia.Engine.Tests;
 public class AudioAmbisonicsTests
 {
     [Fact]
+    public void BufferedAssetsCanCarryAndClearSoundfieldMetadata()
+    {
+        float[] samples = [1, 1, 0, 0, 0.5f, 0.5f, 0, 0];
+        using var original = AudioClipAsset.Buffered(samples, 48_000, 4);
+        using var tagged = original.Asset.WithAmbisonicFormat(AudioAmbisonicFormat.Ambix);
+        using var cleared = tagged.Asset.WithAmbisonicFormat(null);
+        Assert.Null(original.Asset.AmbisonicFormat);
+        Assert.Equal(AudioAmbisonicFormat.Ambix, tagged.Asset.AmbisonicFormat);
+        Assert.Null(cleared.Asset.AmbisonicFormat);
+        Assert.True(tagged.Asset.SpeakerLayout.IsDiscrete);
+        Assert.Equal(4, tagged.Asset.SpeakerLayout.Channels);
+        Assert.Throws<InvalidOperationException>(() => tagged.Asset.WithSpeakerLayout(AudioSpeakerLayout.Quad));
+        using var mono = AudioClipAsset.Buffered([0.5f], channels: 1);
+        Assert.Throws<InvalidOperationException>(() => mono.Asset.WithAmbisonicFormat(AudioAmbisonicFormat.Fuma));
+        Assert.Throws<ArgumentOutOfRangeException>(() => original.Asset.WithAmbisonicFormat((AudioAmbisonicFormat)2));
+    }
+
+    [Fact]
+    public void BufferedAssetCreationRequiresCompleteFramesAndAValidFormat()
+    {
+        Assert.Throws<ArgumentException>(() => AudioClipAsset.Buffered([1,2,3], channels: 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Buffered([1], sampleRate: 0, channels: 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Buffered([], channels: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAsset.Buffered([], channels: 65));
+        using var empty = AudioClipAsset.Buffered([], channels: 4);
+        Assert.Null(empty.Asset.AmbisonicFormat);
+    }
+
+    [Fact]
     public void PlaybackScopePinsSoundfieldOptionsAndReleasesThem()
     {
         var options = new AudioAmbisonicOptions {

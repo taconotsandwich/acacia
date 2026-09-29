@@ -4,6 +4,69 @@ use acacia_scripting_core::{FfiAudioCue, FfiAudioSampleLoop, FfiAudioSpeakerLayo
 
 use super::{clip::resolve_audio_clip_handle, status_from_audio_error, value};
 
+/// Read the clip's first-order soundfield format: 0 Ambix, 1 FuMa. `present`
+/// is zero for ordinary PCM. Failures leave both outputs unchanged.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clip_get_ambisonic_format(
+    handle: u64,
+    format: Out<'_, u8>,
+    present: Out<'_, u8>,
+) -> StatusCode {
+    if format.is_null() {
+        return report("format", ArgError::Null { len: None });
+    }
+    if present.is_null() {
+        return report("present", ArgError::Null { len: None });
+    }
+    match resolve_audio_clip_handle(handle) {
+        Ok(clip) => {
+            let value = clip.ambisonic_format();
+            format.write(value.map_or(0, |format| format as u8));
+            present.write(u8::from(value.is_some()));
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
+/// Publishes a copy of the clip carrying soundfield metadata and sharing its
+/// PCM: format -1 clears the tag, 0 is Ambix and 1 FuMa. The returned asset
+/// handle owns the copy until released with `acacia_handle_release`.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_clip_with_ambisonic_format(
+    handle: u64,
+    format: i32,
+    out_id: IdOut<'_>,
+    out_handle: Out<'_, u64>,
+) -> StatusCode {
+    if out_id.is_null() {
+        return report("out_id", ArgError::Null { len: None });
+    }
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
+    let format = match format {
+        -1 => None,
+        0 => Some(crate::AmbisonicFormat::Ambix),
+        1 => Some(crate::AmbisonicFormat::Fuma),
+        _ => {
+            return value::invalid(
+                "ambisonic format must be -1 (ordinary), 0 (Ambix), or 1 (FuMa)",
+            );
+        }
+    };
+    let result = resolve_audio_clip_handle(handle).and_then(|clip| {
+        clip.as_ref()
+            .clone()
+            .with_ambisonic_format(format)
+            .map_err(status_from_audio_error)
+    });
+    match result {
+        Ok(clip) => super::clip::publish_audio_clip(clip, out_id, out_handle),
+        Err(status) => status,
+    }
+}
+
 /// Read the clip's speaker layout, the default for its channel count when the
 /// source declared none. Failures leave `out` unchanged.
 #[unsafe(no_mangle)]

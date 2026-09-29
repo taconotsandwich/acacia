@@ -2692,6 +2692,9 @@ acacia_status_code acacia_audio_ambisonic_encoding_matrix(uint8_t format, float 
 acacia_status_code acacia_audio_ambisonic_conversion_matrix(uint8_t source, uint8_t destination, float* gains, uint32_t count);
 acacia_status_code acacia_audio_ambisonic_rotation_matrix(uint8_t format, float x, float y, float z, float w, float* gains, uint32_t count);
 acacia_status_code acacia_audio_ambisonic_decoding_matrix(uint8_t format, const acacia_audio_speaker_layout* layout, float* gains, uint32_t count);
+acacia_status_code acacia_audio_clip_buffered(const float* samples, uint32_t len, uint32_t sample_rate, uint16_t channels, uint8_t* out_id, uint64_t* out_handle);
+acacia_status_code acacia_audio_clip_get_ambisonic_format(uint64_t handle, uint8_t* format, uint8_t* present);
+acacia_status_code acacia_audio_clip_with_ambisonic_format(uint64_t handle, int32_t format, uint8_t* out_id, uint64_t* out_handle);
 acacia_status_code acacia_audio_voice_get_ambisonic_options(uint32_t voice, acacia_audio_ambisonic_options* options, uint8_t* present);
 acacia_status_code acacia_audio_voice_set_ambisonic_rotation(uint32_t voice, float x, float y, float z, float w);
 acacia_status_code acacia_audio_processor_register_dsp(const uint8_t* name, int32_t name_len, const acacia_audio_dsp_descriptor* descriptor, uint64_t* out);

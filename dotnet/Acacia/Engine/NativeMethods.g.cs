@@ -11552,6 +11552,78 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Copy complete interleaved PCM frames into a loaded clip. Outputs own a clip UUID and handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_buffered")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_clip_buffered_native(IntPtr samples, uint len, uint sample_rate, ushort channels, IntPtr out_id, IntPtr out_handle);
+
+    internal static StatusCode acacia_audio_clip_buffered(IntPtr samples, uint len, uint sample_rate, ushort channels, IntPtr out_id, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clip_buffered_native(samples, len, sample_rate, channels, out_id, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clip_buffered_native(samples, len, sample_rate, channels, out_id, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clip_buffered", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Query optional first-order soundfield metadata: 0 Ambix, 1 FuMa. Present is zero for ordinary PCM.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_get_ambisonic_format")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_clip_get_ambisonic_format_native(ulong handle, IntPtr format, IntPtr present);
+
+    internal static StatusCode acacia_audio_clip_get_ambisonic_format(ulong handle, IntPtr format, IntPtr present)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clip_get_ambisonic_format_native(handle, format, present);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clip_get_ambisonic_format_native(handle, format, present);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clip_get_ambisonic_format", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Share a clip's PCM with soundfield metadata: -1 clears, 0 Ambix, 1 FuMa. Soundfields require four channels.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_with_ambisonic_format")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_clip_with_ambisonic_format_native(ulong handle, int format, IntPtr out_id, IntPtr out_handle);
+
+    internal static StatusCode acacia_audio_clip_with_ambisonic_format(ulong handle, int format, IntPtr out_id, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clip_with_ambisonic_format_native(handle, format, out_id, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clip_with_ambisonic_format_native(handle, format, out_id, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clip_with_ambisonic_format", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read a voice's accepted ambisonic playback options. Present is zero for ordinary voices.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_ambisonic_options")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

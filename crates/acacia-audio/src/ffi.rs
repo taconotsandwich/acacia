@@ -137,10 +137,10 @@ pub use options::FfiAudioPlayOptions;
 pub(crate) use options::{marker_positions, resolve_play_options};
 
 mod clip;
-pub use clip::acacia_audio_clip_generated;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(crate) use clip::resolve_audio_clip_asset;
 pub(crate) use clip::resolve_audio_clip_handle;
+pub use clip::{acacia_audio_clip_buffered, acacia_audio_clip_generated};
 pub use recording::*;
 
 mod playback;
