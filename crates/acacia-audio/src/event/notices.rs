@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum AudioNotice {
+    ConcurrencyDecision(crate::ConcurrencyDecision),
     Marker {
         event: AudioEventId,
         marker: u32,
@@ -62,7 +63,7 @@ impl acacia_ecs::Event for AudioNotice {}
 pub(crate) const MAX_PENDING_NOTICES: usize = 4096;
 
 #[derive(Default)]
-pub(super) struct Notices {
+pub(crate) struct Notices {
     rust: VecDeque<AudioNotice>,
     managed: VecDeque<AudioNotice>,
     dropped: u64,

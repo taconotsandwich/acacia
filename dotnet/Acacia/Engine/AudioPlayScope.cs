@@ -14,7 +14,7 @@ internal sealed class AudioPlayScope : IDisposable
     private PinnedHandle spatializer;
     private PinnedHandle markers;
     private AudioPresetScope? preset;
-    private AudioConcurrencyScope? concurrency;
+    private AudioConcurrencyPins? concurrency;
     private AudioSchedule? schedule;
     internal FfiAudioPlayOptions Value { get; private set; }
     internal IntPtr SpatializerName { get; private set; }
@@ -51,7 +51,7 @@ internal sealed class AudioPlayScope : IDisposable
                 MarkerCount = (uint)positions.Length;
             }
             preset = new AudioPresetScope(options.Preset);
-            concurrency = new AudioConcurrencyScope(options.Concurrency);
+            concurrency = new AudioConcurrencyPins(options.Concurrency);
         }
         catch
         {

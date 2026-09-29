@@ -1,5 +1,11 @@
+mod decisions;
 use super::{AudioEventDefinition, AudioEventId};
 use crate::{AudioError, Fade, VoiceId, VoiceMonitor};
+pub use decisions::{
+    ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyReason,
+    ConcurrencyScope,
+};
+pub(crate) use decisions::{DecisionCause, PlannedStop, Rejection};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -84,7 +90,7 @@ impl Default for ConcurrencySettings {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum MemberId {
+pub enum ConcurrencyPlayback {
     Event(AudioEventId),
     Voice(VoiceId),
 }
@@ -135,6 +141,11 @@ impl SharedConcurrency {
             history: HashMap::new(),
             next_order: 0,
             next_event: 1,
+            decisions: Default::default(),
+            rejected: 0,
+            stolen: 0,
+            #[cfg(feature = "ffi")]
+            polled_decisions: Vec::new(),
             listener: glam::Vec3::ZERO,
         })))
     }
@@ -149,20 +160,25 @@ impl SharedConcurrency {
 }
 
 pub(crate) struct Concurrency {
+    pub decisions: super::notices::Notices,
+    pub rejected: u64,
+    pub stolen: u64,
+    #[cfg(feature = "ffi")]
+    pub polled_decisions: Vec<ConcurrencyDecision>,
     pub clock: Arc<crate::DspClock>,
     pub listener: glam::Vec3,
     pub settings: HashMap<String, ConcurrencySettings>,
-    pub members: BTreeMap<MemberId, Member>,
-    pub forced_stops: BTreeMap<MemberId, Fade>,
+    pub members: BTreeMap<ConcurrencyPlayback, Member>,
+    pub forced_stops: BTreeMap<ConcurrencyPlayback, Fade>,
     history: HashMap<(String, u64), u64>,
     next_order: u64,
     next_event: u32,
 }
 
 pub(crate) struct AdmissionUndo {
-    id: MemberId,
+    id: ConcurrencyPlayback,
     order: u64,
-    victims: Vec<(MemberId, Member)>,
+    victims: Vec<(ConcurrencyPlayback, Member)>,
     history: Vec<((String, u64), Option<u64>)>,
 }
 
@@ -254,8 +270,8 @@ impl Concurrency {
         incoming: &Member,
         now: u64,
         rate: u32,
-        mut victims: BTreeMap<MemberId, Fade>,
-    ) -> Result<BTreeMap<MemberId, Fade>, AudioError> {
+        mut victims: BTreeMap<ConcurrencyPlayback, PlannedStop>,
+    ) -> Result<BTreeMap<ConcurrencyPlayback, PlannedStop>, Rejection> {
         let retained_history = self
             .history
             .values()
@@ -263,10 +279,16 @@ impl Concurrency {
             .count();
         let mut added_history = 0;
         for name in incoming.groups() {
-            let settings = self
-                .settings
-                .get(name)
-                .ok_or_else(|| invalid("unknown concurrency group"))?;
+            let settings = self.settings.get(name).ok_or_else(|| {
+                Rejection::group(
+                    name,
+                    None,
+                    ConcurrencyReason::UnknownGroup,
+                    "unknown concurrency group",
+                )
+            })?;
+            let reject =
+                |reason, message| Rejection::group(name, Some(settings.rule), reason, message);
             let owner = if settings.limit_to_owner {
                 incoming.owner
             } else {
@@ -278,7 +300,10 @@ impl Concurrency {
                 .get(&(name.clone(), owner))
                 .is_some_and(|deadline| now < *deadline)
             {
-                return Err(invalid("concurrency retrigger delay has not elapsed"));
+                return Err(reject(
+                    ConcurrencyReason::RetriggerDelay,
+                    "concurrency retrigger delay has not elapsed",
+                ));
             }
             added_history += usize::from(wait > 0);
             let candidates: Vec<_> = self
@@ -294,24 +319,57 @@ impl Concurrency {
                 continue;
             }
             let Some((id, _)) = select(&candidates, incoming, settings.rule) else {
-                return Err(invalid("concurrency group rejected the new playback"));
+                let reason = if settings.rule == ConcurrencyRule::PreventNew {
+                    ConcurrencyReason::CountLimit
+                } else if candidates.iter().all(|(_, member)| member.protected) {
+                    ConcurrencyReason::ProtectedMembers
+                } else if matches!(
+                    settings.rule,
+                    ConcurrencyRule::StopLowestPriority
+                        | ConcurrencyRule::StopLowestPriorityThenPreventNew
+                ) {
+                    ConcurrencyReason::Priority
+                } else {
+                    ConcurrencyReason::Distance
+                };
+                return Err(reject(
+                    reason,
+                    "concurrency group rejected the new playback",
+                ));
             };
-            victims.insert(*id, settings.steal_fade);
+            victims.insert(
+                *id,
+                PlannedStop {
+                    fade: settings.steal_fade,
+                    cause: Some(DecisionCause {
+                        scope: ConcurrencyScope::Group,
+                        name: name.clone(),
+                        reason: ConcurrencyReason::CountLimit,
+                        rule: Some(settings.rule),
+                    }),
+                },
+            );
         }
         if self.next_order == u64::MAX {
-            return Err(invalid("concurrency admission order exhausted"));
+            return Err(Rejection::engine(
+                ConcurrencyReason::AdmissionCapacity,
+                "concurrency admission order exhausted",
+            ));
         }
         if retained_history + added_history > 4096 {
-            return Err(invalid("concurrency retrigger history is full"));
+            return Err(Rejection::engine(
+                ConcurrencyReason::HistoryCapacity,
+                "concurrency retrigger history is full",
+            ));
         }
         Ok(victims)
     }
 
     pub fn admit(
         &mut self,
-        id: MemberId,
+        id: ConcurrencyPlayback,
         mut member: Member,
-        victims: &BTreeMap<MemberId, Fade>,
+        victims: &BTreeMap<ConcurrencyPlayback, PlannedStop>,
         now: u64,
         rate: u32,
     ) -> AdmissionUndo {
@@ -368,11 +426,11 @@ fn retrigger_frames(settings: ConcurrencySettings, rate: u32) -> u64 {
 }
 
 fn select<'a>(
-    candidates: &[(&'a MemberId, &'a Member)],
+    candidates: &[(&'a ConcurrencyPlayback, &'a Member)],
     incoming: &Member,
     rule: ConcurrencyRule,
-) -> Option<(&'a MemberId, &'a Member)> {
-    let oldest = |a: &(&MemberId, &Member), b: &(&MemberId, &Member)| {
+) -> Option<(&'a ConcurrencyPlayback, &'a Member)> {
+    let oldest = |a: &(&ConcurrencyPlayback, &Member), b: &(&ConcurrencyPlayback, &Member)| {
         a.1.order.cmp(&b.1.order).then_with(|| a.0.cmp(b.0))
     };
     let candidates: Vec<_> = candidates

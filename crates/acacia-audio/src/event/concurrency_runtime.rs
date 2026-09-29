@@ -1,4 +1,7 @@
-use super::concurrency::{Member, MemberId, MemberSource};
+use super::concurrency::{
+    ConcurrencyPlayback, ConcurrencyReason, ConcurrencyScope, DecisionCause, Member, MemberSource,
+    PlannedStop, Rejection,
+};
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, StealingMode};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::Placement;
@@ -31,18 +34,26 @@ impl AudioEvents {
         let listener = concurrency.listener;
         concurrency.prune_finished();
         for (id, instance) in &mut self.instances {
-            if let Some(fade) = concurrency.forced_stops.remove(&MemberId::Event(*id)) {
+            if let Some(fade) = concurrency
+                .forced_stops
+                .remove(&ConcurrencyPlayback::Event(*id))
+            {
                 mark_stopping(instance, fade);
             }
         }
         concurrency.members.retain(|id, _| {
-            let MemberId::Event(id) = id else { return true };
+            let ConcurrencyPlayback::Event(id) = id else {
+                return true;
+            };
             self.instances.get(id).is_none_or(|instance| {
                 matches!(instance.state, EventState::Playing | EventState::Sustaining)
             })
         });
         for (id, instance) in &self.instances {
-            if let Some(current) = concurrency.members.get_mut(&MemberId::Event(*id)) {
+            if let Some(current) = concurrency
+                .members
+                .get_mut(&ConcurrencyPlayback::Event(*id))
+            {
                 let order = current.order;
                 *current = member(instance, listener);
                 current.order = order;
@@ -67,25 +78,72 @@ impl AudioEvents {
         let mut victims = BTreeMap::new();
         if playing.len() >= usize::from(incoming.definition.max_instances) {
             match incoming.definition.stealing {
-                StealingMode::None => return Err(invalid("event instance limit reached")),
+                StealingMode::None => {
+                    let rejection = Rejection {
+                        cause: DecisionCause {
+                            scope: ConcurrencyScope::Event,
+                            name: incoming.definition.name.clone(),
+                            reason: ConcurrencyReason::EventLimit,
+                            rule: None,
+                        },
+                        message: "event instance limit reached",
+                    };
+                    return Err(concurrency.reject(
+                        ConcurrencyPlayback::Event(id),
+                        incoming.concurrency_owner,
+                        rejection,
+                    ));
+                }
                 StealingMode::Oldest => playing.sort_by_key(|(id, sample, _)| (*sample, *id)),
                 StealingMode::Quietest => {
                     playing.sort_by(|a, b| a.2.total_cmp(&b.2).then_with(|| a.0.cmp(&b.0)))
                 }
             }
-            victims.insert(playing[0].0, incoming.definition.fade_out);
+            victims.insert(
+                playing[0].0,
+                PlannedStop {
+                    fade: incoming.definition.fade_out,
+                    cause: Some(DecisionCause {
+                        scope: ConcurrencyScope::Event,
+                        name: incoming.definition.name.clone(),
+                        reason: ConcurrencyReason::EventLimit,
+                        rule: Some(if incoming.definition.stealing == StealingMode::Oldest {
+                            crate::ConcurrencyRule::StopOldest
+                        } else {
+                            crate::ConcurrencyRule::StopQuietest
+                        }),
+                    }),
+                },
+            );
         }
         let incoming = member(incoming, concurrency.listener);
         let now = concurrency.clock.current_samples();
         let rate = concurrency.clock.sample_rate();
-        let victims = concurrency.plan(&incoming, now, rate, victims)?;
-        concurrency.admit(MemberId::Event(id), incoming, &victims, now, rate);
-        for (id, fade) in victims {
-            if let MemberId::Event(event) = id {
-                if let Some(victim) = self.instances.get_mut(&event) {
-                    mark_stopping(victim, fade);
-                    continue;
-                }
+        let victims = match concurrency.plan(&incoming, now, rate, victims) {
+            Ok(victims) => victims,
+            Err(rejection) => {
+                return Err(concurrency.reject(
+                    ConcurrencyPlayback::Event(id),
+                    incoming.owner,
+                    rejection,
+                ));
+            }
+        };
+        let undo = concurrency.admit(
+            ConcurrencyPlayback::Event(id),
+            incoming,
+            &victims,
+            now,
+            rate,
+        );
+        concurrency.commit(undo, &victims);
+        for (id, stop) in victims {
+            let fade = stop.fade;
+            if let ConcurrencyPlayback::Event(event) = id
+                && let Some(victim) = self.instances.get_mut(&event)
+            {
+                mark_stopping(victim, fade);
+                continue;
             }
             concurrency.forced_stops.insert(id, fade);
         }
@@ -99,12 +157,15 @@ impl AudioEvents {
     ) {
         let mut concurrency = self.concurrency.lock();
         let listener = concurrency.listener;
-        if let Some(fade) = concurrency.forced_stops.remove(&MemberId::Event(id)) {
+        if let Some(fade) = concurrency
+            .forced_stops
+            .remove(&ConcurrencyPlayback::Event(id))
+        {
             mark_stopping(instance, fade);
         }
         if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {
-            concurrency.members.remove(&MemberId::Event(id));
-        } else if let Some(current) = concurrency.members.get_mut(&MemberId::Event(id)) {
+            concurrency.members.remove(&ConcurrencyPlayback::Event(id));
+        } else if let Some(current) = concurrency.members.get_mut(&ConcurrencyPlayback::Event(id)) {
             let order = current.order;
             *current = member(instance, listener);
             current.order = order;
@@ -156,8 +217,10 @@ impl Drop for AudioEvents {
     fn drop(&mut self) {
         let mut concurrency = self.concurrency.lock();
         for id in self.instances.keys() {
-            concurrency.members.remove(&MemberId::Event(*id));
-            concurrency.forced_stops.remove(&MemberId::Event(*id));
+            concurrency.members.remove(&ConcurrencyPlayback::Event(*id));
+            concurrency
+                .forced_stops
+                .remove(&ConcurrencyPlayback::Event(*id));
         }
     }
 }

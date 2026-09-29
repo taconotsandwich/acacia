@@ -6,6 +6,46 @@ namespace Acacia.Engine.Tests;
 public class AudioConcurrencyTests
 {
     [Fact]
+    public void DecisionConversionKeepsIdsOwnerAndTimingAndRejectsInvalidNativeFields()
+    {
+        var value = new FfiAudioConcurrencyDecision {
+            Owner = ulong.MaxValue, DspSample = ulong.MaxValue - 1, SampleRate = 48_000,
+            Playback = uint.MaxValue, Replacement = 42, Kind = 1,
+            PlaybackKind = 1, ReplacementKind = 0, Scope = 0, Reason = 0, Rule = 1,
+        };
+        var decision = AudioConcurrencyDecision.FromNative(value, "對話");
+        Assert.Equal(new AudioConcurrencyPlayback(AudioConcurrencyPlaybackKind.Voice, uint.MaxValue), decision.Playback);
+        Assert.Equal(new AudioConcurrencyPlayback(AudioConcurrencyPlaybackKind.Event, 42), decision.Replacement);
+        Assert.Equal(ulong.MaxValue, decision.Owner);
+        Assert.Equal(ulong.MaxValue - 1, decision.DspSample);
+        Assert.Equal("對話", decision.Name);
+        Assert.Equal(40, Marshal.SizeOf<FfiAudioConcurrencyDecision>());
+        Assert.Equal(24, Marshal.SizeOf<FfiAudioConcurrencyDiagnostics>());
+        for (int field = 0; field < 8; field++)
+        {
+            var invalid = value;
+            switch (field)
+            {
+                case 0: invalid.Kind = 2; break;
+                case 1: invalid.PlaybackKind = 2; break;
+                case 2: invalid.ReplacementKind = byte.MaxValue; break;
+                case 3: invalid.Scope = 3; break;
+                case 4: invalid.Reason = 9; break;
+                case 5: invalid.Rule = 7; break;
+                case 6: invalid.SampleRate = 0; break;
+                default: invalid.Kind = 0; break;
+            }
+            Assert.Throws<InvalidOperationException>(() => AudioConcurrencyDecision.FromNative(invalid, "x"));
+        }
+        value.Kind = 0;
+        value.ReplacementKind = byte.MaxValue;
+        value.Rule = byte.MaxValue;
+        decision = AudioConcurrencyDecision.FromNative(value, "unconfigured");
+        Assert.Null(decision.Replacement);
+        Assert.Null(decision.Rule);
+    }
+
+    [Fact]
     public void PlaybackScopeKeepsCopiedUtf8GroupsOwnerAndProtectionAlive()
     {
         string[] names = ["對話", "music"];

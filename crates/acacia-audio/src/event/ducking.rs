@@ -1,4 +1,4 @@
-use super::concurrency::{Concurrency, MemberId};
+use super::concurrency::{Concurrency, ConcurrencyPlayback};
 use super::{AudioEvents, EventInstance};
 use crate::{AudioError, Fade};
 use serde::{Deserialize, Serialize};
@@ -133,7 +133,9 @@ impl AudioEvents {
         let concurrency = self.concurrency.lock();
         let gains = concurrency.ducking_gains();
         for (id, groups) in gains {
-            let MemberId::Event(id) = id else { continue };
+            let ConcurrencyPlayback::Event(id) = id else {
+                continue;
+            };
             let Some(instance) = self.instances.get_mut(&id) else {
                 continue;
             };
@@ -143,8 +145,11 @@ impl AudioEvents {
 }
 
 impl Concurrency {
-    pub fn ducking_gains(&self) -> BTreeMap<MemberId, Vec<(&str, f32, ConcurrencyDucking)>> {
-        let mut gains: BTreeMap<MemberId, Vec<(&str, f32, ConcurrencyDucking)>> = BTreeMap::new();
+    pub fn ducking_gains(
+        &self,
+    ) -> BTreeMap<ConcurrencyPlayback, Vec<(&str, f32, ConcurrencyDucking)>> {
+        let mut gains: BTreeMap<ConcurrencyPlayback, Vec<(&str, f32, ConcurrencyDucking)>> =
+            BTreeMap::new();
         for (name, settings) in &self.settings {
             let mut owners: BTreeMap<u64, Vec<_>> = BTreeMap::new();
             for (id, member) in &self.members {

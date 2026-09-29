@@ -57,6 +57,8 @@ typedef struct acacia_audio_cpu_cost acacia_audio_cpu_cost;
 typedef struct acacia_audio_sidechain acacia_audio_sidechain;
 typedef struct acacia_audio_cone acacia_audio_cone;
 typedef struct acacia_audio_quantization acacia_audio_quantization;
+typedef struct acacia_audio_concurrency_decision acacia_audio_concurrency_decision;
+typedef struct acacia_audio_concurrency_diagnostics acacia_audio_concurrency_diagnostics;
 typedef struct acacia_audio_concurrency_settings acacia_audio_concurrency_settings;
 typedef struct acacia_audio_transition_status acacia_audio_transition_status;
 typedef struct acacia_audio_latency_compensation_status acacia_audio_latency_compensation_status;
@@ -989,6 +991,26 @@ struct acacia_audio_capture_status {
 struct acacia_audio_cpu_cost {
     uint64_t avg_micros;
     uint64_t max_micros;
+};
+
+struct acacia_audio_concurrency_decision {
+    uint64_t owner;
+    uint64_t dsp_sample;
+    uint32_t playback;
+    uint32_t replacement;
+    uint32_t sample_rate;
+    uint8_t kind;
+    uint8_t playback_kind;
+    uint8_t replacement_kind;
+    uint8_t scope;
+    uint8_t reason;
+    uint8_t rule;
+};
+
+struct acacia_audio_concurrency_diagnostics {
+    uint64_t rejected;
+    uint64_t stolen;
+    uint64_t dropped_notices;
 };
 
 struct acacia_audio_transition_status {
@@ -2374,6 +2396,9 @@ acacia_status_code acacia_audio_clock_get_dropped_notices(uint64_t* out);
 acacia_status_code acacia_audio_clock_get_output_latency_frames(uint64_t* out);
 double acacia_audio_clock_get_output_latency_seconds(void);
 acacia_status_code acacia_audio_event_create(uint64_t asset, uint32_t* out);
+acacia_status_code acacia_audio_concurrency_decision_get(uint32_t index, acacia_audio_concurrency_decision* out);
+int32_t acacia_audio_concurrency_decision_get_name(uint32_t index, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_concurrency_get_diagnostics(acacia_audio_concurrency_diagnostics* out);
 acacia_status_code acacia_audio_configure_concurrency(const uint8_t* name, int32_t len, const acacia_audio_concurrency_settings* settings);
 int32_t acacia_audio_get_concurrency(const uint8_t* name, int32_t len, acacia_audio_concurrency_settings* out);
 acacia_status_code acacia_audio_remove_concurrency(const uint8_t* name, int32_t len);

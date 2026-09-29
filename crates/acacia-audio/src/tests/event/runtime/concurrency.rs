@@ -2,6 +2,8 @@ use super::*;
 
 #[path = "concurrency_lifecycle.rs"]
 mod lifecycle;
+#[path = "concurrency_notices.rs"]
+mod notices;
 #[path = "concurrency_shared.rs"]
 mod shared;
 #[path = "concurrency_voices.rs"]

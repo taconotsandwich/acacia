@@ -465,6 +465,30 @@ internal struct FfiAudioQuantization
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioConcurrencyDecision
+{
+    public ulong Owner;
+    public ulong DspSample;
+    public uint Playback;
+    public uint Replacement;
+    public uint SampleRate;
+    public byte Kind;
+    public byte PlaybackKind;
+    public byte ReplacementKind;
+    public byte Scope;
+    public byte Reason;
+    public byte Rule;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioConcurrencyDiagnostics
+{
+    public ulong Rejected;
+    public ulong Stolen;
+    public ulong DroppedNotices;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioConcurrencySettings
 {
     public uint MaxCount;

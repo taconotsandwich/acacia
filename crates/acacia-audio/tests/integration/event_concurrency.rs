@@ -4,6 +4,183 @@ use acacia_scripting_core::{
 };
 
 #[test]
+fn concurrency_notice_polling_works_without_events_and_keeps_batch_payloads_until_the_next_poll() {
+    use acacia_scripting_core::{
+        FfiAudioConcurrencyDecision, FfiAudioConcurrencyDiagnostics, FfiAudioNotice,
+    };
+    fn play(clip: u64, concurrency: &FfiAudioConcurrencyOptions, out: Out<'_, u32>) -> StatusCode {
+        // SAFETY: the spatializer name and the markers are null with zero
+        // lengths, and the concurrency options name one group of readable
+        // bytes.
+        unsafe {
+            acacia_audio_play(
+                clip,
+                None,
+                std::ptr::null(),
+                0,
+                None,
+                std::ptr::null(),
+                0,
+                Some(concurrency),
+                out,
+            )
+        }
+    }
+    let empty_notice = FfiAudioNotice {
+        kind: 0,
+        input_session: 0,
+        instance: 0,
+        index: 0,
+        bar: 0,
+        beat: 0.0,
+        dsp_sample: 0,
+        sample_rate: 0,
+        position: 0.0,
+    };
+    let empty_decision = FfiAudioConcurrencyDecision {
+        owner: 0,
+        dsp_sample: 0,
+        playback: 0,
+        replacement: 0,
+        sample_rate: 0,
+        kind: 0,
+        playback_kind: 0,
+        replacement_kind: 0,
+        scope: 0,
+        reason: 0,
+        rule: 0,
+    };
+    for with_events in [false, true] {
+        let (mut world, _receiver) = audio_world();
+        world
+            .resource_mut::<AudioState>()
+            .configure_concurrency("對話", ConcurrencySettings::default())
+            .unwrap();
+        assert!(world.get_resource::<AudioEvents>().is_none());
+        if with_events {
+            let events = AudioEvents::new(&world.resource::<AudioState>(), 16, 123);
+            world.insert_resource(events);
+        }
+        let name = "對話".as_bytes();
+        let group = FfiAudioConcurrencyGroup {
+            name: name.as_ptr(),
+            length: name.len() as u32,
+        };
+        let concurrency = FfiAudioConcurrencyOptions {
+            groups: &group,
+            group_count: 1,
+            owner: u64::MAX,
+            protect_from_stealing: 0,
+        };
+        enter_world(&mut world, |scope| {
+            let clip = make_audio_handle();
+            let voice = written(|out| play(clip, &concurrency, out)).unwrap();
+            assert_eq!(
+                kept(1234, |out| play(clip, &concurrency, out)),
+                (StatusCode::InvalidArgument, 1234)
+            );
+            let drained = scope.with_mut(|world| {
+                world
+                    .resource_mut::<AudioState>()
+                    .drain_concurrency_notices()
+                    .count()
+            });
+            assert_eq!(drained, 1);
+            // SAFETY: zero capacity writes nothing through the null pointer.
+            let polled = unsafe { acacia_audio_poll_notices(std::ptr::null_mut(), 0) };
+            assert_eq!(polled, 0);
+            let mut notice = empty_notice;
+            // SAFETY: `notice` is one writable notice.
+            assert_eq!(unsafe { acacia_audio_poll_notices(&mut notice, 1) }, 1);
+            assert_eq!(notice.kind, 12);
+            assert_eq!(notice.sample_rate, 48_000);
+            let mut decision = empty_decision;
+            assert_eq!(
+                acacia_audio_concurrency_decision_get(notice.index, Out::from(&mut decision)),
+                StatusCode::Ok
+            );
+            assert_eq!(decision.owner, u64::MAX);
+            assert_eq!(decision.kind, ConcurrencyDecisionKind::Rejected as u8);
+            assert_eq!(decision.reason, ConcurrencyReason::CountLimit as u8);
+            assert_eq!(decision.playback_kind, 1);
+            assert_eq!(decision.replacement_kind, 255);
+            let mut text = [0u8; 6];
+            assert_eq!(
+                // SAFETY: `text` is writable for the 6 bytes passed with it.
+                unsafe {
+                    acacia_audio_concurrency_decision_get_name(notice.index, text.as_mut_ptr(), 6)
+                },
+                6
+            );
+            assert_eq!(&text, name);
+            assert_eq!(
+                // SAFETY: a null buffer with zero capacity asks only for the length.
+                unsafe {
+                    acacia_audio_concurrency_decision_get_name(
+                        notice.index,
+                        std::ptr::null_mut(),
+                        0,
+                    )
+                },
+                6
+            );
+
+            let other = FfiAudioConcurrencyOptions {
+                owner: 7,
+                ..concurrency
+            };
+            assert_eq!(
+                kept(1234, |out| play(clip, &other, out)).0,
+                StatusCode::InvalidArgument
+            );
+            // SAFETY: zero capacity writes nothing through the null pointer.
+            let polled = unsafe { acacia_audio_poll_notices(std::ptr::null_mut(), 0) };
+            assert_eq!(polled, 0);
+            assert_eq!(
+                acacia_audio_concurrency_decision_get(notice.index, Out::from(&mut decision)),
+                StatusCode::Ok
+            );
+            assert_eq!(decision.owner, u64::MAX);
+            let mut next = empty_notice;
+            // SAFETY: `next` is one writable notice.
+            assert_eq!(unsafe { acacia_audio_poll_notices(&mut next, 1) }, 1);
+            assert_eq!(
+                acacia_audio_concurrency_decision_get(0, Out::from(&mut decision)),
+                StatusCode::Ok
+            );
+            assert_eq!(decision.owner, 7);
+            // SAFETY: `next` is one writable notice.
+            assert_eq!(unsafe { acacia_audio_poll_notices(&mut next, 1) }, 0);
+            assert_eq!(
+                acacia_audio_concurrency_decision_get(0, Out::from(&mut decision)),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(decision.owner, 7);
+            let mut diagnostics = FfiAudioConcurrencyDiagnostics {
+                rejected: 0,
+                stolen: 0,
+                dropped_notices: 0,
+            };
+            assert_eq!(
+                acacia_audio_concurrency_get_diagnostics(Out::from(&mut diagnostics)),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                (
+                    diagnostics.rejected,
+                    diagnostics.stolen,
+                    diagnostics.dropped_notices
+                ),
+                (2, 0, 0)
+            );
+            assert_eq!(acacia_audio_voice_stop(voice, 0, 0), StatusCode::Ok);
+            release_asset_handle(clip).unwrap();
+        })
+        .expect("no world is bound");
+    }
+}
+
+#[test]
 fn voice_concurrency_ffi_shares_unicode_groups_full_width_owners_and_protection_with_events() {
     let (mut world, _receiver) = audio_world();
     let events = AudioEvents::new(&world.resource::<AudioState>(), 16, 123);

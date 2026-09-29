@@ -459,6 +459,30 @@ pub struct FfiAudioQuantization {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioConcurrencyDecision {
+    pub owner: u64,
+    pub dsp_sample: u64,
+    pub playback: u32,
+    pub replacement: u32,
+    pub sample_rate: u32,
+    pub kind: u8,
+    pub playback_kind: u8,
+    pub replacement_kind: u8,
+    pub scope: u8,
+    pub reason: u8,
+    pub rule: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioConcurrencyDiagnostics {
+    pub rejected: u64,
+    pub stolen: u64,
+    pub dropped_notices: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioConcurrencySettings {
     pub max_count: u32,
     pub retrigger_seconds: f32,

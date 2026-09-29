@@ -46,7 +46,10 @@ pub use runtime::AudioEvents;
 
 pub use automation::{Automation, AutomationTarget};
 pub use command::EventCommand;
-pub use concurrency::{ConcurrencyOptions, ConcurrencyRule, ConcurrencySettings};
+pub use concurrency::{
+    ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyOptions,
+    ConcurrencyPlayback, ConcurrencyReason, ConcurrencyRule, ConcurrencyScope, ConcurrencySettings,
+};
 pub use definition::{AudioEventDefinition, AudioEventLoader, StealingMode};
 pub use instrument::{EventLayer, Instrument, SelectionMode};
 pub use parameter::{BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind};

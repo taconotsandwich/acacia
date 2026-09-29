@@ -1,4 +1,4 @@
-use super::concurrency::MemberId;
+use super::concurrency::ConcurrencyPlayback;
 use super::instance::{AudioEventId, EventInstance, EventState};
 use super::notices::{AudioNotice, Notices};
 use super::parameter_value::{ParameterValue, invalid};
@@ -162,8 +162,10 @@ impl AudioEvents {
             instance.reset_parameters();
         }
         let mut concurrency = self.concurrency.lock();
-        concurrency.members.remove(&MemberId::Event(id));
-        concurrency.forced_stops.remove(&MemberId::Event(id));
+        concurrency.members.remove(&ConcurrencyPlayback::Event(id));
+        concurrency
+            .forced_stops
+            .remove(&ConcurrencyPlayback::Event(id));
         Ok(())
     }
     pub fn stop_all(&mut self, fade: Fade) -> Result<(), AudioError> {
@@ -177,8 +179,10 @@ impl AudioEvents {
         }
         let mut concurrency = self.concurrency.lock();
         for id in self.instances.keys() {
-            concurrency.members.remove(&MemberId::Event(*id));
-            concurrency.forced_stops.remove(&MemberId::Event(*id));
+            concurrency.members.remove(&ConcurrencyPlayback::Event(*id));
+            concurrency
+                .forced_stops
+                .remove(&ConcurrencyPlayback::Event(*id));
         }
         Ok(())
     }
@@ -330,17 +334,22 @@ impl AudioEvents {
             .map_or(0.0, EventInstance::timeline_position)
     }
     pub fn drain_notices(&mut self) -> impl Iterator<Item = AudioNotice> + '_ {
-        self.notices.drain_rust()
+        let shared: Vec<_> = self.concurrency.lock().decisions.drain_rust().collect();
+        self.notices.drain_rust().chain(shared)
     }
     /// Queue a notice for managed scripts only; see `Notices::push_managed`.
     pub fn push_managed_notice(&mut self, notice: AudioNotice) {
         self.notices.push_managed(notice);
     }
     pub fn poll_managed_notice(&mut self) -> Option<AudioNotice> {
-        self.notices.poll_managed()
+        self.notices
+            .poll_managed()
+            .or_else(|| self.concurrency.lock().decisions.poll_managed())
     }
     pub fn dropped_notices(&self) -> u64 {
-        self.notices.dropped()
+        self.notices
+            .dropped()
+            .saturating_add(self.concurrency.lock().decisions.dropped())
     }
     /// Original clock notices omitted by bounded catch-up, before fan-out to
     /// Rust and managed queues. Queue overflow is included in dropped_notices.

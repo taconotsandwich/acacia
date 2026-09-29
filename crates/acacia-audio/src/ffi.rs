@@ -61,6 +61,8 @@ mod devices;
 pub use devices::*;
 mod device_changes;
 pub use device_changes::*;
+mod concurrency_notices;
+pub use concurrency_notices::*;
 mod output;
 pub use output::*;
 mod granular;
@@ -404,6 +406,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_event_get_marker_name,
         acacia_audio_event_create,
         acacia_audio_configure_concurrency,
+        acacia_audio_concurrency_decision_get,
+        acacia_audio_concurrency_decision_get_name,
+        acacia_audio_concurrency_get_diagnostics,
         acacia_audio_get_concurrency,
         acacia_audio_remove_concurrency,
         acacia_audio_event_get_concurrency_owner,

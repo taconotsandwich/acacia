@@ -105,7 +105,7 @@ public static partial class Audio
     {
         AudioPcmStreamOptions resolved = options ?? new AudioPcmStreamOptions();
         FfiAudioPcmStreamOptions native = resolved.ToNative();
-        using var concurrency = new AudioConcurrencyScope(resolved.Concurrency);
+        using var concurrency = new AudioConcurrencyPins(resolved.Concurrency);
         ulong handle;
         uint voice;
         AudioInterop.Check(NativeMethods.acacia_audio_pcm_stream_open((IntPtr)(&native), concurrency.Pointer, (IntPtr)(&handle), (IntPtr)(&voice)), "PCM stream creation failed");

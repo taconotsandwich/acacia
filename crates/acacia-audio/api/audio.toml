@@ -1886,6 +1886,54 @@ params = [
 ]
 
 [[types]]
+name = "AudioConcurrencyDecision"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioConcurrencyDecision"
+fields = [
+    { name = "owner", type = "u64" },
+    { name = "dsp_sample", type = "u64" },
+    { name = "playback", type = "u32" },
+    { name = "replacement", type = "u32" },
+    { name = "sample_rate", type = "u32" },
+    { name = "kind", type = "u8" },
+    { name = "playback_kind", type = "u8" },
+    { name = "replacement_kind", type = "u8" },
+    { name = "scope", type = "u8" },
+    { name = "reason", type = "u8" },
+    { name = "rule", type = "u8" },
+]
+
+[[types]]
+name = "AudioConcurrencyDiagnostics"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioConcurrencyDiagnostics"
+fields = [
+    { name = "rejected", type = "u64" },
+    { name = "stolen", type = "u64" },
+    { name = "dropped_notices", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_concurrency_decision_get"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "index", type = "u32" }, { name = "out", type = "*mut AudioConcurrencyDecision" }]
+
+[[functions]]
+name = "acacia_audio_concurrency_decision_get_name"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "index", type = "u32" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+
+[[functions]]
+name = "acacia_audio_concurrency_get_diagnostics"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut AudioConcurrencyDiagnostics" }]
+
+[[types]]
 name = "AudioConcurrencySettings"
 kind = "struct"
 generate_ffi = true

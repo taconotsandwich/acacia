@@ -9,6 +9,31 @@ public class AudioEventDispatcherTests : IDisposable
     public void Dispose() => AudioEventDispatcher.ResetForPlayExit();
 
     [Fact]
+    public void ConcurrencyDecisionsAreCopiedDispatchedAndReleasedWithSubscriptions()
+    {
+        var seen = new List<AudioConcurrencyDecision>();
+        using var callback = Audio.OnConcurrencyDecision(seen.Add);
+        var native = new FfiAudioConcurrencyDecision {
+            Kind = 0, PlaybackKind = 1, ReplacementKind = byte.MaxValue,
+            Owner = ulong.MaxValue, Playback = 12, SampleRate = 48_000, Rule = 0,
+        };
+        var decision = AudioConcurrencyDecision.FromNative(native, "對話");
+        var notice = new FfiAudioNotice { Kind = 12, Index = 5 };
+        AudioEventDispatcher.DispatchNative([notice], NoMarker, concurrencyDecision: index => {
+            Assert.Equal(5u, index);
+            return decision;
+        });
+        Assert.Equal(new[] { decision }, seen);
+        callback.Dispose();
+        AudioEventDispatcher.DispatchNative([notice], NoMarker, concurrencyDecision: _ => throw new Exception("Unused payload was read"));
+        using var next = Audio.OnConcurrencyDecision(seen.Add);
+        AudioEventDispatcher.ResetForPlayExit();
+        AudioEventDispatcher.DispatchNative([notice], NoMarker, concurrencyDecision: _ => throw new Exception("Reset subscription survived"));
+        Assert.Single(seen);
+        Assert.Throws<ArgumentNullException>(() => Audio.OnConcurrencyDecision(null!));
+    }
+
+    [Fact]
     public void NoticesRouteToTheRegisteredInstanceAndKeepAudioSampleTiming()
     {
         var instance = new AudioEventInstance(7, "audio/dialogue.audioevent");
@@ -138,7 +163,7 @@ public class AudioEventDispatcherTests : IDisposable
         }, NoMarker, index => { Assert.Equal(7u, index); return deviceChange; });
         Assert.Equal(new[] { "subdivision", "devices", "lost", "permission", "changed", "failed" }, seen);
         Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 8, Index = 4 } }, NoMarker));
-        Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 12 } }, NoMarker));
+        Assert.Throws<InvalidOperationException>(() => AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 255 } }, NoMarker));
         Assert.Throws<ArgumentNullException>(() => AudioDevices.OnListChanged(null!));
         Assert.Throws<ArgumentNullException>(() => AudioInput.OnPermissionChanged(null!));
         AudioEventDispatcher.ResetForPlayExit();

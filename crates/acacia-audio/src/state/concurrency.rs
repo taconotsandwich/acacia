@@ -1,5 +1,5 @@
 use super::AudioState;
-use crate::event::concurrency::{Member, MemberId, MemberSource};
+use crate::event::concurrency::{ConcurrencyPlayback, Member, MemberSource, PlannedStop};
 use crate::event::ducking::DuckingState;
 use crate::{AudioCommand, AudioError, ConcurrencyOptions, ConcurrencySettings, VoiceId};
 
@@ -33,16 +33,18 @@ impl ConcurrencyControl {
         let listener = concurrency.listener;
         match self {
             Self::Stop(id) => {
-                concurrency.members.remove(&MemberId::Voice(id));
-                concurrency.forced_stops.remove(&MemberId::Voice(id));
+                concurrency.members.remove(&ConcurrencyPlayback::Voice(id));
+                concurrency
+                    .forced_stops
+                    .remove(&ConcurrencyPlayback::Voice(id));
             }
             Self::Volume(id, volume) => {
-                if let Some(member) = concurrency.members.get_mut(&MemberId::Voice(id)) {
+                if let Some(member) = concurrency.members.get_mut(&ConcurrencyPlayback::Voice(id)) {
                     member.volume = volume;
                 }
             }
             Self::Position(id, position) => {
-                if let Some(member) = concurrency.members.get_mut(&MemberId::Voice(id)) {
+                if let Some(member) = concurrency.members.get_mut(&ConcurrencyPlayback::Voice(id)) {
                     member.position = Some(position);
                     member.distance = position.distance(listener);
                 }
@@ -66,8 +68,12 @@ impl AudioState {
                 .map_err(|_| AudioError::CommandQueueFull)?;
             if let Some(retiring) = retiring {
                 let mut concurrency = self.concurrency.lock();
-                concurrency.members.remove(&MemberId::Voice(retiring));
-                concurrency.forced_stops.remove(&MemberId::Voice(retiring));
+                concurrency
+                    .members
+                    .remove(&ConcurrencyPlayback::Voice(retiring));
+                concurrency
+                    .forced_stops
+                    .remove(&ConcurrencyPlayback::Voice(retiring));
             }
             return Ok(DuckingState::default());
         }
@@ -98,12 +104,22 @@ impl AudioState {
         let rate = self.clock.sample_rate();
         let mut victims = std::collections::BTreeMap::new();
         if let Some(retiring) = retiring {
-            victims.insert(MemberId::Voice(retiring), crate::Fade::NONE);
+            victims.insert(
+                ConcurrencyPlayback::Voice(retiring),
+                PlannedStop {
+                    fade: crate::Fade::NONE,
+                    cause: None,
+                },
+            );
         }
-        let victims = concurrency
-            .plan(&incoming, sample, rate, victims)
-            .inspect_err(|_| self.diagnostics.reject_voice())?;
-        let id = MemberId::Voice(voice);
+        let id = ConcurrencyPlayback::Voice(voice);
+        let victims = match concurrency.plan(&incoming, sample, rate, victims) {
+            Ok(victims) => victims,
+            Err(rejection) => {
+                self.diagnostics.reject_voice();
+                return Err(concurrency.reject(id, incoming.owner, rejection));
+            }
+        };
         let undo = concurrency.admit(id, incoming, &victims, sample, rate);
         let mut ducking = DuckingState::default();
         let groups = concurrency.ducking_gains().remove(&id).unwrap_or_default();
@@ -113,10 +129,12 @@ impl AudioState {
             concurrency.rollback(undo);
             return Err(AudioError::CommandQueueFull);
         }
+        concurrency.commit(undo, &victims);
         concurrency.forced_stops.extend(
             victims
                 .into_iter()
-                .filter(|(id, _)| Some(*id) != retiring.map(MemberId::Voice)),
+                .filter(|(id, _)| Some(*id) != retiring.map(ConcurrencyPlayback::Voice))
+                .map(|(id, stop)| (id, stop.fade)),
         );
         Ok(ducking)
     }
@@ -128,8 +146,8 @@ impl AudioState {
             .forced_stops
             .iter()
             .filter_map(|(id, fade)| match id {
-                MemberId::Voice(id) => Some((*id, *fade)),
-                MemberId::Event(_) => None,
+                ConcurrencyPlayback::Voice(id) => Some((*id, *fade)),
+                ConcurrencyPlayback::Event(_) => None,
             })
             .collect();
         for (id, fade) in stops {
@@ -141,7 +159,7 @@ impl AudioState {
                 self.concurrency
                     .lock()
                     .forced_stops
-                    .remove(&MemberId::Voice(id));
+                    .remove(&ConcurrencyPlayback::Voice(id));
             } else if self.stop(id, fade).is_err() {
                 break;
             }
@@ -152,7 +170,9 @@ impl AudioState {
         let sample = self.clock.current_samples();
         let rate = self.clock.sample_rate();
         for (id, groups) in concurrency.ducking_gains() {
-            let MemberId::Voice(id) = id else { continue };
+            let ConcurrencyPlayback::Voice(id) = id else {
+                continue;
+            };
             let Some(tracked) = self.tracked_voices.get_mut(&id) else {
                 continue;
             };
