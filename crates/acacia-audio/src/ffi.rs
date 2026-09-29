@@ -130,6 +130,8 @@ pub use notices::*;
 mod snapshots;
 pub use snapshots::*;
 mod discovery;
+mod inspection;
+pub use inspection::*;
 mod placement;
 mod spatial;
 pub use placement::*;

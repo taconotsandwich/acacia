@@ -471,6 +471,7 @@ mod concurrency;
 mod effects;
 pub(crate) mod geometry;
 mod granular;
+mod inspection;
 mod listeners;
 mod modulation;
 mod options;

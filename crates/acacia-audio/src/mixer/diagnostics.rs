@@ -24,7 +24,7 @@ struct AudioDiagnosticsInner {
     reclaim_overflow: AtomicU64,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AudioDiagnosticsSnapshot {
     pub voices_rejected: u64,
     pub scheduled_rejected: u64,

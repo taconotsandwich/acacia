@@ -7,7 +7,7 @@ use crate::{AudioClip, AudioClipData, AudioError};
 /// buffers, decoder internals and separately bounded stream/recording rings
 /// are not sample residency. Shared payloads are counted once until their
 /// final owner releases them, including owners outside the bank registry.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioSampleMemory {
     pub limit_bytes: u64,
     pub pcm_bytes: u64,

@@ -3,11 +3,36 @@ use crate::MAX_AUDIO_CHANNELS;
 use crate::dsp::chain::MAX_EFFECTS;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BusMeterSnapshot {
     pub channels: u32,
+    #[serde(with = "channel_levels")]
     pub peak: [f32; MAX_AUDIO_CHANNELS],
+    #[serde(with = "channel_levels")]
     pub rms: [f32; MAX_AUDIO_CHANNELS],
+}
+
+mod channel_levels {
+    use crate::MAX_AUDIO_CHANNELS;
+    use serde::{Deserialize, Serialize};
+
+    pub fn serialize<S: serde::Serializer>(
+        levels: &[f32; MAX_AUDIO_CHANNELS],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if levels.iter().any(|value| !value.is_finite()) {
+            return Err(serde::ser::Error::custom("non-finite meter level"));
+        }
+        levels.as_slice().serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<[f32; MAX_AUDIO_CHANNELS], D::Error> {
+        Vec::<f32>::deserialize(deserializer)?
+            .try_into()
+            .map_err(|_| serde::de::Error::custom("meter must have 64 channel slots"))
+    }
 }
 
 impl Default for BusMeterSnapshot {

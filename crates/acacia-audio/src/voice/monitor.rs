@@ -10,7 +10,7 @@ use timeline::PlaybackTimeline;
 pub(crate) use timeline::RenderProgress;
 pub use timeline::VoiceMarker;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
 pub enum PlaybackState {
     Pending,
@@ -49,7 +49,7 @@ impl PlaybackState {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct VoiceStatus {
     pub state: PlaybackState,
     pub dsp_sample: u64,

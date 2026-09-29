@@ -12180,6 +12180,77 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Capture an owned runtime inspection snapshot; release its handle after reading.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_inspection_capture")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_inspection_capture_native(IntPtr @out);
+
+    internal static StatusCode acacia_audio_inspection_capture(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_inspection_capture_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_inspection_capture_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_inspection_capture", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Return retained UTF-8 JSON length or -1. No partial writes; uint64 values require full-width integer decoding.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_inspection_read")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_inspection_read_native(ulong handle, IntPtr @out, uint capacity);
+
+    internal static int acacia_audio_inspection_read(ulong handle, IntPtr @out, uint capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_inspection_read_native(handle, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_inspection_read_native(handle, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_inspection_read", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_inspection_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_inspection_release_native(ulong handle);
+
+    internal static StatusCode acacia_audio_inspection_release(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_inspection_release_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_inspection_release_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_inspection_release", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Query optional first-order soundfield metadata: 0 Ambix, 1 FuMa. Present is zero for ordinary PCM.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_get_ambisonic_format")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

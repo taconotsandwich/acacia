@@ -523,6 +523,12 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_input_stop_monitor();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_input_subscribe_pcm();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_inspection_capture();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_inspection_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_inspection_release();
         fn acacia_audio_layout_from_wave_mask();
         fn acacia_audio_layout_get_wave_mask();
         fn acacia_audio_layout_validate();
@@ -3453,6 +3459,12 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_input_stop_monitor as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_input_subscribe_pcm as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_inspection_capture as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_inspection_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_inspection_release as *const () as usize);
     black_box(acacia_audio_layout_from_wave_mask as *const () as usize);
     black_box(acacia_audio_layout_get_wave_mask as *const () as usize);
     black_box(acacia_audio_layout_validate as *const () as usize);

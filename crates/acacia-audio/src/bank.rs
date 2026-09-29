@@ -18,10 +18,12 @@ pub const MAX_AUDIO_BANKS: usize = 128;
 pub const MAX_AUDIO_BANK_CLIPS: usize = 4096;
 static NEXT_BANK_ID: AtomicU64 = AtomicU64::new(1);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct AudioBankId(pub u64);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioBankInfo {
     pub id: AudioBankId,
     pub name: String,

@@ -14,6 +14,14 @@ pub(crate) struct VoiceGraphControl {
 }
 
 impl VoiceGraphControl {
+    pub(crate) fn inputs(&self) -> &[crate::GraphInterfacePin] {
+        self.pending
+            .as_ref()
+            .filter(|_| self.state() != GraphReplacementState::Rejected)
+            .unwrap_or(&self.active)
+            .inputs()
+    }
+
     pub(crate) fn new(active: GraphControl, channels: usize) -> Self {
         Self {
             active,

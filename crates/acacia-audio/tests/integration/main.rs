@@ -28,6 +28,7 @@ mod events;
 mod geometry;
 mod global;
 mod granular;
+mod inspection;
 mod listener;
 mod mixer;
 mod modulation;

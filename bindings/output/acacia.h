@@ -2769,6 +2769,9 @@ acacia_status_code acacia_audio_ambisonic_conversion_matrix(uint8_t source, uint
 acacia_status_code acacia_audio_ambisonic_rotation_matrix(uint8_t format, float x, float y, float z, float w, float* gains, uint32_t count);
 acacia_status_code acacia_audio_ambisonic_decoding_matrix(uint8_t format, const acacia_audio_speaker_layout* layout, float* gains, uint32_t count);
 acacia_status_code acacia_audio_clip_buffered(const float* samples, uint32_t len, uint32_t sample_rate, uint16_t channels, uint8_t* out_id, uint64_t* out_handle);
+acacia_status_code acacia_audio_inspection_capture(uint64_t* out);
+int32_t acacia_audio_inspection_read(uint64_t handle, uint8_t* out, uint32_t capacity);
+acacia_status_code acacia_audio_inspection_release(uint64_t handle);
 acacia_status_code acacia_audio_clip_get_ambisonic_format(uint64_t handle, uint8_t* format, uint8_t* present);
 acacia_status_code acacia_audio_clip_with_ambisonic_format(uint64_t handle, int32_t format, uint8_t* out_id, uint64_t* out_handle);
 acacia_status_code acacia_audio_voice_get_ambisonic_options(uint32_t voice, acacia_audio_ambisonic_options* options, uint8_t* present);

@@ -97,6 +97,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 glam.workspace              = true
 thiserror.workspace         = true
 serde.workspace             = true
+serde_json.workspace        = true
 bitflags.workspace          = true
 lewton                      = { workspace = true, optional = true }
 hound                       = { workspace = true, optional = true }
@@ -191,7 +192,6 @@ web-sys = { workspace = true, features = [
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
-serde_json.workspace = true
 proptest.workspace = true
 insta.workspace    = true
 hound.workspace    = true

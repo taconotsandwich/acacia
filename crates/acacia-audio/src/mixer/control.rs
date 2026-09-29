@@ -88,7 +88,7 @@ fn next_effect_generation() -> u64 {
     .expect("audio effect generation space exhausted")
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EffectLoadState {
     Ready,
     NeedsImpulse,
@@ -419,6 +419,7 @@ pub use routing::Sidechain;
 mod capture;
 mod envelope;
 mod handles;
+mod inspection;
 mod loudness;
 #[cfg(feature = "analysis")]
 mod onset;

@@ -10,7 +10,7 @@ use std::time::Instant;
 /// How long a section of the render thread takes each time it runs: the
 /// whole mix in `AudioDiagnosticsSnapshot`, one effect's `process` call in
 /// `AudioMixer::effect_cost`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CpuCost {
     /// Moving average over roughly the last sixteen runs.
     pub avg_micros: u64,

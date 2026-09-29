@@ -4769,6 +4769,26 @@ params = [
 doc = "Copy complete interleaved PCM frames into a loaded clip. Outputs own a clip UUID and handle."
 
 [[functions]]
+name = "acacia_audio_inspection_capture"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut u64" }]
+doc = "Capture an owned runtime inspection snapshot; release its handle after reading."
+
+[[functions]]
+name = "acacia_audio_inspection_read"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "handle", type = "u64" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "u32" }]
+doc = "Return retained UTF-8 JSON length or -1. No partial writes; uint64 values require full-width integer decoding."
+
+[[functions]]
+name = "acacia_audio_inspection_release"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+
+[[functions]]
 name = "acacia_audio_clip_get_ambisonic_format"
 package = "acacia-audio"
 returns = "StatusCode"

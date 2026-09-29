@@ -25,6 +25,10 @@ pub(super) struct PendingControls {
 }
 
 impl GraphControl {
+    pub(crate) fn inputs(&self) -> &[crate::GraphInterfacePin] {
+        &self.inputs
+    }
+
     pub(crate) fn send(
         &mut self,
         name: &str,

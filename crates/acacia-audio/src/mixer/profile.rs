@@ -9,7 +9,7 @@ use super::{bus::Bus, cost::CpuCost, state::ActiveVoice, topology::GraphLayout};
 /// Routes describe configured dependencies, including muted and solo-excluded
 /// buses that still process. Global mixer bookkeeping is not attributed to a bus.
 /// Values reset when the bus graph or its processing format is rebuilt.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BusCpuCost {
     pub exclusive: CpuCost,
     pub inclusive: CpuCost,

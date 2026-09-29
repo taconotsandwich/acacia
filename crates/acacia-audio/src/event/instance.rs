@@ -4,10 +4,12 @@ use super::parameter_value::ParameterValue;
 use super::{AudioEventDefinition, ParameterDefinition, ParameterFlags};
 use crate::{AudioClip, AudioError, Fade, Placement, Quantization, VoiceId, VoiceMonitor};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct AudioEventId(pub u32);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
 pub enum EventState {
     Created,

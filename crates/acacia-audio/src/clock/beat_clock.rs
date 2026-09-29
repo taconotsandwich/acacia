@@ -8,7 +8,7 @@ const DEFAULT_BPM: f64 = 120.0;
 const DEFAULT_BEATS_PER_BAR: u8 = 4;
 const DEFAULT_BEAT_UNIT: u8 = 4;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TempoSegment {
     pub start_beat: f64,
     pub bpm: f64,

@@ -6,7 +6,7 @@ use std::borrow::Cow;
 pub const MAX_DSP_DATA_BYTES: usize = 65_536;
 pub const MAX_DSP_PARAMETERS: usize = 64;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum DspValue<'a> {
     Float(f32),
     Integer(i32),
@@ -63,7 +63,7 @@ impl<'a> From<&'a [u8]> for DspValue<'a> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum DspParamKind {
     Float {
         min: f32,
@@ -84,7 +84,7 @@ pub enum DspParamKind {
     },
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DspParam {
     pub name: Cow<'static, str>,
     pub kind: DspParamKind,
