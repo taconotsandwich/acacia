@@ -421,8 +421,8 @@ internal struct FfiAudioBusInfo
 internal unsafe struct FfiAudioBusMeter
 {
     public uint Channels;
-    public fixed float Peak[8];
-    public fixed float Rms[8];
+    public fixed float Peak[64];
+    public fixed float Rms[64];
 }
 
 #endif

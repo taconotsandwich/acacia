@@ -1,5 +1,79 @@
 use super::*;
 
+#[test]
+fn wide_resampling_matches_independent_mono_channels_at_edges_and_fractional_phases() {
+    prepare_resampling();
+    for channels in [12, crate::MAX_AUDIO_CHANNELS] {
+        let input: Vec<_> = (0..1024)
+            .flat_map(|frame| {
+                (0..channels)
+                    .map(move |channel| (frame as f32 * 0.03 + channel as f32 * 0.1).sin() * 0.5)
+            })
+            .collect();
+        let history: Vec<_> = input[..128 * channels].iter().map(|value| -value).collect();
+        for ratio in [1.0, 0.91875, 4.0] {
+            for phase in [0.0, 0.37, 950.5] {
+                let mut scratch = ResampleScratch::default();
+                let mut actual = Vec::with_capacity(97 * channels);
+                let memory = crate::test_allocation::measure_memory_operations(|| {
+                    convert_source_format_into(
+                        &input,
+                        ResampleSpec {
+                            mix_matrix: None,
+                            render_samples: true,
+                            history: &history,
+                            input_channels: channels,
+                            output_channels: channels,
+                            source_rate: (48_000.0 * ratio).into(),
+                            output_rate: 48_000,
+                            source_phase: phase,
+                            max_output_frames: 97,
+                        },
+                        &mut actual,
+                        &mut scratch,
+                    );
+                });
+                assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+                assert!(!actual.is_empty());
+                for channel in 0..channels {
+                    let input: Vec<_> = input
+                        .chunks_exact(channels)
+                        .map(|frame| frame[channel])
+                        .collect();
+                    let history: Vec<_> = history
+                        .chunks_exact(channels)
+                        .map(|frame| frame[channel])
+                        .collect();
+                    let mut reference = Vec::with_capacity(97);
+                    convert_source_format_into(
+                        &input,
+                        ResampleSpec {
+                            mix_matrix: None,
+                            render_samples: true,
+                            history: &history,
+                            input_channels: 1,
+                            output_channels: 1,
+                            source_rate: (48_000.0 * ratio).into(),
+                            output_rate: 48_000,
+                            source_phase: phase,
+                            max_output_frames: 97,
+                        },
+                        &mut reference,
+                        &mut scratch,
+                    );
+                    assert_eq!(reference.len(), actual.len() / channels);
+                    for (frame, expected) in actual.chunks_exact(channels).zip(reference) {
+                        assert!(
+                            (frame[channel] - expected).abs() < 3e-6,
+                            "channel={channel} ratio={ratio} phase={phase}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn tone(rate: u32, frequency: f64, frames: usize) -> Vec<f32> {
     (0..frames)
         .map(|i| (std::f64::consts::TAU * frequency * i as f64 / f64::from(rate)).sin() as f32)

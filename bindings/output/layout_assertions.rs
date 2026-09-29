@@ -227,10 +227,10 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioBusInfo, parent) == 4);
     assert!(std::mem::offset_of!(FfiAudioBusInfo, vca) == 8);
     assert!(std::mem::offset_of!(FfiAudioBusInfo, flags) == 12);
-    assert!(std::mem::size_of::<FfiAudioBusMeter>() == 68);
+    assert!(std::mem::size_of::<FfiAudioBusMeter>() == 516);
     assert!(std::mem::offset_of!(FfiAudioBusMeter, channels) == 0);
     assert!(std::mem::offset_of!(FfiAudioBusMeter, peak) == 4);
-    assert!(std::mem::offset_of!(FfiAudioBusMeter, rms) == 36);
+    assert!(std::mem::offset_of!(FfiAudioBusMeter, rms) == 260);
     assert!(std::mem::size_of::<FfiAudioCpuCost>() == 16);
     assert!(std::mem::offset_of!(FfiAudioCpuCost, avg_micros) == 0);
     assert!(std::mem::offset_of!(FfiAudioCpuCost, max_micros) == 8);

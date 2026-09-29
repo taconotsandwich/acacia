@@ -51,6 +51,7 @@ impl DspEffect for PitchShift {
             let mut source = [0.0; MAX_CHANNELS];
             let count = self.channels.min(channels);
             source[..count].copy_from_slice(&frame[..count]);
+            super::flush_non_finite(&mut source[..count]);
             let write = (self.elapsed % (latency + 1) as u64) as usize * self.channels;
             self.dry[write..write + self.channels].copy_from_slice(&source[..self.channels]);
             assert!(self.processor.push(&source[..self.channels], 1.0, ratio));

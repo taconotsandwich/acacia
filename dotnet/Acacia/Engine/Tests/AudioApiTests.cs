@@ -343,9 +343,9 @@ public class AudioApiTests
     {
         Assert.Equal(16, Marshal.SizeOf<FfiAudioBusInfo>());
         Assert.Equal(12, Marshal.OffsetOf<FfiAudioBusInfo>(nameof(FfiAudioBusInfo.Flags)).ToInt32());
-        Assert.Equal(68, Marshal.SizeOf<FfiAudioBusMeter>());
+        Assert.Equal(516, Marshal.SizeOf<FfiAudioBusMeter>());
         Assert.Equal(4, Marshal.OffsetOf<FfiAudioBusMeter>(nameof(FfiAudioBusMeter.Peak)).ToInt32());
-        Assert.Equal(36, Marshal.OffsetOf<FfiAudioBusMeter>(nameof(FfiAudioBusMeter.Rms)).ToInt32());
+        Assert.Equal(260, Marshal.OffsetOf<FfiAudioBusMeter>(nameof(FfiAudioBusMeter.Rms)).ToInt32());
     }
 
     [Fact]

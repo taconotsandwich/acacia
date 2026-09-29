@@ -1,41 +1,65 @@
 use super::effect_meter::EffectMeter;
+use crate::MAX_AUDIO_CHANNELS;
 use crate::dsp::chain::MAX_EFFECTS;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BusMeterSnapshot {
     pub channels: u32,
-    pub peak: [f32; 8],
-    pub rms: [f32; 8],
+    pub peak: [f32; MAX_AUDIO_CHANNELS],
+    pub rms: [f32; MAX_AUDIO_CHANNELS],
+}
+
+impl Default for BusMeterSnapshot {
+    fn default() -> Self {
+        Self {
+            channels: 0,
+            peak: [0.0; MAX_AUDIO_CHANNELS],
+            rms: [0.0; MAX_AUDIO_CHANNELS],
+        }
+    }
 }
 
 impl BusMeterSnapshot {
     pub fn peak_level(&self) -> f32 {
-        self.peak[..self.channels.min(8) as usize]
+        self.peak[..(self.channels as usize).min(MAX_AUDIO_CHANNELS)]
             .iter()
             .copied()
             .fold(0.0, f32::max)
     }
 
     pub fn rms_level(&self) -> f32 {
-        (self.rms[..self.channels.min(8) as usize]
+        (self.rms[..(self.channels as usize).min(MAX_AUDIO_CHANNELS)]
             .iter()
             .map(|value| value.powi(2))
             .sum::<f32>()
-            / self.channels.clamp(1, 8) as f32)
+            / (self.channels as usize).clamp(1, MAX_AUDIO_CHANNELS) as f32)
             .sqrt()
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct BusMeter {
     pub(crate) exclusive_cost: super::cost::CostMeter,
     pub(crate) inclusive_cost: super::cost::CostMeter,
     channels: AtomicU32,
-    peak: [AtomicU32; 8],
-    rms: [AtomicU32; 8],
+    peak: [AtomicU32; MAX_AUDIO_CHANNELS],
+    rms: [AtomicU32; MAX_AUDIO_CHANNELS],
     /// What each effect slot of the bus costs, written where the chain runs.
     pub(crate) effects: [EffectMeter; MAX_EFFECTS],
+}
+
+impl Default for BusMeter {
+    fn default() -> Self {
+        Self {
+            exclusive_cost: Default::default(),
+            inclusive_cost: Default::default(),
+            channels: AtomicU32::new(0),
+            peak: std::array::from_fn(|_| AtomicU32::new(0)),
+            rms: std::array::from_fn(|_| AtomicU32::new(0)),
+            effects: std::array::from_fn(|_| EffectMeter::default()),
+        }
+    }
 }
 
 impl BusMeter {
@@ -50,7 +74,7 @@ impl BusMeter {
     pub(crate) fn update(&self, samples: &[f32], channels: usize, sample_rate: u32) {
         let frames = samples.len() / channels;
         let decay = 10.0_f32.powf(-12.0 * frames as f32 / sample_rate as f32 / 20.0);
-        for channel in 0..channels.min(8) {
+        for channel in 0..channels.min(MAX_AUDIO_CHANNELS) {
             let mut peak = f32::from_bits(self.peak[channel].load(Ordering::Relaxed)) * decay;
             let mut squares = 0.0_f64;
             for frame in samples.chunks_exact(channels) {
@@ -62,12 +86,12 @@ impl BusMeter {
             self.peak[channel].store(peak.to_bits(), Ordering::Relaxed);
             self.rms[channel].store(rms.to_bits(), Ordering::Relaxed);
         }
-        for channel in channels.min(8)..8 {
+        for channel in channels.min(MAX_AUDIO_CHANNELS)..MAX_AUDIO_CHANNELS {
             self.peak[channel].store(0, Ordering::Relaxed);
             self.rms[channel].store(0, Ordering::Relaxed);
         }
         self.channels
-            .store(channels.min(8) as u32, Ordering::Relaxed);
+            .store(channels.min(MAX_AUDIO_CHANNELS) as u32, Ordering::Relaxed);
     }
 
     pub(crate) fn reset(&self) {

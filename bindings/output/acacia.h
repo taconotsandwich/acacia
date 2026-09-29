@@ -626,8 +626,8 @@ struct acacia_audio_bus_info {
 
 struct acacia_audio_bus_meter {
     uint32_t channels;
-    float peak[8];
-    float rms[8];
+    float peak[64];
+    float rms[64];
 };
 
 struct acacia_audio_mix_matrix {

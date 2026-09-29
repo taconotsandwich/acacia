@@ -421,8 +421,8 @@ pub struct FfiAudioBusInfo {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioBusMeter {
     pub channels: u32,
-    pub peak: [f32; 8],
-    pub rms: [f32; 8],
+    pub peak: [f32; 64],
+    pub rms: [f32; 64],
 }
 
 #[repr(C)]

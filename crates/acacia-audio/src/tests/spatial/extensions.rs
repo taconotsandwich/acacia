@@ -52,6 +52,33 @@ fn occlusion_removes_high_frequencies_and_obstruction_is_less_severe() {
 }
 
 #[test]
+fn occlusion_filters_the_last_supported_channel_and_keeps_histories_independent() {
+    let mut filter = OcclusionFilter::default();
+    filter.configure(
+        OcclusionParams {
+            occlusion: 1.0,
+            obstruction: 0.0,
+        },
+        48_000,
+    );
+    let memory = crate::test_allocation::measure_memory_operations(|| {
+        for frame in 0..300 {
+            let input = if frame == 0 { 1.0 } else { 0.0 };
+            let first = filter.process(input, 0);
+            let last = filter.process(input, crate::MAX_AUDIO_CHANNELS - 1);
+            assert_eq!(first, last);
+            assert_eq!(filter.process(0.0, 1), 0.0);
+            if frame == 1 {
+                assert!(last > 0.0);
+            }
+        }
+        filter.reset();
+        assert_eq!(filter.process(0.0, crate::MAX_AUDIO_CHANNELS - 1), 0.0);
+    });
+    assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+}
+
+#[test]
 fn panning_renderer_keeps_center_power_and_left_right_orientation() {
     let mut renderer = PanningSpatializer::default();
     let center = renderer.process([1.0; 2]);

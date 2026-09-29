@@ -16,6 +16,7 @@ pub struct Reverb {
     values: [f32; 5],
     sample_rate: u32,
     channels: usize,
+    channel_gains: [f32; MAX_CHANNELS],
     line_capacity: usize,
     lines: Box<[f32]>,
     line_lengths: [usize; LINE_COUNT],
@@ -53,6 +54,13 @@ impl Reverb {
             values: defaults(Self::PARAMS),
             sample_rate,
             channels,
+            channel_gains: std::array::from_fn(|channel| {
+                if channel < channels {
+                    1.0 / ((channels - channel % LINE_COUNT).div_ceil(LINE_COUNT) as f32).sqrt()
+                } else {
+                    0.0
+                }
+            }),
             line_capacity,
             lines: vec![0.0; LINE_COUNT * line_capacity].into_boxed_slice(),
             line_lengths: [1; LINE_COUNT],
@@ -152,16 +160,18 @@ impl DspEffect for Reverb {
         let mix = self.values[Self::MIX];
         for frame in samples.chunks_exact_mut(channels) {
             let mut dry = [0.0; LINE_COUNT];
-            dry[..active_channels].copy_from_slice(&frame[..active_channels]);
+            // Unit-length rows fold channels into the fixed delay network;
+            // the transpose distributes its wet field without growing gain.
+            for (channel, sample) in frame[..active_channels].iter().enumerate() {
+                let sample = if sample.is_finite() { *sample } else { 0.0 };
+                dry[channel % LINE_COUNT] += sample * self.channel_gains[channel];
+            }
             let encoded = hadamard8(dry);
             let input = self.pre_delayed_inputs(encoded);
             let wet = self.process_network(input);
-            for (sample, (dry, wet)) in frame
-                .iter_mut()
-                .zip(dry.into_iter().zip(wet))
-                .take(active_channels)
-            {
-                *sample = dry * (1.0 - mix) + wet * mix;
+            for (channel, sample) in frame[..active_channels].iter_mut().enumerate() {
+                *sample = *sample * (1.0 - mix)
+                    + wet[channel % LINE_COUNT] * self.channel_gains[channel] * mix;
             }
             self.advance();
         }

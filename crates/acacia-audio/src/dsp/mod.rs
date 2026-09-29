@@ -43,7 +43,7 @@ pub use tremolo::Tremolo;
 
 /// The most channels an effect keeps per-channel state for. Channels beyond
 /// it pass through untouched.
-pub const MAX_CHANNELS: usize = 8;
+pub const MAX_CHANNELS: usize = crate::MAX_AUDIO_CHANNELS;
 
 pub(crate) mod parameter;
 pub use parameter::{DspParam, DspParamKind, DspValue, MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};

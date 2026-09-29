@@ -113,7 +113,7 @@ pub(crate) fn convert_source_format_into(
     };
     if input.is_empty()
         || input_channels == 0
-        || input_channels > 8
+        || input_channels > crate::MAX_AUDIO_CHANNELS
         || output_channels == 0
         || output_rate == 0
         || mix_matrix.is_some_and(|matrix| {
@@ -154,24 +154,31 @@ pub(crate) fn convert_source_format_into(
             break;
         }
         if render_samples {
-            let samples = if direct
-                || (source_rate.constant().is_none() && ratio == 1.0 && position.fract() == 0.0)
-            {
-                let mut samples = [0.0; 8];
-                samples[..input_channels].copy_from_slice(
-                    &input[position as usize * input_channels..][..input_channels],
-                );
-                samples
-            } else {
-                let filter = filter.as_mut().expect("non-unity conversion filter");
-                filter.set_rate(ratio);
-                filter.frame(position)
-            };
             let destination = &mut output[frame * output_channels..][..output_channels];
-            if let Some(matrix) = mix_matrix {
-                matrix.process_frame(&samples[..input_channels], destination);
+            let direct = direct
+                || (source_rate.constant().is_none() && ratio == 1.0 && position.fract() == 0.0);
+            if input_channels > 8 {
+                convert_frame::<{ crate::MAX_AUDIO_CHANNELS }>(
+                    input,
+                    position,
+                    direct,
+                    ratio,
+                    input_channels,
+                    mix_matrix,
+                    filter.as_mut(),
+                    destination,
+                );
             } else {
-                remix_frame(&samples[..input_channels], destination);
+                convert_frame::<8>(
+                    input,
+                    position,
+                    direct,
+                    ratio,
+                    input_channels,
+                    mix_matrix,
+                    filter.as_mut(),
+                    destination,
+                );
             }
         }
         position = if let Some(rate) = source_rate.constant() {
@@ -183,6 +190,37 @@ pub(crate) fn convert_source_format_into(
     }
     output.truncate(rendered * output_channels);
     position
+}
+
+#[allow(clippy::too_many_arguments)]
+fn convert_frame<const CAPACITY: usize>(
+    input: &[f32],
+    position: f64,
+    direct: bool,
+    ratio: f64,
+    channels: usize,
+    matrix: Option<&crate::ChannelMixMatrix>,
+    filter: Option<&mut filter::Filter<'_>>,
+    destination: &mut [f32],
+) {
+    let mut samples = [0.0; CAPACITY];
+    let samples = &mut samples[..channels];
+    if direct {
+        samples.copy_from_slice(&input[position as usize * channels..][..channels]);
+    } else {
+        let filter = filter.expect("non-unity conversion filter");
+        filter.set_rate(ratio);
+        if CAPACITY <= 8 {
+            samples.copy_from_slice(&filter.frame(position)[..channels]);
+        } else {
+            filter.frame_into(position, samples);
+        }
+    }
+    if let Some(matrix) = matrix {
+        matrix.process_frame(samples, destination);
+    } else {
+        remix_frame(samples, destination);
+    }
 }
 
 #[cfg(test)]

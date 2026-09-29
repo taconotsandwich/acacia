@@ -178,18 +178,19 @@ fn requested_values_stay_queryable_when_crossovers_or_thresholds_cross() {
 #[test]
 fn extra_channels_and_partial_frames_pass_through_without_allocations() {
     let mut effect = MultibandDynamics::new(RATE);
-    let mut buffer = [0.5; 21];
+    let channels = crate::MAX_AUDIO_CHANNELS + 2;
+    let mut buffer = vec![0.5; channels * 2 + 1];
     let operations = crate::test_allocation::measure_memory_operations(|| {
-        effect.process(&mut buffer, 2, 10, RATE);
+        effect.process(&mut buffer, 2, channels, RATE);
         effect.set_param(0, (10.0).into());
         effect.set_param(1, (20_000.0).into());
-        effect.process(&mut buffer, 2, 10, 8000);
+        effect.process(&mut buffer, 2, channels, 8000);
         effect.reset();
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
-    assert_eq!(&buffer[8..10], &[0.5, 0.5]);
-    assert_eq!(&buffer[18..], &[0.5, 0.5, 0.5]);
+    assert_eq!(&buffer[channels - 2..channels], &[0.5, 0.5]);
+    assert_eq!(&buffer[channels * 2 - 2..], &[0.5, 0.5, 0.5]);
     assert!(buffer.iter().all(|x| x.is_finite()));
 }
 

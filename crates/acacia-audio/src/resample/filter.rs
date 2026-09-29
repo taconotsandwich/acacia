@@ -56,6 +56,15 @@ impl<'a> Filter<'a> {
     }
 
     pub(super) fn frame(&mut self, position: f64) -> [f32; 8] {
+        self.window(position).narrow()
+    }
+
+    pub(super) fn frame_into(&mut self, position: f64, output: &mut [f32]) {
+        debug_assert_eq!(output.len(), self.channels);
+        self.window(position).wide(output);
+    }
+
+    fn window(&mut self, position: f64) -> Window<'_> {
         let phase = (position - position.floor()) as f32 * PHASES as f32;
         let index = (phase as usize).min(PHASES - 1);
         self.scratch.prepare_phase(index);
@@ -75,7 +84,42 @@ impl<'a> Filter<'a> {
             kernels = [&self.cached_weights[..count]; 2];
             blend = 0.0;
         }
-        let first = position.floor() as isize - self.half as isize + 1;
+        Window {
+            input: self.input,
+            history: self.history,
+            channels: self.channels,
+            first: position.floor() as isize - self.half as isize + 1,
+            kernels,
+            blend,
+            #[cfg(any(
+                target_arch = "x86_64",
+                all(target_arch = "aarch64", target_feature = "neon")
+            ))]
+            simd: self.simd,
+        }
+    }
+}
+
+struct Window<'a> {
+    input: &'a [f32],
+    history: &'a [f32],
+    channels: usize,
+    first: isize,
+    kernels: [&'a [f32]; 2],
+    blend: f32,
+    #[cfg(any(
+        target_arch = "x86_64",
+        all(target_arch = "aarch64", target_feature = "neon")
+    ))]
+    simd: bool,
+}
+
+impl Window<'_> {
+    fn narrow(&self) -> [f32; 8] {
+        let first = self.first;
+        let kernels = self.kernels;
+        let blend = self.blend;
+        let count = kernels[0].len();
         let frames = self.input.len() / self.channels;
         if first < 0 || first + count as isize > frames as isize {
             return self.short_frame(first, kernels, blend);
@@ -103,6 +147,29 @@ impl<'a> Filter<'a> {
             7 => dot::<7>(samples, kernels, blend),
             8 => dot::<8>(samples, kernels, blend),
             _ => unreachable!(),
+        }
+    }
+
+    fn wide(&self, output: &mut [f32]) {
+        let mut sums = [[0.0; crate::MAX_AUDIO_CHANNELS]; 8];
+        let frames = self.input.len() / self.channels;
+        let history_frames = self.history.len() / self.channels;
+        for (tap, (&lower, &upper)) in self.kernels[0].iter().zip(self.kernels[1]).enumerate() {
+            let position = self.first + tap as isize;
+            let source = if position < 0 && history_frames > 0 {
+                let index = (history_frames as isize + position).max(0) as usize;
+                &self.history[index * self.channels..][..self.channels]
+            } else {
+                let index = (position.max(0) as usize).min(frames - 1);
+                &self.input[index * self.channels..][..self.channels]
+            };
+            let weight = lower + self.blend * (upper - lower);
+            for (sum, sample) in sums[tap % 8].iter_mut().zip(source) {
+                *sum += sample * weight;
+            }
+        }
+        for (channel, destination) in output.iter_mut().enumerate() {
+            *destination = sums.iter().map(|lane| lane[channel]).sum();
         }
     }
 

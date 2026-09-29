@@ -1520,8 +1520,8 @@ generate_ffi = true
 csharp_name = "FfiAudioBusMeter"
 fields = [
     { name = "channels", type = "u32" },
-    { name = "peak", type = "[f32; 8]" },
-    { name = "rms", type = "[f32; 8]" },
+    { name = "peak", type = "[f32; 64]" },
+    { name = "rms", type = "[f32; 64]" },
 ]
 
 [[functions]]

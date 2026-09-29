@@ -24,11 +24,21 @@ impl OcclusionParams {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct OcclusionFilter {
-    history: [f32; 8],
+    history: [f32; crate::MAX_AUDIO_CHANNELS],
     coefficient: f32,
     gain: f32,
+}
+
+impl Default for OcclusionFilter {
+    fn default() -> Self {
+        Self {
+            history: [0.0; crate::MAX_AUDIO_CHANNELS],
+            coefficient: 0.0,
+            gain: 0.0,
+        }
+    }
 }
 
 impl OcclusionFilter {
