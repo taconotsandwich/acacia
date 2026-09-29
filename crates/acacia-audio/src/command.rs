@@ -164,6 +164,12 @@ impl AudioCommand {
         }
     }
     pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
+        if let Self::Captured(captured) = self {
+            captured.receipt.discarded();
+            if let Some(command) = &captured.command {
+                command.report_retired(state, sample);
+            }
+        }
         if let Self::ReplaceSourceGraph { replacement, .. } = self {
             replacement.reject();
         }
@@ -191,6 +197,8 @@ impl AudioCommand {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum AudioCommand {
+    #[doc(hidden)]
+    Captured(Box<crate::command_capture::CapturedCommand>),
     SetAmbisonicRotation {
         voice_id: VoiceId,
         rotation: glam::Quat,

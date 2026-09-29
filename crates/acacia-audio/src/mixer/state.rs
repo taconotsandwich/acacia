@@ -125,6 +125,7 @@ pub enum VoiceSampleSource {
 
 #[derive(Debug)]
 pub struct MixerEngine {
+    command_position: crate::command_capture::receipt::RenderPosition,
     reverb_zones: Box<crate::PreparedReverbZones>,
     transitions: Box<[Option<Box<crate::command::VoiceTransition>>]>,
     pub graph: Box<BusGraph>,
@@ -263,6 +264,7 @@ impl MixerEngine {
             .max(physical_voices.clamp(1, crate::mixer::voice_table::MAX_PHYSICAL_VOICES))
             .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES);
         let mut state = Self {
+            command_position: Default::default(),
             reverb_zones: Box::default(),
             transitions: std::iter::repeat_with(|| None)
                 .take(virtual_voices)

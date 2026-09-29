@@ -51,6 +51,7 @@ impl AudioState {
 
 impl Drop for AudioState {
     fn drop(&mut self) {
+        self.command_capture.retire();
         self.request_stop_all();
         self.retire_monitors();
     }

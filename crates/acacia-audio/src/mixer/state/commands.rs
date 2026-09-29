@@ -19,18 +19,10 @@ const MIN_PLAYBACK_RATE: f32 = 1.0 / 16.0;
 impl MixerEngine {
     #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
     pub fn apply_command(&mut self, mut command: AudioCommand) -> Result<(), AudioCommand> {
-        let objects = match &command {
-            AudioCommand::ReplaceStream { .. } => 3,
-            AudioCommand::StopVoice { voice_id, .. } => self.transition_reclaims(*voice_id),
-            AudioCommand::StopVoiceAt { voice_id, .. } => self.transition_reclaims(*voice_id) + 1,
-            AudioCommand::TransitionGroup(group) => {
-                2 + group.old.len().min(crate::command::MAX_GROUP_VOICES + 1)
-            }
-            AudioCommand::PlayGroup(group) => {
-                1 + 2 * group.commands.len().min(crate::command::MAX_GROUP_VOICES)
-            }
-            _ => 2,
-        };
+        if let AudioCommand::Captured(captured) = command {
+            return self.apply_captured_command(captured);
+        }
+        let objects = self.command_reclaims(&command);
         if !self.reclaimer.prepare_objects(objects) {
             return Err(command);
         }
@@ -56,8 +48,65 @@ impl MixerEngine {
         Ok(())
     }
 
+    fn command_reclaims(&self, command: &AudioCommand) -> usize {
+        match command {
+            AudioCommand::ReplaceStream { .. } => 3,
+            AudioCommand::StopVoice { voice_id, .. } => self.transition_reclaims(*voice_id),
+            AudioCommand::StopVoiceAt { voice_id, .. } => self.transition_reclaims(*voice_id) + 1,
+            AudioCommand::TransitionGroup(group) => {
+                2 + group.old.len().min(crate::command::MAX_GROUP_VOICES + 1)
+            }
+            AudioCommand::PlayGroup(group) => {
+                1 + 2 * group.commands.len().min(crate::command::MAX_GROUP_VOICES)
+            }
+            AudioCommand::Captured(captured) => captured
+                .command
+                .as_ref()
+                .map_or(1, |inner| 1 + self.command_reclaims(inner)),
+            _ => 2,
+        }
+    }
+
+    #[allow(clippy::result_large_err)]
+    fn apply_captured_command(
+        &mut self,
+        mut captured: Box<crate::command_capture::CapturedCommand>,
+    ) -> Result<(), AudioCommand> {
+        let inner = captured
+            .command
+            .as_ref()
+            .expect("captured command owns payload");
+        if !self
+            .reclaimer
+            .prepare_objects(1 + self.command_reclaims(inner))
+        {
+            return Err(AudioCommand::Captured(captured));
+        }
+        let inner = captured
+            .command
+            .take()
+            .expect("captured command owns payload");
+        match self.apply_command(inner) {
+            Ok(()) => {
+                captured
+                    .receipt
+                    .applied(self.command_position.command(self.clock.current_samples()));
+                self.reclaimer
+                    .defer(Reclaim::Command(AudioCommand::Captured(captured)));
+                Ok(())
+            }
+            Err(inner) => {
+                captured.command = Some(inner);
+                Err(AudioCommand::Captured(captured))
+            }
+        }
+    }
+
     fn apply_prepared_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::Captured(_) => {
+                unreachable!("capture envelopes are unwrapped before dispatch")
+            }
             AudioCommand::SetAmbisonicRotation { voice_id, rotation } => {
                 if let Some(voice) = self.voice_mut(&voice_id)
                     && let Some(ambisonic) = &mut voice.ambisonic

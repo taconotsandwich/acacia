@@ -58,8 +58,7 @@ impl MixerEngine {
         let stopwatch = Stopwatch::start();
         self.reclaimer.retry_pending();
         output.fill(0.0);
-        if self.clock.is_paused()
-            || frames == 0
+        if frames == 0
             || channels == 0
             || channels > self.render_limits.out_channels
             || sample_rate == 0
@@ -69,6 +68,10 @@ impl MixerEngine {
         }
 
         let render_frames = frames.min(output.len() / channels);
+        self.command_position.advance(render_frames);
+        if self.clock.is_paused() {
+            return;
+        }
         let max_chunk_frames = self.render_limits.max_frames;
         let mut frame_offset = 0;
         while frame_offset < render_frames {

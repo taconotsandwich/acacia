@@ -86,6 +86,7 @@ pub struct AudioState {
     spatializers: spatializers::Spatializers,
     tracked_voices: HashMap<VoiceId, TrackedVoice>,
     command_tx: AudioCommandSender,
+    command_capture: Arc<crate::command_capture::CaptureSlot>,
     pub voice_pool: VoicePool,
     pub tracked_audio_sources: HashMap<AudioSourceKey, Vec<VoiceId>>,
     pub(crate) source_poses: HashMap<AudioSourceKey, source_pose::SourcePose>,
@@ -274,6 +275,7 @@ impl AudioState {
         );
         Self {
             command_tx,
+            command_capture: Arc::default(),
             banks: Default::default(),
             reverb_zones: Default::default(),
             concurrency: crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock)),
@@ -312,6 +314,8 @@ impl AudioState {
         runtime_config_frozen: bool,
         config: &AudioConfig,
     ) {
+        self.command_capture.retire();
+        self.command_capture = Arc::default();
         self.retire_monitors();
         self.streams = None;
         self.command_tx = AudioCommandSender::Runtime(command_tx);
@@ -354,6 +358,8 @@ impl AudioState {
             &self.diagnostics,
             self.runtime_control.as_ref(),
             self.runtime_generation,
+            &self.clock,
+            &self.command_capture,
             command,
         );
         if result.is_ok() {
@@ -467,6 +473,7 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
 mod ambisonics;
 mod automation;
 mod channel_mix;
+mod command_capture;
 mod concurrency;
 mod effects;
 pub(crate) mod geometry;

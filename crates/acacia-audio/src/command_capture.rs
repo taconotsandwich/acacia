@@ -1,0 +1,289 @@
+use std::sync::{
+    Arc, Mutex, PoisonError, Weak,
+    atomic::{AtomicBool, Ordering},
+};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{AudioCommand, AudioError};
+
+mod commands;
+pub use commands::RecordedAudioCommand;
+pub(crate) mod receipt;
+pub use receipt::CapturedCommand;
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct AudioCommandCaptureOptions {
+    pub max_commands: usize,
+    pub max_payload_bytes: usize,
+}
+
+impl Default for AudioCommandCaptureOptions {
+    fn default() -> Self {
+        Self {
+            max_commands: 4096,
+            max_payload_bytes: 16 * 1024 * 1024,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AudioCommandDisposition {
+    Queued,
+    /// The mixer dispatched the command; a voice may still reject its start.
+    Dispatched,
+    /// The queue/runtime dropped the command before dispatch.
+    Discarded,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AudioCommandApplication {
+    pub mixer: u64,
+    pub order: u64,
+    pub render_block: u64,
+    /// Valid output frames requested, including blocks rendered while paused.
+    pub render_frame: u64,
+    pub dsp_sample: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AudioCommandRecord {
+    pub sequence: u64,
+    pub submitted_dsp_sample: u64,
+    pub command: RecordedAudioCommand,
+    pub disposition: AudioCommandDisposition,
+    pub application: Option<AudioCommandApplication>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct AudioCommandCaptureStatus {
+    pub recording: bool,
+    pub accepted_commands: u64,
+    pub missed_commands: u64,
+    pub payload_bytes: usize,
+    pub queued: usize,
+    pub dispatched: usize,
+    pub discarded: usize,
+    pub unavailable: usize,
+    pub runtime_changed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AudioCommandCaptureLog {
+    pub sample_rate: u32,
+    pub start_dsp_sample: u64,
+    pub runtime_generation: u64,
+    pub status: AudioCommandCaptureStatus,
+    pub commands: Vec<AudioCommandRecord>,
+}
+
+/// Control-thread capture. Stopping prevents new records; pending receipts can
+/// still settle and be observed with `snapshot` after the mixer drains its queue.
+pub struct AudioCommandCapture {
+    slot: Arc<CaptureSlot>,
+    shared: Arc<Shared>,
+}
+
+impl AudioCommandCapture {
+    pub fn stop(&self) {
+        self.slot.stop(&self.shared, false);
+    }
+
+    pub fn snapshot(&self) -> AudioCommandCaptureLog {
+        let data = self
+            .shared
+            .data
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let mut status = data.status.clone();
+        let commands = data
+            .records
+            .iter()
+            .map(|record| {
+                let (disposition, application) = record.receipt.read();
+                match disposition {
+                    AudioCommandDisposition::Queued => status.queued += 1,
+                    AudioCommandDisposition::Dispatched => status.dispatched += 1,
+                    AudioCommandDisposition::Discarded => status.discarded += 1,
+                }
+                AudioCommandRecord {
+                    sequence: record.sequence,
+                    submitted_dsp_sample: record.sample,
+                    command: record.command.clone(),
+                    disposition,
+                    application,
+                }
+            })
+            .collect();
+        AudioCommandCaptureLog {
+            sample_rate: self.shared.sample_rate,
+            start_dsp_sample: self.shared.start_sample,
+            runtime_generation: self.shared.generation,
+            status,
+            commands,
+        }
+    }
+}
+
+impl Drop for AudioCommandCapture {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+struct PendingRecord {
+    sequence: u64,
+    sample: u64,
+    command: RecordedAudioCommand,
+    receipt: Arc<receipt::Receipt>,
+}
+
+struct Data {
+    options: AudioCommandCaptureOptions,
+    status: AudioCommandCaptureStatus,
+    records: Vec<PendingRecord>,
+}
+
+struct Shared {
+    sample_rate: u32,
+    start_sample: u64,
+    generation: u64,
+    data: Mutex<Data>,
+}
+
+#[derive(Default)]
+pub(crate) struct CaptureSlot {
+    active: AtomicBool,
+    owner: Mutex<Weak<Shared>>,
+}
+
+impl CaptureSlot {
+    pub(crate) fn start(
+        self: &Arc<Self>,
+        options: AudioCommandCaptureOptions,
+        sample_rate: u32,
+        start_sample: u64,
+        generation: u64,
+    ) -> Result<AudioCommandCapture, AudioError> {
+        if !(1..=1_000_000).contains(&options.max_commands)
+            || !(256..=256 * 1024 * 1024).contains(&options.max_payload_bytes)
+        {
+            return Err(AudioError::InvalidParameter {
+                name: "command capture limits",
+                reason: "requires 1..=1000000 commands and 256 bytes..=256 MiB",
+            });
+        }
+        let mut owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
+        if owner.upgrade().is_some() {
+            return Err(AudioError::InvalidParameter {
+                name: "command capture",
+                reason: "a capture is already recording",
+            });
+        }
+        let shared = Arc::new(Shared {
+            sample_rate,
+            start_sample,
+            generation,
+            data: Mutex::new(Data {
+                options,
+                status: AudioCommandCaptureStatus {
+                    recording: true,
+                    ..Default::default()
+                },
+                records: Vec::new(),
+            }),
+        });
+        *owner = Arc::downgrade(&shared);
+        self.active.store(true, Ordering::Release);
+        Ok(AudioCommandCapture {
+            slot: Arc::clone(self),
+            shared,
+        })
+    }
+
+    fn stop(&self, shared: &Arc<Shared>, runtime_changed: bool) {
+        let mut owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
+        if owner.ptr_eq(&Arc::downgrade(shared)) {
+            self.active.store(false, Ordering::Release);
+            *owner = Weak::new();
+        }
+        let mut data = shared.data.lock().unwrap_or_else(PoisonError::into_inner);
+        data.status.recording = false;
+        data.status.runtime_changed |= runtime_changed;
+    }
+
+    pub(crate) fn retire(&self) {
+        let shared = self
+            .owner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .upgrade();
+        if let Some(shared) = shared {
+            self.stop(&shared, true);
+        }
+    }
+
+    #[allow(clippy::result_large_err)]
+    pub(crate) fn submit(
+        &self,
+        command: AudioCommand,
+        sample: u64,
+        send: impl FnOnce(AudioCommand) -> Result<(), AudioCommand>,
+    ) -> Result<(), AudioCommand> {
+        if !self.active.load(Ordering::Acquire) {
+            return send(command);
+        }
+        // Only producers touch these locks. Keep ordering and queue admission
+        // in the same critical section, including concurrent cloned sinks.
+        let owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(shared) = owner.upgrade() else {
+            return send(command);
+        };
+        let mut data = shared.data.lock().unwrap_or_else(PoisonError::into_inner);
+        let encoded = (data.records.len() < data.options.max_commands)
+            .then(|| {
+                commands::encode(
+                    &command,
+                    data.options.max_payload_bytes - data.status.payload_bytes,
+                )
+            })
+            .flatten();
+        let Some((recorded, bytes)) = encoded else {
+            send(command)?;
+            data.status.accepted_commands += 1;
+            data.status.missed_commands += 1;
+            return Ok(());
+        };
+        let receipt = Arc::new(receipt::Receipt::default());
+        let wrapped = AudioCommand::Captured(Box::new(CapturedCommand {
+            command: Some(command),
+            receipt: Arc::clone(&receipt),
+        }));
+        if let Err(returned) = send(wrapped) {
+            return Err(match returned {
+                AudioCommand::Captured(mut returned) => returned
+                    .command
+                    .take()
+                    .expect("queued command owns payload"),
+                other => other,
+            });
+        }
+        let sequence = data.status.accepted_commands;
+        data.status.accepted_commands += 1;
+        data.status.payload_bytes += bytes;
+        data.status.unavailable +=
+            usize::from(matches!(recorded, RecordedAudioCommand::Unavailable { .. }));
+        data.records.push(PendingRecord {
+            sequence,
+            sample,
+            command: recorded,
+            receipt,
+        });
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/command_capture.rs"]
+mod tests;

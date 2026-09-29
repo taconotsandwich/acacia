@@ -1,0 +1,133 @@
+use serde::{Deserialize, Serialize};
+
+use crate::{AudioCommand, BusId, Fade, VoiceId};
+
+macro_rules! value_commands {
+    ($($name:ident { $($field:ident: $ty:ty),* $(,)? }),* $(,)?) => {
+        #[derive(Debug, Clone, Serialize, Deserialize)]
+        #[serde(tag = "operation", rename_all = "snake_case")]
+        pub enum RecordedAudioCommand {
+            $($name { $($field: $ty),* },)*
+            /// A command whose owned replay recipe is not available.
+            Unavailable { command: String },
+        }
+
+        #[derive(Serialize)]
+        #[serde(tag = "operation", rename_all = "snake_case")]
+        enum BorrowedCommand<'a> {
+            $($name { $($field: &'a $ty),* },)*
+            Unavailable { command: &'static str },
+        }
+
+        pub(super) fn encode(command: &AudioCommand, limit: usize) -> Option<(RecordedAudioCommand, usize)> {
+            let borrowed = match command {
+                $(AudioCommand::$name { $($field),* } => BorrowedCommand::$name { $($field),* },)*
+                other => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+            };
+            let mut writer = LimitedWriter { bytes: Vec::new(), limit };
+            serde_json::to_writer(&mut writer, &borrowed).ok()?;
+            // Besides owning only bounded data, this rejects non-finite values
+            // which JSON serializes as null but cannot replay as numbers.
+            Some((serde_json::from_slice(&writer.bytes).ok()?, writer.bytes.len()))
+        }
+    };
+}
+
+value_commands! {
+    SetAmbisonicRotation { voice_id: VoiceId, rotation: glam::Quat },
+    SetVoiceMixMatrix { voice_id: VoiceId, matrix: Option<crate::ChannelMixMatrix> },
+    SetGranular { voice_id: VoiceId, options: crate::GranularOptions },
+    SeekGranular { voice_id: VoiceId, seconds: f64, interpolation_seconds: f32 },
+    SetOscillator { voice_id: VoiceId, oscillator: crate::OscillatorOptions },
+    ResetOscillatorPhase { voice_id: VoiceId, phase: f64 },
+    KeyOffVoice { voice_id: VoiceId },
+    StopVoice { voice_id: VoiceId, fade: Fade },
+    PauseVoice { voice_id: VoiceId },
+    ResumeVoice { voice_id: VoiceId },
+    SetVoiceVolume { voice_id: VoiceId, volume: f32, fade: Fade },
+    SetVoiceDucking { voice_id: VoiceId, gain: f32, fade: Fade, dsp_sample: u64 },
+    SetBusModulator { bus: BusId, slot: usize, modulator: Option<crate::Modulator> },
+    SetVoiceTapeSpeed { voice_id: VoiceId, speed: f32, ramp: Fade },
+    SetVoicePlaybackRate { voice_id: VoiceId, playback_rate: f32 },
+    SetVoicePan { voice_id: VoiceId, pan: f32 },
+    SetVoiceSpatial { voice_id: VoiceId, spatial: crate::SpatialParams },
+    SetVoicePosition { source_rotation: Option<glam::Quat>, voice_id: VoiceId, position: glam::Vec3 },
+    SetVoiceCone { voice_id: VoiceId, cone: Option<crate::DirectionalCone> },
+    SetVoiceOcclusion { voice_id: VoiceId, occlusion: crate::OcclusionParams },
+    SetVoiceListenerOcclusion { voice_id: VoiceId, listener: usize, occlusion: Option<crate::OcclusionParams> },
+    SetVoiceListenerOcclusions { voice_id: VoiceId, occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS] },
+    UpdateVoice { source_rotation: Option<glam::Quat>, voice_id: VoiceId, listeners: crate::ListenerSelection,
+        volume: f32, playback_rate: f32, pan: f32, spatial: Option<crate::SpatialParams> },
+    SetBusVolume { bus: BusId, volume: f32, fade: Fade },
+    SetVoiceSend { voice_id: VoiceId, send: crate::VoiceSend },
+    SetVoiceReverbLevel { voice_id: VoiceId, level: f32 },
+    MoveEffect { target: crate::EffectTarget, slot: usize, position: usize },
+    SetVoiceEffectParam { voice_id: VoiceId, slot: usize, index: usize, value: crate::DspValue<'static> },
+    SetVoiceEffectBypass { voice_id: VoiceId, slot: usize, bypass: bool },
+    SetBusEffectParam { bus: BusId, slot: usize, index: usize, value: crate::DspValue<'static> },
+    SetBusEffectBypass { bus: BusId, slot: usize, bypass: bool },
+    SetBusSend { source: BusId, target: BusId, level: f32, tap: crate::SendTap },
+    SetVcaVolume { vca: u32, volume: f32, fade: Fade },
+    SetBusMute { bus_id: BusId, muted: bool },
+    SetBusSolo { bus_id: BusId, soloed: bool },
+    SetBusPause { bus_id: BusId, paused: bool },
+    SetListener { index: usize, listener: Option<crate::AudioListener> },
+    SetVoiceListeners { voice_id: VoiceId, selection: crate::ListenerSelection },
+    SetMasterVolume { volume: f32 },
+    SetSpeedOfSound { speed: f32 },
+    SetDspClockPause { paused: bool },
+    SeekVoice { voice_id: VoiceId, frame: u64 },
+    SetVoiceLoop { voice_id: VoiceId, looping: bool, loop_region: Option<std::ops::Range<u64>> },
+}
+
+fn unavailable_kind(command: &AudioCommand) -> &'static str {
+    match command {
+        AudioCommand::UpdateMusicalDeadlines(_) => "update_musical_deadlines",
+        AudioCommand::SetVoiceTimeStretch { .. } => "set_voice_time_stretch",
+        AudioCommand::TransitionGroup(_) => "transition_group",
+        AudioCommand::PlayGroup(_) => "play_group",
+        AudioCommand::PlaySourceGraph { .. } => "play_source_graph",
+        AudioCommand::ReplaceSourceGraph { .. } => "replace_source_graph",
+        AudioCommand::PlayGranular { .. } => "play_granular",
+        AudioCommand::PlayOscillator { .. } => "play_oscillator",
+        AudioCommand::SetLatencyCompensation { .. } => "set_latency_compensation",
+        AudioCommand::SetBusGraph { .. } => "set_bus_graph",
+        AudioCommand::PlayVoice { .. } => "play_voice",
+        AudioCommand::PlayStream { .. } => "play_stream",
+        AudioCommand::StopVoiceAt { .. } => "stop_voice_at",
+        AudioCommand::SetAutomation { .. } => "set_automation",
+        AudioCommand::ControlBusModulator { .. } => "control_bus_modulator",
+        AudioCommand::SetVoiceModulator { .. } => "set_voice_modulator",
+        AudioCommand::ControlVoiceModulator { .. } => "control_voice_modulator",
+        AudioCommand::SetBusSnapshot { .. } => "set_bus_snapshot",
+        AudioCommand::SetVoicePreset { .. } => "set_voice_preset",
+        AudioCommand::SetReverbZones(_) => "set_reverb_zones",
+        AudioCommand::SetVoiceEffect { .. } => "set_voice_effect",
+        AudioCommand::SetVoiceAnalyzer { .. } => "set_voice_analyzer",
+        AudioCommand::SetBusEffect { .. } => "set_bus_effect",
+        AudioCommand::SetBusAnalyzer { .. } => "set_bus_analyzer",
+        AudioCommand::SetBusSidechain { .. } => "set_bus_sidechain",
+        AudioCommand::ReplaceStream { .. } => "replace_stream",
+        AudioCommand::Captured(_) => "capture_envelope",
+        _ => "unavailable",
+    }
+}
+
+struct LimitedWriter {
+    bytes: Vec<u8>,
+    limit: usize,
+}
+
+impl std::io::Write for LimitedWriter {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        if bytes.len() > self.limit.saturating_sub(self.bytes.len()) {
+            return Err(std::io::Error::other("command capture byte limit exceeded"));
+        }
+        self.bytes.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
