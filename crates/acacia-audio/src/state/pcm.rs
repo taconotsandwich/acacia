@@ -22,8 +22,11 @@ impl AudioState {
         voice: VoiceId,
         options: crate::AudioRecordingOptions,
     ) -> Result<crate::AudioRecording, AudioError> {
+        let layout = self
+            .mix_layout()
+            .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));
         self.attach_pcm(voice, |format, _clock| {
-            crate::pcm::recording::start(format, options)
+            crate::pcm::recording::start(format, options, Some(layout))
         })
     }
 

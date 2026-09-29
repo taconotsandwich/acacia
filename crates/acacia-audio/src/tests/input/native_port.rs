@@ -206,7 +206,11 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
     let recording = port
         .shared
         .attach_pcm(|format, _| {
-            crate::pcm::recording::start(format, crate::AudioRecordingOptions { max_frames: 8 })
+            crate::pcm::recording::start(
+                format,
+                crate::AudioRecordingOptions { max_frames: 8 },
+                None,
+            )
         })
         .unwrap();
     let (producer, consumer) =

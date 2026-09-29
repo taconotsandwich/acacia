@@ -262,35 +262,28 @@ fn bad_capture_calls_fail_before_a_file_exists() {
     .expect("no world is bound");
 }
 
-/// A real disk failure: `/dev/full` takes the header into the writer's
-/// buffer and refuses the first flush.
+/// A real disk failure while preparing the extensible WAVE header must
+/// leave an existing capture and its installed tap intact.
 #[cfg(all(feature = "wav", target_os = "linux"))]
 #[test]
-fn a_failed_writer_reports_its_error_while_running_and_when_stopped() {
-    use std::time::{Duration, Instant};
-
+fn a_failed_capture_header_preserves_the_running_recording() {
     let (mut world, receiver) = mixer_world();
+    let file = Scratch::new("failed-replacement");
     enter_world(&mut world, |_| {
-        assert_eq!(start(0, "/dev/full", FLOAT32, 1000), StatusCode::Ok);
+        assert_eq!(start(0, file.path(), FLOAT32, 1000), StatusCode::Ok);
         let mut tap = take_tap(&receiver).expect("a tap to install");
-        // More than the writer buffers, so it flushes and fails.
-        tap.analyze(&ramp(4800), 2, RATE, 0);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let failed = loop {
-            let current = status(0).expect("a capture that stays until stopped");
-            if current.2 == 1 || Instant::now() > deadline {
-                break current;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        };
-        assert_eq!((failed.2, failed.3), (1, 1));
-        let message = error_text(0);
-        assert!(!message.is_empty());
+        assert_eq!(
+            start(0, "/dev/full", FLOAT32, 1000),
+            StatusCode::InvalidArgument
+        );
+        assert!(!peek_last_error().is_empty());
+        assert!(receiver.is_empty());
         assert_eq!(acacia_audio_mixer_is_capture_running(0), 1);
-
+        assert_eq!(error_text(0), "");
+        tap.analyze(&ramp(4800), 2, RATE, 0);
         let stopped = stop(0).expect("a capture to stop");
-        assert_eq!((stopped.2, stopped.3), (1, 1));
-        assert_eq!(peek_last_error(), message);
+        assert_eq!((stopped.2, stopped.3), (1, 0));
+        assert_eq!(stopped.0, 4800);
     })
     .expect("no world is bound");
 }

@@ -7,6 +7,54 @@ struct Harness {
     engine: MixerEngine,
     receiver: crossbeam_channel::Receiver<AudioCommand>,
 }
+
+#[test]
+fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
+    for layout in [
+        SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+        SpeakerLayout::surround_7_1_4(),
+        SpeakerLayout::discrete(64).unwrap(),
+    ] {
+        let channels = layout.channels();
+        let config = AudioConfig {
+            buffer_size: 8,
+            mix_layout: Some(layout.clone()),
+            ..Default::default()
+        };
+        let (sender, receiver) = crossbeam_channel::bounded(16);
+        let mut audio = AudioState::new(sender, &config);
+        let mut control = AudioMixer::new(&audio, &config).unwrap();
+        let mut engine = MixerEngine::new_from_config(&config);
+        let samples: Vec<f32> = (0..8)
+            .flat_map(|_| (0..channels).map(|c| (c + 1) as f32 / 128.0))
+            .collect();
+        let source =
+            AudioClip::buffered(samples.into(), 48_000, channels as u16, 8, 8.0 / 48_000.0)
+                .with_speaker_layout(layout.clone())
+                .unwrap();
+        let voice = audio.play(&source, &PlayOptions::default()).unwrap();
+        let options = AudioRecordingOptions { max_frames: 8 };
+        let voice_take = audio.start_voice_recording(voice, options).unwrap();
+        let bus_take = control.start_recording(BusId(0), options).unwrap();
+        let mut output = vec![0.0; 8 * channels];
+        let operations = measure_memory_operations(|| {
+            while let Ok(command) = receiver.try_recv() {
+                engine.apply_command(command).unwrap();
+            }
+            engine.render(&mut output, 8, channels, 48_000);
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        assert!(output.iter().any(|value| *value > 0.0));
+        for take in [voice_take, bus_take] {
+            let recorded = take.finish();
+            assert_eq!(recorded.clip.speaker_layout().unwrap(), layout);
+            let AudioClipData::Buffer(pcm) = &recorded.clip.data else {
+                panic!("recording PCM")
+            };
+            assert_eq!(&**pcm, output);
+        }
+    }
+}
 impl Harness {
     fn new() -> Self {
         let config = AudioConfig {

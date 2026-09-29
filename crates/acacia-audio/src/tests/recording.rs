@@ -10,6 +10,7 @@ fn take(frames: u32) -> (Tap, AudioRecording) {
             channels: 2,
         },
         AudioRecordingOptions { max_frames: frames },
+        None,
     )
     .unwrap()
 }
@@ -144,7 +145,8 @@ fn recording_refuses_invalid_formats_and_memory_budgets_before_allocating() {
                     channels,
                     sample_rate
                 },
-                AudioRecordingOptions { max_frames }
+                AudioRecordingOptions { max_frames },
+                None,
             )
             .is_err()
         );

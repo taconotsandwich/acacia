@@ -14,8 +14,7 @@ const UNWRITTEN: FfiAudioRecordingStatus = FfiAudioRecordingStatus {
     limit_reached: 7,
 };
 
-fn setup() -> (acacia_ecs::World, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig::default();
+fn setup(config: AudioConfig) -> (acacia_ecs::World, crossbeam_channel::Receiver<AudioCommand>) {
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = AudioState::new(sender, &config);
     let mut world = acacia_ecs::World::new();
@@ -26,7 +25,13 @@ fn setup() -> (acacia_ecs::World, crossbeam_channel::Receiver<AudioCommand>) {
 
 #[test]
 fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
-    let (mut world, receiver) = setup();
+    let layout =
+        crate::SpeakerLayout::new(vec![crate::Speaker::TopBackRight, crate::Speaker::SideLeft])
+            .unwrap();
+    let (mut world, receiver) = setup(AudioConfig {
+        mix_layout: Some(layout.clone()),
+        ..Default::default()
+    });
     let mut uuid = [0u8; 16];
     let mut handle = 0;
     let mut status = UNWRITTEN;
@@ -80,6 +85,20 @@ fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
     .expect("no world is bound");
     assert_eq!((status.frames, status.finished, status.paused), (2, 1, 0));
     let clip = loaded_asset::<AudioClip>(handle).unwrap();
+    let mut native_layout = acacia_scripting_core::FfiAudioSpeakerLayout {
+        channels: 0,
+        speaker_count: 0,
+        speakers: [0; 18],
+    };
+    assert_eq!(
+        crate::ffi::acacia_audio_clip_get_speaker_layout(handle, Out::from(&mut native_layout)),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        crate::SpeakerLayout::try_from(native_layout).unwrap(),
+        layout
+    );
+    assert_eq!(clip.speaker_layout().unwrap(), layout);
     let AudioClipData::Buffer(samples) = &clip.data else {
         panic!("buffered asset")
     };
@@ -90,7 +109,7 @@ fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
 
 #[test]
 fn recording_invalid_arguments_do_not_install_taps_or_consume_handles() {
-    let (mut world, receiver) = setup();
+    let (mut world, receiver) = setup(AudioConfig::default());
     enter_world(&mut world, |_| {
         let mut id = 42;
         assert_eq!(
@@ -138,7 +157,7 @@ fn recording_invalid_arguments_do_not_install_taps_or_consume_handles() {
 
 #[test]
 fn recording_requires_its_registry_before_installing_a_tap() {
-    let (mut world, receiver) = setup();
+    let (mut world, receiver) = setup(AudioConfig::default());
     world.remove_resource::<ManagedSubscriptions>();
     let mut id = 42;
     enter_world(&mut world, |_| {

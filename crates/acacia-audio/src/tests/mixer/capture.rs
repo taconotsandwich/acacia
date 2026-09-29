@@ -15,6 +15,81 @@ const RATE: u32 = 48_000;
 const BLOCK: usize = 512;
 const SLOT: usize = 2;
 
+#[test]
+fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
+    use crate::{AudioClipMetadata, Speaker, SpeakerLayout};
+    let file = Scratch::new("speaker-layout");
+    let layouts = [
+        SpeakerLayout::mono(),
+        SpeakerLayout::new(vec![Speaker::LowFrequency]).unwrap(),
+        SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+        SpeakerLayout::surround_5_1(),
+        SpeakerLayout::surround_7_1_4(),
+        SpeakerLayout::discrete(64).unwrap(),
+    ];
+    for layout in layouts {
+        for format in [AudioCaptureFormat::Int16, AudioCaptureFormat::Float32] {
+            let channels = layout.channels();
+            let config = AudioConfig {
+                mix_layout: Some(layout.clone()),
+                ..config()
+            };
+            let (sender, receiver) = crossbeam_channel::bounded(4);
+            let audio = AudioState::new(sender, &config);
+            let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+            mixer
+                .start_capture(
+                    BusId(0),
+                    &file.0,
+                    &AudioCaptureOptions {
+                        format,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            let mut tap = take_analyzer(&receiver, BusId(0)).unwrap();
+            let samples: Vec<f32> = (0..4)
+                .flat_map(|frame| {
+                    (0..channels).map(move |channel| {
+                        (channel + 1) as f32 / 128.0 * if frame % 2 == 0 { 1.0 } else { -1.0 }
+                    })
+                })
+                .collect();
+            let operations = measure_memory_operations(|| tap.analyze(&samples, channels, RATE, 0));
+            assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+            let status = mixer.stop_capture(BusId(0)).unwrap().unwrap();
+            assert_eq!(status.frames, 4);
+            assert!(status.error.is_none(), "{status:?}");
+            let bytes = std::fs::read(&file.0).unwrap();
+            let metadata = AudioClipMetadata::from_wav(&bytes, 4).unwrap();
+            let mut order: Vec<usize> = (0..channels).collect();
+            let expected_layout = if let Some(speakers) = layout.speakers() {
+                order.sort_unstable_by_key(|index| speakers[*index] as u8);
+                SpeakerLayout::new(order.iter().map(|index| speakers[*index]).collect()).unwrap()
+            } else {
+                layout.clone()
+            };
+            assert_eq!(
+                metadata.speaker_layout,
+                layout.speakers().map(|_| expected_layout)
+            );
+            if layout.speakers().is_none() {
+                assert_eq!(&bytes[40..44], &[0; 4]);
+            }
+            let (spec, actual) = read_back(&file.0);
+            assert_eq!(
+                (usize::from(spec.channels), spec.sample_rate),
+                (channels, RATE)
+            );
+            let expected: Vec<f32> = samples
+                .chunks_exact(channels)
+                .flat_map(|frame| order.iter().map(move |index| frame[*index]))
+                .collect();
+            assert_eq!(actual, expected);
+        }
+    }
+}
+
 fn config() -> AudioConfig {
     AudioConfig {
         sample_rate: RATE,
@@ -251,7 +326,13 @@ fn pausing_omits_blocks_without_silence_or_lost_frame_counts() {
 #[test]
 fn paused_and_finished_taps_do_not_allocate_or_accept_more_audio() {
     let file = Scratch::new("pause-callback");
-    let (mut tap, handle) = capture::start(&file.0, 2, RATE, &float_options()).unwrap();
+    let (mut tap, handle) = capture::start(
+        &file.0,
+        &crate::SpeakerLayout::stereo(),
+        RATE,
+        &float_options(),
+    )
+    .unwrap();
     let block = clip(BLOCK);
     handle.set_paused(true).unwrap();
     let operations = measure_memory_operations(|| {
@@ -323,7 +404,8 @@ fn the_tap_never_allocates_on_the_callback() {
         buffer_ms: 10,
         ..float_options()
     };
-    let (mut tap, handle) = capture::start(&file.0, 2, RATE, &options).unwrap();
+    let (mut tap, handle) =
+        capture::start(&file.0, &crate::SpeakerLayout::stereo(), RATE, &options).unwrap();
     let block = clip(BLOCK);
     let operations = measure_memory_operations(|| {
         for _ in 0..4 {
@@ -346,7 +428,13 @@ fn the_tap_never_allocates_on_the_callback() {
 #[test]
 fn a_block_of_another_shape_is_dropped() {
     let file = Scratch::new("shape");
-    let (mut tap, handle) = capture::start(&file.0, 2, RATE, &float_options()).unwrap();
+    let (mut tap, handle) = capture::start(
+        &file.0,
+        &crate::SpeakerLayout::stereo(),
+        RATE,
+        &float_options(),
+    )
+    .unwrap();
     tap.analyze(&[0.5; 6], 3, RATE, 0);
     tap.analyze(&[0.5; 4], 2, 44_100, 0);
     let status = handle.finish();

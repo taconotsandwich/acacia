@@ -17,6 +17,8 @@ use std::time::Duration;
 use super::analysis::AudioAnalyzer;
 use crate::AudioError;
 
+mod wave;
+
 /// How long the writer sleeps when the ring is empty.
 const WRITER_NAP: Duration = Duration::from_millis(5);
 
@@ -180,11 +182,11 @@ impl Drop for CaptureHandle {
     }
 }
 
-/// Create the file at `path` for `channels` at `sample_rate`, start its
+/// Create the file at `path` for `layout` at `sample_rate`, start its
 /// writer, and return the tap to install on the bus with the game's handle.
 pub(crate) fn start(
     path: &Path,
-    channels: u16,
+    layout: &crate::SpeakerLayout,
     sample_rate: u32,
     options: &AudioCaptureOptions,
 ) -> Result<(CaptureTap, CaptureHandle), AudioError> {
@@ -194,18 +196,8 @@ pub(crate) fn start(
             reason: "must be longer than zero",
         });
     }
-    let (bits_per_sample, sample_format) = match options.format {
-        AudioCaptureFormat::Int16 => (16, hound::SampleFormat::Int),
-        AudioCaptureFormat::Float32 => (32, hound::SampleFormat::Float),
-    };
-    let spec = hound::WavSpec {
-        channels,
-        sample_rate,
-        bits_per_sample,
-        sample_format,
-    };
-    let writer = hound::WavWriter::create(path, spec).map_err(wav_error)?;
-    let channels = usize::from(channels.max(1));
+    let (writer, order) = wave::create(path, layout, sample_rate, options.format)?;
+    let channels = layout.channels();
     let capacity_frames =
         (u64::from(options.buffer_ms) * u64::from(sample_rate) / 1000).max(1) as usize;
     let (producer, consumer) = rtrb::RingBuffer::new(capacity_frames * channels);
@@ -220,7 +212,7 @@ pub(crate) fn start(
     let thread_shared = Arc::clone(&shared);
     let writer = std::thread::Builder::new()
         .name("acacia-audio-capture".into())
-        .spawn(move || write_all(writer, consumer, &thread_shared, format, channels))?;
+        .spawn(move || write_all(writer, consumer, &thread_shared, format, &order))?;
     Ok((
         tap,
         CaptureHandle {
@@ -244,8 +236,9 @@ fn write_all(
     mut consumer: rtrb::Consumer<f32>,
     shared: &CaptureShared,
     format: AudioCaptureFormat,
-    channels: usize,
+    order: &[usize],
 ) {
+    let channels = order.len();
     let mut scratch = vec![0.0_f32; consumer.buffer().capacity()];
     let mut frames = 0_u64;
     let written = loop {
@@ -259,7 +252,7 @@ fn write_all(
             continue;
         }
         let (popped, _) = consumer.pop_partial_slice(&mut scratch[..samples]);
-        if let Err(error) = write_samples(&mut writer, popped, format) {
+        if let Err(error) = write_samples(&mut writer, popped, format, order) {
             break Err(error);
         }
         frames += (samples / channels) as u64;
@@ -275,12 +268,14 @@ fn write_samples(
     writer: &mut hound::WavWriter<BufWriter<File>>,
     samples: &[f32],
     format: AudioCaptureFormat,
+    order: &[usize],
 ) -> hound::Result<()> {
+    let mut samples = samples
+        .chunks_exact(order.len())
+        .flat_map(|frame| order.iter().map(move |index| frame[*index]));
     match format {
-        AudioCaptureFormat::Float32 => samples
-            .iter()
-            .try_for_each(|&sample| writer.write_sample(sample)),
-        AudioCaptureFormat::Int16 => samples.iter().try_for_each(|&sample| {
+        AudioCaptureFormat::Float32 => samples.try_for_each(|sample| writer.write_sample(sample)),
+        AudioCaptureFormat::Int16 => samples.try_for_each(|sample| {
             let scaled = (sample * 32_768.0).round().clamp(-32_768.0, 32_767.0);
             writer.write_sample(scaled as i16)
         }),

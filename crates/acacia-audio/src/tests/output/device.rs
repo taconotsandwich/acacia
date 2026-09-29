@@ -65,9 +65,12 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
             .unwrap();
     let generation = control.current_generation();
     let monitor = VoiceMonitor::default();
-    let (tap, recording) =
-        crate::pcm::recording::start(consumer.format, AudioRecordingOptions { max_frames: 64 })
-            .unwrap();
+    let (tap, recording) = crate::pcm::recording::start(
+        consumer.format,
+        AudioRecordingOptions { max_frames: 64 },
+        None,
+    )
+    .unwrap();
     for command in [
         AudioCommand::SetBusVolume {
             bus: BusId(0),

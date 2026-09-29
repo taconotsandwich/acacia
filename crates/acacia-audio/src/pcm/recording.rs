@@ -43,6 +43,7 @@ struct Progress {
 pub struct AudioRecording {
     consumer: rtrb::Consumer<f32>,
     format: AudioPcmFormat,
+    layout: crate::SpeakerLayout,
     shared: Arc<Shared>,
     progress: Arc<Progress>,
 }
@@ -102,7 +103,9 @@ impl AudioRecording {
                 self.format.channels,
                 status.frames,
                 status.frames as f64 / f64::from(self.format.sample_rate),
-            ),
+            )
+            .with_speaker_layout(self.layout.clone())
+            .expect("validated recording layout"),
             status,
         }
     }
@@ -157,8 +160,15 @@ impl Writer {
 pub(crate) fn start(
     format: AudioPcmFormat,
     options: AudioRecordingOptions,
+    layout: Option<crate::SpeakerLayout>,
 ) -> Result<(Tap, AudioRecording), AudioError> {
     super::validate_format(format)?;
+    let layout = layout.map_or_else(|| crate::SpeakerLayout::for_channels(format.channels), Ok)?;
+    if layout.channels() != usize::from(format.channels) {
+        return Err(crate::channels::invalid(
+            "recording layout must match its format",
+        ));
+    }
     let samples = u64::from(options.max_frames) * u64::from(format.channels);
     if options.max_frames == 0 || samples > 67_108_864 {
         return Err(AudioError::InvalidParameter {
@@ -188,6 +198,7 @@ pub(crate) fn start(
         AudioRecording {
             consumer,
             format,
+            layout,
             shared,
             progress,
         },

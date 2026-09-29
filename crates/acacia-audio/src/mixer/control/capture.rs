@@ -30,14 +30,13 @@ impl AudioMixer {
         options: &AudioCaptureOptions,
     ) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
-        let channels = u16::try_from(self.resources.limits.out_channels).map_err(|_| {
-            AudioError::InvalidParameter {
-                name: "channels",
-                reason: "more than a WAV file holds",
-            }
-        })?;
         let path = path.as_ref();
-        let (tap, handle) = capture::start(path, channels, self.resources.sample_rate, options)?;
+        let (tap, handle) = capture::start(
+            path,
+            &self.resources.mix_layout,
+            self.resources.sample_rate,
+            options,
+        )?;
         let sent = self.sender.send(AudioCommand::SetBusAnalyzer {
             bus,
             slot: CAPTURE_SLOT,
