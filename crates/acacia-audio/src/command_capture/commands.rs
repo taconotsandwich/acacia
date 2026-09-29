@@ -8,6 +8,7 @@ macro_rules! value_commands {
         #[serde(tag = "operation", rename_all = "snake_case")]
         pub enum RecordedAudioCommand {
             $($name { $($field: $ty),* },)*
+            Playback { playback: Box<super::source::RecordedPlayback> },
             /// A command whose owned replay recipe is not available.
             Unavailable { command: String },
         }
@@ -16,19 +17,33 @@ macro_rules! value_commands {
         #[serde(tag = "operation", rename_all = "snake_case")]
         enum BorrowedCommand<'a> {
             $($name { $($field: &'a $ty),* },)*
+            Playback { playback: Box<super::source::BorrowedPlayback<'a>> },
             Unavailable { command: &'static str },
         }
 
         pub(super) fn encode(command: &AudioCommand, limit: usize) -> Option<(RecordedAudioCommand, usize)> {
             let borrowed = match command {
                 $(AudioCommand::$name { $($field),* } => BorrowedCommand::$name { $($field),* },)*
-                other => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                other => match super::source::BorrowedPlayback::capture(other) {
+                    Some(playback) => BorrowedCommand::Playback { playback: Box::new(playback) },
+                    None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                },
             };
             let mut writer = LimitedWriter { bytes: Vec::new(), limit };
             serde_json::to_writer(&mut writer, &borrowed).ok()?;
             // Besides owning only bounded data, this rejects non-finite values
             // which JSON serializes as null but cannot replay as numbers.
             Some((serde_json::from_slice(&writer.bytes).ok()?, writer.bytes.len()))
+        }
+
+        impl RecordedAudioCommand {
+            pub(super) fn prepare(self, layout: &crate::SpeakerLayout, rate: u32) -> Result<AudioCommand, crate::AudioError> {
+                Ok(match self {
+                    $(Self::$name { $($field),* } => AudioCommand::$name { $($field),* },)*
+                    Self::Playback { playback } => return playback.prepare(layout, rate),
+                    Self::Unavailable { .. } => return Err(super::replay::invalid("recording contains an unavailable replay recipe")),
+                })
+            }
         }
     };
 }

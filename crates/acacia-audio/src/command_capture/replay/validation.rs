@@ -1,0 +1,161 @@
+use super::*;
+
+pub(super) fn log(log: &AudioCommandCaptureLog) -> Result<(usize, u64, usize), AudioError> {
+    let status = &log.status;
+    if status.recording
+        || status.queued != 0
+        || status.missed_commands != 0
+        || status.runtime_changed
+        || status.pending_render_blocks != 0
+        || status.missed_render_blocks != 0
+    {
+        return Err(invalid("recording is incomplete or still active"));
+    }
+    if log.commands.len() > 1_000_000
+        || log.render_blocks.len() > 1_000_000
+        || log.commands.len() as u64 != status.accepted_commands
+    {
+        return Err(invalid("invalid recording command/block count"));
+    }
+    log.config
+        .validate()
+        .map_err(|_| invalid("invalid recorded audio configuration"))?;
+    if log.config.sample_rate != log.sample_rate
+        || log.config.buffer_size > 8192
+        || log.sample_rate > 384000
+    {
+        return Err(invalid("recorded render format exceeds replay limits"));
+    }
+    #[cfg(feature = "convolution")]
+    if log
+        .config
+        .master
+        .effects
+        .iter()
+        .chain(log.config.buses.iter().flat_map(|bus| &bus.effects))
+        .any(|effect| matches!(effect, crate::DspEffectConfig::ConvolutionReverb { .. }))
+    {
+        return Err(invalid("convolution replay requires recorded impulse data"));
+    }
+    let channels = log.render_blocks.first().map_or_else(
+        || log.config.resolved_mix_layout(2).channels(),
+        |block| usize::from(block.channels),
+    );
+    if channels == 0
+        || channels > crate::MAX_AUDIO_CHANNELS
+        || log.config.resolved_mix_layout(channels).channels() != channels
+    {
+        return Err(invalid("invalid recorded output layout"));
+    }
+    let mut mixer = None;
+    let mut frame = 0u64;
+    let mut max_frames = 0;
+    for (index, block) in log.render_blocks.iter().enumerate() {
+        if mixer.is_some_and(|mixer| mixer != block.mixer)
+            || block.render_block != index as u64
+            || block.render_frame != frame
+            || block.frames == 0
+            || block.frames > 65536
+            || block.max_frames == 0
+            || block.max_frames > 8192
+            || block.max_frames != log.render_blocks[0].max_frames
+            || block.sample_rate != log.sample_rate
+            || usize::from(block.channels) != channels
+        {
+            return Err(invalid(
+                "render timeline is discontinuous or changes format",
+            ));
+        }
+        mixer = Some(block.mixer);
+        frame = frame
+            .checked_add(block.frames as u64)
+            .ok_or_else(|| invalid("render frame count overflow"))?;
+        max_frames = max_frames.max(block.frames);
+    }
+    let mut order = 0;
+    let mut previous_block = 0;
+    for (index, record) in log.commands.iter().enumerate() {
+        if record.sequence != index as u64 {
+            return Err(invalid("command sequence contains a gap"));
+        }
+        match record.disposition {
+            AudioCommandDisposition::Queued => {
+                return Err(invalid("command has no dispatch outcome"));
+            }
+            AudioCommandDisposition::Discarded => {
+                if record.application.is_some() {
+                    return Err(invalid("discarded command has a dispatch receipt"));
+                }
+                continue;
+            }
+            AudioCommandDisposition::Dispatched | AudioCommandDisposition::Rejected => {}
+        }
+        let at = record
+            .application
+            .ok_or_else(|| invalid("dispatched command has no receipt"))?;
+        if mixer.is_some_and(|mixer| mixer != at.mixer)
+            || at.order != order
+            || at.render_block < previous_block
+            || at.render_block > log.render_blocks.len() as u64
+        {
+            return Err(invalid(
+                "capture requires prior mixer state or has unordered commands",
+            ));
+        }
+        let expected_frame = log
+            .render_blocks
+            .get(at.render_block as usize)
+            .map_or(frame, |block| block.render_frame);
+        if at.render_frame != expected_frame {
+            return Err(invalid("command frame is outside its render boundary"));
+        }
+        mixer = Some(at.mixer);
+        order += 1;
+        previous_block = at.render_block;
+    }
+    Ok((channels, frame, max_frames))
+}
+
+pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Result<(), AudioError> {
+    use super::RecordedAudioCommand as AudioCommand;
+    match command {
+        AudioCommand::Unavailable { .. } => {
+            return Err(invalid("recording contains an unavailable replay recipe"));
+        }
+        AudioCommand::Playback { playback } => playback.validate(rate)?,
+        AudioCommand::MoveEffect { slot, position, .. }
+            if *slot >= crate::dsp::chain::MAX_EFFECTS
+                || *position >= crate::dsp::chain::MAX_EFFECTS =>
+        {
+            return Err(invalid("effect slot is out of range"));
+        }
+        AudioCommand::SetVoiceEffectParam { slot, .. }
+        | AudioCommand::SetVoiceEffectBypass { slot, .. }
+        | AudioCommand::SetBusEffectParam { slot, .. }
+        | AudioCommand::SetBusEffectBypass { slot, .. }
+            if *slot >= crate::dsp::chain::MAX_EFFECTS =>
+        {
+            return Err(invalid("effect slot is out of range"));
+        }
+        AudioCommand::SetBusModulator {
+            slot, modulator, ..
+        } => {
+            if *slot >= crate::MAX_MODULATORS {
+                return Err(invalid("modulator slot is out of range"));
+            }
+            if let Some(modulator) = modulator {
+                modulator.validate()?;
+            }
+        }
+        AudioCommand::SetListener { index, .. } if *index >= crate::MAX_LISTENERS => {
+            return Err(invalid("listener index is out of range"));
+        }
+        AudioCommand::SetVoiceListenerOcclusion { listener, .. }
+            if *listener >= crate::MAX_LISTENERS =>
+        {
+            return Err(invalid("listener index is out of range"));
+        }
+        _ => {}
+    }
+    Ok(())
+}

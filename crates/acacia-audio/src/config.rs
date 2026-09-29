@@ -7,7 +7,6 @@ use acacia_app::{
 use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
 use acacia_binary::{Table, Value};
 use acacia_ecs::Resource;
-#[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
@@ -24,8 +23,7 @@ pub fn db_to_linear(db: f32) -> f32 {
 mod mixer;
 pub use mixer::{BusConfig, MasterConfig, SendConfig, SendTap, SidechainConfig, VcaConfig};
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioConfig {
     pub sample_rate: u32,
     #[serde(default)]

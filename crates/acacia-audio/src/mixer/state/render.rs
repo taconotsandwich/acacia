@@ -68,8 +68,24 @@ impl MixerEngine {
         }
 
         let render_frames = frames.min(output.len() / channels);
-        self.command_position.advance(render_frames);
-        if self.clock.is_paused() {
+        if self.command_position.stopped()
+            && self.reclaimer.prepare_objects(1)
+            && let Some(timeline) = self.command_position.retire()
+        {
+            self.reclaimer
+                .defer(crate::mixer::reclaim::Reclaim::CommandTimeline(timeline));
+        }
+        let paused = self.clock.is_paused();
+        let ticket = self.command_position.begin_render(
+            render_frames,
+            channels,
+            sample_rate,
+            self.clock.current_samples(),
+            paused,
+            self.render_limits.max_frames,
+        );
+        if paused {
+            self.command_position.finish_render(ticket);
             return;
         }
         let max_chunk_frames = self.render_limits.max_frames;
@@ -105,6 +121,7 @@ impl MixerEngine {
         self.reclaimer.retry_pending();
         self.diagnostics
             .record_render_cost(stopwatch.elapsed(), render_frames, sample_rate);
+        self.command_position.finish_render(ticket);
     }
 
     fn render_chunk(

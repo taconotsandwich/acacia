@@ -1,0 +1,382 @@
+use serde::{Deserialize, Serialize};
+
+use crate::{AudioCommand, AudioError, VoiceStart};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedTimeStretch {
+    pub options: crate::TimeStretchOptions,
+    pub channels: u16,
+    pub sample_rate: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedVoiceStart {
+    pub ambisonic: Option<(crate::AmbisonicOptions, glam::Quat)>,
+    pub mix_matrix: Option<crate::ChannelMixMatrix>,
+    pub default_mix_matrix: Option<crate::ChannelMixMatrix>,
+    pub time_stretch: Option<RecordedTimeStretch>,
+    pub ducking: crate::command::DuckingRamp,
+    pub key_off: bool,
+    pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
+    pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+    pub listeners: crate::ListenerSelection,
+    pub bus: crate::BusId,
+    pub priority: u8,
+    pub protected: bool,
+    pub evicted_voice: Option<crate::VoiceId>,
+    pub start_at: Option<u64>,
+    pub start_frame: u64,
+    pub looping: bool,
+    pub loop_region: Option<std::ops::Range<u64>>,
+    pub fade_in: crate::Fade,
+    pub volume: f32,
+    pub playback_rate: f32,
+    pub pan: f32,
+    pub spatial: Option<crate::SpatialParams>,
+}
+
+impl RecordedVoiceStart {
+    fn capture(start: &VoiceStart) -> Option<Self> {
+        if start.spatializer.is_some() || start.effects.slots.iter().any(Option::is_some) {
+            return None;
+        }
+        let start_at = match &start.start_at {
+            Some(crate::ScheduledTime::DspSample(sample)) => Some(*sample),
+            Some(crate::ScheduledTime::Musical(_)) => return None,
+            None => None,
+        };
+        Some(Self {
+            ambisonic: start
+                .ambisonic
+                .as_ref()
+                .map(|prepared| (prepared.options, prepared.source_rotation)),
+            mix_matrix: start.mix_matrix.clone(),
+            default_mix_matrix: start.default_mix_matrix.clone(),
+            time_stretch: start
+                .time_stretch
+                .as_ref()
+                .map(|prepared| RecordedTimeStretch {
+                    options: prepared.options,
+                    channels: prepared.channels as u16,
+                    sample_rate: prepared.sample_rate,
+                }),
+            ducking: start.ducking,
+            key_off: start.key_off,
+            modulators: start.modulators,
+            sends: start.sends,
+            listeners: start.listeners,
+            bus: start.bus,
+            priority: start.priority,
+            protected: start.protected,
+            evicted_voice: start.evicted_voice,
+            start_at,
+            start_frame: start.start_frame,
+            looping: start.looping,
+            loop_region: start.loop_region.clone(),
+            fade_in: start.fade_in,
+            volume: start.volume,
+            playback_rate: start.playback_rate,
+            pan: start.pan,
+            spatial: start.spatial.clone(),
+        })
+    }
+
+    fn prepare(
+        self,
+        channels: u16,
+        layout: &crate::SpeakerLayout,
+    ) -> Result<VoiceStart, AudioError> {
+        let ambisonic = self
+            .ambisonic
+            .map(|(options, rotation)| {
+                let mut prepared = crate::PreparedAmbisonic::new(options, layout)?;
+                crate::channels::ambisonics::normalize_rotation(rotation)?;
+                prepared.options = options;
+                prepared.source_rotation = rotation;
+                Ok::<_, AudioError>(Box::new(prepared))
+            })
+            .transpose()?;
+        Ok(VoiceStart {
+            ambisonic,
+            resample_history: crate::PreparedResampleHistory::new(channels)?,
+            mix_matrix: self.mix_matrix,
+            default_mix_matrix: self.default_mix_matrix,
+            time_stretch: self
+                .time_stretch
+                .map(RecordedTimeStretch::prepare)
+                .transpose()?,
+            ducking: self.ducking,
+            key_off: self.key_off,
+            modulators: self.modulators,
+            sends: self.sends,
+            listeners: self.listeners,
+            bus: self.bus,
+            priority: self.priority,
+            protected: self.protected,
+            evicted_voice: self.evicted_voice,
+            start_at: self.start_at.map(crate::ScheduledTime::DspSample),
+            start_frame: self.start_frame,
+            looping: self.looping,
+            loop_region: self.loop_region,
+            fade_in: self.fade_in,
+            volume: self.volume,
+            playback_rate: self.playback_rate,
+            pan: self.pan,
+            spatial: self.spatial,
+            ..Default::default()
+        })
+    }
+}
+
+impl RecordedTimeStretch {
+    fn prepare(self) -> Result<Box<crate::voice::time_stretch::PreparedTimeStretch>, AudioError> {
+        self.options.validate()?;
+        if self.channels == 0
+            || usize::from(self.channels) > crate::MAX_AUDIO_CHANNELS
+            || self.sample_rate == 0
+        {
+            return Err(super::replay::invalid("invalid time-stretch format"));
+        }
+        Ok(Box::new(
+            crate::voice::time_stretch::PreparedTimeStretch::new(
+                self.options,
+                usize::from(self.channels),
+                self.sample_rate,
+            ),
+        ))
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedPlayback {
+    pub voice_id: crate::VoiceId,
+    pub source: RecordedSource,
+    pub start: RecordedVoiceStart,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum RecordedSource {
+    Buffer {
+        source: crate::voice::source::VoiceSource,
+        samples: Vec<f32>,
+        sample_rate: u32,
+        channels: u16,
+    },
+    Oscillator {
+        options: crate::OscillatorOptions,
+    },
+    Granular {
+        samples: Vec<f32>,
+        sample_rate: u32,
+        channels: u16,
+        options: crate::GranularOptions,
+    },
+}
+
+#[derive(Serialize)]
+pub(super) struct BorrowedPlayback<'a> {
+    voice_id: crate::VoiceId,
+    source: BorrowedSource<'a>,
+    start: RecordedVoiceStart,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum BorrowedSource<'a> {
+    Buffer {
+        source: crate::voice::source::VoiceSource,
+        samples: &'a [f32],
+        sample_rate: u32,
+        channels: u16,
+    },
+    Oscillator {
+        options: crate::OscillatorOptions,
+    },
+    Granular {
+        samples: &'a [f32],
+        sample_rate: u32,
+        channels: u16,
+        options: crate::GranularOptions,
+    },
+}
+
+impl<'a> BorrowedPlayback<'a> {
+    pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
+        let (voice_id, start, source) = match command {
+            AudioCommand::PlayVoice {
+                voice_id,
+                source,
+                clip_data,
+                clip_sample_rate,
+                clip_channels,
+                start,
+            } => (
+                *voice_id,
+                start,
+                BorrowedSource::Buffer {
+                    source: *source,
+                    samples: clip_data,
+                    sample_rate: *clip_sample_rate,
+                    channels: *clip_channels,
+                },
+            ),
+            AudioCommand::PlayOscillator {
+                voice_id,
+                oscillator,
+                start,
+            } => (
+                *voice_id,
+                start,
+                BorrowedSource::Oscillator {
+                    options: *oscillator,
+                },
+            ),
+            AudioCommand::PlayGranular {
+                voice_id,
+                granular,
+                start,
+            } => {
+                let (samples, sample_rate, channels) = granular.capture_samples();
+                (
+                    *voice_id,
+                    start,
+                    BorrowedSource::Granular {
+                        samples,
+                        sample_rate,
+                        channels,
+                        options: granular.options(),
+                    },
+                )
+            }
+            _ => return None,
+        };
+        Some(Self {
+            voice_id,
+            source,
+            start: RecordedVoiceStart::capture(start)?,
+        })
+    }
+}
+
+impl RecordedPlayback {
+    pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
+        match &self.source {
+            RecordedSource::Buffer {
+                samples,
+                sample_rate,
+                channels,
+                ..
+            } => validate_samples(samples, *sample_rate, *channels)?,
+            RecordedSource::Oscillator { options } => options.validate(rate)?,
+            RecordedSource::Granular {
+                samples,
+                sample_rate,
+                channels,
+                options,
+            } => {
+                validate_samples(samples, *sample_rate, *channels)?;
+                options.validate()?;
+                if *channels > 2 {
+                    return Err(super::replay::invalid(
+                        "granular source must be mono or stereo",
+                    ));
+                }
+            }
+        }
+        if let Some(stretch) = &self.start.time_stretch {
+            stretch.options.validate()?;
+            if stretch.channels == 0
+                || usize::from(stretch.channels) > crate::MAX_AUDIO_CHANNELS
+                || stretch.sample_rate == 0
+            {
+                return Err(super::replay::invalid("invalid time-stretch format"));
+            }
+        }
+        if let Some((options, rotation)) = self.start.ambisonic {
+            options.validate()?;
+            crate::channels::ambisonics::normalize_rotation(rotation)?;
+        }
+        if !self.start.volume.is_finite()
+            || !self.start.pan.is_finite()
+            || !self.start.playback_rate.is_finite()
+            || !self.start.fade_in.seconds.is_finite()
+            || self.start.fade_in.seconds < 0.0
+        {
+            return Err(super::replay::invalid("invalid recorded voice start"));
+        }
+        for modulator in self.start.modulators.iter().flatten() {
+            modulator.validate()?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn prepare(
+        self,
+        layout: &crate::SpeakerLayout,
+        output_rate: u32,
+    ) -> Result<AudioCommand, AudioError> {
+        let voice_id = self.voice_id;
+        Ok(match self.source {
+            RecordedSource::Buffer {
+                source,
+                samples,
+                sample_rate,
+                channels,
+            } => {
+                validate_samples(&samples, sample_rate, channels)?;
+                AudioCommand::PlayVoice {
+                    voice_id,
+                    source,
+                    clip_data: samples.into(),
+                    clip_sample_rate: sample_rate,
+                    clip_channels: channels,
+                    start: self.start.prepare(channels, layout)?,
+                }
+            }
+            RecordedSource::Oscillator { options } => {
+                options.validate(output_rate)?;
+                AudioCommand::PlayOscillator {
+                    voice_id,
+                    oscillator: options,
+                    start: self.start.prepare(1, layout)?,
+                }
+            }
+            RecordedSource::Granular {
+                samples,
+                sample_rate,
+                channels,
+                options,
+            } => {
+                validate_samples(&samples, sample_rate, channels)?;
+                let frames = (samples.len() / usize::from(channels)) as u64;
+                let clip = crate::AudioClip::buffered(
+                    samples.into(),
+                    sample_rate,
+                    channels,
+                    frames,
+                    frames as f64 / f64::from(sample_rate),
+                );
+                let granular = Box::new(crate::voice::granular::Granulator::new(&clip, options)?);
+                AudioCommand::PlayGranular {
+                    voice_id,
+                    granular,
+                    start: self.start.prepare(2, layout)?,
+                }
+            }
+        })
+    }
+}
+
+fn validate_samples(samples: &[f32], rate: u32, channels: u16) -> Result<(), AudioError> {
+    if rate == 0
+        || channels == 0
+        || usize::from(channels) > crate::MAX_AUDIO_CHANNELS
+        || samples.is_empty()
+        || !samples.len().is_multiple_of(usize::from(channels))
+        || samples.iter().any(|sample| !sample.is_finite())
+    {
+        return Err(super::replay::invalid("invalid recorded sample data"));
+    }
+    Ok(())
+}

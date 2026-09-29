@@ -1,0 +1,172 @@
+use std::collections::VecDeque;
+
+use super::RecordedAudioCommand;
+use super::{
+    AudioCommandApplication, AudioCommandCaptureLog, AudioCommandDisposition,
+    AudioRecordedRenderBlock,
+};
+use crate::{AudioError, mixer::MixerEngine};
+
+mod validation;
+
+/// Offline, control-thread replay through the existing mixer. The recorded
+/// blocks are rendered intact; caller read sizes do not change DSP boundaries.
+pub struct AudioCommandReplay {
+    mixer: MixerEngine,
+    commands: VecDeque<(AudioCommandApplication, RecordedAudioCommand)>,
+    blocks: VecDeque<AudioRecordedRenderBlock>,
+    block_buffer: Vec<f32>,
+    buffered_samples: usize,
+    read_sample: usize,
+    next_block: u64,
+    frame: u64,
+    delivered: u64,
+    total_frames: u64,
+    channels: usize,
+    layout: crate::SpeakerLayout,
+    rate: u32,
+    failed: bool,
+}
+
+impl AudioCommandReplay {
+    pub fn new(log: AudioCommandCaptureLog) -> Result<Self, AudioError> {
+        let (channels, total_frames, max_frames) = validation::log(&log)?;
+        let mut config = log.config;
+        if let Some(block) = log.render_blocks.first() {
+            config.buffer_size = block.max_frames as u32;
+        }
+        config.mix_layout = Some(config.resolved_mix_layout(channels));
+        let layout = config.resolved_mix_layout(channels);
+        let mut commands = VecDeque::new();
+        for record in log.commands {
+            if record.disposition == AudioCommandDisposition::Discarded {
+                continue;
+            }
+            if matches!(record.command, RecordedAudioCommand::Unavailable { .. }) {
+                return Err(invalid("recording contains an unavailable replay recipe"));
+            }
+            if record.disposition == AudioCommandDisposition::Rejected {
+                continue;
+            }
+            let at = record.application.expect("validated dispatch receipt");
+            validation::command(&record.command, config.sample_rate)?;
+            commands.push_back((at, record.command));
+        }
+        let rate = config.sample_rate;
+        let mixer = MixerEngine::new_with_diagnostics(&config, Default::default());
+        Ok(Self {
+            mixer,
+            commands,
+            blocks: log.render_blocks.into(),
+            block_buffer: vec![0.0; max_frames * channels],
+            buffered_samples: 0,
+            read_sample: 0,
+            next_block: 0,
+            frame: 0,
+            delivered: 0,
+            total_frames,
+            channels,
+            layout,
+            rate,
+            failed: false,
+        })
+    }
+
+    pub fn channels(&self) -> u16 {
+        self.channels as u16
+    }
+    pub fn sample_rate(&self) -> u32 {
+        self.rate
+    }
+    pub fn position_frames(&self) -> u64 {
+        self.delivered
+    }
+    pub fn total_frames(&self) -> u64 {
+        self.total_frames
+    }
+    pub fn is_finished(&self) -> bool {
+        !self.failed
+            && self.blocks.is_empty()
+            && self.commands.is_empty()
+            && self.read_sample == self.buffered_samples
+    }
+
+    /// Fill complete interleaved frames and return their count. The unused
+    /// output suffix is zeroed. A render failure permanently stops this replay.
+    pub fn render(&mut self, output: &mut [f32]) -> Result<usize, AudioError> {
+        if self.failed {
+            return Err(invalid("replay previously failed"));
+        }
+        if !output.len().is_multiple_of(self.channels) {
+            return Err(invalid("output must contain whole interleaved frames"));
+        }
+        output.fill(0.0);
+        let result = self.render_inner(output);
+        if result.is_err() {
+            self.failed = true;
+        }
+        result
+    }
+
+    fn render_inner(&mut self, output: &mut [f32]) -> Result<usize, AudioError> {
+        let mut written = 0;
+        while written < output.len() {
+            if self.read_sample == self.buffered_samples {
+                self.dispatch()?;
+                let Some(block) = self.blocks.pop_front() else {
+                    break;
+                };
+                self.mixer.clock.set_replay_sample(block.dsp_sample);
+                self.mixer.clock.set_paused(block.paused);
+                self.buffered_samples = block.frames * self.channels;
+                self.read_sample = 0;
+                self.mixer.render(
+                    &mut self.block_buffer[..self.buffered_samples],
+                    block.frames,
+                    self.channels,
+                    self.rate,
+                );
+                self.mixer.drain_reclaims();
+                self.frame += block.frames as u64;
+                self.next_block += 1;
+            }
+            let count = (output.len() - written).min(self.buffered_samples - self.read_sample);
+            output[written..written + count]
+                .copy_from_slice(&self.block_buffer[self.read_sample..self.read_sample + count]);
+            self.read_sample += count;
+            written += count;
+        }
+        self.delivered += (written / self.channels) as u64;
+        if self.blocks.is_empty() && self.read_sample == self.buffered_samples {
+            self.dispatch()?;
+        }
+        Ok(written / self.channels)
+    }
+
+    fn dispatch(&mut self) -> Result<(), AudioError> {
+        while self
+            .commands
+            .front()
+            .is_some_and(|(at, _)| at.render_block == self.next_block)
+        {
+            let (at, command) = self.commands.pop_front().expect("front was checked");
+            if at.render_frame != self.frame {
+                return Err(invalid("command does not match its render boundary"));
+            }
+            self.mixer.clock.set_replay_sample(at.dsp_sample);
+            self.mixer.drain_reclaims();
+            let command = command.prepare(&self.layout, self.rate)?;
+            self.mixer
+                .apply_command(command)
+                .map_err(|_| invalid("replay reclamation capacity exhausted"))?;
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn invalid(reason: &'static str) -> AudioError {
+    AudioError::InvalidParameter {
+        name: "command replay",
+        reason,
+    }
+}

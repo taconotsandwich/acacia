@@ -5,6 +5,7 @@ use crate::mixer::reclaim::Reclaim;
 use crate::mixer::voice_table::{ScheduledVoice, TableInsert};
 use crate::voice::fade::FadeState;
 
+mod capture;
 mod generators;
 mod limits;
 mod listeners;
@@ -29,6 +30,7 @@ impl MixerEngine {
         if let Some(queue) = &self.delivery {
             command.route_delivery(queue.clone());
         }
+        self.command_position.dispatched();
         if self.command_exceeds_render_limits(&command) {
             if let AudioCommand::TransitionGroup(group) = &command
                 && !group.overlap
@@ -46,60 +48,6 @@ impl MixerEngine {
 
         self.apply_prepared_command(command);
         Ok(())
-    }
-
-    fn command_reclaims(&self, command: &AudioCommand) -> usize {
-        match command {
-            AudioCommand::ReplaceStream { .. } => 3,
-            AudioCommand::StopVoice { voice_id, .. } => self.transition_reclaims(*voice_id),
-            AudioCommand::StopVoiceAt { voice_id, .. } => self.transition_reclaims(*voice_id) + 1,
-            AudioCommand::TransitionGroup(group) => {
-                2 + group.old.len().min(crate::command::MAX_GROUP_VOICES + 1)
-            }
-            AudioCommand::PlayGroup(group) => {
-                1 + 2 * group.commands.len().min(crate::command::MAX_GROUP_VOICES)
-            }
-            AudioCommand::Captured(captured) => captured
-                .command
-                .as_ref()
-                .map_or(1, |inner| 1 + self.command_reclaims(inner)),
-            _ => 2,
-        }
-    }
-
-    #[allow(clippy::result_large_err)]
-    fn apply_captured_command(
-        &mut self,
-        mut captured: Box<crate::command_capture::CapturedCommand>,
-    ) -> Result<(), AudioCommand> {
-        let inner = captured
-            .command
-            .as_ref()
-            .expect("captured command owns payload");
-        if !self
-            .reclaimer
-            .prepare_objects(1 + self.command_reclaims(inner))
-        {
-            return Err(AudioCommand::Captured(captured));
-        }
-        let inner = captured
-            .command
-            .take()
-            .expect("captured command owns payload");
-        match self.apply_command(inner) {
-            Ok(()) => {
-                captured
-                    .receipt
-                    .applied(self.command_position.command(self.clock.current_samples()));
-                self.reclaimer
-                    .defer(Reclaim::Command(AudioCommand::Captured(captured)));
-                Ok(())
-            }
-            Err(inner) => {
-                captured.command = Some(inner);
-                Err(AudioCommand::Captured(captured))
-            }
-        }
     }
 
     fn apply_prepared_command(&mut self, command: AudioCommand) {

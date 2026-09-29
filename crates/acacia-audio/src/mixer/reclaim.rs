@@ -24,6 +24,7 @@ const RECLAIM_QUEUE_SPARE: usize = 64;
     reason = "retiring a voice must not allocate a box on the callback"
 )]
 pub(crate) enum Reclaim {
+    CommandTimeline(Arc<crate::command_capture::timeline::Timeline>),
     ReverbZones(Box<crate::PreparedReverbZones>),
     MixMatrix(crate::ChannelMixMatrix),
     TimeStretch(Box<crate::voice::time_stretch::PreparedTimeStretch>),
@@ -134,6 +135,7 @@ pub(crate) fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
     let mut drained = 0;
     while let Ok(reclaim) = receiver.try_recv() {
         match reclaim {
+            Reclaim::CommandTimeline(timeline) => drop(timeline),
             Reclaim::ReverbZones(zones) => drop(zones),
             Reclaim::MixMatrix(matrix) => drop(matrix),
             Reclaim::TimeStretch(processor) => drop(processor),

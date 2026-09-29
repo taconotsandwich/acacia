@@ -52,6 +52,9 @@ impl DspClock {
     pub(crate) fn advance_rendered(&self, frames: u64) {
         self.samples.fetch_add(frames, Ordering::Release);
     }
+    pub(crate) fn set_replay_sample(&self, sample: u64) {
+        self.samples.store(sample, Ordering::Release);
+    }
 
     /// The clock's sample rate (Hz).
     pub fn sample_rate(&self) -> u32 {

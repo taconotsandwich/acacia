@@ -70,7 +70,7 @@ pub struct VoiceStart {
 }
 
 /// Prepared concurrency gain on the output clock, independent of user volume.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct DuckingRamp {
     pub initial: f32,
     pub target: f32,

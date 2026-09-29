@@ -128,6 +128,7 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
         .capture_commands(AudioCommandCaptureOptions {
             max_commands: 2,
             max_payload_bytes: 256,
+            ..Default::default()
         })
         .unwrap();
     let oversized = AudioCommand::SetVoiceEffectParam {
@@ -149,11 +150,7 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
         .unwrap();
     assert!(matches!(rx.recv().unwrap(), AudioCommand::SetVoicePan { pan, .. } if pan.is_nan()));
     audio
-        .try_send(AudioCommand::PlayOscillator {
-            voice_id: VoiceId(0),
-            oscillator: Default::default(),
-            start: Default::default(),
-        })
+        .try_send(AudioCommand::SetLatencyCompensation { compensation: None })
         .unwrap();
     audio
         .try_send(AudioCommand::SetMasterVolume { volume: 0.25 })
@@ -169,7 +166,7 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
     assert_eq!(snapshot.commands.len(), 2);
     assert_eq!(snapshot.commands[0].sequence, 2);
     assert!(
-        matches!(&snapshot.commands[0].command, RecordedAudioCommand::Unavailable { command } if command == "play_oscillator")
+        matches!(&snapshot.commands[0].command, RecordedAudioCommand::Unavailable { command } if command == "set_latency_compensation")
     );
     let mut last = None;
     while let Ok(command) = rx.try_recv() {
@@ -267,3 +264,6 @@ fn command_capture_runtime_retirement_and_dropped_queues_are_explicit() {
     drop(rx);
     assert_eq!(capture.snapshot().status.discarded, 1);
 }
+
+#[path = "command_capture/replay.rs"]
+mod replay;

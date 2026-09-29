@@ -7,7 +7,7 @@ impl AudioState {
     ) -> Result<crate::AudioCommandCapture, crate::AudioError> {
         self.command_capture.start(
             options,
-            self.clock.sample_rate(),
+            &self.runtime_config,
             self.clock.current_samples(),
             self.runtime_generation,
         )

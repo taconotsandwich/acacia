@@ -3,6 +3,7 @@ use std::sync::{
     atomic::{AtomicU8, AtomicU64, Ordering},
 };
 
+use super::timeline::{AudioRecordedRenderBlock, Timeline};
 use super::{AudioCommandApplication, AudioCommandDisposition};
 use crate::AudioCommand;
 
@@ -17,13 +18,14 @@ pub(crate) struct Receipt {
 }
 
 impl Receipt {
-    pub(crate) fn applied(&self, at: AudioCommandApplication) {
+    pub(crate) fn applied(&self, at: AudioCommandApplication, rejected: bool) {
         self.mixer.store(at.mixer, Ordering::Relaxed);
         self.order.store(at.order, Ordering::Relaxed);
         self.block.store(at.render_block, Ordering::Relaxed);
         self.frame.store(at.render_frame, Ordering::Relaxed);
         self.sample.store(at.dsp_sample, Ordering::Relaxed);
-        self.state.store(1, Ordering::Release);
+        self.state
+            .store(if rejected { 3 } else { 1 }, Ordering::Release);
     }
 
     pub(crate) fn discarded(&self) {
@@ -34,8 +36,12 @@ impl Receipt {
 
     pub(crate) fn read(&self) -> (AudioCommandDisposition, Option<AudioCommandApplication>) {
         match self.state.load(Ordering::Acquire) {
-            1 => (
-                AudioCommandDisposition::Dispatched,
+            state @ (1 | 3) => (
+                if state == 3 {
+                    AudioCommandDisposition::Rejected
+                } else {
+                    AudioCommandDisposition::Dispatched
+                },
                 Some(AudioCommandApplication {
                     mixer: self.mixer.load(Ordering::Relaxed),
                     order: self.order.load(Ordering::Relaxed),
@@ -55,6 +61,7 @@ impl Receipt {
 pub struct CapturedCommand {
     pub(crate) command: Option<AudioCommand>,
     pub(crate) receipt: Arc<Receipt>,
+    pub(crate) timeline: Arc<Timeline>,
 }
 
 impl Drop for CapturedCommand {
@@ -69,6 +76,7 @@ pub(crate) struct RenderPosition {
     order: u64,
     block: u64,
     frame: u64,
+    timeline: Option<Arc<Timeline>>,
 }
 
 impl Default for RenderPosition {
@@ -79,27 +87,98 @@ impl Default for RenderPosition {
             order: 0,
             block: 0,
             frame: 0,
+            timeline: None,
         }
     }
 }
 
 impl RenderPosition {
-    pub(crate) fn advance(&mut self, frames: usize) {
+    pub(crate) fn begin_render(
+        &mut self,
+        frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        dsp_sample: u64,
+        paused: bool,
+        max_frames: usize,
+    ) -> Option<(usize, AudioRecordedRenderBlock)> {
+        if frames == 0 {
+            return None;
+        }
+        let ticket = self
+            .timeline
+            .as_ref()
+            .and_then(|timeline| timeline.claim())
+            .map(|index| {
+                (
+                    index,
+                    AudioRecordedRenderBlock {
+                        mixer: self.mixer,
+                        render_block: self.block,
+                        render_frame: self.frame,
+                        dsp_sample,
+                        frames,
+                        max_frames,
+                        sample_rate,
+                        channels: channels as u16,
+                        paused,
+                    },
+                )
+            });
         if frames != 0 {
             self.block = self.block.saturating_add(1);
             self.frame = self.frame.saturating_add(frames as u64);
         }
+        ticket
     }
 
-    pub(crate) fn command(&mut self, dsp_sample: u64) -> AudioCommandApplication {
-        let at = AudioCommandApplication {
+    pub(crate) fn finish_render(&self, ticket: Option<(usize, AudioRecordedRenderBlock)>) {
+        if let Some((index, block)) = ticket {
+            self.timeline
+                .as_ref()
+                .expect("render retains its timeline")
+                .finish(index, block);
+        }
+    }
+
+    pub(crate) fn attach(&mut self, timeline: &Arc<Timeline>) -> Option<Arc<Timeline>> {
+        if !timeline.active()
+            || self
+                .timeline
+                .as_ref()
+                .is_some_and(|current| Arc::ptr_eq(current, timeline))
+        {
+            None
+        } else {
+            self.timeline.replace(Arc::clone(timeline))
+        }
+    }
+
+    pub(crate) fn stopped(&self) -> bool {
+        self.timeline
+            .as_ref()
+            .is_some_and(|timeline| !timeline.active())
+    }
+
+    pub(crate) fn retire(&mut self) -> Option<Arc<Timeline>> {
+        if self.stopped() {
+            self.timeline.take()
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn dispatched(&mut self) {
+        self.order = self.order.saturating_add(1);
+    }
+
+    pub(crate) fn command(&self, dsp_sample: u64) -> AudioCommandApplication {
+        AudioCommandApplication {
             mixer: self.mixer,
-            order: self.order,
+            order: self.order.saturating_sub(1),
             render_block: self.block,
             render_frame: self.frame,
             dsp_sample,
-        };
-        self.order = self.order.saturating_add(1);
-        at
+        }
     }
 }

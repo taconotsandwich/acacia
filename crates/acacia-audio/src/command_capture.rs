@@ -11,11 +11,18 @@ mod commands;
 pub use commands::RecordedAudioCommand;
 pub(crate) mod receipt;
 pub use receipt::CapturedCommand;
+pub(crate) mod timeline;
+pub use timeline::AudioRecordedRenderBlock;
+mod source;
+pub use source::{RecordedPlayback, RecordedSource, RecordedTimeStretch, RecordedVoiceStart};
+mod replay;
+pub use replay::AudioCommandReplay;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct AudioCommandCaptureOptions {
     pub max_commands: usize,
     pub max_payload_bytes: usize,
+    pub max_render_blocks: usize,
 }
 
 impl Default for AudioCommandCaptureOptions {
@@ -23,6 +30,7 @@ impl Default for AudioCommandCaptureOptions {
         Self {
             max_commands: 4096,
             max_payload_bytes: 16 * 1024 * 1024,
+            max_render_blocks: 65536,
         }
     }
 }
@@ -33,6 +41,8 @@ pub enum AudioCommandDisposition {
     Queued,
     /// The mixer dispatched the command; a voice may still reject its start.
     Dispatched,
+    /// The mixer rejected the command's prepared shape before dispatch.
+    Rejected,
     /// The queue/runtime dropped the command before dispatch.
     Discarded,
 }
@@ -64,9 +74,12 @@ pub struct AudioCommandCaptureStatus {
     pub payload_bytes: usize,
     pub queued: usize,
     pub dispatched: usize,
+    pub rejected: usize,
     pub discarded: usize,
     pub unavailable: usize,
     pub runtime_changed: bool,
+    pub pending_render_blocks: usize,
+    pub missed_render_blocks: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -74,8 +87,10 @@ pub struct AudioCommandCaptureLog {
     pub sample_rate: u32,
     pub start_dsp_sample: u64,
     pub runtime_generation: u64,
+    pub config: crate::AudioConfig,
     pub status: AudioCommandCaptureStatus,
     pub commands: Vec<AudioCommandRecord>,
+    pub render_blocks: Vec<AudioRecordedRenderBlock>,
 }
 
 /// Control-thread capture. Stopping prevents new records; pending receipts can
@@ -97,6 +112,9 @@ impl AudioCommandCapture {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let mut status = data.status.clone();
+        let (render_blocks, pending, missed) = self.shared.timeline.snapshot();
+        status.pending_render_blocks = pending;
+        status.missed_render_blocks = missed;
         let commands = data
             .records
             .iter()
@@ -105,6 +123,7 @@ impl AudioCommandCapture {
                 match disposition {
                     AudioCommandDisposition::Queued => status.queued += 1,
                     AudioCommandDisposition::Dispatched => status.dispatched += 1,
+                    AudioCommandDisposition::Rejected => status.rejected += 1,
                     AudioCommandDisposition::Discarded => status.discarded += 1,
                 }
                 AudioCommandRecord {
@@ -120,8 +139,10 @@ impl AudioCommandCapture {
             sample_rate: self.shared.sample_rate,
             start_dsp_sample: self.shared.start_sample,
             runtime_generation: self.shared.generation,
+            config: self.shared.config.clone(),
             status,
             commands,
+            render_blocks,
         }
     }
 }
@@ -146,6 +167,8 @@ struct Data {
 }
 
 struct Shared {
+    config: crate::AudioConfig,
+    timeline: Arc<timeline::Timeline>,
     sample_rate: u32,
     start_sample: u64,
     generation: u64,
@@ -162,16 +185,17 @@ impl CaptureSlot {
     pub(crate) fn start(
         self: &Arc<Self>,
         options: AudioCommandCaptureOptions,
-        sample_rate: u32,
+        config: &crate::AudioConfig,
         start_sample: u64,
         generation: u64,
     ) -> Result<AudioCommandCapture, AudioError> {
         if !(1..=1_000_000).contains(&options.max_commands)
             || !(256..=256 * 1024 * 1024).contains(&options.max_payload_bytes)
+            || !(1..=1_000_000).contains(&options.max_render_blocks)
         {
             return Err(AudioError::InvalidParameter {
                 name: "command capture limits",
-                reason: "requires 1..=1000000 commands and 256 bytes..=256 MiB",
+                reason: "requires 1..=1000000 commands/blocks and 256 bytes..=256 MiB",
             });
         }
         let mut owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
@@ -182,7 +206,9 @@ impl CaptureSlot {
             });
         }
         let shared = Arc::new(Shared {
-            sample_rate,
+            config: config.clone(),
+            timeline: Arc::new(timeline::Timeline::new(options.max_render_blocks)),
+            sample_rate: config.sample_rate,
             start_sample,
             generation,
             data: Mutex::new(Data {
@@ -211,6 +237,7 @@ impl CaptureSlot {
         let mut data = shared.data.lock().unwrap_or_else(PoisonError::into_inner);
         data.status.recording = false;
         data.status.runtime_changed |= runtime_changed;
+        shared.timeline.stop();
     }
 
     pub(crate) fn retire(&self) {
@@ -259,6 +286,7 @@ impl CaptureSlot {
         let wrapped = AudioCommand::Captured(Box::new(CapturedCommand {
             command: Some(command),
             receipt: Arc::clone(&receipt),
+            timeline: Arc::clone(&shared.timeline),
         }));
         if let Err(returned) = send(wrapped) {
             return Err(match returned {

@@ -57,6 +57,9 @@ impl Granulator {
     pub(crate) fn options(&self) -> GranularOptions {
         self.options
     }
+    pub(crate) fn capture_samples(&self) -> (&[f32], u32, u16) {
+        (&self.data, self.rate, self.channels as u16)
+    }
     pub(crate) fn duration(&self) -> f64 {
         self.frames() / f64::from(self.rate)
     }
