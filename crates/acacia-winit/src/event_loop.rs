@@ -80,6 +80,8 @@ pub enum WinitError {
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 enum AcaciaEvent {
     Redraw,
+    #[cfg(target_os = "ios")]
+    IosSceneChanged,
     #[cfg(not(target_arch = "wasm32"))]
     SurfaceReady(AcaciaWindowId),
     /// A platform accessibility client woke up, or asked something of a window.
@@ -98,6 +100,8 @@ mod frame_timing;
 mod surface_work;
 use surface_work::SurfaceWork;
 mod input;
+#[cfg(any(target_os = "ios", test))]
+mod ios_scene;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
@@ -216,6 +220,8 @@ impl Drop for AppOwner {
 
 struct AcaciaApp {
     app: AppOwner,
+    #[cfg(target_os = "ios")]
+    scene_state: ios_scene::SceneState,
     windows: BTreeMap<AcaciaWindowId, Arc<Window>>,
     native_window_ids: HashMap<WinitWindowId, AcaciaWindowId>,
     surfaces: BTreeMap<AcaciaWindowId, Surface>,
@@ -269,6 +275,7 @@ struct AcaciaApp {
 include!("event_loop/accessibility.rs");
 include!("event_loop/app_state.rs");
 include!("event_loop/windows.rs");
+include!("event_loop/lifecycle.rs");
 include!("event_loop/frame.rs");
 include!("event_loop/handler.rs");
 include!("event_loop/runner.rs");

@@ -8,6 +8,8 @@ impl AcaciaApp {
     ) -> Self {
         Self {
             app,
+            #[cfg(target_os = "ios")]
+            scene_state: ios_scene::SceneState::default(),
             windows: BTreeMap::new(),
             native_window_ids: HashMap::new(),
             surfaces: BTreeMap::new(),

@@ -618,5 +618,6 @@ fn test_bundle_linux_missing_executable() {
     assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
 }
 
+mod ios_scene;
 #[path = "mobile.rs"]
 mod mobile;

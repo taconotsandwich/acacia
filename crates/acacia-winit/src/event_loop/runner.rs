@@ -84,6 +84,8 @@ fn run_with_event_loop(
 ) -> Result<(), WinitError> {
     let (input_queue, input_enabled) = prepare_app(&mut app);
     let event_proxy = event_loop.create_proxy();
+    #[cfg(target_os = "ios")]
+    ios_scene::register(event_proxy.clone());
     let demand = app.world.resource::<FrameDemand>().clone();
     let wake_proxy = event_proxy.clone();
     demand.set_waker(move || {

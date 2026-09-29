@@ -1,5 +1,5 @@
-impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
-    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+impl AcaciaApp {
+    fn resume_primary_window(&mut self, event_loop: &ActiveEventLoop) {
         if self.windows.contains_key(&PRIMARY_WINDOW_ID) {
             // Re-resume after a suspend (mobile): the window survives but its
             // render surface was torn down by the platform and dropped in
@@ -75,7 +75,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         }
     }
 
-    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+    fn suspend_primary_window(&mut self) {
         // Mobile: the platform invalidates the render surface when the app is
         // backgrounded, and presenting to it afterward is undefined. Drop it so
         // the no-surface branch of `redraw` runs harmlessly until `resumed`
@@ -86,6 +86,22 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             .or_default()
             .suspended = true;
         self.update_window_state(PRIMARY_WINDOW_ID, |state| state.focused = false);
+    }
+}
+
+impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        // winit reports aggregate UIApplication notifications on iOS. Only the
+        // scene delegate owns that platform's window/surface lifecycle.
+        #[cfg(target_os = "ios")]
+        let _ = event_loop;
+        #[cfg(not(target_os = "ios"))]
+        self.resume_primary_window(event_loop);
+    }
+
+    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+        #[cfg(not(target_os = "ios"))]
+        self.suspend_primary_window();
     }
 
     fn window_event(
@@ -98,10 +114,25 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             return;
         };
 
+        // winit can queue pre-attachment zero/safe-area extents. UIKit's live
+        // window bounds, not that stale queued payload, own the Metal drawable.
+        #[cfg(target_os = "ios")]
+        let event = match event {
+            WindowEvent::Resized(_) => WindowEvent::Resized(
+                self.windows
+                    .get(&id)
+                    .map(|window| native_surface_size(window))
+                    .unwrap_or_default(),
+            ),
+            event => event,
+        };
+
         // The platform adapter reads every window event before the application
         // does: focus and geometry are facts it reports on too.
         #[cfg(feature = "accessibility")]
-        if let (Some(adapter), Some(native)) = (self.accessibility.get_mut(&id), self.windows.get(&id)) {
+        if let (Some(adapter), Some(native)) =
+            (self.accessibility.get_mut(&id), self.windows.get(&id))
+        {
             adapter.process_event(native, &event);
         }
 
@@ -387,6 +418,8 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: AcaciaEvent) {
         match event {
             AcaciaEvent::Redraw => self.redraw(event_loop),
+            #[cfg(target_os = "ios")]
+            AcaciaEvent::IosSceneChanged => self.sync_ios_scene(event_loop),
             #[cfg(not(target_arch = "wasm32"))]
             AcaciaEvent::SurfaceReady(id) => {
                 if let Some(work) = self.surface_work.get_mut(&id) {
@@ -404,6 +437,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        #[cfg(target_os = "ios")]
+        if !self.ios_scene_ready() {
+            _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
+            return;
+        }
         if !self.has_frame_work() {
             _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
             return;

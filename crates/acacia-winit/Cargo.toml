@@ -42,6 +42,11 @@ pollster = { workspace = true, optional = true }
 [target.'cfg(target_os = "android")'.dependencies]
 winit = { workspace = true, default-features = false, features = ["android-native-activity", "rwh_06"] }
 
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "=0.5.2"
+objc2-foundation = { version = "=0.2.2", default-features = false, features = ["NSObject", "NSString"] }
+objc2-ui-kit = { version = "=0.2.2", default-features = false, features = ["UIResponder", "UIScene", "UISceneDefinitions", "UISceneOptions", "UISceneSession", "UIView", "UIWindow", "UIWindowScene"] }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 # AT-SPI is the Linux accessibility bus; async-io is the executor its adapter
 # runs its bus tasks on, and the crate refuses to build without one of the two
