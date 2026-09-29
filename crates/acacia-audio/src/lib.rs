@@ -44,6 +44,10 @@ pub use command_capture::{
     RecordedSnapshotMix, RecordedSnapshotRamp, RecordedSource, RecordedTimeStretch,
     RecordedTimedCommand, RecordedVoiceStart,
 };
+pub use command_capture::{
+    GraphInputApplication, GraphInputDisposition, RecordedGraph, RecordedGraphClip,
+    RecordedGraphInput, RecordedGraphReplacement,
+};
 pub use command_capture::{RecordedGroupGate, RecordedVoiceGroup};
 pub mod mixer;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

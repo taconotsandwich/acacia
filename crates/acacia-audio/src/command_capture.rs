@@ -21,6 +21,11 @@ mod prepared;
 pub use prepared::RecordedPreparedCommand;
 mod group;
 pub use group::{RecordedGroupGate, RecordedVoiceGroup};
+pub(crate) mod graph_inputs;
+pub use graph_inputs::{GraphInputApplication, GraphInputDisposition, RecordedGraphInput};
+mod graph;
+pub use graph::{RecordedGraph, RecordedGraphClip, RecordedGraphReplacement};
+pub(crate) mod graph_replay;
 mod schedule;
 pub use schedule::{
     RecordedDeadline, RecordedDeadlineUpdate, RecordedScheduledTime, RecordedSnapshotLayer,
@@ -82,6 +87,11 @@ pub struct AudioCommandCaptureStatus {
     pub recording: bool,
     pub accepted_commands: u64,
     pub missed_commands: u64,
+    pub accepted_graph_inputs: u64,
+    pub missed_graph_inputs: u64,
+    pub queued_graph_inputs: usize,
+    pub applied_graph_inputs: usize,
+    pub discarded_graph_inputs: usize,
     pub payload_bytes: usize,
     pub queued: usize,
     pub dispatched: usize,
@@ -101,11 +111,13 @@ pub struct AudioCommandCaptureLog {
     pub config: crate::AudioConfig,
     pub status: AudioCommandCaptureStatus,
     pub commands: Vec<AudioCommandRecord>,
+    pub graph_inputs: Vec<RecordedGraphInput>,
     pub render_blocks: Vec<AudioRecordedRenderBlock>,
 }
 
-/// Control-thread capture. Stopping prevents new records; pending receipts can
-/// still settle and be observed with `snapshot` after the mixer drains its queue.
+/// Control-thread capture. Stopping seals new commands and render blocks;
+/// inputs to an already rendering graph remain captured until its block finishes.
+/// Pending receipts can still settle and be observed with `snapshot` afterward.
 pub struct AudioCommandCapture {
     slot: Arc<CaptureSlot>,
     shared: Arc<Shared>,
@@ -152,6 +164,7 @@ impl AudioCommandCapture {
                 }
             })
             .collect();
+        let graph_inputs = graph_inputs::snapshot(&data, &mut status);
         AudioCommandCaptureLog {
             sample_rate: self.shared.sample_rate,
             start_dsp_sample: self.shared.start_sample,
@@ -159,6 +172,7 @@ impl AudioCommandCapture {
             config: self.shared.config.clone(),
             status,
             commands,
+            graph_inputs,
             render_blocks,
         }
     }
@@ -182,6 +196,7 @@ struct Data {
     options: AudioCommandCaptureOptions,
     status: AudioCommandCaptureStatus,
     records: Vec<PendingRecord>,
+    graph_inputs: Vec<graph_inputs::PendingGraphInput>,
 }
 
 struct Shared {
@@ -196,6 +211,7 @@ struct Shared {
 #[derive(Default)]
 pub(crate) struct CaptureSlot {
     active: AtomicBool,
+    draining: AtomicBool,
     owner: Mutex<Weak<Shared>>,
 }
 
@@ -217,10 +233,13 @@ impl CaptureSlot {
             });
         }
         let mut owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
-        if owner.upgrade().is_some() {
+        if owner
+            .upgrade()
+            .is_some_and(|shared| shared.timeline.active() || shared.timeline.has_inflight())
+        {
             return Err(AudioError::InvalidParameter {
                 name: "command capture",
-                reason: "a capture is already recording",
+                reason: "a capture is recording or finishing an in-flight render block",
             });
         }
         let shared = Arc::new(Shared {
@@ -236,9 +255,11 @@ impl CaptureSlot {
                     ..Default::default()
                 },
                 records: Vec::new(),
+                graph_inputs: Vec::new(),
             }),
         });
         *owner = Arc::downgrade(&shared);
+        self.draining.store(false, Ordering::Release);
         self.active.store(true, Ordering::Release);
         Ok(AudioCommandCapture {
             slot: Arc::clone(self),
@@ -247,15 +268,16 @@ impl CaptureSlot {
     }
 
     fn stop(&self, shared: &Arc<Shared>, runtime_changed: bool) {
-        let mut owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
+        let owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
+        shared.timeline.stop();
         if owner.ptr_eq(&Arc::downgrade(shared)) {
+            self.draining
+                .store(shared.timeline.has_inflight(), Ordering::Release);
             self.active.store(false, Ordering::Release);
-            *owner = Weak::new();
         }
         let mut data = shared.data.lock().unwrap_or_else(PoisonError::into_inner);
         data.status.recording = false;
         data.status.runtime_changed |= runtime_changed;
-        shared.timeline.stop();
     }
 
     pub(crate) fn retire(&self) {
@@ -264,7 +286,9 @@ impl CaptureSlot {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .upgrade();
-        if let Some(shared) = shared {
+        if let Some(shared) =
+            shared.filter(|shared| shared.timeline.active() || shared.timeline.has_inflight())
+        {
             self.stop(&shared, true);
         }
     }
@@ -285,8 +309,11 @@ impl CaptureSlot {
         let Some(shared) = owner.upgrade() else {
             return send(command);
         };
+        if !shared.timeline.active() {
+            return send(command);
+        }
         let mut data = shared.data.lock().unwrap_or_else(PoisonError::into_inner);
-        let encoded = (data.records.len() < data.options.max_commands)
+        let encoded = (data.records.len() + data.graph_inputs.len() < data.options.max_commands)
             .then(|| {
                 commands::encode(
                     &command,

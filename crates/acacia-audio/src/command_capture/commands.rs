@@ -12,6 +12,7 @@ macro_rules! value_commands {
             Prepared { command: Box<super::RecordedPreparedCommand> },
             Timed { command: Box<super::RecordedTimedCommand> },
             Group { group: Box<super::RecordedVoiceGroup> },
+            GraphReplacement { replacement: Box<super::RecordedGraphReplacement> },
             /// A command whose owned replay recipe is not available.
             Unavailable { command: String },
         }
@@ -24,6 +25,7 @@ macro_rules! value_commands {
             Prepared { command: Box<super::prepared::BorrowedPrepared<'a>> },
             Timed { command: Box<super::schedule::BorrowedTimed<'a>> },
             Group { group: Box<super::group::BorrowedGroup<'a>> },
+            GraphReplacement { replacement: Box<super::graph::BorrowedGraphReplacement<'a>> },
             Unavailable { command: &'static str },
         }
 
@@ -38,7 +40,10 @@ macro_rules! value_commands {
                             Some(command) => BorrowedCommand::Timed { command: Box::new(command) },
                             None => match super::group::BorrowedGroup::capture(other) {
                                 Some(group) => BorrowedCommand::Group { group: Box::new(group) },
-                                None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                                None => match super::graph::BorrowedGraphReplacement::capture(other) {
+                                    Some(replacement) => BorrowedCommand::GraphReplacement { replacement: Box::new(replacement) },
+                                    None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                                },
                             },
                         },
                     },
@@ -52,13 +57,14 @@ macro_rules! value_commands {
         }
 
         impl RecordedAudioCommand {
-            pub(super) fn prepare(self, layout: &crate::SpeakerLayout, rate: u32, schedule: &mut crate::clock::deadline::ReplaySchedule) -> Result<AudioCommand, crate::AudioError> {
+            pub(super) fn prepare(self, layout: &crate::SpeakerLayout, rate: u32, context: &mut super::graph_replay::ReplayContext) -> Result<AudioCommand, crate::AudioError> {
                 Ok(match self {
                     $(Self::$name { $($field),* } => AudioCommand::$name { $($field),* },)*
-                    Self::Playback { playback } => return playback.prepare(layout, rate, schedule),
+                    Self::Playback { playback } => return playback.prepare(layout, rate, context),
                     Self::Prepared { command } => return command.prepare(),
-                    Self::Timed { command } => return command.prepare(schedule),
-                    Self::Group { group } => return group.prepare(layout, rate, schedule),
+                    Self::Timed { command } => return command.prepare(&mut context.schedule),
+                    Self::Group { group } => return group.prepare(layout, rate, context),
+                    Self::GraphReplacement { replacement } => return replacement.prepare(rate, &mut context.graphs),
                     Self::Unavailable { .. } => return Err(super::replay::invalid("recording contains an unavailable replay recipe")),
                 })
             }
@@ -152,6 +158,15 @@ fn unavailable_kind(command: &AudioCommand) -> &'static str {
 struct LimitedWriter {
     bytes: Vec<u8>,
     limit: usize,
+}
+
+pub(super) fn encoded_size(value: &impl Serialize, limit: usize) -> Option<usize> {
+    let mut writer = LimitedWriter {
+        bytes: Vec::new(),
+        limit,
+    };
+    serde_json::to_writer(&mut writer, value).ok()?;
+    Some(writer.bytes.len())
 }
 
 impl std::io::Write for LimitedWriter {

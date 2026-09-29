@@ -3,6 +3,8 @@ use crate::*;
 
 #[path = "effects.rs"]
 mod effects;
+#[path = "graphs.rs"]
+mod graphs;
 #[path = "groups.rs"]
 mod groups;
 #[path = "schedule.rs"]

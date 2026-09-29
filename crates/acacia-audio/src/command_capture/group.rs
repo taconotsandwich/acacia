@@ -1,6 +1,6 @@
 use super::RecordedPlayback;
+use super::graph_replay::ReplayContext;
 use super::source::BorrowedPlayback;
-use crate::clock::deadline::ReplaySchedule;
 use crate::{AudioCommand, AudioError, SpeakerLayout};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -52,13 +52,13 @@ impl RecordedVoiceGroup {
         self,
         layout: &SpeakerLayout,
         rate: u32,
-        schedule: &mut ReplaySchedule,
+        context: &mut ReplayContext,
     ) -> Result<AudioCommand, AudioError> {
         self.validate(rate)?;
         let commands = self
             .voices
             .into_iter()
-            .map(|voice| voice.prepare(layout, rate, schedule).map(Some))
+            .map(|voice| voice.prepare(layout, rate, context).map(Some))
             .collect::<Result<Box<[_]>, _>>()?;
         Ok(AudioCommand::PlayGroup(crate::command::VoiceGroup {
             commands,

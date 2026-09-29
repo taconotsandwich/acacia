@@ -10,7 +10,8 @@ use crate::{Fade, GraphReplacementState, voice::fade::FadeState};
 pub struct GraphReplacement {
     pub(crate) renderer: Box<GraphRenderer>,
     pub(crate) status: Arc<AtomicU8>,
-    at: u64,
+    pub(crate) at: u64,
+    pub(crate) requested_fade: Fade,
     fade: FadeState,
     started: bool,
     complete: bool,
@@ -22,6 +23,7 @@ impl GraphReplacement {
         Self {
             renderer,
             at,
+            requested_fade: fade,
             status: Arc::new(AtomicU8::new(GraphReplacementState::Pending as u8)),
             fade: FadeState::new_fade_in(duration, fade.shape),
             started: false,
@@ -53,6 +55,10 @@ pub struct GraphVoice {
 }
 
 impl GraphVoice {
+    pub(crate) fn recording_renderer(&self) -> Option<&GraphRenderer> {
+        self.replacement.is_none().then_some(self.current.as_ref())
+    }
+
     pub(crate) fn new(mut renderer: Box<GraphRenderer>) -> Self {
         Self {
             control: renderer.control.take(),

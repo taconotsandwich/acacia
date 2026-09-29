@@ -1,6 +1,9 @@
 use super::*;
 
 impl GraphRenderer {
+    pub(crate) fn is_pristine(&self) -> bool {
+        self.pending.tick == 0 && self.tail_remaining.is_none()
+    }
     pub(crate) fn channels(&self) -> usize {
         self.channels
     }

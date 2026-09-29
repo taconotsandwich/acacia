@@ -5,15 +5,17 @@ pub(super) fn log(log: &AudioCommandCaptureLog) -> Result<(usize, u64, usize), A
     if status.recording
         || status.queued != 0
         || status.missed_commands != 0
+        || status.missed_graph_inputs != 0
         || status.runtime_changed
         || status.pending_render_blocks != 0
         || status.missed_render_blocks != 0
     {
         return Err(invalid("recording is incomplete or still active"));
     }
-    if log.commands.len() > 1_000_000
+    if log.commands.len().saturating_add(log.graph_inputs.len()) > 1_000_000
         || log.render_blocks.len() > 1_000_000
         || log.commands.len() as u64 != status.accepted_commands
+        || log.graph_inputs.len() as u64 != status.accepted_graph_inputs
     {
         return Err(invalid("invalid recording command/block count"));
     }
@@ -115,6 +117,7 @@ pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Resul
         AudioCommand::Prepared { command } => command.validate()?,
         AudioCommand::Timed { command } => command.validate()?,
         AudioCommand::Group { group } => group.validate(rate)?,
+        AudioCommand::GraphReplacement { replacement } => replacement.validate(rate)?,
         AudioCommand::ControlBusModulator { slot, .. }
         | AudioCommand::ControlVoiceModulator { slot, .. } => {
             crate::voice::modulation::control::validate_slot(*slot)?;

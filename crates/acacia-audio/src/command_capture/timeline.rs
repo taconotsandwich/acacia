@@ -29,6 +29,7 @@ struct Slot {
 
 pub(crate) struct Timeline {
     claimed: AtomicUsize,
+    completed: AtomicUsize,
     slots: Box<[Slot]>,
 }
 const STOPPED: usize = 1 << (usize::BITS - 1);
@@ -49,6 +50,7 @@ impl Timeline {
     pub(crate) fn new(capacity: usize) -> Self {
         Self {
             claimed: AtomicUsize::new(0),
+            completed: AtomicUsize::new(0),
             slots: (0..capacity).map(|_| Slot::default()).collect(),
         }
     }
@@ -59,6 +61,10 @@ impl Timeline {
 
     pub(crate) fn stop(&self) {
         self.claimed.fetch_or(STOPPED, Ordering::AcqRel);
+    }
+
+    pub(crate) fn has_inflight(&self) -> bool {
+        self.completed.load(Ordering::Acquire) < (self.claimed.load(Ordering::Acquire) & !STOPPED)
     }
 
     pub(crate) fn claim(&self) -> Option<usize> {
@@ -75,6 +81,7 @@ impl Timeline {
 
     pub(crate) fn finish(&self, index: usize, block: AudioRecordedRenderBlock) {
         let Some(slot) = self.slots.get(index) else {
+            self.completed.fetch_add(1, Ordering::Release);
             return;
         };
         slot.mixer.store(block.mixer, Ordering::Relaxed);
@@ -90,6 +97,7 @@ impl Timeline {
             Ordering::Relaxed,
         );
         slot.ready.store(true, Ordering::Release);
+        self.completed.fetch_add(1, Ordering::Release);
     }
 
     pub(crate) fn snapshot(&self) -> (Vec<AudioRecordedRenderBlock>, usize, usize) {

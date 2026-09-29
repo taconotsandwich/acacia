@@ -116,6 +116,8 @@ enum NodeState {
 /// timing regardless of the host's callback size.
 #[derive(Debug)]
 pub struct GraphRenderer {
+    pub(crate) program: Arc<prepare::Program>,
+    pub(crate) id: u64,
     nodes: Box<[Node]>,
     order: Box<[usize]>,
     delays: Box<[usize]>,
@@ -128,7 +130,7 @@ pub struct GraphRenderer {
     rate: u32,
     tail_limit: u64,
     tail_remaining: Option<u64>,
-    pending: controls::PendingControls,
+    pub(crate) pending: controls::PendingControls,
     pub(crate) control: Option<controls::GraphControl>,
 }
 

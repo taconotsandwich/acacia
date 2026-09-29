@@ -13,7 +13,7 @@ mod validation;
 /// blocks are rendered intact; caller read sizes do not change DSP boundaries.
 pub struct AudioCommandReplay {
     mixer: MixerEngine,
-    schedule: crate::clock::deadline::ReplaySchedule,
+    context: super::graph_replay::ReplayContext,
     commands: VecDeque<(AudioCommandApplication, RecordedAudioCommand)>,
     blocks: VecDeque<AudioRecordedRenderBlock>,
     block_buffer: Vec<f32>,
@@ -32,6 +32,7 @@ pub struct AudioCommandReplay {
 impl AudioCommandReplay {
     pub fn new(log: AudioCommandCaptureLog) -> Result<Self, AudioError> {
         let (channels, total_frames, max_frames) = validation::log(&log)?;
+        let graphs = super::graph_replay::GraphReplayRegistry::new(&log)?;
         let mut config = log.config;
         if let Some(block) = log.render_blocks.first() {
             config.buffer_size = block.max_frames as u32;
@@ -59,7 +60,7 @@ impl AudioCommandReplay {
             crate::clock::deadline::ReplaySchedule::new(std::sync::Arc::clone(&mixer.clock));
         Ok(Self {
             mixer,
-            schedule,
+            context: super::graph_replay::ReplayContext { schedule, graphs },
             commands,
             blocks: log.render_blocks.into(),
             block_buffer: vec![0.0; max_frames * channels],
@@ -131,6 +132,11 @@ impl AudioCommandReplay {
                     self.rate,
                 );
                 self.mixer.drain_reclaims();
+                if self.context.graphs.failed() {
+                    return Err(invalid(
+                        "graph input does not match its recorded application sample",
+                    ));
+                }
                 self.frame += block.frames as u64;
                 self.next_block += 1;
             }
@@ -159,7 +165,7 @@ impl AudioCommandReplay {
             }
             self.mixer.clock.set_replay_sample(at.dsp_sample);
             self.mixer.drain_reclaims();
-            let command = command.prepare(&self.layout, self.rate, &mut self.schedule)?;
+            let command = command.prepare(&self.layout, self.rate, &mut self.context)?;
             self.mixer
                 .apply_command(command)
                 .map_err(|_| invalid("replay reclamation capacity exhausted"))?;

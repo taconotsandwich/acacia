@@ -177,6 +177,9 @@ pub struct RecordedPlayback {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RecordedSource {
+    Graph {
+        graph: Box<super::RecordedGraph>,
+    },
     Buffer {
         source: crate::voice::source::VoiceSource,
         samples: Vec<f32>,
@@ -204,6 +207,9 @@ pub(super) struct BorrowedPlayback<'a> {
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum BorrowedSource<'a> {
+    Graph {
+        graph: Box<super::graph::BorrowedGraph<'a>>,
+    },
     Buffer {
         source: crate::voice::source::VoiceSource,
         samples: &'a [f32],
@@ -224,6 +230,19 @@ enum BorrowedSource<'a> {
 impl<'a> BorrowedPlayback<'a> {
     pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
         let (voice_id, start, source) = match command {
+            AudioCommand::PlaySourceGraph {
+                voice_id,
+                graph,
+                start,
+            } => (
+                *voice_id,
+                start,
+                BorrowedSource::Graph {
+                    graph: Box::new(super::graph::BorrowedGraph::capture(
+                        graph.recording_renderer()?,
+                    )?),
+                },
+            ),
             AudioCommand::PlayVoice {
                 voice_id,
                 source,
@@ -282,6 +301,7 @@ impl<'a> BorrowedPlayback<'a> {
 impl RecordedPlayback {
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
         match &self.source {
+            RecordedSource::Graph { graph } => graph.validate(rate)?,
             RecordedSource::Buffer {
                 samples,
                 sample_rate,
@@ -333,10 +353,22 @@ impl RecordedPlayback {
         self,
         layout: &crate::SpeakerLayout,
         output_rate: u32,
-        schedule: &mut crate::clock::deadline::ReplaySchedule,
+        context: &mut super::graph_replay::ReplayContext,
     ) -> Result<AudioCommand, AudioError> {
         let voice_id = self.voice_id;
+        let schedule = &mut context.schedule;
         Ok(match self.source {
+            RecordedSource::Graph { graph } => {
+                let renderer = graph.prepare(output_rate, &mut context.graphs)?;
+                let channels = renderer.channels() as u16;
+                AudioCommand::PlaySourceGraph {
+                    voice_id,
+                    graph: Box::new(crate::source_graph::runtime::replacement::GraphVoice::new(
+                        renderer,
+                    )),
+                    start: self.start.prepare(channels, layout, schedule)?,
+                }
+            }
             RecordedSource::Buffer {
                 source,
                 samples,
@@ -387,11 +419,21 @@ impl RecordedPlayback {
     }
 }
 
-fn validate_samples(samples: &[f32], rate: u32, channels: u16) -> Result<(), AudioError> {
+pub(super) fn validate_samples(
+    samples: &[f32],
+    rate: u32,
+    channels: u16,
+) -> Result<(), AudioError> {
+    if samples.is_empty() {
+        return Err(super::replay::invalid("invalid recorded sample data"));
+    }
+    validate_pcm(samples, rate, channels)
+}
+
+pub(super) fn validate_pcm(samples: &[f32], rate: u32, channels: u16) -> Result<(), AudioError> {
     if rate == 0
         || channels == 0
         || usize::from(channels) > crate::MAX_AUDIO_CHANNELS
-        || samples.is_empty()
         || !samples.len().is_multiple_of(usize::from(channels))
         || samples.iter().any(|sample| !sample.is_finite())
     {

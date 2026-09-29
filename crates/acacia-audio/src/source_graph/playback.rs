@@ -5,7 +5,7 @@ use super::{GraphError, GraphLayout, SourceGraphDefinition};
 use crate::{AudioClip, AudioError, AudioState, PlayOptions, VoiceId};
 
 /// Construction limits for each graph voice.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SourceGraphOptions {
     /// Render this many seconds after `finished` or key-off. Audible generators
     /// stop, granular voices release, and DSP/delays continue. This explicit

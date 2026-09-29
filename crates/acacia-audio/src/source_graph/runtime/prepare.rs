@@ -11,10 +11,11 @@ struct PreparedNode {
 
 #[derive(Debug)]
 pub(crate) struct Program {
+    pub(crate) definition: SourceGraphDefinition,
     pub(crate) layout: GraphLayout,
     pub(crate) rate: u32,
     pub(crate) options: SourceGraphOptions,
-    clips: BTreeMap<String, Arc<AudioClip>>,
+    pub(crate) clips: BTreeMap<String, Arc<AudioClip>>,
     nodes: Box<[PreparedNode]>,
     order: Box<[usize]>,
     delays: Box<[usize]>,
@@ -160,6 +161,7 @@ impl Program {
         let completion =
             completion.map(|pin| output_slots[&(pin.source.node, pin.source.pin.as_str())]);
         Ok(Self {
+            definition: definition.clone(),
             order: layout
                 .execution_order
                 .iter()
@@ -190,7 +192,7 @@ impl Program {
         self.clips.values().map(AsRef::as_ref)
     }
     pub(crate) fn instantiate(
-        &self,
+        self: &Arc<Self>,
         streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
     ) -> Result<GraphRenderer, crate::AudioError> {
         let input_values = self.input_values.clone();
@@ -217,6 +219,8 @@ impl Program {
             &self.layout.inputs,
         );
         Ok(GraphRenderer {
+            program: Arc::clone(self),
+            id: control.id,
             nodes,
             order: self.order.clone(),
             delays: self.delays.clone(),

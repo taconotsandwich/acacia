@@ -104,7 +104,13 @@ impl AudioState {
                     decode_frames: self.runtime_config.stream_decode_frames,
                 },
             });
-        Ok(Box::new(graph.0.instantiate(context)?))
+        let mut renderer = graph.0.instantiate(context)?;
+        renderer
+            .control
+            .as_mut()
+            .expect("new graph controller")
+            .bind_capture(Arc::clone(&self.command_capture), Arc::clone(&self.clock));
+        Ok(Box::new(renderer))
     }
 
     fn stream_driver(&mut self) -> Result<Arc<crate::stream::worker::StreamDriver>, AudioError> {
