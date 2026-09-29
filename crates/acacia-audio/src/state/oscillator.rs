@@ -118,4 +118,17 @@ impl AudioState {
             .oscillator = Some(oscillator);
         Ok(())
     }
+
+    /// Set phase to a fraction of one cycle in [0, 1) at the next command boundary.
+    /// A scheduled or paused oscillator keeps this phase until it renders again.
+    /// Playback position, effect state, and the noise sequence are unchanged.
+    pub fn reset_oscillator_phase(
+        &mut self,
+        voice_id: VoiceId,
+        phase: f64,
+    ) -> Result<(), AudioError> {
+        crate::voice::oscillator::Oscillator::validate_phase(phase)?;
+        self.oscillator(voice_id)?;
+        self.send_control(AudioCommand::ResetOscillatorPhase { voice_id, phase })
+    }
 }

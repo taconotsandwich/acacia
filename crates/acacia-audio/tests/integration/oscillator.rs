@@ -214,3 +214,45 @@ fn oscillator_ffi_creates_fixed_and_attached_spatial_voices_atomically() {
     );
     assert!(rx.is_empty());
 }
+
+#[test]
+fn oscillator_phase_reset_validates_voice_phase_and_command_capacity() {
+    let (mut world, rx) = super::support::audio_world_with_queue_capacity(1);
+    rx.try_iter().for_each(drop);
+    let mut voice = 0;
+    enter_world(&mut world, |_| {
+        assert_eq!(play(Some(&options()), Out::from(&mut voice)), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_voice_reset_oscillator_phase(voice, 0.25),
+            StatusCode::PoolFull
+        );
+        assert!(matches!(
+            rx.recv().unwrap(),
+            AudioCommand::PlayOscillator { .. }
+        ));
+        for phase in [-0.1, 1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(
+                acacia_audio_voice_reset_oscillator_phase(voice, phase),
+                StatusCode::InvalidArgument
+            );
+        }
+        assert_eq!(
+            acacia_audio_voice_reset_oscillator_phase(999, 0.0),
+            StatusCode::InvalidArgument
+        );
+        assert!(rx.is_empty());
+        assert_eq!(
+            acacia_audio_voice_reset_oscillator_phase(voice, 0.25),
+            StatusCode::Ok
+        );
+        assert!(
+            matches!(rx.recv().unwrap(), AudioCommand::ResetOscillatorPhase { voice_id, phase: 0.25 } if voice_id == VoiceId(voice))
+        );
+        assert!(rx.is_empty());
+    })
+    .expect("no world is bound");
+    assert_eq!(
+        acacia_audio_voice_reset_oscillator_phase(voice, 0.0),
+        StatusCode::InternalError
+    );
+}

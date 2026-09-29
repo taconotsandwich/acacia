@@ -221,6 +221,10 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         oscillator: crate::OscillatorOptions,
     },
+    ResetOscillatorPhase {
+        voice_id: VoiceId,
+        phase: f64,
+    },
     SetLatencyCompensation {
         compensation: Option<Box<crate::mixer::compensation::LatencyCompensation>>,
     },

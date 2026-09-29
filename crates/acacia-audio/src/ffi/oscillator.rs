@@ -270,6 +270,11 @@ pub extern "C" fn acacia_audio_voice_set_oscillator(
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_reset_oscillator_phase(voice: u32, phase: f64) -> StatusCode {
+    super::voice::with_audio_state_mut(|audio| audio.reset_oscillator_phase(VoiceId(voice), phase))
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_oscillator(
     voice: u32,
     out: Out<'_, FfiAudioOscillatorOptions>,

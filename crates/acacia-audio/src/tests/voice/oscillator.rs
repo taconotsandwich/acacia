@@ -211,3 +211,79 @@ fn invalid_oscillator_options_never_start_a_voice() {
     );
     assert!(rx.is_empty());
 }
+
+#[test]
+fn phase_reset_applies_to_scheduled_paused_and_playing_voices_without_seeking() {
+    let (mut audio, mut mixer, rx) = controls();
+    let voice = audio
+        .play_oscillator(
+            OscillatorOptions {
+                frequency: 1000.0,
+                ..Default::default()
+            },
+            &PlayOptions {
+                start_at: Some(3.into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let monitor = audio.voice_monitor(voice).unwrap();
+    audio.reset_oscillator_phase(voice, 0.25).unwrap();
+    let mut output = [0.0; 5];
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        apply(&mut mixer, &rx);
+        mixer.render(&mut output, 5, 1, 48_000);
+    });
+    mixer.advance_clock(5);
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(&output[..4], &[0.0, 0.0, 0.0, 0.5]);
+    assert!((output[4] - (std::f32::consts::TAU / 48.0).cos() * 0.5).abs() < 1e-6);
+    assert_eq!(monitor.position_seconds(), 2.0 / 48_000.0);
+
+    audio.pause(voice).unwrap();
+    audio.reset_oscillator_phase(voice, 0.75).unwrap();
+    apply(&mut mixer, &rx);
+    assert_eq!(render(&mut mixer, 7), [0.0; 7]);
+    assert_eq!(monitor.position_seconds(), 2.0 / 48_000.0);
+    audio.resume(voice).unwrap();
+    apply(&mut mixer, &rx);
+    assert_eq!(render(&mut mixer, 1), [-0.5]);
+    audio.reset_oscillator_phase(voice, 0.0).unwrap();
+    apply(&mut mixer, &rx);
+    assert_eq!(render(&mut mixer, 1), [0.0]);
+    assert_eq!(monitor.position_seconds(), 4.0 / 48_000.0);
+}
+
+#[test]
+fn phase_reset_preserves_noise_sequence_and_rejects_invalid_values_without_commands() {
+    let options = OscillatorOptions {
+        waveform: Waveform::Noise,
+        noise_seed: 123,
+        ..Default::default()
+    };
+    let mut actual = Oscillator::new(options);
+    let mut expected = Oscillator::new(options);
+    for phase in [0.0, 0.5, 0.999] {
+        actual.reset_phase(phase);
+        for _ in 0..13 {
+            assert_eq!(actual.sample(48_000, 1.0), expected.sample(48_000, 1.0));
+        }
+    }
+    let (mut audio, mut mixer, rx) = controls();
+    let voice = audio
+        .play_oscillator(OscillatorOptions::default(), &PlayOptions::default())
+        .unwrap();
+    apply(&mut mixer, &rx);
+    for phase in [-0.1, 1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert!(matches!(
+            audio.reset_oscillator_phase(voice, phase),
+            Err(AudioError::InvalidParameter { name: "phase", .. })
+        ));
+    }
+    let clip = crate::AudioClip::buffered(std::sync::Arc::from([0.0; 8]), 48_000, 1, 8, 0.0);
+    let buffered = audio.play(&clip, &PlayOptions::default()).unwrap();
+    apply(&mut mixer, &rx);
+    assert!(audio.reset_oscillator_phase(buffered, 0.0).is_err());
+    assert!(audio.reset_oscillator_phase(VoiceId(999), 0.0).is_err());
+    assert!(rx.is_empty());
+}

@@ -341,6 +341,16 @@ params = [
 doc = "Retune a live oscillator without resetting phase; changing the noise seed restarts its noise sequence."
 
 [[functions]]
+name = "acacia_audio_voice_reset_oscillator_phase"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "phase", type = "f64" },
+]
+doc = "Set oscillator phase in [0, 1) cycles at the next command boundary without changing playback position or the noise sequence."
+
+[[functions]]
 name = "acacia_audio_voice_get_oscillator"
 package = "acacia-audio"
 returns = "StatusCode"

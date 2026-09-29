@@ -96,6 +96,7 @@ impl MixerEngine {
             | AudioCommand::ReplaceSourceGraph { .. }
             | AudioCommand::PlayOscillator { .. }
             | AudioCommand::SetOscillator { .. }
+            | AudioCommand::ResetOscillatorPhase { .. }
             | AudioCommand::PlayGranular { .. }
             | AudioCommand::SetGranular { .. }
             | AudioCommand::SeekGranular { .. }) => self.apply_generator_command(command),

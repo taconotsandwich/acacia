@@ -46,6 +46,22 @@ pub struct Oscillator {
 }
 
 impl Oscillator {
+    pub(crate) fn validate_phase(phase: f64) -> Result<(), AudioError> {
+        if !(0.0..1.0).contains(&phase) {
+            return Err(AudioError::InvalidParameter {
+                name: "phase",
+                reason: "must be a finite fraction of one cycle in [0, 1)",
+            });
+        }
+        Ok(())
+    }
+
+    pub(crate) fn reset_phase(&mut self, phase: f64) {
+        if Self::validate_phase(phase).is_ok() {
+            self.phase = phase;
+        }
+    }
+
     pub(crate) fn new(options: OscillatorOptions) -> Self {
         Self {
             options,

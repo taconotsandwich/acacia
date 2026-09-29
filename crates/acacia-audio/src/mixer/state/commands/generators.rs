@@ -68,6 +68,13 @@ impl MixerEngine {
                     source.set_options(oscillator);
                 }
             }
+            AudioCommand::ResetOscillatorPhase { voice_id, phase } => {
+                if let Some(voice) = self.voice_mut(&voice_id)
+                    && let VoiceSampleSource::Oscillator(source) = &mut voice.sample_source
+                {
+                    source.reset_phase(phase);
+                }
+            }
             AudioCommand::PlayGranular {
                 voice_id,
                 mut granular,

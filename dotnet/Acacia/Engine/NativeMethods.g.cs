@@ -2860,6 +2860,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set oscillator phase in [0, 1) cycles at the next command boundary without changing playback position or the noise sequence.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_reset_oscillator_phase")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_reset_oscillator_phase_native(uint voice, double phase);
+
+    internal static StatusCode acacia_audio_voice_reset_oscillator_phase(uint voice, double phase)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_reset_oscillator_phase_native(voice, phase);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_reset_oscillator_phase_native(voice, phase);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_reset_oscillator_phase", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read the last accepted oscillator configuration. Non-oscillator voices are rejected.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_oscillator")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

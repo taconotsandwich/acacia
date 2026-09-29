@@ -49,6 +49,15 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         }
     }
 
+    /// <summary>Set oscillator phase in [0, 1) cycles at the next command boundary. Scheduled and paused voices keep it until rendering resumes. Playback position and noise sequence are unchanged.</summary>
+    public void ResetOscillatorPhase(double phase = 0)
+    {
+        if (!double.IsFinite(phase) || phase < 0 || phase >= 1)
+            throw new ArgumentOutOfRangeException(nameof(phase));
+        ThrowIfInvalid();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_reset_oscillator_phase(Id.NativeValue, phase), "Oscillator phase reset failed");
+    }
+
     /// <summary>Record after voice effects, gain and spatialization, before bus routing.</summary>
     public unsafe AudioRecording StartRecording(AudioRecordingOptions? options = null)
     {
