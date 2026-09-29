@@ -52,4 +52,10 @@ fn per_camera_visibility_uses_current_skin_and_morph_bounds() {
     }
     rebuild_visibility_for_camera(&mut world, &job);
     assert!(world.resource::<VisibilityBitset3D>().test(entity.index()));
+    assert!(world.set_component_enabled::<SkinnedMeshRenderer3D>(entity, false));
+    rebuild_visibility_for_camera(&mut world, &job);
+    assert!(!world.resource::<VisibilityBitset3D>().test(entity.index()));
+    assert!(world.set_component_enabled::<SkinnedMeshRenderer3D>(entity, true));
+    rebuild_visibility_for_camera(&mut world, &job);
+    assert!(world.resource::<VisibilityBitset3D>().test(entity.index()));
 }
