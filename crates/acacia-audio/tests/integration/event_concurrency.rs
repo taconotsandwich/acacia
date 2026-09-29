@@ -23,6 +23,7 @@ fn concurrency_notice_polling_works_without_events_and_keeps_batch_payloads_unti
                 0,
                 Some(concurrency),
                 None,
+                None,
                 out,
             )
         }
@@ -225,6 +226,7 @@ fn voice_concurrency_ffi_shares_unicode_groups_full_width_owners_and_protection_
                     0,
                     Some(&concurrency),
                     None,
+                    None,
                     out,
                 )
             }
@@ -300,6 +302,7 @@ fn invalid_concurrency_arrays_fail_before_voice_admission_and_leave_outputs_unch
                         std::ptr::null(),
                         0,
                         Some(&value),
+                        None,
                         None,
                         out,
                     )

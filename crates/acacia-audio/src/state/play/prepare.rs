@@ -47,6 +47,12 @@ impl AudioState {
             StartSource::Clip(clip) => clip.speaker_layout()?,
             _ => crate::SpeakerLayout::for_channels(source.mix_channels())?,
         };
+        let ambisonic = self.prepare_ambisonic(options.ambisonic, source.mix_channels())?;
+        if ambisonic.is_some() && (options.mix_matrix.is_some() || options.spatializer.is_some()) {
+            return Err(crate::channels::invalid(
+                "ambisonic playback owns channel decoding and cannot use a point spatializer or a custom mix matrix",
+            ));
+        }
         let default_mix_matrix = Some(self.default_mix_matrix(&input_layout));
         let resample_history = crate::PreparedResampleHistory::new(source.mix_channels())?;
         validate_options(options)?;
@@ -160,9 +166,12 @@ impl AudioState {
             bus: options.bus,
             playback_position: start_frame,
         };
-        let spatializer = self
-            .spatializers
-            .prepare(options.spatializer.as_deref(), output_sample_rate)?;
+        let spatializer = if ambisonic.is_some() {
+            None
+        } else {
+            self.spatializers
+                .prepare(options.spatializer.as_deref(), output_sample_rate)?
+        };
         let preset = self.prepare_voice_preset(
             options
                 .preset
@@ -194,6 +203,9 @@ impl AudioState {
             ),
         };
         let mut tracked = TrackedVoice {
+            ambisonic: ambisonic
+                .as_ref()
+                .map(|value| std::sync::Mutex::new(value.options)),
             mix_channels: source.mix_channels(),
             mix_matrix: options.mix_matrix.clone(),
             listeners: std::sync::atomic::AtomicU16::new(options.listeners.bits()),
@@ -222,6 +234,7 @@ impl AudioState {
             loop_region: loop_region.clone(),
         };
         let start = VoiceStart {
+            ambisonic,
             resample_history,
             mix_matrix: options.mix_matrix.clone(),
             default_mix_matrix,

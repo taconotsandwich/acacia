@@ -2,57 +2,17 @@ use super::*;
 
 impl MixerEngine {
     pub(super) fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
-        let history = match command {
-            AudioCommand::PlayVoice {
-                start,
-                clip_channels,
-                ..
-            } => Some((&start.resample_history, usize::from(*clip_channels))),
-            AudioCommand::PlayStream { start, stream, .. } => Some((
-                &start.resample_history,
-                usize::from(stream.monitor().channels()),
-            )),
-            _ => None,
-        };
-        if history.is_some_and(|(history, channels)| !history.supports(channels)) {
+        if let AudioCommand::SetAmbisonicRotation { rotation, .. } = command {
+            return crate::channels::ambisonics::normalize_rotation(*rotation).is_err();
+        }
+        if let AudioCommand::SetVoiceMixMatrix { voice_id, .. } = command
+            && self
+                .pending_voice(voice_id)
+                .is_some_and(|voice| voice.ambisonic.is_some())
+        {
             return true;
         }
-        let matrix = match command {
-            AudioCommand::SetVoiceMixMatrix { voice_id, matrix } => self
-                .pending_voice(voice_id)
-                .map(|voice| ([matrix.as_ref(), None], voice.mix_input_channels())),
-            AudioCommand::PlayVoice {
-                start,
-                clip_channels,
-                ..
-            } => Some((
-                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
-                usize::from(*clip_channels),
-            )),
-            AudioCommand::PlayStream { start, stream, .. } => Some((
-                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
-                usize::from(stream.monitor().channels()),
-            )),
-            AudioCommand::PlayOscillator { start, .. } => Some((
-                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
-                1,
-            )),
-            AudioCommand::PlayGranular { start, .. } => Some((
-                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
-                2,
-            )),
-            AudioCommand::PlaySourceGraph { start, graph, .. } => Some((
-                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
-                graph.channels(),
-            )),
-            _ => None,
-        };
-        if matrix.is_some_and(|(matrix, channels)| {
-            matrix.into_iter().flatten().any(|matrix| {
-                matrix.input_channels() != channels
-                    || matrix.output_channels() != self.render_limits.out_channels
-            })
-        }) {
+        if self.channel_layout_exceeds_render_limits(command) {
             return true;
         }
         if let AudioCommand::SetAutomation {
@@ -75,7 +35,12 @@ impl MixerEngine {
                 || group.old.len() > crate::command::MAX_GROUP_VOICES + 1
                 || group.voices.iter().any(|voice| {
                     voice.as_ref().is_none_or(|voice| {
-                        voice.clip_sample_rate == 0
+                        voice.ambisonic.as_ref().is_some_and(|value| {
+                            voice.mix_input_channels() != 4
+                                || value.output_channels() != self.render_limits.out_channels
+                                || voice.mix_matrix.is_some()
+                                || voice.spatializer.is_some()
+                        }) || voice.clip_sample_rate == 0
                             || [voice.mix_matrix.as_ref(), voice.default_mix_matrix.as_ref()]
                                 .into_iter()
                                 .flatten()
@@ -422,5 +387,85 @@ impl MixerEngine {
             }
             _ => false,
         }
+    }
+
+    /// Speaker layout checks for a start or a live mix matrix: soundfield
+    /// decoding, resampler history width and mix matrix shapes.
+    fn channel_layout_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
+        let prepared = match command {
+            AudioCommand::PlayVoice {
+                start,
+                clip_channels,
+                ..
+            } => Some((start, usize::from(*clip_channels))),
+            AudioCommand::PlayStream { start, stream, .. } => {
+                Some((start, usize::from(stream.monitor().channels())))
+            }
+            AudioCommand::PlaySourceGraph { start, graph, .. } => Some((start, graph.channels())),
+            AudioCommand::PlayGranular { start, .. } => Some((start, 2)),
+            AudioCommand::PlayOscillator { start, .. } => Some((start, 1)),
+            _ => None,
+        };
+        if prepared.is_some_and(|(start, channels)| {
+            start.ambisonic.as_ref().is_some_and(|value| {
+                channels != 4
+                    || value.output_channels() != self.render_limits.out_channels
+                    || start.mix_matrix.is_some()
+                    || start.spatializer.is_some()
+            })
+        }) {
+            return true;
+        }
+        let history = match command {
+            AudioCommand::PlayVoice {
+                start,
+                clip_channels,
+                ..
+            } => Some((&start.resample_history, usize::from(*clip_channels))),
+            AudioCommand::PlayStream { start, stream, .. } => Some((
+                &start.resample_history,
+                usize::from(stream.monitor().channels()),
+            )),
+            _ => None,
+        };
+        if history.is_some_and(|(history, channels)| !history.supports(channels)) {
+            return true;
+        }
+        let matrix = match command {
+            AudioCommand::SetVoiceMixMatrix { voice_id, matrix } => self
+                .pending_voice(voice_id)
+                .map(|voice| ([matrix.as_ref(), None], voice.mix_input_channels())),
+            AudioCommand::PlayVoice {
+                start,
+                clip_channels,
+                ..
+            } => Some((
+                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
+                usize::from(*clip_channels),
+            )),
+            AudioCommand::PlayStream { start, stream, .. } => Some((
+                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
+                usize::from(stream.monitor().channels()),
+            )),
+            AudioCommand::PlayOscillator { start, .. } => Some((
+                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
+                1,
+            )),
+            AudioCommand::PlayGranular { start, .. } => Some((
+                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
+                2,
+            )),
+            AudioCommand::PlaySourceGraph { start, graph, .. } => Some((
+                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
+                graph.channels(),
+            )),
+            _ => None,
+        };
+        matrix.is_some_and(|(matrix, channels)| {
+            matrix.into_iter().flatten().any(|matrix| {
+                matrix.input_channels() != channels
+                    || matrix.output_channels() != self.render_limits.out_channels
+            })
+        })
     }
 }

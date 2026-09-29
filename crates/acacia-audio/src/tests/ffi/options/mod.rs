@@ -11,6 +11,7 @@ fn resolve(options: &FfiAudioPlayOptions) -> Result<PlayOptions, crate::AudioErr
         Default::default(),
         None,
         None,
+        None,
         false,
     )
 }
@@ -31,6 +32,7 @@ fn source_listener_defaults_can_be_overridden_with_an_explicit_empty_mask() {
             None,
             &[],
             Default::default(),
+            None,
             None,
             Some(&defaults),
             true,
@@ -80,6 +82,7 @@ fn markers_are_copied_and_loop_and_cue_options_are_validated() {
             None,
             markers,
             Default::default(),
+            None,
             None,
             None,
             false,

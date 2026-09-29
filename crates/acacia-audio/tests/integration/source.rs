@@ -38,6 +38,7 @@ fn start3d(entity: FfiEntity, asset: u64, out: Out<'_, u32>) -> StatusCode {
             0,
             None,
             None,
+            None,
             out,
         )
     }
@@ -56,6 +57,7 @@ fn start2d(entity: FfiEntity, asset: u64, out: Out<'_, u32>) -> StatusCode {
             None,
             std::ptr::null(),
             0,
+            None,
             None,
             None,
             out,

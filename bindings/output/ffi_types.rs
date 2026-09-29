@@ -732,6 +732,17 @@ pub struct FfiAudioGraphClip {
 
 pub use acacia_audio_plugin_api::FfiAudioDspParam;
 
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioAmbisonicOptions {
+    pub format: u8,
+    pub space: u8,
+    pub rotation_x: f32,
+    pub rotation_y: f32,
+    pub rotation_z: f32,
+    pub rotation_w: f32,
+}
+
 pub use acacia_audio_plugin_api::FfiAudioProcessorFormat;
 
 pub use acacia_audio_plugin_api::FfiAudioProcessorValue;

@@ -87,8 +87,9 @@ pub(crate) unsafe fn marker_positions<'a>(
 /// They are read only when `options` sets the spatializer flag. `preset` is
 /// the voice preset the play call passed beside `options`, if any, and
 /// `markers` the marker positions it passed, which replace the clip's cues
-/// when there are any. `concurrency` holds the groups it passed, and
-/// `mix_matrix` the channel matrix, if any.
+/// when there are any. `concurrency` holds the groups it passed,
+/// `mix_matrix` the channel matrix and `ambisonic` the soundfield settings,
+/// if any.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resolve_play_options(
     options: In<'_, FfiAudioPlayOptions>,
@@ -97,6 +98,7 @@ pub(crate) fn resolve_play_options(
     markers: &[f32],
     concurrency: crate::ConcurrencyOptions,
     mix_matrix: Option<crate::ChannelMixMatrix>,
+    ambisonic: In<'_, acacia_scripting_core::FfiAudioAmbisonicOptions>,
     defaults: Option<&AudioSourceSettings>,
     force_spatial: bool,
 ) -> Result<PlayOptions, crate::AudioError> {
@@ -127,6 +129,7 @@ pub(crate) fn resolve_play_options(
     resolved.preset = preset;
     resolved.concurrency = concurrency;
     resolved.mix_matrix = mix_matrix;
+    resolved.ambisonic = super::ambisonics::resolve(ambisonic)?;
     if markers
         .iter()
         .any(|position| !position.is_finite() || *position < 0.0)

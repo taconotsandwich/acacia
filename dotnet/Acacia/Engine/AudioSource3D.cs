@@ -46,6 +46,7 @@ public sealed partial class AudioSource3D : Component3D
                 scope.MarkerCount,
                 scope.Concurrency,
                 scope.MixMatrix,
+                scope.Ambisonic,
                 (nint)(&voiceId));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio source 3D play failed", status));

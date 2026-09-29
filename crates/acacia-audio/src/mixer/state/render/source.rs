@@ -46,8 +46,10 @@ pub(super) fn render_source(
         return SourceRenderResult::Skipped;
     }
     if voice
-        .mix_matrix
+        .ambisonic
         .as_ref()
+        .map(|value| value.matrix())
+        .or(voice.mix_matrix.as_ref())
         .or(voice.default_mix_matrix.as_ref())
         .is_some_and(|matrix| {
             matrix.input_channels() != voice.mix_input_channels()
@@ -95,8 +97,10 @@ pub(super) fn render_source(
                     &sample[..graph.channels()],
                     shape.channels,
                     voice
-                        .mix_matrix
+                        .ambisonic
                         .as_ref()
+                        .map(|value| value.matrix())
+                        .or(voice.mix_matrix.as_ref())
                         .or(voice.default_mix_matrix.as_ref()),
                     &mut scratch.channel_matched,
                 );
@@ -125,8 +129,10 @@ pub(super) fn render_source(
                     &stereo,
                     shape.channels,
                     voice
-                        .mix_matrix
+                        .ambisonic
                         .as_ref()
+                        .map(|value| value.matrix())
+                        .or(voice.mix_matrix.as_ref())
                         .or(voice.default_mix_matrix.as_ref()),
                     &mut scratch.channel_matched,
                 );
@@ -150,8 +156,10 @@ pub(super) fn render_source(
                     &[value],
                     shape.channels,
                     voice
-                        .mix_matrix
+                        .ambisonic
                         .as_ref()
+                        .map(|value| value.matrix())
+                        .or(voice.mix_matrix.as_ref())
                         .or(voice.default_mix_matrix.as_ref()),
                     &mut scratch.channel_matched,
                 );
@@ -195,8 +203,10 @@ pub(super) fn render_source(
                 &scratch.decoded,
                 ResampleSpec {
                     mix_matrix: voice
-                        .mix_matrix
+                        .ambisonic
                         .as_ref()
+                        .map(|value| value.matrix())
+                        .or(voice.mix_matrix.as_ref())
                         .or(voice.default_mix_matrix.as_ref()),
                     render_samples: shape.render_samples,
                     history: voice.resample_history.samples(),

@@ -2,6 +2,7 @@ use crate::AudioError;
 use serde::{Deserialize, Serialize};
 
 pub mod ambisonics;
+pub mod soundfield;
 pub use ambisonics::AmbisonicFormat;
 pub(crate) mod matrix;
 pub use matrix::ChannelMixMatrix;

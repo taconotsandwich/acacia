@@ -264,14 +264,15 @@ impl LatencyCompensation {
     }
 
     fn voice_latency(&self, voice: &ActiveVoice) -> usize {
-        let spatial = if self.spatial_rendered && voice.spatial.is_some() {
-            voice
-                .spatializer
-                .as_ref()
-                .map_or(0, |renderer| renderer.latency_frames())
-        } else {
-            0
-        };
+        let spatial =
+            if self.spatial_rendered && voice.ambisonic.is_none() && voice.spatial.is_some() {
+                voice
+                    .spatializer
+                    .as_ref()
+                    .map_or(0, |renderer| renderer.latency_frames())
+            } else {
+                0
+            };
         voice.effects.latency_frames().saturating_add(spatial)
     }
 

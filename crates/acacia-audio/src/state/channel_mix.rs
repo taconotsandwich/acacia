@@ -55,6 +55,11 @@ impl AudioState {
         matrix: Option<&ChannelMixMatrix>,
     ) -> Result<(), AudioError> {
         self.voice_mix_matrix(voice_id)?;
+        if self.tracked(voice_id)?.ambisonic.is_some() {
+            return Err(crate::channels::invalid(
+                "ambisonic voices own their channel decoding",
+            ));
+        }
         self.validate_mix_matrix(self.tracked(voice_id)?.mix_channels, matrix)?;
         let matrix = matrix.cloned();
         self.send_control(AudioCommand::SetVoiceMixMatrix {

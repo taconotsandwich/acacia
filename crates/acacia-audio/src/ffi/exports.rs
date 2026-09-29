@@ -3,6 +3,8 @@ use super::*;
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_voice_get_ambisonic_options,
+        acacia_audio_voice_set_ambisonic_rotation,
         acacia_audio_ambisonic_encoding_matrix,
         acacia_audio_ambisonic_conversion_matrix,
         acacia_audio_ambisonic_rotation_matrix,

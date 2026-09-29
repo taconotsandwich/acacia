@@ -20,6 +20,7 @@ pub enum Placement {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayOptions {
+    pub ambisonic: Option<crate::AmbisonicOptions>,
     pub mix_matrix: Option<crate::ChannelMixMatrix>,
     pub concurrency: crate::ConcurrencyOptions,
     pub time_stretch: crate::TimeStretchOptions,
@@ -50,6 +51,7 @@ pub struct PlayOptions {
 impl Default for PlayOptions {
     fn default() -> Self {
         Self {
+            ambisonic: None,
             mix_matrix: None,
             concurrency: Default::default(),
             time_stretch: Default::default(),

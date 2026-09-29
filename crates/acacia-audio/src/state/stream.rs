@@ -12,6 +12,7 @@ use crate::{AudioError, BusId, VoiceId, VoiceMonitor};
 
 /// How a live stream starts.
 pub(crate) struct StreamPlay {
+    pub(crate) ambisonic: Option<crate::AmbisonicOptions>,
     pub(crate) retiring: Option<VoiceId>,
     pub(crate) concurrency: crate::ConcurrencyOptions,
     pub(crate) bus: BusId,
@@ -65,6 +66,7 @@ impl AudioState {
         let (voice, monitor) = self.play_stream(
             consumer,
             StreamPlay {
+                ambisonic: options.ambisonic,
                 retiring: None,
                 concurrency: options.concurrency,
                 bus: options.bus,
@@ -100,6 +102,7 @@ impl AudioState {
         )
         .inspect_err(|_| self.diagnostics.reject_voice())?;
         validate_non_negative(play.volume, "volume")?;
+        let ambisonic = self.prepare_ambisonic(play.ambisonic, stream.monitor().channels())?;
         let resample_history = crate::PreparedResampleHistory::new(stream.monitor().channels())?;
         let voice = VirtualVoice {
             id: VoiceId(0),
@@ -124,7 +127,11 @@ impl AudioState {
         let voice_id = allocation.id;
         let time_stretch_format = (format.sample_rate(), format.channels());
         let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0);
+        let ambisonic_options = ambisonic
+            .as_ref()
+            .map(|value| std::sync::Mutex::new(value.options));
         let start = VoiceStart {
+            ambisonic,
             resample_history,
             mix_matrix: None,
             default_mix_matrix: Some(
@@ -173,6 +180,7 @@ impl AudioState {
         self.tracked_voices.insert(
             voice_id,
             TrackedVoice {
+                ambisonic: ambisonic_options,
                 mix_channels: time_stretch_format.1,
                 mix_matrix: None,
                 listeners: std::sync::atomic::AtomicU16::new(

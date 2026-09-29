@@ -2,8 +2,8 @@ use crate::AudioState;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{
-    FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioSource, FfiAudioVoicePreset, FfiEntity,
-    StatusCode,
+    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioSource,
+    FfiAudioVoicePreset, FfiEntity, StatusCode,
 };
 
 use crate::ffi::{FfiAudioPlayOptions, event, status_from_audio_error};
@@ -48,6 +48,7 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -87,6 +88,7 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
         markers,
         concurrency,
         mix_matrix,
+        ambisonic,
         out_voice_id,
     )
 }
@@ -191,6 +193,7 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -230,6 +233,7 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
         markers,
         concurrency,
         mix_matrix,
+        ambisonic,
         out_voice_id,
     )
 }

@@ -849,6 +849,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_attach();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_ambisonic_options();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_effect();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_effect_count();
@@ -914,6 +916,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_voice_seek();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_seek_granular();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_ambisonic_rotation();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_cone();
         #[cfg(feature = "acacia-audio")]
@@ -3733,6 +3737,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_attach as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_ambisonic_options as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_effect as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_effect_count as *const () as usize);
@@ -3798,6 +3804,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_voice_seek as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_seek_granular as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_ambisonic_rotation as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_cone as *const () as usize);
     #[cfg(feature = "acacia-audio")]

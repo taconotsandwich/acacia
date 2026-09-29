@@ -9,7 +9,8 @@ use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{
-    FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioVoicePreset, StatusCode,
+    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioVoicePreset,
+    StatusCode,
 };
 
 use super::{
@@ -41,6 +42,7 @@ pub unsafe extern "C" fn acacia_audio_play(
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -87,6 +89,7 @@ pub unsafe extern "C" fn acacia_audio_play(
             markers,
             concurrency,
             mix_matrix,
+            ambisonic,
             None,
             false,
         ) {
@@ -120,6 +123,7 @@ fn play_spatial_audio_at(
     markers: &[f32],
     concurrency: crate::ConcurrencyOptions,
     mix_matrix: Option<crate::ChannelMixMatrix>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -138,6 +142,7 @@ fn play_spatial_audio_at(
             markers,
             concurrency,
             mix_matrix,
+            ambisonic,
             None,
             true,
         ) {
@@ -187,6 +192,7 @@ pub unsafe extern "C" fn acacia_audio_play_at(
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -226,6 +232,7 @@ pub unsafe extern "C" fn acacia_audio_play_at(
         markers,
         concurrency,
         mix_matrix,
+        ambisonic,
         out_voice_id,
     )
 }
@@ -256,6 +263,7 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -295,6 +303,7 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
         markers,
         concurrency,
         mix_matrix,
+        ambisonic,
         out_voice_id,
     )
 }

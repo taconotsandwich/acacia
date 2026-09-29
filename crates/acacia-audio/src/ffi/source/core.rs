@@ -7,13 +7,13 @@ use crate::{
     Placement, VoiceId,
 };
 use acacia_ecs::Active;
-use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands;
+use acacia_scripting_core::{FfiAudioAmbisonicOptions, FfiEntity};
 use glam::Vec3;
 
 use crate::ffi::{
@@ -142,6 +142,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     markers: &[f32],
     concurrency: crate::ConcurrencyOptions,
     mix_matrix: Option<crate::ChannelMixMatrix>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -201,6 +202,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             markers,
             concurrency,
             mix_matrix,
+            ambisonic,
             Some(&component_defaults),
             true,
         ) {

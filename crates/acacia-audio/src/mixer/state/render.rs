@@ -333,6 +333,9 @@ fn render_voice_to_scratch(
     if voice.state == VoiceState::Paused || voice.state == VoiceState::Inactive {
         return VoiceRenderResult::Skipped;
     }
+    if let Some(ambisonic) = &mut voice.ambisonic {
+        ambisonic.configure(listener, voice.listeners, voice.spatial.as_ref());
+    }
     let modulation_before = transposition::prepare(voice, shape, scratch);
 
     if voice.tail_remaining.is_some() {
@@ -417,7 +420,8 @@ fn process_voice(
     let source_end = source_finished
         .then(|| {
             let remaining = voice.tail_remaining.unwrap_or_else(|| {
-                let spatial_tail = if voice.spatial.is_some()
+                let spatial_tail = if voice.ambisonic.is_none()
+                    && voice.spatial.is_some()
                     && scratch
                         .speaker_output
                         .as_ref()

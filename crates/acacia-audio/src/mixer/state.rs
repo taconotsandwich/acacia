@@ -24,6 +24,7 @@ pub(crate) use render::graph_clip::GraphClip;
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub ambisonic: Option<Box<crate::PreparedAmbisonic>>,
     pub mix_matrix: Option<crate::ChannelMixMatrix>,
     pub default_mix_matrix: Option<crate::ChannelMixMatrix>,
     pub(crate) physical_slot: Option<usize>,

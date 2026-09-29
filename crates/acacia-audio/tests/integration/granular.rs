@@ -23,6 +23,7 @@ fn play(handle: u64, granular: In<'_, FfiAudioGranularOptions>, out: Out<'_, u32
             0,
             None,
             None,
+            None,
             out,
         )
     }

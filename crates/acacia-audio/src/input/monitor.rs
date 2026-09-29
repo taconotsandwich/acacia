@@ -115,6 +115,7 @@ impl SessionState {
         let (voice, status) = audio.play_stream(
             consumer,
             StreamPlay {
+                ambisonic: None,
                 retiring: capture.monitor.as_ref().map(|monitor| monitor.voice),
                 concurrency: options.concurrency.clone(),
                 bus: options.bus,

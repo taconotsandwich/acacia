@@ -5,6 +5,7 @@ use crate::{
 
 #[derive(Debug, Clone)]
 pub struct AudioPcmStreamOptions {
+    pub ambisonic: Option<crate::AmbisonicOptions>,
     pub concurrency: crate::ConcurrencyOptions,
     pub sample_rate: u32,
     pub channels: u16,
@@ -20,6 +21,7 @@ pub struct AudioPcmStreamOptions {
 impl Default for AudioPcmStreamOptions {
     fn default() -> Self {
         Self {
+            ambisonic: None,
             concurrency: Default::default(),
             sample_rate: 48_000,
             channels: 2,
@@ -35,6 +37,12 @@ impl Default for AudioPcmStreamOptions {
 impl AudioPcmStreamOptions {
     pub fn validate(&self) -> Result<(), AudioError> {
         self.concurrency.validate()?;
+        if let Some(options) = self.ambisonic {
+            options.validate()?;
+            if self.channels != 4 {
+                return Err(invalid("ambisonic stream", "requires four source channels"));
+            }
+        }
         let samples = u64::from(self.sample_rate) * u64::from(self.latency_ms);
         let samples = samples
             .div_ceil(1000)

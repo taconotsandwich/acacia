@@ -435,6 +435,13 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioDspParam, int_default) == 24);
     assert!(std::mem::offset_of!(FfiAudioDspParam, data_max_bytes) == 28);
     assert!(std::mem::offset_of!(FfiAudioDspParam, bool_default) == 32);
+    assert!(std::mem::size_of::<FfiAudioAmbisonicOptions>() == 20);
+    assert!(std::mem::offset_of!(FfiAudioAmbisonicOptions, format) == 0);
+    assert!(std::mem::offset_of!(FfiAudioAmbisonicOptions, space) == 1);
+    assert!(std::mem::offset_of!(FfiAudioAmbisonicOptions, rotation_x) == 4);
+    assert!(std::mem::offset_of!(FfiAudioAmbisonicOptions, rotation_y) == 8);
+    assert!(std::mem::offset_of!(FfiAudioAmbisonicOptions, rotation_z) == 12);
+    assert!(std::mem::offset_of!(FfiAudioAmbisonicOptions, rotation_w) == 16);
     assert!(std::mem::size_of::<FfiAudioProcessorFormat>() == 12);
     assert!(std::mem::offset_of!(FfiAudioProcessorFormat, max_frames) == 0);
     assert!(std::mem::offset_of!(FfiAudioProcessorFormat, channels) == 4);

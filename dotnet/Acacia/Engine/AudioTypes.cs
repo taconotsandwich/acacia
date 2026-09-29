@@ -138,6 +138,7 @@ public readonly record struct AudioAttenuation
 public readonly record struct AudioPlayOptions
 {
     public AudioChannelMixMatrix? MixMatrix { get; init; }
+    public AudioAmbisonicOptions? Ambisonic { get; init; }
     public AudioListenerSelection? Listeners { get; init; }
     public AudioConcurrencyOptions? Concurrency { get; init; }
     public AudioTimeStretchOptions? TimeStretch { get; init; }

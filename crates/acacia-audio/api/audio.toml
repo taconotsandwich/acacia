@@ -191,6 +191,7 @@ params = [
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
     { name = "out", type = "*mut u32" },
 ]
 
@@ -209,6 +210,7 @@ params = [
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -231,6 +233,7 @@ params = [
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },
@@ -310,6 +313,7 @@ params = [
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
     { name = "out", type = "*mut u32" },
 ]
 doc = "Start a live oscillator with ordinary voice controls, scheduling, effects, and routing."
@@ -328,6 +332,7 @@ params = [
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -350,6 +355,7 @@ params = [
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },
@@ -451,6 +457,7 @@ returns = "StatusCode"
 params = [
     { name = "options", type = "*const AudioPcmStreamOptions" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
     { name = "out", type = "*mut u64" },
     { name = "voice", type = "*mut u32" },
 ]
@@ -4248,6 +4255,7 @@ params = [
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
     { name = "out", type = "*mut u32" },
 ]
 
@@ -4265,6 +4273,7 @@ params = [
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -4286,6 +4295,7 @@ params = [
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },
@@ -4505,3 +4515,41 @@ name = "acacia_audio_ambisonic_decoding_matrix"
 returns = "StatusCode"
 params = [{ name = "format", type = "u8" }, { name = "layout", type = "*const AudioSpeakerLayout", web_single_value = true }, { name = "gains", type = "*mut f32", web_length = "count" }, { name = "count", type = "u32" }]
 doc = "Decode first-order audio to named speakers. Mono uses W, stereo uses W/Y, other layouts use in-phase cardioid sampling with silent LFE. Count must equal four times output channels."
+
+[[types]]
+name = "AudioAmbisonicOptions"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioAmbisonicOptions"
+fields = [
+    { name = "format", type = "u8" },
+    { name = "space", type = "u8" },
+    { name = "rotation_x", type = "f32" },
+    { name = "rotation_y", type = "f32" },
+    { name = "rotation_z", type = "f32" },
+    { name = "rotation_w", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_get_ambisonic_options"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "options", type = "*mut AudioAmbisonicOptions", web_single_value = true },
+    { name = "present", type = "*mut u8", web_single_value = true },
+]
+doc = "Read a voice's accepted ambisonic playback options. Present is zero for ordinary voices."
+
+[[functions]]
+name = "acacia_audio_voice_set_ambisonic_rotation"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "w", type = "f32" },
+]
+doc = "Rotate a playing soundfield in Acacia coordinates (+Z forward, +Y up, +X left). The finite nonzero quaternion is normalized."

@@ -121,10 +121,10 @@ public static partial class Audio
         FfiAudioPlayOptions playback = scope.Value;
         uint voice;
         StatusCode status = attached is { } entity
-            ? NativeMethods.acacia_audio_play_granular_attached(sound.Handle, (IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, entity.Inner, dimension, (IntPtr)(&voice))
+            ? NativeMethods.acacia_audio_play_granular_attached(sound.Handle, (IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, scope.Ambisonic, entity.Inner, dimension, (IntPtr)(&voice))
             : dimension != 0
-                ? NativeMethods.acacia_audio_play_granular_at(sound.Handle, (IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, dimension, position.X, position.Y, position.Z, (IntPtr)(&voice))
-                : NativeMethods.acacia_audio_play_granular(sound.Handle, (IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, (IntPtr)(&voice));
+                ? NativeMethods.acacia_audio_play_granular_at(sound.Handle, (IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, scope.Ambisonic, dimension, position.X, position.Y, position.Z, (IntPtr)(&voice))
+                : NativeMethods.acacia_audio_play_granular(sound.Handle, (IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, scope.Ambisonic, (IntPtr)(&voice));
         AudioInterop.Check(status, "Granular creation failed");
         return new AudioVoice(voice);
     }

@@ -2,7 +2,8 @@ use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_resource_optional;
 use acacia_scripting_core::{
-    FfiAudioConcurrencyOptions, FfiAudioPcmStreamOptions, FfiAudioPcmStreamStatus, StatusCode,
+    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioPcmStreamOptions,
+    FfiAudioPcmStreamStatus, StatusCode,
 };
 
 use super::{status_from_audio_error, value};
@@ -45,6 +46,7 @@ fn change<T>(
 pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
     options: In<'_, FfiAudioPcmStreamOptions>,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     out: Out<'_, u64>,
     voice: Out<'_, u32>,
 ) -> StatusCode {
@@ -69,7 +71,12 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
         Ok(options) => options,
         Err(error) => return status_from_audio_error(error),
     };
+    let ambisonic = match super::ambisonics::resolve(ambisonic) {
+        Ok(options) => options,
+        Err(error) => return status_from_audio_error(error),
+    };
     let options = AudioPcmStreamOptions {
+        ambisonic,
         concurrency,
         sample_rate: options.sample_rate,
         channels: options.channels,

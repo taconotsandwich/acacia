@@ -53,7 +53,15 @@ pub(super) fn apply_voice_gains(
     } else {
         1.0
     };
-    if let Some(spatial) = &voice.spatial {
+    if let Some(ambisonic) = &mut voice.ambisonic {
+        ambisonic.filter(
+            &mut scratch.channel_matched,
+            shape.channels,
+            shape.sample_rate,
+            voice.spatial.as_ref(),
+        );
+    }
+    if let Some(spatial) = voice.spatial.as_ref().filter(|_| voice.ambisonic.is_none()) {
         let mix = listener.select(voice.listeners, spatial.position);
         let gains = spatial_state.configure(
             spatial,
@@ -165,7 +173,8 @@ pub(super) fn apply_voice_gains(
                 &scratch.sidechain_inputs,
                 frame,
             );
-            let (left_gain, right_gain) = if voice.mix_matrix.is_some() {
+            let (left_gain, right_gain) = if voice.mix_matrix.is_some() || voice.ambisonic.is_some()
+            {
                 pan_balance_gains(pan)
             } else {
                 constant_power_pan(pan * std::f32::consts::FRAC_PI_2)

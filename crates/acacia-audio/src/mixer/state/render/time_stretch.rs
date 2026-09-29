@@ -121,8 +121,10 @@ fn render_prepared(
             processor.samples(),
             ResampleSpec {
                 mix_matrix: voice
-                    .mix_matrix
+                    .ambisonic
                     .as_ref()
+                    .map(|value| value.matrix())
+                    .or(voice.mix_matrix.as_ref())
                     .or(voice.default_mix_matrix.as_ref()),
                 render_samples: true,
                 history: voice.resample_history.samples(),

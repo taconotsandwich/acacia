@@ -57,6 +57,15 @@ impl MixerEngine {
 
     fn apply_prepared_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::SetAmbisonicRotation { voice_id, rotation } => {
+                if let Some(voice) = self.voice_mut(&voice_id)
+                    && let Some(ambisonic) = &mut voice.ambisonic
+                {
+                    ambisonic.options.rotation =
+                        crate::channels::ambisonics::normalize_rotation(rotation)
+                            .expect("validated rotation");
+                }
+            }
             AudioCommand::SetVoiceMixMatrix {
                 voice_id,
                 mut matrix,

@@ -30,6 +30,7 @@ fn play(oscillator: In<'_, FfiAudioOscillatorOptions>, out: Out<'_, u32>) -> Sta
             0,
             None,
             None,
+            None,
             out,
         )
     }
@@ -46,6 +47,7 @@ fn play_at(dimension: u8, x: f32, out: Out<'_, u32>) -> StatusCode {
             None,
             std::ptr::null(),
             0,
+            None,
             None,
             None,
             dimension,
@@ -68,6 +70,7 @@ fn play_attached(entity: FfiEntity, dimension: u8, out: Out<'_, u32>) -> StatusC
             None,
             std::ptr::null(),
             0,
+            None,
             None,
             None,
             entity,

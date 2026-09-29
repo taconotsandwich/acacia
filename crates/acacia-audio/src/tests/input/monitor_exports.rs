@@ -207,6 +207,7 @@ fn open_pcm(
         acacia_audio_pcm_stream_open(
             Some(&options),
             Some(concurrency),
+            None,
             Out::from(stream),
             Out::from(voice),
         )

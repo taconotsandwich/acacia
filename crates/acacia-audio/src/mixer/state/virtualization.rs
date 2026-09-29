@@ -12,7 +12,17 @@ impl MixerEngine {
             {
                 continue;
             }
-            let attenuation = voice.spatial.as_ref().map_or(1.0, |spatial| {
+            let ambient_gain = if voice.ambisonic.is_some() {
+                self.listeners
+                    .select(voice.listeners, glam::Vec3::ZERO)
+                    .iter()
+                    .map(|(_, listener, weight)| f64::from(weight) * f64::from(listener.volume))
+                    .sum::<f64>()
+                    .min(f64::from(f32::MAX)) as f32
+            } else {
+                1.0
+            };
+            let attenuation = voice.spatial.as_ref().map_or(ambient_gain, |spatial| {
                 self.listeners
                     .select(voice.listeners, spatial.position)
                     .gain(spatial)
@@ -76,6 +86,9 @@ impl ActiveVoice {
         // spatial processing. Discard that history rather than replaying it at
         // a later source position when this voice becomes audible again.
         self.effects.reset();
+        if let Some(ambisonic) = &mut self.ambisonic {
+            ambisonic.reset();
+        }
         if let Some(spatializer) = &mut self.spatializer {
             spatializer.reset();
         }

@@ -40,6 +40,7 @@ impl Default for SpatialParams {
 
 #[derive(Debug)]
 pub struct VoiceStart {
+    pub ambisonic: Option<Box<crate::PreparedAmbisonic>>,
     pub resample_history: crate::PreparedResampleHistory,
     pub mix_matrix: Option<crate::ChannelMixMatrix>,
     pub default_mix_matrix: Option<crate::ChannelMixMatrix>,
@@ -91,6 +92,7 @@ impl Default for DuckingRamp {
 impl Default for VoiceStart {
     fn default() -> Self {
         Self {
+            ambisonic: None,
             resample_history: Default::default(),
             mix_matrix: None,
             default_mix_matrix: None,
@@ -189,6 +191,10 @@ impl AudioCommand {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum AudioCommand {
+    SetAmbisonicRotation {
+        voice_id: VoiceId,
+        rotation: glam::Quat,
+    },
     SetVoiceMixMatrix {
         voice_id: VoiceId,
         matrix: Option<crate::ChannelMixMatrix>,

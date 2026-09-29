@@ -522,6 +522,7 @@ fn play_voice_command_snapshot() {
         clip_channels: 2,
         start: VoiceStart {
             resample_history: Default::default(),
+            ambisonic: None,
             mix_matrix: None,
             default_mix_matrix: None,
             time_stretch: None,

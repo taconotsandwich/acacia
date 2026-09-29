@@ -752,6 +752,17 @@ internal struct FfiAudioDspParam
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioAmbisonicOptions
+{
+    public byte Format;
+    public byte Space;
+    public float RotationX;
+    public float RotationY;
+    public float RotationZ;
+    public float RotationW;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioProcessorFormat
 {
     public uint MaxFrames;

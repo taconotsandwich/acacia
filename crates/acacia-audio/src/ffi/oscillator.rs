@@ -2,8 +2,8 @@ use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{
-    FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioOscillatorOptions, FfiAudioVoicePreset,
-    StatusCode,
+    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioMixMatrix,
+    FfiAudioOscillatorOptions, FfiAudioVoicePreset, StatusCode,
 };
 
 use super::{FfiAudioPlayOptions, status_from_audio_error, value};
@@ -30,6 +30,7 @@ struct Playback<'a> {
     markers_len: u32,
     concurrency: In<'a, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'a, FfiAudioMixMatrix>,
+    ambisonic: In<'a, FfiAudioAmbisonicOptions>,
 }
 
 /// # Safety
@@ -95,6 +96,7 @@ unsafe fn play(
         markers,
         concurrency,
         mix_matrix,
+        playback.ambisonic,
         None,
         placement.is_some(),
     ) {
@@ -133,6 +135,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator(
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     out: Out<'_, u32>,
 ) -> StatusCode {
     let playback = Playback {
@@ -144,6 +147,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator(
         markers_len,
         concurrency,
         mix_matrix,
+        ambisonic,
     };
     // SAFETY: this export's contract is the contract of `play`.
     unsafe { play(oscillator, playback, None, out) }
@@ -166,6 +170,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     dimension: u8,
     x: f32,
     y: f32,
@@ -191,6 +196,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
             markers_len,
             concurrency,
             mix_matrix,
+            ambisonic,
         };
         // SAFETY: this export's contract is the contract of `play`.
         unsafe { play(oscillator, playback, placement, out) }
@@ -207,6 +213,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
             markers_len,
             concurrency,
             mix_matrix,
+            ambisonic,
             dimension,
             x,
             y,
@@ -234,6 +241,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
+    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     entity: acacia_scripting_core::FfiEntity,
     dimension: u8,
     out: Out<'_, u32>,
@@ -253,6 +261,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
             markers_len,
             concurrency,
             mix_matrix,
+            ambisonic,
         };
         // SAFETY: this export's contract is the contract of `play`.
         unsafe { play(oscillator, playback, Some(placement), out) }
@@ -269,6 +278,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
             markers_len,
             concurrency,
             mix_matrix,
+            ambisonic,
             entity,
             dimension,
             out,

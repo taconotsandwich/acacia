@@ -214,6 +214,7 @@ fn pcm_push_ffi_roundtrip(channels: u16) {
             acacia_audio_pcm_stream_open(
                 Some(&options),
                 None,
+                None,
                 Out::from(&mut handle),
                 Out::from(&mut voice),
             )

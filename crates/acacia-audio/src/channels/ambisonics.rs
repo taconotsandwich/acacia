@@ -46,12 +46,7 @@ impl AmbisonicFormat {
     /// Actively rotate the soundfield in Ambisonics axes. A finite, nonzero
     /// quaternion is normalized before constructing the matrix.
     pub fn rotation_matrix(self, rotation: Quat) -> Result<ChannelMixMatrix, AudioError> {
-        let components = glam::DVec4::from_array(rotation.to_array().map(f64::from));
-        if !components.is_finite() || components.length_squared() == 0.0 {
-            return Err(invalid("soundfield rotation must be finite and nonzero"));
-        }
-        let rotation =
-            Quat::from_array(components.normalize().to_array().map(|value| value as f32));
+        let rotation = normalize_rotation(rotation)?;
         Ok(self.transform_matrix(self, rotation))
     }
 
@@ -125,7 +120,7 @@ impl AmbisonicFormat {
         ChannelMixMatrix::new(4, 4, gains).expect("finite first-order transform")
     }
 
-    fn components(self, frame: [f32; 4]) -> (f32, Vec3) {
+    pub(crate) fn components(self, frame: [f32; 4]) -> (f32, Vec3) {
         match self {
             Self::Ambix => (frame[0], Vec3::new(frame[3], frame[1], frame[2])),
             Self::Fuma => (
@@ -153,6 +148,15 @@ fn invalid(reason: &'static str) -> AudioError {
         name: "ambisonic soundfield",
         reason,
     }
+}
+
+pub(crate) fn normalize_rotation(rotation: Quat) -> Result<Quat, AudioError> {
+    let components = glam::DVec4::from_array(rotation.to_array().map(f64::from));
+    if !components.is_finite() || components.length_squared() == 0.0 {
+        return Err(invalid("soundfield rotation must be finite and nonzero"));
+    }
+    let rotation = Quat::from_array(components.normalize().to_array().map(|value| value as f32));
+    Ok(rotation)
 }
 
 #[cfg(test)]

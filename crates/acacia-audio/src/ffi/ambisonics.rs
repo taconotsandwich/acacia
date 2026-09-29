@@ -1,9 +1,13 @@
-use acacia_scripting_core::abi::{self, In};
+use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::{FfiAudioSpeakerLayout, StatusCode};
+use acacia_scripting_core::ffi::access::read_resource;
+use acacia_scripting_core::{FfiAudioAmbisonicOptions, FfiAudioSpeakerLayout, StatusCode};
 
 use super::{channels, status_from_audio_error, value::invalid};
-use crate::{AmbisonicFormat, AudioError, ChannelMixMatrix};
+use crate::{
+    AmbisonicFormat, AmbisonicOptions, AmbisonicSpace, AudioError, AudioState, ChannelMixMatrix,
+    VoiceId,
+};
 
 /// Copies the matrix gains into the caller's buffer, or writes nothing.
 ///
@@ -113,6 +117,84 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_decoding_matrix(
         AmbisonicFormat::from_id(format).and_then(|format| format.decoding_matrix(&layout));
     // SAFETY: the caller's contract covers `gains`.
     unsafe { write_matrix(matrix, gains, count) }
+}
+
+/// Copies the soundfield settings a script passed, or `None` for null.
+pub(super) fn resolve(
+    options: In<'_, FfiAudioAmbisonicOptions>,
+) -> Result<Option<AmbisonicOptions>, AudioError> {
+    let Some(value) = options else {
+        return Ok(None);
+    };
+    let space = match value.space {
+        0 => AmbisonicSpace::World,
+        1 => AmbisonicSpace::Listener,
+        _ => {
+            return Err(crate::channels::invalid(
+                "ambisonic space must be world or listener",
+            ));
+        }
+    };
+    AmbisonicOptions {
+        format: AmbisonicFormat::from_id(value.format)?,
+        space,
+        rotation: glam::Quat::from_xyzw(
+            value.rotation_x,
+            value.rotation_y,
+            value.rotation_z,
+            value.rotation_w,
+        ),
+    }
+    .validate()
+    .map(Some)
+}
+
+/// Read a voice's accepted ambisonic playback options, if it has any.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_get_ambisonic_options(
+    voice: u32,
+    options: Out<'_, FfiAudioAmbisonicOptions>,
+    present: Out<'_, u8>,
+) -> StatusCode {
+    if options.is_null() {
+        return report("options", ArgError::Null { len: None });
+    }
+    if present.is_null() {
+        return report("present", ArgError::Null { len: None });
+    }
+    let result =
+        read_resource::<AudioState, _>(|audio| audio.voice_ambisonic_options(VoiceId(voice)))
+            .and_then(|result| result.map_err(status_from_audio_error));
+    match result {
+        Ok(value) => {
+            let resolved = value.unwrap_or_default();
+            options.write(FfiAudioAmbisonicOptions {
+                format: resolved.format as u8,
+                space: resolved.space as u8,
+                rotation_x: resolved.rotation.x,
+                rotation_y: resolved.rotation.y,
+                rotation_z: resolved.rotation.z,
+                rotation_w: resolved.rotation.w,
+            });
+            present.write(u8::from(value.is_some()));
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
+/// Rotate a playing soundfield by a finite, nonzero quaternion.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_set_ambisonic_rotation(
+    voice: u32,
+    x: f32,
+    y: f32,
+    z: f32,
+    w: f32,
+) -> StatusCode {
+    super::voice::with_audio_state_mut(|audio| {
+        audio.set_ambisonic_rotation(VoiceId(voice), glam::Quat::from_xyzw(x, y, z, w))
+    })
 }
 
 #[cfg(test)]

@@ -15,6 +15,7 @@ fn spatializer_name_is_copied_out_of_the_callers_bytes() {
             Default::default(),
             None,
             None,
+            None,
             false,
         )
     };
@@ -37,6 +38,7 @@ fn spatializer_bytes_are_ignored_without_the_flag() {
         None,
         &[],
         Default::default(),
+        None,
         None,
         None,
         false,

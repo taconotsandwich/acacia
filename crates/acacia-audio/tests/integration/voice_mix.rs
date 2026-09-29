@@ -36,6 +36,7 @@ fn play(mix_matrix: &FfiAudioMixMatrix, out: Out<'_, u32>) -> StatusCode {
             0,
             None,
             Some(mix_matrix),
+            None,
             out,
         )
     }

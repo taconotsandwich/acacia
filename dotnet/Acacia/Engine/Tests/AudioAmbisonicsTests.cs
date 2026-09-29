@@ -5,6 +5,47 @@ namespace Acacia.Engine.Tests;
 
 public class AudioAmbisonicsTests
 {
+    [Fact]
+    public void PlaybackScopePinsSoundfieldOptionsAndReleasesThem()
+    {
+        var options = new AudioAmbisonicOptions {
+            Format = AudioAmbisonicFormat.Fuma, Space = AudioAmbisonicSpace.Listener,
+            Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.5f),
+        };
+        using var scope = new AudioPlayScope(new AudioPlayOptions { Ambisonic = options });
+        GC.Collect();
+        var native = System.Runtime.InteropServices.Marshal.PtrToStructure<FfiAudioAmbisonicOptions>(scope.Ambisonic);
+        Assert.Equal(options, AudioAmbisonicOptions.From(native));
+        Assert.Equal(20, System.Runtime.InteropServices.Marshal.SizeOf<FfiAudioAmbisonicOptions>());
+        scope.Dispose();
+        Assert.Equal(IntPtr.Zero, scope.Ambisonic);
+        using var defaults = new AudioPlayScope(default);
+        Assert.Equal(IntPtr.Zero, defaults.Ambisonic);
+    }
+
+    [Fact]
+    public void InvalidPlaybackSoundfieldsFailBeforeNativeCalls()
+    {
+        foreach (var invalid in new[] {
+            new AudioAmbisonicOptions { Format = (AudioAmbisonicFormat)2 },
+            new AudioAmbisonicOptions { Space = (AudioAmbisonicSpace)2 },
+            new AudioAmbisonicOptions { Rotation = new Quaternion() },
+            new AudioAmbisonicOptions { Rotation = new Quaternion(float.NaN, 0, 0, 1) },
+        })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions { Ambisonic = invalid }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayPcmStream(new AudioPcmStreamOptions { Channels = 4, Ambisonic = invalid }));
+        }
+        Assert.Throws<ArgumentException>(() => Audio.PlayPcmStream(new AudioPcmStreamOptions { Ambisonic = new AudioAmbisonicOptions() }));
+        Assert.Throws<ArgumentException>(() => new AudioPlayScope(new AudioPlayOptions {
+            Ambisonic = new AudioAmbisonicOptions(), MixMatrix = new AudioChannelMixMatrix(4, 2, new float[8]),
+        }));
+        var voice = new AudioVoice(42);
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.AmbisonicRotation = new Quaternion());
+        Assert.Throws<InvalidOperationException>(() => voice.Ambisonic);
+        Assert.Throws<InvalidOperationException>(() => voice.AmbisonicRotation = Quaternion.Identity);
+    }
+
     [Theory]
     [InlineData(AudioAmbisonicFormat.Ambix)]
     [InlineData(AudioAmbisonicFormat.Fuma)]
