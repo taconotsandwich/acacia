@@ -108,6 +108,53 @@ fn discrete_channels_copy_by_index_without_guessing_a_speaker_layout() {
 }
 
 #[test]
+fn identity_routing_tracks_live_gain_edits_and_survives_serialization() {
+    for channels in [2, 12, 64] {
+        let width = usize::from(channels);
+        let layout = SpeakerLayout::discrete(channels).unwrap();
+        let mut matrix = ChannelMixMatrix::for_layouts(&layout, &layout);
+        let input: Vec<_> = (0..width * 3)
+            .map(|index| (index as f32 - 15.0) * 0.125)
+            .collect();
+        let mut output = vec![0.0; input.len()];
+        for (diagonal, crossfeed) in [(1.0, 0.0), (0.25, -0.5), (0.25, 0.0), (1.0, 0.0)] {
+            matrix.set_gain(0, 0, diagonal).unwrap();
+            matrix.set_gain(0, width - 1, crossfeed).unwrap();
+            let memory = crate::test_allocation::measure_memory_operations(|| {
+                matrix.process(&input, &mut output).unwrap();
+                for (source, destination) in input
+                    .chunks_exact(width)
+                    .zip(output.chunks_exact_mut(width))
+                {
+                    matrix.process_frame(source, destination);
+                }
+            });
+            assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+            for (source, destination) in input.chunks_exact(width).zip(output.chunks_exact(width)) {
+                assert_eq!(
+                    destination[0],
+                    source[0] * diagonal + source[width - 1] * crossfeed
+                );
+                assert_eq!(&destination[1..], &source[1..]);
+            }
+            let restored: ChannelMixMatrix =
+                toml::from_str(&toml::to_string(&matrix).unwrap()).unwrap();
+            assert_eq!(matrix, restored);
+            let mut restored_output = vec![0.0; input.len()];
+            restored.process(&input, &mut restored_output).unwrap();
+            assert_eq!(output, restored_output);
+        }
+        output.fill(99.0);
+        assert!(
+            matrix
+                .process(&input[..input.len() - 1], &mut output)
+                .is_err()
+        );
+        assert!(output.iter().all(|value| *value == 99.0));
+    }
+}
+
+#[test]
 fn serialization_revalidates_layouts_and_matrices() {
     let layout = SpeakerLayout::surround_7_1_4();
     let encoded = toml::to_string(&layout).unwrap();

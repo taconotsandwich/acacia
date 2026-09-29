@@ -9,6 +9,7 @@ pub struct ChannelMixMatrix {
     input_channels: u16,
     output_channels: u16,
     gains: Vec<f32>,
+    identity_mismatches: usize,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -45,6 +46,7 @@ impl ChannelMixMatrix {
         Ok(Self {
             input_channels,
             output_channels,
+            identity_mismatches: identity_mismatches(usize::from(input_channels), &gains),
             gains,
         })
     }
@@ -71,6 +73,9 @@ impl ChannelMixMatrix {
             ));
         }
         let index = output * self.input_channels() + input;
+        let expected = if input == output { 1.0 } else { 0.0 };
+        self.identity_mismatches -= usize::from(self.gains[index] != expected);
+        self.identity_mismatches += usize::from(gain != expected);
         self.gains[index] = gain;
         Ok(())
     }
@@ -78,19 +83,28 @@ impl ChannelMixMatrix {
     /// Replace complete interleaved frames without allocation. Output length
     /// must match the converted input length; validation precedes all writes.
     pub fn process(&self, input: &[f32], output: &mut [f32]) -> Result<(), AudioError> {
-        process(
+        process_known(
             self.input_channels(),
             self.output_channels(),
             &self.gains,
             input,
             output,
+            self.is_identity(),
         )
     }
 
     pub(crate) fn process_frame(&self, input: &[f32], output: &mut [f32]) {
         debug_assert_eq!(input.len(), self.input_channels());
         debug_assert_eq!(output.len(), self.output_channels());
-        mix_frame(self.input_channels(), &self.gains, input, output);
+        if self.is_identity() {
+            output.copy_from_slice(input);
+        } else {
+            mix_frame(self.input_channels(), &self.gains, input, output);
+        }
+    }
+
+    fn is_identity(&self) -> bool {
+        self.input_channels == self.output_channels && self.identity_mismatches == 0
     }
 
     /// Named speakers are matched by position, with missing center/surround
@@ -101,6 +115,7 @@ impl ChannelMixMatrix {
             input_channels: input.channels() as u16,
             output_channels: output.channels() as u16,
             gains: vec![0.0; input.channels() * output.channels()],
+            identity_mismatches: 0,
         };
         match (input.speakers(), output.speakers()) {
             (Some(source), Some(destination)) => {
@@ -120,6 +135,7 @@ impl ChannelMixMatrix {
                 }
             }
         }
+        matrix.identity_mismatches = identity_mismatches(matrix.input_channels(), &matrix.gains);
         matrix
     }
 }
@@ -139,12 +155,31 @@ pub(crate) fn validate(inputs: u16, outputs: u16, gains: &[f32]) -> Result<(), A
     Ok(())
 }
 
+#[cfg(feature = "ffi")]
 pub(crate) fn process(
     inputs: usize,
     outputs: usize,
     gains: &[f32],
     input: &[f32],
     output: &mut [f32],
+) -> Result<(), AudioError> {
+    process_known(
+        inputs,
+        outputs,
+        gains,
+        input,
+        output,
+        inputs == outputs && identity_mismatches(inputs, gains) == 0,
+    )
+}
+
+fn process_known(
+    inputs: usize,
+    outputs: usize,
+    gains: &[f32],
+    input: &[f32],
+    output: &mut [f32],
+    identity: bool,
 ) -> Result<(), AudioError> {
     if !input.len().is_multiple_of(inputs)
         || !output.len().is_multiple_of(outputs)
@@ -154,6 +189,10 @@ pub(crate) fn process(
             "matrix input and output must contain the same number of complete frames",
         ));
     }
+    if identity {
+        output.copy_from_slice(input);
+        return Ok(());
+    }
     for (input, output) in input
         .chunks_exact(inputs)
         .zip(output.chunks_exact_mut(outputs))
@@ -161,6 +200,21 @@ pub(crate) fn process(
         mix_frame(inputs, gains, input, output);
     }
     Ok(())
+}
+
+fn identity_mismatches(inputs: usize, gains: &[f32]) -> usize {
+    gains
+        .iter()
+        .enumerate()
+        .filter(|(index, gain)| {
+            **gain
+                != if index / inputs == index % inputs {
+                    1.0
+                } else {
+                    0.0
+                }
+        })
+        .count()
 }
 
 fn mix_frame(inputs: usize, gains: &[f32], input: &[f32], output: &mut [f32]) {
