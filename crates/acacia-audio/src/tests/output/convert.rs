@@ -57,7 +57,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                 receiver,
                 reclaim_rx,
                 control,
-                &config,
+                config.buffer_size as usize,
                 128,
                 layout.channels(),
             )
@@ -163,7 +163,7 @@ fn bridge(
         receiver,
         reclaim_rx,
         control.clone(),
-        &config,
+        config.buffer_size as usize,
         128,
         channels as usize,
     )

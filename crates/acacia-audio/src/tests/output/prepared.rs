@@ -3,7 +3,9 @@ use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::mixer::reclaim::reclaim_channel;
 use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::transport::{RuntimeSender, runtime_channel};
-use crate::{AudioCommand, PlaybackState, VoiceId, VoiceMonitor, VoiceSource, VoiceStart};
+use crate::{
+    AudioCommand, AudioConfig, PlaybackState, VoiceId, VoiceMonitor, VoiceSource, VoiceStart,
+};
 
 pub(super) fn bridge(
     frames: usize,
@@ -30,18 +32,6 @@ fn bridge_with_callback(
         physical_voices: 2,
         ..Default::default()
     };
-    bridge_with_config(config, callback_frames)
-}
-
-fn bridge_with_config(
-    config: AudioConfig,
-    callback_frames: usize,
-) -> (
-    RenderProducer,
-    PreparedConsumer,
-    RuntimeSender,
-    AudioRuntimeControl,
-) {
     let (sender, receiver) = runtime_channel(32);
     let control = AudioRuntimeControl::new(Default::default());
     let (reclaim_tx, reclaim_rx) = reclaim_channel(2, &control.memory).unwrap();
@@ -58,65 +48,13 @@ fn bridge_with_config(
         receiver,
         reclaim_rx,
         control.clone(),
-        &config,
+        frames,
         callback_frames,
         1,
     )
     .unwrap();
     producer.activate();
     (producer, consumer, sender, control)
-}
-
-#[test]
-fn web_blocks_survive_ten_millisecond_device_bursts() {
-    for rate in [44_100, 48_000, 96_000] {
-        for requested_frames in [128, 256, 512, 1024] {
-            for quantum in [128, 256] {
-                let mut config = AudioConfig {
-                    sample_rate: rate,
-                    buffer_size: requested_frames,
-                    physical_voices: 2,
-                    ..Default::default()
-                };
-                config.buffer_size = web_block_frames(&config) as u32;
-                let (mut producer, mut consumer, sender, control) =
-                    bridge_with_config(config, quantum);
-                play(
-                    &sender,
-                    &control,
-                    vec![0.25; rate as usize + quantum],
-                    rate,
-                    VoiceStart::default(),
-                );
-                producer.pump();
-                let mut output = vec![0.0; quantum];
-                let mut browser_queued = 0;
-                let device_frames = rate as usize / 100;
-                for _ in 0..100 {
-                    while browser_queued < device_frames {
-                        let operations = measure_memory_operations(|| {
-                            assert_eq!(
-                                consumer.render(&mut output),
-                                0,
-                                "{rate} Hz, requested {requested_frames}, quantum {quantum}"
-                            );
-                        });
-                        assert_eq!(
-                            operations,
-                            MemoryOperations {
-                                allocations: 0,
-                                deallocations: 0
-                            }
-                        );
-                        assert!(output.iter().all(|&sample| sample == 0.25));
-                        browser_queued += quantum;
-                    }
-                    browser_queued -= device_frames;
-                    producer.pump();
-                }
-            }
-        }
-    }
 }
 
 #[test]

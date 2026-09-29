@@ -1,5 +1,18 @@
 use super::*;
 
+pub(super) enum OutputPlatform {
+    Native,
+    Web,
+}
+
+impl OutputPlatform {
+    pub(super) const CURRENT: Self = if cfg!(target_arch = "wasm32") {
+        Self::Web
+    } else {
+        Self::Native
+    };
+}
+
 pub(super) struct PreparedRuntime {
     pub(super) access: Arc<OutputAccess>,
     pub(super) commands: RuntimeSender,
@@ -7,6 +20,7 @@ pub(super) struct PreparedRuntime {
 }
 
 pub(super) fn prepare(
+    platform: OutputPlatform,
     config: &AudioConfig,
     max_frames: usize,
     device_channels: usize,
@@ -29,12 +43,21 @@ pub(super) fn prepare(
     if let Some(clock) = clock {
         mixer.clock = clock;
     }
+    let block_frames = match platform {
+        OutputPlatform::Native => config.buffer_size as usize,
+        OutputPlatform::Web => {
+            // Both queued blocks cover a 10 ms browser callback burst. The
+            // transport uses mixer frames, including when the device resamples.
+            let burst_frames = (config.sample_rate as usize).div_ceil(100);
+            (config.buffer_size as usize).max(burst_frames.next_power_of_two())
+        }
+    };
     let (producer, consumer, clock) = prepared::RenderProducer::new(
         mixer,
         receiver,
         reclaims.clone(),
         control.clone(),
-        &config,
+        block_frames,
         max_frames,
         channels,
     )

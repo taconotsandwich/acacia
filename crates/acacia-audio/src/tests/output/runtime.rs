@@ -116,6 +116,7 @@ fn refused_output_replacement_preserves_published_resources_and_playback() {
 fn discarded_prepared_output_does_not_publish_temporary_runtime_handles() {
     let control = AudioRuntimeControl::new(Default::default());
     let candidate = crate::output::runtime::prepare(
+        crate::output::runtime::OutputPlatform::Native,
         &config(32, 2),
         32,
         2,
@@ -139,6 +140,7 @@ fn discarded_prepared_output_does_not_publish_temporary_runtime_handles() {
     let resources = control.render_resources().unwrap();
     let before = control.memory.usage(None).reserved_bytes;
     let candidate = crate::output::runtime::prepare(
+        crate::output::runtime::OutputPlatform::Native,
         &config(32, 2),
         32,
         2,

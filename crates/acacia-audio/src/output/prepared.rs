@@ -1,5 +1,5 @@
 use crate::{
-    AudioConfig, DspClock,
+    DspClock,
     mixer::{
         MixerEngine,
         reclaim::{ReclaimReceiver, drain_reclaims},
@@ -15,16 +15,6 @@ const BLOCKS: usize = 2;
 mod counters;
 mod manual;
 mod storage;
-
-#[cfg(any(test, target_arch = "wasm32"))]
-fn web_block_frames(config: &AudioConfig) -> usize {
-    // A browser can request several worklet quanta back-to-back for one
-    // 10 ms device period. Two tiny blocks can run dry before the producer
-    // wakes, especially while one block is only partially consumed. Keep a
-    // full device period in each block, rounded up to cover whole quanta.
-    let device_period_frames = (config.sample_rate as usize).div_ceil(100);
-    (config.buffer_size as usize).max(device_period_frames.next_power_of_two())
-}
 
 struct Block {
     samples: Box<[f32]>,
@@ -79,16 +69,11 @@ impl RenderProducer {
         commands: RuntimeReceiver,
         reclaims: ReclaimReceiver,
         control: AudioRuntimeControl,
-        config: &AudioConfig,
+        block_frames: usize,
         max_frames: usize,
         channels: usize,
     ) -> Result<(Self, PreparedConsumer, Arc<DspClock>), crate::AudioError> {
-        // A fixed device quantum (128 frames on AudioWorklet) must not reduce
-        // the configured producer block size and its scheduling headroom.
-        #[cfg(not(target_arch = "wasm32"))]
-        let block_frames = config.buffer_size as usize;
-        #[cfg(target_arch = "wasm32")]
-        let block_frames = web_block_frames(config);
+        // Callback capacity must not reduce the resolved producer block size.
         let max_frames = max_frames.max(block_frames).max(1);
         let mut storage =
             storage::Storage::new(&control.memory, max_frames, channels, BLOCKS, BLOCKS)?;
@@ -96,13 +81,13 @@ impl RenderProducer {
         for _ in 0..BLOCKS {
             free.push(storage.block());
         }
+        let clock = mixer.clock_handle();
         mixer.prepare_render(
             crate::RenderLimits::new(max_frames, channels),
-            config.sample_rate,
+            clock.sample_rate(),
         )?;
         let resources = mixer.render_resources()?;
         let mix_layout = Arc::clone(&resources.mix_layout);
-        let clock = mixer.clock_handle();
         mixer.clock = Arc::new(clock.render_clock());
         let delivery = DeliveryQueue::new(&control.memory)?;
         mixer.defer_publications(delivery.clone());

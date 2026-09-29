@@ -219,6 +219,7 @@ fn build_output_attempt(
         stream_config.sample_rate,
     );
     let prepared = runtime::prepare(
+        runtime::OutputPlatform::CURRENT,
         config,
         max_callback_frames,
         stream_config.channels as usize,
@@ -330,6 +331,7 @@ impl AudioOutputStream {
         let web_autoplay_resumed = std::sync::Arc::clone(&runtime_control.autoplay_resumed);
         if config.output_mode == AudioOutputMode::Manual {
             let prepared = runtime::prepare(
+                runtime::OutputPlatform::Native,
                 config,
                 config.buffer_size as usize,
                 2,

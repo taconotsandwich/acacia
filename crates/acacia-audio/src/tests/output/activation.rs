@@ -15,6 +15,7 @@ fn late_output_refusal_preserves_inherited_pause_clock_and_latency() {
     let config = config();
     let probe = AudioRuntimeControl::new(Default::default());
     let prepared = crate::output::runtime::prepare(
+        crate::output::runtime::OutputPlatform::Native,
         &config,
         8,
         1,
@@ -35,6 +36,7 @@ fn late_output_refusal_preserves_inherited_pause_clock_and_latency() {
     clock.set_paused(true);
     assert!(
         crate::output::runtime::prepare(
+            crate::output::runtime::OutputPlatform::Native,
             &config,
             8,
             1,
@@ -62,6 +64,7 @@ fn warming_uninstalled_output_keeps_updates_callbacks_and_clock_private() {
     clock.set_output_latency_frames(123);
     let capture_epoch = clock.session.capture_epoch();
     let prepared = crate::output::runtime::prepare(
+        crate::output::runtime::OutputPlatform::Native,
         &config,
         8,
         1,
