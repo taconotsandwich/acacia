@@ -16,6 +16,16 @@ mod counters;
 mod manual;
 mod storage;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+fn web_block_frames(config: &AudioConfig) -> usize {
+    // A browser can request several worklet quanta back-to-back for one
+    // 10 ms device period. Two tiny blocks can run dry before the producer
+    // wakes, especially while one block is only partially consumed. Keep a
+    // full device period in each block, rounded up to cover whole quanta.
+    let device_period_frames = (config.sample_rate as usize).div_ceil(100);
+    (config.buffer_size as usize).max(device_period_frames.next_power_of_two())
+}
+
 struct Block {
     samples: Box<[f32]>,
     playback: crate::voice::monitor::delivery::PlaybackBatch,
@@ -75,7 +85,11 @@ impl RenderProducer {
     ) -> Result<(Self, PreparedConsumer, Arc<DspClock>), crate::AudioError> {
         // A fixed device quantum (128 frames on AudioWorklet) must not reduce
         // the configured producer block size and its scheduling headroom.
-        let max_frames = max_frames.max(config.buffer_size as usize).max(1);
+        #[cfg(not(target_arch = "wasm32"))]
+        let block_frames = config.buffer_size as usize;
+        #[cfg(target_arch = "wasm32")]
+        let block_frames = web_block_frames(config);
+        let max_frames = max_frames.max(block_frames).max(1);
         let mut storage =
             storage::Storage::new(&control.memory, max_frames, channels, BLOCKS, BLOCKS)?;
         let mut free = Vec::with_capacity(BLOCKS);
@@ -95,7 +109,7 @@ impl RenderProducer {
         let (ready, ready_rx) = rtrb::RingBuffer::new(BLOCKS);
         let (recycled_tx, recycled) = rtrb::RingBuffer::new(BLOCKS);
         let counters = counters::FrameCounters::new(
-            config.buffer_size.max(1) as usize,
+            block_frames.clamp(1, max_frames),
             max_frames,
             &control.memory,
         )?;
@@ -108,7 +122,7 @@ impl RenderProducer {
             control: control.clone(),
             counters: counters.clone(),
             channels,
-            min_frames: config.buffer_size.max(1) as usize,
+            min_frames: block_frames.max(1),
             _queues: storage.queues.clone(),
         };
         let generation = control.current_generation();
