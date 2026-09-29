@@ -149,14 +149,19 @@ fn distance_rules_use_current_positions_and_reject_more_distant_incoming_sounds(
             h.events
                 .set_placement(b, Placement::At3D(glam::Vec3::X * (10.0 + distance)))
                 .unwrap();
-            h.events.update_spatial(
-                &crate::spatial::ListenerState {
-                    position: glam::Vec3::X * 10.0,
-                    ..Default::default()
-                },
-                0.01,
-                |_| None,
-            );
+            h.audio
+                .set_listener(
+                    0,
+                    Some(AudioListener {
+                        state: ListenerState {
+                            position: glam::Vec3::X * 10.0,
+                            ..Default::default()
+                        },
+                        ..Default::default()
+                    }),
+                )
+                .unwrap();
+            h.events.update_spatial(0.01, |_| None);
             let accepted = distance < 2.0
                 || distance == 2.0 && rule == ConcurrencyRule::StopFarthestThenOldest;
             assert_eq!(h.events.start(b, Quantization::Immediate).is_ok(), accepted);

@@ -278,7 +278,7 @@ fn quietest_selection_observes_accepted_raw_voice_volume_changes() {
 #[test]
 #[cfg(feature = "dimension-3d")]
 fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
-    for move_through_event in [false, true] {
+    for use_public_setter in [false, true] {
         let mut h = Harness::new(32);
         h.clip("tone", 48_000);
         h.audio
@@ -298,8 +298,16 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
             position: glam::Vec3::X * 13.0,
             ..Default::default()
         };
-        if move_through_event {
-            h.events.update_spatial(&listener, 0.01, |_| None);
+        if use_public_setter {
+            h.audio
+                .set_listener(
+                    0,
+                    Some(AudioListener {
+                        state: listener,
+                        ..Default::default()
+                    }),
+                )
+                .unwrap();
         } else {
             h.audio
                 .try_send(AudioCommand::SetListener {

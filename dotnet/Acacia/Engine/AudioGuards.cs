@@ -74,6 +74,7 @@ internal static class AudioGuards
 
     internal static void RequirePlayOptions(in AudioPlayOptions options, string name)
     {
+        options.Listeners?.Validate();
         options.Concurrency?.CopyNames();
         options.TimeStretch?.Validate();
         if (options.Spatializer is { } spatializer &&

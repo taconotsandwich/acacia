@@ -30,6 +30,8 @@ fields = [
     { name = "tempo", type = "f32" },
     { name = "transpose_semitones", type = "f32" },
     { name = "time_stretch_quality", type = "u8" },
+    { name = "listener_mask", type = "u8" },
+    { name = "listener_blend", type = "u8" },
 ]
 
 [[types]]

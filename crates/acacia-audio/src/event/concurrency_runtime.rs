@@ -31,7 +31,7 @@ impl AudioEvents {
 
     pub(super) fn refresh_concurrency_members(&mut self) {
         let mut concurrency = self.concurrency.lock();
-        let listener = concurrency.listener;
+        let listeners = concurrency.listeners;
         concurrency.prune_finished();
         for (id, instance) in &mut self.instances {
             if let Some(fade) = concurrency
@@ -55,7 +55,7 @@ impl AudioEvents {
                 .get_mut(&ConcurrencyPlayback::Event(*id))
             {
                 let order = current.order;
-                *current = member(instance, listener);
+                *current = member(instance, &listeners);
                 current.order = order;
             }
         }
@@ -116,7 +116,7 @@ impl AudioEvents {
                 },
             );
         }
-        let incoming = member(incoming, concurrency.listener);
+        let incoming = member(incoming, &concurrency.listeners);
         let now = concurrency.clock.current_samples();
         let rate = concurrency.clock.sample_rate();
         let victims = match concurrency.plan(&incoming, now, rate, victims) {
@@ -156,7 +156,7 @@ impl AudioEvents {
         instance: &mut EventInstance,
     ) {
         let mut concurrency = self.concurrency.lock();
-        let listener = concurrency.listener;
+        let listeners = concurrency.listeners;
         if let Some(fade) = concurrency
             .forced_stops
             .remove(&ConcurrencyPlayback::Event(id))
@@ -167,13 +167,13 @@ impl AudioEvents {
             concurrency.members.remove(&ConcurrencyPlayback::Event(id));
         } else if let Some(current) = concurrency.members.get_mut(&ConcurrencyPlayback::Event(id)) {
             let order = current.order;
-            *current = member(instance, listener);
+            *current = member(instance, &listeners);
             current.order = order;
         }
     }
 }
 
-fn member(instance: &EventInstance, listener: glam::Vec3) -> Member {
+fn member(instance: &EventInstance, listeners: &crate::ListenerSet) -> Member {
     #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
     let position: Option<glam::Vec3> = None;
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -195,11 +195,14 @@ fn member(instance: &EventInstance, listener: glam::Vec3) -> Member {
         protected: false,
         monitor: None,
         position,
+        listeners: Default::default(),
         owner: instance.concurrency_owner,
         order: 0,
         volume: (f64::from(instance.volume) * f64::from(instance.inherited.volume))
             .min(f64::from(f32::MAX)) as f32,
-        distance: position.map_or(0.0, |position| position.distance(listener)),
+        distance: position.map_or(0.0, |position| {
+            listeners.select(Default::default(), position).distance()
+        }),
     }
 }
 

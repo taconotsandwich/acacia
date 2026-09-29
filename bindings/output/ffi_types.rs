@@ -441,6 +441,26 @@ pub struct FfiAudioSidechain {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioListener {
+    pub position_x: f32,
+    pub position_y: f32,
+    pub position_z: f32,
+    pub forward_x: f32,
+    pub forward_y: f32,
+    pub forward_z: f32,
+    pub up_x: f32,
+    pub up_y: f32,
+    pub up_z: f32,
+    pub velocity_x: f32,
+    pub velocity_y: f32,
+    pub velocity_z: f32,
+    pub volume: f32,
+    pub weight: f32,
+    pub enabled: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioCone {
     pub inner_angle: f32,
     pub outer_angle: f32,

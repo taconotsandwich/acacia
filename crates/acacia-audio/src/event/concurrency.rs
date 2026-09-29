@@ -108,6 +108,7 @@ pub(crate) struct Member {
     pub volume: f32,
     pub distance: f32,
     pub position: Option<glam::Vec3>,
+    pub listeners: crate::ListenerSelection,
     pub protected: bool,
     pub monitor: Option<VoiceMonitor>,
 }
@@ -146,7 +147,7 @@ impl SharedConcurrency {
             stolen: 0,
             #[cfg(feature = "ffi")]
             polled_decisions: Vec::new(),
-            listener: glam::Vec3::ZERO,
+            listeners: Default::default(),
         })))
     }
 
@@ -166,7 +167,7 @@ pub(crate) struct Concurrency {
     #[cfg(feature = "ffi")]
     pub polled_decisions: Vec<ConcurrencyDecision>,
     pub clock: Arc<crate::DspClock>,
-    pub listener: glam::Vec3,
+    pub listeners: crate::ListenerSet,
     pub settings: HashMap<String, ConcurrencySettings>,
     pub members: BTreeMap<ConcurrencyPlayback, Member>,
     pub forced_stops: BTreeMap<ConcurrencyPlayback, Fade>,
@@ -183,12 +184,26 @@ pub(crate) struct AdmissionUndo {
 }
 
 impl Concurrency {
-    pub fn update_listener(&mut self, position: glam::Vec3) {
-        self.listener = position;
+    pub fn set_listener(
+        &mut self,
+        index: usize,
+        listener: Option<crate::AudioListener>,
+    ) -> Result<(), AudioError> {
+        self.listeners.set(index, listener)?;
+        self.refresh_distances();
+        Ok(())
+    }
+
+    pub fn reset_listeners(&mut self) {
+        self.listeners = Default::default();
+        self.refresh_distances();
+    }
+
+    fn refresh_distances(&mut self) {
         for member in self.members.values_mut() {
-            if let Some(source) = member.position {
-                member.distance = source.distance(position);
-            }
+            member.distance = member.position.map_or(0.0, |source| {
+                self.listeners.select(member.listeners, source).distance()
+            });
         }
     }
 

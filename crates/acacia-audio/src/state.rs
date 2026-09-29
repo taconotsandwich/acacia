@@ -38,6 +38,7 @@ pub struct AudioSourceKey {
 
 /// Game-side facts about a playing voice that the mixer never reports back.
 pub(crate) struct TrackedVoice {
+    pub(crate) listeners: std::sync::atomic::AtomicU16,
     pub(crate) ducking: crate::event::ducking::DuckingState,
     pub(crate) ducking_sent: f32,
     pub(crate) transition_source: Option<crate::voice::scoring::VirtualVoice>,
@@ -309,6 +310,7 @@ impl AudioState {
                 clock.sample_rate(),
             );
             concurrency.clock = Arc::clone(&clock);
+            concurrency.reset_listeners();
         }
         self.clock = clock;
         self.diagnostics = diagnostics;
@@ -435,6 +437,7 @@ mod automation;
 mod concurrency;
 mod effects;
 mod granular;
+mod listeners;
 mod modulation;
 mod options;
 pub(crate) mod oscillator;

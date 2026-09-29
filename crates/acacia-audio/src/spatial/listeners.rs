@@ -31,6 +31,23 @@ impl Default for ListenerSelection {
     }
 }
 
+impl ListenerSelection {
+    pub(crate) fn bits(self) -> u16 {
+        u16::from(self.mask) | ((self.blend as u16) << 8)
+    }
+
+    pub(crate) fn from_bits(bits: u16) -> Self {
+        Self {
+            mask: bits as u8,
+            blend: if bits & 0x100 == 0 {
+                ListenerBlend::Nearest
+            } else {
+                ListenerBlend::Weighted
+            },
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioListener {

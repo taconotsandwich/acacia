@@ -55,6 +55,7 @@ typedef struct acacia_audio_bus_info acacia_audio_bus_info;
 typedef struct acacia_audio_bus_meter acacia_audio_bus_meter;
 typedef struct acacia_audio_cpu_cost acacia_audio_cpu_cost;
 typedef struct acacia_audio_sidechain acacia_audio_sidechain;
+typedef struct acacia_audio_listener acacia_audio_listener;
 typedef struct acacia_audio_cone acacia_audio_cone;
 typedef struct acacia_audio_quantization acacia_audio_quantization;
 typedef struct acacia_audio_concurrency_decision acacia_audio_concurrency_decision;
@@ -389,6 +390,24 @@ struct acacia_ffi_volumetric_fog {
     float scattering;
     float absorption;
     float anisotropy;
+};
+
+struct acacia_audio_listener {
+    float position_x;
+    float position_y;
+    float position_z;
+    float forward_x;
+    float forward_y;
+    float forward_z;
+    float up_x;
+    float up_y;
+    float up_z;
+    float velocity_x;
+    float velocity_y;
+    float velocity_z;
+    float volume;
+    float weight;
+    uint8_t enabled;
 };
 
 struct acacia_audio_quantization {
@@ -1231,6 +1250,8 @@ struct acacia_audio_play_options {
     float tempo;
     float transpose_semitones;
     uint8_t time_stretch_quality;
+    uint8_t listener_mask;
+    uint8_t listener_blend;
 };
 
 struct acacia_ffi_network_identity {
@@ -2379,6 +2400,11 @@ float acacia_audio_bus_get_send(uint32_t source, uint32_t target, uint8_t pre_fa
 acacia_status_code acacia_audio_bus_remove_send(uint32_t source, uint32_t target, uint8_t pre_fader);
 acacia_status_code acacia_audio_bus_set_sidechain(uint32_t bus, uint32_t key, const acacia_audio_sidechain* settings);
 acacia_status_code acacia_audio_bus_clear_sidechain(uint32_t bus);
+acacia_status_code acacia_audio_set_listener(uint32_t index, const acacia_audio_listener* listener);
+acacia_status_code acacia_audio_get_listener(uint32_t index, acacia_audio_listener* listener, uint8_t* present);
+acacia_status_code acacia_audio_get_listeners(acacia_audio_listener* listeners, uint32_t count, uint8_t* present);
+acacia_status_code acacia_audio_voice_set_listeners(uint32_t voice, uint8_t mask, uint8_t blend);
+acacia_status_code acacia_audio_voice_get_listeners(uint32_t voice, uint8_t* mask, uint8_t* blend);
 acacia_status_code acacia_audio_voice_set_cone(uint32_t voice, const acacia_audio_cone* value);
 acacia_status_code acacia_audio_voice_set_occlusion(uint32_t voice, float occlusion, float obstruction);
 uint16_t acacia_audio_clock_get_ticks_per_quarter_note(void);

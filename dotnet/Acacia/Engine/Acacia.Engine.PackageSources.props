@@ -303,6 +303,7 @@
     <Compile Include="AudioGranular.cs" />
     <Compile Include="AudioTape.cs" />
     <Compile Include="AudioTimeStretch.cs" />
+    <Compile Include="AudioListeners.cs" />
     <Compile Include="AudioSourceGraph.cs" />
     <Compile Include="AudioSourceGraphPlayback.cs" />
     <Compile Include="AudioSourceGraphComposition.cs" />

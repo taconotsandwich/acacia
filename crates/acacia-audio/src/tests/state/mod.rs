@@ -101,6 +101,10 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     );
     state.master_volume = 0.25;
     state.speed_of_sound = 300.0;
+    state.set_listener(0, None).unwrap();
+    state
+        .set_listener(7, Some(crate::AudioListener::default()))
+        .unwrap();
 
     let replacement_config = AudioConfig {
         physical_voices: 4,
@@ -128,6 +132,7 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     assert!(state.tracked_audio_sources.is_empty());
     assert_eq!(state.master_volume(), 1.0);
     assert_eq!(state.speed_of_sound(), 330.0);
+    assert_eq!(state.listeners(), crate::ListenerSet::default());
 }
 
 #[test]

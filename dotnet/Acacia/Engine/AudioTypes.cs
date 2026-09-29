@@ -137,6 +137,7 @@ public readonly record struct AudioAttenuation
 /// <summary>Per-play overrides for one audio playback request.</summary>
 public readonly record struct AudioPlayOptions
 {
+    public AudioListenerSelection? Listeners { get; init; }
     public AudioConcurrencyOptions? Concurrency { get; init; }
     public AudioTimeStretchOptions? TimeStretch { get; init; }
     public AudioVoicePreset? Preset { get; init; }
@@ -207,6 +208,7 @@ internal enum FfiAudioPlayOptionFlags : uint
     IgnoreClipMarkers = 1u << 13,
     LoopRegion = 1u << 14,
     TimeStretch = 1u << 15,
+    Listeners = 1u << 17,
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -239,6 +241,8 @@ internal struct FfiAudioPlayOptions
     public float Tempo;
     public float TransposeSemitones;
     public byte TimeStretchQuality;
+    public byte ListenerMask;
+    public byte ListenerBlend;
 
     public static FfiAudioPlayOptions From(in AudioPlayOptions options)
     {
@@ -246,6 +250,12 @@ internal struct FfiAudioPlayOptions
 
         var ffi = new FfiAudioPlayOptions();
         var flags = FfiAudioPlayOptionFlags.None;
+        if (options.Listeners is { } listeners)
+        {
+            flags |= FfiAudioPlayOptionFlags.Listeners;
+            ffi.ListenerMask = listeners.Mask;
+            ffi.ListenerBlend = (byte)listeners.Blend;
+        }
         if (options.TimeStretch is { } timeStretch)
         {
             flags |= FfiAudioPlayOptionFlags.TimeStretch;

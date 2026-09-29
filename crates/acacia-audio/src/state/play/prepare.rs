@@ -187,6 +187,7 @@ impl AudioState {
             ),
         };
         let mut tracked = TrackedVoice {
+            listeners: std::sync::atomic::AtomicU16::new(options.listeners.bits()),
             ducking: Default::default(),
             ducking_sent: 1.0,
             transition_source: None,

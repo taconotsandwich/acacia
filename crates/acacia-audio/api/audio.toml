@@ -1737,6 +1737,77 @@ params = [
 ]
 
 [[types]]
+name = "AudioListener"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioListener"
+fields = [
+    { name = "position_x", type = "f32" },
+    { name = "position_y", type = "f32" },
+    { name = "position_z", type = "f32" },
+    { name = "forward_x", type = "f32" },
+    { name = "forward_y", type = "f32" },
+    { name = "forward_z", type = "f32" },
+    { name = "up_x", type = "f32" },
+    { name = "up_y", type = "f32" },
+    { name = "up_z", type = "f32" },
+    { name = "velocity_x", type = "f32" },
+    { name = "velocity_y", type = "f32" },
+    { name = "velocity_z", type = "f32" },
+    { name = "volume", type = "f32" },
+    { name = "weight", type = "f32" },
+    { name = "enabled", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_set_listener"
+returns = "StatusCode"
+params = [
+    { name = "index", type = "u32" },
+    { name = "listener", type = "*const AudioListener", web_single_value = true },
+]
+doc = "Set listener slot 0..7; null removes it. A full command queue preserves the previous listener."
+
+[[functions]]
+name = "acacia_audio_get_listener"
+returns = "StatusCode"
+params = [
+    { name = "index", type = "u32" },
+    { name = "listener", type = "*mut AudioListener", web_single_value = true },
+    { name = "present", type = "*mut u8", web_single_value = true },
+]
+doc = "Read the last accepted listener. An empty slot writes present=0 and a zeroed value."
+
+[[functions]]
+name = "acacia_audio_get_listeners"
+returns = "StatusCode"
+params = [
+    { name = "listeners", type = "*mut AudioListener", web_length = "count" },
+    { name = "count", type = "u32" },
+    { name = "present", type = "*mut u8", web_single_value = true },
+]
+doc = "Read all eight accepted listener slots and their presence mask in one snapshot. Count must equal eight."
+
+[[functions]]
+name = "acacia_audio_voice_set_listeners"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "mask", type = "u8" },
+    { name = "blend", type = "u8" },
+]
+doc = "Select listener slots for a voice. Blend is nearest (0) or normalized weighted (1); mask zero silences spatial playback."
+
+[[functions]]
+name = "acacia_audio_voice_get_listeners"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "mask", type = "*mut u8", web_single_value = true },
+    { name = "blend", type = "*mut u8", web_single_value = true },
+]
+
+[[types]]
 name = "AudioCone"
 kind = "struct"
 generate_ffi = true

@@ -164,6 +164,9 @@ impl AudioState {
         self.tracked_voices.insert(
             voice_id,
             TrackedVoice {
+                listeners: std::sync::atomic::AtomicU16::new(
+                    crate::ListenerSelection::default().bits(),
+                ),
                 ducking_sent: ducking.envelope.target,
                 ducking,
                 transition_source: None,

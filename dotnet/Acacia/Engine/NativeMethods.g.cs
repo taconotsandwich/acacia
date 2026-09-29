@@ -5408,6 +5408,125 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Set listener slot 0..7; null removes it. A full command queue preserves the previous listener.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_listener")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_set_listener_native(uint index, IntPtr listener);
+
+    internal static StatusCode acacia_audio_set_listener(uint index, IntPtr listener)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_set_listener_native(index, listener);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_set_listener_native(index, listener);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_set_listener", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read the last accepted listener. An empty slot writes present=0 and a zeroed value.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_listener")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_get_listener_native(uint index, IntPtr listener, IntPtr present);
+
+    internal static StatusCode acacia_audio_get_listener(uint index, IntPtr listener, IntPtr present)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_get_listener_native(index, listener, present);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_get_listener_native(index, listener, present);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_get_listener", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read all eight accepted listener slots and their presence mask in one snapshot. Count must equal eight.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_listeners")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_get_listeners_native(IntPtr listeners, uint count, IntPtr present);
+
+    internal static StatusCode acacia_audio_get_listeners(IntPtr listeners, uint count, IntPtr present)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_get_listeners_native(listeners, count, present);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_get_listeners_native(listeners, count, present);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_get_listeners", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Select listener slots for a voice. Blend is nearest (0) or normalized weighted (1); mask zero silences spatial playback.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_listeners")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_set_listeners_native(uint voice, byte mask, byte blend);
+
+    internal static StatusCode acacia_audio_voice_set_listeners(uint voice, byte mask, byte blend)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_set_listeners_native(voice, mask, blend);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_set_listeners_native(voice, mask, blend);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_listeners", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_listeners")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_get_listeners_native(uint voice, IntPtr mask, IntPtr blend);
+
+    internal static StatusCode acacia_audio_voice_get_listeners(uint voice, IntPtr mask, IntPtr blend)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_get_listeners_native(voice, mask, blend);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_get_listeners_native(voice, mask, blend);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_listeners", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_cone")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_voice_set_cone_native(uint voice, IntPtr value);

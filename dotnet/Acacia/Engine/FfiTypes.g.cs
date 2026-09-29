@@ -444,6 +444,26 @@ internal struct FfiAudioSidechain
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioListener
+{
+    public float PositionX;
+    public float PositionY;
+    public float PositionZ;
+    public float ForwardX;
+    public float ForwardY;
+    public float ForwardZ;
+    public float UpX;
+    public float UpY;
+    public float UpZ;
+    public float VelocityX;
+    public float VelocityY;
+    public float VelocityZ;
+    public float Volume;
+    public float Weight;
+    public byte Enabled;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioCone

@@ -103,14 +103,11 @@ fn builtin_speed_maps_motion_to_pitch_and_named_parameters_can_shadow_it() {
         h.events
             .set_placement(id, Placement::At3D(glam::Vec3::ZERO))
             .unwrap();
-        let listener = crate::spatial::ListenerState::default();
-        h.events
-            .update_spatial(&listener, 0.1, |_| Some(glam::Vec3::ZERO));
+        h.events.update_spatial(0.1, |_| Some(glam::Vec3::ZERO));
         h.events.start(id, Quantization::Immediate).unwrap();
         h.tick();
         h.render(64);
-        h.events
-            .update_spatial(&listener, 0.1, |_| Some(glam::Vec3::X));
+        h.events.update_spatial(0.1, |_| Some(glam::Vec3::X));
         h.tick();
         let voice = h.events.instance(id).unwrap().voices[0].id;
         assert_eq!(

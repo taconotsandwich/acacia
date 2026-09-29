@@ -1,0 +1,67 @@
+use super::AudioState;
+use crate::{AudioCommand, AudioError, AudioListener, ListenerSelection, ListenerSet, VoiceId};
+
+impl AudioState {
+    /// The last accepted listener configuration. Changes reach the mixer at
+    /// the next command boundary; a full queue leaves this snapshot unchanged.
+    pub fn listeners(&self) -> ListenerSet {
+        self.concurrency.lock().listeners
+    }
+
+    pub fn listener(&self, index: usize) -> Result<Option<AudioListener>, AudioError> {
+        validate_index(index)?;
+        Ok(self.listeners().get(index).copied())
+    }
+
+    /// Set one stable listener slot, or remove it with `None`.
+    pub fn set_listener(
+        &self,
+        index: usize,
+        listener: Option<AudioListener>,
+    ) -> Result<(), AudioError> {
+        validate_index(index)?;
+        if let Some(listener) = listener {
+            listener.validate()?;
+        }
+        self.try_send(AudioCommand::SetListener { index, listener })
+            .map_err(|_| AudioError::CommandQueueFull)
+    }
+
+    pub fn voice_listeners(&self, voice: VoiceId) -> Result<ListenerSelection, AudioError> {
+        if self.voice_state(voice) == crate::VoiceState::Inactive {
+            return Err(AudioError::NoVoiceSlot);
+        }
+        Ok(ListenerSelection::from_bits(
+            self.tracked(voice)?
+                .listeners
+                .load(std::sync::atomic::Ordering::Acquire),
+        ))
+    }
+
+    pub fn set_voice_listeners(
+        &self,
+        voice_id: VoiceId,
+        selection: ListenerSelection,
+    ) -> Result<(), AudioError> {
+        self.voice_listeners(voice_id)?;
+        self.try_send(AudioCommand::SetVoiceListeners {
+            voice_id,
+            selection,
+        })
+        .map_err(|_| AudioError::CommandQueueFull)
+    }
+}
+
+fn validate_index(index: usize) -> Result<(), AudioError> {
+    if index >= crate::MAX_LISTENERS {
+        return Err(AudioError::InvalidParameter {
+            name: "listener",
+            reason: "listener index must be in 0..8",
+        });
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "../tests/state/listeners.rs"]
+mod tests;

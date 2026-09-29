@@ -77,11 +77,10 @@ impl AudioEvents {
 
     pub fn update_spatial(
         &mut self,
-        listener: &crate::spatial::ListenerState,
         seconds: f32,
         mut position: impl FnMut(Placement) -> Option<glam::Vec3>,
     ) {
-        self.concurrency.lock().update_listener(listener.position);
+        let listeners = self.concurrency.lock().listeners;
         for instance in self.instances.values_mut() {
             let Some(location) = instance.placement.and_then(&mut position) else {
                 instance.builtins = [0.0; 4];
@@ -93,25 +92,44 @@ impl AudioEvents {
                 continue;
             };
             instance.position = Some(location);
-            let delta = location - listener.position;
-            let forward = listener.forward.normalize_or_zero();
-            let right = forward.cross(listener.up).normalize_or_zero();
-            let up = right.cross(forward).normalize_or_zero();
-            let direction = delta.normalize_or_zero();
             let speed =
                 crate::state::velocity_from_delta(instance.previous_position, location, seconds)
                     .length();
             instance.previous_position = Some(location);
-            instance.builtins = [
-                delta.length(),
-                direction
-                    .dot(right)
-                    .atan2(direction.dot(forward))
-                    .to_degrees(),
-                direction.dot(up).clamp(-1.0, 1.0).asin().to_degrees(),
-                speed,
-            ];
+            instance.builtins = spatial_builtins(&listeners, Default::default(), location, speed);
         }
         self.refresh_concurrency_members();
     }
+}
+
+pub(super) fn spatial_builtins(
+    listeners: &crate::ListenerSet,
+    selection: crate::ListenerSelection,
+    location: glam::Vec3,
+    speed: f32,
+) -> [f32; 4] {
+    let mix = listeners.select(selection, location);
+    let spatial = crate::SpatialParams {
+        position: location,
+        ..Default::default()
+    };
+    let Some((_, listener)) = mix.dominant(&spatial) else {
+        return [f32::MAX, 0.0, 0.0, speed];
+    };
+    let pose = listener.state;
+    let direction = (location.as_dvec3() - pose.position.as_dvec3()).normalize_or_zero();
+    let forward = pose.forward.as_dvec3().normalize_or_zero();
+    let right = forward
+        .cross(pose.up.as_dvec3().normalize_or_zero())
+        .normalize_or_zero();
+    let up = right.cross(forward).normalize_or_zero();
+    [
+        mix.distance(),
+        direction
+            .dot(right)
+            .atan2(direction.dot(forward))
+            .to_degrees() as f32,
+        direction.dot(up).clamp(-1.0, 1.0).asin().to_degrees() as f32,
+        speed,
+    ]
 }

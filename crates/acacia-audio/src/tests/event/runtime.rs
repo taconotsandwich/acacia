@@ -21,6 +21,8 @@ mod layer_seek;
 mod layer_stream_seek;
 #[path = "runtime/layers.rs"]
 mod layers;
+#[path = "runtime/listeners.rs"]
+mod listeners;
 #[path = "runtime/loop_progress.rs"]
 mod loop_progress;
 #[path = "runtime/modulation.rs"]
@@ -503,19 +505,16 @@ fn attached_event_follows_a_transform_without_an_audio_source_component() {
     h.events
         .set_placement(id, Placement::Attached3D(entity))
         .unwrap();
-    let listener = crate::spatial::ListenerState::default();
-    h.events
-        .update_spatial(&listener, 0.01, |_| Some(glam::Vec3::Z));
+    h.events.update_spatial(0.01, |_| Some(glam::Vec3::Z));
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     h.render(1);
-    h.events
-        .update_spatial(&listener, 0.01, |_| Some(glam::Vec3::X));
+    h.events.update_spatial(0.01, |_| Some(glam::Vec3::X));
     h.tick();
     h.render(1);
     let voice = h.engine.active_voices.iter().next().unwrap();
     assert_eq!(voice.spatial.as_ref().unwrap().position, glam::Vec3::X);
-    h.events.update_spatial(&listener, 0.01, |_| None);
+    h.events.update_spatial(0.01, |_| None);
     h.tick();
     h.render(1);
     h.tick();

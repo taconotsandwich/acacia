@@ -15,7 +15,6 @@ pub(crate) fn audio_event_update(
     mut beat: ResMut<'_, BeatClock>,
     assets: Res<'_, AssetServer>,
     mut notices: EventWriter<'_, AudioNotice>,
-    listener: Option<Res<'_, crate::spatial::ListenerState>>,
     time: Option<Res<'_, acacia_app::Time>>,
     #[cfg(feature = "dimension-3d")] positions_3d: acacia_ecs::Query<
         '_,
@@ -28,28 +27,25 @@ pub(crate) fn audio_event_update(
         Active,
     >,
 ) {
-    if let Some(listener) = listener {
-        events.update_spatial(
-            &listener,
-            time.map_or(0.0, |time| time.delta_secs()),
-            |placement| match placement {
-                #[cfg(feature = "dimension-3d")]
-                crate::Placement::At3D(position) => Some(position),
-                #[cfg(feature = "dimension-2d")]
-                crate::Placement::At2D(position) => Some(position.extend(0.0)),
-                #[cfg(feature = "dimension-3d")]
-                crate::Placement::Attached3D(entity) => positions_3d
-                    .iter()
-                    .find(|(id, _)| *id == entity)
-                    .map(|(_, transform)| transform.position),
-                #[cfg(feature = "dimension-2d")]
-                crate::Placement::Attached2D(entity) => positions_2d
-                    .iter()
-                    .find(|(id, _)| *id == entity)
-                    .map(|(_, transform)| transform.position.extend(0.0)),
-            },
-        );
-    }
+    events.update_spatial(
+        time.map_or(0.0, |time| time.delta_secs()),
+        |placement| match placement {
+            #[cfg(feature = "dimension-3d")]
+            crate::Placement::At3D(position) => Some(position),
+            #[cfg(feature = "dimension-2d")]
+            crate::Placement::At2D(position) => Some(position.extend(0.0)),
+            #[cfg(feature = "dimension-3d")]
+            crate::Placement::Attached3D(entity) => positions_3d
+                .iter()
+                .find(|(id, _)| *id == entity)
+                .map(|(_, transform)| transform.position),
+            #[cfg(feature = "dimension-2d")]
+            crate::Placement::Attached2D(entity) => positions_2d
+                .iter()
+                .find(|(id, _)| *id == entity)
+                .map(|(_, transform)| transform.position.extend(0.0)),
+        },
+    );
     fn resolve<T: acacia_core::Asset>(
         assets: &AssetServer,
         path: &str,

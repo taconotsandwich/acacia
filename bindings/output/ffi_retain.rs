@@ -399,6 +399,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_global_parameter();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_listener();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_get_listeners();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_master_volume();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_mix_format();
@@ -713,6 +717,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_global_parameter();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_set_listener();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_master_volume();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_paused();
@@ -819,6 +825,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_granular_status();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_listeners();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_loop_region();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_looping();
@@ -872,6 +880,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_voice_set_cone();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_granular();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_listeners();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_loop_region();
         #[cfg(feature = "acacia-audio")]
@@ -3233,6 +3243,10 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_global_parameter as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_listener as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_get_listeners as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_master_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_mix_format as *const () as usize);
@@ -3547,6 +3561,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_global_parameter as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_set_listener as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_master_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_paused as *const () as usize);
@@ -3653,6 +3669,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_granular_status as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_listeners as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_loop_region as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_looping as *const () as usize);
@@ -3706,6 +3724,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_voice_set_cone as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_granular as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_listeners as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_loop_region as *const () as usize);
     #[cfg(feature = "acacia-audio")]
