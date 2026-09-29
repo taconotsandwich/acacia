@@ -1,0 +1,240 @@
+use crate::AudioError;
+use serde::{Deserialize, Serialize};
+
+pub(crate) mod matrix;
+pub use matrix::ChannelMixMatrix;
+
+pub const MAX_AUDIO_CHANNELS: usize = 64;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[repr(u8)]
+pub enum Speaker {
+    FrontLeft,
+    FrontRight,
+    FrontCenter,
+    LowFrequency,
+    BackLeft,
+    BackRight,
+    FrontLeftOfCenter,
+    FrontRightOfCenter,
+    BackCenter,
+    SideLeft,
+    SideRight,
+    TopCenter,
+    TopFrontLeft,
+    TopFrontCenter,
+    TopFrontRight,
+    TopBackLeft,
+    TopBackCenter,
+    TopBackRight,
+}
+
+impl Speaker {
+    pub const ALL: [Self; 18] = [
+        Self::FrontLeft,
+        Self::FrontRight,
+        Self::FrontCenter,
+        Self::LowFrequency,
+        Self::BackLeft,
+        Self::BackRight,
+        Self::FrontLeftOfCenter,
+        Self::FrontRightOfCenter,
+        Self::BackCenter,
+        Self::SideLeft,
+        Self::SideRight,
+        Self::TopCenter,
+        Self::TopFrontLeft,
+        Self::TopFrontCenter,
+        Self::TopFrontRight,
+        Self::TopBackLeft,
+        Self::TopBackCenter,
+        Self::TopBackRight,
+    ];
+
+    pub fn from_id(id: u8) -> Result<Self, AudioError> {
+        Self::ALL
+            .get(usize::from(id))
+            .copied()
+            .ok_or_else(|| invalid("unknown speaker"))
+    }
+}
+
+/// Interleaved channel order. Discrete channels carry no speaker-position claim.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "LayoutData", into = "LayoutData")]
+pub struct SpeakerLayout(LayoutData);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum LayoutData {
+    Discrete { channels: u16 },
+    Speakers { speakers: Vec<Speaker> },
+}
+
+impl TryFrom<LayoutData> for SpeakerLayout {
+    type Error = AudioError;
+    fn try_from(data: LayoutData) -> Result<Self, Self::Error> {
+        match data {
+            LayoutData::Discrete { channels } => Self::discrete(channels),
+            LayoutData::Speakers { speakers } => Self::new(speakers),
+        }
+    }
+}
+
+impl From<SpeakerLayout> for LayoutData {
+    fn from(layout: SpeakerLayout) -> Self {
+        layout.0
+    }
+}
+
+impl SpeakerLayout {
+    pub fn discrete(channels: u16) -> Result<Self, AudioError> {
+        if channels == 0 || usize::from(channels) > MAX_AUDIO_CHANNELS {
+            return Err(invalid("channel count must be in 1..=64"));
+        }
+        Ok(Self(LayoutData::Discrete { channels }))
+    }
+
+    pub fn new(speakers: Vec<Speaker>) -> Result<Self, AudioError> {
+        if speakers.is_empty() || speakers.len() > Speaker::ALL.len() {
+            return Err(invalid(
+                "speaker layout must contain 1..=18 unique speakers",
+            ));
+        }
+        let mut mask = 0u32;
+        for speaker in &speakers {
+            let bit = 1 << *speaker as u8;
+            if mask & bit != 0 {
+                return Err(invalid("speaker layout contains a duplicate"));
+            }
+            mask |= bit;
+        }
+        Ok(Self(LayoutData::Speakers { speakers }))
+    }
+
+    pub fn channels(&self) -> usize {
+        match &self.0 {
+            LayoutData::Discrete { channels } => usize::from(*channels),
+            LayoutData::Speakers { speakers } => speakers.len(),
+        }
+    }
+
+    pub fn speakers(&self) -> Option<&[Speaker]> {
+        match &self.0 {
+            LayoutData::Discrete { .. } => None,
+            LayoutData::Speakers { speakers } => Some(speakers),
+        }
+    }
+
+    pub fn mono() -> Self {
+        Self::standard(&[Speaker::FrontCenter])
+    }
+    pub fn stereo() -> Self {
+        Self::standard(&[Speaker::FrontLeft, Speaker::FrontRight])
+    }
+    pub fn quad() -> Self {
+        Self::standard(&[
+            Speaker::FrontLeft,
+            Speaker::FrontRight,
+            Speaker::BackLeft,
+            Speaker::BackRight,
+        ])
+    }
+    pub fn surround_5_1() -> Self {
+        Self::standard(&[
+            Speaker::FrontLeft,
+            Speaker::FrontRight,
+            Speaker::FrontCenter,
+            Speaker::LowFrequency,
+            Speaker::SideLeft,
+            Speaker::SideRight,
+        ])
+    }
+    pub fn surround_7_1() -> Self {
+        Self::standard(&[
+            Speaker::FrontLeft,
+            Speaker::FrontRight,
+            Speaker::FrontCenter,
+            Speaker::LowFrequency,
+            Speaker::BackLeft,
+            Speaker::BackRight,
+            Speaker::SideLeft,
+            Speaker::SideRight,
+        ])
+    }
+    pub fn surround_7_1_4() -> Self {
+        Self::standard(&[
+            Speaker::FrontLeft,
+            Speaker::FrontRight,
+            Speaker::FrontCenter,
+            Speaker::LowFrequency,
+            Speaker::BackLeft,
+            Speaker::BackRight,
+            Speaker::SideLeft,
+            Speaker::SideRight,
+            Speaker::TopFrontLeft,
+            Speaker::TopFrontRight,
+            Speaker::TopBackLeft,
+            Speaker::TopBackRight,
+        ])
+    }
+
+    pub fn for_channels(channels: u16) -> Result<Self, AudioError> {
+        match channels {
+            1 => Ok(Self::mono()),
+            2 => Ok(Self::stereo()),
+            _ => Self::discrete(channels),
+        }
+    }
+
+    pub fn from_wave_mask(mask: u32, channels: u16) -> Result<Self, AudioError> {
+        if mask == 0 {
+            return Self::for_channels(channels);
+        }
+        if mask >> Speaker::ALL.len() != 0 || mask.count_ones() != u32::from(channels) {
+            return Err(invalid(
+                "WAVE speaker mask must name exactly the declared channels",
+            ));
+        }
+        Self::new(
+            Speaker::ALL
+                .into_iter()
+                .filter(|speaker| mask & (1 << *speaker as u8) != 0)
+                .collect(),
+        )
+    }
+
+    /// WAVE masks require ascending speaker-bit order; a reordered layout has no mask.
+    pub fn wave_mask(&self) -> Option<u32> {
+        let speakers = self.speakers()?;
+        if speakers
+            .windows(2)
+            .any(|pair| pair[0] as u8 >= pair[1] as u8)
+        {
+            return None;
+        }
+        Some(
+            speakers
+                .iter()
+                .fold(0, |mask, speaker| mask | (1 << *speaker as u8)),
+        )
+    }
+
+    fn standard(speakers: &[Speaker]) -> Self {
+        Self(LayoutData::Speakers {
+            speakers: speakers.to_vec(),
+        })
+    }
+}
+
+pub(super) fn invalid(reason: &'static str) -> AudioError {
+    AudioError::InvalidParameter {
+        name: "channel layout",
+        reason,
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/channels.rs"]
+mod tests;

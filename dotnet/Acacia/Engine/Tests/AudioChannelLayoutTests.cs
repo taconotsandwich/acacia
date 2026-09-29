@@ -1,0 +1,73 @@
+using System.Runtime.InteropServices;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public class AudioChannelLayoutTests
+{
+    [Fact]
+    public void WaveMasksPreserveOrderAndValidateSpeakerIdentity()
+    {
+        Assert.Equal(22, Marshal.SizeOf<FfiAudioSpeakerLayout>());
+        var side = AudioSpeakerLayout.FromWaveMask(0x60f, 6);
+        var rear = AudioSpeakerLayout.FromWaveMask(0x3f, 6);
+        Assert.Equal(AudioSpeakerLayout.Surround51.Speakers.ToArray(), side.Speakers.ToArray());
+        Assert.Equal(AudioSpeaker.BackLeft, rear.Speakers[4]);
+        Assert.Equal(0x60fu, side.WaveMask);
+        Assert.Equal(0x3fu, rear.WaveMask);
+        Assert.True(AudioSpeakerLayout.ForChannels(6).IsDiscrete);
+        Assert.Null(AudioSpeakerLayout.ForChannels(6).WaveMask);
+        Assert.Null(new AudioSpeakerLayout([AudioSpeaker.FrontRight, AudioSpeaker.FrontLeft]).WaveMask);
+        Assert.Throws<ArgumentException>(() => new AudioSpeakerLayout([AudioSpeaker.FrontLeft, AudioSpeaker.FrontLeft]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioSpeakerLayout([(AudioSpeaker)255]));
+        Assert.Throws<InvalidOperationException>(() => AudioSpeakerLayout.FromWaveMask(0x60f, 8));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioSpeakerLayout.Discrete(65));
+    }
+
+    [Fact]
+    public void NativeDownmixRoutesCenterAndSurroundWhileDiscardingLfe()
+    {
+        var matrix = AudioChannelMixMatrix.ForLayouts(AudioSpeakerLayout.Surround51, AudioSpeakerLayout.Stereo);
+        float[] output = new float[2];
+        matrix.Process([1, 2, 4, 1000, 8, 16], output);
+        float half = MathF.Sqrt(0.5f);
+        Assert.Equal(1 + 12 * half, output[0], 5);
+        Assert.Equal(2 + 20 * half, output[1], 5);
+        Assert.Equal(0f, matrix[0, 3]);
+        Assert.Equal(0f, matrix[1, 3]);
+    }
+
+    [Fact]
+    public void UpmixAndReorderedSpeakersUseTheSharedMatrix()
+    {
+        var matrix = AudioChannelMixMatrix.ForLayouts(AudioSpeakerLayout.Stereo, AudioSpeakerLayout.Surround714);
+        float[] output = new float[12];
+        matrix.Process([0.25f, -0.5f], output);
+        Assert.Equal(new float[] { 0.25f, -0.5f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, output);
+        var swapped = AudioChannelMixMatrix.ForLayouts(AudioSpeakerLayout.Stereo,
+            new AudioSpeakerLayout([AudioSpeaker.FrontRight, AudioSpeaker.FrontLeft]));
+        float[] stereo = new float[2];
+        swapped.Process([1, 2], stereo);
+        Assert.Equal(new float[] { 2, 1 }, stereo);
+    }
+
+    [Fact]
+    public void ExplicitGainsSupportInversionAndRejectPartialOrOverlappingFrames()
+    {
+        float[] authored = [0, -1, 2, 0];
+        var matrix = new AudioChannelMixMatrix(2, 2, authored);
+        authored[1] = 0;
+        float[] output = new float[4];
+        matrix.Process([1, 2, 3, 4], output);
+        Assert.Equal(new float[] { -2, 2, -4, 6 }, output);
+        Assert.Throws<ArgumentException>(() => matrix.Process(new float[3], output));
+        Assert.Throws<ArgumentException>(() => matrix.Process(output, output));
+        Assert.Equal(new float[] { -2, 2, -4, 6 }, output);
+        Assert.Throws<ArgumentOutOfRangeException>(() => matrix[0, 0] = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => matrix[2, 0] = 1);
+        matrix[0, 1] = 0.5f;
+        matrix.Process([1, 2, 3, 4], output);
+        Assert.Equal(new float[] { 1, 2, 2, 6 }, output);
+        matrix.Process([], []);
+    }
+}

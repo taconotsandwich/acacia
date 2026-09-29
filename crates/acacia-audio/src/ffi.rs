@@ -42,6 +42,8 @@ pub(crate) fn status_from_audio_error(
 }
 
 mod bus_cost;
+mod channels;
+pub use channels::*;
 mod modulation;
 pub use modulation::*;
 mod modulator_control;

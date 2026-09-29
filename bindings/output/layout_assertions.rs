@@ -255,6 +255,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioListener, volume) == 48);
     assert!(std::mem::offset_of!(FfiAudioListener, weight) == 52);
     assert!(std::mem::offset_of!(FfiAudioListener, enabled) == 56);
+    assert!(std::mem::size_of::<FfiAudioSpeakerLayout>() == 22);
+    assert!(std::mem::offset_of!(FfiAudioSpeakerLayout, channels) == 0);
+    assert!(std::mem::offset_of!(FfiAudioSpeakerLayout, speaker_count) == 2);
+    assert!(std::mem::offset_of!(FfiAudioSpeakerLayout, speakers) == 4);
+    assert!(std::mem::offset_of!(FfiAudioMixMatrix, input_channels) == 0);
+    assert!(std::mem::offset_of!(FfiAudioMixMatrix, output_channels) == 2);
     assert!(std::mem::size_of::<FfiAudioCone>() == 24);
     assert!(std::mem::offset_of!(FfiAudioCone, inner_angle) == 0);
     assert!(std::mem::offset_of!(FfiAudioCone, outer_angle) == 4);

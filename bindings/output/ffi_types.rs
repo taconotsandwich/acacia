@@ -463,6 +463,23 @@ pub struct FfiAudioListener {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioSpeakerLayout {
+    pub channels: u16,
+    pub speaker_count: u16,
+    pub speakers: [u8; 18],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioMixMatrix {
+    pub input_channels: u16,
+    pub output_channels: u16,
+    pub gains: *const f32,
+    pub gain_count: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioCone {
     pub inner_angle: f32,
     pub outer_angle: f32,

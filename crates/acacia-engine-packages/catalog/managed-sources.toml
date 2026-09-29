@@ -333,6 +333,8 @@ files = [
   "AudioTape.cs",
   "AudioTimeStretch.cs",
   "AudioListeners.cs",
+  "AudioSpeakerLayout.cs",
+  "AudioChannelMixMatrix.cs",
   "AudioSourceGraph.cs",
   "AudioSourceGraphPlayback.cs",
   "AudioSourceGraphComposition.cs",

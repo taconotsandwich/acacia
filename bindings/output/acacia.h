@@ -56,6 +56,8 @@ typedef struct acacia_audio_bus_meter acacia_audio_bus_meter;
 typedef struct acacia_audio_cpu_cost acacia_audio_cpu_cost;
 typedef struct acacia_audio_sidechain acacia_audio_sidechain;
 typedef struct acacia_audio_listener acacia_audio_listener;
+typedef struct acacia_audio_speaker_layout acacia_audio_speaker_layout;
+typedef struct acacia_audio_mix_matrix acacia_audio_mix_matrix;
 typedef struct acacia_audio_cone acacia_audio_cone;
 typedef struct acacia_audio_quantization acacia_audio_quantization;
 typedef struct acacia_audio_concurrency_decision acacia_audio_concurrency_decision;
@@ -462,6 +464,12 @@ struct acacia_b_vec2 {
     uint8_t y;
 };
 
+struct acacia_audio_speaker_layout {
+    uint16_t channels;
+    uint16_t speaker_count;
+    uint8_t speakers[18];
+};
+
 struct acacia_mesh_renderer {
     acacia_asset_ref_t material;
     uint16_t sort_order;
@@ -620,6 +628,13 @@ struct acacia_audio_bus_meter {
     uint32_t channels;
     float peak[8];
     float rms[8];
+};
+
+struct acacia_audio_mix_matrix {
+    uint16_t input_channels;
+    uint16_t output_channels;
+    const float* gains;
+    uint32_t gain_count;
 };
 
 struct acacia_audio_concurrency_settings {
@@ -2410,6 +2425,11 @@ float acacia_audio_bus_get_send(uint32_t source, uint32_t target, uint8_t pre_fa
 acacia_status_code acacia_audio_bus_remove_send(uint32_t source, uint32_t target, uint8_t pre_fader);
 acacia_status_code acacia_audio_bus_set_sidechain(uint32_t bus, uint32_t key, const acacia_audio_sidechain* settings);
 acacia_status_code acacia_audio_bus_clear_sidechain(uint32_t bus);
+acacia_status_code acacia_audio_layout_validate(const acacia_audio_speaker_layout* input);
+acacia_status_code acacia_audio_layout_from_wave_mask(uint32_t mask, uint16_t channels, acacia_audio_speaker_layout* output);
+acacia_status_code acacia_audio_layout_get_wave_mask(const acacia_audio_speaker_layout* input, uint32_t* mask, uint8_t* present);
+acacia_status_code acacia_audio_mix_matrix_default(const acacia_audio_speaker_layout* input, const acacia_audio_speaker_layout* output, float* gains, uint32_t capacity);
+acacia_status_code acacia_audio_mix_matrix_process(const acacia_audio_mix_matrix* matrix, const float* input, uint32_t input_samples, float* output, uint32_t output_samples);
 acacia_status_code acacia_audio_set_listener(uint32_t index, const acacia_audio_listener* listener);
 acacia_status_code acacia_audio_get_listener(uint32_t index, acacia_audio_listener* listener, uint8_t* present);
 acacia_status_code acacia_audio_get_listeners(acacia_audio_listener* listeners, uint32_t count, uint8_t* present);

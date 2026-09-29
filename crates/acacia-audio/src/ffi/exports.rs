@@ -3,6 +3,11 @@ use super::*;
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_layout_validate,
+        acacia_audio_layout_from_wave_mask,
+        acacia_audio_layout_get_wave_mask,
+        acacia_audio_mix_matrix_default,
+        acacia_audio_mix_matrix_process,
         acacia_audio_plugin_load,
         acacia_audio_plugin_unload,
         acacia_audio_plugin_get_count,

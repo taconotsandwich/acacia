@@ -466,6 +466,23 @@ internal struct FfiAudioListener
     public byte Enabled;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiAudioSpeakerLayout
+{
+    public ushort Channels;
+    public ushort SpeakerCount;
+    public fixed byte Speakers[18];
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioMixMatrix
+{
+    public ushort InputChannels;
+    public ushort OutputChannels;
+    public IntPtr Gains;
+    public uint GainCount;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioCone

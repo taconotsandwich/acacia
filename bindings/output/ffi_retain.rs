@@ -491,6 +491,9 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_input_stop_monitor();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_input_subscribe_pcm();
+        fn acacia_audio_layout_from_wave_mask();
+        fn acacia_audio_layout_get_wave_mask();
+        fn acacia_audio_layout_validate();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_listener2d_get_index();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
@@ -515,6 +518,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_listener3d_set_volume();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_listener3d_set_weight();
+        fn acacia_audio_mix_matrix_default();
+        fn acacia_audio_mix_matrix_process();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_find_bus();
         #[cfg(feature = "acacia-audio")]
@@ -3354,6 +3359,9 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_input_stop_monitor as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_input_subscribe_pcm as *const () as usize);
+    black_box(acacia_audio_layout_from_wave_mask as *const () as usize);
+    black_box(acacia_audio_layout_get_wave_mask as *const () as usize);
+    black_box(acacia_audio_layout_validate as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_listener2d_get_index as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
@@ -3378,6 +3386,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_listener3d_set_volume as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_listener3d_set_weight as *const () as usize);
+    black_box(acacia_audio_mix_matrix_default as *const () as usize);
+    black_box(acacia_audio_mix_matrix_process as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_find_bus as *const () as usize);
     #[cfg(feature = "acacia-audio")]

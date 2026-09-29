@@ -1829,6 +1829,78 @@ fields = [
     { name = "enabled", type = "u8" },
 ]
 
+[[types]]
+name = "AudioSpeakerLayout"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioSpeakerLayout"
+fields = [
+    { name = "channels", type = "u16" },
+    { name = "speaker_count", type = "u16" },
+    { name = "speakers", type = "[u8; 18]" },
+]
+
+[[types]]
+name = "AudioMixMatrix"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioMixMatrix"
+fields = [
+    { name = "input_channels", type = "u16" },
+    { name = "output_channels", type = "u16" },
+    { name = "gains", type = "*const f32" },
+    { name = "gain_count", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_layout_validate"
+returns = "StatusCode"
+params = [{ name = "input", type = "*const AudioSpeakerLayout", web_single_value = true }]
+doc = "Check that a speaker layout is valid."
+
+[[functions]]
+name = "acacia_audio_layout_from_wave_mask"
+returns = "StatusCode"
+params = [
+    { name = "mask", type = "u32" },
+    { name = "channels", type = "u16" },
+    { name = "output", type = "*mut AudioSpeakerLayout", web_single_value = true },
+]
+doc = "Build a speaker layout from a WAVE channel mask; mask 0 picks the default layout for the channel count."
+
+[[functions]]
+name = "acacia_audio_layout_get_wave_mask"
+returns = "StatusCode"
+params = [
+    { name = "input", type = "*const AudioSpeakerLayout", web_single_value = true },
+    { name = "mask", type = "*mut u32", web_single_value = true },
+    { name = "present", type = "*mut u8", web_single_value = true },
+]
+doc = "Read the WAVE channel mask of a layout. Present is 0 for discrete or reordered layouts, which have none."
+
+[[functions]]
+name = "acacia_audio_mix_matrix_default"
+returns = "StatusCode"
+params = [
+    { name = "input", type = "*const AudioSpeakerLayout", web_single_value = true },
+    { name = "output", type = "*const AudioSpeakerLayout", web_single_value = true },
+    { name = "gains", type = "*mut f32", web_length = "capacity" },
+    { name = "capacity", type = "u32" },
+]
+doc = "Write row-major gains, with output channels as rows and input channels as columns. Capacity must equal the product of channel counts."
+
+[[functions]]
+name = "acacia_audio_mix_matrix_process"
+returns = "StatusCode"
+params = [
+    { name = "matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "input", type = "*const f32", web_length = "input_samples" },
+    { name = "input_samples", type = "u32" },
+    { name = "output", type = "*mut f32", web_length = "output_samples" },
+    { name = "output_samples", type = "u32" },
+]
+doc = "Convert complete interleaved frames without allocation. Input, output and gains may not overlap writable output. Validation precedes writes."
+
 [[functions]]
 name = "acacia_audio_set_listener"
 returns = "StatusCode"

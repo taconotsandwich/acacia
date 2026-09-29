@@ -5599,6 +5599,116 @@ internal static partial class NativeMethods
     }
 
 #endif
+    /// <summary>Check that a speaker layout is valid.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_layout_validate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_layout_validate_native(IntPtr input);
+
+    internal static StatusCode acacia_audio_layout_validate(IntPtr input)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_layout_validate_native(input);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_layout_validate_native(input);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_layout_validate", __ffiStart);
+        }
+    }
+
+    /// <summary>Build a speaker layout from a WAVE channel mask; mask 0 picks the default layout for the channel count.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_layout_from_wave_mask")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_layout_from_wave_mask_native(uint mask, ushort channels, IntPtr output);
+
+    internal static StatusCode acacia_audio_layout_from_wave_mask(uint mask, ushort channels, IntPtr output)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_layout_from_wave_mask_native(mask, channels, output);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_layout_from_wave_mask_native(mask, channels, output);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_layout_from_wave_mask", __ffiStart);
+        }
+    }
+
+    /// <summary>Read the WAVE channel mask of a layout. Present is 0 for discrete or reordered layouts, which have none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_layout_get_wave_mask")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_layout_get_wave_mask_native(IntPtr input, IntPtr mask, IntPtr present);
+
+    internal static StatusCode acacia_audio_layout_get_wave_mask(IntPtr input, IntPtr mask, IntPtr present)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_layout_get_wave_mask_native(input, mask, present);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_layout_get_wave_mask_native(input, mask, present);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_layout_get_wave_mask", __ffiStart);
+        }
+    }
+
+    /// <summary>Write row-major gains, with output channels as rows and input channels as columns. Capacity must equal the product of channel counts.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mix_matrix_default")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_mix_matrix_default_native(IntPtr input, IntPtr output, IntPtr gains, uint capacity);
+
+    internal static StatusCode acacia_audio_mix_matrix_default(IntPtr input, IntPtr output, IntPtr gains, uint capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_mix_matrix_default_native(input, output, gains, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_mix_matrix_default_native(input, output, gains, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_mix_matrix_default", __ffiStart);
+        }
+    }
+
+    /// <summary>Convert complete interleaved frames without allocation. Input, output and gains may not overlap writable output. Validation precedes writes.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mix_matrix_process")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_mix_matrix_process_native(IntPtr matrix, IntPtr input, uint input_samples, IntPtr output, uint output_samples);
+
+    internal static StatusCode acacia_audio_mix_matrix_process(IntPtr matrix, IntPtr input, uint input_samples, IntPtr output, uint output_samples)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_mix_matrix_process_native(matrix, input, input_samples, output, output_samples);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_mix_matrix_process_native(matrix, input, input_samples, output, output_samples);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_mix_matrix_process", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Set listener slot 0..7; null removes it. A full command queue preserves the previous listener.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_listener")]

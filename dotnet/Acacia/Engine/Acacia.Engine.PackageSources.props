@@ -304,6 +304,8 @@
     <Compile Include="AudioTape.cs" />
     <Compile Include="AudioTimeStretch.cs" />
     <Compile Include="AudioListeners.cs" />
+    <Compile Include="AudioSpeakerLayout.cs" />
+    <Compile Include="AudioChannelMixMatrix.cs" />
     <Compile Include="AudioSourceGraph.cs" />
     <Compile Include="AudioSourceGraphPlayback.cs" />
     <Compile Include="AudioSourceGraphComposition.cs" />
