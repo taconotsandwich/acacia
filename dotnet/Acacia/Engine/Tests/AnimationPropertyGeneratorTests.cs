@@ -109,7 +109,7 @@ public class AnimationPropertyGeneratorTests
     {
         var result = Generate(member, "Intensity", "public partial class LampTrack { }", out _);
         var error = Assert.Single(result.Diagnostics);
-        Assert.Equal("ACACIA601", error.Id);
+        Assert.Equal("ACACIA901", error.Id);
         Assert.Contains("unsupported curve value type '" + valueType + "'", error.GetMessage());
         Assert.Contains("use float, Vector2, Vector3, Vector4, Quaternion, Color, bool, int, an enum or AssetRef<T>",
             error.GetMessage());
@@ -123,7 +123,7 @@ public class AnimationPropertyGeneratorTests
         var result = Generate("public enum Mode { Off, abcdefabcdefabcdefabcdefabcdefab } public Mode Current;",
             "Current", "public partial class LampTrack { }", out _);
         var error = Assert.Single(result.Diagnostics);
-        Assert.Equal("ACACIA601", error.Id);
+        Assert.Equal("ACACIA901", error.Id);
         Assert.Contains("enum member 'Game.Lamp.Mode.abcdefabcdefabcdefabcdefabcdefab' reads as an asset reference " +
             "and cannot be a timeline key", error.GetMessage());
         Assert.Empty(result.GeneratedSources);
@@ -178,7 +178,7 @@ public class AnimationPropertyGeneratorTests
             public sealed partial class TransformPosition { }
             """, out _);
         var error = Assert.Single(result.Diagnostics);
-        Assert.Equal("ACACIA601", error.Id);
+        Assert.Equal("ACACIA901", error.Id);
         Assert.Contains("'TransformPosition' is a built-in timeline track type name", error.GetMessage());
         Assert.Empty(result.GeneratedSources);
     }

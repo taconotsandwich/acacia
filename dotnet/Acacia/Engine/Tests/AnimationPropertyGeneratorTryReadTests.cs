@@ -39,7 +39,7 @@ public class AnimationPropertyGeneratorTryReadTests
     {
         var result = Generate(member, "Intensity", out _);
 
-        Assert.Equal("ACACIA601", Assert.Single(result.Diagnostics).Id);
+        Assert.Equal("ACACIA901", Assert.Single(result.Diagnostics).Id);
         Assert.Empty(result.GeneratedSources);
     }
 
