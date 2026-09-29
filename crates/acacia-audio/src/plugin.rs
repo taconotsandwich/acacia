@@ -446,7 +446,7 @@ fn audio_runtime(
                 active_generation: generation,
             });
             app.add_resource(AudioOutputDisabled);
-            let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+            let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
             AudioRuntimeHandles {
                 command_tx,
                 clock,

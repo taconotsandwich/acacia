@@ -13,7 +13,7 @@ impl ReclaimReceiver {
 
 use super::diagnostics::AudioDiagnostics;
 use super::state::ActiveVoice;
-use super::voice_table::MAX_PHYSICAL_VOICES;
+use super::voice_table::MAX_VIRTUAL_VOICES;
 use crate::command::{AudioCommand, SpatialParams};
 
 const RECLAIM_QUEUE_SPARE: usize = 64;
@@ -55,16 +55,16 @@ pub(crate) struct Reclaimer {
 impl Reclaimer {
     pub(crate) fn new(
         sender: ReclaimSender,
-        physical_voices: usize,
+        virtual_voices: usize,
         diagnostics: AudioDiagnostics,
     ) -> Self {
-        let mut pending = Vec::with_capacity(reclaim_capacity(physical_voices));
-        pending.resize_with(reclaim_capacity(physical_voices), || None);
+        let mut pending = Vec::with_capacity(reclaim_capacity(virtual_voices));
+        pending.resize_with(reclaim_capacity(virtual_voices), || None);
         Self {
             sender,
             pending: pending.into_boxed_slice(),
             diagnostics,
-            voice_reserve: 4 * physical_voices.clamp(1, MAX_PHYSICAL_VOICES),
+            voice_reserve: 4 * virtual_voices.clamp(1, MAX_VIRTUAL_VOICES),
         }
     }
 
@@ -77,7 +77,7 @@ impl Reclaimer {
         // Keep room for every active and scheduled voice even if the worker
         // stops draining, plus replacement voices and their transition payloads,
         // as well as every object the command can retire. Pending replacements
-        // together cannot exceed the physical voice capacity.
+        // together cannot exceed the retained voice capacity.
         let available = self.pending.iter().filter(|slot| slot.is_none()).count();
         if available >= self.voice_reserve + objects {
             true
@@ -123,8 +123,8 @@ impl Reclaimer {
     }
 }
 
-pub(crate) fn reclaim_channel(physical_voices: usize) -> (ReclaimSender, ReclaimReceiver) {
-    let (sender, receiver) = rtrb::RingBuffer::new(reclaim_capacity(physical_voices));
+pub(crate) fn reclaim_channel(virtual_voices: usize) -> (ReclaimSender, ReclaimReceiver) {
+    let (sender, receiver) = rtrb::RingBuffer::new(reclaim_capacity(virtual_voices));
     (sender, ReclaimReceiver(Arc::new(Mutex::new(receiver))))
 }
 
@@ -156,6 +156,6 @@ pub(crate) fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
     drained
 }
 
-fn reclaim_capacity(physical_voices: usize) -> usize {
-    4 * physical_voices.clamp(1, MAX_PHYSICAL_VOICES) + RECLAIM_QUEUE_SPARE
+fn reclaim_capacity(virtual_voices: usize) -> usize {
+    4 * virtual_voices.clamp(1, MAX_VIRTUAL_VOICES) + RECLAIM_QUEUE_SPARE
 }

@@ -26,6 +26,12 @@ public class AudioVoiceMonitorTests
         Assert.Equal(123UL, status.DroppedMarkers);
         Assert.True(status.Sustaining);
         Assert.False((status with { State = AudioRenderState.Scheduled }).IsTerminal);
+        var virtualized = AudioVoiceStatus.FromNative(new FfiAudioVoiceStatus {
+            State = (byte)AudioRenderState.Virtualized, PositionSeconds = 0.5,
+        });
+        Assert.False(virtualized.IsTerminal);
+        Assert.Equal(AudioRenderState.Virtualized, virtualized.State);
+        Assert.Equal(0.5, virtualized.PositionSeconds);
         Assert.Equal(40, Marshal.SizeOf<FfiAudioVoiceStatus>());
         Assert.Equal(16, Marshal.SizeOf<FfiAudioVoiceMarker>());
     }

@@ -111,7 +111,7 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
     {
         let config = config();
         let diagnostics = AudioDiagnostics::default();
-        let (reclaim_tx, reclaim_rx) = reclaim_channel(PHYSICAL);
+        let (reclaim_tx, reclaim_rx) = reclaim_channel(PLAYS);
         let mut mixer = MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim_tx);
         let driver = StreamDriver::new(PLAYS / 2, diagnostics.clone(), reclaim_rx).unwrap();
         let pcm = signal(buffer_rate);
@@ -147,7 +147,6 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
                         source: encoded.clone(),
                         codec: crate::AudioCodec::Wav,
                         source_rate: 44_100,
-                        output_rate: RATE,
                         channels: 2,
                         latency_ms: 1_500,
                         start_frame: 0,
@@ -217,7 +216,18 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
                 operations.deallocations, 0,
                 "callback {callback} deallocated"
             );
-            assert_eq!(mixer.active_voices.len(), PHYSICAL);
+            assert_eq!(
+                mixer.active_voices.len(),
+                (PHYSICAL + callback * 17).min(PLAYS)
+            );
+            assert_eq!(
+                mixer
+                    .active_voices
+                    .iter()
+                    .filter(|voice| voice.physical_slot.is_some())
+                    .count(),
+                PHYSICAL
+            );
             for frame in output.as_chunks::<2>().0 {
                 for channel in 0..2 {
                     assert!(frame[channel].is_finite());
@@ -233,6 +243,10 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
         let rms = (energy / (128 * FRAMES * 2) as f64).sqrt();
         timing::report(&timings, maximum_callback);
         println!(
+            "REALTIME_STREAM avg_us={} max_us={} underrun_frames={}",
+            stats.stream_avg_micros, stats.stream_max_micros, stats.stream_underrun_frames
+        );
+        println!(
             "REALTIME_STAGES max_callback={maximum_callback} max_apply_ms={:.3} mean_ms={:.3}",
             maximum_apply.as_secs_f64() * 1000.0,
             total.as_secs_f64() * 1000.0 / 128.0
@@ -244,7 +258,7 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
             stats.voices_rejected,
             stats.stream_starvations
         );
-        assert_eq!(stats.voices_rejected, (PLAYS - PHYSICAL) as u64);
+        assert_eq!(stats.voices_rejected, 0);
         assert_eq!(stats.stream_starvations, 0);
         assert!(rms > 0.01, "acceptance must render audible signal");
         assert!(

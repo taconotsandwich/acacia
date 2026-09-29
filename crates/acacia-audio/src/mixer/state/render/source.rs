@@ -172,6 +172,7 @@ pub(super) fn render_source(
             let next_source_position = convert_source_format_into(
                 &scratch.decoded,
                 ResampleSpec {
+                    render_samples: shape.render_samples,
                     history: voice.resample_history.samples(),
                     input_channels: clip_channels,
                     source_rate: source_rates,

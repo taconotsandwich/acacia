@@ -1,6 +1,27 @@
 use super::*;
 use crate::spatial::voice::SpatialVoiceState;
 
+pub(super) fn advance_virtual_gains(
+    voice: &mut ActiveVoice,
+    shape: RenderCallbackShape,
+    scratch: &mut RenderScratch,
+) {
+    voice.fade.advance_frames(shape.frames as u32);
+    voice.seek_ramp.advance_frames(shape.frames as u32);
+    for frame in 0..shape.frames {
+        pan_at(
+            &voice.pan_automation,
+            voice.pan,
+            &mut voice.modulators,
+            shape,
+            &scratch.sidechain_inputs,
+            frame,
+        );
+    }
+    scratch.processed.fill(0.0);
+    apply_fader(voice, shape, scratch);
+}
+
 pub(super) fn apply_voice_gains(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,

@@ -141,6 +141,7 @@ impl CaptureAdapter {
         let next = resample::convert_source_format_into(
             &self.staged,
             ResampleSpec {
+                render_samples: true,
                 history: self.history.samples(),
                 input_channels: channels,
                 source_rate: source_rate.into(),

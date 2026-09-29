@@ -62,6 +62,7 @@ pub(crate) fn streaming_input_frames(
 }
 
 pub(crate) struct ResampleSpec<'a> {
+    pub(crate) render_samples: bool,
     pub(crate) history: &'a [f32],
     pub(crate) input_channels: usize,
     pub(crate) source_rate: SourceRates<'a>,
@@ -93,6 +94,7 @@ pub(crate) fn convert_source_format_into(
     scratch: &mut ResampleScratch,
 ) -> f64 {
     let ResampleSpec {
+        render_samples,
         history,
         input_channels,
         source_rate,
@@ -127,7 +129,7 @@ pub(crate) fn convert_source_format_into(
     }
     let direct = source_rate.constant() == Some(f64::from(output_rate)) && source_phase == 0.0;
     output.resize(frames.saturating_mul(output_channels), 0.0);
-    let mut filter = (!direct).then(|| {
+    let mut filter = (!direct && render_samples).then(|| {
         filter::Filter::new(
             input,
             history,
@@ -146,22 +148,25 @@ pub(crate) fn convert_source_format_into(
         if position >= input_frames as f64 {
             break;
         }
-        let samples = if direct
-            || (source_rate.constant().is_none() && ratio == 1.0 && position.fract() == 0.0)
-        {
-            let mut samples = [0.0; 8];
-            samples[..input_channels]
-                .copy_from_slice(&input[position as usize * input_channels..][..input_channels]);
-            samples
-        } else {
-            let filter = filter.as_mut().expect("non-unity conversion filter");
-            filter.set_rate(ratio);
-            filter.frame(position)
-        };
-        remix_frame(
-            &samples[..input_channels],
-            &mut output[frame * output_channels..][..output_channels],
-        );
+        if render_samples {
+            let samples = if direct
+                || (source_rate.constant().is_none() && ratio == 1.0 && position.fract() == 0.0)
+            {
+                let mut samples = [0.0; 8];
+                samples[..input_channels].copy_from_slice(
+                    &input[position as usize * input_channels..][..input_channels],
+                );
+                samples
+            } else {
+                let filter = filter.as_mut().expect("non-unity conversion filter");
+                filter.set_rate(ratio);
+                filter.frame(position)
+            };
+            remix_frame(
+                &samples[..input_channels],
+                &mut output[frame * output_channels..][..output_channels],
+            );
+        }
         position = if let Some(rate) = source_rate.constant() {
             snap_source_frame(source_phase + (frame + 1) as f64 * rate / f64::from(output_rate))
         } else {

@@ -94,7 +94,7 @@ impl VoiceMonitor {
         let previous = route.state.load(Ordering::Relaxed);
         // Each prepared block carries its current state. If an earlier block
         // misses its deadline, the next copied block still publishes playback.
-        if previous < PlaybackState::Finished as u8 {
+        if !PlaybackState::from_code(previous).is_terminal() {
             route.state.store(state as u8, Ordering::Relaxed);
             let mut publications = route
                 .queue

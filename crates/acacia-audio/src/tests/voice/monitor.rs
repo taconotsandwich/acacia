@@ -79,6 +79,7 @@ fn completion_frees_game_side_capacity_and_retained_monitor_survives() {
 fn stop_pause_eviction_and_rejection_have_distinct_states() {
     let config = AudioConfig {
         physical_voices: 1,
+        virtual_voices: 1,
         ..Default::default()
     };
     let mut engine = MixerEngine::new_from_config(&config);

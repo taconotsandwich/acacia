@@ -216,12 +216,18 @@ impl AudioState {
     }
 
     pub fn voice_state(&self, voice_id: VoiceId) -> VoiceState {
-        if self
-            .tracked_voices
-            .get(&voice_id)
-            .is_some_and(|tracked| tracked.monitor.read().state.is_terminal())
-        {
-            return VoiceState::Inactive;
+        if let Some(tracked) = self.tracked_voices.get(&voice_id) {
+            let state = tracked.monitor.read().state;
+            if state.is_terminal() {
+                return VoiceState::Inactive;
+            }
+            if state == crate::PlaybackState::Virtualized
+                && self
+                    .find_voice(voice_id)
+                    .is_some_and(|voice| voice.state == VoiceState::Playing)
+            {
+                return VoiceState::Virtualized;
+            }
         }
         self.find_voice(voice_id)
             .map_or(VoiceState::Inactive, |voice| voice.state)

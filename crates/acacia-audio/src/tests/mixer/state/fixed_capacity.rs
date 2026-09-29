@@ -1,6 +1,7 @@
 fn fixed_capacity_config(physical_voices: u32) -> AudioConfig {
     AudioConfig {
         physical_voices,
+        virtual_voices: physical_voices,
         ..AudioConfig::default()
     }
 }
@@ -86,8 +87,8 @@ fn voice_tables_clamp_capacity_to_supported_range() {
 
     assert_eq!(minimum.active_voices.capacity(), 1);
     assert_eq!(minimum.scheduled_voices.capacity(), 1);
-    assert_eq!(maximum.active_voices.capacity(), 256);
-    assert_eq!(maximum.scheduled_voices.capacity(), 256);
+    assert_eq!(maximum.active_voices.capacity(), 4096);
+    assert_eq!(maximum.scheduled_voices.capacity(), 4096);
 }
 
 #[test]

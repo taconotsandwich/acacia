@@ -106,7 +106,6 @@ impl GraphStreamContext<'_> {
                 source,
                 codec: *codec,
                 source_rate: clip.sample_rate,
-                output_rate: clip.sample_rate,
                 channels: clip.channels,
                 latency_ms: self.buffers.ring_ms,
                 decode_frames: self.buffers.decode_frames,

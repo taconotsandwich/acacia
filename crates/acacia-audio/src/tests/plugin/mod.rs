@@ -115,6 +115,7 @@ fn plugin_without_output_shares_mixer_diagnostics_with_audio_state() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(AudioConfig {
         physical_voices: 1,
+        virtual_voices: 1,
         ..AudioConfig::default()
     });
     app.add_plugin(AudioPlugin::without_output());

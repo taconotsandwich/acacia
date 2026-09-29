@@ -90,6 +90,7 @@ impl GraphClip {
         let result = source::render_source(
             &mut self.voice,
             RenderCallbackShape {
+                render_samples: true,
                 frames: 1,
                 channels,
                 sample_rate: self.sample_rate,

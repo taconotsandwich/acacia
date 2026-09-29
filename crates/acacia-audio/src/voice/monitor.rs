@@ -22,9 +22,25 @@ pub enum PlaybackState {
     Stopped,
     Rejected,
     Evicted,
+    Virtualized,
 }
 
 impl PlaybackState {
+    pub(crate) fn from_code(code: u8) -> Self {
+        match code {
+            0 => Self::Pending,
+            1 => Self::Scheduled,
+            2 => Self::Playing,
+            3 => Self::Paused,
+            4 => Self::Stopping,
+            5 => Self::Finished,
+            6 => Self::Stopped,
+            7 => Self::Rejected,
+            9 => Self::Virtualized,
+            _ => Self::Evicted,
+        }
+    }
+
     pub fn is_terminal(self) -> bool {
         matches!(
             self,
@@ -141,17 +157,7 @@ impl VoiceMonitor {
 
     pub fn read(&self) -> VoiceStatus {
         let packed = self.0.status.load(Ordering::Acquire);
-        let state = match packed & 15 {
-            0 => PlaybackState::Pending,
-            1 => PlaybackState::Scheduled,
-            2 => PlaybackState::Playing,
-            3 => PlaybackState::Paused,
-            4 => PlaybackState::Stopping,
-            5 => PlaybackState::Finished,
-            6 => PlaybackState::Stopped,
-            7 => PlaybackState::Rejected,
-            _ => PlaybackState::Evicted,
-        };
+        let state = PlaybackState::from_code((packed & 15) as u8);
         VoiceStatus {
             state,
             dsp_sample: packed >> 4,
@@ -166,7 +172,8 @@ impl VoiceMonitor {
         let mut current = self.0.status.load(Ordering::Acquire);
         loop {
             let old_state = current & 15;
-            if old_state >= PlaybackState::Finished as u64 || old_state == state as u64 {
+            if PlaybackState::from_code(old_state as u8).is_terminal() || old_state == state as u64
+            {
                 return;
             }
             match self

@@ -183,7 +183,11 @@ impl LatencyCompensation {
             || self.sample_rate != rate
             || self.bus_count != graph.buses.len()
             || self.send_count != graph.layout.sends.len()
-            || self.voice_count != voices.slots().len()
+            || voices.slots().iter().flatten().any(|voice| {
+                voice
+                    .physical_slot
+                    .is_some_and(|slot| slot >= self.voice_count)
+            })
         {
             self.active = false;
             self.reset();
@@ -191,12 +195,14 @@ impl LatencyCompensation {
                 .report(LatencyCompensationState::FormatMismatch, 0);
             return;
         }
-        for (slot, voice) in voices.slots().iter().enumerate() {
+        for slot in 0..self.voice_count {
+            let voice = voices
+                .slots()
+                .iter()
+                .flatten()
+                .find(|voice| voice.physical_slot == Some(slot));
             for route in 0..VOICE_ROUTES {
-                if voice
-                    .as_ref()
-                    .is_none_or(|voice| route > 0 && voice.sends[route - 1].is_none())
-                {
+                if voice.is_none_or(|voice| route > 0 && voice.sends[route - 1].is_none()) {
                     self.lines[slot * VOICE_ROUTES + route].reset();
                 }
             }
@@ -224,7 +230,12 @@ impl LatencyCompensation {
             .copied()
             .max()
             .unwrap_or(0);
-        for voice in voices.slots().iter().flatten() {
+        for voice in voices
+            .slots()
+            .iter()
+            .flatten()
+            .filter(|voice| voice.physical_slot.is_some())
+        {
             let latency = self.voice_latency(voice);
             let bus = graph.layout.index(voice.bus).unwrap_or(0);
             required = required.max(latency.saturating_add(self.path[bus]));

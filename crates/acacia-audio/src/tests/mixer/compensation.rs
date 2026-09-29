@@ -133,6 +133,41 @@ fn compensation_keeps_short_voice_alive_until_its_delay_drains() {
 }
 
 #[test]
+fn compensation_tracks_physical_slots_when_retained_voice_indices_exceed_the_budget() {
+    let mut h = Harness::new();
+    h.mixer.set_latency_compensation(8).unwrap();
+    let low = h.play(&[0.25; 4], 0, true);
+    let mut high = Vec::new();
+    let clip = AudioClip::buffered(std::sync::Arc::from([0.0; 4]), 1_000, 1, 4, 0.004);
+    for _ in 0..5 {
+        high.push(
+            h.audio
+                .play(
+                    &clip,
+                    &PlayOptions {
+                        priority: 255,
+                        looping: true,
+                        ..Default::default()
+                    },
+                )
+                .unwrap(),
+        );
+    }
+    assert_eq!(h.render::<8>(), [0.0; 8]);
+    assert_eq!(h.audio.voice_state(low), VoiceState::Virtualized);
+    assert_eq!(
+        h.mixer.latency_compensation().state,
+        LatencyCompensationState::Active
+    );
+    for voice in high {
+        h.audio.stop(voice, Fade::NONE).unwrap();
+    }
+    assert_eq!(h.render::<8>(), [0.0; 8]);
+    assert_eq!(h.render::<1>(), [0.25]);
+    assert_eq!(h.audio.voice_state(low), VoiceState::Playing);
+}
+
+#[test]
 fn compensation_reports_budget_failures_and_recovers_after_effect_bypass() {
     let mut h = Harness::new();
     h.mixer.set_latency_compensation(4).unwrap();

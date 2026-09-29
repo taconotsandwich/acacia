@@ -120,6 +120,7 @@ fn render_prepared(
         let next = convert_source_format_into(
             processor.samples(),
             ResampleSpec {
+                render_samples: true,
                 history: voice.resample_history.samples(),
                 input_channels: channels,
                 source_rate: rate.into(),

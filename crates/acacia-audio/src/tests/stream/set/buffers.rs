@@ -1,4 +1,6 @@
 use super::*;
+use crate::mixer::{limits::RenderLimits, state::MixerEngine};
+use crate::{AudioCommand, AudioConfig, VoiceId, VoiceSource, VoiceStart};
 
 fn configured_stream(
     set: &mut StreamSet,
@@ -6,7 +8,7 @@ fn configured_stream(
     decode_frames: usize,
     rate: u32,
 ) -> StreamingVoiceConsumer {
-    let (producer, consumer) = streaming_voice_with_latency(48_000, 1, 1000).unwrap();
+    let (producer, consumer) = streaming_voice_with_latency(rate, 1, 1000).unwrap();
     set.open(StreamRequest {
         restart: None,
         decode_frames,
@@ -38,39 +40,61 @@ fn worker_round_honors_each_streams_decode_quantum_without_starving_its_neighbor
 }
 
 #[test]
-fn small_and_large_refills_preserve_resampled_duration_and_pcm() {
+fn small_and_large_refills_match_buffered_duration_and_pcm() {
     for decode_frames in [128, 1024, 16_384] {
         for rate in [8_000, 44_100, 192_000] {
             let count = Arc::new(AtomicUsize::new(0));
             let mut set = StreamSet::new(1, AudioDiagnostics::default());
             let consumer = configured_stream(&mut set, &count, decode_frames, rate);
-            let mut stream = consumer.claim();
+            let mut stream = MixerEngine::new_from_config(&AudioConfig::default());
+            let mut buffer = MixerEngine::new_from_config(&AudioConfig::default());
+            for engine in [&mut stream, &mut buffer] {
+                engine.prepare_render(RenderLimits::new(333, 1), 48_000);
+            }
+            stream
+                .apply_command(AudioCommand::PlayStream {
+                    voice_id: VoiceId(1),
+                    stream: consumer,
+                    release: None,
+                    start: VoiceStart::default(),
+                })
+                .unwrap();
+            buffer
+                .apply_command(AudioCommand::PlayVoice {
+                    voice_id: VoiceId(1),
+                    source: VoiceSource::Buffer,
+                    clip_data: (0..48_000)
+                        .map(|frame| frame as f32 / 48_000.0)
+                        .collect::<Vec<_>>()
+                        .into(),
+                    clip_sample_rate: rate,
+                    clip_channels: 1,
+                    start: VoiceStart::default(),
+                })
+                .unwrap();
             let expected = (48_000_u64 * 48_000).div_ceil(u64::from(rate)) as usize;
-            let mut output = Vec::new();
-            let mut ended = false;
-            for _ in 0..10_000 {
-                set.pump_round();
-                let mut buffer = [0.0; 333];
-                let read = stream.read_interleaved(&mut buffer, 333);
-                output.extend_from_slice(&buffer[..read.frames_read]);
-                if read.status == StreamingReadStatus::Ended {
-                    ended = true;
-                    break;
+            for callback in 0..expected.div_ceil(333) + 1 {
+                while set.pump_round() > 0 {}
+                let mut actual = [0.0; 333];
+                let mut reference = [0.0; 333];
+                let operations = measure_memory_operations(|| {
+                    stream.render(&mut actual, 333, 1, 48_000);
+                    buffer.render(&mut reference, 333, 1, 48_000);
+                });
+                assert_eq!(operations.allocations, 0);
+                assert_eq!(operations.deallocations, 0);
+                for (index, (&sample, &expected)) in actual.iter().zip(&reference).enumerate() {
+                    assert!(
+                        (sample - expected).abs() < 1e-6,
+                        "refill {decode_frames}, rate {rate}, callback {callback}, frame {index}: {sample}/{expected}"
+                    );
                 }
+                assert_eq!(stream.active_voices.len(), buffer.active_voices.len());
+                stream.drain_reclaims();
+                buffer.drain_reclaims();
             }
-            assert!(ended, "refill {decode_frames}, rate {rate} stalled");
-            assert_eq!(
-                output.len(),
-                expected,
-                "refill {decode_frames}, rate {rate}"
-            );
-            for (index, sample) in output.into_iter().enumerate() {
-                assert!(sample.is_finite());
-                let position = index as f64 * f64::from(rate) / 48_000.0;
-                if (64.0..47_936.0).contains(&position) {
-                    assert!((sample - (position / 48_000.0) as f32).abs() < 1e-5);
-                }
-            }
+            assert!(stream.active_voices.is_empty());
+            assert_eq!(stream.diagnostics().stream_underrun_frames, 0);
         }
     }
 }

@@ -2,6 +2,7 @@ use crate::VoiceId;
 use crate::mixer::state::ActiveVoice;
 
 pub(crate) const MAX_PHYSICAL_VOICES: usize = 256;
+pub(crate) const MAX_VIRTUAL_VOICES: usize = 4096;
 
 #[derive(Debug)]
 pub(crate) enum TableInsert<T> {
@@ -18,9 +19,9 @@ pub struct VoiceTable {
 }
 
 impl VoiceTable {
-    pub(crate) fn new(physical_voices: usize) -> Self {
+    pub(crate) fn new(virtual_voices: usize) -> Self {
         Self {
-            slots: empty_slots(physical_voices),
+            slots: empty_slots(virtual_voices),
             len: 0,
         }
     }
@@ -104,7 +105,16 @@ impl VoiceTable {
         self.len = 0;
     }
 
-    #[cfg(any(all(test, feature = "dimension-3d"), feature = "test-support"))]
+    #[cfg(any(
+        all(
+            test,
+            any(
+                feature = "dimension-3d",
+                all(feature = "wav", not(target_arch = "wasm32"))
+            )
+        ),
+        feature = "test-support"
+    ))]
     pub fn iter(&self) -> impl Iterator<Item = &ActiveVoice> {
         self.slots.iter().filter_map(Option::as_ref)
     }
@@ -155,9 +165,9 @@ pub struct ScheduledTable {
 }
 
 impl ScheduledTable {
-    pub(crate) fn new(physical_voices: usize) -> Self {
+    pub(crate) fn new(virtual_voices: usize) -> Self {
         Self {
-            slots: empty_slots(physical_voices),
+            slots: empty_slots(virtual_voices),
             len: 0,
         }
     }
@@ -283,7 +293,7 @@ impl ScheduledTable {
 }
 
 fn empty_slots<T>(capacity: usize) -> Box<[Option<T>]> {
-    let capacity = capacity.clamp(1, MAX_PHYSICAL_VOICES);
+    let capacity = capacity.clamp(1, MAX_VIRTUAL_VOICES);
     let mut slots = Vec::with_capacity(capacity);
     slots.resize_with(capacity, || None);
     slots.into_boxed_slice()

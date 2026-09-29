@@ -38,6 +38,7 @@ fn source_frame_limit(voice: &ActiveVoice, frames: usize) -> usize {
 
 #[derive(Clone, Copy)]
 struct RenderCallbackShape {
+    render_samples: bool,
     frames: usize,
     channels: usize,
     sample_rate: u32,
@@ -115,6 +116,7 @@ impl MixerEngine {
         self.apply_stops_at(dispatch_sample);
         self.apply_transitions_at(dispatch_sample);
         self.prepare_groups(dispatch_sample);
+        self.select_physical_voices(dispatch_sample);
         self.graph.solo =
             crate::mixer::solo::SoloRouting::prepare(&self.graph, &self.active_voices);
         let solo = self.graph.solo;
@@ -144,6 +146,7 @@ impl MixerEngine {
         let diagnostics = &self.diagnostics;
         let reclaimer = &mut self.reclaimer;
         let shape = RenderCallbackShape {
+            render_samples: true,
             frames,
             channels,
             sample_rate,
@@ -155,12 +158,7 @@ impl MixerEngine {
         };
 
         let mut finished_voices = 0;
-        for (voice_slot, (slot, spatial_state)) in active_voices
-            .slots_mut()
-            .iter_mut()
-            .zip(self.spatial_voices.iter_mut())
-            .enumerate()
-        {
+        for slot in active_voices.slots_mut() {
             let Some(voice) = slot.as_mut() else {
                 continue;
             };
@@ -192,13 +190,17 @@ impl MixerEngine {
                 let state = match voice.state {
                     VoiceState::Paused => crate::PlaybackState::Paused,
                     VoiceState::Stopping => crate::PlaybackState::Stopping,
+                    _ if voice.physical_slot.is_none() => crate::PlaybackState::Virtualized,
                     _ => crate::PlaybackState::Playing,
                 };
                 voice.report(state, dispatch_sample);
-                spatial_state.bind(voice.id);
+                let spatial_state = voice
+                    .physical_slot
+                    .map(|slot| &mut self.spatial_voices[slot]);
                 let compensation_tail = self
                     .compensation
                     .as_ref()
+                    .filter(|_| voice.physical_slot.is_some())
                     .map_or(0, |c| c.voice_tail(voice, &self.graph.layout));
                 if let Some(remaining) = &mut voice.tail_remaining {
                     *remaining = remaining
@@ -212,6 +214,7 @@ impl MixerEngine {
                 render_voice_to_scratch(
                     voice,
                     RenderCallbackShape {
+                        render_samples: voice.physical_slot.is_some(),
                         compensation_tail,
                         ..shape
                     },
@@ -255,18 +258,20 @@ impl MixerEngine {
                         dispatch_sample,
                     );
                 }
-                routing::mix_voice_routes(
-                    buses,
-                    solo,
-                    scratch,
-                    slot.as_ref().expect("rendered voice"),
-                    voice_slot,
-                    RenderCallbackShape {
-                        sample_count: rendered_samples,
-                        ..shape
-                    },
-                    self.compensation.as_deref_mut(),
-                );
+                if let Some(physical_slot) = slot.as_ref().expect("rendered voice").physical_slot {
+                    routing::mix_voice_routes(
+                        buses,
+                        solo,
+                        scratch,
+                        slot.as_ref().expect("rendered voice"),
+                        physical_slot,
+                        RenderCallbackShape {
+                            sample_count: rendered_samples,
+                            ..shape
+                        },
+                        self.compensation.as_deref_mut(),
+                    );
+                }
                 profile.voice(
                     slot.as_ref().expect("rendered voice"),
                     layout,
@@ -319,7 +324,7 @@ fn render_voice_to_scratch(
     listener: &ListenerState,
     speed_of_sound: f32,
     scratch: &mut RenderScratch,
-    spatial_state: &mut SpatialVoiceState,
+    spatial_state: Option<&mut SpatialVoiceState>,
 ) -> VoiceRenderResult {
     if voice.state == VoiceState::Paused || voice.state == VoiceState::Inactive {
         return VoiceRenderResult::Skipped;
@@ -384,7 +389,7 @@ fn process_voice(
     shape: RenderCallbackShape,
     listener: &ListenerState,
     scratch: &mut RenderScratch,
-    spatial_state: &mut SpatialVoiceState,
+    spatial_state: Option<&mut SpatialVoiceState>,
     source_finished: bool,
     underrun_frames: u64,
 ) -> VoiceRenderResult {
@@ -394,7 +399,11 @@ fn process_voice(
         shape.sample_rate,
         &scratch.sidechain_inputs,
     );
-    let effect_tail = voice.effects.tail_frames(&voice.modulators);
+    let effect_tail = if spatial_state.is_some() {
+        voice.effects.tail_frames(&voice.modulators)
+    } else {
+        0
+    };
     if let Some(remaining) = &mut voice.tail_remaining {
         *remaining = remaining.saturating_add(effect_tail.saturating_sub(voice.effect_tail));
         voice.effect_tail = voice.effect_tail.max(effect_tail);
@@ -405,11 +414,13 @@ fn process_voice(
         .then(|| {
             let remaining = voice.tail_remaining.unwrap_or_else(|| {
                 let spatial_tail = if voice.spatial.is_some() && shape.channels == 2 {
-                    voice
-                        .spatializer
-                        .as_ref()
-                        .unwrap_or(&spatial_state.renderer)
-                        .tail_frames()
+                    spatial_state.as_ref().map_or(0, |spatial_state| {
+                        voice
+                            .spatializer
+                            .as_ref()
+                            .unwrap_or(&spatial_state.renderer)
+                            .tail_frames()
+                    })
                 } else {
                     0
                 };
@@ -423,20 +434,22 @@ fn process_voice(
         })
         .filter(|end| *end <= shape.frames);
     scratch.channel_matched.resize(shape.sample_count, 0.0);
-    voice.effects.process(
-        &mut scratch.channel_matched,
-        crate::dsp::chain::ProcessBlock {
-            frames: shape.frames,
-            channels: shape.channels,
-            sample_rate: shape.sample_rate,
-            dsp_sample: shape.dsp_sample,
-        },
-        voice
-            .monitor
-            .as_ref()
-            .map(crate::VoiceMonitor::effect_meters),
-        Some(&scratch.effect_modulation),
-    );
+    if spatial_state.is_some() {
+        voice.effects.process(
+            &mut scratch.channel_matched,
+            crate::dsp::chain::ProcessBlock {
+                frames: shape.frames,
+                channels: shape.channels,
+                sample_rate: shape.sample_rate,
+                dsp_sample: shape.dsp_sample,
+            },
+            voice
+                .monitor
+                .as_ref()
+                .map(crate::VoiceMonitor::effect_meters),
+            Some(&scratch.effect_modulation),
+        );
+    }
     scratch.processed.resize(shape.sample_count, 0.0);
     let stop_end = (voice.state == VoiceState::Stopping)
         .then_some(voice.fade.remaining_samples() as usize)
@@ -446,7 +459,11 @@ fn process_voice(
         .then_some(voice.seek_ramp.remaining_samples() as usize)
         .filter(|frame| *frame <= shape.frames);
     let fade_end = stop_end.into_iter().chain(transition_end).min();
-    apply_voice_gains(voice, shape, listener, scratch, spatial_state);
+    if let Some(spatial_state) = spatial_state {
+        apply_voice_gains(voice, shape, listener, scratch, spatial_state);
+    } else {
+        gains::advance_virtual_gains(voice, shape, scratch);
+    }
     routing::prepare_send_modulation(voice, shape, scratch);
     let finished = match (source_end, fade_end) {
         (Some(source), Some(fade)) => Some(source.min(fade)),

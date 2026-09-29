@@ -435,6 +435,7 @@ fn a_stalled_reclaim_worker_backpressures_commands_without_callback_frees() {
 
     let config = AudioConfig {
         physical_voices: 1,
+        virtual_voices: 1,
         ..AudioConfig::default()
     };
     let mut mixer = MixerEngine::new_from_config(&config);

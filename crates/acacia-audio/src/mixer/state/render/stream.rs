@@ -119,6 +119,7 @@ pub(super) fn render_stream(
     convert_source_format_into(
         &scratch.decoded,
         ResampleSpec {
+            render_samples: shape.render_samples,
             history: voice.resample_history.samples(),
             input_channels: channels,
             source_rate: source_rate.into(),

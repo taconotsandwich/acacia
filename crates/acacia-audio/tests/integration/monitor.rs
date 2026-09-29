@@ -26,6 +26,58 @@ fn read(handle: u64) -> FfiAudioVoiceStatus {
 }
 
 #[test]
+fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_resource(AudioConfig {
+        physical_voices: 1,
+        virtual_voices: 3,
+        ..Default::default()
+    });
+    app.add_plugin(AudioPlugin::without_output());
+    let clip = AudioClip::generated(Waveform::Sine, 440.0, 1.0, 48_000);
+    let audio = app.world.resource_mut::<AudioState>();
+    let low = audio
+        .play(
+            &clip,
+            &PlayOptions {
+                priority: 1,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let high = audio
+        .play(
+            &clip,
+            &PlayOptions {
+                priority: 255,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let handle = enter_world(&mut app.world, |scope| {
+        let handle = written(|out| acacia_audio_voice_monitor_acquire(low.0, out)).unwrap();
+        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(16));
+        assert_eq!(acacia_audio_voice_get_state(low.0), 4);
+        assert_eq!(read(handle).state, PlaybackState::Virtualized as u8);
+        assert_eq!(read(handle).position_seconds, 16.0 / 48_000.0);
+        scope.with_mut(|world| {
+            world
+                .resource_mut::<AudioState>()
+                .stop(high, acacia_audio::Fade::NONE)
+                .unwrap();
+            world.resource_mut::<AudioNoOutputSink>().render(16);
+        });
+        assert_eq!(acacia_audio_voice_get_state(low.0), 1);
+        assert_eq!(read(handle).state, PlaybackState::Playing as u8);
+        assert_eq!(read(handle).position_seconds, 32.0 / 48_000.0);
+        handle
+    })
+    .expect("no world is bound");
+    assert_eq!(acacia_audio_voice_monitor_release(handle), StatusCode::Ok);
+}
+
+#[test]
 fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);

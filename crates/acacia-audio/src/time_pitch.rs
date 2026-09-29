@@ -235,6 +235,7 @@ impl TimePitchProcessor {
             segment.position = convert_source_format_into(
                 &self.stretched,
                 ResampleSpec {
+                    render_samples: true,
                     history: &[],
                     input_channels: self.channels,
                     source_rate: (segment.pitch * f64::from(self.sample_rate)).into(),

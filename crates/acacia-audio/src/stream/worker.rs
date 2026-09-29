@@ -17,7 +17,6 @@ pub(crate) struct StreamOpen {
     pub(crate) source: StreamSource,
     pub(crate) codec: AudioCodec,
     pub(crate) source_rate: u32,
-    pub(crate) output_rate: u32,
     pub(crate) channels: u16,
     pub(crate) latency_ms: u32,
     pub(crate) decode_frames: u32,
@@ -129,13 +128,8 @@ impl StreamDriver {
             )));
         }
         let permit = StreamPermit::acquire(&self.count, permit_cap)?;
-        let ring_rate = if restart.is_some() || open.loop_region.is_some() {
-            open.source_rate
-        } else {
-            open.output_rate
-        };
         let (producer, consumer) =
-            streaming_voice_with_latency(ring_rate, open.channels, open.latency_ms)
+            streaming_voice_with_latency(open.source_rate, open.channels, open.latency_ms)
                 .ok_or(AudioError::InvalidClipMetadata)?;
         let (release, release_consumer) = if open
             .loop_region
@@ -143,7 +137,7 @@ impl StreamDriver {
             .is_some_and(|region| region.end < open.total_frames)
         {
             let (producer, consumer) =
-                streaming_voice_with_latency(ring_rate, open.channels, open.latency_ms)
+                streaming_voice_with_latency(open.source_rate, open.channels, open.latency_ms)
                     .ok_or(AudioError::InvalidClipMetadata)?;
             (Some(producer), Some(consumer))
         } else {

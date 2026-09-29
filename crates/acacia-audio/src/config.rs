@@ -254,11 +254,17 @@ impl AudioConfig {
             field: "stream_buffers".into(),
             message: error.to_string(),
         })?;
-        if self.max_stream_voices == 0 || self.max_stream_voices > 256 {
-            return Err(SettingsError::InvalidValue {
-                field: "max_stream_voices".to_string(),
-                message: "must be in the range 1..=256".to_string(),
-            });
+        for (field, value, maximum) in [
+            ("max_stream_voices", self.max_stream_voices, 256),
+            ("physical_voices", self.physical_voices, 256),
+            ("virtual_voices", self.virtual_voices, 4096),
+        ] {
+            if value == 0 || value > maximum {
+                return Err(SettingsError::InvalidValue {
+                    field: field.into(),
+                    message: format!("must be in the range 1..={maximum}"),
+                });
+            }
         }
         if self.command_queue_capacity == 0 {
             return Err(SettingsError::InvalidValue {

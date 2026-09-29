@@ -236,7 +236,7 @@ fn build_output_attempt(
     format: &AudioOutputFormat,
 ) -> Result<BuiltOutput, cpal::Error> {
     let (command_tx, command_rx) = runtime_channel(config.command_queue_capacity);
-    let (reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+    let (reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
     let sample_rate = stream_config.sample_rate;
     let channels = stream_config.channels as usize;
     let mut mixer_config = config.clone();

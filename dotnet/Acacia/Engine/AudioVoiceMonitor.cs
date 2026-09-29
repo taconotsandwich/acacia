@@ -11,6 +11,7 @@ public enum AudioRenderState : byte
     Stopped,
     Rejected,
     Evicted,
+    Virtualized,
 }
 
 public readonly record struct AudioVoiceStatus(

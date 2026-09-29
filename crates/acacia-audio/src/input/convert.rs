@@ -135,6 +135,7 @@ impl Converter {
         convert_source_format_into(
             &self.staged,
             ResampleSpec {
+                render_samples: true,
                 history: self.history.samples(),
                 input_channels,
                 source_rate: source_rate.into(),

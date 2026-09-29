@@ -38,12 +38,7 @@ impl MixerEngine {
     fn prepare_bridge_inner(&mut self, group: &mut VoiceTransition, sample: u64) -> bool {
         let playing = running(group, &self.graph);
         let bridge = group.bridge.as_mut().expect("bridge transition");
-        let free = self
-            .active_voices
-            .slots()
-            .iter()
-            .filter(|slot| slot.is_none())
-            .count();
+        let free = self.physical_headroom();
         if bridge.last_sample.is_none() {
             if !bridge.start.primed() || free == 0 {
                 return false;

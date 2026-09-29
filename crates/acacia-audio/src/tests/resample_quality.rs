@@ -24,6 +24,7 @@ fn rapidly_changing_rates_and_phases_match_fresh_filter_state() {
                 convert_source_format_into(
                     &input,
                     ResampleSpec {
+                        render_samples: true,
                         history: &history,
                         input_channels: 1,
                         source_rate: (48_000.0 * ratio).into(),
@@ -71,6 +72,7 @@ fn response_matches_analytic_bandlimited_signals_and_rejects_aliases() {
         convert_source_format_into(
             &input,
             ResampleSpec {
+                render_samples: true,
                 history: &[],
                 input_channels: 1,
                 source_rate: f64::from(source_rate).into(),
@@ -134,6 +136,7 @@ fn measure_sixty_four_stereo_conversions_per_callback() {
                     convert_source_format_into(
                         std::hint::black_box(&input),
                         ResampleSpec {
+                            render_samples: true,
                             history: &[],
                             input_channels: 2,
                             source_rate: f64::from(source_rate).into(),
@@ -195,6 +198,7 @@ fn filter_history_preserves_signal_across_callback_sizes_and_pitch_changes() {
             convert_source_format_into(
                 &input,
                 ResampleSpec {
+                    render_samples: true,
                     history: &[],
                     input_channels: channels,
                     source_rate: f64::from(source_rate).into(),
@@ -211,6 +215,7 @@ fn filter_history_preserves_signal_across_callback_sizes_and_pitch_changes() {
             convert_source_format_into(
                 chunk,
                 ResampleSpec {
+                    render_samples: true,
                     history: history.samples(),
                     input_channels: channels,
                     source_rate: f64::from(source_rate).into(),
@@ -260,6 +265,7 @@ fn per_frame_rates_match_single_sample_conversion_across_filter_boundaries() {
             let end = convert_source_format_into(
                 &input[consumed * channels..],
                 ResampleSpec {
+                    render_samples: true,
                     history: history.samples(),
                     input_channels: channels,
                     source_rate: rate.into(),
@@ -281,6 +287,7 @@ fn per_frame_rates_match_single_sample_conversion_across_filter_boundaries() {
         let end = convert_source_format_into(
             &input,
             ResampleSpec {
+                render_samples: true,
                 history: &[],
                 input_channels: channels,
                 source_rate: SourceRates::PerFrame(&rates),
@@ -311,6 +318,7 @@ fn variable_rate_conversion_stops_at_source_end_and_handles_empty_rates() {
         let end = convert_source_format_into(
             &[0.25, 0.5],
             ResampleSpec {
+                render_samples: true,
                 history: &[],
                 input_channels: 1,
                 source_rate: SourceRates::PerFrame(rates),

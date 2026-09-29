@@ -143,6 +143,7 @@ fn cancelling_a_scheduled_member_cancels_every_member_before_the_future_start() 
 fn a_rejected_member_cancels_the_group_without_partial_audio() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig {
         physical_voices: 1,
+        virtual_voices: 1,
         ..Default::default()
     });
     let (command, mut producer, gate, _) = group(None);

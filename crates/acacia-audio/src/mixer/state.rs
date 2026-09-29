@@ -18,11 +18,13 @@ use crate::voice::stream::StreamingVoiceSource;
 use crate::{BusId, VoiceId};
 mod groups;
 mod transitions;
+mod virtualization;
 pub(crate) use render::graph_clip::GraphClip;
 
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub(crate) physical_slot: Option<usize>,
     pub(crate) time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
     pub(crate) time_stretch_routes: [Option<crate::voice::stream::StreamPlaybackRoute>; 2],
     pub(crate) group_start: Option<Arc<crate::voice::group::GroupStart>>,
@@ -122,6 +124,7 @@ pub struct MixerEngine {
     output_sample_rate: u32,
     render_scratch: RenderScratch,
     spatial_voices: Box<[crate::spatial::voice::SpatialVoiceState]>,
+    voice_ranking: Vec<(usize, f32)>,
     spatializer: crate::spatial::hrtf::Spatializer,
     diagnostics: AudioDiagnostics,
     reclaimer: Reclaimer,
@@ -210,7 +213,7 @@ impl MixerEngine {
         config: &AudioConfig,
         diagnostics: AudioDiagnostics,
     ) -> Self {
-        let (reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+        let (reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
         Self::build(config, diagnostics, reclaim_tx, Some(reclaim_rx))
     }
 
@@ -233,6 +236,9 @@ impl MixerEngine {
         let graph =
             Box::new(BusGraph::from_config(config, &limits).expect("validated audio bus graph"));
         let physical_voices = config.physical_voices as usize;
+        let virtual_voices = (config.virtual_voices as usize)
+            .max(physical_voices.clamp(1, crate::mixer::voice_table::MAX_PHYSICAL_VOICES))
+            .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES);
         let mut state = Self {
             transitions: std::iter::repeat_with(|| None)
                 .take(physical_voices.clamp(1, crate::mixer::voice_table::MAX_PHYSICAL_VOICES))
@@ -244,8 +250,9 @@ impl MixerEngine {
             master_volume: 1.0,
             speed_of_sound: config.speed_of_sound,
             clock: Arc::new(DspClock::new(config.sample_rate)),
-            active_voices: VoiceTable::new(physical_voices),
-            scheduled_voices: ScheduledTable::new(physical_voices),
+            active_voices: VoiceTable::new(virtual_voices),
+            scheduled_voices: ScheduledTable::new(virtual_voices),
+            voice_ranking: Vec::with_capacity(virtual_voices),
             render_limits: limits,
             output_sample_rate: config.sample_rate,
             render_scratch: RenderScratch::default(),
@@ -259,7 +266,7 @@ impl MixerEngine {
                 .collect(),
             spatializer: config.spatializer,
             diagnostics: diagnostics.clone(),
-            reclaimer: Reclaimer::new(reclaim_tx, physical_voices, diagnostics),
+            reclaimer: Reclaimer::new(reclaim_tx, virtual_voices, diagnostics),
             local_reclaim_rx,
             default_speed_of_sound: config.speed_of_sound,
             delivery: None,

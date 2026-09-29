@@ -112,7 +112,6 @@ fn wav_open(source: StreamSource, looping: bool) -> StreamOpen {
         source,
         codec: AudioCodec::Wav,
         source_rate: 48_000,
-        output_rate: 48_000,
         channels: 1,
         latency_ms: 20,
         start_frame: 0,

@@ -31,8 +31,16 @@ pub fn compute_voice_score(voice: &VirtualVoice, listener: &ListenerState) -> f3
             .attenuation_model
             .evaluate(distance, voice.min_distance, voice.max_distance);
     let audibility = voice.volume * attenuation;
-    let priority_boost = (voice.priority as f32 / 255.0) * 10.0;
-    audibility + priority_boost
+    priority_score(voice.priority, audibility)
+}
+
+pub(crate) fn priority_score(priority: u8, audibility: f32) -> f32 {
+    let score = audibility + (f32::from(priority) / 255.0) * 10.0;
+    if score.is_nan() {
+        f32::NEG_INFINITY
+    } else {
+        score
+    }
 }
 
 #[cfg(test)]

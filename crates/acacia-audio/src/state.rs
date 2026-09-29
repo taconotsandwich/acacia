@@ -208,7 +208,7 @@ impl AudioRuntimeControl {
 impl AudioState {
     pub fn new(command_tx: Sender<AudioCommand>, config: &AudioConfig) -> Self {
         let diagnostics = AudioDiagnostics::default();
-        let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+        let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
         let clock = Arc::new(DspClock::new(config.sample_rate));
         Self::build(
             AudioCommandSender::Direct(command_tx),
@@ -257,7 +257,8 @@ impl AudioState {
         config: &AudioConfig,
     ) -> Self {
         let mut voice_pool = VoicePool::new(config.physical_voices.clamp(1, 256) as usize);
-        voice_pool.max_virtual_voices = config.virtual_voices as usize;
+        voice_pool.max_virtual_voices = (config.virtual_voices as usize)
+            .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES);
         Self {
             command_tx,
             concurrency: crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock)),
@@ -312,7 +313,8 @@ impl AudioState {
         self.diagnostics = diagnostics;
         self.reclaim_rx = reclaim_rx;
         self.voice_pool = VoicePool::new(config.physical_voices.clamp(1, 256) as usize);
-        self.voice_pool.max_virtual_voices = config.virtual_voices as usize;
+        self.voice_pool.max_virtual_voices = (config.virtual_voices as usize)
+            .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES);
         self.tracked_audio_sources.clear();
         self.master_volume = 1.0;
         self.speed_of_sound = config.speed_of_sound;

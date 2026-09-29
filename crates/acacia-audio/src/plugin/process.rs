@@ -79,7 +79,7 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
         Err(err) => {
             eprintln!("warning: audio output unavailable: {err}");
             let (command_tx, _command_rx) = runtime_channel(config.command_queue_capacity);
-            let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+            let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
             AudioRuntimeHandles {
                 command_tx,
                 clock: Arc::new(DspClock::new(config.sample_rate)),

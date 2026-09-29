@@ -195,7 +195,6 @@ fn measure_flac_seek(rate: u32, channels: u16) {
             source: StreamSource::Path(steady_clip),
             codec: AudioCodec::Wav,
             source_rate: 48_000,
-            output_rate: 48_000,
             channels: 2,
             latency_ms: 1_500,
             start_frame: 0,
@@ -218,7 +217,6 @@ fn measure_flac_seek(rate: u32, channels: u16) {
             source: StreamSource::Path(long_clip),
             codec: AudioCodec::Flac,
             source_rate: rate,
-            output_rate: 48_000,
             channels,
             latency_ms: 1_500,
             start_frame: 175 * u64::from(rate),
@@ -234,7 +232,7 @@ fn measure_flac_seek(rate: u32, channels: u16) {
     let mut missing = 0;
     let mut max_gap = Duration::ZERO;
     let mut last_callback = started;
-    while seek_monitor.buffered_frames() < 18_000 {
+    while seek_monitor.buffered_frames() < (u64::from(rate) * 375 / 1000) as usize {
         assert!(
             started.elapsed() < Duration::from_secs(45),
             "seek did not finish"
