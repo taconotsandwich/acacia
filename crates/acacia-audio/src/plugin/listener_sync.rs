@@ -129,6 +129,14 @@ fn sync(
 }
 
 impl ListenerSync {
+    #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
+    pub(super) fn owner(&self, index: usize) -> Option<Entity> {
+        self.slots
+            .get(index)?
+            .published_owner
+            .map(|owner| owner.entity)
+    }
+
     fn update(
         &mut self,
         state: &AudioState,

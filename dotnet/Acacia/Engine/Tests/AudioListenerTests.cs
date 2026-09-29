@@ -7,6 +7,27 @@ namespace Acacia.Engine.Tests;
 public sealed class AudioListenerTests
 {
     [Fact]
+    public void GeometryOcclusionOptionsRoundTripAndValidateBeforeNativeAccess()
+    {
+        var value = new AudioGeometryOcclusion {
+            Dimension = AudioGeometryDimension.TwoD, LayerMask = 0x80000000,
+            IncludeTriggers = true, QueryIntervalSeconds = 0,
+            Blocked = new AudioOcclusion { Occlusion = 0.8f, Obstruction = 0.4f },
+        };
+        Assert.Equal(value, AudioGeometryOcclusion.FromNative(value.ToNative()));
+        Assert.Equal(20, Marshal.SizeOf<FfiAudioGeometryOcclusionOptions>());
+        Assert.Equal(12, Marshal.OffsetOf<FfiAudioGeometryOcclusionOptions>(nameof(FfiAudioGeometryOcclusionOptions.LayerMask)).ToInt32());
+        Assert.Equal(16, Marshal.OffsetOf<FfiAudioGeometryOcclusionOptions>(nameof(FfiAudioGeometryOcclusionOptions.Dimension)).ToInt32());
+        Assert.Throws<ArgumentOutOfRangeException>(() => default(AudioVoice).SetGeometryOcclusion(default(AudioGeometryOcclusion)));
+        foreach (float interval in new[] { -1, 61, float.NaN, float.PositiveInfinity })
+            Assert.Throws<ArgumentOutOfRangeException>(() => default(AudioVoice).SetGeometryOcclusion(value with { QueryIntervalSeconds = interval }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => default(AudioVoice).SetGeometryOcclusion(value with { Blocked = new AudioOcclusion { Obstruction = 2 } }));
+        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).SetGeometryOcclusion(value));
+        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).GeometryOcclusion);
+        Assert.Throws<InvalidOperationException>(() => new AudioVoice(12).SetGeometryOcclusion(null));
+    }
+
+    [Fact]
     public void ListenerOcclusionValidatesBeforeNativeAccessAndRejectsEmptyVoices()
     {
         var voice = default(AudioVoice);

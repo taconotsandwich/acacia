@@ -295,6 +295,7 @@
     <Compile Include="AudioEvents.cs" />
     <Compile Include="AudioConcurrency.cs" />
     <Compile Include="AudioGuards.cs" />
+    <Compile Include="AudioGeometryOcclusion.cs" />
     <Compile Include="AudioInput.cs" />
     <Compile Include="AudioInputTypes.cs" />
     <Compile Include="AudioPcm.cs" />

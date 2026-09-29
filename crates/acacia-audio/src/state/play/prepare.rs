@@ -226,6 +226,8 @@ impl AudioState {
             ),
         };
         let mut tracked = TrackedVoice {
+            position: std::sync::Mutex::new(position),
+            geometry: None,
             listener_occlusion: Default::default(),
             ambisonic: ambisonic
                 .as_ref()

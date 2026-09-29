@@ -48,6 +48,8 @@ pub(super) fn install_systems(app: &mut App) {
     super::listener_sync::install(app);
     super::source_start::install(app);
     app.add_system(Phase::LateUpdate, audio_source_spatial_update);
+    #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
+    app.add_system(Phase::LateUpdate, super::geometry::update);
     app.add_system(Phase::LateUpdate, audio_source_cleanup);
 }
 

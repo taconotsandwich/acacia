@@ -17,6 +17,7 @@ extern "C" {
 
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
+typedef struct acacia_audio_geometry_occlusion_options acacia_audio_geometry_occlusion_options;
 typedef struct acacia_audio_cue acacia_audio_cue;
 typedef struct acacia_audio_sample_loop acacia_audio_sample_loop;
 typedef struct acacia_audio_bus_cpu_cost acacia_audio_bus_cpu_cost;
@@ -506,6 +507,15 @@ struct acacia_billboard_renderer {
     float size_y;
     uint16_t sort_order;
     uint8_t sort_layer;
+};
+
+struct acacia_audio_geometry_occlusion_options {
+    float occlusion;
+    float obstruction;
+    float query_interval_seconds;
+    uint32_t layer_mask;
+    uint8_t dimension;
+    uint8_t include_triggers;
 };
 
 struct acacia_audio_stream_buffer_options {
@@ -2297,6 +2307,8 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_voice_set_geometry_occlusion(uint32_t voice, const acacia_audio_geometry_occlusion_options* options);
+acacia_status_code acacia_audio_voice_get_geometry_occlusion(uint32_t voice, acacia_audio_geometry_occlusion_options* options, uint8_t* status, uint8_t* checked, uint8_t* blocked, uint8_t* present);
 acacia_status_code acacia_audio_clip_get_speaker_layout(uint64_t handle, acacia_audio_speaker_layout* out);
 acacia_status_code acacia_audio_clip_with_speaker_layout(uint64_t handle, const acacia_audio_speaker_layout* layout, uint8_t* out_id, uint64_t* out_handle);
 int32_t acacia_audio_clip_get_cue_count(uint64_t handle);

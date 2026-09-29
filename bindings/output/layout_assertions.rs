@@ -8,6 +8,13 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiRootMotionDelta, rotation) == 12);
     assert!(std::mem::size_of::<FfiMontageHandle>() == 8);
     assert!(std::mem::offset_of!(FfiMontageHandle, id) == 0);
+    assert!(std::mem::size_of::<FfiAudioGeometryOcclusionOptions>() == 20);
+    assert!(std::mem::offset_of!(FfiAudioGeometryOcclusionOptions, occlusion) == 0);
+    assert!(std::mem::offset_of!(FfiAudioGeometryOcclusionOptions, obstruction) == 4);
+    assert!(std::mem::offset_of!(FfiAudioGeometryOcclusionOptions, query_interval_seconds) == 8);
+    assert!(std::mem::offset_of!(FfiAudioGeometryOcclusionOptions, layer_mask) == 12);
+    assert!(std::mem::offset_of!(FfiAudioGeometryOcclusionOptions, dimension) == 16);
+    assert!(std::mem::offset_of!(FfiAudioGeometryOcclusionOptions, include_triggers) == 17);
     assert!(std::mem::size_of::<FfiAudioCue>() == 16);
     assert!(std::mem::offset_of!(FfiAudioCue, frame) == 0);
     assert!(std::mem::offset_of!(FfiAudioCue, id) == 8);

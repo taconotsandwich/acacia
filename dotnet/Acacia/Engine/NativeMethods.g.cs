@@ -2368,6 +2368,52 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_geometry_occlusion")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_set_geometry_occlusion_native(uint voice, IntPtr options);
+
+    internal static StatusCode acacia_audio_voice_set_geometry_occlusion(uint voice, IntPtr options)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_set_geometry_occlusion_native(voice, options);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_set_geometry_occlusion_native(voice, options);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_geometry_occlusion", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_geometry_occlusion")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_get_geometry_occlusion_native(uint voice, IntPtr options, IntPtr status, IntPtr @checked, IntPtr blocked, IntPtr present);
+
+    internal static StatusCode acacia_audio_voice_get_geometry_occlusion(uint voice, IntPtr options, IntPtr status, IntPtr @checked, IntPtr blocked, IntPtr present)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_get_geometry_occlusion_native(voice, options, status, @checked, blocked, present);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_get_geometry_occlusion_native(voice, options, status, @checked, blocked, present);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_geometry_occlusion", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_get_speaker_layout")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_clip_get_speaker_layout_native(ulong handle, IntPtr @out);

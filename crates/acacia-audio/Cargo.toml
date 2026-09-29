@@ -36,6 +36,8 @@ opus = ["dep:ropus", "dep:ogg"]
 # In-house decoder; the format is small enough that no crate is needed.
 qoa = []
 hrtf = []
+physics-2d = ["dep:acacia-physics2d", "dimension-2d"]
+physics-3d = ["dep:acacia-physics3d", "dimension-3d"]
 authoring = [
     "acacia-api-desc?/authoring",
     "acacia-app/authoring",
@@ -85,6 +87,8 @@ acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["value-encoding"] }
 acacia-core   = { path = "../acacia-core" }
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-app    = { path = "../acacia-app" }

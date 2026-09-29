@@ -180,6 +180,8 @@ impl AudioState {
         self.tracked_voices.insert(
             voice_id,
             TrackedVoice {
+                position: std::sync::Mutex::new(None),
+                geometry: None,
                 listener_occlusion: Default::default(),
                 ambisonic: ambisonic_options,
                 mix_channels: time_stretch_format.1,

@@ -446,6 +446,31 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         return present == 0 ? null : new AudioOcclusion { Occlusion = occlusion, Obstruction = obstruction };
     }
 
+    /// <summary>Enable automatic physics queries, or clear their path filters with null.</summary>
+    public unsafe void SetGeometryOcclusion(AudioGeometryOcclusion? options)
+    {
+        FfiAudioGeometryOcclusionOptions value = options?.ToNative() ?? default;
+        ThrowIfInvalid();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_geometry_occlusion(
+            Id.NativeValue, options.HasValue ? (IntPtr)(&value) : IntPtr.Zero), "Audio geometry occlusion change failed");
+    }
+
+    public unsafe AudioGeometryOcclusionState? GeometryOcclusion
+    {
+        get
+        {
+            ThrowIfInvalid();
+            FfiAudioGeometryOcclusionOptions options = default;
+            byte status = 0, checkedListeners = 0, blockedListeners = 0, present = 0;
+            AudioInterop.Check(NativeMethods.acacia_audio_voice_get_geometry_occlusion(
+                Id.NativeValue, (IntPtr)(&options), (IntPtr)(&status), (IntPtr)(&checkedListeners),
+                (IntPtr)(&blockedListeners), (IntPtr)(&present)), "Audio geometry occlusion read failed");
+            return present == 0 ? null : new AudioGeometryOcclusionState(
+                AudioGeometryOcclusion.FromNative(options), (AudioGeometryOcclusionStatus)status,
+                checkedListeners, blockedListeners);
+        }
+    }
+
     public bool Equals(AudioVoice other) => Id == other.Id;
 
     public override bool Equals(object? obj) => obj is AudioVoice other && Equals(other);

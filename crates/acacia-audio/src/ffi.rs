@@ -42,6 +42,8 @@ pub(crate) fn status_from_audio_error(
 }
 
 mod ambisonics;
+mod geometry;
+pub use geometry::*;
 mod bus_cost;
 pub use ambisonics::*;
 mod channels;

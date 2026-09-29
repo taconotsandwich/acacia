@@ -44,6 +44,8 @@ use crate::stream::vorbis::VorbisLoader;
 use crate::stream::wav::WavLoader;
 use crate::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
 
+#[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
+mod geometry;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod listener_sync;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

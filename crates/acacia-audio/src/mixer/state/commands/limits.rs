@@ -2,6 +2,12 @@ use super::*;
 
 impl MixerEngine {
     pub(super) fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
+        if let AudioCommand::SetVoiceListenerOcclusions { occlusion, .. } = command {
+            return occlusion
+                .iter()
+                .flatten()
+                .any(|value| value.validate().is_err());
+        }
         if let AudioCommand::SetVoiceListenerOcclusion {
             listener,
             occlusion,

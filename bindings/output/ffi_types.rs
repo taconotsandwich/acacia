@@ -38,6 +38,17 @@ impl FfiHandleState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioGeometryOcclusionOptions {
+    pub occlusion: f32,
+    pub obstruction: f32,
+    pub query_interval_seconds: f32,
+    pub layer_mask: u32,
+    pub dimension: u8,
+    pub include_triggers: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioCue {
     pub frame: u64,
     pub id: u32,

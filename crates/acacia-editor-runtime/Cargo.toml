@@ -104,6 +104,7 @@ editor-package-acacia-video = [
     "acacia-editor-host?/editor-package-acacia-video",
 ]
 editor-package-acacia-physics2d = [
+    "acacia-audio?/physics-2d",
     "dep:acacia-physics2d",
     "dep:acacia-physics2d-rapier",
     "acacia-runtime/acacia-physics2d",
@@ -113,6 +114,7 @@ editor-package-acacia-physics2d = [
     "acacia-editor-host?/editor-package-acacia-physics2d",
 ]
 editor-package-acacia-physics3d = [
+    "acacia-audio?/physics-3d",
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
     "acacia-animation3d?/physics",

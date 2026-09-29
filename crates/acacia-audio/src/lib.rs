@@ -13,6 +13,10 @@ pub mod devices;
 pub mod dsp;
 pub mod error;
 pub mod event;
+mod geometry;
+pub use geometry::{
+    GeometryDimension, GeometryOcclusionOptions, GeometryOcclusionState, GeometryOcclusionStatus,
+};
 #[cfg(feature = "ffi")]
 pub mod ffi;
 pub mod input;

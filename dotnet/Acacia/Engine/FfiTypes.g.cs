@@ -14,6 +14,17 @@ public enum HandleState : byte
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioGeometryOcclusionOptions
+{
+    public float Occlusion;
+    public float Obstruction;
+    public float QueryIntervalSeconds;
+    public uint LayerMask;
+    public byte Dimension;
+    public byte IncludeTriggers;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioCue
 {
     public ulong Frame;

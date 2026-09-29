@@ -24,6 +24,7 @@ mod convolution;
 mod discovery;
 mod effects;
 mod events;
+mod geometry;
 mod global;
 mod granular;
 mod listener;

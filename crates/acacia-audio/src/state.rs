@@ -38,6 +38,8 @@ pub struct AudioSourceKey {
 
 /// Game-side facts about a playing voice that the mixer never reports back.
 pub(crate) struct TrackedVoice {
+    pub(crate) position: std::sync::Mutex<Option<Vec3>>,
+    pub(crate) geometry: Option<crate::geometry::GeometryVoice>,
     pub(crate) listener_occlusion:
         std::sync::Mutex<[Option<crate::OcclusionParams>; crate::MAX_LISTENERS]>,
     pub(crate) ambisonic: Option<std::sync::Mutex<crate::AmbisonicOptions>>,
@@ -339,6 +341,7 @@ impl AudioState {
     // A refused command goes back to the caller with its payload intact.
     #[allow(clippy::result_large_err)]
     pub fn try_send(&self, command: AudioCommand) -> Result<(), AudioCommand> {
+        let position = geometry::position_update(&command);
         let concurrency = concurrency::ConcurrencyControl::from_command(&command);
         let result = command_sink::send_command(
             &self.command_tx,
@@ -347,10 +350,18 @@ impl AudioState {
             self.runtime_generation,
             command,
         );
-        if result.is_ok()
-            && let Some(concurrency) = concurrency
-        {
-            concurrency.apply(self);
+        if result.is_ok() {
+            if let Some((voice, position)) = position
+                && let Some(tracked) = self.tracked_voices.get(&voice)
+            {
+                *tracked
+                    .position
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = position;
+            }
+            if let Some(concurrency) = concurrency {
+                concurrency.apply(self);
+            }
         }
         result
     }
@@ -447,6 +458,7 @@ mod automation;
 mod channel_mix;
 mod concurrency;
 mod effects;
+pub(crate) mod geometry;
 mod granular;
 mod listeners;
 mod modulation;

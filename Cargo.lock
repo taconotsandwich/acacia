@@ -279,6 +279,8 @@ dependencies = [
  "acacia-ecs",
  "acacia-loader",
  "acacia-node",
+ "acacia-physics2d",
+ "acacia-physics3d",
  "acacia-scripting-core",
  "bitflags 2.13.2",
  "block2 0.6.2",

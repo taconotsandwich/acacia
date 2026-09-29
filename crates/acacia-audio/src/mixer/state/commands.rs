@@ -10,6 +10,7 @@ mod limits;
 mod listeners;
 mod modulation;
 mod routing;
+mod spatial;
 mod start;
 mod time_stretch;
 
@@ -265,48 +266,12 @@ impl MixerEngine {
                     voice.pan = sanitize_pan(pan);
                 }
             }
-            AudioCommand::SetVoicePosition {
-                voice_id,
-                position,
-                source_rotation,
-            } => {
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    rotate_attached_soundfield(voice, source_rotation);
-                    let spatial = voice.spatial.get_or_insert_with(SpatialParams::default);
-                    spatial.position = position;
-                    spatial.velocity = glam::Vec3::ZERO;
-                }
-            }
-            AudioCommand::SetVoiceCone { voice_id, cone } => {
-                if let Some(spatial) = self
-                    .voice_mut(&voice_id)
-                    .and_then(|voice| voice.spatial.as_mut())
-                {
-                    spatial.cone = cone;
-                }
-            }
-            AudioCommand::SetVoiceOcclusion {
-                voice_id,
-                occlusion,
-            } => {
-                if let Some(spatial) = self
-                    .voice_mut(&voice_id)
-                    .and_then(|voice| voice.spatial.as_mut())
-                {
-                    spatial.occlusion = occlusion;
-                }
-            }
-            AudioCommand::SetVoiceSpatial { voice_id, spatial } => {
-                let replaced = if let Some(voice) = self.voice_mut(&voice_id) {
-                    voice.spatial.replace(spatial)
-                } else {
-                    self.reclaimer.defer(Reclaim::Spatial(spatial));
-                    None
-                };
-                if let Some(spatial) = replaced {
-                    self.reclaimer.defer(Reclaim::Spatial(spatial));
-                }
-            }
+            command @ (AudioCommand::SetVoicePosition { .. }
+            | AudioCommand::SetVoiceCone { .. }
+            | AudioCommand::SetVoiceOcclusion { .. }
+            | AudioCommand::SetVoiceListenerOcclusion { .. }
+            | AudioCommand::SetVoiceListenerOcclusions { .. }
+            | AudioCommand::SetVoiceSpatial { .. }) => self.apply_spatial_command(command),
             AudioCommand::UpdateVoice {
                 source_rotation,
                 voice_id,
@@ -408,10 +373,7 @@ impl MixerEngine {
             | AudioCommand::SetBusSolo { .. }
             | AudioCommand::SetBusPause { .. }) => self.apply_bus_flag_command(command),
             command @ (AudioCommand::SetListener { .. }
-            | AudioCommand::SetVoiceListeners { .. }
-            | AudioCommand::SetVoiceListenerOcclusion { .. }) => {
-                self.apply_listener_command(command)
-            }
+            | AudioCommand::SetVoiceListeners { .. }) => self.apply_listener_command(command),
             AudioCommand::SetMasterVolume { volume } => {
                 self.master_volume = sanitize_volume(volume);
             }

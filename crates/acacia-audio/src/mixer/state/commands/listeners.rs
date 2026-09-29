@@ -25,15 +25,6 @@ impl MixerEngine {
                     voice.listeners = selection;
                 }
             }
-            AudioCommand::SetVoiceListenerOcclusion {
-                voice_id,
-                listener,
-                occlusion,
-            } => {
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    voice.listener_occlusion[listener] = occlusion;
-                }
-            }
             _ => unreachable!("listener command dispatch"),
         }
     }
