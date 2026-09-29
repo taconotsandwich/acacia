@@ -15,8 +15,8 @@ use filter::{KState, KWeighting, PeakHistory, TruePeak};
 use histogram::BINS;
 use integrate::{Integrator, Readings};
 
-/// Channels the tap weighs; any beyond are ignored.
-const MAX_CHANNELS: usize = 8;
+/// Maximum width of a prepared speaker layout.
+const MAX_CHANNELS: usize = crate::MAX_AUDIO_CHANNELS;
 /// Reads that find the writer mid-publication before `read` gives up.
 const MAX_READ_RETRIES: usize = 1024;
 const BLOCKS_PER_SECOND: u32 = 10;
@@ -221,15 +221,20 @@ impl LoudnessShared {
     }
 }
 
-/// The weight BS.1770 gives a channel, taking buses of six or eight
-/// channels in WAVE order: the fourth carries the LFE and counts for
-/// nothing, those behind the listener count 1.41, every other channel one.
-fn channel_weight(index: usize, channels: usize) -> f64 {
-    match (channels, index) {
-        (6 | 8, 3) => 0.0,
-        (6 | 8, 4..) => 1.41,
-        _ => 1.0,
-    }
+/// BS.1770-5 Annex 3: horizontal side speakers receive +1.5 dB;
+/// front, rear (beyond 120 degrees), and height speakers receive unity.
+/// Discrete channels have no declared position or LFE role.
+fn channel_weights(layout: &crate::SpeakerLayout) -> [f64; MAX_CHANNELS] {
+    std::array::from_fn(|index| {
+        if index >= layout.channels() {
+            return 0.0;
+        }
+        match layout.speakers().map(|speakers| speakers[index]) {
+            Some(crate::Speaker::LowFrequency) => 0.0,
+            Some(crate::Speaker::SideLeft | crate::Speaker::SideRight) => 1.41,
+            _ => 1.0,
+        }
+    })
 }
 
 fn dbtp(peak: f32) -> f32 {
@@ -244,6 +249,8 @@ fn dbtp(peak: f32) -> f32 {
 pub(crate) struct LoudnessAnalyzer {
     shared: Arc<LoudnessShared>,
     sample_rate: u32,
+    channels: usize,
+    channel_weights: [f64; MAX_CHANNELS],
     weighting: KWeighting,
     states: [KState; MAX_CHANNELS],
     true_peak: TruePeak,
@@ -260,10 +267,12 @@ pub(crate) struct LoudnessAnalyzer {
 impl LoudnessAnalyzer {
     /// A tap tuned to `sample_rate`; it retunes itself, starting over, when
     /// the audio arrives at another rate.
-    pub(crate) fn new(sample_rate: u32) -> Self {
+    pub(crate) fn new(sample_rate: u32, layout: &crate::SpeakerLayout) -> Self {
         let mut analyzer = Self {
             shared: Arc::new(LoudnessShared::default()),
             sample_rate: 0,
+            channels: layout.channels(),
+            channel_weights: channel_weights(layout),
             weighting: KWeighting::new(sample_rate),
             states: [KState::default(); MAX_CHANNELS],
             true_peak: TruePeak::new(sample_rate),
@@ -372,19 +381,21 @@ impl LoudnessAnalyzer {
 
 impl AudioAnalyzer for LoudnessAnalyzer {
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
+        if channels != self.channels {
+            return;
+        }
         if sample_rate != self.sample_rate {
             self.retune(sample_rate);
             self.start_over();
         } else if self.shared.take_reset() {
             self.start_over();
         }
-        let channels = channels.max(1);
         for (frame_index, frame) in samples.chunks_exact(channels).enumerate() {
             let mut power = 0.0;
             for (index, &sample) in frame.iter().enumerate().take(MAX_CHANNELS) {
                 let peak = self.true_peak.push(&mut self.histories[index], sample);
                 self.peak = self.peak.max(peak);
-                let weight = channel_weight(index, channels);
+                let weight = self.channel_weights[index];
                 if weight > 0.0 {
                     let weighted = self
                         .weighting

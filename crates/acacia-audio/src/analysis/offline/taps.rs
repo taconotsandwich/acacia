@@ -17,9 +17,15 @@ pub(super) struct Taps {
 }
 
 impl Taps {
-    pub(super) fn new(options: &AudioClipAnalysisOptions, rate: u32) -> Result<Self, AudioError> {
+    pub(super) fn new(
+        options: &AudioClipAnalysisOptions,
+        rate: u32,
+        layout: &crate::SpeakerLayout,
+    ) -> Result<Self, AudioError> {
         Ok(Self {
-            loudness: options.loudness.then(|| LoudnessAnalyzer::new(rate)),
+            loudness: options
+                .loudness
+                .then(|| LoudnessAnalyzer::new(rate, layout)),
             envelope: options
                 .envelope
                 .as_ref()

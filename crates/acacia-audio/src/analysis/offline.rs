@@ -104,12 +104,7 @@ impl AudioClipAnalysis {
         {
             return Err(AudioError::InvalidClipMetadata);
         }
-        if options.loudness && clip.channels > 8 {
-            return Err(AudioError::InvalidParameter {
-                name: "loudness",
-                reason: "loudness analysis supports at most eight channels",
-            });
-        }
+        let layout = clip.speaker_layout()?;
         let (source, total_frames) = match &clip.data {
             AudioClipData::Buffer(samples) => {
                 if !samples.len().is_multiple_of(usize::from(clip.channels)) {
@@ -155,7 +150,7 @@ impl AudioClipAnalysis {
             },
             squares: 0.0,
             error: None,
-            taps: Taps::new(options, clip.sample_rate)?,
+            taps: Taps::new(options, clip.sample_rate, &layout)?,
         })
     }
 
