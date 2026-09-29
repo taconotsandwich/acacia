@@ -243,7 +243,6 @@ impl EditorState {
                 match section.kind {
                     SectionKind::Transform => {
                         section.title = transform_section_title(node.dimension).to_string();
-                        section.enabled = node.transform_enabled();
                     }
                     SectionKind::Script => {
                         section.enabled = node.script_enabled(&section.component);
@@ -260,7 +259,6 @@ impl EditorState {
                 }
                 if let Some(meta) = self.expansion.get(&node.id) {
                     let baseline_enabled = match section.kind {
-                        SectionKind::Transform => Some(meta.source_baseline_transform_enabled),
                         SectionKind::Component | SectionKind::Script => {
                             let owners = if section.kind == SectionKind::Script {
                                 &meta.source_baseline_scripts
@@ -272,7 +270,7 @@ impl EditorState {
                                 .and_then(acacia_binary::Value::as_table)
                                 .map(acacia_node::component_table_enabled)
                         }
-                        SectionKind::Intrinsic => None,
+                        SectionKind::Intrinsic | SectionKind::Transform => None,
                     };
                     section.is_modified |=
                         baseline_enabled.is_some_and(|enabled| enabled != section.enabled);

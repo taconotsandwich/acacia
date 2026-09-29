@@ -242,14 +242,6 @@ pub(super) fn transform_2d_override_table(transform: &TransformData2D) -> acacia
         acacia_binary::Value::Float(transform.rotation as f64),
     );
     table.insert("scale".to_string(), toml_f32_array_value(transform.scale));
-    let metadata = acacia_binary::Table::from_iter([(
-        "enabled".to_string(),
-        acacia_binary::Value::Boolean(transform.metadata.enabled),
-    )]);
-    table.insert(
-        acacia_node::COMPONENT_METADATA_TABLE.into(),
-        acacia_binary::Value::Table(metadata),
-    );
     table
 }
 

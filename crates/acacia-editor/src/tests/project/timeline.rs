@@ -92,7 +92,6 @@ fn apply_timeline_sample_patches_only_named_components() {
             scene_node(
                 "Cube",
                 Some(acacia_node::TransformData3D {
-metadata: Default::default(),
                     position: [0.0, 0.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
@@ -136,7 +135,6 @@ fn apply_timeline_sample_skips_ambiguous_names() {
             scene_node(
                 "Cube",
                 Some(acacia_node::TransformData3D {
-metadata: Default::default(),
                     position: [0.0, 0.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
@@ -145,7 +143,6 @@ metadata: Default::default(),
             scene_node(
                 "Cube",
                 Some(acacia_node::TransformData3D {
-metadata: Default::default(),
                     position: [5.0, 5.0, 5.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],

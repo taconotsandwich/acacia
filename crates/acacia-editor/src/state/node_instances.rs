@@ -41,7 +41,6 @@ pub(super) struct ExpansionMeta {
     pub(super) canonical_components: HashMap<String, String>,
     /// The node_asset's authored transform baseline for this node (pre-merge).
     pub(super) source_baseline_dimension: NodeDimension,
-    pub(super) source_baseline_transform_enabled: bool,
     pub(super) source_baseline_position: [f32; 3],
     pub(super) source_baseline_rotation: [f32; 4],
     pub(super) source_baseline_scale: [f32; 3],
@@ -231,7 +230,6 @@ fn record_failed_stub(
             source_baseline_scripts: node.scripts.clone(),
             source_baseline_refs: node.refs.clone(),
             canonical_components: HashMap::new(),
-            source_baseline_transform_enabled: node.transform_enabled(),
             source_baseline_dimension: node.dimension,
             source_baseline_position: node.position,
             source_baseline_rotation: node.rotation,
@@ -483,9 +481,6 @@ pub(super) fn build_expansion(
                     source_baseline_refs: baseline_refs,
                     canonical_components,
                     source_baseline_dimension: baseline_dimension,
-                    source_baseline_transform_enabled: baseline_node
-                        .as_ref()
-                        .is_none_or(Node::transform_enabled),
                     source_baseline_position: baseline_position,
                     source_baseline_rotation: baseline_rotation,
                     source_baseline_scale: baseline_scale,

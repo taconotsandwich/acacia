@@ -54,21 +54,21 @@ fn component_section_enable_is_undoable_and_hidden_from_fields() {
 }
 
 #[test]
-fn transform_enable_survives_edits_and_serialization_in_both_dimensions() {
+fn transforms_reject_enablement_and_still_round_trip_edits() {
     for dimension in [NodeDimension::D2, NodeDimension::D3] {
         let mut state = EditorState::default();
         attach_world_document(&mut state);
         let id = Uuid::new_v4().to_string();
-        let mut node = Node::new_with_dimension(&id, "Actor", dimension);
-        if dimension == NodeDimension::D2 {
-            node.transform_2d = Some(TransformData2D::default());
-        }
+        let node = Node::new_with_dimension(&id, "Actor", dimension);
         state.set_nodes(vec![node]);
         state.select_node(&id);
-        let section = transform_section_title(dimension);
-        state
-            .set_section_enabled_on_node(&id, section, false)
-            .unwrap();
+        let before = state.nodes.clone();
+        for enabled in [false, true] {
+            assert!(state
+                .set_section_enabled_on_node(&id, transform_section_title(dimension), enabled)
+                .is_err());
+            assert_eq!(state.nodes, before);
+        }
         state
             .set_selected_node_transform_field(
                 "position",
@@ -79,19 +79,11 @@ fn transform_enable_survives_edits_and_serialization_in_both_dimensions() {
                 },
             )
             .unwrap();
-        assert!(
-            !state
-                .snapshot()
-                .inspector_sections
-                .iter()
-                .find(|s| s.fold_key == section)
-                .unwrap()
-                .enabled
-        );
         let file = state.to_node_file().unwrap();
         let source = toml::to_string(&file).unwrap();
+        assert!(!source.contains(COMPONENT_METADATA_TABLE));
         let restored = acacia_node::parse_node_file(&source).unwrap();
-        let node = Node::from_node_data(restored.nodes[0].clone(), NODE_FILE_FORMAT);
-        assert!(!node.transform_enabled());
+        assert_eq!(restored.nodes[0].transform_2d, file.nodes[0].transform_2d);
+        assert_eq!(restored.nodes[0].transform_3d, file.nodes[0].transform_3d);
     }
 }

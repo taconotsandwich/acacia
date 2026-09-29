@@ -1,7 +1,8 @@
 use super::*;
 
 #[test]
-fn canonical_component_and_transform_enable_overrides_round_trip_and_revert() {
+fn canonical_component_enable_overrides_round_trip_and_revert() {
+    let section = "MeshRenderer3D";
     let path = "crate.glb#node.acacia";
     let root_id = Uuid::new_v4().to_string();
     let mut state = EditorState::default();
@@ -19,20 +20,18 @@ fn canonical_component_and_transform_enable_overrides_round_trip_and_revert() {
         .id
         .clone();
     state.select_node(&member);
-    for section in ["MeshRenderer3D", "Transform3D"] {
-        state
-            .set_section_enabled_on_node(&member, section, false)
-            .unwrap();
-        assert!(
-            !state
-                .snapshot()
-                .inspector_sections
-                .iter()
-                .find(|s| s.fold_key == section)
-                .unwrap()
-                .enabled
-        );
-    }
+    state
+        .set_section_enabled_on_node(&member, section, false)
+        .unwrap();
+    assert!(
+        !state
+            .snapshot()
+            .inspector_sections
+            .iter()
+            .find(|s| s.fold_key == section)
+            .unwrap()
+            .enabled
+    );
     let file = state.to_node_file().unwrap();
     let source = toml::to_string(&file).unwrap();
     assert!(source.contains("__acacia"));
@@ -42,7 +41,7 @@ fn canonical_component_and_transform_enable_overrides_round_trip_and_revert() {
             .snapshot()
             .inspector_sections
             .iter()
-            .find(|s| s.fold_key == "Transform3D")
+            .find(|s| s.fold_key == "MeshRenderer3D")
             .unwrap()
             .enabled
     );
@@ -54,6 +53,7 @@ fn canonical_component_and_transform_enable_overrides_round_trip_and_revert() {
 
 #[test]
 fn section_overrides_enable_disabled_source_and_revert_to_disabled() {
+    let section = "MeshRenderer3D";
     let path = "disabled.glb#node.acacia";
     let root_id = Uuid::new_v4().to_string();
     let mut source = imported_fragment_node_file();
@@ -74,7 +74,6 @@ fn section_overrides_enable_disabled_source_and_revert_to_disabled() {
             .unwrap(),
         false,
     );
-    knob.transform_3d.as_mut().unwrap().metadata.enabled = false;
     let mut state = EditorState::default();
     state.set_component_manifest(render3d_component_manifest());
     state.node_asset_sources.insert(path.into(), source);
@@ -88,43 +87,39 @@ fn section_overrides_enable_disabled_source_and_revert_to_disabled() {
         .id
         .clone();
     state.select_node(&member);
-    for section in ["MeshRenderer3D", "Transform3D"] {
-        assert!(
-            !state
-                .snapshot()
-                .inspector_sections
-                .iter()
-                .find(|s| s.fold_key == section)
-                .unwrap()
-                .enabled
-        );
-        state
-            .set_section_enabled_on_node(&member, section, true)
-            .unwrap();
-        let snapshot = state.snapshot();
-        let changed = snapshot
+    assert!(
+        !state
+            .snapshot()
             .inspector_sections
             .iter()
             .find(|s| s.fold_key == section)
-            .unwrap();
-        assert!(changed.enabled);
-        assert!(changed.is_modified);
-    }
+            .unwrap()
+            .enabled
+    );
+    state
+        .set_section_enabled_on_node(&member, section, true)
+        .unwrap();
+    let snapshot = state.snapshot();
+    let changed = snapshot
+        .inspector_sections
+        .iter()
+        .find(|s| s.fold_key == section)
+        .unwrap();
+    assert!(changed.enabled);
+    assert!(changed.is_modified);
     let saved = state.to_node_file().unwrap();
     assert!(toml::to_string(&saved).unwrap().contains("enabled = true"));
-    for section in ["MeshRenderer3D", "Transform3D"] {
-        state
-            .set_section_enabled_on_node(&member, section, false)
-            .unwrap();
-        assert!(
-            !state
-                .snapshot()
-                .inspector_sections
-                .iter()
-                .find(|s| s.fold_key == section)
-                .unwrap()
-                .enabled
-        );
-    }
+    state
+        .set_section_enabled_on_node(&member, section, false)
+        .unwrap();
+    assert!(
+        !state
+            .snapshot()
+            .inspector_sections
+            .iter()
+            .find(|s| s.fold_key == section)
+            .unwrap()
+            .enabled
+    );
     assert!(state.nodes[0].overrides.is_none());
 }

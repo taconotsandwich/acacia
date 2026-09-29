@@ -130,13 +130,11 @@ fn live_apply_restores_native_state_after_late_component_failure() {
 
     let mut node = live_node(node_id, Table::new());
     node.transform_3d = Some(TransformData3D {
-        metadata: Default::default(),
         position: [10.0, 20.0, 30.0],
         rotation: [0.0, 0.0, 0.0, 1.0],
         scale: [4.0, 4.0, 4.0],
     });
     node.transform_2d = Some(TransformData2D {
-        metadata: Default::default(),
         position: [40.0, 50.0],
         rotation: 1.5,
         scale: [5.0, 5.0],

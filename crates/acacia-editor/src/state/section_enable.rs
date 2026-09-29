@@ -4,7 +4,7 @@ use super::command_state::{EditorCommand, SelectionState};
 use super::node_instance_overrides::{
     prune_overrides, remove_override_owner_field, set_override_owner_field, v1_override_delta,
 };
-use super::{EditorState, EditorStateError, Node, NodeDimension};
+use super::{EditorState, EditorStateError, Node};
 
 impl EditorState {
     pub fn set_section_enabled_on_node(
@@ -20,43 +20,21 @@ impl EditorState {
             .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?
             .clone();
         let script = section.strip_prefix("script:");
-        let transform = super::inspector::is_transform_group(section);
+        if super::inspector::is_transform_group(section) {
+            return Err(EditorStateError::InvalidComponentInput {
+                component: section.to_string(),
+                field: "enabled".to_string(),
+                value: enabled.to_string(),
+                message: "transforms do not support enablement".to_string(),
+            });
+        }
         let mut changed = node.clone();
-        if transform {
-            if section != super::transform_section_title(node.dimension) {
-                return Err(EditorStateError::GeneralNodeTransform);
-            }
-            if node.transform_enabled() == enabled {
-                return Ok(());
-            }
-            match node.dimension {
-                NodeDimension::D3 => changed.transform_3d_metadata.enabled = enabled,
-                NodeDimension::D2 => {
-                    changed
-                        .transform_2d
-                        .get_or_insert_with(Default::default)
-                        .metadata
-                        .enabled = enabled
-                }
-                NodeDimension::General => return Err(EditorStateError::GeneralNodeTransform),
-            }
-        } else {
-            let table = section_table_mut(&mut changed, script, section)?;
-            if component_table_enabled(table) == enabled {
-                return Ok(());
-            }
-            set_component_table_enabled(table, enabled);
+        let table = section_table_mut(&mut changed, script, section)?;
+        if component_table_enabled(table) == enabled {
+            return Ok(());
         }
+        set_component_table_enabled(table, enabled);
         let meta = self.expansion.get(node_id).cloned();
-        if transform {
-            if let Some(meta) = meta.as_ref().filter(|meta| meta.source_node_key != "self") {
-                return self.apply_instance_transform_override(
-                    meta,
-                    &changed,
-                    if enabled { "Enable" } else { "Disable" },
-                );
-            }
-        }
         let root = meta
             .as_ref()
             .map_or_else(|| node_id.to_string(), |meta| meta.instance_root_id.clone());
@@ -66,7 +44,7 @@ impl EditorState {
             .position(|node| node.id == root)
             .ok_or_else(|| EditorStateError::InvalidNodeId(root.to_string()))?;
         let mut after = self.current_world_state();
-        if let Some(meta) = meta.filter(|_| !transform) {
+        if let Some(meta) = meta {
             let mut overrides = v1_override_delta(self.nodes[index].overrides.as_ref(), &root)?;
             let (owners, owner, baseline) = if let Some(script) = script {
                 ("scripts", script, &meta.source_baseline_scripts)
@@ -108,11 +86,6 @@ impl EditorState {
             }
             prune_overrides(&mut overrides);
             after.nodes[index].overrides = (!overrides.is_empty()).then_some(overrides);
-        } else if transform {
-            after.nodes[index].transform_3d_metadata = changed.transform_3d_metadata;
-            if changed.dimension == NodeDimension::D2 {
-                after.nodes[index].transform_2d = changed.transform_2d;
-            }
         } else {
             after.nodes[index] = changed;
         }

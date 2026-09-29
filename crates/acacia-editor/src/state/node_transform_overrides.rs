@@ -18,22 +18,9 @@ impl EditorState {
                 let matches_baseline = meta.source_baseline_dimension == NodeDimension::D3
                     && node.position == meta.source_baseline_position
                     && node.rotation == meta.source_baseline_rotation
-                    && node.scale == meta.source_baseline_scale
-                    && node.transform_enabled() == meta.source_baseline_transform_enabled;
-                let delta = (!matches_baseline).then(|| {
-                    let mut table =
-                        transform_3d_override_table(node.position, node.rotation, node.scale);
-                    let mut metadata = acacia_binary::Table::new();
-                    metadata.insert(
-                        "enabled".into(),
-                        acacia_binary::Value::Boolean(node.transform_enabled()),
-                    );
-                    table.insert(
-                        acacia_node::COMPONENT_METADATA_TABLE.into(),
-                        acacia_binary::Value::Table(metadata),
-                    );
-                    table
-                });
+                    && node.scale == meta.source_baseline_scale;
+                let delta = (!matches_baseline)
+                    .then(|| transform_3d_override_table(node.position, node.rotation, node.scale));
                 Ok(("transform_3d".to_string(), delta))
             }
             NodeDimension::D2 => {

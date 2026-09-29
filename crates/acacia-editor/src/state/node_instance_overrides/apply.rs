@@ -227,8 +227,7 @@ fn apply_transform_3d_table(
         next.scale = toml_f32_array::<3>(value, "transform_3d.scale")?;
     }
     if delta.contains_key(acacia_node::COMPONENT_METADATA_TABLE) {
-        acacia_node::file::validate_component_table_metadata(delta).map_err(str::to_string)?;
-        next.metadata.enabled = acacia_node::component_table_enabled(delta);
+        return Err("transforms do not support enablement metadata".to_string());
     }
     *transform = Some(next);
     Ok(())
@@ -249,8 +248,7 @@ fn apply_transform_2d_table(
         next.scale = toml_f32_array::<2>(value, "transform_2d.scale")?;
     }
     if delta.contains_key(acacia_node::COMPONENT_METADATA_TABLE) {
-        acacia_node::file::validate_component_table_metadata(delta).map_err(str::to_string)?;
-        next.metadata.enabled = acacia_node::component_table_enabled(delta);
+        return Err("transforms do not support enablement metadata".to_string());
     }
     *transform = Some(next);
     Ok(())

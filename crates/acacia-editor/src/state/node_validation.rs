@@ -127,7 +127,6 @@ pub(super) fn transform_2d_from_transform_3d(
 ) -> TransformData2D {
     let [_qx, _qy, qz, qw] = rotation;
     TransformData2D {
-        metadata: Default::default(),
         position: [position[0], position[1]],
         rotation: 2.0 * qz.atan2(qw),
         scale: [scale[0], scale[1]],

@@ -307,7 +307,7 @@ export component SectionHeader inherits Rectangle {
     property <bool> node-target: root.target-type == "node";
     property <bool> asset-target: root.target-type == "asset";
     property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
-    property <bool> can-toggle-enabled: root.node-target && (root.item.component != "" || root.item.field-key == "Transform2D" || root.item.field-key == "Transform3D");
+    property <bool> can-toggle-enabled: root.node-target && root.item.component != "";
     // Section titles own the outer text column at Theme.text-column, constant
     // regardless of whether the section has an enable checkbox; the field-row
     // labels beneath nest one Theme.indent-step deeper INSIDE their own label

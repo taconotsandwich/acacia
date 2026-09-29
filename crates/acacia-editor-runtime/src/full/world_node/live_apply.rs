@@ -34,9 +34,7 @@ struct LiveNodeRollback {
     transform_3d: Option<LocalTransform3D>,
     transform_2d: Option<LocalTransform2D>,
     restore_transform_3d: bool,
-    transform_3d_enabled: bool,
     restore_transform_2d: bool,
-    transform_2d_enabled: bool,
     components: Vec<LiveComponentSnapshot>,
 }
 
@@ -92,9 +90,7 @@ impl LiveNodeRollback {
                 .get_component::<LocalTransform2D>(entity)
                 .map(|transform| *transform),
             restore_transform_3d: node.transform_3d.is_some(),
-            transform_3d_enabled: world.is_component_enabled::<LocalTransform3D>(entity),
             restore_transform_2d: node.transform_2d.is_some(),
-            transform_2d_enabled: world.is_component_enabled::<LocalTransform2D>(entity),
             components,
         })
     }
@@ -126,10 +122,6 @@ impl LiveNodeRollback {
             match self.transform_3d {
                 Some(transform) => {
                     world.add_component(entity, transform);
-                    world.set_component_enabled::<LocalTransform3D>(
-                        entity,
-                        self.transform_3d_enabled,
-                    );
                 }
                 None => {
                     world.remove_component::<LocalTransform3D>(entity);
@@ -140,10 +132,6 @@ impl LiveNodeRollback {
             match self.transform_2d {
                 Some(transform) => {
                     world.add_component(entity, transform);
-                    world.set_component_enabled::<LocalTransform2D>(
-                        entity,
-                        self.transform_2d_enabled,
-                    );
                 }
                 None => {
                     world.remove_component::<LocalTransform2D>(entity);
@@ -217,7 +205,6 @@ pub(in crate::full) fn apply_to_live_world(
                 scale: Vec3::from_array(transform.scale),
             },
         );
-        world.set_component_enabled::<LocalTransform3D>(entity, transform.metadata.enabled);
     }
     if let Some(transform) = &node.transform_2d {
         world.add_component(
@@ -228,7 +215,6 @@ pub(in crate::full) fn apply_to_live_world(
                 scale: Vec2::from_array(transform.scale),
             },
         );
-        world.set_component_enabled::<LocalTransform2D>(entity, transform.metadata.enabled);
     }
 
     for update in updates {

@@ -232,7 +232,6 @@ fn transform_section_for_2d_node_uses_native_2d_shape() {
     let mut state = EditorState::default();
     state.set_nodes(vec![Node::new("node-1", "Sprite").with_transform_2d(
         TransformData2D {
-            metadata: Default::default(),
             position: [3.0, 4.0],
             rotation: 1.5,
             scale: [2.0, 0.5],
