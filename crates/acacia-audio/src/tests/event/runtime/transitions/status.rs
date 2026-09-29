@@ -126,6 +126,7 @@ fn a_rejected_replacement_never_reports_started_and_survives_event_cleanup() {
     h.tick();
     let mut engine = MixerEngine::new_from_config(&AudioConfig {
         physical_voices: 1,
+        virtual_voices: 1,
         ..Default::default()
     });
     engine.clock = h.audio.clock_handle();

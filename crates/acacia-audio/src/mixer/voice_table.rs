@@ -88,6 +88,10 @@ impl VoiceTable {
         &self.slots
     }
 
+    pub(crate) fn free_slots(&self) -> usize {
+        self.slots.len() - self.len
+    }
+
     pub(crate) fn slots_mut(&mut self) -> &mut [Option<ActiveVoice>] {
         &mut self.slots
     }

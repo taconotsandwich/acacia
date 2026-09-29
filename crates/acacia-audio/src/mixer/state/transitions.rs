@@ -40,7 +40,7 @@ impl MixerEngine {
             .transitions
             .iter()
             .position(Option::is_none)
-            .filter(|_| pending + group.voices.len() <= self.spatial_voices.len());
+            .filter(|_| pending + group.voices.len() <= self.active_voices.slots().len());
         let Some(index) = index else {
             group.report(PlaybackState::Rejected, now);
             self.diagnostics.reject_voice();
@@ -100,7 +100,7 @@ impl MixerEngine {
 
     pub(super) fn apply_transitions_at(&mut self, sample: u64) {
         for index in 0..self.transitions.len() {
-            let physical_headroom = self.physical_headroom();
+            let free_slots = self.active_voices.free_slots();
             let Some(group) = self.transitions[index].as_mut() else {
                 continue;
             };
@@ -132,7 +132,7 @@ impl MixerEngine {
             if group.fade_at.is_some() && !group.fade_ready {
                 continue;
             }
-            let capacity_ready = !group.overlap || physical_headroom >= group.admission_count();
+            let capacity_ready = !group.overlap || free_slots >= group.admission_count();
             if !capacity_ready && group.late_policy == crate::TransitionLatePolicy::WaitForReady {
                 continue;
             }

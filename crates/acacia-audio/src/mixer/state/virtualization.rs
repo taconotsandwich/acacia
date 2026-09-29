@@ -68,12 +68,6 @@ impl MixerEngine {
             voice.physical_slot = Some(slot);
         }
     }
-
-    pub(super) fn physical_headroom(&self) -> usize {
-        self.spatial_voices
-            .len()
-            .saturating_sub(self.active_voices.slots().iter().flatten().count())
-    }
 }
 
 #[cfg(test)]

@@ -17,6 +17,8 @@ mod musical;
 mod status;
 #[path = "transitions/supersede.rs"]
 mod supersede;
+#[path = "transitions/virtualization.rs"]
+mod virtualization;
 
 fn with_transition(layered: bool) -> AudioEventDefinition {
     let mut definition = if layered {

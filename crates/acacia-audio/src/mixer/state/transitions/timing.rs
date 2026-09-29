@@ -31,8 +31,7 @@ pub(super) fn refresh(
     // worker priming between those steps must wait until the next render chunk.
     group.fade_ready = !group.waiting_for_data();
     if group.overlap && group.late_policy == crate::TransitionLatePolicy::WaitForReady {
-        group.fade_ready &=
-            active.slots().iter().filter(|slot| slot.is_none()).count() >= group.admission_count();
+        group.fade_ready &= active.free_slots() >= group.admission_count();
     }
     let mut at = group
         .voices

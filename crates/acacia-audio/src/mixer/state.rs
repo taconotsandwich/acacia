@@ -241,7 +241,7 @@ impl MixerEngine {
             .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES);
         let mut state = Self {
             transitions: std::iter::repeat_with(|| None)
-                .take(physical_voices.clamp(1, crate::mixer::voice_table::MAX_PHYSICAL_VOICES))
+                .take(virtual_voices)
                 .collect(),
             graph,
             compensation: None,

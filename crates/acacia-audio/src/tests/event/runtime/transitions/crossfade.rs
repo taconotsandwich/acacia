@@ -110,7 +110,7 @@ fn overlapping_sources_follow_pause_volume_resume_and_stop() {
 }
 
 #[test]
-fn crossfade_waits_for_physical_headroom_without_stealing_its_source() {
+fn crossfade_keeps_its_deadline_when_a_destination_must_be_virtual() {
     let mut h = Harness::with_config(
         AudioConfig {
             physical_voices: 2,
@@ -136,24 +136,24 @@ fn crossfade_waits_for_physical_headroom_without_stealing_its_source() {
         .unwrap();
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
-    for value in h.render(200) {
-        near(value, 0.5 * std::f32::consts::FRAC_1_SQRT_2);
-    }
-    assert_eq!(phase(&h, id), TransitionPhase::Scheduled);
-    assert!(h.engine.active_voices.contains_key(&original));
-    h.audio.stop(unrelated, Fade::NONE).unwrap();
-    for value in h.render(96) {
-        near(value, 0.5 * std::f32::consts::FRAC_1_SQRT_2);
-    }
+    h.render(200);
     h.tick();
+    assert_eq!(phase(&h, id), TransitionPhase::Started);
+    assert!(!h.engine.active_voices.contains_key(&original));
+    assert!(h.engine.active_voices.contains_key(&unrelated));
     assert_eq!(
         h.events
             .transition_status(id)
             .unwrap()
             .unwrap()
             .start_sample,
-        Some(216)
+        Some(50)
     );
+    assert!((h.events.timeline_position(id) - (0.75 + 166.0 / 48_000.0)).abs() < 1e-8);
+    h.audio.stop(unrelated, Fade::NONE).unwrap();
+    for value in h.render(96) {
+        near(value, 0.5 * std::f32::consts::FRAC_1_SQRT_2);
+    }
     assert_eq!(h.engine.active_voices.len(), 1);
 }
 
@@ -324,7 +324,7 @@ fn retiring_sources_do_not_fire_departed_markers_or_advance_parameters_twice() {
 }
 
 #[test]
-fn rejected_crossfade_preparation_keeps_the_original_event_playing() {
+fn prepared_groups_share_virtual_capacity_without_blocking_an_existing_event() {
     let mut h = Harness::with_config(
         AudioConfig {
             physical_voices: 2,
@@ -356,12 +356,17 @@ fn rejected_crossfade_preparation_keeps_the_original_event_playing() {
     h.tick();
     h.render(16);
     h.tick();
-    assert_eq!(phase(&h, id), TransitionPhase::Rejected);
+    assert_eq!(phase(&h, id), TransitionPhase::Scheduled);
     assert_eq!(h.events.state(id), EventState::Playing);
-    assert_eq!(h.events.instance(id).unwrap().voices[0].id, original);
+    assert!(h.engine.active_voices.contains_key(&original));
     for value in h.render(128) {
         near(value, 0.5 * std::f32::consts::FRAC_1_SQRT_2);
     }
+    h.render(24_096 - 160);
+    h.tick();
+    assert_eq!(phase(&h, id), TransitionPhase::Started);
+    assert!(!h.engine.active_voices.contains_key(&original));
+    assert_eq!(h.engine.active_voices.len(), 1);
 }
 
 #[test]
