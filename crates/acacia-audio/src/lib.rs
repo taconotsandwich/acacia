@@ -49,6 +49,9 @@ pub use command_capture::{
     RecordedGraphInput, RecordedGraphReplacement,
 };
 pub use command_capture::{
+    RecordedBus, RecordedBusGraph, RecordedMixerCommand, RecordedReverbZones, RecordedVca,
+};
+pub use command_capture::{
     RecordedDecision, RecordedInitialFade, RecordedPreparedVoice, RecordedTransition,
     RecordedTransitionBridge,
 };
@@ -176,7 +179,9 @@ pub use input::{
 use mixer::MixerEngine;
 #[cfg(feature = "wav")]
 pub use mixer::capture::{AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus};
-pub use mixer::compensation::{LatencyCompensationState, LatencyCompensationStatus};
+pub use mixer::compensation::{
+    CompensationPreparation, LatencyCompensationState, LatencyCompensationStatus,
+};
 pub use mixer::control::Sidechain;
 pub use mixer::control::{BusInfo, EffectHandle, EffectTarget, VcaInfo};
 pub use mixer::meter::BusMeterSnapshot;

@@ -18,7 +18,7 @@ pub(super) struct BorrowedEffect<'a> {
 
 impl<'a> BorrowedEffect<'a> {
     pub(super) fn capture(effect: &'a PreparedEffect) -> Option<Self> {
-        if effect.processed {
+        if effect.processed || effect.has_automation() {
             return None;
         }
         let preparation = effect.preparation.as_deref()?;

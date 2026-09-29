@@ -150,7 +150,11 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
         .unwrap();
     assert!(matches!(rx.recv().unwrap(), AudioCommand::SetVoicePan { pan, .. } if pan.is_nan()));
     audio
-        .try_send(AudioCommand::SetLatencyCompensation { compensation: None })
+        .try_send(AudioCommand::SetBusAnalyzer {
+            bus: crate::BusId(0),
+            slot: 0,
+            analyzer: None,
+        })
         .unwrap();
     audio
         .try_send(AudioCommand::SetMasterVolume { volume: 0.25 })
@@ -166,7 +170,7 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
     assert_eq!(snapshot.commands.len(), 2);
     assert_eq!(snapshot.commands[0].sequence, 2);
     assert!(
-        matches!(&snapshot.commands[0].command, RecordedAudioCommand::Unavailable { command } if command == "set_latency_compensation")
+        matches!(&snapshot.commands[0].command, RecordedAudioCommand::Unavailable { command } if command == "set_bus_analyzer")
     );
     let mut last = None;
     while let Ok(command) = rx.try_recv() {

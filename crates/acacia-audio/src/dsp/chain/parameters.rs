@@ -41,6 +41,12 @@ impl PreparedEffect {
         self.processor.as_ref()
     }
 
+    pub(crate) fn has_automation(&self) -> bool {
+        self.parameters
+            .iter()
+            .any(|parameter| parameter.curve.bounds().is_some())
+    }
+
     /// Return ownership on the control thread after a rejected installation.
     pub fn into_effect(self) -> Box<dyn DspEffect> {
         self.processor

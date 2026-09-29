@@ -7,6 +7,8 @@ use crate::{AudioError, BusId, SendTap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+mod preparation;
+pub use preparation::CompensationPreparation;
 mod delay;
 use delay::{DelayLine, RouteKey};
 
@@ -99,6 +101,7 @@ pub struct LatencyCompensation {
     path: [usize; MAX_BUSES],
     active: bool,
     enabled: bool,
+    processed: bool,
 }
 
 impl LatencyCompensation {
@@ -109,42 +112,16 @@ impl LatencyCompensation {
         voices: usize,
         layout: &GraphLayout,
     ) -> Result<Box<Self>, AudioError> {
-        let channels = speakers.channels();
-        let invalid = || AudioError::InvalidParameter {
-            name: "latency_compensation",
-            reason: "delay buffers exceed the 256 MiB allocation limit",
-        };
-        let voices = voices.clamp(1, MAX_PHYSICAL_VOICES);
-        let count = voices * VOICE_ROUTES + layout.routes.len() + layout.sends.len();
-        let stride = (frames as usize)
-            .checked_mul(channels)
-            .ok_or_else(invalid)?;
-        let samples = stride.checked_mul(count).ok_or_else(invalid)?;
-        if samples > MAX_MEMORY_BYTES / size_of::<f32>() {
-            return Err(invalid());
-        }
-        let mut memory = Vec::new();
-        memory.try_reserve_exact(samples).map_err(|_| invalid())?;
-        memory.resize(samples, 0.0);
-        Ok(Box::new(Self {
-            meter: Arc::new(CompensationMeter {
-                budget: frames,
-                value: AtomicU64::new((LatencyCompensationState::Pending as u64) << 32),
-            }),
-            memory: memory.into_boxed_slice(),
-            lines: (0..count).map(|_| DelayLine::default()).collect(),
-            channels,
+        CompensationPreparation {
+            frames,
+            channels: speakers.channels(),
             spatial_rendered: speakers.speakers().is_some(),
             sample_rate,
-            stride,
-            voice_count: voices,
-            bus_count: layout.routes.len(),
-            send_count: layout.sends.len(),
-            downstream: [0; MAX_BUSES],
-            path: [0; MAX_BUSES],
-            active: false,
-            enabled: true,
-        }))
+            voices: voices.clamp(1, MAX_PHYSICAL_VOICES),
+            buses: layout.routes.len(),
+            send_slots: layout.sends.len(),
+        }
+        .build()
     }
 
     pub(crate) fn disable(&mut self) {
@@ -179,6 +156,7 @@ impl LatencyCompensation {
         channels: usize,
         rate: u32,
     ) {
+        self.processed = true;
         if !self.enabled {
             return;
         }

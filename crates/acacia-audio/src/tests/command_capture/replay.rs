@@ -7,6 +7,8 @@ mod effects;
 mod graphs;
 #[path = "groups.rs"]
 mod groups;
+#[path = "mixer.rs"]
+mod mixer;
 #[path = "schedule.rs"]
 mod schedule;
 #[path = "transitions.rs"]

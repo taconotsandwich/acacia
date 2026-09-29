@@ -3,9 +3,9 @@ use crate::{AudioError, BusId, ListenerSet, MAX_LISTENERS};
 
 #[derive(Debug, Clone)]
 pub struct PreparedReverbZones {
-    zones: Vec<ReverbZone>,
+    pub(crate) zones: Vec<ReverbZone>,
     pub(crate) buses: [Option<BusId>; MAX_REVERB_BUSES],
-    fades: [f32; MAX_REVERB_BUSES],
+    pub(crate) fades: [f32; MAX_REVERB_BUSES],
 }
 
 impl Default for PreparedReverbZones {

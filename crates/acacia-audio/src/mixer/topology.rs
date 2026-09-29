@@ -35,7 +35,7 @@ pub struct BusSend {
     pub tap: SendTap,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct BusRoute {
     pub id: BusId,
     pub parent: Option<u16>,
@@ -43,7 +43,7 @@ pub(crate) struct BusRoute {
     pub sidechain: Option<SidechainDuck>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct GraphLayout {
     pub routes: Box<[BusRoute]>,
     pub sends: Box<[Option<BusSend>]>,

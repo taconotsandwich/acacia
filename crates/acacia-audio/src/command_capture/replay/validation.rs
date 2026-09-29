@@ -119,6 +119,7 @@ pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Resul
         AudioCommand::Group { group } => group.validate(rate)?,
         AudioCommand::GraphReplacement { replacement } => replacement.validate(rate)?,
         AudioCommand::Transition { transition } => transition.validate(rate)?,
+        AudioCommand::Mixer { command } => command.validate()?,
         AudioCommand::ControlBusModulator { slot, .. }
         | AudioCommand::ControlVoiceModulator { slot, .. } => {
             crate::voice::modulation::control::validate_slot(*slot)?;

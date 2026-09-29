@@ -21,7 +21,7 @@ pub struct RecordedInitialFade {
 }
 
 impl RecordedInitialFade {
-    fn capture(fade: &FadeState) -> Option<Self> {
+    pub(super) fn capture(fade: &FadeState) -> Option<Self> {
         let (initial, target, frames, shape) = fade.initial_values()?;
         Some(Self {
             initial,
@@ -30,13 +30,13 @@ impl RecordedInitialFade {
             shape,
         })
     }
-    fn validate(self) -> Result<(), AudioError> {
+    pub(super) fn validate(self) -> Result<(), AudioError> {
         if !self.initial.is_finite() || !self.target.is_finite() {
             return Err(super::replay::invalid("invalid prepared voice fade"));
         }
         Ok(())
     }
-    fn prepare(self) -> FadeState {
+    pub(super) fn prepare(self) -> FadeState {
         FadeState::new_transition(self.initial, self.target, self.frames, self.shape)
     }
 }
