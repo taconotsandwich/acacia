@@ -163,6 +163,7 @@ fn start_stream_voice(
         stream: consumer,
         release: None,
         start: VoiceStart {
+            mix_matrix: None,
             time_stretch: None,
             ducking: Default::default(),
             key_off: false,

@@ -104,6 +104,7 @@ impl HrtfDataset {
                 convert_source_format_into(
                     &input,
                     ResampleSpec {
+                        mix_matrix: None,
                         render_samples: true,
                         history: &[0.0; 2 * crate::resample::MAX_FILTER_LOOKAHEAD],
                         input_channels: 2,

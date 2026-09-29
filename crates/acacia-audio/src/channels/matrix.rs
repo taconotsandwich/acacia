@@ -87,6 +87,12 @@ impl ChannelMixMatrix {
         )
     }
 
+    pub(crate) fn process_frame(&self, input: &[f32], output: &mut [f32]) {
+        debug_assert_eq!(input.len(), self.input_channels());
+        debug_assert_eq!(output.len(), self.output_channels());
+        mix_frame(self.input_channels(), &self.gains, input, output);
+    }
+
     /// Named speakers are matched by position, with missing center/surround
     /// signals folded into remaining speakers. LFE is never synthesized or
     /// folded into full-range speakers. Discrete layouts map channel indices.
@@ -152,15 +158,19 @@ pub(crate) fn process(
         .chunks_exact(inputs)
         .zip(output.chunks_exact_mut(outputs))
     {
-        for (gains, sample) in gains.chunks_exact(inputs).zip(output) {
-            *sample = gains
-                .iter()
-                .zip(input)
-                .map(|(gain, sample)| gain * sample)
-                .sum();
-        }
+        mix_frame(inputs, gains, input, output);
     }
     Ok(())
+}
+
+fn mix_frame(inputs: usize, gains: &[f32], input: &[f32], output: &mut [f32]) {
+    for (gains, sample) in gains.chunks_exact(inputs).zip(output) {
+        *sample = gains
+            .iter()
+            .zip(input)
+            .map(|(gain, sample)| gain * sample)
+            .sum();
+    }
 }
 
 fn speaker_gains(speaker: Speaker, source: &[Speaker], destination: &[Speaker]) -> [f32; 18] {

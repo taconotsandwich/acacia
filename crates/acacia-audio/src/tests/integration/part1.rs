@@ -521,6 +521,7 @@ fn play_voice_command_snapshot() {
         clip_sample_rate: 44100,
         clip_channels: 2,
         start: VoiceStart {
+            mix_matrix: None,
             time_stretch: None,
             ducking: crate::command::DuckingRamp::default(),
             key_off: false,

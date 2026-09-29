@@ -27,6 +27,7 @@ fn play_at(
                 std::ptr::null(),
                 0,
                 None,
+                None,
                 out,
             )
         }
@@ -193,6 +194,7 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                             std::ptr::null(),
                             0,
                             None,
+                            None,
                             out,
                         )
                     } else {
@@ -205,6 +207,7 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                             None,
                             std::ptr::null(),
                             0,
+                            None,
                             None,
                             out,
                         )

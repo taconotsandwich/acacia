@@ -61,10 +61,10 @@ public static partial class Audio
         FfiAudioPlayOptions playback = scope.Value;
         uint voice;
         StatusCode status = attached is { } entity
-            ? NativeMethods.acacia_audio_play_oscillator_attached((IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, entity.Inner, dimension, (IntPtr)(&voice))
+            ? NativeMethods.acacia_audio_play_oscillator_attached((IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, entity.Inner, dimension, (IntPtr)(&voice))
             : dimension != 0
-                ? NativeMethods.acacia_audio_play_oscillator_at((IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, dimension, position.X, position.Y, position.Z, (IntPtr)(&voice))
-                : NativeMethods.acacia_audio_play_oscillator((IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, (IntPtr)(&voice));
+                ? NativeMethods.acacia_audio_play_oscillator_at((IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, dimension, position.X, position.Y, position.Z, (IntPtr)(&voice))
+                : NativeMethods.acacia_audio_play_oscillator((IntPtr)(&generator), (IntPtr)(&playback), scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount, scope.Concurrency, scope.MixMatrix, (IntPtr)(&voice));
         AudioInterop.Check(status, "Oscillator creation failed");
         return new AudioVoice(voice);
     }

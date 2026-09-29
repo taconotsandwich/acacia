@@ -177,3 +177,5 @@ fn mono_and_quad_downmix_keep_their_defined_levels() {
         .unwrap();
     assert_eq!(stereo, [2.0, 3.0]);
 }
+#[path = "channel_voice.rs"]
+mod voice;

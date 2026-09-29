@@ -170,6 +170,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "out", type = "*mut u32" },
 ]
 
@@ -187,6 +188,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -208,6 +210,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },
@@ -286,6 +289,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "out", type = "*mut u32" },
 ]
 doc = "Start a live oscillator with ordinary voice controls, scheduling, effects, and routing."
@@ -303,6 +307,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -324,6 +329,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },
@@ -1845,6 +1851,7 @@ name = "AudioMixMatrix"
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiAudioMixMatrix"
+web_borrows = [{ pointer = "gains", length = "gain_count" }]
 fields = [
     { name = "input_channels", type = "u16" },
     { name = "output_channels", type = "u16" },
@@ -1900,6 +1907,36 @@ params = [
     { name = "output_samples", type = "u32" },
 ]
 doc = "Convert complete interleaved frames without allocation. Input, output and gains may not overlap writable output. Validation precedes writes."
+
+[[functions]]
+name = "acacia_audio_voice_set_mix_matrix"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "matrix", type = "*const AudioMixMatrix", web_single_value = true },
+]
+doc = "Replace a live voice's channel mix matrix; a null matrix restores default mixing."
+
+[[functions]]
+name = "acacia_audio_voice_get_mix_matrix_info"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "inputs", type = "*mut u16", web_single_value = true },
+    { name = "outputs", type = "*mut u16", web_single_value = true },
+    { name = "present", type = "*mut u8", web_single_value = true },
+]
+doc = "Read a voice's mix matrix dimensions. Present is 0 when the voice uses default mixing."
+
+[[functions]]
+name = "acacia_audio_voice_get_mix_matrix_gains"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "gains", type = "*mut f32", web_length = "count" },
+    { name = "count", type = "u32" },
+]
+doc = "Copy a voice's row-major mix matrix gains. Count must equal the product of its channel counts."
 
 [[functions]]
 name = "acacia_audio_set_listener"
@@ -4183,6 +4220,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "out", type = "*mut u32" },
 ]
 
@@ -4199,6 +4237,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -4219,6 +4258,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },

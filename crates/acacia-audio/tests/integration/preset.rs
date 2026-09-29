@@ -67,7 +67,7 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
             // lengths, and the preset's arrays point at the locals above for
             // their counts.
             unsafe {
-                acacia_audio_play(make_audio_handle(), None, std::ptr::null(), 0, Some(&preset), std::ptr::null(), 0, None, out)
+                acacia_audio_play(make_audio_handle(), None, std::ptr::null(), 0, Some(&preset), std::ptr::null(), 0, None, None, out)
             }
         })
         .unwrap();

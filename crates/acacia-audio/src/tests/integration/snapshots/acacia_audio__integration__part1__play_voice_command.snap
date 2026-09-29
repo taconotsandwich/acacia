@@ -76,6 +76,7 @@ PlayVoice {
     clip_sample_rate: 44100,
     clip_channels: 2,
     start: VoiceStart {
+        mix_matrix: None,
         time_stretch: None,
         ducking: DuckingRamp {
             initial: 1.0,

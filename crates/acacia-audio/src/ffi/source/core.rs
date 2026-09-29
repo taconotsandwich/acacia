@@ -141,6 +141,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     preset: Option<crate::VoicePreset>,
     markers: &[f32],
     concurrency: crate::ConcurrencyOptions,
+    mix_matrix: Option<crate::ChannelMixMatrix>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -199,6 +200,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             preset,
             markers,
             concurrency,
+            mix_matrix,
             Some(&component_defaults),
             true,
         ) {

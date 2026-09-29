@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+using PinnedHandle = System.Runtime.InteropServices.GCHandle;
+
 namespace Acacia.Engine;
 
 public sealed class AudioChannelMixMatrix
@@ -63,6 +66,61 @@ public sealed class AudioChannelMixMatrix
                 Gains = (IntPtr)gainsPointer, GainCount = (uint)gains.Length,
             };
             AudioInterop.Check(NativeMethods.acacia_audio_mix_matrix_process((IntPtr)(&matrix), (IntPtr)inputPointer, (uint)input.Length, (IntPtr)outputPointer, (uint)output.Length), "Channel matrix conversion failed");
+        }
+    }
+}
+
+internal sealed class AudioMixMatrixPins : IDisposable
+{
+    private PinnedHandle gains;
+    private PinnedHandle matrix;
+    internal IntPtr Pointer => matrix.IsAllocated ? matrix.AddrOfPinnedObject() : IntPtr.Zero;
+
+    internal AudioMixMatrixPins(AudioChannelMixMatrix? value)
+    {
+        if (value is null) return;
+        try
+        {
+            gains = PinnedHandle.Alloc(value.Gains.ToArray(), GCHandleType.Pinned);
+            FfiAudioMixMatrix[] descriptor = [new() {
+                InputChannels = (ushort)value.InputChannels, OutputChannels = (ushort)value.OutputChannels,
+                Gains = gains.AddrOfPinnedObject(), GainCount = (uint)value.Gains.Length,
+            }];
+            matrix = PinnedHandle.Alloc(descriptor, GCHandleType.Pinned);
+        }
+        catch { Dispose(); throw; }
+    }
+
+    public void Dispose()
+    {
+        if (matrix.IsAllocated) matrix.Free();
+        if (gains.IsAllocated) gains.Free();
+    }
+}
+
+public readonly partial struct AudioVoice
+{
+    public unsafe AudioChannelMixMatrix? MixMatrix
+    {
+        get
+        {
+            ThrowIfInvalid();
+            ushort inputs = 0, outputs = 0;
+            byte present = 0;
+            AudioInterop.Check(NativeMethods.acacia_audio_voice_get_mix_matrix_info(Id.NativeValue, (IntPtr)(&inputs), (IntPtr)(&outputs), (IntPtr)(&present)), "Voice matrix query failed");
+            if (present == 0) return null;
+            AudioSpeakerLayout.RequireChannels(inputs);
+            AudioSpeakerLayout.RequireChannels(outputs);
+            float[] gains = new float[inputs * outputs];
+            fixed (float* pointer = gains)
+                AudioInterop.Check(NativeMethods.acacia_audio_voice_get_mix_matrix_gains(Id.NativeValue, (IntPtr)pointer, (uint)gains.Length), "Voice matrix read failed");
+            return new(inputs, outputs, gains);
+        }
+        set
+        {
+            ThrowIfInvalid();
+            using var pins = new AudioMixMatrixPins(value);
+            AudioInterop.Check(NativeMethods.acacia_audio_voice_set_mix_matrix(Id.NativeValue, pins.Pointer), "Voice matrix update failed");
         }
     }
 }

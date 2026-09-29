@@ -151,6 +151,7 @@ impl FormatAdapter {
                 convert_source_format_into(
                     &self.bank_pcm,
                     ResampleSpec {
+                        mix_matrix: None,
                         render_samples: true,
                         history: history.samples(),
                         input_channels: count,

@@ -38,6 +38,8 @@ pub struct AudioSourceKey {
 
 /// Game-side facts about a playing voice that the mixer never reports back.
 pub(crate) struct TrackedVoice {
+    pub(crate) mix_channels: u16,
+    pub(crate) mix_matrix: Option<crate::ChannelMixMatrix>,
     pub(crate) listeners: std::sync::atomic::AtomicU16,
     pub(crate) ducking: crate::event::ducking::DuckingState,
     pub(crate) ducking_sent: f32,
@@ -434,6 +436,7 @@ pub fn velocity_from_delta(prev: Option<Vec3>, current: Vec3, dt: f32) -> Vec3 {
 }
 
 mod automation;
+mod channel_mix;
 mod concurrency;
 mod effects;
 mod granular;

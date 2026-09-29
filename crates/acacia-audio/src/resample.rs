@@ -62,6 +62,7 @@ pub(crate) fn streaming_input_frames(
 }
 
 pub(crate) struct ResampleSpec<'a> {
+    pub(crate) mix_matrix: Option<&'a crate::ChannelMixMatrix>,
     pub(crate) render_samples: bool,
     pub(crate) history: &'a [f32],
     pub(crate) input_channels: usize,
@@ -94,6 +95,7 @@ pub(crate) fn convert_source_format_into(
     scratch: &mut ResampleScratch,
 ) -> f64 {
     let ResampleSpec {
+        mix_matrix,
         render_samples,
         history,
         input_channels,
@@ -114,6 +116,9 @@ pub(crate) fn convert_source_format_into(
         || input_channels > 8
         || output_channels == 0
         || output_rate == 0
+        || mix_matrix.is_some_and(|matrix| {
+            matrix.input_channels() != input_channels || matrix.output_channels() != output_channels
+        })
         || !source_rate.valid(max_output_frames)
     {
         return source_phase;
@@ -162,10 +167,12 @@ pub(crate) fn convert_source_format_into(
                 filter.set_rate(ratio);
                 filter.frame(position)
             };
-            remix_frame(
-                &samples[..input_channels],
-                &mut output[frame * output_channels..][..output_channels],
-            );
+            let destination = &mut output[frame * output_channels..][..output_channels];
+            if let Some(matrix) = mix_matrix {
+                matrix.process_frame(&samples[..input_channels], destination);
+            } else {
+                remix_frame(&samples[..input_channels], destination);
+            }
         }
         position = if let Some(rate) = source_rate.constant() {
             snap_source_frame(source_phase + (frame + 1) as f64 * rate / f64::from(output_rate))

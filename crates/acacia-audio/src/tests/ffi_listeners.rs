@@ -108,7 +108,16 @@ fn listener_ffi_preserves_slots_on_invalid_input_and_backpressure() {
 fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles() {
     use crate::ffi::options::{FfiAudioPlayOptions, resolve_play_options};
     let resolve = |ffi: &FfiAudioPlayOptions| {
-        resolve_play_options(Some(ffi), &[], None, &[], Default::default(), None, false)
+        resolve_play_options(
+            Some(ffi),
+            &[],
+            None,
+            &[],
+            Default::default(),
+            None,
+            None,
+            false,
+        )
     };
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &crate::AudioConfig::default());

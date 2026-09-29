@@ -39,6 +39,12 @@ pub(super) fn render_source(
     scratch: &mut RenderScratch,
     rates: Option<&[f64]>,
 ) -> SourceRenderResult {
+    if voice.mix_matrix.as_ref().is_some_and(|matrix| {
+        matrix.input_channels() != voice.mix_input_channels()
+            || matrix.output_channels() != shape.channels
+    }) {
+        return SourceRenderResult::Skipped;
+    }
     if voice.time_stretch.is_some() {
         return super::time_stretch::render(voice, shape, listener, speed_of_sound, scratch, rates);
     }
@@ -74,20 +80,12 @@ pub(super) fn render_source(
                 let (sample, ended, missing) =
                     graph.sample(shape.dsp_sample.saturating_add(frame as u64), playback_rate);
                 underruns = underruns.saturating_add(missing);
-                if graph.channels() == 1 {
-                    scratch
-                        .channel_matched
-                        .extend(std::iter::repeat_n(sample[0], shape.channels));
-                } else if shape.channels == 1 {
-                    scratch
-                        .channel_matched
-                        .push((sample[0] + sample[1]) * std::f32::consts::FRAC_1_SQRT_2);
-                } else {
-                    scratch.channel_matched.extend_from_slice(&sample);
-                    scratch
-                        .channel_matched
-                        .extend(std::iter::repeat_n(0.0, shape.channels - 2));
-                }
+                mix_generated_frame(
+                    &sample[..graph.channels()],
+                    shape.channels,
+                    voice.mix_matrix.as_ref(),
+                    &mut scratch.channel_matched,
+                );
                 finished = ended;
                 if ended {
                     break;
@@ -109,16 +107,12 @@ pub(super) fn render_source(
                     (rates[frame] / f64::from(voice.clip_sample_rate)) as f32
                 });
                 let stereo = granular.sample(shape.sample_rate, playback_rate);
-                if shape.channels == 1 {
-                    scratch
-                        .channel_matched
-                        .push((stereo[0] + stereo[1]) * std::f32::consts::FRAC_1_SQRT_2);
-                } else {
-                    scratch.channel_matched.extend_from_slice(&stereo);
-                    scratch
-                        .channel_matched
-                        .extend(std::iter::repeat_n(0.0, shape.channels - 2));
-                }
+                mix_generated_frame(
+                    &stereo,
+                    shape.channels,
+                    voice.mix_matrix.as_ref(),
+                    &mut scratch.channel_matched,
+                );
             }
             voice.playback_position = voice
                 .playback_position
@@ -135,9 +129,12 @@ pub(super) fn render_source(
                     (rates[frame] / f64::from(voice.clip_sample_rate)) as f32
                 });
                 let value = oscillator.sample(shape.sample_rate, playback_rate);
-                scratch
-                    .channel_matched
-                    .extend(std::iter::repeat_n(value, shape.channels));
+                mix_generated_frame(
+                    &[value],
+                    shape.channels,
+                    voice.mix_matrix.as_ref(),
+                    &mut scratch.channel_matched,
+                );
             }
             voice.playback_position = voice.playback_position.saturating_add(source_frames as u64);
             (false, 0)
@@ -177,6 +174,7 @@ pub(super) fn render_source(
             let next_source_position = convert_source_format_into(
                 &scratch.decoded,
                 ResampleSpec {
+                    mix_matrix: voice.mix_matrix.as_ref(),
                     render_samples: shape.render_samples,
                     history: voice.resample_history.samples(),
                     input_channels: clip_channels,
@@ -278,6 +276,26 @@ pub(super) fn render_source(
     SourceRenderResult::Rendered {
         finished: source_finished,
         underrun_frames,
+    }
+}
+
+fn mix_generated_frame(
+    source: &[f32],
+    channels: usize,
+    matrix: Option<&crate::ChannelMixMatrix>,
+    output: &mut Vec<f32>,
+) {
+    let start = output.len();
+    output.resize(start + channels, 0.0);
+    let destination = &mut output[start..];
+    if let Some(matrix) = matrix {
+        matrix.process_frame(source, destination);
+    } else if source.len() == 1 {
+        destination.fill(source[0]);
+    } else if channels == 1 {
+        destination[0] = (source[0] + source[1]) * std::f32::consts::FRAC_1_SQRT_2;
+    } else {
+        destination[..2].copy_from_slice(source);
     }
 }
 

@@ -57,6 +57,17 @@ impl MixerEngine {
 
     fn apply_prepared_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::SetVoiceMixMatrix {
+                voice_id,
+                mut matrix,
+            } => {
+                if let Some(voice) = self.voice_mut(&voice_id) {
+                    std::mem::swap(&mut voice.mix_matrix, &mut matrix);
+                }
+                if let Some(matrix) = matrix {
+                    self.reclaimer.defer(Reclaim::MixMatrix(matrix));
+                }
+            }
             AudioCommand::UpdateMusicalDeadlines(update) => {
                 update.apply();
                 self.reclaimer

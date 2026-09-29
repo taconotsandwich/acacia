@@ -2,7 +2,8 @@ use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{
-    FfiAudioConcurrencyOptions, FfiAudioOscillatorOptions, FfiAudioVoicePreset, StatusCode,
+    FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioOscillatorOptions, FfiAudioVoicePreset,
+    StatusCode,
 };
 
 use super::{FfiAudioPlayOptions, status_from_audio_error, value};
@@ -28,6 +29,7 @@ struct Playback<'a> {
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'a, FfiAudioConcurrencyOptions>,
+    mix_matrix: In<'a, FfiAudioMixMatrix>,
 }
 
 /// # Safety
@@ -38,6 +40,8 @@ struct Playback<'a> {
 /// points to `markers_len` readable floats, or `markers_len` is 0.
 /// A non-null concurrency has a group array that is null or points to
 /// `group_count` readable groups, each naming `length` readable bytes.
+/// A non-null `mix_matrix` has gains that are null or point to
+/// `gain_count` readable floats.
 unsafe fn play(
     oscillator: In<'_, FfiAudioOscillatorOptions>,
     playback: Playback<'_>,
@@ -78,12 +82,19 @@ unsafe fn play(
             Ok(options) => options,
             Err(error) => return status_from_audio_error(error),
         };
+    // SAFETY: the caller passes the matrix gains as this function's
+    // contract states.
+    let mix_matrix = match unsafe { super::channels::resolve_matrix(playback.mix_matrix) } {
+        Ok(matrix) => matrix,
+        Err(error) => return status_from_audio_error(error),
+    };
     let mut options = match super::resolve_play_options(
         playback.options,
         spatializer,
         preset,
         markers,
         concurrency,
+        mix_matrix,
         None,
         placement.is_some(),
     ) {
@@ -108,6 +119,8 @@ unsafe fn play(
 /// points to `markers_len` readable floats, or `markers_len` is 0.
 /// A non-null `concurrency` has a group array that is null or points to
 /// `group_count` readable groups, each naming `length` readable bytes.
+/// A non-null `mix_matrix` has gains that are null or point to
+/// `gain_count` readable floats.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_oscillator(
@@ -119,6 +132,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator(
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
+    mix_matrix: In<'_, FfiAudioMixMatrix>,
     out: Out<'_, u32>,
 ) -> StatusCode {
     let playback = Playback {
@@ -129,6 +143,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator(
         markers_ptr,
         markers_len,
         concurrency,
+        mix_matrix,
     };
     // SAFETY: this export's contract is the contract of `play`.
     unsafe { play(oscillator, playback, None, out) }
@@ -150,6 +165,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
+    mix_matrix: In<'_, FfiAudioMixMatrix>,
     dimension: u8,
     x: f32,
     y: f32,
@@ -174,6 +190,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
             markers_ptr,
             markers_len,
             concurrency,
+            mix_matrix,
         };
         // SAFETY: this export's contract is the contract of `play`.
         unsafe { play(oscillator, playback, placement, out) }
@@ -189,6 +206,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
             markers_ptr,
             markers_len,
             concurrency,
+            mix_matrix,
             dimension,
             x,
             y,
@@ -215,6 +233,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
+    mix_matrix: In<'_, FfiAudioMixMatrix>,
     entity: acacia_scripting_core::FfiEntity,
     dimension: u8,
     out: Out<'_, u32>,
@@ -233,6 +252,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
             markers_ptr,
             markers_len,
             concurrency,
+            mix_matrix,
         };
         // SAFETY: this export's contract is the contract of `play`.
         unsafe { play(oscillator, playback, Some(placement), out) }
@@ -248,6 +268,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
             markers_ptr,
             markers_len,
             concurrency,
+            mix_matrix,
             entity,
             dimension,
             out,

@@ -63,6 +63,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -80,6 +81,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -97,6 +99,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -120,6 +123,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -176,6 +180,7 @@ params = [
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 

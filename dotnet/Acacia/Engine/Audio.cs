@@ -38,6 +38,7 @@ public static partial class Audio
                 scope.MarkerPositions,
                 scope.MarkerCount,
                 scope.Concurrency,
+                scope.MixMatrix,
                 (IntPtr)(&voiceId));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio play failed", status));
@@ -71,6 +72,7 @@ public static partial class Audio
                 scope.MarkerPositions,
                 scope.MarkerCount,
                 scope.Concurrency,
+                scope.MixMatrix,
                 (IntPtr)(&voiceId));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio play-at 3D failed", status));
@@ -104,6 +106,7 @@ public static partial class Audio
                 scope.MarkerPositions,
                 scope.MarkerCount,
                 scope.Concurrency,
+                scope.MixMatrix,
                 (IntPtr)(&voiceId));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio play-at 2D failed", status));
@@ -302,6 +305,7 @@ public static partial class Audio
         IntPtr markersPtr,
         uint markersLen,
         IntPtr concurrency,
+        IntPtr mixMatrix,
         IntPtr outVoiceId);
 
     private static AudioVoice PlayOnSource(
@@ -330,6 +334,7 @@ public static partial class Audio
                 scope.MarkerPositions,
                 scope.MarkerCount,
                 scope.Concurrency,
+                scope.MixMatrix,
                 (IntPtr)(&voiceId));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe(errorPrefix, status));

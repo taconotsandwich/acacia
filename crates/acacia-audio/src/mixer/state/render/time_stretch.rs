@@ -120,6 +120,7 @@ fn render_prepared(
         let next = convert_source_format_into(
             processor.samples(),
             ResampleSpec {
+                mix_matrix: voice.mix_matrix.as_ref(),
                 render_samples: true,
                 history: voice.resample_history.samples(),
                 input_channels: channels,

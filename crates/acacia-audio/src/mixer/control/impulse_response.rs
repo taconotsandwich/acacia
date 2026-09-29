@@ -228,6 +228,7 @@ pub(crate) fn prepare_impulse_clip(
         crate::resample::convert_source_format_into(
             samples,
             crate::resample::ResampleSpec {
+                mix_matrix: None,
                 render_samples: true,
                 history: &[],
                 input_channels: channels,

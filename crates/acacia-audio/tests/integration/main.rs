@@ -48,6 +48,7 @@ mod tape;
 mod transport;
 mod typed_parameters;
 mod voice;
+mod voice_mix;
 
 #[test]
 fn domain_table_registers_every_no_mangle_export() {

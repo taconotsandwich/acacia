@@ -118,7 +118,16 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
 #[test]
 fn playback_time_stretch_options_have_explicit_flags_and_validate_the_quality() {
     let resolve = |ffi: &FfiAudioPlayOptions| {
-        resolve_play_options(Some(ffi), &[], None, &[], Default::default(), None, false)
+        resolve_play_options(
+            Some(ffi),
+            &[],
+            None,
+            &[],
+            Default::default(),
+            None,
+            None,
+            false,
+        )
     };
     let mut ffi = FfiAudioPlayOptions {
         flags: 1 << 15,
@@ -162,6 +171,7 @@ fn source_processing_defaults_can_be_overridden_with_explicit_unity_options() {
             None,
             &[],
             Default::default(),
+            None,
             Some(&source),
             false,
         )

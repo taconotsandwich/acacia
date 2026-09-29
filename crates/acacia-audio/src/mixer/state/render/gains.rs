@@ -96,16 +96,19 @@ pub(super) fn apply_voice_gains(
     spatial_state.deactivate(voice.spatializer.as_deref_mut());
     if shape.channels == 2 {
         for frame in 0..shape.frames {
-            let (left_gain, right_gain) = constant_power_pan(
-                pan_at(
-                    &voice.pan_automation,
-                    voice.pan,
-                    &mut voice.modulators,
-                    shape,
-                    &scratch.sidechain_inputs,
-                    frame,
-                ) * std::f32::consts::FRAC_PI_2,
+            let pan = pan_at(
+                &voice.pan_automation,
+                voice.pan,
+                &mut voice.modulators,
+                shape,
+                &scratch.sidechain_inputs,
+                frame,
             );
+            let (left_gain, right_gain) = if voice.mix_matrix.is_some() {
+                pan_balance_gains(pan)
+            } else {
+                constant_power_pan(pan * std::f32::consts::FRAC_PI_2)
+            };
             let gain = voice.fade.advance() * voice.seek_ramp.advance();
             scratch.processed[frame * 2] = scratch
                 .channel_matched

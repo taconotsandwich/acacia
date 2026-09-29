@@ -57,6 +57,7 @@ fn native_processing_and_playback_rate_preserve_finite_clip_duration_and_source_
                 let next = convert_source_format_into(
                     source.samples(),
                     ResampleSpec {
+                        mix_matrix: None,
                         render_samples: true,
                         history: history.samples(),
                         input_channels: 1,

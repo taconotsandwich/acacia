@@ -42,6 +42,7 @@ impl AudioState {
             .validate(output_sample_rate, options)
             .inspect_err(|_| self.diagnostics.reject_voice())?;
         let (sample_rate, total_frames) = source.format(output_sample_rate);
+        self.validate_mix_matrix(source.mix_channels(), options.mix_matrix.as_ref())?;
         validate_options(options)?;
         if let Some(at) = &options.start_at {
             at.validate(self)?;
@@ -187,6 +188,8 @@ impl AudioState {
             ),
         };
         let mut tracked = TrackedVoice {
+            mix_channels: source.mix_channels(),
+            mix_matrix: options.mix_matrix.clone(),
             listeners: std::sync::atomic::AtomicU16::new(options.listeners.bits()),
             ducking: Default::default(),
             ducking_sent: 1.0,
@@ -213,6 +216,7 @@ impl AudioState {
             loop_region: loop_region.clone(),
         };
         let start = VoiceStart {
+            mix_matrix: options.mix_matrix.clone(),
             evicted_voice: allocation.evicted_voice(),
             time_stretch,
             ducking: crate::command::DuckingRamp::default(),

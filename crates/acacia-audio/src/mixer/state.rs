@@ -24,6 +24,7 @@ pub(crate) use render::graph_clip::GraphClip;
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub mix_matrix: Option<crate::ChannelMixMatrix>,
     pub(crate) physical_slot: Option<usize>,
     pub(crate) time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
     pub(crate) time_stretch_routes: [Option<crate::voice::stream::StreamPlaybackRoute>; 2],
@@ -83,6 +84,13 @@ pub struct ActiveVoice {
 }
 
 impl ActiveVoice {
+    pub(crate) fn mix_input_channels(&self) -> usize {
+        if matches!(self.sample_source, VoiceSampleSource::Granular(_)) {
+            2
+        } else {
+            usize::from(self.clip_channels)
+        }
+    }
     pub(crate) fn report(&self, state: crate::PlaybackState, sample: u64) {
         if state.is_terminal() {
             if let Some(group) = &self.group_start {

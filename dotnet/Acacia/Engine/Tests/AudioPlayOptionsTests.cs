@@ -6,6 +6,26 @@ namespace Acacia.Engine.Tests;
 public sealed class AudioPlayOptionsTests
 {
     [Fact]
+    public void PlaybackScopeOwnsTheMatrixDescriptorAndGainsUntilDisposal()
+    {
+        var matrix = new AudioChannelMixMatrix(1, 2, [0.5f, -0.25f]);
+        using var scope = new AudioPlayScope(new AudioPlayOptions { MixMatrix = matrix });
+        matrix[0, 0] = 7;
+        GC.Collect();
+        var descriptor = Marshal.PtrToStructure<FfiAudioMixMatrix>(scope.MixMatrix);
+        Assert.Equal((ushort)1, descriptor.InputChannels);
+        Assert.Equal((ushort)2, descriptor.OutputChannels);
+        Assert.Equal(2u, descriptor.GainCount);
+        float[] gains = new float[2];
+        Marshal.Copy(descriptor.Gains, gains, 0, 2);
+        Assert.Equal(new[] { 0.5f, -0.25f }, gains);
+        scope.Dispose();
+        Assert.Equal(IntPtr.Zero, scope.MixMatrix);
+        using var defaults = new AudioPlayScope(default);
+        Assert.Equal(IntPtr.Zero, defaults.MixMatrix);
+    }
+
+    [Fact]
     public void PlaybackScopeOwnsMarkersAndPresetsThroughTheNativeCall()
     {
         float[] markers = [0.5f, 0.25f];

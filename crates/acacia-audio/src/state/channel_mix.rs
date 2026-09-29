@@ -1,0 +1,57 @@
+use super::AudioState;
+use crate::{AudioCommand, AudioError, ChannelMixMatrix, VoiceId, VoiceState};
+
+impl AudioState {
+    pub(crate) fn validate_mix_matrix(
+        &self,
+        channels: u16,
+        matrix: Option<&ChannelMixMatrix>,
+    ) -> Result<(), AudioError> {
+        let Some(matrix) = matrix else {
+            return Ok(());
+        };
+        let output = self.mix_format().map_or(2, |format| format.channels);
+        if matrix.input_channels() != usize::from(channels)
+            || matrix.output_channels() != usize::from(output)
+        {
+            return Err(crate::channels::invalid(
+                "voice matrix must match its source channels and the fixed mixer output channels",
+            ));
+        }
+        Ok(())
+    }
+
+    pub fn voice_mix_matrix(
+        &self,
+        voice: VoiceId,
+    ) -> Result<Option<&ChannelMixMatrix>, AudioError> {
+        if self.voice_state(voice) == VoiceState::Inactive {
+            return Err(AudioError::InvalidParameter {
+                name: "voice",
+                reason: "is not playing",
+            });
+        }
+        Ok(self.tracked(voice)?.mix_matrix.as_ref())
+    }
+
+    /// Apply a matrix before inserts and spatialization. Stereo pan balances
+    /// the matrix output, with unity gain at center. None restores default mixing.
+    pub fn set_voice_mix_matrix(
+        &mut self,
+        voice_id: VoiceId,
+        matrix: Option<&ChannelMixMatrix>,
+    ) -> Result<(), AudioError> {
+        self.voice_mix_matrix(voice_id)?;
+        self.validate_mix_matrix(self.tracked(voice_id)?.mix_channels, matrix)?;
+        let matrix = matrix.cloned();
+        self.send_control(AudioCommand::SetVoiceMixMatrix {
+            voice_id,
+            matrix: matrix.clone(),
+        })?;
+        self.tracked_voices
+            .get_mut(&voice_id)
+            .expect("validated voice")
+            .mix_matrix = matrix;
+        Ok(())
+    }
+}

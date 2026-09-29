@@ -40,6 +40,7 @@ impl Default for SpatialParams {
 
 #[derive(Debug)]
 pub struct VoiceStart {
+    pub mix_matrix: Option<crate::ChannelMixMatrix>,
     pub time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
     pub ducking: DuckingRamp,
     pub key_off: bool,
@@ -88,6 +89,7 @@ impl Default for DuckingRamp {
 impl Default for VoiceStart {
     fn default() -> Self {
         Self {
+            mix_matrix: None,
             time_stretch: None,
             ducking: crate::command::DuckingRamp::default(),
             key_off: false,
@@ -183,6 +185,10 @@ impl AudioCommand {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum AudioCommand {
+    SetVoiceMixMatrix {
+        voice_id: VoiceId,
+        matrix: Option<crate::ChannelMixMatrix>,
+    },
     UpdateMusicalDeadlines(crate::clock::deadline::DeadlineUpdate),
     SetVoiceTimeStretch {
         voice_id: VoiceId,

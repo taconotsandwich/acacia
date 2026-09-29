@@ -12,6 +12,22 @@ pub(crate) enum StartSource<'a> {
 }
 
 impl<'a> StartSource<'a> {
+    pub(super) fn mix_channels(self) -> u16 {
+        match self {
+            Self::Clip(clip) => clip.channels,
+            Self::Granular(..) => 2,
+            Self::Oscillator(_) => 1,
+            Self::Graph(graph) => graph
+                .layout()
+                .outputs
+                .iter()
+                .find_map(|pin| match (&*pin.name, pin.signal) {
+                    ("audio", crate::GraphSignal::Audio { channels }) => Some(channels),
+                    _ => None,
+                })
+                .expect("prepared graph has an audio output"),
+        }
+    }
     pub(super) fn validate(
         self,
         output_rate: u32,

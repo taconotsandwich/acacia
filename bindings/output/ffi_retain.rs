@@ -855,6 +855,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_looping();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_mix_matrix_gains();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_get_mix_matrix_info();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_modulator();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_oscillator();
@@ -910,6 +914,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_voice_set_loop_region();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_looping();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_voice_set_mix_matrix();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_modulator();
         #[cfg(feature = "acacia-audio")]
@@ -3723,6 +3729,10 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_looping as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_mix_matrix_gains as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_get_mix_matrix_info as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_modulator as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_oscillator as *const () as usize);
@@ -3778,6 +3788,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_voice_set_loop_region as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_looping as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_voice_set_mix_matrix as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_modulator as *const () as usize);
     #[cfg(feature = "acacia-audio")]
