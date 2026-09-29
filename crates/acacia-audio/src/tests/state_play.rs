@@ -161,19 +161,19 @@ fn fade_factories_keep_the_requested_shape() {
 }
 
 #[test]
-fn play_rejects_nine_channel_clips_before_enqueueing() {
+fn play_rejects_sources_above_the_channel_limit_before_enqueueing() {
     let config = crate::AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(sender, &config);
-    let clip = AudioClip::buffered(vec![0.0; 9].into(), 48_000, 9, 1, 0.0);
+    let clip = AudioClip::buffered(vec![0.0; 65].into(), 48_000, 65, 1, 0.0);
 
     let error = state.play(&clip, &PlayOptions::default()).unwrap_err();
 
     assert!(matches!(
         error,
         AudioError::TooManyChannels {
-            channels: 9,
-            max_channels: 8
+            channels: 65,
+            max_channels: 64
         }
     ));
     assert!(receiver.is_empty());

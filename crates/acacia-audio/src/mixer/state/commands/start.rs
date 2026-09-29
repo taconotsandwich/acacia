@@ -74,7 +74,7 @@ impl ActiveVoice {
             clip_channels,
             playback_position: start.start_frame.saturating_mul(u64::from(clip_channels)),
             resample_phase: 0.0,
-            resample_history: Default::default(),
+            resample_history: crate::resample::ResampleHistory::new(start.resample_history),
             bus: start.bus,
             priority: start.priority,
             protected: start.protected,

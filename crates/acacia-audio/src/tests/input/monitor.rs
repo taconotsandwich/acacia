@@ -274,13 +274,13 @@ fn a_monitor_needs_a_capture_that_the_mixer_can_play() {
         })
     ));
 
-    let (_writer, reader) = ring(RING_FRAMES, 9, &clock(RATE));
-    let mut wide = AudioInputSession::with_capture(reader, format(RATE, 9, RATE, 9)).unwrap();
+    let (_writer, reader) = ring(RING_FRAMES, 65, &clock(RATE));
+    let mut wide = AudioInputSession::with_capture(reader, format(RATE, 65, RATE, 65)).unwrap();
     assert!(matches!(
         wide.monitor(&mut audio, &options),
         Err(AudioError::TooManyChannels {
-            channels: 9,
-            max_channels: 8
+            channels: 65,
+            max_channels: 64
         })
     ));
 

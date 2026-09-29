@@ -159,6 +159,13 @@ fn a_full_command_queue_does_not_leave_a_phantom_pcm_voice() {
 #[cfg(feature = "ffi")]
 #[test]
 fn pcm_push_ffi_roundtrip_release_and_stale_handles() {
+    for channels in [1, 12, 64] {
+        pcm_push_ffi_roundtrip(channels);
+    }
+}
+
+#[cfg(feature = "ffi")]
+fn pcm_push_ffi_roundtrip(channels: u16) {
     use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     use acacia_scripting_core::{FfiAudioPcmStreamOptions, FfiAudioPcmStreamStatus, StatusCode};
@@ -182,17 +189,21 @@ fn pcm_push_ffi_roundtrip_release_and_stale_handles() {
         }
     }
 
-    let (audio, mut mixer, rx) = setup(8, 1);
+    let (audio, mut mixer, rx) = setup(8, channels);
     let mut world = acacia_ecs::World::new();
     world.insert_resource(audio);
     world.insert_resource(ManagedSubscriptions::default());
+    let first = vec![0.9; 16 * usize::from(channels)];
+    let mut frame = vec![0.3; usize::from(channels)];
+    frame[usize::from(channels) - 1] = 0.7;
+    let samples = frame.repeat(16);
     let options = FfiAudioPcmStreamOptions {
         sample_rate: 48_000,
         latency_ms: 1,
         bus: 0,
         volume: 1.0,
         fade_in_seconds: 0.0,
-        channels: 1,
+        channels,
         priority: 128,
         fade_shape: 0,
     };
@@ -211,7 +222,7 @@ fn pcm_push_ffi_roundtrip_release_and_stale_handles() {
         assert_ne!(handle, 0);
         apply(&mut mixer, &rx);
         let mut written = 0;
-        assert_eq!(write(handle, &[0.9; 16], &mut written), StatusCode::Ok);
+        assert_eq!(write(handle, &first, &mut written), StatusCode::Ok);
         assert_eq!(written, 16);
         let mut generation = 0;
         assert_eq!(
@@ -219,7 +230,7 @@ fn pcm_push_ffi_roundtrip_release_and_stale_handles() {
             StatusCode::Ok
         );
         assert_eq!(generation, 2);
-        assert_eq!(write(handle, &[0.3; 16], &mut written), StatusCode::Ok);
+        assert_eq!(write(handle, &samples, &mut written), StatusCode::Ok);
         let mut status = FfiAudioPcmStreamStatus {
             capacity_frames: 0,
             buffered_frames: 0,
@@ -238,7 +249,7 @@ fn pcm_push_ffi_roundtrip_release_and_stale_handles() {
         );
         assert_eq!(
             (status.buffered_frames, status.sample_rate, status.channels),
-            (16, 48_000, 1)
+            (16, 48_000, channels)
         );
         assert_eq!(acacia_audio_pcm_stream_release(handle), StatusCode::Ok);
         assert_eq!(
@@ -252,10 +263,12 @@ fn pcm_push_ffi_roundtrip_release_and_stale_handles() {
         handle
     })
     .expect("no world is bound");
-    let mut output = [0.0; 32];
-    mixer.render(&mut output, 32, 1, 48_000);
-    assert_eq!(&output[..16], &[0.3; 16]);
-    assert_eq!(&output[16..], &[0.0; 16]);
+    let mut output = vec![0.0; 32 * usize::from(channels)];
+    let memory =
+        measure_memory_operations(|| mixer.render(&mut output, 32, usize::from(channels), 48_000));
+    assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+    assert_eq!(&output[..samples.len()], samples);
+    assert!(output[samples.len()..].iter().all(|sample| *sample == 0.0));
     enter_world(&mut world, |_| {
         assert_eq!(
             acacia_audio_pcm_stream_finish(handle),

@@ -10,10 +10,7 @@ use super::mapping::{SourceFrame, SourceMap};
 pub(crate) const PCM_CAPACITY: usize = MAX_FILTER_LOOKAHEAD + 16 + 8;
 
 pub(crate) enum InputFrame {
-    Frame {
-        samples: [f32; 8],
-        position: SourceFrame,
-    },
+    Frame { position: SourceFrame },
     End,
     Pending,
 }
@@ -124,12 +121,13 @@ impl PreparedTimeStretch {
         &mut self,
         frames: usize,
         transposition: Option<f32>,
-        mut read: impl FnMut(&mut u64) -> InputFrame,
+        mut read: impl FnMut(&mut u64, &mut [f32]) -> InputFrame,
     ) {
         assert!(frames <= PCM_CAPACITY);
-        let mut frame = [0.0; 8];
+        let mut frame = [0.0; crate::MAX_AUDIO_CHANNELS];
+        let frame = &mut frame[..self.channels];
         while self.positions.len() < frames && !self.ended {
-            if let Some(position) = self.core.pop(&mut frame[..self.channels]) {
+            if let Some(position) = self.core.pop(frame) {
                 if self
                     .source_end
                     .is_some_and(|end| position.frame >= end as f64)
@@ -137,7 +135,7 @@ impl PreparedTimeStretch {
                     self.ended = true;
                     break;
                 }
-                self.samples.extend_from_slice(&frame[..self.channels]);
+                self.samples.extend_from_slice(frame);
                 self.positions.push(position.frame);
                 self.next_position = self
                     .source_end
@@ -147,11 +145,12 @@ impl PreparedTimeStretch {
                 continue;
             }
 
-            let (samples, position) = if self.source_end.is_some() {
-                ([0.0; 8], self.last_input.silent_end())
+            let position = if self.source_end.is_some() {
+                frame.fill(0.0);
+                self.last_input.silent_end()
             } else {
-                match read(&mut self.read_frame) {
-                    InputFrame::Frame { samples, position } => (samples, position),
+                match read(&mut self.read_frame, frame) {
+                    InputFrame::Frame { position } => position,
                     InputFrame::Pending => return,
                     InputFrame::End => {
                         self.source_end = Some(self.input_frames);
@@ -159,12 +158,13 @@ impl PreparedTimeStretch {
                             self.ended = true;
                             return;
                         }
-                        ([0.0; 8], self.last_input.silent_end())
+                        frame.fill(0.0);
+                        self.last_input.silent_end()
                     }
                 }
             };
             let accepted = self.core.push(
-                &samples[..self.channels],
+                frame,
                 f64::from(self.options.tempo),
                 transposition.map_or_else(
                     || self.options.pitch_ratio(),

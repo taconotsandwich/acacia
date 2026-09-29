@@ -76,6 +76,9 @@ PlayVoice {
     clip_sample_rate: 44100,
     clip_channels: 2,
     start: VoiceStart {
+        resample_history: PreparedResampleHistory {
+            samples: None,
+        },
         mix_matrix: None,
         default_mix_matrix: None,
         time_stretch: None,

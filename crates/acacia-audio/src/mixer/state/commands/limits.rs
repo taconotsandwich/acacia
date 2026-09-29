@@ -2,6 +2,21 @@ use super::*;
 
 impl MixerEngine {
     pub(super) fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
+        let history = match command {
+            AudioCommand::PlayVoice {
+                start,
+                clip_channels,
+                ..
+            } => Some((&start.resample_history, usize::from(*clip_channels))),
+            AudioCommand::PlayStream { start, stream, .. } => Some((
+                &start.resample_history,
+                usize::from(stream.monitor().channels()),
+            )),
+            _ => None,
+        };
+        if history.is_some_and(|(history, channels)| !history.supports(channels)) {
+            return true;
+        }
         let matrix = match command {
             AudioCommand::SetVoiceMixMatrix { voice_id, matrix } => self
                 .pending_voice(voice_id)
@@ -71,6 +86,9 @@ impl MixerEngine {
                                 })
                             || voice.clip_channels == 0
                             || voice.clip_channels > self.render_limits.max_source_channels
+                            || !voice
+                                .resample_history
+                                .supports(usize::from(voice.clip_channels))
                             || f64::from(voice.clip_sample_rate)
                                 / f64::from(self.output_sample_rate)
                                 > f64::from(self.render_limits.max_rate_ratio)
@@ -163,6 +181,13 @@ impl MixerEngine {
         if let Some((stream, release, loop_region)) = stream_shape {
             let stream = stream.monitor();
             let release = release.map(|release| release.monitor());
+            if let AudioCommand::ReplaceStream { voice_id, .. } = command
+                && self
+                    .voice_or_scheduled(voice_id)
+                    .is_some_and(|voice| voice.clip_channels != stream.channels())
+            {
+                return true;
+            }
             if release.is_some_and(|release| {
                 release.sample_rate() != stream.sample_rate()
                     || release.channels() != stream.channels()

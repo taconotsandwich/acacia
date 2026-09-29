@@ -100,6 +100,7 @@ impl AudioState {
         )
         .inspect_err(|_| self.diagnostics.reject_voice())?;
         validate_non_negative(play.volume, "volume")?;
+        let resample_history = crate::PreparedResampleHistory::new(stream.monitor().channels())?;
         let voice = VirtualVoice {
             id: VoiceId(0),
             position: Vec3::ZERO,
@@ -124,6 +125,7 @@ impl AudioState {
         let time_stretch_format = (format.sample_rate(), format.channels());
         let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0);
         let start = VoiceStart {
+            resample_history,
             mix_matrix: None,
             default_mix_matrix: Some(
                 self.default_mix_matrix(

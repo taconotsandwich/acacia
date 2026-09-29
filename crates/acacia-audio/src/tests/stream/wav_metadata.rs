@@ -57,13 +57,13 @@ fn metadata() -> Vec<u8> {
     result
 }
 
-fn extensible_wav(mask: u32) -> Vec<u8> {
+fn extensible_wav(mask: u32, channels: u16) -> Vec<u8> {
     let mut format = Vec::new();
     format.extend(0xfffeu16.to_le_bytes());
-    format.extend(6u16.to_le_bytes());
+    format.extend(channels.to_le_bytes());
     format.extend(48_000u32.to_le_bytes());
-    format.extend((48_000u32 * 24).to_le_bytes());
-    format.extend(24u16.to_le_bytes());
+    format.extend((48_000u32 * u32::from(channels) * 4).to_le_bytes());
+    format.extend((channels * 4).to_le_bytes());
     format.extend(32u16.to_le_bytes());
     format.extend(22u16.to_le_bytes());
     format.extend(32u16.to_le_bytes());
@@ -72,7 +72,7 @@ fn extensible_wav(mask: u32) -> Vec<u8> {
     format.extend([0, 0, 0, 0, 16, 0, 128, 0, 0, 170, 0, 56, 155, 113]);
     let mut payload = b"WAVE".to_vec();
     payload.extend(chunk(b"fmt ", &format));
-    let data: Vec<_> = (0..96)
+    let data: Vec<_> = (0..16 * usize::from(channels))
         .flat_map(|index| (index as f32 / 128.0).to_le_bytes())
         .collect();
     payload.extend(chunk(b"data", &data));
@@ -82,9 +82,16 @@ fn extensible_wav(mask: u32) -> Vec<u8> {
 #[test]
 fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
     use crate::{Speaker, SpeakerLayout};
-    for mask in [0, 0x3f, 0x60f] {
-        let source = extensible_wav(mask);
-        let expected = SpeakerLayout::from_wave_mask(mask, 6).unwrap();
+    for (channels, mask) in [
+        (6, 0),
+        (6, 0x3f),
+        (6, 0x60f),
+        (12, 0x2d63f),
+        (18, 0x3ffff),
+        (64, 0),
+    ] {
+        let source = extensible_wav(mask, channels);
+        let expected = SpeakerLayout::from_wave_mask(mask, channels).unwrap();
         let metadata = AudioClipMetadata::from_wav(&source, 16).unwrap();
         assert_eq!(metadata.speaker_layout.is_some(), mask != 0);
         let mut ctx = LoadContext::new(acacia_core::AssetId::new());
@@ -92,7 +99,26 @@ fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
             .load(&source, &mut ctx)
             .unwrap();
         assert_eq!(raw.speaker_layout().unwrap(), expected);
-        if mask != 0 {
+        let mut decoder = crate::stream::decoder::open_decoder(
+            AudioCodec::Wav,
+            crate::stream::source::StreamSource::Bytes(source.clone().into()),
+        )
+        .unwrap();
+        assert_eq!(decoder.channels(), channels);
+        let mut decoded = vec![0.0; 3 * usize::from(channels)];
+        assert_eq!(decoder.decode(&mut decoded, 3).unwrap(), 3);
+        for (index, sample) in decoded.iter().enumerate() {
+            assert_eq!(*sample, index as f32 / 128.0);
+        }
+        assert_eq!(decoder.seek(15).unwrap(), 15);
+        assert_eq!(decoder.decode(&mut decoded, 3).unwrap(), 1);
+        for (channel, sample) in decoded[..usize::from(channels)].iter().enumerate() {
+            assert_eq!(
+                *sample,
+                (15 * usize::from(channels) + channel) as f32 / 128.0
+            );
+        }
+        if mask != 0 && channels == 6 {
             assert_eq!(
                 expected.speakers().unwrap()[4],
                 if mask == 0x3f {
@@ -108,7 +134,7 @@ fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
                 AudioCodec::Wav,
                 load_type,
                 48_000,
-                6,
+                channels,
                 16,
                 source.len(),
                 &mut imported,
@@ -121,12 +147,13 @@ fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
             assert_eq!(clip.speaker_layout().unwrap(), expected);
             assert_eq!(clip.load_type, load_type);
             if let crate::AudioClipData::Buffer(samples) = &clip.data {
-                assert_eq!(samples[95], 95.0 / 128.0);
+                let last = 16 * usize::from(channels) - 1;
+                assert_eq!(samples[last], last as f32 / 128.0);
             }
         }
     }
     for invalid in [1, 0x8000001f] {
-        let source = extensible_wav(invalid);
+        let source = extensible_wav(invalid, 6);
         assert!(AudioClipMetadata::from_wav(&source, 16).is_err());
         assert!(crate::stream::probe::probe(&source).is_err());
     }

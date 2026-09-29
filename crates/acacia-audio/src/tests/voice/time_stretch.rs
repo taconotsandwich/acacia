@@ -10,11 +10,10 @@ fn sample(index: u64) -> f32 {
     (std::f32::consts::TAU * 440.0 * index as f32 / 48_000.0).sin() * 0.5
 }
 
-fn buffered_input(index: &mut u64, length: u64) -> InputFrame {
+fn buffered_input(index: &mut u64, length: u64, samples: &mut [f32]) -> InputFrame {
     if *index >= length {
         return InputFrame::End;
     }
-    let mut samples = [0.0; 8];
     samples[0] = sample(*index);
     let position = SourceFrame {
         start: *index as f64,
@@ -23,7 +22,7 @@ fn buffered_input(index: &mut u64, length: u64) -> InputFrame {
         ..Default::default()
     };
     *index += 1;
-    InputFrame::Frame { samples, position }
+    InputFrame::Frame { position }
 }
 
 #[test]
@@ -50,7 +49,9 @@ fn native_processing_and_playback_rate_preserve_finite_clip_duration_and_source_
         let operations = crate::test_allocation::measure_memory_operations(|| {
             loop {
                 let requested = streaming_input_frames(1, phase, 48_000.0 * rate, 44_100);
-                source.fill(requested, None, |index| buffered_input(index, LENGTH));
+                source.fill(requested, None, |index, samples| {
+                    buffered_input(index, LENGTH, samples)
+                });
                 if source.available_frames() == 0 && source.ended() {
                     break;
                 }
@@ -107,9 +108,9 @@ fn native_processing_and_playback_rate_preserve_finite_clip_duration_and_source_
 #[test]
 fn a_temporary_input_gap_retains_analysis_until_more_pcm_arrives() {
     let mut source = PreparedTimeStretch::new(TimeStretchOptions::default(), 1, 48_000);
-    source.fill(16, None, |index| {
+    source.fill(16, None, |index, samples| {
         if *index < 1000 {
-            buffered_input(index, 4000)
+            buffered_input(index, 4000, samples)
         } else {
             InputFrame::Pending
         }
@@ -117,7 +118,9 @@ fn a_temporary_input_gap_retains_analysis_until_more_pcm_arrives() {
     assert_eq!(source.available_frames(), 0);
     assert!(!source.ended());
     assert_eq!(source.read_frame, 1000);
-    source.fill(16, None, |index| buffered_input(index, 4000));
+    source.fill(16, None, |index, samples| {
+        buffered_input(index, 4000, samples)
+    });
     assert_eq!(source.available_frames(), 16);
     assert_eq!(source.input_position(0.0), 0.0);
     assert_eq!(source.mapping.position(source.input_position(16.0)), 16.0);
@@ -133,10 +136,14 @@ fn reset_rebases_source_mapping_without_reallocating() {
         1,
         48_000,
     );
-    source.fill(128, None, |index| buffered_input(index, 48_000));
+    source.fill(128, None, |index, samples| {
+        buffered_input(index, 48_000, samples)
+    });
     let operations = crate::test_allocation::measure_memory_operations(|| {
         source.reset(12_345);
-        source.fill(128, None, |index| buffered_input(index, 48_000));
+        source.fill(128, None, |index, samples| {
+            buffered_input(index, 48_000, samples)
+        });
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);

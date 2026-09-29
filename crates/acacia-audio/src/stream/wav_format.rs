@@ -67,7 +67,7 @@ impl WavFormat {
         let frame_bytes = u16_at(bytes, 12);
         let bits = u16_at(bytes, 14);
         if channels == 0
-            || channels > 8
+            || usize::from(channels) > crate::MAX_AUDIO_CHANNELS
             || sample_rate == 0
             || ![8, 16, 24, 32].contains(&bits)
             || frame_bytes != channels * (bits / 8)

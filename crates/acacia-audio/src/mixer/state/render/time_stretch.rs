@@ -82,8 +82,8 @@ fn render_prepared(
             .transpositions
             .get(shape.control_frame + frame)
             .copied();
-        processor.fill(requested, transpose, |read_frame| {
-            read::frame(voice, read_frame, &mut invalidated)
+        processor.fill(requested, transpose, |read_frame, samples| {
+            read::frame(voice, read_frame, &mut invalidated, samples)
         });
         if invalidated {
             publication.flush(voice);

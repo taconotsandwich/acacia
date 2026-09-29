@@ -521,6 +521,7 @@ fn play_voice_command_snapshot() {
         clip_sample_rate: 44100,
         clip_channels: 2,
         start: VoiceStart {
+            resample_history: Default::default(),
             mix_matrix: None,
             default_mix_matrix: None,
             time_stretch: None,

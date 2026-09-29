@@ -39,6 +39,12 @@ pub(super) fn render_source(
     scratch: &mut RenderScratch,
     rates: Option<&[f64]>,
 ) -> SourceRenderResult {
+    if !voice
+        .resample_history
+        .supports(usize::from(voice.clip_channels))
+    {
+        return SourceRenderResult::Skipped;
+    }
     if voice
         .mix_matrix
         .as_ref()

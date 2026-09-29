@@ -48,6 +48,7 @@ impl AudioState {
             _ => crate::SpeakerLayout::for_channels(source.mix_channels())?,
         };
         let default_mix_matrix = Some(self.default_mix_matrix(&input_layout));
+        let resample_history = crate::PreparedResampleHistory::new(source.mix_channels())?;
         validate_options(options)?;
         if let Some(at) = &options.start_at {
             at.validate(self)?;
@@ -221,6 +222,7 @@ impl AudioState {
             loop_region: loop_region.clone(),
         };
         let start = VoiceStart {
+            resample_history,
             mix_matrix: options.mix_matrix.clone(),
             default_mix_matrix,
             evicted_voice: allocation.evicted_voice(),

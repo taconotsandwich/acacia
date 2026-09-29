@@ -4,6 +4,9 @@ use crossbeam_channel::Receiver;
 #[path = "channel_defaults.rs"]
 mod defaults;
 
+#[path = "channel_wide_sources.rs"]
+mod wide_sources;
+
 fn engine(capacity: usize) -> (AudioState, MixerEngine, Receiver<AudioCommand>) {
     let config = AudioConfig {
         buffer_size: 32,

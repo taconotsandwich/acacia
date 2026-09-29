@@ -163,6 +163,7 @@ pub use plugin::{
     AudioNoOutputSink, AudioPlugin, refresh_audio_mixer_state, stop_active_audio_voices,
     switch_audio_output_device,
 };
+pub use resample::PreparedResampleHistory;
 pub use session::{
     AudioSessionChange, AudioSessionReason, AudioSessionRecovery, AudioSessionState,
 };

@@ -15,7 +15,7 @@ mod group;
 mod prepare;
 mod transition;
 
-const MAX_SOURCE_CHANNELS: u16 = 8;
+const MAX_SOURCE_CHANNELS: u16 = crate::MAX_AUDIO_CHANNELS as u16;
 const MAX_RATE_RATIO: f32 = 4.0;
 const MIN_PLAYBACK_RATE: f32 = 1.0 / 16.0;
 const MAX_PLAYBACK_RATE: f32 = 4.0;

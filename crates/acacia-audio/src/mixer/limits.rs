@@ -12,7 +12,7 @@ impl RenderLimits {
         Self {
             max_frames: max_frames.max(1),
             out_channels: out_channels.clamp(1, crate::MAX_AUDIO_CHANNELS),
-            max_source_channels: 8,
+            max_source_channels: crate::MAX_AUDIO_CHANNELS as u16,
             max_rate_ratio: 4.0,
             max_playback_rate: 4.0,
         }
@@ -22,7 +22,9 @@ impl RenderLimits {
         Self {
             max_frames: self.max_frames.max(1),
             out_channels: self.out_channels.clamp(1, crate::MAX_AUDIO_CHANNELS),
-            max_source_channels: self.max_source_channels.clamp(1, 8),
+            max_source_channels: self
+                .max_source_channels
+                .clamp(1, crate::MAX_AUDIO_CHANNELS as u16),
             max_rate_ratio: finite_positive_or(self.max_rate_ratio, 4.0).min(4.0),
             max_playback_rate: finite_positive_or(self.max_playback_rate, 4.0)
                 .clamp(1.0 / 16.0, 4.0),

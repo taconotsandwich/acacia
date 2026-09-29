@@ -6,9 +6,10 @@ pub(super) fn frame(
     voice: &mut ActiveVoice,
     cursor: &mut u64,
     invalidated: &mut bool,
+    samples: &mut [f32],
 ) -> InputFrame {
     let channels = usize::from(voice.clip_channels);
-    let mut samples = [0.0; 8];
+    debug_assert_eq!(samples.len(), channels);
     match &mut voice.sample_source {
         VoiceSampleSource::Buffer(data) => {
             let total = (data.len() / channels) as u64;
@@ -21,7 +22,7 @@ pub(super) fn frame(
             }
             samples[..channels].copy_from_slice(&data[*cursor as usize * channels..][..channels]);
             let position = advance(cursor, voice.looping, Some(bounds), None);
-            InputFrame::Frame { samples, position }
+            InputFrame::Frame { position }
         }
         VoiceSampleSource::Stream(stream) => {
             if !voice.looping
@@ -84,7 +85,7 @@ pub(super) fn frame(
                     consumed: consumed.consumed_frames,
                 }),
             );
-            InputFrame::Frame { samples, position }
+            InputFrame::Frame { position }
         }
         _ => unreachable!("validated time stretch source"),
     }
