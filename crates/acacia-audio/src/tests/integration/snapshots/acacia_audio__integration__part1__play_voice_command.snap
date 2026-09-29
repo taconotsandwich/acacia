@@ -109,6 +109,10 @@ PlayVoice {
             None,
         ],
         spatializer: None,
+        listeners: ListenerSelection {
+            mask: 255,
+            blend: Nearest,
+        },
         monitor: None,
         bus: BusId(
             2,

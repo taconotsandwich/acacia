@@ -139,14 +139,14 @@ fn apply_bus_volume() {
 fn apply_listener_state() {
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
-    mixer.apply_command(AudioCommand::SetListenerState {
+    mixer.apply_command(AudioCommand::SetListener { index: 0, listener: Some(crate::AudioListener { state: crate::ListenerState {
         position: Vec3::new(1.0, 2.0, 3.0),
         forward: Vec3::NEG_Z,
         up: Vec3::Y,
         velocity: Vec3::new(0.0, 0.0, -5.0),
-    }).unwrap();
-    assert_eq!(mixer.listener.position, Vec3::new(1.0, 2.0, 3.0));
-    assert_eq!(mixer.listener.velocity, Vec3::new(0.0, 0.0, -5.0));
+    }, ..Default::default() }) }).unwrap();
+    assert_eq!(mixer.listeners.get(0).unwrap().state.position, Vec3::new(1.0, 2.0, 3.0));
+    assert_eq!(mixer.listeners.get(0).unwrap().state.velocity, Vec3::new(0.0, 0.0, -5.0));
 }
 
 #[test]

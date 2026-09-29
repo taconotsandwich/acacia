@@ -5,6 +5,7 @@ pub mod hrtf;
 pub mod listeners;
 pub mod occlusion;
 pub mod panning;
+pub mod renderers;
 pub(crate) mod voice;
 
 use glam::Vec3;

@@ -171,11 +171,17 @@ pub(super) fn send_listener_state(
     listener_state.up = up;
     listener_state.velocity = velocity;
 
-    let _ = state.try_send(AudioCommand::SetListenerState {
-        position,
-        forward,
-        up,
-        velocity,
+    let _ = state.try_send(AudioCommand::SetListener {
+        index: 0,
+        listener: Some(crate::AudioListener {
+            state: crate::ListenerState {
+                position,
+                forward,
+                up,
+                velocity,
+            },
+            ..Default::default()
+        }),
     });
 }
 

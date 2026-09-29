@@ -528,6 +528,7 @@ fn play_voice_command_snapshot() {
             effects: Default::default(),
             sends: Default::default(),
             spatializer: None,
+            listeners: Default::default(),
             monitor: None,
             bus: BusId(2),
             priority: 128,

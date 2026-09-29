@@ -132,6 +132,7 @@ impl AudioState {
             effects: Default::default(),
             sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
             spatializer: None,
+            listeners: Default::default(),
             monitor: Some(monitor.clone()),
             bus: play.bus,
             priority: play.priority,

@@ -8,7 +8,7 @@ mod read;
 pub(super) fn render(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
-    listener: &ListenerState,
+    listener: &ListenerSet,
     speed_of_sound: f32,
     scratch: &mut RenderScratch,
     rates: Option<&[f64]>,
@@ -34,7 +34,7 @@ fn render_prepared(
     voice: &mut ActiveVoice,
     processor: &mut PreparedTimeStretch,
     shape: RenderCallbackShape,
-    listener: &ListenerState,
+    listener: &ListenerSet,
     speed_of_sound: f32,
     scratch: &mut RenderScratch,
     rates: Option<&[f64]>,

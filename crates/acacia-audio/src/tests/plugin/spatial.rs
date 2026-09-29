@@ -148,8 +148,12 @@ fn listener_velocity_from_successive_syncs() {
 
     let mut last_velocity = None;
     while let Ok(cmd) = rx.try_recv() {
-        if let AudioCommand::SetListenerState { velocity, .. } = cmd {
-            last_velocity = Some(velocity);
+        if let AudioCommand::SetListener {
+            listener: Some(listener),
+            ..
+        } = cmd
+        {
+            last_velocity = Some(listener.state.velocity);
         }
     }
     assert_eq!(last_velocity, Some(glam::Vec3::new(4.0, 0.0, 0.0)));

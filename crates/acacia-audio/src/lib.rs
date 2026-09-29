@@ -170,6 +170,10 @@ pub use source_graph::{
     GraphSignal, GraphValue, SourceGraph, SourceGraphDefinition, SourceGraphNode,
     SourceGraphNodeKind, SourceGraphOptions,
 };
+pub use spatial::listeners::{
+    AudioListener, ListenerBlend, ListenerSelection, ListenerSet, MAX_LISTENERS,
+};
+pub use spatial::renderers::PreparedSpatializers;
 pub use spatial::{
     ListenerState,
     attenuation::{Attenuation, AttenuationModel},

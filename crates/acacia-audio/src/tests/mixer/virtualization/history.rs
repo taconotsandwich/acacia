@@ -136,12 +136,12 @@ fn custom_spatializer_history_is_reset_once_when_demoted() {
     assert_eq!(h.render(1), [0.0; 2]);
     let high = h.tone(255);
     render_without_memory_operations(&mut h, &mut [0.0; 8]);
-    assert_eq!(resets.load(Ordering::Relaxed), 1);
+    assert_eq!(resets.load(Ordering::Relaxed), crate::MAX_LISTENERS);
     render_without_memory_operations(&mut h, &mut [0.0; 8]);
-    assert_eq!(resets.load(Ordering::Relaxed), 1);
+    assert_eq!(resets.load(Ordering::Relaxed), crate::MAX_LISTENERS);
     h.audio.stop(high, Fade::NONE).unwrap();
     assert_eq!(h.render(1), [0.0; 2]);
-    assert_eq!(resets.load(Ordering::Relaxed), 1);
+    assert_eq!(resets.load(Ordering::Relaxed), crate::MAX_LISTENERS);
 }
 
 #[test]

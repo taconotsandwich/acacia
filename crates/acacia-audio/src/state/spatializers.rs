@@ -31,19 +31,28 @@ impl Spatializers {
         &self,
         selection: Option<&str>,
         sample_rate: u32,
-    ) -> Result<Option<Box<dyn HrtfSpatializer>>, AudioError> {
+    ) -> Result<Option<Box<crate::PreparedSpatializers>>, AudioError> {
         let Some(name) = selection.or(self.default.as_deref()) else {
             return Ok(None);
         };
+        crate::PreparedSpatializers::new(|| self.prepare_one(name, sample_rate))
+            .map(|prepared| Some(Box::new(prepared)))
+    }
+
+    fn prepare_one(
+        &self,
+        name: &str,
+        sample_rate: u32,
+    ) -> Result<Box<dyn HrtfSpatializer>, AudioError> {
         match name {
-            "panning" => Ok(Some(hrtf::build(Spatializer::Panning, sample_rate))),
+            "panning" => Ok(hrtf::build(Spatializer::Panning, sample_rate)),
             #[cfg(feature = "hrtf")]
-            "hrtf" => Ok(Some(Box::new(hrtf::MeasuredHrtf::new(
-                hrtf::HrtfDataset::kemar(sample_rate)?,
-            )))),
+            "hrtf" => Ok(Box::new(hrtf::MeasuredHrtf::new(hrtf::HrtfDataset::kemar(
+                sample_rate,
+            )?))),
             _ => match self.factories.get(name).ok_or_else(|| unknown(name))? {
-                Factory::Rust(factory) => factory(sample_rate).map(Some),
-                Factory::Native(_, factory) => factory.create(sample_rate).map(Some),
+                Factory::Rust(factory) => factory(sample_rate),
+                Factory::Native(_, factory) => factory.create(sample_rate),
             },
         }
     }

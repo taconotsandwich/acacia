@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::ListenerSet;
 use crate::clock::DspClock;
 use crate::command::SpatialParams;
 use crate::config::AudioConfig;
@@ -11,7 +12,6 @@ use crate::mixer::reclaim::{
     Reclaim, ReclaimReceiver, ReclaimSender, Reclaimer, drain_reclaims, reclaim_channel,
 };
 use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
-use crate::spatial::ListenerState;
 use crate::voice::fade::FadeState;
 use crate::voice::source::VoiceState;
 use crate::voice::stream::StreamingVoiceSource;
@@ -40,7 +40,8 @@ pub struct ActiveVoice {
     pub(crate) tail_remaining: Option<usize>,
     pub(crate) routing_epoch: u64,
     pub(crate) compensation_tail: usize,
-    pub spatializer: Option<Box<dyn crate::spatial::hrtf::HrtfSpatializer>>,
+    pub spatializer: Option<Box<crate::PreparedSpatializers>>,
+    pub listeners: crate::ListenerSelection,
     pub monitor: Option<crate::VoiceMonitor>,
     pub(crate) marker_writer: Option<crate::voice::monitor::MarkerWriter>,
     pub id: VoiceId,
@@ -116,7 +117,7 @@ pub struct MixerEngine {
     pub graph: Box<BusGraph>,
     compensation: Option<Box<super::compensation::LatencyCompensation>>,
     pub master_id: BusId,
-    pub listener: ListenerState,
+    pub listeners: ListenerSet,
     pub master_volume: f32,
     pub speed_of_sound: f32,
     pub clock: Arc<DspClock>,
@@ -248,7 +249,7 @@ impl MixerEngine {
             graph,
             compensation: None,
             master_id,
-            listener: ListenerState::default(),
+            listeners: ListenerSet::default(),
             master_volume: 1.0,
             speed_of_sound: config.speed_of_sound,
             clock: Arc::new(DspClock::new(config.sample_rate)),
@@ -386,7 +387,7 @@ impl MixerEngine {
         }
         self.master_volume = 1.0;
         self.speed_of_sound = self.default_speed_of_sound;
-        self.listener = ListenerState::default();
+        self.listeners = ListenerSet::default();
         self.clock.set_paused(false);
         self.graph.reset();
         if let Some(compensation) = &mut self.compensation {

@@ -11,17 +11,22 @@ pub(super) enum SourceRenderResult {
 
 pub(super) fn voice_doppler(
     voice: &ActiveVoice,
-    listener: &ListenerState,
+    listener: &ListenerSet,
     speed_of_sound: f32,
 ) -> f32 {
     match &voice.spatial {
-        Some(spatial) => doppler_pitch(
-            spatial.position,
-            spatial.velocity,
-            listener.position,
-            listener.velocity,
-            speed_of_sound,
-        ),
+        Some(spatial) => listener
+            .select(voice.listeners, spatial.position)
+            .dominant(spatial)
+            .map_or(1.0, |(_, listener)| {
+                doppler_pitch(
+                    spatial.position,
+                    spatial.velocity,
+                    listener.state.position,
+                    listener.state.velocity,
+                    speed_of_sound,
+                )
+            }),
         None => 1.0,
     }
 }
@@ -29,7 +34,7 @@ pub(super) fn voice_doppler(
 pub(super) fn render_source(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
-    listener: &ListenerState,
+    listener: &ListenerSet,
     speed_of_sound: f32,
     scratch: &mut RenderScratch,
     rates: Option<&[f64]>,

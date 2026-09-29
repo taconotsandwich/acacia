@@ -13,12 +13,9 @@ impl MixerEngine {
                 continue;
             }
             let attenuation = voice.spatial.as_ref().map_or(1.0, |spatial| {
-                let direction = self.listener.position - spatial.position;
-                spatial.attenuation_model.evaluate(
-                    direction.length(),
-                    spatial.min_distance,
-                    spatial.max_distance,
-                ) * spatial.cone.map_or(1.0, |cone| cone.gain(direction))
+                self.listeners
+                    .select(voice.listeners, spatial.position)
+                    .gain(spatial)
             });
             let volume = voice.volume_fade.current
                 * voice.gain_automation.value_at(sample).unwrap_or(1.0)

@@ -23,7 +23,10 @@ impl ConcurrencyControl {
             AudioCommand::SetVoiceSpatial { voice_id, spatial } => {
                 Some(Self::Position(*voice_id, spatial.position))
             }
-            AudioCommand::SetListenerState { position, .. } => Some(Self::Listener(*position)),
+            AudioCommand::SetListener {
+                index: 0,
+                listener: Some(listener),
+            } => Some(Self::Listener(listener.state.position)),
             _ => None,
         }
     }

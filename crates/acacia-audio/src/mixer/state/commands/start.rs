@@ -59,6 +59,7 @@ impl ActiveVoice {
             routing_epoch: 0,
             compensation_tail: 0,
             spatializer: start.spatializer,
+            listeners: start.listeners,
             marker_writer: start
                 .monitor
                 .as_ref()

@@ -7,6 +7,7 @@ use crate::voice::fade::FadeState;
 
 mod generators;
 mod limits;
+mod listeners;
 mod modulation;
 mod routing;
 mod start;
@@ -377,17 +378,8 @@ impl MixerEngine {
             command @ (AudioCommand::SetBusMute { .. }
             | AudioCommand::SetBusSolo { .. }
             | AudioCommand::SetBusPause { .. }) => self.apply_bus_flag_command(command),
-            AudioCommand::SetListenerState {
-                position,
-                forward,
-                up,
-                velocity,
-            } => {
-                self.listener.position = position;
-                self.listener.forward = forward;
-                self.listener.up = up;
-                self.listener.velocity = velocity;
-            }
+            command @ (AudioCommand::SetListener { .. }
+            | AudioCommand::SetVoiceListeners { .. }) => self.apply_listener_command(command),
             AudioCommand::SetMasterVolume { volume } => {
                 self.master_volume = sanitize_volume(volume);
             }

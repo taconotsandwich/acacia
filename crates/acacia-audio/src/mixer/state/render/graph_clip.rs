@@ -100,7 +100,7 @@ impl GraphClip {
                 compensation_tail: 0,
                 control_frame: 0,
             },
-            &ListenerState::default(),
+            &ListenerSet::default(),
             343.0,
             &mut self.scratch,
             Some(&[rate]),

@@ -252,7 +252,19 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
     assert_eq!(mixer.scheduled_voices.len(), 1);
     mixer.master_volume = 0.25;
     mixer.speed_of_sound = 123.0;
-    mixer.listener.position = glam::Vec3::ONE;
+    mixer
+        .listeners
+        .set(
+            0,
+            Some(crate::AudioListener {
+                state: crate::ListenerState {
+                    position: glam::Vec3::ONE,
+                    ..Default::default()
+                },
+                ..Default::default()
+            }),
+        )
+        .unwrap();
     mixer.clock.set_paused(true);
     mixer.graph.buses[0].volume = 0.5;
     mixer.graph.buses[0].muted = true;
@@ -275,7 +287,7 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
     assert!(mixer.scheduled_voices.is_empty());
     assert_eq!(mixer.master_volume, 1.0);
     assert_eq!(mixer.speed_of_sound, config.speed_of_sound);
-    assert_eq!(mixer.listener.position, glam::Vec3::ZERO);
+    assert_eq!(mixer.listeners, crate::ListenerSet::default());
     assert!(!mixer.clock.is_paused());
     assert_eq!(mixer.graph.buses[0].volume, 1.0);
     assert!(!mixer.graph.buses[0].muted);

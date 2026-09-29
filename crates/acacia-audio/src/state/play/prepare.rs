@@ -220,6 +220,7 @@ impl AudioState {
             effects: preset.chain,
             sends: preset.sends,
             spatializer,
+            listeners: options.listeners,
             monitor: Some(monitor),
             bus: options.bus,
             priority: options.priority,

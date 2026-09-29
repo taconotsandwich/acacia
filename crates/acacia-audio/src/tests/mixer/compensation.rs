@@ -397,7 +397,7 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
     h.engine.drain_reclaims();
     assert_eq!(
         counts.destroyed.load(std::sync::atomic::Ordering::Relaxed),
-        1
+        crate::MAX_LISTENERS
     );
 }
 

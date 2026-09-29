@@ -129,7 +129,7 @@ impl MixerEngine {
         if let Some(compensation) = &mut self.compensation {
             compensation.prepare(&self.graph, &self.active_voices, channels, sample_rate);
         }
-        let listener = self.listener;
+        let listener = self.listeners;
         let speed_of_sound = self.speed_of_sound;
         let max_playback_rate = self.render_limits.max_playback_rate;
         let paused: [bool; 64] = std::array::from_fn(|i| {
@@ -321,7 +321,7 @@ impl MixerEngine {
 fn render_voice_to_scratch(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
-    listener: &ListenerState,
+    listener: &ListenerSet,
     speed_of_sound: f32,
     scratch: &mut RenderScratch,
     spatial_state: Option<&mut SpatialVoiceState>,
@@ -387,7 +387,7 @@ fn render_voice_to_scratch(
 fn process_voice(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
-    listener: &ListenerState,
+    listener: &ListenerSet,
     scratch: &mut RenderScratch,
     spatial_state: Option<&mut SpatialVoiceState>,
     source_finished: bool,
@@ -415,11 +415,9 @@ fn process_voice(
             let remaining = voice.tail_remaining.unwrap_or_else(|| {
                 let spatial_tail = if voice.spatial.is_some() && shape.channels == 2 {
                     spatial_state.as_ref().map_or(0, |spatial_state| {
-                        voice
-                            .spatializer
-                            .as_ref()
-                            .unwrap_or(&spatial_state.renderer)
-                            .tail_frames()
+                        let spatial = voice.spatial.as_ref().expect("spatial voice");
+                        let mix = listener.select(voice.listeners, spatial.position);
+                        spatial_state.tail_frames(&mix, voice.spatializer.as_deref())
                     })
                 } else {
                     0

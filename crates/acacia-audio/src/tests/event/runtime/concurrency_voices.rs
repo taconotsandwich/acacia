@@ -302,11 +302,17 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
             h.events.update_spatial(&listener, 0.01, |_| None);
         } else {
             h.audio
-                .try_send(AudioCommand::SetListenerState {
-                    position: listener.position,
-                    forward: listener.forward,
-                    up: listener.up,
-                    velocity: listener.velocity,
+                .try_send(AudioCommand::SetListener {
+                    index: 0,
+                    listener: Some(crate::AudioListener {
+                        state: crate::ListenerState {
+                            position: listener.position,
+                            forward: listener.forward,
+                            up: listener.up,
+                            velocity: listener.velocity,
+                        },
+                        ..Default::default()
+                    }),
                 })
                 .unwrap();
         }
@@ -328,11 +334,17 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
         far.placement = Some(Placement::At3D(glam::Vec3::X * 17.0));
         assert!(play(&mut h, far.clone()).is_err());
         h.audio
-            .try_send(AudioCommand::SetListenerState {
-                position: glam::Vec3::X * 18.0,
-                forward: listener.forward,
-                up: listener.up,
-                velocity: listener.velocity,
+            .try_send(AudioCommand::SetListener {
+                index: 0,
+                listener: Some(crate::AudioListener {
+                    state: crate::ListenerState {
+                        position: glam::Vec3::X * 18.0,
+                        forward: listener.forward,
+                        up: listener.up,
+                        velocity: listener.velocity,
+                    },
+                    ..Default::default()
+                }),
             })
             .unwrap();
         play(&mut h, far).unwrap();

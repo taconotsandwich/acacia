@@ -55,7 +55,10 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
             },
         )
         .unwrap();
-    assert_eq!(registry.get(id).unwrap().live_instances(), 1);
+    assert_eq!(
+        registry.get(id).unwrap().live_instances(),
+        crate::MAX_LISTENERS
+    );
     assert!(
         audio
             .register_spatializer("native", |_| unreachable!())
@@ -78,7 +81,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
     );
     // The removed default must fall back to the configured spatializer.
     audio.play(&clip, &PlayOptions::default()).unwrap();
-    assert_eq!(counts.created.load(Ordering::Relaxed), 1);
+    assert_eq!(counts.created.load(Ordering::Relaxed), crate::MAX_LISTENERS);
     audio.stop(voice, Fade::NONE).unwrap();
     let mut commands = receiver.try_iter().collect::<Vec<_>>().into_iter();
     let mut output = [0.0; 64];
@@ -92,7 +95,10 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
     assert_eq!(operations.deallocations, 0);
     assert_eq!(counts.destroyed.load(Ordering::Relaxed), 0);
     engine.drain_reclaims();
-    assert_eq!(counts.destroyed.load(Ordering::Relaxed), 1);
+    assert_eq!(
+        counts.destroyed.load(Ordering::Relaxed),
+        crate::MAX_LISTENERS
+    );
     assert_eq!(counts.released.load(Ordering::Relaxed), 1);
 }
 

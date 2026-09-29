@@ -4,7 +4,7 @@ use super::*;
 pub(super) fn render_playback_rate_source(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
-    listener: &ListenerState,
+    listener: &ListenerSet,
     speed_of_sound: f32,
     scratch: &mut RenderScratch,
 ) -> SourceRenderResult {
@@ -94,7 +94,7 @@ pub(super) fn render_playback_rate_source(
 fn render_playback_rate_block(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
-    listener: &ListenerState,
+    listener: &ListenerSet,
     speed_of_sound: f32,
     scratch: &mut RenderScratch,
 ) -> SourceRenderResult {

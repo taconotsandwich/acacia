@@ -66,7 +66,7 @@ fn each_play_owns_its_renderer_and_custom_tails_are_reclaimed_off_render() {
             )
             .unwrap();
     }
-    assert_eq!(created.load(Ordering::Relaxed), 2);
+    assert_eq!(created.load(Ordering::Relaxed), 2 * MAX_LISTENERS);
     let mut commands = receiver.try_iter().collect::<Vec<_>>().into_iter();
     let mut first = [0.0; 2];
     let mut tail = [0.0; 2];
@@ -84,7 +84,7 @@ fn each_play_owns_its_renderer_and_custom_tails_are_reclaimed_off_render() {
     assert!(mixer.active_voices.is_empty());
     assert_eq!(drops.load(Ordering::Relaxed), 0);
     mixer.drain_reclaims();
-    assert_eq!(drops.load(Ordering::Relaxed), 2);
+    assert_eq!(drops.load(Ordering::Relaxed), 2 * MAX_LISTENERS);
 }
 
 #[test]

@@ -1,6 +1,10 @@
 use super::*;
 use crate::spatial::voice::SpatialVoiceState;
 
+#[cfg(test)]
+#[path = "../../../tests/spatial/listener_render.rs"]
+mod tests;
+
 pub(super) fn advance_virtual_gains(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
@@ -25,27 +29,18 @@ pub(super) fn advance_virtual_gains(
 pub(super) fn apply_voice_gains(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
-    listener: &ListenerState,
+    listener: &ListenerSet,
     scratch: &mut RenderScratch,
     spatial_state: &mut SpatialVoiceState,
 ) {
     if let Some(spatial) = &voice.spatial {
-        spatial_state.configure(
+        let mix = listener.select(voice.listeners, spatial.position);
+        let gains = spatial_state.configure(
             spatial,
-            listener,
+            &mix,
             shape.sample_rate,
-            voice.spatializer.as_mut(),
+            voice.spatializer.as_deref_mut(),
         );
-        let renderer = voice
-            .spatializer
-            .as_mut()
-            .unwrap_or(&mut spatial_state.renderer);
-        let toward_listener = listener.position - spatial.position;
-        let attenuation = spatial.attenuation_model.evaluate(
-            toward_listener.length(),
-            spatial.min_distance,
-            spatial.max_distance,
-        ) * spatial.cone.map_or(1.0, |cone| cone.gain(toward_listener));
         for frame in 0..shape.frames {
             let pan = pan_at(
                 &voice.pan_automation,
@@ -55,35 +50,45 @@ pub(super) fn apply_voice_gains(
                 &scratch.sidechain_inputs,
                 frame,
             );
-            let gain = attenuation * voice.fade.advance() * voice.seek_ramp.advance();
+            let gain = voice.fade.advance() * voice.seek_ramp.advance();
             let start = frame * shape.channels;
-            if shape.channels == 2 {
-                let (pan_left, pan_right) = pan_balance_gains(pan);
-                let input = std::array::from_fn(|channel| {
-                    spatial_state.filter.process(
-                        scratch
+            scratch.processed[start..start + shape.channels].fill(0.0);
+            for (index, _, _) in mix.iter() {
+                let state = &mut spatial_state.listeners[index];
+                let renderer = match voice.spatializer.as_deref_mut() {
+                    Some(custom) => custom.renderer_mut(index),
+                    None => state.renderer.as_mut(),
+                };
+                let gain = gain * gains[index];
+                if shape.channels == 2 {
+                    let (pan_left, pan_right) = pan_balance_gains(pan);
+                    let input = std::array::from_fn(|channel| {
+                        state.filter.process(
+                            scratch
+                                .channel_matched
+                                .get(start + channel)
+                                .copied()
+                                .unwrap_or(0.0),
+                            channel,
+                        )
+                    });
+                    let stereo = renderer.process(input);
+                    scratch.processed[start] += stereo[0] * gain * pan_left;
+                    scratch.processed[start + 1] += stereo[1] * gain * pan_right;
+                } else {
+                    for channel in 0..shape.channels {
+                        let input = scratch
                             .channel_matched
                             .get(start + channel)
                             .copied()
-                            .unwrap_or(0.0),
-                        channel,
-                    )
-                });
-                let stereo = renderer.process(input);
-                scratch.processed[start] = stereo[0] * gain * pan_left;
-                scratch.processed[start + 1] = stereo[1] * gain * pan_right;
-            } else {
-                for channel in 0..shape.channels {
-                    let input = scratch
-                        .channel_matched
-                        .get(start + channel)
-                        .copied()
-                        .unwrap_or(0.0);
-                    scratch.processed[start + channel] =
-                        spatial_state.filter.process(input, channel) * gain;
+                            .unwrap_or(0.0);
+                        scratch.processed[start + channel] +=
+                            state.filter.process(input, channel) * gain;
+                    }
                 }
             }
         }
+
         apply_fader(voice, shape, scratch);
         return;
     }

@@ -46,7 +46,8 @@ pub struct VoiceStart {
     pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub effects: crate::dsp::chain::EffectChain,
     pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
-    pub spatializer: Option<Box<dyn crate::spatial::hrtf::HrtfSpatializer>>,
+    pub spatializer: Option<Box<crate::PreparedSpatializers>>,
+    pub listeners: crate::ListenerSelection,
     pub monitor: Option<crate::VoiceMonitor>,
     pub bus: BusId,
     pub priority: u8,
@@ -95,6 +96,7 @@ impl Default for VoiceStart {
             sends: [None; crate::voice::routing::MAX_VOICE_SENDS],
             monitor: None,
             spatializer: None,
+            listeners: Default::default(),
             bus: BusId(0),
             priority: 128,
             protected: false,
@@ -437,11 +439,13 @@ pub enum AudioCommand {
         bus_id: BusId,
         paused: bool,
     },
-    SetListenerState {
-        position: Vec3,
-        forward: Vec3,
-        up: Vec3,
-        velocity: Vec3,
+    SetListener {
+        index: usize,
+        listener: Option<crate::AudioListener>,
+    },
+    SetVoiceListeners {
+        voice_id: VoiceId,
+        selection: crate::ListenerSelection,
     },
     SetMasterVolume {
         volume: f32,

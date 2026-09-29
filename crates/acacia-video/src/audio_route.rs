@@ -170,6 +170,7 @@ fn start_stream_voice(
             effects: Default::default(),
             sends: Default::default(),
             spatializer: None,
+            listeners: Default::default(),
             monitor: None,
             bus: BusId(settings.bus()),
             priority: settings.priority(),

@@ -84,23 +84,28 @@ fn audio_command_set_speed_of_sound_fields() {
 
 #[test]
 fn audio_command_set_listener_state_fields() {
-    let cmd = AudioCommand::SetListenerState {
-        position: Vec3::new(1.0, 2.0, 3.0),
-        forward: Vec3::new(0.0, 0.0, -1.0),
-        up: Vec3::Y,
-        velocity: Vec3::ZERO,
+    let cmd = AudioCommand::SetListener {
+        index: 0,
+        listener: Some(crate::AudioListener {
+            state: crate::ListenerState {
+                position: Vec3::new(1.0, 2.0, 3.0),
+                forward: Vec3::new(0.0, 0.0, -1.0),
+                up: Vec3::Y,
+                velocity: Vec3::ZERO,
+            },
+            ..Default::default()
+        }),
     };
-    if let AudioCommand::SetListenerState {
-        position,
-        forward,
-        up,
-        velocity,
+    if let AudioCommand::SetListener {
+        index,
+        listener: Some(listener),
     } = cmd
     {
-        assert_eq!(position, Vec3::new(1.0, 2.0, 3.0));
-        assert_eq!(forward, Vec3::new(0.0, 0.0, -1.0));
-        assert_eq!(up, Vec3::Y);
-        assert_eq!(velocity, Vec3::ZERO);
+        assert_eq!(index, 0);
+        assert_eq!(listener.state.position, Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(listener.state.forward, Vec3::new(0.0, 0.0, -1.0));
+        assert_eq!(listener.state.up, Vec3::Y);
+        assert_eq!(listener.state.velocity, Vec3::ZERO);
     } else {
         panic!("unexpected variant");
     }

@@ -24,6 +24,7 @@ pub struct PlayOptions {
     pub time_stretch: crate::TimeStretchOptions,
     pub preset: Option<crate::VoicePreset>,
     pub spatializer: Option<String>,
+    pub listeners: crate::ListenerSelection,
     pub bus: BusId,
     pub volume: f32,
     /// Coupled source speed and pitch multiplier, clamped to 1/16..=4.
@@ -53,6 +54,7 @@ impl Default for PlayOptions {
             preset: None,
             bus: BusId(0),
             spatializer: None,
+            listeners: Default::default(),
             volume: 1.0,
             playback_rate: 1.0,
             pan: 0.0,
