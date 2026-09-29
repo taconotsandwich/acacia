@@ -30,6 +30,7 @@ mod global;
 mod granular;
 mod inspection;
 mod listener;
+mod live_update;
 mod mixer;
 mod modulation;
 mod monitor;

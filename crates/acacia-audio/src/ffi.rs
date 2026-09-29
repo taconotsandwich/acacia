@@ -132,6 +132,8 @@ pub use snapshots::*;
 mod discovery;
 mod inspection;
 pub use inspection::*;
+mod live_update;
+pub use live_update::*;
 mod placement;
 mod spatial;
 pub use placement::*;

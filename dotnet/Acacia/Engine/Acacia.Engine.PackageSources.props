@@ -300,6 +300,9 @@
     <Compile Include="AudioBanks.cs" />
     <Compile Include="AudioInspection.cs" />
     <Compile Include="AudioInspectionReader.cs" />
+    <Compile Include="AudioLiveEdit.cs" />
+    <Compile Include="AudioLiveCodec.cs" />
+    <Compile Include="AudioLiveUpdate.cs" />
     <Compile Include="AudioReverbZones.cs" />
     <Compile Include="AudioInput.cs" />
     <Compile Include="AudioInputTypes.cs" />

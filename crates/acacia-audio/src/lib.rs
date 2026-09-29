@@ -32,6 +32,8 @@ pub mod ffi;
 pub mod input;
 pub mod inspection;
 pub use inspection::*;
+pub mod live_update;
+pub use live_update::*;
 pub mod mixer;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod node_descriptors;

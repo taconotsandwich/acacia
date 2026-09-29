@@ -1,0 +1,365 @@
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    AudioError, AudioEventId, AudioEvents, AudioMixer, AudioState, BeatClock, BusId,
+    DspEffectConfig, DspValue, EffectHandle, EffectTarget, Fade, GraphValue, Quantization, SendTap,
+    VcaId, VoiceId,
+};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
+pub enum AudioLiveEdit {
+    MasterVolume {
+        volume: f32,
+    },
+    ClockPause {
+        paused: bool,
+    },
+    VoiceVolume {
+        voice: VoiceId,
+        volume: f32,
+        fade: Fade,
+    },
+    VoiceRate {
+        voice: VoiceId,
+        playback_rate: f32,
+    },
+    VoicePan {
+        voice: VoiceId,
+        pan: f32,
+    },
+    VoicePause {
+        voice: VoiceId,
+        paused: bool,
+    },
+    VoiceStop {
+        voice: VoiceId,
+        fade: Fade,
+    },
+    VoiceSeek {
+        voice: VoiceId,
+        seconds: f32,
+    },
+    VoiceLoop {
+        voice: VoiceId,
+        looping: bool,
+    },
+    VoiceKeyOff {
+        voice: VoiceId,
+    },
+    BusVolume {
+        bus: BusId,
+        volume: f32,
+        fade: Fade,
+    },
+    BusMute {
+        bus: BusId,
+        muted: bool,
+    },
+    BusSolo {
+        bus: BusId,
+        soloed: bool,
+    },
+    BusPause {
+        bus: BusId,
+        paused: bool,
+    },
+    BusSend {
+        source: BusId,
+        target: BusId,
+        level: f32,
+        tap: SendTap,
+    },
+    VcaVolume {
+        vca: VcaId,
+        volume: f32,
+        fade: Fade,
+    },
+    EffectParameter {
+        effect: EffectHandle,
+        index: usize,
+        value: DspValue<'static>,
+    },
+    EffectBypass {
+        effect: EffectHandle,
+        bypass: bool,
+    },
+    EffectMove {
+        effect: EffectHandle,
+        position: usize,
+    },
+    EffectRemove {
+        effect: EffectHandle,
+    },
+    EffectAdd {
+        target: EffectTarget,
+        config: DspEffectConfig,
+    },
+    EventStart {
+        event: AudioEventId,
+        quantization: Quantization,
+    },
+    EventStop {
+        event: AudioEventId,
+        fade: Fade,
+    },
+    EventVolume {
+        event: AudioEventId,
+        volume: f32,
+    },
+    EventRate {
+        event: AudioEventId,
+        playback_rate: f32,
+    },
+    EventPause {
+        event: AudioEventId,
+        paused: bool,
+    },
+    EventSeek {
+        event: AudioEventId,
+        seconds: f64,
+    },
+    EventKeyOff {
+        event: AudioEventId,
+    },
+    EventParameter {
+        event: AudioEventId,
+        name: String,
+        value: f32,
+    },
+    EventLabel {
+        event: AudioEventId,
+        name: String,
+        label: String,
+    },
+    GlobalParameter {
+        name: String,
+        value: f32,
+    },
+    Tempo {
+        bpm: f64,
+    },
+    GraphValue {
+        voice: VoiceId,
+        name: String,
+        value: GraphValue,
+        at: u64,
+    },
+    GraphTrigger {
+        voice: VoiceId,
+        name: String,
+        at: u64,
+    },
+}
+
+pub struct AudioLiveContext<'a> {
+    pub audio: &'a mut AudioState,
+    pub mixer: &'a mut AudioMixer,
+    pub events: Option<&'a mut AudioEvents>,
+    pub beat: Option<&'a mut BeatClock>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AudioLiveEditResult {
+    Accepted,
+    Effect { handle: EffectHandle },
+}
+
+impl AudioLiveContext<'_> {
+    fn events(&mut self) -> Result<&mut AudioEvents, AudioError> {
+        self.events
+            .as_deref_mut()
+            .ok_or_else(|| unavailable("event controller is unavailable"))
+    }
+
+    fn check_voice(&self, id: VoiceId) -> Result<(), AudioError> {
+        if self
+            .audio
+            .voice_monitor(id)
+            .is_some_and(|monitor| !monitor.read().state.is_terminal())
+        {
+            Ok(())
+        } else {
+            Err(unavailable("voice is unknown or finished"))
+        }
+    }
+}
+
+impl AudioLiveEdit {
+    pub fn apply(
+        &self,
+        context: &mut AudioLiveContext<'_>,
+    ) -> Result<AudioLiveEditResult, AudioError> {
+        self.validate(context)?;
+        match self {
+            Self::MasterVolume { volume } => context.audio.set_master_volume(*volume)?,
+            Self::ClockPause { paused } => context.audio.set_paused(*paused)?,
+            Self::VoiceVolume {
+                voice,
+                volume,
+                fade,
+            } => context.audio.set_volume(*voice, *volume, *fade)?,
+            Self::VoiceRate {
+                voice,
+                playback_rate,
+            } => context.audio.set_playback_rate(*voice, *playback_rate)?,
+            Self::VoicePan { voice, pan } => context.audio.set_pan(*voice, *pan)?,
+            Self::VoicePause { voice, paused } => {
+                if *paused {
+                    context.audio.pause(*voice)?
+                } else {
+                    context.audio.resume(*voice)?
+                }
+            }
+            Self::VoiceStop { voice, fade } => context.audio.stop(*voice, *fade)?,
+            Self::VoiceSeek { voice, seconds } => context.audio.seek(*voice, *seconds)?,
+            Self::VoiceLoop { voice, looping } => context.audio.set_looping(*voice, *looping)?,
+            Self::VoiceKeyOff { voice } => context.audio.key_off(*voice)?,
+            Self::BusVolume { bus, volume, fade } => {
+                context.mixer.set_bus_volume(*bus, *volume, *fade)?
+            }
+            Self::BusMute { bus, muted } => context.mixer.set_bus_muted(*bus, *muted)?,
+            Self::BusSolo { bus, soloed } => context.mixer.set_bus_soloed(*bus, *soloed)?,
+            Self::BusPause { bus, paused } => context.mixer.set_bus_paused(*bus, *paused)?,
+            Self::BusSend {
+                source,
+                target,
+                level,
+                tap,
+            } => context.mixer.set_send(*source, *target, *level, *tap)?,
+            Self::VcaVolume { vca, volume, fade } => {
+                context.mixer.set_vca_volume(*vca, *volume, *fade)?
+            }
+            Self::EffectParameter { .. }
+            | Self::EffectBypass { .. }
+            | Self::EffectMove { .. }
+            | Self::EffectRemove { .. }
+            | Self::EffectAdd { .. } => return self.apply_effect(context),
+            Self::EventStart {
+                event,
+                quantization,
+            } => context.events()?.start(*event, *quantization)?,
+            Self::EventStop { event, fade } => context.events()?.stop(*event, *fade)?,
+            Self::EventVolume { event, volume } => context.events()?.set_volume(*event, *volume)?,
+            Self::EventRate {
+                event,
+                playback_rate,
+            } => context
+                .events()?
+                .set_playback_rate(*event, *playback_rate)?,
+            Self::EventPause { event, paused } => {
+                if *paused {
+                    context.events()?.pause(*event)?
+                } else {
+                    context.events()?.resume(*event)?
+                }
+            }
+            Self::EventSeek { event, seconds } => {
+                context.events()?.set_timeline_position(*event, *seconds)?
+            }
+            Self::EventKeyOff { event } => context.events()?.key_off(*event)?,
+            Self::EventParameter { event, name, value } => {
+                context.events()?.set_parameter(*event, name, *value)?
+            }
+            Self::EventLabel { event, name, label } => {
+                context.events()?.set_parameter_label(*event, name, label)?
+            }
+            Self::GlobalParameter { name, value } => {
+                context.events()?.set_global_parameter(name, *value)?
+            }
+            Self::Tempo { bpm } => context
+                .beat
+                .as_deref_mut()
+                .ok_or_else(|| unavailable("beat clock is unavailable"))?
+                .set_bpm(*bpm)?,
+            Self::GraphValue {
+                voice,
+                name,
+                value,
+                at,
+            } => context.audio.set_graph_value(*voice, name, *value, *at)?,
+            Self::GraphTrigger { voice, name, at } => {
+                context.audio.trigger_graph(*voice, name, *at)?
+            }
+        }
+        Ok(AudioLiveEditResult::Accepted)
+    }
+
+    fn validate(&self, context: &AudioLiveContext<'_>) -> Result<(), AudioError> {
+        match self {
+            Self::VoiceVolume { fade, .. }
+            | Self::VoiceStop { fade, .. }
+            | Self::BusVolume { fade, .. }
+            | Self::VcaVolume { fade, .. }
+            | Self::EventStop { fade, .. } => fade.validate()?,
+            _ => {}
+        }
+        match self {
+            Self::VoiceVolume { voice, .. }
+            | Self::VoiceRate { voice, .. }
+            | Self::VoicePan { voice, .. }
+            | Self::VoicePause { voice, .. }
+            | Self::VoiceStop { voice, .. }
+            | Self::VoiceSeek { voice, .. }
+            | Self::VoiceLoop { voice, .. }
+            | Self::VoiceKeyOff { voice }
+            | Self::GraphValue { voice, .. }
+            | Self::GraphTrigger { voice, .. } => context.check_voice(*voice)?,
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn apply_effect(
+        &self,
+        context: &mut AudioLiveContext<'_>,
+    ) -> Result<AudioLiveEditResult, AudioError> {
+        match self {
+            Self::EffectParameter {
+                effect,
+                index,
+                value,
+            } => match effect.target {
+                EffectTarget::Voice(_) => {
+                    context
+                        .audio
+                        .set_effect_param(*effect, *index, value.borrowed())?
+                }
+                EffectTarget::Bus(_) => {
+                    context
+                        .mixer
+                        .set_effect_param(*effect, *index, value.borrowed())?
+                }
+            },
+            Self::EffectBypass { effect, bypass } => match effect.target {
+                EffectTarget::Voice(_) => context.audio.set_effect_bypass(*effect, *bypass)?,
+                EffectTarget::Bus(_) => context.mixer.set_effect_bypass(*effect, *bypass)?,
+            },
+            Self::EffectMove { effect, position } => match effect.target {
+                EffectTarget::Voice(_) => context.audio.move_effect(*effect, *position)?,
+                EffectTarget::Bus(_) => context.mixer.move_effect(*effect, *position)?,
+            },
+            Self::EffectRemove { effect } => match effect.target {
+                EffectTarget::Voice(_) => context.audio.remove_effect(*effect)?,
+                EffectTarget::Bus(_) => context.mixer.remove_effect(*effect)?,
+            },
+            Self::EffectAdd { target, config } => {
+                let handle = match *target {
+                    EffectTarget::Voice(voice) => context.audio.add_effect(voice, config)?,
+                    EffectTarget::Bus(bus) => context.mixer.add_effect(bus, config)?,
+                };
+                return Ok(AudioLiveEditResult::Effect { handle });
+            }
+            _ => unreachable!("effect edits are routed by apply"),
+        }
+        Ok(AudioLiveEditResult::Accepted)
+    }
+}
+
+fn unavailable(reason: &'static str) -> AudioError {
+    AudioError::InvalidParameter {
+        name: "live update",
+        reason,
+    }
+}

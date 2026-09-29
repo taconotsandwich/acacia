@@ -200,9 +200,7 @@ impl AudioInspection {
     /// decode these as integers, not through an IEEE-754 double intermediate.
     /// Encoding is bounded and fails without publishing a partial snapshot.
     pub fn to_json(&self) -> Result<Vec<u8>, AudioError> {
-        let mut writer = LimitedWriter(Vec::new());
-        serde_json::to_writer(&mut writer, self).map_err(|_| invalid())?;
-        Ok(writer.0)
+        encode_json(self)
     }
 
     pub fn from_json(bytes: &[u8]) -> Result<Self, AudioError> {
@@ -239,6 +237,12 @@ pub(crate) fn effect_snapshot(
 }
 
 struct LimitedWriter(Vec<u8>);
+
+pub(crate) fn encode_json(value: &impl Serialize) -> Result<Vec<u8>, AudioError> {
+    let mut writer = LimitedWriter(Vec::new());
+    serde_json::to_writer(&mut writer, value).map_err(|_| invalid())?;
+    Ok(writer.0)
+}
 
 impl std::io::Write for LimitedWriter {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {

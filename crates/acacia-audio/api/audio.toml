@@ -4789,6 +4789,55 @@ returns = "StatusCode"
 params = [{ name = "handle", type = "u64" }]
 
 [[functions]]
+name = "acacia_audio_live_session_create"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "token", type = "*const u8" }, { name = "length", type = "u32" }, { name = "out", type = "*mut u64" }]
+doc = "Create a transport-independent live-update session owned by the current world. Token is 32..256 ASCII bytes."
+
+[[functions]]
+name = "acacia_audio_live_session_process"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "data", type = "*const u8" }, { name = "length", type = "u32" }]
+doc = "Dispatch one bounded UTF-8 JSON request on the control thread and retain its response."
+
+[[functions]]
+name = "acacia_audio_live_session_read"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "u32" }]
+doc = "Read retained response without dispatching again. Returns required length or -1; no partial writes."
+
+[[functions]]
+name = "acacia_audio_live_release"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+doc = "Release a live-update session or TCP server, closing its sockets."
+
+[[functions]]
+name = "acacia_audio_live_bind"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "data", type = "*const u8" }, { name = "length", type = "u32" }, { name = "out", type = "*mut u64" }]
+doc = "Bind a native TCP server from UTF-8 JSON options. Explicit polling only. Not supported on web."
+
+[[functions]]
+name = "acacia_audio_live_poll"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+doc = "Run one bounded TCP poll on the control thread."
+
+[[functions]]
+name = "acacia_audio_live_status"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "u32" }]
+doc = "Read server status as UTF-8 JSON without polling. Returns required length or -1; no partial writes."
+
+[[functions]]
 name = "acacia_audio_clip_get_ambisonic_format"
 package = "acacia-audio"
 returns = "StatusCode"

@@ -556,6 +556,20 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_listener3d_set_volume();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_listener3d_set_weight();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_bind();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_poll();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_release();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_session_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_session_process();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_session_read();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_live_status();
         fn acacia_audio_mix_matrix_default();
         fn acacia_audio_mix_matrix_process();
         #[cfg(feature = "acacia-audio")]
@@ -3492,6 +3506,20 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_listener3d_set_volume as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_listener3d_set_weight as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_bind as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_poll as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_session_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_session_process as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_session_read as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_live_status as *const () as usize);
     black_box(acacia_audio_mix_matrix_default as *const () as usize);
     black_box(acacia_audio_mix_matrix_process as *const () as usize);
     #[cfg(feature = "acacia-audio")]
