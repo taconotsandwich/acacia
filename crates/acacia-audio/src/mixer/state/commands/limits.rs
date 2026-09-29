@@ -5,24 +5,35 @@ impl MixerEngine {
         let matrix = match command {
             AudioCommand::SetVoiceMixMatrix { voice_id, matrix } => self
                 .pending_voice(voice_id)
-                .map(|voice| (matrix.as_ref(), voice.mix_input_channels())),
+                .map(|voice| ([matrix.as_ref(), None], voice.mix_input_channels())),
             AudioCommand::PlayVoice {
                 start,
                 clip_channels,
                 ..
-            } => Some((start.mix_matrix.as_ref(), usize::from(*clip_channels))),
-            AudioCommand::PlayStream { start, stream, .. } => {
-                Some((start.mix_matrix.as_ref(), usize::from(stream.channels())))
-            }
-            AudioCommand::PlayOscillator { start, .. } => Some((start.mix_matrix.as_ref(), 1)),
-            AudioCommand::PlayGranular { start, .. } => Some((start.mix_matrix.as_ref(), 2)),
-            AudioCommand::PlaySourceGraph { start, graph, .. } => {
-                Some((start.mix_matrix.as_ref(), graph.channels()))
-            }
+            } => Some((
+                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
+                usize::from(*clip_channels),
+            )),
+            AudioCommand::PlayStream { start, stream, .. } => Some((
+                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
+                usize::from(stream.monitor().channels()),
+            )),
+            AudioCommand::PlayOscillator { start, .. } => Some((
+                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
+                1,
+            )),
+            AudioCommand::PlayGranular { start, .. } => Some((
+                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
+                2,
+            )),
+            AudioCommand::PlaySourceGraph { start, graph, .. } => Some((
+                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
+                graph.channels(),
+            )),
             _ => None,
         };
         if matrix.is_some_and(|(matrix, channels)| {
-            matrix.is_some_and(|matrix| {
+            matrix.into_iter().flatten().any(|matrix| {
                 matrix.input_channels() != channels
                     || matrix.output_channels() != self.render_limits.out_channels
             })
@@ -50,10 +61,14 @@ impl MixerEngine {
                 || group.voices.iter().any(|voice| {
                     voice.as_ref().is_none_or(|voice| {
                         voice.clip_sample_rate == 0
-                            || voice.mix_matrix.as_ref().is_some_and(|matrix| {
-                                matrix.input_channels() != voice.mix_input_channels()
-                                    || matrix.output_channels() != self.render_limits.out_channels
-                            })
+                            || [voice.mix_matrix.as_ref(), voice.default_mix_matrix.as_ref()]
+                                .into_iter()
+                                .flatten()
+                                .any(|matrix| {
+                                    matrix.input_channels() != voice.mix_input_channels()
+                                        || matrix.output_channels()
+                                            != self.render_limits.out_channels
+                                })
                             || voice.clip_channels == 0
                             || voice.clip_channels > self.render_limits.max_source_channels
                             || f64::from(voice.clip_sample_rate)

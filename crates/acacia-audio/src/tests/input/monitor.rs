@@ -81,6 +81,7 @@ pub(super) struct Rig {
 
 pub(super) fn rig(device_sample_rate: u32, device_channels: u16) -> Rig {
     let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::for_channels(device_channels).unwrap()),
         buffer_size: BLOCK as u32,
         ..Default::default()
     };

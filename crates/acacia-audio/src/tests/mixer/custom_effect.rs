@@ -179,6 +179,7 @@ fn dynamic_parameter_metadata_remains_owned_after_processor_reclamation() {
 
 fn config() -> AudioConfig {
     AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
         sample_rate: 1_000,
         ..Default::default()
     }
@@ -195,7 +196,14 @@ struct Harness {
 impl Harness {
     /// The master bus playing a looped clip of ones at 1 kHz.
     fn new() -> Self {
-        let config = config();
+        Self::with_layout(crate::SpeakerLayout::mono())
+    }
+
+    fn with_layout(layout: crate::SpeakerLayout) -> Self {
+        let config = AudioConfig {
+            mix_layout: Some(layout),
+            ..config()
+        };
         let (sender, receiver) = crossbeam_channel::bounded(32);
         let mut audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(&audio, &config).unwrap();
@@ -271,7 +279,7 @@ fn a_custom_effect_is_built_for_the_live_output_and_tuned_like_a_built_in() {
         })
         .unwrap();
     assert_eq!(slot, h.mixer.effect_handle(MASTER, 0).unwrap());
-    assert_eq!(built_for, Some((512, 2, 1_000)));
+    assert_eq!(built_for, Some((512, 1, 1_000)));
     assert_eq!(h.mixer.effect_kind(slot), Some(DspEffectKind::Custom));
     assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 1);
     let control = h.mixer.effect(slot).unwrap();

@@ -119,7 +119,10 @@ pub(super) fn render_stream(
     convert_source_format_into(
         &scratch.decoded,
         ResampleSpec {
-            mix_matrix: voice.mix_matrix.as_ref(),
+            mix_matrix: voice
+                .mix_matrix
+                .as_ref()
+                .or(voice.default_mix_matrix.as_ref()),
             render_samples: shape.render_samples,
             history: voice.resample_history.samples(),
             input_channels: channels,

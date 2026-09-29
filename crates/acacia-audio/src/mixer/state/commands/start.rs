@@ -43,6 +43,7 @@ impl ActiveVoice {
         let volume = sanitize_volume(start.volume);
         let mut voice = ActiveVoice {
             mix_matrix: start.mix_matrix,
+            default_mix_matrix: start.default_mix_matrix,
             physical_slot: None,
             time_stretch: start.time_stretch,
             time_stretch_routes: [None, None],

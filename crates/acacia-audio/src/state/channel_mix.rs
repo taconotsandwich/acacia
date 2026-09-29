@@ -2,6 +2,16 @@ use super::AudioState;
 use crate::{AudioCommand, AudioError, ChannelMixMatrix, VoiceId, VoiceState};
 
 impl AudioState {
+    pub(crate) fn default_mix_matrix(
+        &self,
+        input: &crate::SpeakerLayout,
+    ) -> crate::ChannelMixMatrix {
+        let output = self
+            .mix_layout()
+            .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));
+        crate::ChannelMixMatrix::for_layouts(input, &output)
+    }
+
     pub(crate) fn validate_mix_matrix(
         &self,
         channels: u16,

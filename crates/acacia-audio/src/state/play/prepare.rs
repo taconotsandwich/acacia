@@ -43,6 +43,11 @@ impl AudioState {
             .inspect_err(|_| self.diagnostics.reject_voice())?;
         let (sample_rate, total_frames) = source.format(output_sample_rate);
         self.validate_mix_matrix(source.mix_channels(), options.mix_matrix.as_ref())?;
+        let input_layout = match source {
+            StartSource::Clip(clip) => clip.speaker_layout()?,
+            _ => crate::SpeakerLayout::for_channels(source.mix_channels())?,
+        };
+        let default_mix_matrix = Some(self.default_mix_matrix(&input_layout));
         validate_options(options)?;
         if let Some(at) = &options.start_at {
             at.validate(self)?;
@@ -217,6 +222,7 @@ impl AudioState {
         };
         let start = VoiceStart {
             mix_matrix: options.mix_matrix.clone(),
+            default_mix_matrix,
             evicted_voice: allocation.evicted_voice(),
             time_stretch,
             ducking: crate::command::DuckingRamp::default(),

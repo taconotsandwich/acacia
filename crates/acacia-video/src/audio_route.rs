@@ -164,6 +164,7 @@ fn start_stream_voice(
         release: None,
         start: VoiceStart {
             mix_matrix: None,
+            default_mix_matrix: None,
             time_stretch: None,
             ducking: Default::default(),
             key_off: false,

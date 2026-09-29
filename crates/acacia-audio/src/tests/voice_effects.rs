@@ -28,7 +28,12 @@ fn delay(frames: f32) -> DspEffectConfig {
 
 impl Harness {
     fn new(capacity: usize) -> Self {
+        Self::with_layout(capacity, SpeakerLayout::mono())
+    }
+
+    fn with_layout(capacity: usize, layout: SpeakerLayout) -> Self {
         let config = AudioConfig {
+            mix_layout: Some(layout),
             sample_rate: 1_000,
             ..Default::default()
         };
@@ -300,7 +305,7 @@ fn installing_rendering_and_retiring_voice_effects_never_allocate_or_free() {
 #[test]
 fn voice_convolution_loads_assets_preserves_handles_and_retries_queue_pressure() {
     use crate::mixer::control::EffectLoadState;
-    let mut h = Harness::new(1);
+    let mut h = Harness::with_layout(1, SpeakerLayout::stereo());
     let voice = h.play(&[1.0], false);
     h.drain();
     let handle = h

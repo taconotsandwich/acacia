@@ -19,7 +19,12 @@ fn limiter(frames: f32) -> DspEffectConfig {
 
 impl Harness {
     fn new() -> Self {
+        Self::with_layout(SpeakerLayout::mono())
+    }
+
+    fn with_layout(layout: SpeakerLayout) -> Self {
         let config = AudioConfig {
+            mix_layout: Some(layout.clone()),
             sample_rate: 1_000,
             buffer_size: 4,
             physical_voices: 4,
@@ -41,9 +46,9 @@ impl Harness {
         let (sender, receiver) = crossbeam_channel::bounded(16);
         let audio = AudioState::new(sender, &config);
         let mut mixer = AudioMixer::new(&audio, &config).unwrap();
-        mixer.resources.limits = RenderLimits::new(4, 1);
+        mixer.resources.limits = RenderLimits::new(4, layout.channels());
         let mut engine = MixerEngine::new_from_config(&config);
-        engine.prepare_render(RenderLimits::new(4, 1), 1_000);
+        engine.prepare_render(RenderLimits::new(4, layout.channels()), 1_000);
         engine.clock = audio.clock_handle();
         Self {
             audio,
@@ -332,7 +337,7 @@ fn compensation_delays_the_send_envelope_together_with_its_samples() {
 fn compensation_aligns_native_spatializer_and_source_effect_delays() {
     use crate::processor::test_fixture::{Counters, spatial_factory};
     use std::sync::Arc;
-    let mut h = Harness::new();
+    let mut h = Harness::with_layout(SpeakerLayout::stereo());
     h.mixer.resources.limits = RenderLimits::new(4, 2);
     h.engine.prepare_render(RenderLimits::new(4, 2), 1_000);
     h.mixer.set_latency_compensation(8).unwrap();

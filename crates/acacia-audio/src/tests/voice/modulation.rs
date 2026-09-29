@@ -13,7 +13,10 @@ mod sidechain;
 
 #[test]
 fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
-    let config = AudioConfig::default();
+    let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
+        ..Default::default()
+    };
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -164,7 +167,10 @@ fn random_hold_periods_land_on_integer_output_samples() {
 }
 
 fn rendered(chunk: usize) -> Vec<f32> {
-    let config = AudioConfig::default();
+    let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
+        ..Default::default()
+    };
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
@@ -230,7 +236,11 @@ fn scheduled_modulation_is_identical_across_callback_sizes_without_allocating() 
 #[test]
 fn failed_modulator_edit_preserves_game_side_state_and_invalid_commands_are_ignored() {
     let (sender, receiver) = crossbeam_channel::bounded(1);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
+        ..Default::default()
+    };
+    let mut audio = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(Arc::from([1.0; 128]), 48_000, 1, 128, 128.0 / 48_000.0);
     let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
     let definition = Modulator::volume(crate::ModulatorSource::Random {
@@ -247,7 +257,7 @@ fn failed_modulator_edit_preserves_game_side_state_and_invalid_commands_are_igno
             .map(|handle| audio.modulator(handle).unwrap()),
         None
     );
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&config);
     mixer.apply_command(receiver.recv().unwrap()).unwrap();
     audio.set_modulator(voice, 0, Some(definition)).unwrap();
     mixer.apply_command(receiver.recv().unwrap()).unwrap();

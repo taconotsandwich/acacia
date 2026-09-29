@@ -39,10 +39,15 @@ pub(super) fn render_source(
     scratch: &mut RenderScratch,
     rates: Option<&[f64]>,
 ) -> SourceRenderResult {
-    if voice.mix_matrix.as_ref().is_some_and(|matrix| {
-        matrix.input_channels() != voice.mix_input_channels()
-            || matrix.output_channels() != shape.channels
-    }) {
+    if voice
+        .mix_matrix
+        .as_ref()
+        .or(voice.default_mix_matrix.as_ref())
+        .is_some_and(|matrix| {
+            matrix.input_channels() != voice.mix_input_channels()
+                || matrix.output_channels() != shape.channels
+        })
+    {
         return SourceRenderResult::Skipped;
     }
     if voice.time_stretch.is_some() {
@@ -83,7 +88,10 @@ pub(super) fn render_source(
                 mix_generated_frame(
                     &sample[..graph.channels()],
                     shape.channels,
-                    voice.mix_matrix.as_ref(),
+                    voice
+                        .mix_matrix
+                        .as_ref()
+                        .or(voice.default_mix_matrix.as_ref()),
                     &mut scratch.channel_matched,
                 );
                 finished = ended;
@@ -110,7 +118,10 @@ pub(super) fn render_source(
                 mix_generated_frame(
                     &stereo,
                     shape.channels,
-                    voice.mix_matrix.as_ref(),
+                    voice
+                        .mix_matrix
+                        .as_ref()
+                        .or(voice.default_mix_matrix.as_ref()),
                     &mut scratch.channel_matched,
                 );
             }
@@ -132,7 +143,10 @@ pub(super) fn render_source(
                 mix_generated_frame(
                     &[value],
                     shape.channels,
-                    voice.mix_matrix.as_ref(),
+                    voice
+                        .mix_matrix
+                        .as_ref()
+                        .or(voice.default_mix_matrix.as_ref()),
                     &mut scratch.channel_matched,
                 );
             }
@@ -174,7 +188,10 @@ pub(super) fn render_source(
             let next_source_position = convert_source_format_into(
                 &scratch.decoded,
                 ResampleSpec {
-                    mix_matrix: voice.mix_matrix.as_ref(),
+                    mix_matrix: voice
+                        .mix_matrix
+                        .as_ref()
+                        .or(voice.default_mix_matrix.as_ref()),
                     render_samples: shape.render_samples,
                     history: voice.resample_history.samples(),
                     input_channels: clip_channels,

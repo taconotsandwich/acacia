@@ -12,6 +12,7 @@ struct Fixture {
 impl Fixture {
     fn new(source: ModulatorSource) -> Self {
         let config = AudioConfig {
+            mix_layout: Some(crate::SpeakerLayout::mono()),
             sample_rate: 1000,
             buffer_size: 64,
             ..Default::default()

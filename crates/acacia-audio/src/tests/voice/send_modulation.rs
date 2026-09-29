@@ -25,6 +25,7 @@ fn saw(bus: u32, tap: SendTap) -> Modulator {
 impl Harness {
     fn new(modulators: Vec<Option<Modulator>>, sends: Vec<VoiceSend>) -> Self {
         let config = AudioConfig {
+            mix_layout: Some(crate::SpeakerLayout::mono()),
             sample_rate: 1000,
             buses: vec![
                 BusConfig {

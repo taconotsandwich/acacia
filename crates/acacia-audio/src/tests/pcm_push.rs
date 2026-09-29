@@ -5,12 +5,14 @@ use crate::{AudioCommand, AudioConfig, AudioState, PlaybackState};
 
 fn setup(
     capacity: usize,
+    channels: u16,
 ) -> (
     AudioState,
     MixerEngine,
     crossbeam_channel::Receiver<AudioCommand>,
 ) {
     let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::for_channels(channels).unwrap()),
         sample_rate: 48_000,
         buffer_size: 32,
         ..Default::default()
@@ -39,7 +41,7 @@ fn apply(mixer: &mut MixerEngine, rx: &crossbeam_channel::Receiver<AudioCommand>
 
 #[test]
 fn pcm_stream_backpressure_finish_and_whole_frame_contract() {
-    let (mut audio, mut mixer, rx) = setup(8);
+    let (mut audio, mut mixer, rx) = setup(8, 2);
     let mut stream = audio
         .play_pcm_stream(AudioPcmStreamOptions {
             channels: 2,
@@ -76,7 +78,7 @@ fn pcm_stream_backpressure_finish_and_whole_frame_contract() {
 
 #[test]
 fn pcm_stream_flush_drops_old_samples_and_drop_drains_short_final_block() {
-    let (mut audio, mut mixer, rx) = setup(8);
+    let (mut audio, mut mixer, rx) = setup(8, 1);
     let mut stream = audio.play_pcm_stream(options()).unwrap();
     assert_eq!(stream.write_interleaved(&[0.9; 5]), 5);
     let generation = stream.flush().unwrap();
@@ -97,7 +99,7 @@ fn pcm_stream_flush_drops_old_samples_and_drop_drains_short_final_block() {
 
 #[test]
 fn stopped_stream_cannot_write_or_restart_and_validation_does_not_queue() {
-    let (mut audio, mut mixer, rx) = setup(8);
+    let (mut audio, mut mixer, rx) = setup(8, 1);
     for bad in [
         AudioPcmStreamOptions {
             channels: 0,
@@ -137,7 +139,7 @@ fn stopped_stream_cannot_write_or_restart_and_validation_does_not_queue() {
 
 #[test]
 fn a_full_command_queue_does_not_leave_a_phantom_pcm_voice() {
-    let (mut audio, mut mixer, rx) = setup(1);
+    let (mut audio, mut mixer, rx) = setup(1, 1);
     audio.set_master_volume(0.5).unwrap();
     assert!(matches!(
         audio.play_pcm_stream(options()),
@@ -180,7 +182,7 @@ fn pcm_push_ffi_roundtrip_release_and_stale_handles() {
         }
     }
 
-    let (audio, mut mixer, rx) = setup(8);
+    let (audio, mut mixer, rx) = setup(8, 1);
     let mut world = acacia_ecs::World::new();
     world.insert_resource(audio);
     world.insert_resource(ManagedSubscriptions::default());

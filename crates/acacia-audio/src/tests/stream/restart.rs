@@ -145,6 +145,7 @@ fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_de
         })
         .unwrap();
     let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
         max_stream_voices: 1,
         stream_ring_ms: 100,
         ..Default::default()
@@ -274,6 +275,7 @@ fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
         })
         .unwrap();
     let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
         max_stream_voices: 1,
         stream_ring_ms: 100,
         ..Default::default()

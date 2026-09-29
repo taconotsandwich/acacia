@@ -171,6 +171,7 @@ fn controls() -> (
     crossbeam_channel::Receiver<AudioCommand>,
 ) {
     let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
         buffer_size: 32,
         ..Default::default()
     };

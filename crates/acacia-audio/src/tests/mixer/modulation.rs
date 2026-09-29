@@ -15,6 +15,7 @@ struct Harness {
 
 fn config() -> AudioConfig {
     AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
         sample_rate: 1000,
         buffer_size: 4,
         buses: vec![

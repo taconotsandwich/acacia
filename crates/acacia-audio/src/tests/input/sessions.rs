@@ -119,7 +119,10 @@ fn a_dropped_monitor_session_keeps_retired_pcm_off_the_audio_thread() {
     let mut input = AudioInput::new();
     let (mut writer, mut session) = attach(&mut input);
     let (sender, receiver) = crossbeam_channel::bounded(4);
-    let config = AudioConfig::default();
+    let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
+        ..Default::default()
+    };
     let mut audio = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);
     session

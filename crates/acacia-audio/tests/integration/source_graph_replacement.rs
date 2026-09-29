@@ -26,7 +26,12 @@ fn play(handle: u64, out: Out<'_, u32>) -> StatusCode {
 
 #[test]
 fn graph_replacement_ffi_retains_released_programs_and_reports_completion() {
-    let (mut world, rx) = super::support::audio_world_with_queue_capacity(16);
+    let config = acacia_audio::AudioConfig {
+        mix_layout: Some(acacia_audio::SpeakerLayout::mono()),
+        command_queue_capacity: 16,
+        ..Default::default()
+    };
+    let (mut world, rx) = super::support::audio_world_with_config(config.clone());
     rx.try_iter().for_each(drop);
     let mut definition = SourceGraphDefinition::default();
     definition
@@ -81,9 +86,7 @@ fn graph_replacement_ffi_retains_released_programs_and_reports_completion() {
         assert_eq!(state, 1);
         #[cfg(feature = "test-support")]
         {
-            let mut mixer = acacia_audio::testing::MixerEngine::new_from_config(
-                &acacia_audio::AudioConfig::default(),
-            );
+            let mut mixer = acacia_audio::testing::MixerEngine::new_from_config(&config);
             while let Ok(command) = rx.try_recv() {
                 mixer.apply_command(command).unwrap();
             }

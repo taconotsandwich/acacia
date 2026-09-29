@@ -57,10 +57,13 @@ pub fn audio_world() -> (World, Receiver<AudioCommand>) {
 }
 
 pub fn audio_world_with_queue_capacity(capacity: usize) -> (World, Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    audio_world_with_config(AudioConfig {
         command_queue_capacity: capacity,
         ..AudioConfig::default()
-    };
+    })
+}
+
+pub fn audio_world_with_config(config: AudioConfig) -> (World, Receiver<AudioCommand>) {
     let (mut world, rx) = world_with_audio_state(&config);
     let mixer = AudioMixer::new(&world.resource::<AudioState>(), &config).unwrap();
     world.insert_resource(mixer);

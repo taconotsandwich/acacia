@@ -11,6 +11,7 @@ fn limiter(frames: f32) -> DspEffectConfig {
 #[test]
 fn bus_and_voice_latency_follow_rendered_parameters_and_bypass() {
     let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
         sample_rate: 1_000,
         ..Default::default()
     };

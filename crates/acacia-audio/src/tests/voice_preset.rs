@@ -24,6 +24,7 @@ fn clip() -> AudioClip {
 #[test]
 fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomically() {
     let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
         sample_rate: 1000,
         ..Default::default()
     };
@@ -130,6 +131,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
 #[test]
 fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically() {
     let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
         sample_rate: 1_000,
         ..Default::default()
     };

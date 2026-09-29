@@ -13,6 +13,7 @@ struct Harness {
 impl Harness {
     fn new(capacity: usize) -> Self {
         let config = AudioConfig {
+            mix_layout: Some(crate::SpeakerLayout::mono()),
             sample_rate: 1_000,
             ..Default::default()
         };

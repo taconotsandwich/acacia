@@ -41,6 +41,7 @@ impl Default for SpatialParams {
 #[derive(Debug)]
 pub struct VoiceStart {
     pub mix_matrix: Option<crate::ChannelMixMatrix>,
+    pub default_mix_matrix: Option<crate::ChannelMixMatrix>,
     pub time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
     pub ducking: DuckingRamp,
     pub key_off: bool,
@@ -90,6 +91,7 @@ impl Default for VoiceStart {
     fn default() -> Self {
         Self {
             mix_matrix: None,
+            default_mix_matrix: None,
             time_stretch: None,
             ducking: crate::command::DuckingRamp::default(),
             key_off: false,

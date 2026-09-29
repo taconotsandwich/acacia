@@ -3,6 +3,7 @@ use crate::*;
 
 fn config() -> AudioConfig {
     AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
         sample_rate: 1_000,
         buses: vec![
             BusConfig {

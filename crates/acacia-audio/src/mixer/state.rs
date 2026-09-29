@@ -25,6 +25,7 @@ pub(crate) use render::graph_clip::GraphClip;
 #[derive(Debug)]
 pub struct ActiveVoice {
     pub mix_matrix: Option<crate::ChannelMixMatrix>,
+    pub default_mix_matrix: Option<crate::ChannelMixMatrix>,
     pub(crate) physical_slot: Option<usize>,
     pub(crate) time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
     pub(crate) time_stretch_routes: [Option<crate::voice::stream::StreamPlaybackRoute>; 2],

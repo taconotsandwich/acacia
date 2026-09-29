@@ -33,7 +33,12 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
     use acacia_core::AssetId;
     use acacia_loader::{Handle, UntypedHandle};
     use acacia_scripting_core::assets::alloc_asset_handle;
-    let (mut world, rx) = super::support::audio_world_with_queue_capacity(16);
+    let config = acacia_audio::AudioConfig {
+        mix_layout: Some(acacia_audio::SpeakerLayout::mono()),
+        command_queue_capacity: 16,
+        ..Default::default()
+    };
+    let (mut world, rx) = super::support::audio_world_with_config(config.clone());
     rx.try_iter().for_each(drop);
     let asset = Handle::<AudioClip>::new(AssetId::new());
     asset.set_loading();
@@ -124,9 +129,7 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
     let command = rx.recv().unwrap();
     #[cfg(feature = "test-support")]
     {
-        let mut mixer = acacia_audio::testing::MixerEngine::new_from_config(
-            &acacia_audio::AudioConfig::default(),
-        );
+        let mut mixer = acacia_audio::testing::MixerEngine::new_from_config(&config);
         mixer.apply_command(command).unwrap();
         let mut output = [0.0; 32];
         mixer.render(&mut output, 32, 1, 48_000);
@@ -198,7 +201,12 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
         .connect(GraphPin::new(3, "out"), GraphPin::new(4, "gain"))
         .output("audio", GraphPin::new(4, "audio"));
     let bytes = definition.to_runtime_bytes().unwrap();
-    let (mut world, rx) = super::support::audio_world_with_queue_capacity(8);
+    let config = acacia_audio::AudioConfig {
+        mix_layout: Some(acacia_audio::SpeakerLayout::mono()),
+        command_queue_capacity: 8,
+        ..Default::default()
+    };
+    let (mut world, rx) = super::support::audio_world_with_config(config.clone());
     rx.try_iter().for_each(drop);
     let (mut id, mut clip, mut graph, mut voice) = ([0; 16], 0, 0, 0);
     enter_world(&mut world, |_| {
@@ -288,9 +296,7 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
         let start = rx.recv().unwrap();
         #[cfg(feature = "test-support")]
         {
-            let mut mixer = acacia_audio::testing::MixerEngine::new_from_config(
-                &acacia_audio::AudioConfig::default(),
-            );
+            let mut mixer = acacia_audio::testing::MixerEngine::new_from_config(&config);
             mixer.apply_command(start).unwrap();
             let mut output = [0.0; 32];
             mixer.render(&mut output, 32, 1, 48_000);

@@ -125,6 +125,12 @@ impl AudioState {
         let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0);
         let start = VoiceStart {
             mix_matrix: None,
+            default_mix_matrix: Some(
+                self.default_mix_matrix(
+                    &crate::SpeakerLayout::for_channels(stream.monitor().channels())
+                        .expect("validated stream channels"),
+                ),
+            ),
             evicted_voice: allocation.evicted_voice(),
             time_stretch: None,
             ducking: crate::command::DuckingRamp::default(),

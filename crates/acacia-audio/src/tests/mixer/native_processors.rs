@@ -12,7 +12,7 @@ fn stereo(h: &mut Harness) -> [f32; 8] {
 
 #[test]
 fn foreign_effects_use_snapshots_bypass_and_deferred_reclamation() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_layout(crate::SpeakerLayout::stereo());
     let baseline = stereo(&mut h);
     assert!(baseline.iter().any(|sample| *sample != 0.0));
     for _ in 0..16 {
@@ -57,7 +57,7 @@ fn foreign_effects_use_snapshots_bypass_and_deferred_reclamation() {
 
 #[test]
 fn native_creation_errors_do_not_install_bus_or_voice_slots() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_layout(crate::SpeakerLayout::stereo());
     let counts = Arc::new(fixture::Counters::default());
     let factory = fixture::factory(&counts);
     counts.create_fails.store(true, Ordering::Relaxed);

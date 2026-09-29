@@ -23,7 +23,10 @@ fn clip() -> AudioClip {
 #[test]
 fn modulator_handles_reject_replacements_presets_and_retired_voices() {
     let (sender, receiver) = crossbeam_channel::bounded(16);
-    let config = AudioConfig::default();
+    let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
+        ..Default::default()
+    };
     let mut audio = AudioState::new(sender, &config);
     let preset = VoicePreset {
         modulators: vec![Some(definition())],

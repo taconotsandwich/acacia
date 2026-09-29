@@ -25,6 +25,7 @@ struct Harness {
 impl Harness {
     fn new(mut options: PlayOptions, signal: &[f32]) -> Self {
         let config = AudioConfig {
+            mix_layout: Some(crate::SpeakerLayout::mono()),
             sample_rate: 1000,
             buffer_size: 64,
             buses: vec![

@@ -84,7 +84,18 @@ fn engine() -> (
     MixerEngine,
     crossbeam_channel::Receiver<AudioCommand>,
 ) {
+    engine_channels(1)
+}
+
+fn engine_channels(
+    channels: u16,
+) -> (
+    AudioState,
+    MixerEngine,
+    crossbeam_channel::Receiver<AudioCommand>,
+) {
     let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::for_channels(channels).unwrap()),
         buffer_size: 64,
         ..Default::default()
     };

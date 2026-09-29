@@ -25,7 +25,7 @@ fn graph_clip_uses_the_same_resampler_as_clip_voices() {
                 .unwrap();
             let mut outputs = Vec::new();
             for source in [&clip as &dyn AudioPlayable, &graph as &dyn AudioPlayable] {
-                let (mut audio, mut mixer, rx) = engine();
+                let (mut audio, mut mixer, rx) = engine_channels(channels as u16);
                 audio
                     .play(
                         source,
@@ -42,6 +42,7 @@ fn graph_clip_uses_the_same_resampler_as_clip_voices() {
                     mixer.render(block, 64, channels, 48_000);
                     mixer.advance_clock(64);
                 }
+                assert!(output.iter().any(|sample| sample.abs() > 0.01));
                 outputs.push(output);
             }
             let error = outputs[0]
@@ -136,7 +137,7 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
                 })
             })
             .unwrap();
-        let (mut audio, mut mixer, rx) = engine();
+        let (mut audio, mut mixer, rx) = engine_channels(2);
         let voice = audio.play(&program, &PlayOptions::default()).unwrap();
         audio
             .set_graph_value(
@@ -201,7 +202,7 @@ fn graph_granular_node_reuses_the_generator_and_releases_on_key_off() {
     let program = definition
         .prepare(48_000, options(64), |_| Some(Arc::clone(&data)))
         .unwrap();
-    let (mut audio, mut mixer, rx) = engine();
+    let (mut audio, mut mixer, rx) = engine_channels(2);
     let voice = audio.play(&program, &PlayOptions::default()).unwrap();
     let mut expected = crate::voice::granular::Granulator::new(&data, granular).unwrap();
     let mut output = [0.0; 128];

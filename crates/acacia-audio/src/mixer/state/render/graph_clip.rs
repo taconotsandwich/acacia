@@ -20,6 +20,10 @@ impl GraphClip {
         streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
     ) -> Result<Self, AudioError> {
         crate::state::validate_clip(clip, sample_rate)?;
+        let default_mix_matrix = crate::ChannelMixMatrix::for_layouts(
+            &clip.speaker_layout()?,
+            &crate::SpeakerLayout::for_channels(clip.channels)?,
+        );
         let source = match &clip.data {
             AudioClipData::Buffer(data) => VoiceSampleSource::Buffer(Arc::clone(data)),
             AudioClipData::Streaming { .. } => {
@@ -47,6 +51,7 @@ impl GraphClip {
             clip.sample_rate,
             clip.channels,
             VoiceStart {
+                default_mix_matrix: Some(default_mix_matrix),
                 looping,
                 ..VoiceStart::default()
             },

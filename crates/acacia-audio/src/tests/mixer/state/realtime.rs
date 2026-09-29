@@ -106,6 +106,19 @@ fn wav(rate: u32) -> StreamSource {
 #[test]
 #[ignore = "real-time acceptance: run with --release on the build host without competing builds"]
 fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
+    mixed_plays(None);
+}
+
+#[test]
+#[ignore = "real-time acceptance: run with --release on the build host without competing builds"]
+fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects_and_default_matrices() {
+    mixed_plays(Some(crate::ChannelMixMatrix::for_layouts(
+        &crate::SpeakerLayout::stereo(),
+        &crate::SpeakerLayout::stereo(),
+    )));
+}
+
+fn mixed_plays(default_mix_matrix: Option<crate::ChannelMixMatrix>) {
     let deadline = Duration::from_secs_f64(FRAMES as f64 / RATE as f64);
     for (buffer_rate, buffer_pitch, stream_pitch) in [(96_000, 0.73, 1.137), (191_254, 4.0, 3.975)]
     {
@@ -119,6 +132,7 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
         let mut commands = Vec::with_capacity(PLAYS);
         for id in 0..PLAYS {
             let start = VoiceStart {
+                default_mix_matrix: default_mix_matrix.clone(),
                 monitor: Some(crate::VoiceMonitor::default()),
                 bus: BusId(1),
                 looping: true,

@@ -14,6 +14,7 @@ struct Harness {
 impl Harness {
     fn new(streamed: bool, start_at: Option<u64>) -> Self {
         let config = AudioConfig {
+            mix_layout: Some(crate::SpeakerLayout::mono()),
             buffer_size: 64,
             ..Default::default()
         };

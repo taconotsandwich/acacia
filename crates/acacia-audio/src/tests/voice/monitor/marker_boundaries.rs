@@ -7,7 +7,10 @@ fn render_markers(
     streamed: bool,
     imported: bool,
 ) -> Vec<crate::VoiceMarker> {
-    let config = AudioConfig::default();
+    let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
+        ..Default::default()
+    };
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = MixerEngine::new_from_config(&config);

@@ -35,7 +35,10 @@ fn clip_cues_follow_playback_and_seek_and_explicit_positions_replace_them() {
             vec![(0, 32)],
         ),
     ] {
-        let config = AudioConfig::default();
+        let config = AudioConfig {
+            mix_layout: Some(crate::SpeakerLayout::mono()),
+            ..Default::default()
+        };
         let (sender, receiver) = crossbeam_channel::bounded(8);
         let mut audio = AudioState::new(sender, &config);
         let mut mixer = MixerEngine::new_from_config(&config);

@@ -96,7 +96,10 @@ fn repeated_composition_keeps_presets_and_delay_state_independent() {
             )))
         })
         .unwrap();
-    let config = AudioConfig::default();
+    let config = AudioConfig {
+        mix_layout: Some(crate::SpeakerLayout::mono()),
+        ..Default::default()
+    };
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = crate::mixer::MixerEngine::new_from_config(&config);
