@@ -29,7 +29,7 @@ pub(super) fn collect_groups(
         replicated.dedup();
         return Ok(groups);
     }
-    for entity in world.all_entities() {
+    for entity in world.entities(acacia_ecs::IncludeInactive) {
         let Some(source) = world.get_component::<NodeInstanceSource>(entity) else {
             continue;
         };

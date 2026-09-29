@@ -122,7 +122,17 @@ mod tests {
         let entity = world.spawn();
         let id = world.assign_id(entity);
         initialize_node(&mut world, entity, NodeDimension::General).unwrap();
+        assert!(world.get_component::<Tags>(entity).is_some());
+        let registry = acacia_ecs::TagRegistry::new(["Actor.Enemy"]).unwrap();
+        let tags = Tags::from_names(&registry, ["Actor.Enemy"]).unwrap();
+        world.add_component(entity, tags.clone());
+        world.add_component(entity, RenderLayers(0b1010));
         initialize_node(&mut world, entity, NodeDimension::General).unwrap();
+        assert_eq!(world.get_component::<Tags>(entity).as_deref(), Some(&tags));
+        assert_eq!(
+            world.get_component::<RenderLayers>(entity).unwrap().0,
+            0b1010
+        );
         assert_eq!(world.alive_count(), 1);
         assert_eq!(world.get_entity_id(entity), Some(id));
         assert!(world.get_component::<NodeMarker>(entity).is_some());

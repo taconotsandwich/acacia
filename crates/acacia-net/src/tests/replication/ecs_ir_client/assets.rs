@@ -33,6 +33,15 @@ fn fixture(
             .collect(),
         ),
     );
+    acacia_node::set_component_table_enabled(
+        file.nodes[1]
+            .scripts
+            .get_mut("Game.Required")
+            .unwrap()
+            .as_table_mut()
+            .unwrap(),
+        false,
+    );
     file.nodes[1].scripts.insert(
         "Game.Dependent".into(),
         Value::Table([("Health".into(), Value::Integer(5))].into_iter().collect()),
@@ -88,6 +97,16 @@ fn client_materializes_asset_hierarchy_and_private_defaults_before_hooks() {
                 assert!(world
                     .get_component::<acacia_ecs::hierarchy::Parent>(entity)
                     .is_some());
+                assert!(!acacia_scripting_core::managed_component::is_enabled(
+                    world,
+                    entity,
+                    ScriptTypeId(REQUIRED_SCRIPT_TYPE_ID),
+                ));
+                assert!(acacia_scripting_core::managed_component::is_enabled(
+                    world,
+                    entity,
+                    ScriptTypeId(DEPENDENT_SCRIPT_TYPE_ID),
+                ));
                 hook_observed.store(true, Ordering::SeqCst);
             }),
         },

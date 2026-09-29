@@ -365,7 +365,11 @@ fn typed_scripts_replicate_in_native_and_mixed_worlds() {
         assert!(!target.world.is_alive(replica), "mixed={mixed}");
         DESTROYED.with(|values| assert_eq!(*values.borrow(), [80, 80]));
         assert_eq!(late_client.clear_peer(&mut late.world, PEER).unwrap(), 1);
-        assert!(late.world.all_entities().next().is_none());
+        assert!(late
+            .world
+            .entities(acacia_ecs::IncludeInactive)
+            .next()
+            .is_none());
     }
 }
 
@@ -478,7 +482,7 @@ fn removing_and_reattaching_a_native_script_preserves_its_managed_sibling() {
 fn mutate_before_commit(world: &mut World, operation: &mut dyn FnMut(&mut World)) -> bool {
     let (component, entity, mut value) = {
         let native = world.resource::<TestNativeColumn>();
-        let entity = world.all_entities().next().unwrap();
+        let entity = world.entities(acacia_ecs::IncludeInactive).next().unwrap();
         let value = read_component::<Player>(WorldAccess::from_shared(world), entity, native.0)
             .unwrap()
             .clone();
@@ -531,7 +535,11 @@ fn native_mutation_between_prepare_and_commit_rejects_the_whole_batch() {
         .apply_snapshot(&mut target.world, PEER, &target.catalog, &update)
         .is_err());
     assert_eq!(client.last_applied(PEER).unwrap().get(), 1);
-    let replica = target.world.all_entities().next().unwrap();
+    let replica = target
+        .world
+        .entities(acacia_ecs::IncludeInactive)
+        .next()
+        .unwrap();
     assert_eq!(target.read(replica).health, 911);
     target.world.remove_resource::<ScriptDispatchScope>();
     client
@@ -604,7 +612,11 @@ fn malformed_native_field_rejects_mixed_spawn_without_publishing_storage() {
         .apply_snapshot(&mut target.world, PEER, &target.catalog, &corrupt)
         .is_err());
     assert_eq!(target.world.change_cursor(), cursor);
-    assert!(target.world.all_entities().next().is_none());
+    assert!(target
+        .world
+        .entities(acacia_ecs::IncludeInactive)
+        .next()
+        .is_none());
     assert!(target
         .world
         .resource::<ManagedScriptStore>()
@@ -615,6 +627,10 @@ fn malformed_native_field_rejects_mixed_spawn_without_publishing_storage() {
     client
         .apply_snapshot(&mut target.world, PEER, &target.catalog, &batch)
         .unwrap();
-    let entity = target.world.all_entities().next().unwrap();
+    let entity = target
+        .world
+        .entities(acacia_ecs::IncludeInactive)
+        .next()
+        .unwrap();
     assert_eq!(target.read(entity).health, 120);
 }

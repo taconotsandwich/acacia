@@ -192,16 +192,6 @@ fn commit_entity_plan(
             ScriptTypeId(removal.script_type_id),
         );
     }
-    for storage in &entity_plan.storage_writes {
-        if storage.insert {
-            acacia_scripting_core::managed_component::attach(
-                world,
-                entity,
-                ScriptTypeId(storage.script_type_id),
-                true,
-            );
-        }
-    }
     for storage in entity_plan.storage_writes {
         let (fixed_fields, callback_mask) = match storage.value {
             #[cfg(feature = "native-script-replication")]
@@ -219,12 +209,19 @@ fn commit_entity_plan(
                 callback_mask,
             } => (fixed_fields, callback_mask),
         };
-        let store = world.resource_mut::<ManagedScriptStore>();
         let script_type_id = ScriptTypeId(storage.script_type_id);
         if storage.insert {
+            acacia_scripting_core::managed_component::attach(
+                world,
+                entity,
+                script_type_id,
+                storage.enabled,
+            );
+        }
+        let store = world.resource_mut::<ManagedScriptStore>();
+        if storage.insert {
             let fixed_size = fixed_fields.len();
-            let mut slot = ScriptSlot::new(GCHandle(0), entity_bits(entity), callback_mask);
-            slot.enabled = u8::from(storage.enabled);
+            let slot = ScriptSlot::new(GCHandle(0), entity_bits(entity), callback_mask);
             store
                 .insert(
                     entity,
