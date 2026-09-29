@@ -24,6 +24,7 @@ pub(crate) use render::graph_clip::GraphClip;
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]
 pub struct ActiveVoice {
+    pub(crate) listener_occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS],
     pub ambisonic: Option<Box<crate::PreparedAmbisonic>>,
     pub mix_matrix: Option<crate::ChannelMixMatrix>,
     pub default_mix_matrix: Option<crate::ChannelMixMatrix>,
@@ -155,6 +156,7 @@ struct RenderScratch {
     resample: crate::resample::ResampleScratch,
     decoded: Vec<f32>,
     channel_matched: Vec<f32>,
+    soundfield_decoded: Vec<f32>,
     processed: Vec<f32>,
     pre_fader: Vec<f32>,
     playback_rate_source: Vec<f32>,
@@ -171,10 +173,12 @@ impl RenderScratch {
         self.sidechain_inputs.reserve(limits.max_frames);
         self.effect_modulation.reserve(limits.max_frames);
         reserve_vec_capacity(&mut self.decoded, limits.decoded_capacity());
-        reserve_vec_capacity(&mut self.channel_matched, limits.sample_capacity());
+        let source_capacity = limits.sample_capacity().max(limits.max_frames * 4);
+        reserve_vec_capacity(&mut self.channel_matched, source_capacity);
+        reserve_vec_capacity(&mut self.soundfield_decoded, source_capacity);
         reserve_vec_capacity(&mut self.processed, limits.sample_capacity());
         reserve_vec_capacity(&mut self.pre_fader, limits.sample_capacity());
-        reserve_vec_capacity(&mut self.playback_rate_source, limits.sample_capacity());
+        reserve_vec_capacity(&mut self.playback_rate_source, source_capacity);
         reserve_vec_capacity(&mut self.playback_rates, limits.max_frames);
         reserve_vec_capacity(&mut self.tape_gains, limits.max_frames);
         reserve_vec_capacity(&mut self.transpositions, limits.max_frames);
@@ -188,6 +192,7 @@ impl RenderScratch {
     fn clear(&mut self) {
         self.decoded.clear();
         self.channel_matched.clear();
+        self.soundfield_decoded.clear();
         self.processed.clear();
         self.pre_fader.clear();
         self.send_gains.clear();

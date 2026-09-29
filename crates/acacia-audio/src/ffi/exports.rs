@@ -303,6 +303,8 @@ acacia_scripting_core::domain_ffi_exports! {
 
         acacia_audio_voice_set_cone,
         acacia_audio_voice_set_occlusion,
+        acacia_audio_voice_set_listener_occlusion,
+        acacia_audio_voice_get_listener_occlusion,
         acacia_audio_get_listener,
         acacia_audio_get_listeners,
         acacia_audio_set_listener,

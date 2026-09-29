@@ -1,7 +1,58 @@
 use super::AudioState;
 use crate::{AudioCommand, AudioError, DirectionalCone, OcclusionParams, VoiceId, VoiceState};
 
+#[cfg(test)]
+#[path = "../tests/listener_occlusion.rs"]
+mod tests;
+
 impl AudioState {
+    /// Read the last accepted additional occlusion for one listener path.
+    pub fn voice_listener_occlusion(
+        &self,
+        voice_id: VoiceId,
+        listener: usize,
+    ) -> Result<Option<OcclusionParams>, AudioError> {
+        super::listeners::validate_index(listener)?;
+        if self.voice_state(voice_id) == VoiceState::Inactive {
+            return Err(AudioError::NoVoiceSlot);
+        }
+        Ok(self
+            .tracked(voice_id)?
+            .listener_occlusion
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)[listener])
+    }
+
+    /// Add occlusion to one listener path, independently of the voice's manual
+    /// occlusion. `None` clears this path filter. Point voices filter before
+    /// spatialization; soundfields filter before decoding and speaker inserts.
+    pub fn set_listener_occlusion(
+        &self,
+        voice_id: VoiceId,
+        listener: usize,
+        occlusion: Option<OcclusionParams>,
+    ) -> Result<(), AudioError> {
+        super::listeners::validate_index(listener)?;
+        if let Some(value) = occlusion {
+            value.validate()?;
+        }
+        if self.voice_state(voice_id) == VoiceState::Inactive {
+            return Err(AudioError::NoVoiceSlot);
+        }
+        let mut values = self
+            .tracked(voice_id)?
+            .listener_occlusion
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.send_control(AudioCommand::SetVoiceListenerOcclusion {
+            voice_id,
+            listener,
+            occlusion,
+        })?;
+        values[listener] = occlusion;
+        Ok(())
+    }
+
     pub fn set_cone(
         &self,
         voice_id: VoiceId,

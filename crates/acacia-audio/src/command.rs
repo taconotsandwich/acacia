@@ -351,6 +351,11 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         occlusion: crate::OcclusionParams,
     },
+    SetVoiceListenerOcclusion {
+        voice_id: VoiceId,
+        listener: usize,
+        occlusion: Option<crate::OcclusionParams>,
+    },
     UpdateVoice {
         source_rotation: Option<glam::Quat>,
         voice_id: VoiceId,

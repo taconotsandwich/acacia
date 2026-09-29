@@ -38,6 +38,8 @@ pub struct AudioSourceKey {
 
 /// Game-side facts about a playing voice that the mixer never reports back.
 pub(crate) struct TrackedVoice {
+    pub(crate) listener_occlusion:
+        std::sync::Mutex<[Option<crate::OcclusionParams>; crate::MAX_LISTENERS]>,
     pub(crate) ambisonic: Option<std::sync::Mutex<crate::AmbisonicOptions>>,
     pub(crate) mix_channels: u16,
     pub(crate) mix_matrix: Option<crate::ChannelMixMatrix>,

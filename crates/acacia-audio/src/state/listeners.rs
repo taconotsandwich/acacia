@@ -52,7 +52,7 @@ impl AudioState {
     }
 }
 
-fn validate_index(index: usize) -> Result<(), AudioError> {
+pub(super) fn validate_index(index: usize) -> Result<(), AudioError> {
     if index >= crate::MAX_LISTENERS {
         return Err(AudioError::InvalidParameter {
             name: "listener",

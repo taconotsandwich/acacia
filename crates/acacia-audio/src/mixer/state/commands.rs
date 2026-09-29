@@ -408,7 +408,10 @@ impl MixerEngine {
             | AudioCommand::SetBusSolo { .. }
             | AudioCommand::SetBusPause { .. }) => self.apply_bus_flag_command(command),
             command @ (AudioCommand::SetListener { .. }
-            | AudioCommand::SetVoiceListeners { .. }) => self.apply_listener_command(command),
+            | AudioCommand::SetVoiceListeners { .. }
+            | AudioCommand::SetVoiceListenerOcclusion { .. }) => {
+                self.apply_listener_command(command)
+            }
             AudioCommand::SetMasterVolume { volume } => {
                 self.master_volume = sanitize_volume(volume);
             }

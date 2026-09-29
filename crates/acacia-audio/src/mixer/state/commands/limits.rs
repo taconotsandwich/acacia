@@ -2,6 +2,15 @@ use super::*;
 
 impl MixerEngine {
     pub(super) fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
+        if let AudioCommand::SetVoiceListenerOcclusion {
+            listener,
+            occlusion,
+            ..
+        } = command
+        {
+            return *listener >= crate::MAX_LISTENERS
+                || occlusion.is_some_and(|value| value.validate().is_err());
+        }
         if let AudioCommand::UpdateVoice {
             source_rotation: Some(rotation),
             ..

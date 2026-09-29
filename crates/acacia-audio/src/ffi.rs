@@ -130,7 +130,10 @@ pub use placement::*;
 mod value;
 pub use clock::*;
 pub use discovery::*;
-pub use spatial::{acacia_audio_voice_set_cone, acacia_audio_voice_set_occlusion};
+pub use spatial::{
+    acacia_audio_voice_get_listener_occlusion, acacia_audio_voice_set_cone,
+    acacia_audio_voice_set_listener_occlusion, acacia_audio_voice_set_occlusion,
+};
 
 mod options;
 pub use options::FfiAudioPlayOptions;

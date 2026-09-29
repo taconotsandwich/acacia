@@ -7,6 +7,26 @@ namespace Acacia.Engine.Tests;
 public sealed class AudioListenerTests
 {
     [Fact]
+    public void ListenerOcclusionValidatesBeforeNativeAccessAndRejectsEmptyVoices()
+    {
+        var voice = default(AudioVoice);
+        foreach (int index in new[] { -1, 8, int.MaxValue })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => voice.GetListenerOcclusion(index));
+            Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetListenerOcclusion(index, null));
+        }
+        foreach (float value in new[] { -1, 2, float.NaN, float.PositiveInfinity })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetListenerOcclusion(0, new AudioOcclusion { Occlusion = value }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetListenerOcclusion(7, new AudioOcclusion { Obstruction = value }));
+        }
+        Assert.Throws<InvalidOperationException>(() => voice.GetListenerOcclusion(7));
+        Assert.Throws<InvalidOperationException>(() => voice.SetListenerOcclusion(0, null));
+        Assert.Throws<InvalidOperationException>(() => voice.SetListenerOcclusion(7, new AudioOcclusion { Occlusion = 1 }));
+        Assert.Throws<InvalidOperationException>(() => new AudioVoice(12).GetListenerOcclusion(0));
+    }
+
+    [Fact]
     public void SourceListenerAssignmentsValidateAndUseTheSharedSourceStruct()
     {
         Assert.Equal(60, Marshal.SizeOf<FfiAudioSource>());

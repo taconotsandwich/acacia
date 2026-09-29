@@ -334,6 +334,10 @@ fn render_voice_to_scratch(
         return VoiceRenderResult::Skipped;
     }
     if let Some(ambisonic) = &mut voice.ambisonic {
+        if ambisonic.output_channels() != shape.channels {
+            return VoiceRenderResult::Skipped;
+        }
+        ambisonic.configure_occlusion(&voice.listener_occlusion, shape.sample_rate);
         ambisonic.configure(listener, voice.listeners, voice.spatial.as_ref());
     }
     let modulation_before = transposition::prepare(voice, shape, scratch);
@@ -355,6 +359,20 @@ fn render_voice_to_scratch(
         return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
     }
 
+    let decode_paths = voice
+        .ambisonic
+        .as_ref()
+        .is_some_and(|value| value.requires_path_decode());
+    let source_shape = if decode_paths {
+        RenderCallbackShape {
+            channels: 4,
+            sample_count: shape.frames * 4,
+            stereo_pair: None,
+            ..shape
+        }
+    } else {
+        shape
+    };
     let result = if voice.tape.active
         || voice.tape.current != 1.0
         || voice
@@ -363,9 +381,15 @@ fn render_voice_to_scratch(
             .flatten()
             .any(|m| m.target() == crate::ModulationTarget::PlaybackRate)
     {
-        playback_rate::render_playback_rate_source(voice, shape, listener, speed_of_sound, scratch)
+        playback_rate::render_playback_rate_source(
+            voice,
+            source_shape,
+            listener,
+            speed_of_sound,
+            scratch,
+        )
     } else {
-        source::render_source(voice, shape, listener, speed_of_sound, scratch, None)
+        source::render_source(voice, source_shape, listener, speed_of_sound, scratch, None)
     };
     let (finished, underruns) = match result {
         source::SourceRenderResult::Finished => (true, 0),
@@ -380,6 +404,17 @@ fn render_voice_to_scratch(
             underrun_frames,
         } => (finished, underrun_frames),
     };
+    if decode_paths {
+        voice
+            .ambisonic
+            .as_mut()
+            .expect("prepared soundfield")
+            .decode_paths(&scratch.channel_matched, &mut scratch.soundfield_decoded);
+        std::mem::swap(
+            &mut scratch.channel_matched,
+            &mut scratch.soundfield_decoded,
+        );
+    }
     process_voice(
         voice,
         shape,

@@ -5,6 +5,9 @@ use crate::{
 use glam::{Mat3, Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
+#[path = "soundfield_paths.rs"]
+mod paths;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
@@ -51,6 +54,7 @@ pub struct PreparedAmbisonic {
     matrix: ChannelMixMatrix,
     pub(crate) gain: f32,
     filter: crate::spatial::occlusion::OcclusionFilter,
+    paths: paths::SoundfieldPaths,
 }
 
 impl PreparedAmbisonic {
@@ -66,6 +70,7 @@ impl PreparedAmbisonic {
             )?,
             gain: 0.0,
             filter: Default::default(),
+            paths: paths::SoundfieldPaths::new()?,
         })
     }
 
@@ -73,7 +78,28 @@ impl PreparedAmbisonic {
         self.decoder.output_channels()
     }
     pub(crate) fn matrix(&self) -> &ChannelMixMatrix {
-        &self.matrix
+        if self.paths.enabled {
+            &self.paths.identity
+        } else {
+            &self.matrix
+        }
+    }
+
+    pub(crate) fn configure_occlusion(
+        &mut self,
+        params: &[Option<crate::OcclusionParams>; crate::MAX_LISTENERS],
+        rate: u32,
+    ) {
+        self.paths.configure(params, rate);
+    }
+
+    pub(crate) fn requires_path_decode(&self) -> bool {
+        self.paths.enabled
+    }
+
+    pub(crate) fn decode_paths(&mut self, input: &[f32], output: &mut Vec<f32>) {
+        self.paths
+            .decode(input, output, self.decoder.output_channels());
     }
 
     pub(crate) fn configure(
@@ -85,6 +111,11 @@ impl PreparedAmbisonic {
         let selected = listeners.select(
             selection,
             spatial.map_or(Vec3::ZERO, |spatial| spatial.position),
+        );
+        self.paths.select(
+            selected
+                .iter()
+                .fold(0, |mask, (index, _, _)| mask | (1 << index)),
         );
         let contribution = |listener: &crate::AudioListener, weight: f32| {
             f64::from(weight)
@@ -106,7 +137,7 @@ impl PreparedAmbisonic {
         };
         let source = Mat3::from_quat(orientation) * basis;
         let mut gains = [0.0f64; 18 * 4];
-        for (_, listener, weight) in selected.iter() {
+        for (index, listener, weight) in selected.iter() {
             let listener_basis = if self.options.space == AmbisonicSpace::Listener {
                 basis
             } else {
@@ -131,7 +162,9 @@ impl PreparedAmbisonic {
                         + decoder[1] * direction.y
                         + decoder[2] * direction.z
                         + decoder[3] * direction.x;
-                    gains[row * 4 + column] += gain * f64::from(value);
+                    let value = gain * f64::from(value);
+                    gains[row * 4 + column] += value;
+                    self.paths.set_gain(index, row, column, value);
                 }
             }
         }
@@ -166,6 +199,7 @@ impl PreparedAmbisonic {
 
     pub(crate) fn reset(&mut self) {
         self.filter.reset();
+        self.paths.reset();
     }
 }
 

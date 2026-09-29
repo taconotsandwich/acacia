@@ -6059,6 +6059,52 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_listener_occlusion")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_set_listener_occlusion_native(uint voice, uint listener, byte enabled, float occlusion, float obstruction);
+
+    internal static StatusCode acacia_audio_voice_set_listener_occlusion(uint voice, uint listener, byte enabled, float occlusion, float obstruction)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_set_listener_occlusion_native(voice, listener, enabled, occlusion, obstruction);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_set_listener_occlusion_native(voice, listener, enabled, occlusion, obstruction);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_listener_occlusion", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_listener_occlusion")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_voice_get_listener_occlusion_native(uint voice, uint listener, IntPtr occlusion, IntPtr obstruction, IntPtr present);
+
+    internal static StatusCode acacia_audio_voice_get_listener_occlusion(uint voice, uint listener, IntPtr occlusion, IntPtr obstruction, IntPtr present)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_get_listener_occlusion_native(voice, listener, occlusion, obstruction, present);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_get_listener_occlusion_native(voice, listener, occlusion, obstruction, present);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_listener_occlusion", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read the NextTick resolution (default 480), or zero on error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clock_get_ticks_per_quarter_note")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -66,6 +66,7 @@ pub(super) fn apply_voice_gains(
         let gains = spatial_state.configure(
             spatial,
             &mix,
+            &voice.listener_occlusion,
             shape.sample_rate,
             voice.spatializer.as_deref_mut(),
         );
@@ -95,15 +96,11 @@ pub(super) fn apply_voice_gains(
             scratch.processed[start..start + shape.channels].fill(0.0);
             for (index, _, _) in mix.iter() {
                 let state = &mut spatial_state.listeners[index];
-                let renderer = match voice.spatializer.as_deref_mut() {
-                    Some(custom) => custom.renderer_mut(index),
-                    None => state.renderer.as_mut(),
-                };
                 let gain = gain * gains[index];
                 if let Some([left, right]) = shape.stereo_pair {
                     let (pan_left, pan_right) = pan_balance_gains(pan);
                     let input = std::array::from_fn(|channel| {
-                        state.filter.process(
+                        state.filter_sample(
                             scratch
                                 .channel_matched
                                 .get(start + [left, right][channel])
@@ -112,16 +109,18 @@ pub(super) fn apply_voice_gains(
                             channel,
                         )
                     });
-                    let stereo = renderer.process(input);
+                    let stereo = match voice.spatializer.as_deref_mut() {
+                        Some(custom) => custom.renderer_mut(index),
+                        None => state.renderer.as_mut(),
+                    }
+                    .process(input);
                     scratch.processed[start + left] += stereo[0] * gain * pan_left;
                     scratch.processed[start + right] += stereo[1] * gain * pan_right;
                 } else if let Some(layout) = speaker_output {
                     let input = &scratch.channel_matched[start..start + shape.channels];
                     let output = &mut scratch.processed[start..start + shape.channels];
                     if panning {
-                        let mono = state
-                            .filter
-                            .process(layout.mono(input) * mono_normalizer, 0);
+                        let mono = state.filter_sample(layout.mono(input) * mono_normalizer, 0);
                         for (channel, sample) in output.iter_mut().enumerate() {
                             *sample += mono
                                 * speaker_gains[index][channel]
@@ -135,14 +134,18 @@ pub(super) fn apply_voice_gains(
                             layout.stereo(input)
                         };
                         for (ear, sample) in input.iter_mut().enumerate() {
-                            *sample = state.filter.process(*sample, ear);
+                            *sample = state.filter_sample(*sample, ear);
                         }
-                        let stereo = renderer.process(input);
+                        let stereo = match voice.spatializer.as_deref_mut() {
+                            Some(custom) => custom.renderer_mut(index),
+                            None => state.renderer.as_mut(),
+                        }
+                        .process(input);
                         let (left, right) = pan_balance_gains(pan);
                         layout.add_stereo(output, [stereo[0] * left, stereo[1] * right], gain);
                     }
                     if let Some(lfe) = layout.lfe {
-                        output[lfe] += state.filter.process(input[lfe], 2) * gain;
+                        output[lfe] += state.filter_sample(input[lfe], 2) * gain;
                     }
                 } else {
                     for channel in 0..shape.channels {
@@ -152,7 +155,7 @@ pub(super) fn apply_voice_gains(
                             .copied()
                             .unwrap_or(0.0);
                         scratch.processed[start + channel] +=
-                            state.filter.process(input, channel) * gain;
+                            state.filter_sample(input, channel) * gain;
                     }
                 }
             }

@@ -420,6 +420,32 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         AudioInterop.Check(NativeMethods.acacia_audio_voice_set_occlusion(Id.NativeValue, occlusion.Occlusion, occlusion.Obstruction), "Audio voice occlusion change failed");
     }
 
+    /// <summary>Add a listener path filter to the voice's manual occlusion; null clears it.</summary>
+    public void SetListenerOcclusion(int listener, AudioOcclusion? occlusion)
+    {
+        if ((uint)listener >= 8)
+            throw new ArgumentOutOfRangeException(nameof(listener));
+        occlusion?.Validate();
+        ThrowIfInvalid();
+        AudioOcclusion value = occlusion.GetValueOrDefault();
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_listener_occlusion(
+            Id.NativeValue, (uint)listener, occlusion.HasValue ? (byte)1 : (byte)0,
+            value.Occlusion, value.Obstruction), "Audio listener occlusion change failed");
+    }
+
+    public unsafe AudioOcclusion? GetListenerOcclusion(int listener)
+    {
+        if ((uint)listener >= 8)
+            throw new ArgumentOutOfRangeException(nameof(listener));
+        ThrowIfInvalid();
+        float occlusion = 0, obstruction = 0;
+        byte present = 0;
+        AudioInterop.Check(NativeMethods.acacia_audio_voice_get_listener_occlusion(
+            Id.NativeValue, (uint)listener, (IntPtr)(&occlusion), (IntPtr)(&obstruction),
+            (IntPtr)(&present)), "Audio listener occlusion read failed");
+        return present == 0 ? null : new AudioOcclusion { Occlusion = occlusion, Obstruction = obstruction };
+    }
+
     public bool Equals(AudioVoice other) => Id == other.Id;
 
     public override bool Equals(object? obj) => obj is AudioVoice other && Equals(other);

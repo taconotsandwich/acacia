@@ -18,6 +18,8 @@ pub(crate) struct SpatialVoiceState {
 pub(crate) struct SpatialListenerState {
     pub renderer: Box<dyn HrtfSpatializer>,
     pub filter: OcclusionFilter,
+    path_filter: OcclusionFilter,
+    path_enabled: bool,
     pub direction: glam::Vec3,
     active: bool,
 }
@@ -30,6 +32,8 @@ impl SpatialVoiceState {
             listeners: std::array::from_fn(|_| SpatialListenerState {
                 renderer: hrtf::build(kind, rate),
                 filter: OcclusionFilter::default(),
+                path_filter: OcclusionFilter::default(),
+                path_enabled: false,
                 direction: glam::Vec3::Z,
                 active: false,
             }),
@@ -54,6 +58,7 @@ impl SpatialVoiceState {
         &mut self,
         spatial: &SpatialParams,
         mix: &ListenerMix<'_>,
+        occlusion: &[Option<crate::OcclusionParams>; MAX_LISTENERS],
         rate: u32,
         mut custom: Option<&mut PreparedSpatializers>,
     ) -> [f32; MAX_LISTENERS] {
@@ -66,6 +71,13 @@ impl SpatialVoiceState {
                 .as_deref_mut()
                 .map(|custom| custom.renderer_mut(index));
             state.configure(spatial, &listener.state, rate, renderer);
+            if state.path_enabled && occlusion[index].is_none() {
+                state.path_filter.reset();
+            }
+            state.path_enabled = occlusion[index].is_some();
+            state
+                .path_filter
+                .configure(occlusion[index].unwrap_or_default(), rate);
             gains[index] =
                 weight * listener.volume * super::listeners::listener_gain(listener, spatial);
         }
@@ -106,10 +118,21 @@ impl SpatialVoiceState {
 }
 
 impl SpatialListenerState {
+    pub fn filter_sample(&mut self, sample: f32, channel: usize) -> f32 {
+        let sample = self.filter.process(sample, channel);
+        if self.path_enabled {
+            self.path_filter.process(sample, channel)
+        } else {
+            sample
+        }
+    }
+
     pub fn reset(&mut self) {
         self.active = false;
         self.renderer.reset();
         self.filter.reset();
+        self.path_filter.reset();
+        self.path_enabled = false;
     }
 
     fn configure(

@@ -2079,6 +2079,30 @@ params = [
 ]
 
 [[functions]]
+name = "acacia_audio_voice_set_listener_occlusion"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "listener", type = "u32" },
+    { name = "enabled", type = "u8" },
+    { name = "occlusion", type = "f32" },
+    { name = "obstruction", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_get_listener_occlusion"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "listener", type = "u32" },
+    { name = "occlusion", type = "*mut f32" },
+    { name = "obstruction", type = "*mut f32" },
+    { name = "present", type = "*mut u8" },
+]
+
+[[functions]]
 name = "acacia_audio_clock_get_ticks_per_quarter_note"
 package = "acacia-audio"
 returns = "u16"
