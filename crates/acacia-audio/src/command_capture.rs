@@ -19,6 +19,8 @@ mod effects;
 pub use effects::{RecordedEffect, RecordedEffectChain};
 mod prepared;
 pub use prepared::RecordedPreparedCommand;
+mod group;
+pub use group::{RecordedGroupGate, RecordedVoiceGroup};
 mod schedule;
 pub use schedule::{
     RecordedDeadline, RecordedDeadlineUpdate, RecordedScheduledTime, RecordedSnapshotLayer,
@@ -135,10 +137,16 @@ impl AudioCommandCapture {
                     AudioCommandDisposition::Rejected => status.rejected += 1,
                     AudioCommandDisposition::Discarded => status.discarded += 1,
                 }
+                let mut command = record.command.clone();
+                if let (RecordedAudioCommand::Group { group }, Some(observed)) =
+                    (&mut command, &record.group)
+                {
+                    group.gate = observed.recorded();
+                }
                 AudioCommandRecord {
                     sequence: record.sequence,
                     submitted_dsp_sample: record.sample,
-                    command: record.command.clone(),
+                    command,
                     disposition,
                     application,
                 }
@@ -163,6 +171,7 @@ impl Drop for AudioCommandCapture {
 }
 
 struct PendingRecord {
+    group: Option<Arc<crate::voice::group::GroupStart>>,
     sequence: u64,
     sample: u64,
     command: RecordedAudioCommand,
@@ -292,6 +301,14 @@ impl CaptureSlot {
             return Ok(());
         };
         let receipt = Arc::new(receipt::Receipt::default());
+        let group = match &command {
+            AudioCommand::PlayGroup(group)
+                if matches!(recorded, RecordedAudioCommand::Group { .. }) =>
+            {
+                Some(Arc::clone(&group.start))
+            }
+            _ => None,
+        };
         let wrapped = AudioCommand::Captured(Box::new(CapturedCommand {
             command: Some(command),
             receipt: Arc::clone(&receipt),
@@ -312,6 +329,7 @@ impl CaptureSlot {
         data.status.unavailable +=
             usize::from(matches!(recorded, RecordedAudioCommand::Unavailable { .. }));
         data.records.push(PendingRecord {
+            group,
             sequence,
             sample,
             command: recorded,

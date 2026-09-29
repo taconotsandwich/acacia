@@ -76,6 +76,7 @@ impl MixerEngine {
                 .defer(crate::mixer::reclaim::Reclaim::CommandTimeline(timeline));
         }
         let paused = self.clock.is_paused();
+        let render_frame = self.command_position.frame();
         let ticket = self.command_position.begin_render(
             render_frames,
             channels,
@@ -115,6 +116,7 @@ impl MixerEngine {
                 channels,
                 sample_rate,
                 dispatch_sample,
+                render_frame.saturating_add(frame_offset as u64),
             );
             frame_offset += chunk_frames;
         }
@@ -131,12 +133,13 @@ impl MixerEngine {
         channels: usize,
         sample_rate: u32,
         dispatch_sample: u64,
+        render_frame: u64,
     ) {
         self.dispatch_scheduled_at(dispatch_sample);
         self.apply_transport_at(dispatch_sample);
         self.apply_stops_at(dispatch_sample);
         self.apply_transitions_at(dispatch_sample);
-        self.prepare_groups(dispatch_sample);
+        self.prepare_groups(dispatch_sample, render_frame);
         self.select_physical_voices(dispatch_sample);
         self.prepare_reverb_zones(sample_rate);
         self.graph.solo =

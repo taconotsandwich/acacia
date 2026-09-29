@@ -11,6 +11,7 @@ macro_rules! value_commands {
             Playback { playback: Box<super::source::RecordedPlayback> },
             Prepared { command: Box<super::RecordedPreparedCommand> },
             Timed { command: Box<super::RecordedTimedCommand> },
+            Group { group: Box<super::RecordedVoiceGroup> },
             /// A command whose owned replay recipe is not available.
             Unavailable { command: String },
         }
@@ -22,6 +23,7 @@ macro_rules! value_commands {
             Playback { playback: Box<super::source::BorrowedPlayback<'a>> },
             Prepared { command: Box<super::prepared::BorrowedPrepared<'a>> },
             Timed { command: Box<super::schedule::BorrowedTimed<'a>> },
+            Group { group: Box<super::group::BorrowedGroup<'a>> },
             Unavailable { command: &'static str },
         }
 
@@ -34,7 +36,10 @@ macro_rules! value_commands {
                         Some(command) => BorrowedCommand::Prepared { command: Box::new(command) },
                         None => match super::schedule::BorrowedTimed::capture(other) {
                             Some(command) => BorrowedCommand::Timed { command: Box::new(command) },
-                            None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                            None => match super::group::BorrowedGroup::capture(other) {
+                                Some(group) => BorrowedCommand::Group { group: Box::new(group) },
+                                None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                            },
                         },
                     },
                 },
@@ -53,6 +58,7 @@ macro_rules! value_commands {
                     Self::Playback { playback } => return playback.prepare(layout, rate, schedule),
                     Self::Prepared { command } => return command.prepare(),
                     Self::Timed { command } => return command.prepare(schedule),
+                    Self::Group { group } => return group.prepare(layout, rate, schedule),
                     Self::Unavailable { .. } => return Err(super::replay::invalid("recording contains an unavailable replay recipe")),
                 })
             }

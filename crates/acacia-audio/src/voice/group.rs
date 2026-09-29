@@ -7,6 +7,15 @@ const WAITING: u64 = u64::MAX;
 const CANCELLED: u64 = u64::MAX - 1;
 const REJECTED: u64 = u64::MAX - 2;
 
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum RecordedGroupGate {
+    Waiting,
+    Started { dsp_sample: u64, render_frame: u64 },
+    Cancelled { render_frame: Option<u64> },
+    Rejected { render_frame: Option<u64> },
+}
+
 pub(crate) enum GroupStartState {
     Waiting,
     Started(u64),
@@ -20,6 +29,9 @@ pub(crate) enum GroupStartState {
 pub(crate) struct GroupStart {
     producers: Box<[Arc<AtomicBool>]>,
     sample: AtomicU64,
+    started_frame: AtomicU64,
+    terminal_frame: AtomicU64,
+    replay: Option<RecordedGroupGate>,
 }
 
 impl GroupStart {
@@ -27,17 +39,88 @@ impl GroupStart {
         Self {
             producers: producers.into_boxed_slice(),
             sample: AtomicU64::new(WAITING),
+            started_frame: AtomicU64::new(u64::MAX),
+            terminal_frame: AtomicU64::new(u64::MAX),
+            replay: None,
         }
     }
 
-    pub(crate) fn prepare(&self, sample: u64) {
-        if self.sample.load(Ordering::Acquire) == WAITING && self.primed() {
+    pub(crate) fn prepare(&self, sample: u64, render_frame: u64) {
+        if self.replay.is_none() && self.sample.load(Ordering::Acquire) == WAITING && self.primed()
+        {
+            self.started_frame.store(render_frame, Ordering::Relaxed);
             let _ = self.sample.compare_exchange(
                 WAITING,
                 sample.min(REJECTED - 1),
                 Ordering::AcqRel,
                 Ordering::Acquire,
             );
+        }
+    }
+
+    pub(crate) fn replay(gate: RecordedGroupGate) -> Result<Self, crate::AudioError> {
+        if matches!(gate, RecordedGroupGate::Started { dsp_sample, .. } if dsp_sample >= REJECTED) {
+            return Err(crate::AudioError::InvalidParameter {
+                name: "recorded group",
+                reason: "invalid start sample",
+            });
+        }
+        Ok(Self {
+            replay: Some(gate),
+            ..Self::new(Vec::new())
+        })
+    }
+
+    pub(crate) fn before_frame(&self, frame: u64) {
+        if let Some(gate) = self.replay {
+            let ready = match gate {
+                RecordedGroupGate::Started {
+                    dsp_sample,
+                    render_frame,
+                } if frame >= render_frame => Some(dsp_sample),
+                RecordedGroupGate::Cancelled {
+                    render_frame: Some(at),
+                } if frame >= at => Some(CANCELLED),
+                RecordedGroupGate::Rejected {
+                    render_frame: Some(at),
+                } if frame >= at => Some(REJECTED),
+                _ => None,
+            };
+            if let Some(sample) = ready.filter(|_| self.sample.load(Ordering::Acquire) == WAITING) {
+                self.started_frame.store(frame, Ordering::Relaxed);
+                let _ = self.sample.compare_exchange(
+                    WAITING,
+                    sample,
+                    Ordering::AcqRel,
+                    Ordering::Acquire,
+                );
+            }
+        }
+        if self.cancelled() {
+            let _ = self.terminal_frame.compare_exchange(
+                u64::MAX,
+                frame,
+                Ordering::Release,
+                Ordering::Relaxed,
+            );
+        }
+    }
+
+    pub(crate) fn recorded(&self) -> RecordedGroupGate {
+        match self.state() {
+            GroupStartState::Waiting => RecordedGroupGate::Waiting,
+            GroupStartState::Started(dsp_sample) => RecordedGroupGate::Started {
+                dsp_sample,
+                render_frame: self.started_frame.load(Ordering::Acquire),
+            },
+            state => {
+                let frame = self.terminal_frame.load(Ordering::Acquire);
+                let render_frame = (frame != u64::MAX).then_some(frame);
+                match state {
+                    GroupStartState::Cancelled => RecordedGroupGate::Cancelled { render_frame },
+                    _ => RecordedGroupGate::Rejected { render_frame },
+                }
+            }
         }
     }
 

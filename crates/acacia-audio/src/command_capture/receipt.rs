@@ -93,6 +93,10 @@ impl Default for RenderPosition {
 }
 
 impl RenderPosition {
+    pub(crate) fn frame(&self) -> u64 {
+        self.frame
+    }
+
     pub(crate) fn begin_render(
         &mut self,
         frames: usize,

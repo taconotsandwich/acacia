@@ -1,7 +1,18 @@
 use super::*;
 
 impl MixerEngine {
-    pub(super) fn prepare_groups(&mut self, sample: u64) {
+    pub(super) fn prepare_groups(&mut self, sample: u64, render_frame: u64) {
+        for voice in self.active_voices.slots().iter().flatten().chain(
+            self.scheduled_voices
+                .slots()
+                .iter()
+                .flatten()
+                .map(|entry| &entry.voice),
+        ) {
+            if let Some(group) = &voice.group_start {
+                group.before_frame(render_frame);
+            }
+        }
         let mut removed = 0;
         for slot in self.active_voices.slots_mut() {
             if slot.as_ref().is_some_and(|voice| {
@@ -47,7 +58,7 @@ impl MixerEngine {
         // stream during the pass; every member then sees the same latched start.
         for voice in self.active_voices.slots().iter().flatten() {
             if let Some(group) = &voice.group_start {
-                group.prepare(sample);
+                group.prepare(sample, render_frame);
             }
         }
     }

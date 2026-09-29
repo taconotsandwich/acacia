@@ -114,6 +114,7 @@ pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Resul
         AudioCommand::Playback { playback } => playback.validate(rate)?,
         AudioCommand::Prepared { command } => command.validate()?,
         AudioCommand::Timed { command } => command.validate()?,
+        AudioCommand::Group { group } => group.validate(rate)?,
         AudioCommand::ControlBusModulator { slot, .. }
         | AudioCommand::ControlVoiceModulator { slot, .. } => {
             crate::voice::modulation::control::validate_slot(*slot)?;
