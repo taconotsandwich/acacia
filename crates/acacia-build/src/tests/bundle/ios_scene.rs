@@ -1,5 +1,7 @@
 use super::*;
 
+mod probe;
+
 #[test]
 fn ios_scene_configuration_matches_each_host_on_device_and_simulator() {
     let root = tempfile::tempdir().unwrap();
