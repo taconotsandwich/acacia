@@ -129,7 +129,7 @@ impl MixerEngine {
         if let Some(compensation) = &mut self.compensation {
             compensation.prepare(&self.graph, &self.active_voices, channels, sample_rate);
         }
-        let listener = self.listener.clone();
+        let listener = self.listener;
         let speed_of_sound = self.speed_of_sound;
         let max_playback_rate = self.render_limits.max_playback_rate;
         let paused: [bool; 64] = std::array::from_fn(|i| {

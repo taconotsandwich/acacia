@@ -2,6 +2,7 @@ pub mod attenuation;
 pub mod cone;
 pub mod doppler;
 pub mod hrtf;
+pub mod listeners;
 pub mod occlusion;
 pub mod panning;
 pub(crate) mod voice;
@@ -9,7 +10,7 @@ pub(crate) mod voice;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ListenerState {
     pub position: Vec3,
     pub forward: Vec3,

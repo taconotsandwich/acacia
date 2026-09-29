@@ -1,0 +1,267 @@
+use super::ListenerState;
+use crate::{AudioError, SpatialParams};
+use glam::Vec3;
+use serde::{Deserialize, Serialize};
+
+pub const MAX_LISTENERS: usize = 8;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[repr(u8)]
+pub enum ListenerBlend {
+    #[default]
+    Nearest,
+    Weighted,
+}
+
+/// Bit N selects listener slot N. An empty mask silences spatial playback.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ListenerSelection {
+    pub mask: u8,
+    pub blend: ListenerBlend,
+}
+
+impl Default for ListenerSelection {
+    fn default() -> Self {
+        Self {
+            mask: u8::MAX,
+            blend: ListenerBlend::Nearest,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AudioListener {
+    pub state: ListenerState,
+    pub volume: f32,
+    pub weight: f32,
+    pub enabled: bool,
+}
+
+impl Default for AudioListener {
+    fn default() -> Self {
+        Self {
+            state: ListenerState::default(),
+            volume: 1.0,
+            weight: 1.0,
+            enabled: true,
+        }
+    }
+}
+
+impl AudioListener {
+    pub fn validate(&self) -> Result<(), AudioError> {
+        let state = &self.state;
+        let forward = state.forward.as_dvec3().normalize_or_zero();
+        let up = state.up.as_dvec3().normalize_or_zero();
+        if !state.position.is_finite()
+            || !state.velocity.is_finite()
+            || !state.forward.is_finite()
+            || !state.up.is_finite()
+            || forward.cross(up).length_squared() < 1e-12
+            || !self.volume.is_finite()
+            || self.volume < 0.0
+            || !self.weight.is_finite()
+            || self.weight < 0.0
+        {
+            return Err(invalid(
+                "pose must be finite with nonparallel orientation axes; volume and weight must be finite and nonnegative",
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Eight stable slots, initially containing only listener zero at the origin.
+/// Removing the last listener leaves spatial playback silent.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(
+    try_from = "[Option<AudioListener>; MAX_LISTENERS]",
+    into = "[Option<AudioListener>; MAX_LISTENERS]"
+)]
+pub struct ListenerSet {
+    slots: [Option<AudioListener>; MAX_LISTENERS],
+}
+
+impl Default for ListenerSet {
+    fn default() -> Self {
+        let mut slots = [None; MAX_LISTENERS];
+        slots[0] = Some(AudioListener::default());
+        Self { slots }
+    }
+}
+
+impl TryFrom<[Option<AudioListener>; MAX_LISTENERS]> for ListenerSet {
+    type Error = AudioError;
+
+    fn try_from(slots: [Option<AudioListener>; MAX_LISTENERS]) -> Result<Self, Self::Error> {
+        for listener in slots.iter().flatten() {
+            listener.validate()?;
+        }
+        Ok(Self { slots })
+    }
+}
+
+impl From<ListenerSet> for [Option<AudioListener>; MAX_LISTENERS] {
+    fn from(listeners: ListenerSet) -> Self {
+        listeners.slots
+    }
+}
+
+impl ListenerSet {
+    pub fn get(&self, index: usize) -> Option<&AudioListener> {
+        self.slots.get(index).and_then(Option::as_ref)
+    }
+
+    pub fn set(&mut self, index: usize, listener: Option<AudioListener>) -> Result<(), AudioError> {
+        let slot = self
+            .slots
+            .get_mut(index)
+            .ok_or_else(|| invalid("listener index must be in 0..8"))?;
+        if let Some(listener) = listener {
+            listener.validate()?;
+        }
+        *slot = listener;
+        Ok(())
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (usize, &AudioListener)> {
+        self.slots
+            .iter()
+            .enumerate()
+            .filter_map(|(index, listener)| listener.as_ref().map(|listener| (index, listener)))
+    }
+
+    /// Select by geometric distance or normalize positive listener weights.
+    /// Equal distances choose the lowest slot, independent of insertion order.
+    pub fn select(&self, selection: ListenerSelection, position: Vec3) -> ListenerMix<'_> {
+        let mut weights = [0.0; MAX_LISTENERS];
+        let mut distances = [0.0; MAX_LISTENERS];
+        let mut nearest = None;
+        let mut nearest_distance = f64::INFINITY;
+        let mut total = 0.0;
+        if position.is_finite() {
+            for (index, listener) in self.iter() {
+                if selection.mask & (1 << index) == 0 || !listener.enabled || listener.weight == 0.0
+                {
+                    continue;
+                }
+                let distance = position
+                    .as_dvec3()
+                    .distance(listener.state.position.as_dvec3());
+                distances[index] = distance;
+                weights[index] = f64::from(listener.weight);
+                total += weights[index];
+                if distance < nearest_distance {
+                    nearest = Some(index);
+                    nearest_distance = distance;
+                }
+            }
+        }
+        match selection.blend {
+            ListenerBlend::Nearest => {
+                weights.fill(0.0);
+                if let Some(index) = nearest {
+                    weights[index] = 1.0;
+                }
+            }
+            ListenerBlend::Weighted if total > 0.0 => {
+                for weight in &mut weights {
+                    *weight /= total;
+                }
+            }
+            ListenerBlend::Weighted => {}
+        }
+        ListenerMix {
+            listeners: self,
+            weights,
+            distances,
+        }
+    }
+}
+
+/// A borrowed selection with no heap storage. Each listener is spatialized
+/// independently, then multiplied by its normalized weight and volume.
+pub struct ListenerMix<'a> {
+    listeners: &'a ListenerSet,
+    weights: [f64; MAX_LISTENERS],
+    distances: [f64; MAX_LISTENERS],
+}
+
+impl<'a> ListenerMix<'a> {
+    pub fn iter(&self) -> impl Iterator<Item = (usize, &'a AudioListener, f32)> + '_ {
+        self.listeners.iter().filter_map(|(index, listener)| {
+            (self.weights[index] > 0.0).then_some((index, listener, self.weights[index] as f32))
+        })
+    }
+
+    /// Weighted mean distance, or f32::MAX when no selected listener is active.
+    pub fn distance(&self) -> f32 {
+        if self.weights.iter().all(|weight| *weight == 0.0) {
+            return f32::MAX;
+        }
+        finite_gain(
+            self.weights
+                .iter()
+                .zip(self.distances)
+                .map(|(w, d)| w * d)
+                .sum(),
+        )
+    }
+
+    /// Sum of listener gains used by voice arbitration, before occlusion.
+    pub fn gain(&self, spatial: &SpatialParams) -> f32 {
+        finite_gain(
+            self.iter()
+                .map(|(index, listener, _)| self.contribution(index, listener, spatial))
+                .sum(),
+        )
+    }
+
+    /// The loudest contribution controls Doppler and directional event inputs.
+    /// Equal contributions choose the nearest listener, then the lowest slot.
+    pub fn dominant(&self, spatial: &SpatialParams) -> Option<(usize, &'a AudioListener)> {
+        self.iter()
+            .max_by(|(a, listener_a, _), (b, listener_b, _)| {
+                self.contribution(*a, listener_a, spatial)
+                    .total_cmp(&self.contribution(*b, listener_b, spatial))
+                    .then_with(|| self.distances[*b].total_cmp(&self.distances[*a]))
+                    .then_with(|| b.cmp(a))
+            })
+            .map(|(index, listener, _)| (index, listener))
+    }
+
+    fn contribution(&self, index: usize, listener: &AudioListener, spatial: &SpatialParams) -> f64 {
+        self.weights[index]
+            * f64::from(listener.volume)
+            * f64::from(listener_gain(listener, spatial))
+    }
+}
+
+pub fn listener_gain(listener: &AudioListener, spatial: &SpatialParams) -> f32 {
+    let direction = listener.state.position.as_dvec3() - spatial.position.as_dvec3();
+    let distance = finite_gain(direction.length());
+    spatial
+        .attenuation_model
+        .evaluate(distance, spatial.min_distance, spatial.max_distance)
+        * spatial.cone.map_or(1.0, |cone| {
+            cone.gain(direction.normalize_or_zero().as_vec3())
+        })
+}
+
+fn finite_gain(value: f64) -> f32 {
+    value.clamp(0.0, f64::from(f32::MAX)) as f32
+}
+
+fn invalid(reason: &'static str) -> AudioError {
+    AudioError::InvalidParameter {
+        name: "listener",
+        reason,
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/spatial/listeners.rs"]
+mod tests;
