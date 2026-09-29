@@ -4,10 +4,12 @@ use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiAudioNotice, FfiAudioOutputFormat, FfiAudioPcmFormat, StatusCode};
+use acacia_scripting_core::{
+    FfiAudioNotice, FfiAudioOutputFormat, FfiAudioPcmFormat, FfiAudioSpeakerLayout, StatusCode,
+};
 
 use crate::ffi::{
-    acacia_audio_get_mix_format, acacia_audio_get_output_device_id,
+    acacia_audio_get_mix_format, acacia_audio_get_mix_layout, acacia_audio_get_output_device_id,
     acacia_audio_get_output_device_name, acacia_audio_get_output_error,
     acacia_audio_get_output_format, acacia_audio_output_device_selection_supported,
     acacia_audio_poll_notices, acacia_audio_switch_output_device,
@@ -15,11 +17,67 @@ use crate::ffi::{
 use crate::output::AudioOutputFormat;
 use crate::plugin::output::audio_output_switch;
 use crate::plugin::output::tests::{app_with_dead_runtime, offline_app};
-use crate::{AudioConfig, AudioNotice, AudioState};
+use crate::{
+    AudioClip, AudioConfig, AudioNoOutputSink, AudioNotice, AudioPlugin, AudioState,
+    ChannelMixMatrix, PlayOptions, SpeakerLayout,
+};
 
 /// Runs `f` with `world` bound as the script world.
 fn bound<R>(world: &mut World, f: impl FnOnce() -> R) -> R {
     enter_world(world, |_| f()).expect("no world is bound")
+}
+
+#[test]
+fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
+    for layout in [
+        SpeakerLayout::surround_7_1_4(),
+        SpeakerLayout::discrete(64).unwrap(),
+    ] {
+        let mut app = acacia_app::App::new();
+        app.add_resource(AudioConfig {
+            mix_layout: Some(layout.clone()),
+            ..Default::default()
+        });
+        app.add_plugin(acacia_loader::AssetLoaderPlugin);
+        app.add_plugin(AudioPlugin::without_output());
+        let mut value = FfiAudioSpeakerLayout {
+            channels: 0,
+            speaker_count: 0,
+            speakers: [0; 18],
+        };
+        bound(&mut app.world, || {
+            assert_eq!(acacia_audio_get_mix_layout(Out::from(&mut value)), 1);
+            assert_eq!(acacia_audio_get_mix_layout(Out::null()), -1);
+        });
+        assert_eq!(SpeakerLayout::try_from(value).unwrap(), layout);
+        let state = app.world.resource_mut::<AudioState>();
+        assert_eq!(
+            state.mix_format().unwrap().channels as usize,
+            layout.channels()
+        );
+        let source = AudioClip::buffered(vec![0.5; 128].into(), 48_000, 1, 128, 0.0);
+        let mut gains = vec![0.0; layout.channels()];
+        gains[layout.channels() - 1] = 0.75;
+        state
+            .play(
+                &source,
+                &PlayOptions {
+                    mix_matrix: Some(
+                        ChannelMixMatrix::new(1, layout.channels() as u16, gains).unwrap(),
+                    ),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        app.update();
+        let output = app.world.resource_mut::<AudioNoOutputSink>().render(32);
+        assert_eq!(output.len(), 32 * layout.channels());
+        for frame in output.chunks_exact(layout.channels()) {
+            assert!(frame[..frame.len() - 1].iter().all(|sample| *sample == 0.0));
+            assert!((frame[frame.len() - 1] - 0.375).abs() < 1e-6);
+        }
+        assert_eq!(acacia_audio_get_mix_layout(Out::from(&mut value)), -1);
+    }
 }
 
 /// The two-call text protocol: the length first, then the bytes.
@@ -146,6 +204,13 @@ fn a_state_without_a_runtime_refuses_the_switch() {
         };
         assert_eq!(acacia_audio_get_mix_format(Out::from(&mut mix)), 0);
         assert_eq!((mix.sample_rate, mix.channels), (123, 7));
+        let mut layout = FfiAudioSpeakerLayout {
+            channels: 7,
+            speaker_count: 0,
+            speakers: [0; 18],
+        };
+        assert_eq!(acacia_audio_get_mix_layout(Out::from(&mut layout)), 0);
+        assert_eq!(layout.channels, 7);
 
         assert_eq!(
             // SAFETY: a null id with length 0 reads nothing.

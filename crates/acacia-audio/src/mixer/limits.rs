@@ -11,7 +11,7 @@ impl RenderLimits {
     pub fn new(max_frames: usize, out_channels: usize) -> Self {
         Self {
             max_frames: max_frames.max(1),
-            out_channels: out_channels.max(1),
+            out_channels: out_channels.clamp(1, crate::MAX_AUDIO_CHANNELS),
             max_source_channels: 8,
             max_rate_ratio: 4.0,
             max_playback_rate: 4.0,
@@ -21,7 +21,7 @@ impl RenderLimits {
     pub(crate) fn normalized(self) -> Self {
         Self {
             max_frames: self.max_frames.max(1),
-            out_channels: self.out_channels.max(1),
+            out_channels: self.out_channels.clamp(1, crate::MAX_AUDIO_CHANNELS),
             max_source_channels: self.max_source_channels.clamp(1, 8),
             max_rate_ratio: finite_positive_or(self.max_rate_ratio, 4.0).min(4.0),
             max_playback_rate: finite_positive_or(self.max_playback_rate, 4.0)

@@ -81,6 +81,19 @@ public static unsafe partial class Audio
         }
     }
 
+    /// <summary>The speaker layout of the mixer format; null before a renderer is installed.</summary>
+    public static AudioSpeakerLayout? MixLayout
+    {
+        get
+        {
+            FfiAudioSpeakerLayout value;
+            int status = NativeMethods.acacia_audio_get_mix_layout((IntPtr)(&value));
+            if (status < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio mixer layout read failed"));
+            return status == 0 ? null : AudioSpeakerLayout.FromNative(value);
+        }
+    }
+
     /// <summary>The device and format the output runs on; null without an open output.</summary>
     public static AudioOutputFormat? OutputFormat
     {

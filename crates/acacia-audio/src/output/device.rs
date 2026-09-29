@@ -25,6 +25,7 @@ pub(super) struct DeviceConsumer {
     device_epoch: AtomicU64,
     session: Arc<crate::session::Session>,
     pub(super) format: crate::AudioPcmFormat,
+    mix_layout: Arc<crate::SpeakerLayout>,
     diagnostics: AudioDiagnostics,
 }
 
@@ -52,6 +53,7 @@ impl DeviceConsumer {
         session: Arc<crate::session::Session>,
     ) -> Arc<Self> {
         Arc::new(Self {
+            mix_layout: Arc::clone(&consumer.mix_layout),
             consumer: Mutex::new(Playback {
                 consumer,
                 cursor: convert::OutputCursor::new(format.channels),
@@ -215,11 +217,6 @@ impl AudioOutputStream {
             return Err("browser audio renderer stopped; restart the audio runtime".into());
         }
         let spec = DeviceSpec::select(config, Some(self.consumer.format))?;
-        if spec.format.sample_rate != self.consumer.format.sample_rate
-            || spec.format.channels != self.consumer.format.channels
-        {
-            return Err("replacement browser context cannot preserve the mixer format".into());
-        }
         let stream = build_stream(
             &spec.device,
             cpal::StreamConfig {
@@ -265,6 +262,7 @@ pub(super) fn build_stream(
             channels: config.channels,
             sample_rate,
         },
+        &consumer.mix_layout,
     )
     .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error))?;
     #[cfg(not(target_arch = "wasm32"))]

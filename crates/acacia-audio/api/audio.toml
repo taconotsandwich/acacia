@@ -2725,6 +2725,13 @@ returns = "i32"
 params = [{ name = "out", type = "*mut AudioPcmFormat" }]
 
 [[functions]]
+name = "acacia_audio_get_mix_layout"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "out", type = "*mut AudioSpeakerLayout" }]
+doc = "Read the mixer speaker layout: 1 with a layout, 0 without a renderer, or -1 on error."
+
+[[functions]]
 name = "acacia_audio_get_output_device_id"
 package = "acacia-audio"
 returns = "i32"

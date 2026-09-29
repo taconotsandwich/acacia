@@ -133,6 +133,7 @@ pub struct MixerEngine {
     pub scheduled_voices: ScheduledTable,
     render_limits: RenderLimits,
     output_sample_rate: u32,
+    mix_layout: Arc<crate::SpeakerLayout>,
     render_scratch: RenderScratch,
     spatial_voices: Box<[crate::spatial::voice::SpatialVoiceState]>,
     voice_ranking: Vec<(usize, f32)>,
@@ -242,7 +243,8 @@ impl MixerEngine {
         reclaim_tx: ReclaimSender,
         local_reclaim_rx: Option<ReclaimReceiver>,
     ) -> Self {
-        let limits = RenderLimits::new(config.buffer_size as usize, 2);
+        let mix_layout = Arc::new(config.resolved_mix_layout(2));
+        let limits = RenderLimits::new(config.buffer_size as usize, mix_layout.channels());
         let master_id = BusId(0);
         let graph =
             Box::new(BusGraph::from_config(config, &limits).expect("validated audio bus graph"));
@@ -266,6 +268,7 @@ impl MixerEngine {
             voice_ranking: Vec::with_capacity(virtual_voices),
             render_limits: limits,
             output_sample_rate: config.sample_rate,
+            mix_layout,
             render_scratch: RenderScratch::default(),
             spatial_voices: (0..physical_voices.clamp(1, 256))
                 .map(|_| {
@@ -295,6 +298,12 @@ impl MixerEngine {
     pub fn prepare_render(&mut self, limits: RenderLimits, sample_rate: u32) {
         crate::resample::prepare_resampling();
         let limits = limits.normalized();
+        if self.mix_layout.channels() != limits.out_channels {
+            self.mix_layout = Arc::new(
+                crate::SpeakerLayout::for_channels(limits.out_channels as u16)
+                    .expect("bounded mixer channels"),
+            );
+        }
         if sample_rate != self.output_sample_rate {
             for spatial in &mut self.spatial_voices {
                 *spatial =
@@ -316,6 +325,7 @@ impl MixerEngine {
                 .map(|bus| Arc::clone(&bus.meter))
                 .collect(),
             limits: self.render_limits,
+            mix_layout: Arc::clone(&self.mix_layout),
             sample_rate: self.output_sample_rate,
         }
     }

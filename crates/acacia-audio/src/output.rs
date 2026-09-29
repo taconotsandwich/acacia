@@ -238,7 +238,9 @@ fn build_output_attempt(
     let (command_tx, command_rx) = runtime_channel(config.command_queue_capacity);
     let (reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
     let sample_rate = stream_config.sample_rate;
-    let channels = stream_config.channels as usize;
+    let channels = config
+        .resolved_mix_layout(stream_config.channels as usize)
+        .channels();
     let mut mixer_config = config.clone();
     mixer_config.sample_rate = sample_rate;
     mixer_config.validate().map_err(|error| {

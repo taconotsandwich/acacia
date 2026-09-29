@@ -7,6 +7,11 @@ use crate::output::AudioOutputFormat;
 use super::AudioState;
 
 impl AudioState {
+    pub fn mix_layout(&self) -> Option<crate::SpeakerLayout> {
+        self.render_resources()
+            .map(|resources| resources.mix_layout.as_ref().clone())
+    }
+
     /// The renderer's fixed rate and channel count, including offline output.
     /// Device switches convert from this format; DSP samples and PCM taps keep
     /// using it. `None` when no renderer has been installed.

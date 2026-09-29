@@ -159,7 +159,10 @@ impl AudioState {
         self.render_resources().map_or_else(
             || {
                 (
-                    RenderLimits::new(self.runtime_config.buffer_size as usize, 2),
+                    RenderLimits::new(
+                        self.runtime_config.buffer_size as usize,
+                        self.runtime_config.resolved_mix_layout(2).channels(),
+                    ),
                     self.runtime_config.sample_rate,
                 )
             },

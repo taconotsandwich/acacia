@@ -6,6 +6,114 @@ use crate::test_allocation::measure_memory_operations;
 use crate::{AudioCommand, AudioConfig, DspClock, VoiceId, VoiceMonitor, VoiceSource, VoiceStart};
 use std::sync::Arc;
 
+#[test]
+fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversion() {
+    use crate::{ChannelMixMatrix, Speaker, SpeakerLayout};
+    let half = std::f32::consts::FRAC_1_SQRT_2;
+    let mut discrete = vec![0.0; 64];
+    discrete[0] = 0.1;
+    discrete[1] = 0.2;
+    discrete[63] = 0.9;
+    for (layout, gains, expected) in [
+        (
+            SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+            vec![0.2, 0.1],
+            [0.1, 0.2],
+        ),
+        (
+            SpeakerLayout::surround_5_1(),
+            vec![0.1, 0.2, 0.05, 0.8, 0.03, 0.07],
+            [0.1 + 0.08 * half, 0.2 + 0.12 * half],
+        ),
+        (
+            SpeakerLayout::surround_7_1_4(),
+            vec![0.0, 0.0, 0.0, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3],
+            [0.0, 0.15],
+        ),
+        (SpeakerLayout::discrete(64).unwrap(), discrete, [0.1, 0.2]),
+    ] {
+        for device_rate in [48_000, 44_100] {
+            let config = AudioConfig {
+                mix_layout: Some(layout.clone()),
+                buffer_size: 128,
+                physical_voices: 1,
+                virtual_voices: 1,
+                ..Default::default()
+            };
+            let (sender, receiver) = crate::transport::runtime_channel(8);
+            let (reclaim_tx, reclaim_rx) = crate::mixer::reclaim::reclaim_channel(1);
+            let control = AudioRuntimeControl::new();
+            let generation = control.begin_generation();
+            let mixer = crate::mixer::MixerEngine::new_realtime(
+                &config,
+                AudioDiagnostics::default(),
+                reclaim_tx,
+            );
+            let (mut producer, mut consumer, clock) = RenderProducer::new(
+                mixer,
+                receiver,
+                reclaim_rx,
+                control,
+                &config,
+                128,
+                layout.channels(),
+            );
+            assert_eq!(*consumer.mix_layout, layout);
+            sender
+                .try_send(RuntimeAudioCommand {
+                    generation,
+                    command: AudioCommand::PlayVoice {
+                        voice_id: VoiceId(1),
+                        source: VoiceSource::Buffer,
+                        clip_data: vec![1.0; 8192].into(),
+                        clip_sample_rate: 48_000,
+                        clip_channels: 1,
+                        start: VoiceStart {
+                            mix_matrix: Some(
+                                ChannelMixMatrix::new(1, layout.channels() as u16, gains.clone())
+                                    .unwrap(),
+                            ),
+                            ..Default::default()
+                        },
+                    },
+                })
+                .unwrap();
+            producer.prepare_callback(&mut consumer, 4096);
+            let source = AudioPcmFormat {
+                sample_rate: 48_000,
+                channels: layout.channels() as u16,
+            };
+            let mut adapter = FormatAdapter::new(
+                source,
+                AudioPcmFormat {
+                    sample_rate: device_rate,
+                    channels: 2,
+                },
+                &layout,
+            )
+            .unwrap();
+            let mut cursor = OutputCursor::new(source.channels);
+            let mut output = [0.0; 600];
+            let memory = measure_memory_operations(|| {
+                assert_eq!(adapter.render(&mut consumer, &mut cursor, &mut output), 0);
+            });
+            assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+            for frame in output.as_chunks::<2>().0 {
+                for (sample, expected) in frame.iter().zip(expected) {
+                    assert!(
+                        (*sample - expected).abs() < 1e-5,
+                        "{layout:?}, rate {device_rate}: {frame:?} != {expected}"
+                    );
+                }
+            }
+            assert_eq!(
+                clock.current_samples(),
+                (300.0 * 48_000.0 / device_rate as f64) as u64
+            );
+        }
+    }
+}
+
 fn bridge(
     rate: u32,
     channels: u16,
@@ -83,6 +191,7 @@ fn rate_conversion_preserves_frequency_clock_and_publications_without_callback_a
                 sample_rate: device_rate,
                 channels: 2,
             },
+            &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
         )
         .unwrap();
         let mut cursor = OutputCursor::new(1);
@@ -139,6 +248,7 @@ fn device_changes_retain_fractional_phase_history_and_paused_position() {
                 sample_rate: rate,
                 channels: 1,
             },
+            &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
         )
         .unwrap();
         let mut output = [0.0; 137];
@@ -164,7 +274,12 @@ fn device_changes_retain_fractional_phase_history_and_paused_position() {
         assert!((clock.current_samples() as f64 + cursor.phase - expected_position).abs() < 1e-9);
     }
     control.begin_generation();
-    let mut adapter = FormatAdapter::new(source, source).unwrap();
+    let mut adapter = FormatAdapter::new(
+        source,
+        source,
+        &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
+    )
+    .unwrap();
     let mut output = [1.0; 8];
     adapter.render(&mut consumer, &mut cursor, &mut output);
     assert_eq!(output, [0.0; 8]);
@@ -185,6 +300,7 @@ fn downsampling_filters_aliases_and_handles_more_than_eight_mixer_channels() {
             sample_rate: 16_000,
             channels: 1,
         },
+        &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
     )
     .unwrap();
     let mut output = [0.0; 512];
@@ -210,6 +326,7 @@ fn starved_conversion_inserts_silence_and_continues_on_the_device_timeline() {
             sample_rate: 16_000,
             channels: 2,
         },
+        &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
     )
     .unwrap();
     let mut cursor = OutputCursor::new(1);
@@ -238,8 +355,18 @@ fn different_callback_partitions_produce_the_same_pcm_and_playback_position() {
         sample_rate: 44_100,
         channels: 6,
     };
-    let mut first = FormatAdapter::new(source, destination).unwrap();
-    let mut second = FormatAdapter::new(source, destination).unwrap();
+    let mut first = FormatAdapter::new(
+        source,
+        destination,
+        &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
+    )
+    .unwrap();
+    let mut second = FormatAdapter::new(
+        source,
+        destination,
+        &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
+    )
+    .unwrap();
     let mut first_cursor = OutputCursor::new(2);
     let mut second_cursor = OutputCursor::new(2);
     let mut expected = [0.0; 3600];
@@ -281,6 +408,7 @@ fn output_latency_counts_device_time_in_mixer_frames_without_double_counting_loo
             sample_rate: 16_000,
             channels: 2,
         },
+        &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
     )
     .unwrap();
     let mut cursor = OutputCursor::new(1);
@@ -297,6 +425,7 @@ fn output_latency_counts_device_time_in_mixer_frames_without_double_counting_loo
             sample_rate: 48_000,
             channels: 2,
         },
+        &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
     )
     .unwrap();
     adapter.render(&mut consumer, &mut cursor, &mut [0.0; 512]);

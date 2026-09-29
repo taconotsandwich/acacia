@@ -6,7 +6,9 @@ use core::mem::MaybeUninit;
 use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource;
-use acacia_scripting_core::{FfiAudioOutputFormat, FfiAudioPcmFormat, StatusCode};
+use acacia_scripting_core::{
+    FfiAudioOutputFormat, FfiAudioPcmFormat, FfiAudioSpeakerLayout, StatusCode,
+};
 
 use super::{status, status_from_audio_error, value};
 use crate::AudioState;
@@ -76,6 +78,17 @@ pub extern "C" fn acacia_audio_get_mix_format(out: Out<'_, FfiAudioPcmFormat>) -
         })
     });
     value::write_optional(out, format)
+}
+
+/// Returns 1 with the mixer speaker layout, 0 without a renderer, or -1 on error.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_get_mix_layout(out: Out<'_, FfiAudioSpeakerLayout>) -> i32 {
+    let layout = status::read(|state| {
+        state
+            .mix_layout()
+            .map(|layout| FfiAudioSpeakerLayout::from(&layout))
+    });
+    value::write_optional(out, layout)
 }
 
 /// The id of the open output's device; empty without an open output.

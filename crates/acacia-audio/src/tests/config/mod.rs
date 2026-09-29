@@ -1,6 +1,44 @@
 use super::*;
 
 #[test]
+fn mixer_layout_round_trips_and_rejects_invalid_speaker_definitions() {
+    for layout in [
+        crate::SpeakerLayout::surround_7_1_4(),
+        crate::SpeakerLayout::discrete(64).unwrap(),
+        crate::SpeakerLayout::new(vec![crate::Speaker::FrontRight, crate::Speaker::FrontLeft])
+            .unwrap(),
+    ] {
+        let config = AudioConfig {
+            mix_layout: Some(layout.clone()),
+            ..Default::default()
+        };
+        let table = config.to_value_table().unwrap();
+        assert_eq!(
+            AudioConfig::from_value_table(&table).unwrap().mix_layout,
+            Some(layout.clone())
+        );
+        let encoded = toml::to_string(&config).unwrap();
+        assert_eq!(
+            toml::from_str::<AudioConfig>(&encoded).unwrap().mix_layout,
+            Some(layout)
+        );
+    }
+    assert_eq!(
+        AudioConfig::from_value_table(&Table::new())
+            .unwrap()
+            .mix_layout,
+        None
+    );
+    for input in [
+        r#"mix_layout = { kind = "discrete", channels = 65 }"#,
+        r#"mix_layout = { kind = "speakers", speakers = ["front_left", "front_left"] }"#,
+    ] {
+        let table: Table = toml::from_str(input).unwrap();
+        assert!(AudioConfig::from_value_table(&table).is_err());
+    }
+}
+
+#[test]
 fn default_sample_rate_is_48000() {
     let config = AudioConfig::default();
     assert_eq!(config.sample_rate, 48000);

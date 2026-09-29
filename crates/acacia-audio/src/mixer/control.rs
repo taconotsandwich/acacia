@@ -15,6 +15,7 @@ pub(crate) struct RenderResources {
     pub meters: Arc<[Arc<BusMeter>]>,
     pub limits: RenderLimits,
     pub sample_rate: u32,
+    pub mix_layout: Arc<crate::SpeakerLayout>,
 }
 
 #[derive(Debug, Clone)]
@@ -193,7 +194,11 @@ impl AudioMixer {
             meters: (0..layout.routes.len())
                 .map(|_| Arc::new(BusMeter::default()))
                 .collect(),
-            limits: RenderLimits::new(config.buffer_size as usize, 2),
+            limits: RenderLimits::new(
+                config.buffer_size as usize,
+                config.resolved_mix_layout(2).channels(),
+            ),
+            mix_layout: Arc::new(config.resolved_mix_layout(2)),
             sample_rate: config.sample_rate,
         });
         let buses = layout

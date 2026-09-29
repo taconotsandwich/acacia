@@ -10,7 +10,10 @@ impl AudioState {
         let Some(matrix) = matrix else {
             return Ok(());
         };
-        let output = self.mix_format().map_or(2, |format| format.channels);
+        let output = self.mix_format().map_or_else(
+            || self.runtime_config.resolved_mix_layout(2).channels() as u16,
+            |format| format.channels,
+        );
         if matrix.input_channels() != usize::from(channels)
             || matrix.output_channels() != usize::from(output)
         {

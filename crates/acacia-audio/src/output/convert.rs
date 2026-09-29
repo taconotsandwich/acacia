@@ -41,6 +41,7 @@ impl OutputCursor {
 /// starts. A retired device keeps its own scratch until its owner drops it.
 pub(super) struct FormatAdapter {
     source: AudioPcmFormat,
+    mix_matrix: Option<crate::ChannelMixMatrix>,
     pub(super) destination: AudioPcmFormat,
     source_pcm: Vec<f32>,
     bank_pcm: Vec<f32>,
@@ -50,9 +51,14 @@ pub(super) struct FormatAdapter {
 }
 
 impl FormatAdapter {
-    pub(super) fn new(source: AudioPcmFormat, destination: AudioPcmFormat) -> Result<Self, String> {
+    pub(super) fn new(
+        source: AudioPcmFormat,
+        destination: AudioPcmFormat,
+        layout: &crate::SpeakerLayout,
+    ) -> Result<Self, String> {
         if source.sample_rate == 0
             || destination.sample_rate == 0
+            || layout.channels() != usize::from(source.channels)
             || !(1..=64).contains(&source.channels)
             || !(1..=64).contains(&destination.channels)
         {
@@ -69,8 +75,23 @@ impl FormatAdapter {
         }
         let mut scratch = ResampleScratch::default();
         scratch.prepare_rate(source.sample_rate as f64 / destination.sample_rate as f64);
+        let destination_layout = crate::SpeakerLayout::for_channels(destination.channels)
+            .map_err(|error| error.to_string())?;
+        let matrix = crate::ChannelMixMatrix::for_layouts(layout, &destination_layout);
+        let identity = source.channels == destination.channels
+            && matrix.gains().iter().enumerate().all(|(index, gain)| {
+                *gain
+                    == if index / usize::from(source.channels)
+                        == index % usize::from(source.channels)
+                    {
+                        1.0
+                    } else {
+                        0.0
+                    }
+            });
         Ok(Self {
             source,
+            mix_matrix: (!identity).then_some(matrix),
             destination,
             source_pcm: vec![0.0; frames * usize::from(source.channels)],
             bank_pcm: Vec::with_capacity(frames * 8),
@@ -111,7 +132,7 @@ impl FormatAdapter {
         }
         let channels = usize::from(self.source.channels);
         let device_channels = usize::from(self.destination.channels);
-        if self.source == self.destination && cursor.phase == 0.0 {
+        if self.source == self.destination && self.mix_matrix.is_none() && cursor.phase == 0.0 {
             let missing = consumer.render(output);
             cursor.advance(output, output.len() / channels, channels);
             return missing;
@@ -173,7 +194,11 @@ impl FormatAdapter {
                 .chunks_exact(channels)
                 .zip(chunk.chunks_exact_mut(device_channels))
             {
-                crate::resample::remix_frame(source, destination);
+                if let Some(matrix) = &self.mix_matrix {
+                    matrix.process_frame(source, destination);
+                } else {
+                    destination.copy_from_slice(source);
+                }
             }
             cursor.advance(input, consumed, channels);
             cursor.phase = next - consumed as f64;

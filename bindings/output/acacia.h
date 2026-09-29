@@ -2518,6 +2518,7 @@ acacia_status_code acacia_audio_resume_session(void);
 uint8_t acacia_audio_output_device_selection_supported(void);
 int32_t acacia_audio_get_output_format(acacia_audio_output_format* out);
 int32_t acacia_audio_get_mix_format(acacia_audio_pcm_format* out);
+int32_t acacia_audio_get_mix_layout(acacia_audio_speaker_layout* out);
 int32_t acacia_audio_get_output_device_id(uint8_t* out, int32_t capacity);
 int32_t acacia_audio_get_output_device_name(uint8_t* out, int32_t capacity);
 int32_t acacia_audio_get_output_error(uint8_t* out, int32_t capacity);

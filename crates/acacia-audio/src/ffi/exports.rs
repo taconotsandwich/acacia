@@ -123,6 +123,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_get_session_error,
         acacia_audio_resume_session,
         acacia_audio_get_mix_format,
+        acacia_audio_get_mix_layout,
         acacia_audio_get_output_device_id,
         acacia_audio_get_output_device_name,
         acacia_audio_get_output_error,

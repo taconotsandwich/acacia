@@ -28,6 +28,8 @@ pub use mixer::{BusConfig, MasterConfig, SendConfig, SendTap, SidechainConfig, V
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct AudioConfig {
     pub sample_rate: u32,
+    #[serde(default)]
+    pub mix_layout: Option<crate::SpeakerLayout>,
     pub buffer_size: u32,
     pub physical_voices: u32,
     pub virtual_voices: u32,
@@ -56,6 +58,7 @@ impl Default for AudioConfig {
     fn default() -> Self {
         Self {
             sample_rate: 48000,
+            mix_layout: None,
             buffer_size: 512,
             physical_voices: 64,
             virtual_voices: 512,
@@ -100,6 +103,7 @@ impl Default for AudioConfig {
 #[serde(default)]
 struct AudioConfigTable {
     sample_rate: u32,
+    mix_layout: Option<crate::SpeakerLayout>,
     buffer_size: u32,
     physical_voices: u32,
     virtual_voices: u32,
@@ -123,6 +127,7 @@ impl Default for AudioConfigTable {
         let config = AudioConfig::default();
         Self {
             sample_rate: config.sample_rate,
+            mix_layout: config.mix_layout.clone(),
             buffer_size: config.buffer_size,
             physical_voices: config.physical_voices,
             virtual_voices: config.virtual_voices,
@@ -145,6 +150,7 @@ impl From<AudioConfigTable> for AudioConfig {
     fn from(table: AudioConfigTable) -> Self {
         Self {
             sample_rate: table.sample_rate,
+            mix_layout: table.mix_layout,
             buffer_size: table.buffer_size,
             physical_voices: table.physical_voices,
             virtual_voices: table.virtual_voices,
@@ -167,6 +173,7 @@ impl From<&AudioConfig> for AudioConfigTable {
     fn from(config: &AudioConfig) -> Self {
         Self {
             sample_rate: config.sample_rate,
+            mix_layout: config.mix_layout.clone(),
             buffer_size: config.buffer_size,
             physical_voices: config.physical_voices,
             virtual_voices: config.virtual_voices,
@@ -214,6 +221,15 @@ where
 }
 
 impl AudioConfig {
+    pub(crate) fn resolved_mix_layout(&self, default_channels: usize) -> crate::SpeakerLayout {
+        self.mix_layout.clone().unwrap_or_else(|| {
+            crate::SpeakerLayout::for_channels(
+                default_channels.clamp(1, crate::MAX_AUDIO_CHANNELS) as u16
+            )
+            .expect("bounded mixer channels")
+        })
+    }
+
     pub(crate) fn validate(&self) -> Result<(), SettingsError> {
         for (field, value) in [
             ("sample_rate", self.sample_rate),
@@ -233,10 +249,10 @@ impl AudioConfig {
                 field: "buffer_size".to_string(),
                 message: format!("{} is outside the usize range", self.buffer_size),
             })?;
-        if buffer_size.checked_mul(2).is_none() {
+        if buffer_size.checked_mul(crate::MAX_AUDIO_CHANNELS).is_none() {
             return Err(SettingsError::InvalidValue {
                 field: "buffer_size".to_string(),
-                message: "is too large for a stereo sample buffer".to_string(),
+                message: "is too large for the maximum mixer channel count".to_string(),
             });
         }
         if self.virtual_voices < self.physical_voices {

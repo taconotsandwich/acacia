@@ -24,6 +24,7 @@ struct Block {
 }
 
 pub(super) struct PreparedConsumer {
+    pub(super) mix_layout: Arc<crate::SpeakerLayout>,
     ready: rtrb::Consumer<Box<Block>>,
     recycled: rtrb::Producer<Box<Block>>,
     current: Option<Box<Block>>,
@@ -75,6 +76,7 @@ impl RenderProducer {
             config.sample_rate,
         );
         control.set_render_resources(&mixer);
+        let mix_layout = mixer.render_resources().mix_layout;
         let clock = mixer.clock_handle();
         mixer.clock = Arc::new(clock.render_clock());
         let delivery = DeliveryQueue::default();
@@ -86,6 +88,7 @@ impl RenderProducer {
         ));
         let device_frames = Arc::new(AtomicUsize::new(config.buffer_size.max(1) as usize));
         let consumer = PreparedConsumer {
+            mix_layout,
             ready: ready_rx,
             recycled: recycled_tx,
             current: None,

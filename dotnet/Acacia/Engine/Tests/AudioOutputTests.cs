@@ -27,6 +27,7 @@ public class AudioOutputTests
         Assert.Throws<InvalidOperationException>(() => Audio.OutputFormat);
         Assert.Throws<InvalidOperationException>(() => Audio.OutputDeviceSelectionSupported);
         Assert.Throws<InvalidOperationException>(() => Audio.MixFormat);
+        Assert.Throws<InvalidOperationException>(() => Audio.MixLayout);
         Assert.Throws<InvalidOperationException>(() => Audio.SessionState);
         Assert.Throws<InvalidOperationException>(() => Audio.SessionError);
         Assert.Throws<InvalidOperationException>(() => Audio.ResumeSession());
