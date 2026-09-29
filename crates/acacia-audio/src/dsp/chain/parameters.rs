@@ -3,7 +3,7 @@ use crate::voice::effect_modulation::Modulators;
 use crate::voice::modulation::block::ModulationBlock;
 
 #[derive(Debug)]
-struct ParameterState {
+pub(super) struct ParameterState {
     base: Option<f32>,
     modulated: bool,
     curve: crate::AutomationCurve,
@@ -13,8 +13,10 @@ struct ParameterState {
 #[derive(Debug)]
 pub struct PreparedEffect {
     pub(crate) processor: Box<dyn DspEffect>,
-    parameters: Box<[ParameterState]>,
-    reload: bool,
+    pub(super) parameters: Box<[ParameterState]>,
+    pub(crate) reload: bool,
+    pub(crate) preparation: Option<Box<super::EffectPreparation>>,
+    pub(crate) processed: bool,
 }
 
 impl PreparedEffect {
@@ -30,6 +32,8 @@ impl PreparedEffect {
             processor,
             parameters,
             reload: false,
+            preparation: None,
+            processed: false,
         }
     }
 
@@ -43,11 +47,9 @@ impl PreparedEffect {
     }
 
     #[cfg(feature = "convolution")]
-    pub(crate) fn reload(processor: Box<dyn DspEffect>) -> Self {
-        Self {
-            reload: true,
-            ..Self::new(processor)
-        }
+    pub(crate) fn reload(mut self) -> Self {
+        self.reload = true;
+        self
     }
 
     pub(super) fn preserves_identity_of(&self, previous: &Self) -> bool {
@@ -129,6 +131,7 @@ impl PreparedEffect {
         block: ProcessBlock,
         modulation: Option<(usize, &ModulationBlock)>,
     ) {
+        self.processed = true;
         let ProcessBlock {
             frames,
             channels,

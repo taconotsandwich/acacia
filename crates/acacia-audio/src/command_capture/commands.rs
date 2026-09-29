@@ -9,6 +9,7 @@ macro_rules! value_commands {
         pub enum RecordedAudioCommand {
             $($name { $($field: $ty),* },)*
             Playback { playback: Box<super::source::RecordedPlayback> },
+            Prepared { command: Box<super::RecordedPreparedCommand> },
             /// A command whose owned replay recipe is not available.
             Unavailable { command: String },
         }
@@ -18,6 +19,7 @@ macro_rules! value_commands {
         enum BorrowedCommand<'a> {
             $($name { $($field: &'a $ty),* },)*
             Playback { playback: Box<super::source::BorrowedPlayback<'a>> },
+            Prepared { command: Box<super::prepared::BorrowedPrepared<'a>> },
             Unavailable { command: &'static str },
         }
 
@@ -26,7 +28,10 @@ macro_rules! value_commands {
                 $(AudioCommand::$name { $($field),* } => BorrowedCommand::$name { $($field),* },)*
                 other => match super::source::BorrowedPlayback::capture(other) {
                     Some(playback) => BorrowedCommand::Playback { playback: Box::new(playback) },
-                    None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                    None => match super::prepared::BorrowedPrepared::capture(other) {
+                        Some(command) => BorrowedCommand::Prepared { command: Box::new(command) },
+                        None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                    },
                 },
             };
             let mut writer = LimitedWriter { bytes: Vec::new(), limit };
@@ -41,6 +46,7 @@ macro_rules! value_commands {
                 Ok(match self {
                     $(Self::$name { $($field),* } => AudioCommand::$name { $($field),* },)*
                     Self::Playback { playback } => return playback.prepare(layout, rate),
+                    Self::Prepared { command } => return command.prepare(),
                     Self::Unavailable { .. } => return Err(super::replay::invalid("recording contains an unavailable replay recipe")),
                 })
             }
@@ -62,6 +68,9 @@ value_commands! {
     SetVoiceVolume { voice_id: VoiceId, volume: f32, fade: Fade },
     SetVoiceDucking { voice_id: VoiceId, gain: f32, fade: Fade, dsp_sample: u64 },
     SetBusModulator { bus: BusId, slot: usize, modulator: Option<crate::Modulator> },
+    ControlBusModulator { bus: BusId, slot: usize, action: crate::ModulatorAction },
+    ControlVoiceModulator { voice_id: VoiceId, slot: usize, action: crate::ModulatorAction },
+    SetBusSidechain { bus: BusId, sidechain: Option<crate::mixer::topology::SidechainDuck> },
     SetVoiceTapeSpeed { voice_id: VoiceId, speed: f32, ramp: Fade },
     SetVoicePlaybackRate { voice_id: VoiceId, playback_rate: f32 },
     SetVoicePan { voice_id: VoiceId, pan: f32 },

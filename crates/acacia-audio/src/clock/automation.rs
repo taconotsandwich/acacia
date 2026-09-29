@@ -8,7 +8,7 @@ use crate::{AudioError, FadeShape};
 
 /// A scalar value at an absolute DSP sample. The target defines its units and
 /// range; `shape` describes the transition to the following point.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AutomationPoint {
     pub dsp_sample: u64,
     pub value: f32,

@@ -95,8 +95,8 @@ impl AudioState {
     fn submit_voice_impulse(
         &self,
         handle: EffectHandle,
-        mut effect: Box<dyn DspEffect>,
-    ) -> Result<(), Box<dyn DspEffect>> {
+        mut effect: crate::dsp::chain::PreparedEffect,
+    ) -> Result<(), crate::dsp::chain::PreparedEffect> {
         let EffectTarget::Voice(voice) = handle.target else {
             return Err(effect);
         };
@@ -123,7 +123,7 @@ impl AudioState {
                 AudioCommand::SetVoiceEffect {
                     effect: Some(effect),
                     ..
-                } => effect.into_effect(),
+                } => effect,
                 _ => unreachable!("refused command preserves its payload"),
             })
     }

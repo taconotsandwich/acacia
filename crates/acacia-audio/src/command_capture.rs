@@ -15,6 +15,10 @@ pub(crate) mod timeline;
 pub use timeline::AudioRecordedRenderBlock;
 mod source;
 pub use source::{RecordedPlayback, RecordedSource, RecordedTimeStretch, RecordedVoiceStart};
+mod effects;
+pub use effects::{RecordedEffect, RecordedEffectChain};
+mod prepared;
+pub use prepared::RecordedPreparedCommand;
 mod replay;
 pub use replay::AudioCommandReplay;
 

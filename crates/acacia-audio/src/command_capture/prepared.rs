@@ -1,0 +1,275 @@
+use super::effects::{BorrowedEffect, BorrowedEffectChain};
+use super::{RecordedEffect, RecordedEffectChain, RecordedTimeStretch};
+use crate::{AudioCommand, AudioError, EffectTarget, VoiceId};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "operation", rename_all = "snake_case")]
+pub enum RecordedPreparedCommand<
+    E = RecordedEffect,
+    C = RecordedEffectChain,
+    P = Vec<crate::AutomationPoint>,
+> {
+    SetEffect {
+        target: EffectTarget,
+        slot: usize,
+        effect: Option<E>,
+        bypass: bool,
+    },
+    SetVoicePreset {
+        voice_id: VoiceId,
+        effects: Box<C>,
+        sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+        modulators: Box<[Option<crate::Modulator>; crate::MAX_MODULATORS]>,
+        time_stretch: Option<RecordedTimeStretch>,
+    },
+    SetVoiceTimeStretch {
+        voice_id: VoiceId,
+        options: crate::TimeStretchOptions,
+        prepared: Option<RecordedTimeStretch>,
+    },
+    SetAutomation {
+        target: crate::ClockAutomationTarget,
+        points: P,
+        prepared: Option<RecordedTimeStretch>,
+    },
+    SetVoiceModulator {
+        voice_id: VoiceId,
+        slot: usize,
+        modulator: Option<crate::Modulator>,
+        initial_control: Option<crate::ModulatorAction>,
+        prepared: Option<RecordedTimeStretch>,
+    },
+}
+
+pub(super) type BorrowedPrepared<'a> = RecordedPreparedCommand<
+    BorrowedEffect<'a>,
+    BorrowedEffectChain<'a>,
+    &'a [crate::AutomationPoint],
+>;
+
+impl<'a> BorrowedPrepared<'a> {
+    pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
+        let stretch = |prepared: &Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>| {
+            prepared.as_deref().map(RecordedTimeStretch::capture)
+        };
+        Some(match command {
+            AudioCommand::SetVoiceEffect {
+                voice_id,
+                slot,
+                effect,
+                bypass,
+            } => Self::SetEffect {
+                target: EffectTarget::Voice(*voice_id),
+                slot: *slot,
+                bypass: *bypass,
+                effect: match effect {
+                    Some(effect) => Some(BorrowedEffect::capture(effect)?),
+                    None => None,
+                },
+            },
+            AudioCommand::SetBusEffect {
+                bus,
+                slot,
+                effect,
+                bypass,
+            } => Self::SetEffect {
+                target: EffectTarget::Bus(*bus),
+                slot: *slot,
+                bypass: *bypass,
+                effect: match effect {
+                    Some(effect) => Some(BorrowedEffect::capture(effect)?),
+                    None => None,
+                },
+            },
+            AudioCommand::SetVoicePreset {
+                voice_id,
+                effects,
+                sends,
+                modulators,
+                time_stretch,
+            } => Self::SetVoicePreset {
+                voice_id: *voice_id,
+                effects: Box::new(BorrowedEffectChain::capture(effects)?),
+                sends: *sends,
+                modulators: Box::new(*modulators),
+                time_stretch: stretch(time_stretch),
+            },
+            AudioCommand::SetVoiceTimeStretch {
+                voice_id,
+                options,
+                prepared,
+            } => Self::SetVoiceTimeStretch {
+                voice_id: *voice_id,
+                options: *options,
+                prepared: stretch(prepared),
+            },
+            AudioCommand::SetAutomation {
+                target,
+                curve,
+                prepared,
+            } => Self::SetAutomation {
+                target: *target,
+                points: curve.points(),
+                prepared: stretch(prepared),
+            },
+            AudioCommand::SetVoiceModulator {
+                voice_id,
+                slot,
+                modulator,
+                initial_control,
+                prepared,
+            } => Self::SetVoiceModulator {
+                voice_id: *voice_id,
+                slot: *slot,
+                modulator: *modulator,
+                initial_control: *initial_control,
+                prepared: stretch(prepared),
+            },
+            _ => return None,
+        })
+    }
+}
+
+impl RecordedPreparedCommand {
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        let stretch = match self {
+            Self::SetEffect { slot, effect, .. } => {
+                if *slot >= crate::dsp::chain::MAX_EFFECTS {
+                    return Err(super::replay::invalid("effect slot is out of range"));
+                }
+                if let Some(effect) = effect {
+                    effect.validate()?;
+                }
+                None
+            }
+            Self::SetVoicePreset {
+                effects,
+                modulators,
+                time_stretch,
+                ..
+            } => {
+                effects.validate()?;
+                for modulator in modulators.iter().flatten() {
+                    modulator.validate()?;
+                }
+                time_stretch.as_ref()
+            }
+            Self::SetVoiceTimeStretch {
+                options, prepared, ..
+            } => {
+                options.validate()?;
+                prepared.as_ref()
+            }
+            Self::SetAutomation {
+                target,
+                points,
+                prepared,
+            } => {
+                let curve = crate::AutomationCurve::new(points)?;
+                target.validate(&curve)?;
+                if let crate::ClockAutomationTarget::EffectParameter { effect, index } = target
+                    && (effect.slot >= crate::dsp::chain::MAX_EFFECTS
+                        || *index >= crate::dsp::MAX_DSP_PARAMETERS)
+                {
+                    return Err(super::replay::invalid(
+                        "automation effect parameter is out of range",
+                    ));
+                }
+                prepared.as_ref()
+            }
+            Self::SetVoiceModulator {
+                slot,
+                modulator,
+                initial_control,
+                prepared,
+                ..
+            } => {
+                crate::voice::modulation::control::validate_slot(*slot)?;
+                if let Some(modulator) = modulator {
+                    modulator.validate()?;
+                    if let Some(action) = initial_control {
+                        action.validate(*modulator)?;
+                    }
+                }
+                prepared.as_ref()
+            }
+        };
+        if let Some(stretch) = stretch {
+            stretch.validate()?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn prepare(self) -> Result<AudioCommand, AudioError> {
+        self.validate()?;
+        Ok(match self {
+            Self::SetEffect {
+                target,
+                slot,
+                effect,
+                bypass,
+            } => {
+                let effect = effect.map(RecordedEffect::prepare).transpose()?;
+                match target {
+                    EffectTarget::Bus(bus) => AudioCommand::SetBusEffect {
+                        bus,
+                        slot,
+                        effect,
+                        bypass,
+                    },
+                    EffectTarget::Voice(voice_id) => AudioCommand::SetVoiceEffect {
+                        voice_id,
+                        slot,
+                        effect,
+                        bypass,
+                    },
+                }
+            }
+            Self::SetVoicePreset {
+                voice_id,
+                effects,
+                sends,
+                modulators,
+                time_stretch,
+            } => AudioCommand::SetVoicePreset {
+                voice_id,
+                effects: (*effects).prepare()?,
+                sends,
+                modulators: *modulators,
+                time_stretch: time_stretch.map(RecordedTimeStretch::prepare).transpose()?,
+            },
+            Self::SetVoiceTimeStretch {
+                voice_id,
+                options,
+                prepared,
+            } => AudioCommand::SetVoiceTimeStretch {
+                voice_id,
+                options,
+                prepared: prepared.map(RecordedTimeStretch::prepare).transpose()?,
+            },
+            Self::SetAutomation {
+                target,
+                points,
+                prepared,
+            } => AudioCommand::SetAutomation {
+                target,
+                curve: crate::AutomationCurve::new(&points)?,
+                prepared: prepared.map(RecordedTimeStretch::prepare).transpose()?,
+            },
+            Self::SetVoiceModulator {
+                voice_id,
+                slot,
+                modulator,
+                initial_control,
+                prepared,
+            } => AudioCommand::SetVoiceModulator {
+                voice_id,
+                slot,
+                modulator,
+                initial_control,
+                prepared: prepared.map(RecordedTimeStretch::prepare).transpose()?,
+            },
+        })
+    }
+}

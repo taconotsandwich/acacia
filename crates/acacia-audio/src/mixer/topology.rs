@@ -6,7 +6,7 @@ pub const MAX_BUSES: usize = 64;
 pub const MAX_DYNAMIC_SENDS: usize = 32;
 pub const MAX_CONFIG_SENDS: usize = 256;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SidechainDuck {
     pub key_bus: BusId,
     pub threshold_db: f32,

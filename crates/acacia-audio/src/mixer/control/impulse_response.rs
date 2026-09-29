@@ -1,11 +1,12 @@
 use super::*;
+use crate::dsp::chain::PreparedEffect;
 use crate::{AudioClip, AudioClipData, DspEffectConfig};
 use acacia_loader::{Handle, HandleState};
 
 pub(crate) struct PendingImpulse {
     config: DspEffectConfig,
     handle: Option<Handle<AudioClip>>,
-    prepared: Option<std::sync::Mutex<Box<dyn DspEffect>>>,
+    prepared: Option<std::sync::Mutex<PreparedEffect>>,
 }
 
 pub(crate) fn audio_impulse_response_update(
@@ -152,8 +153,8 @@ impl AudioMixer {
     fn submit_impulse(
         &self,
         handle: EffectHandle,
-        mut effect: Box<dyn DspEffect>,
-    ) -> Result<(), Box<dyn DspEffect>> {
+        mut effect: PreparedEffect,
+    ) -> Result<(), PreparedEffect> {
         let (bus, slot) = self
             .validate_effect_handle(handle)
             .expect("validated convolution effect");
@@ -183,7 +184,7 @@ impl AudioMixer {
                 AudioCommand::SetBusEffect {
                     effect: Some(effect),
                     ..
-                } => effect.into_effect(),
+                } => effect,
                 _ => unreachable!("refused command preserves its payload"),
             })
     }
@@ -210,7 +211,7 @@ pub(crate) fn prepare_impulse_clip(
     limits: RenderLimits,
     rate: u32,
     layout: &crate::SpeakerLayout,
-) -> Result<Box<dyn DspEffect>, AudioError> {
+) -> Result<PreparedEffect, AudioError> {
     let AudioClipData::Buffer(samples) = &clip.data else {
         return Err(AudioError::Decode(
             "impulse response must be imported as buffered audio".into(),
@@ -281,7 +282,7 @@ pub(crate) fn prepare_impulse_clip(
     if let Some(error) = error {
         return Err(error);
     }
-    Ok(effect)
+    Ok(PreparedEffect::configured(effect, config, limits, rate).with_impulse(samples, channels))
 }
 
 impl PendingImpulse {
@@ -293,7 +294,7 @@ impl PendingImpulse {
         }
     }
 
-    pub(crate) fn retry(&mut self, effect: Box<dyn DspEffect>) {
+    pub(crate) fn retry(&mut self, effect: PreparedEffect) {
         self.prepared = Some(std::sync::Mutex::new(effect));
     }
 
@@ -303,7 +304,7 @@ impl PendingImpulse {
         rate: u32,
         layout: &crate::SpeakerLayout,
         resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
-    ) -> Result<Option<Box<dyn DspEffect>>, AudioError> {
+    ) -> Result<Option<PreparedEffect>, AudioError> {
         if self.prepared.is_none() {
             let DspEffectConfig::ConvolutionReverb { ir, .. } = &self.config else {
                 unreachable!()

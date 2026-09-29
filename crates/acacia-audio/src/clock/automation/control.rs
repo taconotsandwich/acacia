@@ -2,7 +2,7 @@ use super::AutomationCurve;
 use crate::{AudioError, BusId, SendTap, VoiceId};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ClockAutomationTarget {
     /// Multiplies the voice's base gain and volume fades before modulation.
     VoiceGain(VoiceId),

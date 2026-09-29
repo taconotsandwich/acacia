@@ -177,7 +177,7 @@ impl AudioState {
     ) -> Result<EffectHandle, AudioError> {
         let slot = self.free_effect_slot(voice)?;
         let (limits, rate) = self.effect_format();
-        let effect = config.build(limits.max_frames, limits.out_channels, rate);
+        let effect = crate::dsp::chain::PreparedEffect::from_config(config, limits, rate);
         self.install_voice_effect(voice, slot, Some(effect))?;
         #[cfg(feature = "convolution")]
         self.queue_voice_impulse(voice, slot, config);
@@ -226,7 +226,11 @@ impl AudioState {
                 "a custom effect must report the Custom kind",
             ));
         }
-        self.install_voice_effect(voice, slot, Some(effect))?;
+        self.install_voice_effect(
+            voice,
+            slot,
+            Some(crate::dsp::chain::PreparedEffect::new(effect)),
+        )?;
         let effect = self.tracked_voices[&voice].effects[slot]
             .as_ref()
             .expect("installed effect");
@@ -241,16 +245,16 @@ impl AudioState {
         &mut self,
         voice: VoiceId,
         slot: usize,
-        effect: Option<Box<dyn DspEffect>>,
+        effect: Option<crate::dsp::chain::PreparedEffect>,
     ) -> Result<(), AudioError> {
         debug_assert!(slot < MAX_EFFECTS);
         let control = effect
             .as_ref()
-            .map(|effect| EffectControl::from_effect(effect.as_ref()));
+            .map(|effect| EffectControl::from_effect(effect.effect()));
         self.command_sink().send(AudioCommand::SetVoiceEffect {
             voice_id: voice,
             slot,
-            effect: effect.map(crate::dsp::chain::PreparedEffect::new),
+            effect,
             bypass: false,
         })?;
         let tracked = self

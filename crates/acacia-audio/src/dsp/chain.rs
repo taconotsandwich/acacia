@@ -8,6 +8,8 @@ mod order;
 pub(crate) use order::EffectOrder;
 mod parameters;
 pub use parameters::PreparedEffect;
+mod preparation;
+pub use preparation::{EffectImpulse, EffectPreparation};
 
 pub const MAX_EFFECTS: usize = 8;
 
@@ -55,11 +57,7 @@ impl EffectChain {
             ..Self::default()
         };
         for (slot, config) in chain.slots.iter_mut().zip(config) {
-            *slot = Some(PreparedEffect::new(config.build(
-                limits.max_frames,
-                limits.out_channels,
-                rate,
-            )));
+            *slot = Some(PreparedEffect::from_config(config, limits, rate));
         }
         chain
     }

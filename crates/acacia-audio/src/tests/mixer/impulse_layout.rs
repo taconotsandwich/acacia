@@ -68,7 +68,7 @@ fn impulse_preparation_resamples_and_reorders_named_channels() {
             &destination,
         )
         .unwrap();
-        verify(&mut *effect, &destination);
+        verify(effect.processor.as_mut(), &destination);
     }
     let stereo = impulse(&SpeakerLayout::stereo());
     let limits = RenderLimits::new(8, 2);

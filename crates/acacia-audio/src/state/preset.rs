@@ -55,18 +55,15 @@ impl AudioState {
         let (limits, rate) = self.effect_format();
         for (slot, preset) in preset.effects.iter().enumerate() {
             let values = preset.parameter_values()?;
-            let mut effect = preset
-                .effect
-                .build(limits.max_frames, limits.out_channels, rate);
+            let mut effect =
+                crate::dsp::chain::PreparedEffect::from_config(&preset.effect, limits, rate);
             for (index, value) in values.into_iter().enumerate() {
                 effect.set_param(index, value.into());
             }
-            let mut control = EffectControl::from_effect(effect.as_ref());
+            let mut control = EffectControl::from_effect(effect.effect());
             control.bypass = preset.bypass;
             prepared.controls[slot] = Some(control);
-            prepared
-                .chain
-                .install(slot, Some(crate::dsp::chain::PreparedEffect::new(effect)));
+            prepared.chain.install(slot, Some(effect));
             prepared.chain.bypass[slot] = preset.bypass;
         }
         Ok(prepared)

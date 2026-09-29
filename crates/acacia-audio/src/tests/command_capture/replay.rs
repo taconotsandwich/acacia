@@ -1,6 +1,9 @@
 use super::*;
 use crate::*;
 
+#[path = "effects.rs"]
+mod effects;
+
 struct Run {
     audio: AudioState,
     rx: crossbeam_channel::Receiver<AudioCommand>,
@@ -34,7 +37,11 @@ impl Run {
 
     fn render(&mut self, frames: usize) {
         for command in self.rx.try_iter() {
-            self.mixer.apply_command(command).unwrap();
+            let operations = crate::test_allocation::measure_memory_operations(|| {
+                self.mixer.apply_command(command).unwrap();
+            });
+            assert_eq!(operations.allocations, 0);
+            assert_eq!(operations.deallocations, 0);
         }
         let mut samples = vec![0.0; frames * 2];
         let operations = crate::test_allocation::measure_memory_operations(|| {

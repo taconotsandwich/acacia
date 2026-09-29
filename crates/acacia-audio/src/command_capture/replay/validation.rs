@@ -26,17 +26,6 @@ pub(super) fn log(log: &AudioCommandCaptureLog) -> Result<(usize, u64, usize), A
     {
         return Err(invalid("recorded render format exceeds replay limits"));
     }
-    #[cfg(feature = "convolution")]
-    if log
-        .config
-        .master
-        .effects
-        .iter()
-        .chain(log.config.buses.iter().flat_map(|bus| &bus.effects))
-        .any(|effect| matches!(effect, crate::DspEffectConfig::ConvolutionReverb { .. }))
-    {
-        return Err(invalid("convolution replay requires recorded impulse data"));
-    }
     let channels = log.render_blocks.first().map_or_else(
         || log.config.resolved_mix_layout(2).channels(),
         |block| usize::from(block.channels),
@@ -123,6 +112,11 @@ pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Resul
             return Err(invalid("recording contains an unavailable replay recipe"));
         }
         AudioCommand::Playback { playback } => playback.validate(rate)?,
+        AudioCommand::Prepared { command } => command.validate()?,
+        AudioCommand::ControlBusModulator { slot, .. }
+        | AudioCommand::ControlVoiceModulator { slot, .. } => {
+            crate::voice::modulation::control::validate_slot(*slot)?;
+        }
         AudioCommand::MoveEffect { slot, position, .. }
             if *slot >= crate::dsp::chain::MAX_EFFECTS
                 || *position >= crate::dsp::chain::MAX_EFFECTS =>

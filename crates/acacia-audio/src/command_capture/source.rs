@@ -10,7 +10,8 @@ pub struct RecordedTimeStretch {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedVoiceStart {
+pub struct RecordedVoiceStart<E = super::RecordedEffectChain> {
+    pub effects: E,
     pub ambisonic: Option<(crate::AmbisonicOptions, glam::Quat)>,
     pub mix_matrix: Option<crate::ChannelMixMatrix>,
     pub default_mix_matrix: Option<crate::ChannelMixMatrix>,
@@ -35,9 +36,9 @@ pub struct RecordedVoiceStart {
     pub spatial: Option<crate::SpatialParams>,
 }
 
-impl RecordedVoiceStart {
-    fn capture(start: &VoiceStart) -> Option<Self> {
-        if start.spatializer.is_some() || start.effects.slots.iter().any(Option::is_some) {
+impl<'a> RecordedVoiceStart<super::effects::BorrowedEffectChain<'a>> {
+    fn capture(start: &'a VoiceStart) -> Option<Self> {
+        if start.spatializer.is_some() {
             return None;
         }
         let start_at = match &start.start_at {
@@ -46,6 +47,7 @@ impl RecordedVoiceStart {
             None => None,
         };
         Some(Self {
+            effects: super::effects::BorrowedEffectChain::capture(&start.effects)?,
             ambisonic: start
                 .ambisonic
                 .as_ref()
@@ -80,7 +82,9 @@ impl RecordedVoiceStart {
             spatial: start.spatial.clone(),
         })
     }
+}
 
+impl RecordedVoiceStart {
     fn prepare(
         self,
         channels: u16,
@@ -97,6 +101,7 @@ impl RecordedVoiceStart {
             })
             .transpose()?;
         Ok(VoiceStart {
+            effects: self.effects.prepare()?,
             ambisonic,
             resample_history: crate::PreparedResampleHistory::new(channels)?,
             mix_matrix: self.mix_matrix,
@@ -129,7 +134,15 @@ impl RecordedVoiceStart {
 }
 
 impl RecordedTimeStretch {
-    fn prepare(self) -> Result<Box<crate::voice::time_stretch::PreparedTimeStretch>, AudioError> {
+    pub(super) fn capture(prepared: &crate::voice::time_stretch::PreparedTimeStretch) -> Self {
+        Self {
+            options: prepared.options,
+            channels: prepared.channels as u16,
+            sample_rate: prepared.sample_rate,
+        }
+    }
+
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
         self.options.validate()?;
         if self.channels == 0
             || usize::from(self.channels) > crate::MAX_AUDIO_CHANNELS
@@ -137,6 +150,13 @@ impl RecordedTimeStretch {
         {
             return Err(super::replay::invalid("invalid time-stretch format"));
         }
+        Ok(())
+    }
+
+    pub(super) fn prepare(
+        self,
+    ) -> Result<Box<crate::voice::time_stretch::PreparedTimeStretch>, AudioError> {
+        self.validate()?;
         Ok(Box::new(
             crate::voice::time_stretch::PreparedTimeStretch::new(
                 self.options,
@@ -178,7 +198,7 @@ pub enum RecordedSource {
 pub(super) struct BorrowedPlayback<'a> {
     voice_id: crate::VoiceId,
     source: BorrowedSource<'a>,
-    start: RecordedVoiceStart,
+    start: RecordedVoiceStart<super::effects::BorrowedEffectChain<'a>>,
 }
 
 #[derive(Serialize)]
@@ -285,14 +305,9 @@ impl RecordedPlayback {
             }
         }
         if let Some(stretch) = &self.start.time_stretch {
-            stretch.options.validate()?;
-            if stretch.channels == 0
-                || usize::from(stretch.channels) > crate::MAX_AUDIO_CHANNELS
-                || stretch.sample_rate == 0
-            {
-                return Err(super::replay::invalid("invalid time-stretch format"));
-            }
+            stretch.validate()?;
         }
+        self.start.effects.validate()?;
         if let Some((options, rotation)) = self.start.ambisonic {
             options.validate()?;
             crate::channels::ambisonics::normalize_rotation(rotation)?;

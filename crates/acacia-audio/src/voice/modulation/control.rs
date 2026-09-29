@@ -11,7 +11,7 @@ fn next_id() -> u64 {
 }
 
 /// A render-thread modulator operation; a combined restart/release is atomic.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ModulatorAction {
     Restart { release: bool },
     Release,

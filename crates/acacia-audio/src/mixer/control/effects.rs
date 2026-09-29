@@ -57,7 +57,15 @@ impl AudioMixer {
         self.sender.send(AudioCommand::SetBusEffect {
             bus,
             slot,
-            effect: effect.map(crate::dsp::chain::PreparedEffect::new),
+            effect: effect.map(|effect| match config {
+                Some(config) => crate::dsp::chain::PreparedEffect::configured(
+                    effect,
+                    config,
+                    self.resources.limits,
+                    self.resources.sample_rate,
+                ),
+                None => crate::dsp::chain::PreparedEffect::new(effect),
+            }),
             bypass: false,
         })?;
         self.buses[index]

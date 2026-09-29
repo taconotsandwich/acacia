@@ -289,7 +289,8 @@ fn node_state(
                     rate,
                     &crate::SpeakerLayout::for_channels(channels as u16)?,
                 )
-                .map_err(|error| fail(error.to_string()))?;
+                .map_err(|error| fail(error.to_string()))?
+                .into_effect();
             }
             for (index, value) in effect
                 .parameter_values()
