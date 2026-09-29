@@ -93,6 +93,7 @@ pub(super) fn apply_voice_gains(
         return;
     }
 
+    spatial_state.deactivate(voice.spatializer.as_deref_mut());
     if shape.channels == 2 {
         for frame in 0..shape.frames {
             let (left_gain, right_gain) = constant_power_pan(

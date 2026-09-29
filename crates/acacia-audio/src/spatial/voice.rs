@@ -62,6 +62,15 @@ impl SpatialVoiceState {
             gains[index] =
                 weight * listener.volume * super::listeners::listener_gain(listener, spatial);
         }
+        self.retain(selected, custom);
+        gains
+    }
+
+    pub fn deactivate(&mut self, custom: Option<&mut PreparedSpatializers>) {
+        self.retain(0, custom);
+    }
+
+    fn retain(&mut self, selected: u8, mut custom: Option<&mut PreparedSpatializers>) {
         for (index, state) in self.listeners.iter_mut().enumerate() {
             if selected & (1 << index) == 0 && state.active {
                 state.reset();
@@ -70,7 +79,6 @@ impl SpatialVoiceState {
                 }
             }
         }
-        gains
     }
 
     pub fn tail_frames(

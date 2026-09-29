@@ -376,3 +376,52 @@ fn weighted_hrtf_matches_independently_rendered_listener_impulses() {
     assert!(energy > 0.01);
     assert!(blended.active_voices.is_empty());
 }
+
+#[test]
+fn finite_extreme_positions_preserve_pitch_and_playback_progress() {
+    let mut engine = engine(1);
+    set_listener(&mut engine, 0, Some(listener(-f32::MAX, 1.0)));
+    let monitor = play(&mut engine, 1, &[1.0; 4], VoiceStart::default());
+    engine
+        .apply_command(AudioCommand::SetVoicePosition {
+            voice_id: VoiceId(1),
+            position: Vec3::X * f32::MAX,
+        })
+        .unwrap();
+    close(&render::<2>(&mut engine), &[0.0001, 0.0]);
+    assert_eq!(monitor.position_seconds(), 1.0 / 48_000.0);
+}
+
+#[test]
+fn returning_from_nonspatial_playback_does_not_replay_spatializer_history() {
+    let mut engine = engine(1);
+    set_listener(&mut engine, 0, Some(listener(1.0, 1.0)));
+    let monitor = play(
+        &mut engine,
+        1,
+        &[1.0, 0.0, 0.0, 0.0],
+        VoiceStart {
+            spatializer: Some(echoes()),
+            ..Default::default()
+        },
+    );
+    close(&render::<2>(&mut engine), &[0.0; 2]);
+    engine
+        .apply_command(AudioCommand::UpdateVoice {
+            voice_id: VoiceId(1),
+            volume: 1.0,
+            playback_rate: 1.0,
+            pan: 0.0,
+            spatial: None,
+        })
+        .unwrap();
+    close(&render::<2>(&mut engine), &[0.0; 2]);
+    engine
+        .apply_command(AudioCommand::SetVoiceSpatial {
+            voice_id: VoiceId(1),
+            spatial: SpatialParams::default(),
+        })
+        .unwrap();
+    close(&render::<2>(&mut engine), &[0.0; 2]);
+    assert_eq!(monitor.position_seconds(), 3.0 / 48_000.0);
+}
