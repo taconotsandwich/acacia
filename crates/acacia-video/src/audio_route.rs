@@ -174,6 +174,7 @@ fn start_stream_voice(
             bus: BusId(settings.bus()),
             priority: settings.priority(),
             protected: false,
+            evicted_voice: None,
             start_at: None,
             start_frame: 0,
             looping: session.looping(),

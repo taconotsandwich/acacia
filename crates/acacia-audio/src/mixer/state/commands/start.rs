@@ -75,6 +75,7 @@ impl ActiveVoice {
             bus: start.bus,
             priority: start.priority,
             protected: start.protected,
+            evicted_voice: start.evicted_voice,
             volume,
             volume_fade: FadeState::new_instant(volume),
             ducking_fade: FadeState::new_transition(
@@ -117,7 +118,10 @@ impl ActiveVoice {
 }
 
 impl MixerEngine {
-    pub(super) fn start_voice(&mut self, voice: ActiveVoice) {
+    pub(super) fn start_voice(&mut self, mut voice: ActiveVoice) {
+        if let Some(victim) = voice.evicted_voice.take() {
+            self.evict_voice(victim, self.clock.current_samples());
+        }
         if voice
             .start_at
             .as_ref()

@@ -58,6 +58,7 @@ pub struct ActiveVoice {
     pub bus: BusId,
     pub priority: u8,
     pub protected: bool,
+    pub(crate) evicted_voice: Option<VoiceId>,
     pub volume: f32,
     pub volume_fade: FadeState,
     pub ducking_fade: FadeState,

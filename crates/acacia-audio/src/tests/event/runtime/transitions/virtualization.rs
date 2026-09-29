@@ -1,6 +1,57 @@
 use super::*;
 
 #[test]
+fn capacity_eviction_of_a_pending_destination_cancels_it_and_retires_its_old_source() {
+    let mut h = Harness::with_config(
+        AudioConfig {
+            physical_voices: 1,
+            virtual_voices: 1,
+            ..Default::default()
+        },
+        16,
+    );
+    let mut data = with_transition(false);
+    data.timeline.transitions[0].fade = Fade::NONE;
+    let id = begin(&mut h, data);
+    let original = h.events.instance(id).unwrap().voices[0].monitor.clone();
+    h.events.trigger_transition(id, "to-chorus", None).unwrap();
+    h.tick();
+    h.render(1);
+    h.tick();
+    let replacement = h.events.instance(id).unwrap().voices[0].monitor.clone();
+    let incoming = h
+        .audio
+        .play_oscillator(
+            OscillatorOptions::default(),
+            &PlayOptions {
+                priority: 255,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let mut output = [0.0; 2];
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        while let Ok(command) = h.receiver.try_recv() {
+            h.engine.apply_command(command).unwrap();
+        }
+        h.engine.render(&mut output, 1, 2, 48_000);
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    h.engine.advance_clock(1);
+    h.engine.drain_reclaims();
+    h.tick();
+    assert_eq!(replacement.read().state, PlaybackState::Evicted);
+    assert_eq!(original.read().state, PlaybackState::Stopped);
+    assert_eq!(h.events.state(id), EventState::Stopped);
+    assert_eq!(
+        h.events.transition_status(id).unwrap().unwrap().phase,
+        TransitionPhase::Cancelled
+    );
+    assert_eq!(h.audio.voice_state(incoming), VoiceState::Playing);
+    assert_eq!(h.engine.active_voices.len(), 1);
+}
+
+#[test]
 fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_position() {
     for layered in [false, true] {
         for bridge in [false, true] {

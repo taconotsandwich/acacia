@@ -124,6 +124,7 @@ impl AudioState {
         let time_stretch_format = Some((format.sample_rate(), format.channels()));
         let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0);
         let start = VoiceStart {
+            evicted_voice: allocation.evicted_voice(),
             time_stretch: None,
             ducking: crate::command::DuckingRamp::default(),
             key_off: false,

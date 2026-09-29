@@ -540,6 +540,7 @@ fn play_voice_command_snapshot() {
             bus: BusId(2),
             priority: 128,
             protected: false,
+            evicted_voice: None,
             start_at: None,
             start_frame: 0,
             looping: false,

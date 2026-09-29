@@ -20,6 +20,12 @@ pub(crate) struct VoiceAllocation {
     evicted: Option<EvictedVoice>,
 }
 
+impl VoiceAllocation {
+    pub(crate) fn evicted_voice(&self) -> Option<VoiceId> {
+        self.evicted.as_ref().map(|evicted| evicted.voice.id)
+    }
+}
+
 struct EvictedVoice {
     voice: VirtualVoice,
     virtual_index: usize,

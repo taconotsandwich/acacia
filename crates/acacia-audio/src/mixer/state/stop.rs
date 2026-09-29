@@ -28,6 +28,13 @@ impl ActiveVoice {
 }
 
 impl MixerEngine {
+    pub(in crate::mixer::state) fn evict_voice(&mut self, id: VoiceId, sample: u64) {
+        if let Some(voice) = self.voice_mut(&id) {
+            voice.report(PlaybackState::Evicted, sample);
+        }
+        self.stop_voice(id, Fade::NONE, sample);
+    }
+
     /// Stop `voice_id` now. A scheduled voice never starts; an active one
     /// fades out over `fade`, or leaves at once without one.
     pub(super) fn stop_voice(&mut self, voice_id: VoiceId, fade: Fade, sample: u64) {

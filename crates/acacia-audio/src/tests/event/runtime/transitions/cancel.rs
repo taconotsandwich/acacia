@@ -201,7 +201,7 @@ fn a_committed_fade_wins_even_when_cancellation_was_requested_before_the_game_up
 }
 
 #[test]
-fn cancellation_does_not_exceed_capacity_when_other_voices_take_replacement_slots() {
+fn stealing_a_destination_cancels_it_when_cancellation_cannot_restore_capacity() {
     let mut h = Harness::with_config(
         AudioConfig {
             virtual_voices: 2,
@@ -244,7 +244,10 @@ fn cancellation_does_not_exceed_capacity_when_other_voices_take_replacement_slot
     );
     h.render(24_100);
     h.tick();
-    assert_eq!(phase(&h, id), TransitionPhase::Started);
+    assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
+    assert_eq!(h.events.state(id), EventState::Stopped);
+    assert_eq!(h.audio.voice_pool.virtual_count(), 1);
+    assert_eq!(h.audio.voice_state(unrelated), VoiceState::Playing);
     assert!(
         !h.events
             .transition_status(id)

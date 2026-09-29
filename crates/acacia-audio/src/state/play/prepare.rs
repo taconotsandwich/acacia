@@ -212,6 +212,7 @@ impl AudioState {
             loop_region: loop_region.clone(),
         };
         let start = VoiceStart {
+            evicted_voice: allocation.evicted_voice(),
             time_stretch,
             ducking: crate::command::DuckingRamp::default(),
             key_off,

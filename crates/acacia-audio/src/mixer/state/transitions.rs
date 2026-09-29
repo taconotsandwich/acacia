@@ -53,6 +53,11 @@ impl MixerEngine {
                 .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
             return;
         };
+        for voice in group.voices.iter_mut().flatten() {
+            if let Some(victim) = voice.evicted_voice.take() {
+                self.evict_voice(victim, now);
+            }
+        }
         let duration = group.fade.duration_samples(self.output_sample_rate);
         timing::refresh(
             &mut group,
@@ -241,6 +246,14 @@ impl MixerEngine {
             return false;
         };
         let mut group = self.transitions[index].take().expect("matched transition");
+        if group.progress.cancellation_won() {
+            // Cancellation has restored the old voices on the controller.
+            // A queued stop or capacity steal now owns only the replacement.
+            group.report(PlaybackState::Stopped, sample);
+            self.reclaimer
+                .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
+            return true;
+        }
         if group.stopping {
             self.transitions[index] = Some(group);
             return true;
