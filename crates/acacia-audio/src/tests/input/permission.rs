@@ -141,7 +141,7 @@ fn starting_needs_the_permission() {
     }
     // Bad options are refused before the permission is looked at.
     let bad = AudioInputOptions {
-        channels: 9,
+        channels: 65,
         ..AudioInputOptions::default()
     };
     assert!(matches!(

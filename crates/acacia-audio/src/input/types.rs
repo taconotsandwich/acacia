@@ -46,7 +46,7 @@ impl AudioInputOptions {
         if self.channels > MAX_CHANNELS {
             return Err(AudioError::InvalidParameter {
                 name: "channels",
-                reason: "must be at most 8",
+                reason: "must be at most 64",
             });
         }
         if self.sample_rate == Some(0) {

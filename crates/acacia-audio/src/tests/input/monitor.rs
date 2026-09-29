@@ -275,17 +275,10 @@ fn a_monitor_needs_a_capture_that_the_mixer_can_play() {
     ));
 
     let (_writer, reader) = ring(RING_FRAMES, 65, &clock(RATE));
-    let mut wide = AudioInputSession::with_capture(reader, format(RATE, 65, RATE, 65)).unwrap();
     assert!(matches!(
-        wide.monitor(&mut audio, &options),
-        Err(AudioError::TooManyChannels {
-            channels: 65,
-            max_channels: 64
-        })
+        AudioInputSession::with_capture(reader, format(RATE, 65, RATE, 65)),
+        Err(AudioError::InvalidParameter { name: "format", .. })
     ));
-
-    assert_eq!(wide.monitor_voice(), None);
-    assert!(wide.is_capturing());
     assert!(commands.try_recv().is_err(), "nothing reached the mixer");
 }
 

@@ -52,7 +52,7 @@ use android as backend;
 use native as backend;
 #[cfg(target_arch = "wasm32")]
 use web as backend;
-pub(crate) const MAX_CHANNELS: u16 = 8;
+pub(crate) const MAX_CHANNELS: u16 = crate::MAX_AUDIO_CHANNELS as u16;
 
 /// The device as the backend opened it.
 #[derive(Clone)]

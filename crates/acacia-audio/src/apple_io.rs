@@ -134,9 +134,11 @@ impl Stream {
         failure: Error,
         processing: Option<Processing>,
     ) -> Result<Self, cpal::Error> {
-        if config.sample_rate == 0 || !(1..=8).contains(&config.channels) {
+        if config.sample_rate == 0
+            || !(1..=crate::MAX_AUDIO_CHANNELS).contains(&usize::from(config.channels))
+        {
             return Err(error(
-                "Apple I/O requires a nonzero rate and 1..=8 channels",
+                "Apple I/O requires a nonzero rate and 1..=64 channels",
             ));
         }
         session.ensure_platform().map_err(error)?;

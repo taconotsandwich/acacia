@@ -1,14 +1,15 @@
 //! Rate and channel conversion between the device format and the delivered
 //! format, driven from the ring the way streamed voices drive theirs.
 
-use crate::AudioError;
 use crate::resample::{
-    self, ResampleHistory, ResampleScratch, ResampleSpec, convert_source_format_into,
+    self, PreparedResampleHistory, ResampleHistory, ResampleScratch, ResampleSpec,
+    convert_source_format_into,
 };
+use crate::{AudioError, AudioPcmFormat};
 
 use super::ring::CaptureReader;
 use super::timestamp::CaptureBlock;
-use super::{AudioInputFormat, AudioPcmRead, MAX_CHANNELS};
+use super::{AudioInputFormat, AudioPcmRead};
 use std::collections::VecDeque;
 
 pub(crate) struct Converter {
@@ -30,45 +31,65 @@ impl Converter {
     pub(crate) fn new(
         source_rate: u32,
         output_rate: u32,
-        input_channels: usize,
-        output_channels: usize,
-    ) -> Self {
+        input_channels: u16,
+        output_channels: u16,
+    ) -> Result<Self, AudioError> {
+        Self::validate(source_rate, output_rate, input_channels, output_channels)?;
         resample::prepare_resampling();
-        Self {
+        Ok(Self {
             source_rate,
             output_rate,
-            input_channels: input_channels.max(1),
-            output_channels: output_channels.max(1),
-            history: ResampleHistory::default(),
+            input_channels: usize::from(input_channels),
+            output_channels: usize::from(output_channels),
+            history: ResampleHistory::new(PreparedResampleHistory::new(input_channels)?),
             scratch: ResampleScratch::default(),
             phase: 0.0,
             staged: Vec::new(),
             converted: Vec::new(),
             stamps: VecDeque::new(),
             stamp_offset: 0,
+        })
+    }
+
+    fn validate(
+        source_rate: u32,
+        output_rate: u32,
+        input_channels: u16,
+        output_channels: u16,
+    ) -> Result<(), AudioError> {
+        for (sample_rate, channels) in [
+            (source_rate, input_channels),
+            (output_rate, output_channels),
+        ] {
+            crate::pcm::validate_format(AudioPcmFormat {
+                sample_rate,
+                channels,
+            })?;
         }
+        Ok(())
     }
 
     /// The converter a capture needs, or `None` when the device already
     /// delivers the requested format and frames can pass straight through.
     pub(crate) fn between(format: &AudioInputFormat) -> Result<Option<Self>, AudioError> {
+        Self::validate(
+            format.capture_sample_rate,
+            format.sample_rate,
+            format.capture_channels,
+            format.channels,
+        )?;
         if format.capture_sample_rate == format.sample_rate
             && format.capture_channels == format.channels
         {
             return Ok(None);
         }
-        if format.capture_channels > MAX_CHANNELS {
-            return Err(AudioError::TooManyChannels {
-                channels: format.capture_channels,
-                max_channels: MAX_CHANNELS,
-            });
-        }
-        Ok(Some(Self::new(
+        Self::new(
             format.capture_sample_rate,
             format.sample_rate,
-            usize::from(format.capture_channels),
-            usize::from(format.channels),
-        )))
+            format.capture_channels,
+            format.channels,
+        )
+        .map(Some)
     }
 
     /// Convert one continuous span, preserving the timestamp of its first

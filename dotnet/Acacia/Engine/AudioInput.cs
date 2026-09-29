@@ -2,7 +2,7 @@ namespace Acacia.Engine;
 
 public static unsafe partial class AudioInput
 {
-    private const ushort MaxChannels = 8;
+    private const ushort MaxChannels = 64;
 
     public static IDisposable OnDeviceLost(Action<AudioInputSessionId> callback) => AudioEventDispatcher.OnInputDeviceLost(callback);
     public static IDisposable OnPermissionChanged(Action<AudioInputPermission> callback) => AudioEventDispatcher.OnInputPermissionChanged(callback);
@@ -31,7 +31,7 @@ public static unsafe partial class AudioInput
     public static AudioInputSession Open(AudioInputOptions options)
     {
         if (options.Channels > MaxChannels)
-            throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.Channels)}", options.Channels, "Channels must be at most 8.");
+            throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.Channels)}", options.Channels, "Channels must be at most 64.");
         if (options.SampleRate == 0)
             throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.SampleRate)}", options.SampleRate, "SampleRate must be above zero.");
         if (options.LatencyMs == 0)

@@ -1,7 +1,9 @@
 use crate::AudioPcmFormat;
 use crate::input::AudioTimestampSource;
 use crate::input::timestamp::CaptureTimestamp;
-use crate::resample::{self, ResampleHistory, ResampleScratch, ResampleSpec};
+use crate::resample::{
+    self, PreparedResampleHistory, ResampleHistory, ResampleScratch, ResampleSpec,
+};
 
 const CHUNK: usize = 256;
 
@@ -28,7 +30,7 @@ impl CaptureAdapter {
             || !(1..=super::super::MAX_CHANNELS).contains(&source.channels)
             || !(1..=super::super::MAX_CHANNELS).contains(&destination.channels)
         {
-            return Err("capture conversion requires a nonzero rate and 1..=8 channels".into());
+            return Err("capture conversion requires a nonzero rate and 1..=64 channels".into());
         }
         let capacity_frames = resample::streaming_input_frames(
             CHUNK,
@@ -49,7 +51,9 @@ impl CaptureAdapter {
             capacity_frames,
             staged: Vec::with_capacity(capacity_frames * usize::from(source.channels)),
             output: Vec::with_capacity(CHUNK * usize::from(destination.channels)),
-            history: ResampleHistory::default(),
+            history: ResampleHistory::new(
+                PreparedResampleHistory::new(source.channels).map_err(|error| error.to_string())?,
+            ),
             scratch,
             phase: 0.0,
             origin: None,

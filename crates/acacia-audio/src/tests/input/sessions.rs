@@ -67,7 +67,7 @@ fn failed_open_preserves_live_sessions_and_dropping_an_owner_closes_only_its_cap
         input
             .open(
                 &AudioInputOptions {
-                    channels: 9,
+                    channels: 65,
                     ..Default::default()
                 },
                 &AudioClock(clock(48_000))

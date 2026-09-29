@@ -73,7 +73,7 @@ public class AudioInputTests
     [Fact]
     public void Start_BadOptions_ThrowBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { Channels = 9 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { Channels = 65 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { SampleRate = 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { LatencyMs = 0 }));
         Assert.Throws<ArgumentException>(() => AudioInput.Open(new AudioInputOptions { Device = "" }));
@@ -104,6 +104,8 @@ public class AudioInputTests
         Assert.Throws<InvalidOperationException>(() => AudioInput.Permission);
         Assert.Throws<InvalidOperationException>(AudioInput.RequestPermission);
         Assert.Throws<InvalidOperationException>(() => AudioInput.Open(new AudioInputOptions()));
+        foreach (ushort channels in new ushort[] { 9, 12, 64 })
+            Assert.Throws<InvalidOperationException>(() => AudioInput.Open(new AudioInputOptions { Channels = channels }));
         Assert.Throws<InvalidOperationException>(() => AudioInput.Open(new AudioInputOptions { Device = "core:mic", SampleRate = 44_100 }));
         Assert.Throws<InvalidOperationException>(new AudioInputSession(1).Stop);
         Assert.Throws<InvalidOperationException>(AudioInput.CloseAll);

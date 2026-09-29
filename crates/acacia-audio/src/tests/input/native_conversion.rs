@@ -82,3 +82,71 @@ fn a_discontinuity_discards_filter_history_and_uses_the_new_host_time() {
     });
     assert!(seen);
 }
+
+#[test]
+fn wide_replacement_capture_preserves_channels_without_callback_allocation() {
+    for channels in [12, 64] {
+        for rate in [44_100, 96_000] {
+            let source = AudioPcmFormat {
+                sample_rate: rate,
+                channels,
+            };
+            let destination = AudioPcmFormat {
+                sample_rate: 48_000,
+                channels,
+            };
+            let width = usize::from(channels);
+            let input: Vec<_> = (0..2048)
+                .flat_map(|frame| {
+                    (0..width).map(move |channel| {
+                        (frame as f32 * (channel + 1) as f32 * 0.001).sin() * 0.25
+                    })
+                })
+                .collect();
+            let mut whole = CaptureAdapter::new(source, destination).unwrap();
+            let mut split = CaptureAdapter::new(source, destination).unwrap();
+            let mut expected = Vec::with_capacity(4096 * width);
+            let mut actual = Vec::with_capacity(4096 * width);
+            let mut stamps = Vec::with_capacity(4096);
+            let silence = vec![0.0; 512 * width];
+            let operations = measure_memory_operations(|| {
+                whole.push(&input, timestamp(0, rate), |samples, _| {
+                    expected.extend_from_slice(samples)
+                });
+                let mut offset = 0;
+                for chunk in input.chunks(37 * width) {
+                    split.push(chunk, timestamp(offset, rate), |samples, time| {
+                        stamps.push((actual.len() / width, time.host_time_nanos));
+                        actual.extend_from_slice(samples);
+                    });
+                    offset += chunk.len() / width;
+                }
+                split.reset();
+                let mut reset_frames = 0;
+                split.push(&silence, timestamp(rate as usize, rate), |samples, time| {
+                    assert!(samples.iter().all(|sample| *sample == 0.0));
+                    if reset_frames == 0 {
+                        assert_eq!(time.host_time_nanos, 2_000_000_000);
+                    }
+                    reset_frames += samples.len() / width;
+                });
+                assert!(reset_frames > 0);
+            });
+            assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+            assert_eq!(actual.len(), expected.len());
+            for (a, b) in actual.iter().zip(expected) {
+                assert!((a - b).abs() < 1e-5);
+            }
+            for channel in 0..width {
+                assert!(
+                    actual
+                        .chunks_exact(width)
+                        .any(|frame| frame[channel].abs() > 0.1)
+                );
+            }
+            for (frame, nanos) in stamps {
+                assert!(nanos.abs_diff(1_000_000_000 + frame as u64 * 1_000_000_000 / 48_000) <= 2);
+            }
+        }
+    }
+}

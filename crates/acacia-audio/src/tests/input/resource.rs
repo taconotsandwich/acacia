@@ -43,7 +43,7 @@ fn options_are_checked_before_the_host_is_touched() {
         ),
         (
             AudioInputOptions {
-                channels: 9,
+                channels: 65,
                 ..AudioInputOptions::default()
             },
             "channels",
