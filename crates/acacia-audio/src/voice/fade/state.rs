@@ -12,6 +12,9 @@ pub struct FadeState {
 }
 
 impl FadeState {
+    pub(crate) fn initial_values(&self) -> Option<(f32, f32, u32, FadeShape)> {
+        (self.elapsed == 0).then_some((self.start, self.target, self.duration, self.shape))
+    }
     pub fn new_fade_in(duration_samples: u32, shape: FadeShape) -> Self {
         Self::new_transition(0.0, 1.0, duration_samples, shape)
     }

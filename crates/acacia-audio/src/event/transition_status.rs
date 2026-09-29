@@ -2,7 +2,7 @@ use super::{AudioEventId, AudioEvents, TransitionLatePolicy};
 use crate::{AudioError, voice::group::GroupStart};
 use std::sync::{
     Arc,
-    atomic::{AtomicU8, AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +33,9 @@ pub struct TransitionStatus {
 /// This observation owns no musical deadline and cannot retain scheduling quota.
 #[derive(Debug)]
 pub(crate) struct TransitionProgress {
+    pub(crate) cancellation: crate::command_capture::decision::DecisionTrace,
+    pub(crate) fade_commit: crate::command_capture::decision::DecisionTrace,
+    replaying: bool,
     pub(crate) start: Arc<GroupStart>,
     phase: AtomicU8,
     sample: AtomicU64,
@@ -42,6 +45,9 @@ pub(crate) struct TransitionProgress {
 impl TransitionProgress {
     pub(crate) fn new(start: Arc<GroupStart>, sample: u64) -> Self {
         Self {
+            cancellation: Default::default(),
+            fade_commit: Default::default(),
+            replaying: false,
             start,
             phase: AtomicU8::new(TransitionPhase::Preparing as u8),
             sample: AtomicU64::new(sample),
@@ -93,7 +99,14 @@ impl TransitionProgress {
     }
 
     pub(crate) fn cancellation_won(&self) -> bool {
-        self.phase.load(Ordering::Acquire) == TransitionPhase::Cancelled as u8
+        let cancelled = self
+            .cancellation
+            .query(|| self.phase.load(Ordering::Acquire) == TransitionPhase::Cancelled as u8);
+        if cancelled && self.replaying {
+            self.phase
+                .store(TransitionPhase::Cancelled as u8, Ordering::Release);
+        }
+        cancelled
     }
 
     pub(super) fn fade_sample(&self) -> Option<u64> {
@@ -103,7 +116,36 @@ impl TransitionProgress {
 
     pub(crate) fn commit_fade(&self, departure: u64, destination: u64) -> bool {
         self.departure.store(departure, Ordering::Relaxed);
-        self.publish(TransitionPhase::Fading, destination)
+        let committed = self
+            .fade_commit
+            .query(|| self.publish(TransitionPhase::Fading, destination));
+        if self.replaying {
+            if committed {
+                self.publish(TransitionPhase::Fading, destination);
+            } else {
+                self.phase
+                    .store(TransitionPhase::Cancelled as u8, Ordering::Release);
+            }
+        }
+        committed
+    }
+
+    pub(crate) fn replay(
+        start: Arc<GroupStart>,
+        sample: u64,
+        cancellation: crate::command_capture::RecordedDecision,
+        fade: crate::command_capture::RecordedDecision,
+        failed: Arc<AtomicBool>,
+    ) -> Result<Self, AudioError> {
+        Ok(Self {
+            cancellation: crate::command_capture::decision::DecisionTrace::replay(
+                cancellation,
+                Arc::clone(&failed),
+            )?,
+            fade_commit: crate::command_capture::decision::DecisionTrace::replay(fade, failed)?,
+            replaying: true,
+            ..Self::new(start, sample)
+        })
     }
 
     pub(crate) fn update_destination(&self, sample: u64) {

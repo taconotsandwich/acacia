@@ -14,7 +14,7 @@ mod validation;
 pub struct AudioCommandReplay {
     mixer: MixerEngine,
     context: super::graph_replay::ReplayContext,
-    commands: VecDeque<(AudioCommandApplication, RecordedAudioCommand)>,
+    commands: VecDeque<(AudioCommandApplication, RecordedAudioCommand, bool)>,
     blocks: VecDeque<AudioRecordedRenderBlock>,
     block_buffer: Vec<f32>,
     buffered_samples: usize,
@@ -47,12 +47,19 @@ impl AudioCommandReplay {
             if matches!(record.command, RecordedAudioCommand::Unavailable { .. }) {
                 return Err(invalid("recording contains an unavailable replay recipe"));
             }
-            if record.disposition == AudioCommandDisposition::Rejected {
+            let rejected = record.disposition == AudioCommandDisposition::Rejected;
+            if rejected && !matches!(record.command, RecordedAudioCommand::Transition { .. }) {
                 continue;
             }
             let at = record.application.expect("validated dispatch receipt");
-            validation::command(&record.command, config.sample_rate)?;
-            commands.push_back((at, record.command));
+            if !rejected {
+                validation::command(&record.command, config.sample_rate)?;
+            } else if let RecordedAudioCommand::Transition { transition } = &record.command
+                && transition.old.len() > crate::command::MAX_GROUP_VOICES + 1
+            {
+                return Err(invalid("invalid rejected transition source count"));
+            }
+            commands.push_back((at, record.command, rejected));
         }
         let rate = config.sample_rate;
         let mixer = MixerEngine::new_with_diagnostics(&config, Default::default());
@@ -60,7 +67,11 @@ impl AudioCommandReplay {
             crate::clock::deadline::ReplaySchedule::new(std::sync::Arc::clone(&mixer.clock));
         Ok(Self {
             mixer,
-            context: super::graph_replay::ReplayContext { schedule, graphs },
+            context: super::graph_replay::ReplayContext {
+                schedule,
+                graphs,
+                decision_failure: Default::default(),
+            },
             commands,
             blocks: log.render_blocks.into(),
             block_buffer: vec![0.0; max_frames * channels],
@@ -132,9 +143,9 @@ impl AudioCommandReplay {
                     self.rate,
                 );
                 self.mixer.drain_reclaims();
-                if self.context.graphs.failed() {
+                if self.context.failed() {
                     return Err(invalid(
-                        "graph input does not match its recorded application sample",
+                        "runtime input does not match its recorded observation",
                     ));
                 }
                 self.frame += block.frames as u64;
@@ -157,18 +168,28 @@ impl AudioCommandReplay {
         while self
             .commands
             .front()
-            .is_some_and(|(at, _)| at.render_block == self.next_block)
+            .is_some_and(|(at, _, _)| at.render_block == self.next_block)
         {
-            let (at, command) = self.commands.pop_front().expect("front was checked");
+            let (at, command, rejected) = self.commands.pop_front().expect("front was checked");
             if at.render_frame != self.frame {
                 return Err(invalid("command does not match its render boundary"));
             }
             self.mixer.clock.set_replay_sample(at.dsp_sample);
             self.mixer.drain_reclaims();
-            let command = command.prepare(&self.layout, self.rate, &mut self.context)?;
+            let command = match command {
+                RecordedAudioCommand::Transition { transition } if rejected => {
+                    transition.prepare_rejected(self.rate)
+                }
+                command => command.prepare(&self.layout, self.rate, &mut self.context)?,
+            };
             self.mixer
                 .apply_command(command)
                 .map_err(|_| invalid("replay reclamation capacity exhausted"))?;
+            if self.context.failed() {
+                return Err(invalid(
+                    "runtime input does not match its recorded observation",
+                ));
+            }
         }
         Ok(())
     }

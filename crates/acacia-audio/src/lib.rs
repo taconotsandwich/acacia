@@ -48,6 +48,10 @@ pub use command_capture::{
     GraphInputApplication, GraphInputDisposition, RecordedGraph, RecordedGraphClip,
     RecordedGraphInput, RecordedGraphReplacement,
 };
+pub use command_capture::{
+    RecordedDecision, RecordedInitialFade, RecordedPreparedVoice, RecordedTransition,
+    RecordedTransitionBridge,
+};
 pub use command_capture::{RecordedGroupGate, RecordedVoiceGroup};
 pub mod mixer;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

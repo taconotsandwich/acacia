@@ -8,7 +8,13 @@ use serde::{Deserialize, Serialize};
 use crate::{AudioCommand, AudioError};
 
 mod commands;
+pub(crate) mod decision;
+pub use decision::RecordedDecision;
+mod transition_voice;
+pub use transition_voice::{RecordedInitialFade, RecordedPreparedVoice};
+mod transition;
 pub use commands::RecordedAudioCommand;
+pub use transition::{RecordedTransition, RecordedTransitionBridge};
 pub(crate) mod receipt;
 pub use receipt::CapturedCommand;
 pub(crate) mod timeline;
@@ -155,6 +161,11 @@ impl AudioCommandCapture {
                 {
                     group.gate = observed.recorded();
                 }
+                if let (RecordedAudioCommand::Transition { transition }, Some(observed)) =
+                    (&mut command, &record.transition)
+                {
+                    observed.update(transition);
+                }
                 AudioCommandRecord {
                     sequence: record.sequence,
                     submitted_dsp_sample: record.sample,
@@ -185,6 +196,7 @@ impl Drop for AudioCommandCapture {
 }
 
 struct PendingRecord {
+    transition: Option<transition::TransitionObserver>,
     group: Option<Arc<crate::voice::group::GroupStart>>,
     sequence: u64,
     sample: u64,
@@ -336,6 +348,14 @@ impl CaptureSlot {
             }
             _ => None,
         };
+        let transition = match &command {
+            AudioCommand::TransitionGroup(group)
+                if matches!(recorded, RecordedAudioCommand::Transition { .. }) =>
+            {
+                Some(transition::TransitionObserver::capture(group))
+            }
+            _ => None,
+        };
         let wrapped = AudioCommand::Captured(Box::new(CapturedCommand {
             command: Some(command),
             receipt: Arc::clone(&receipt),
@@ -356,6 +376,7 @@ impl CaptureSlot {
         data.status.unavailable +=
             usize::from(matches!(recorded, RecordedAudioCommand::Unavailable { .. }));
         data.records.push(PendingRecord {
+            transition,
             group,
             sequence,
             sample,

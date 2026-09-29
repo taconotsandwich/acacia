@@ -1,0 +1,103 @@
+use serde::{Deserialize, Serialize};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, AtomicU64, Ordering},
+};
+
+/// A monotone external signal observed by the renderer. The call index matters:
+/// readiness may change between two decisions at the same DSP sample.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+pub struct RecordedDecision {
+    pub queries: u64,
+    pub first_true: Option<u64>,
+    pub reversed: bool,
+}
+
+impl RecordedDecision {
+    pub(crate) fn validate(self) -> Result<(), crate::AudioError> {
+        if self.reversed || self.first_true.is_some_and(|index| index >= self.queries) {
+            return Err(super::replay::invalid(
+                "invalid or non-monotone recorded decision",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug)]
+struct Replay {
+    decision: RecordedDecision,
+    failed: Arc<AtomicBool>,
+}
+
+#[derive(Debug)]
+pub(crate) struct DecisionTrace {
+    enabled: AtomicBool,
+    queries: AtomicU64,
+    first_true: AtomicU64,
+    reversed: AtomicBool,
+    replay: Option<Replay>,
+}
+
+impl Default for DecisionTrace {
+    fn default() -> Self {
+        Self {
+            enabled: AtomicBool::new(false),
+            queries: AtomicU64::new(0),
+            first_true: AtomicU64::new(u64::MAX),
+            reversed: AtomicBool::new(false),
+            replay: None,
+        }
+    }
+}
+
+impl DecisionTrace {
+    pub(crate) fn enable(&self) {
+        self.enabled.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn replay(
+        decision: RecordedDecision,
+        failed: Arc<AtomicBool>,
+    ) -> Result<Self, crate::AudioError> {
+        decision.validate()?;
+        Ok(Self {
+            replay: Some(Replay { decision, failed }),
+            ..Default::default()
+        })
+    }
+
+    pub(crate) fn query(&self, read: impl FnOnce() -> bool) -> bool {
+        if let Some(replay) = &self.replay {
+            let index = self.queries.fetch_add(1, Ordering::Relaxed);
+            if index >= replay.decision.queries {
+                replay.failed.store(true, Ordering::Relaxed);
+                return false;
+            }
+            return replay
+                .decision
+                .first_true
+                .is_some_and(|first| index >= first);
+        }
+        let value = read();
+        if self.enabled.load(Ordering::Acquire) {
+            let index = self.queries.fetch_add(1, Ordering::Relaxed);
+            if value {
+                self.first_true.fetch_min(index, Ordering::Release);
+            } else if self.first_true.load(Ordering::Acquire) < index {
+                self.reversed.store(true, Ordering::Release);
+            }
+        }
+        value
+    }
+
+    pub(crate) fn recorded(&self) -> RecordedDecision {
+        let queries = self.queries.load(Ordering::Acquire);
+        let first = self.first_true.load(Ordering::Acquire);
+        RecordedDecision {
+            queries,
+            first_true: (first != u64::MAX).then_some(first),
+            reversed: self.reversed.load(Ordering::Acquire),
+        }
+    }
+}

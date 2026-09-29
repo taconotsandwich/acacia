@@ -9,6 +9,8 @@ mod graphs;
 mod groups;
 #[path = "schedule.rs"]
 mod schedule;
+#[path = "transitions.rs"]
+mod transitions;
 
 struct Run {
     audio: AudioState,

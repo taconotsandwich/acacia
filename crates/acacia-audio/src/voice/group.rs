@@ -27,6 +27,7 @@ pub(crate) enum GroupStartState {
 /// primed. Only the render thread opens it, before rendering any group member.
 #[derive(Debug)]
 pub(crate) struct GroupStart {
+    pub(crate) readiness: crate::command_capture::decision::DecisionTrace,
     producers: Box<[Arc<AtomicBool>]>,
     sample: AtomicU64,
     started_frame: AtomicU64,
@@ -37,6 +38,7 @@ pub(crate) struct GroupStart {
 impl GroupStart {
     pub(crate) fn new(producers: Vec<Arc<AtomicBool>>) -> Self {
         Self {
+            readiness: Default::default(),
             producers: producers.into_boxed_slice(),
             sample: AtomicU64::new(WAITING),
             started_frame: AtomicU64::new(u64::MAX),
@@ -125,9 +127,21 @@ impl GroupStart {
     }
 
     pub(crate) fn primed(&self) -> bool {
-        self.producers
-            .iter()
-            .all(|primed| primed.load(Ordering::Acquire))
+        self.readiness.query(|| {
+            self.producers
+                .iter()
+                .all(|primed| primed.load(Ordering::Acquire))
+        })
+    }
+
+    pub(crate) fn replay_readiness(
+        decision: crate::command_capture::RecordedDecision,
+        failed: Arc<AtomicBool>,
+    ) -> Result<Self, crate::AudioError> {
+        Ok(Self {
+            readiness: crate::command_capture::decision::DecisionTrace::replay(decision, failed)?,
+            ..Self::new(Vec::new())
+        })
     }
 
     pub(crate) fn cancel(&self) {

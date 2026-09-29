@@ -199,14 +199,14 @@ pub enum RecordedSource {
 
 #[derive(Serialize)]
 pub(super) struct BorrowedPlayback<'a> {
-    voice_id: crate::VoiceId,
-    source: BorrowedSource<'a>,
-    start: RecordedVoiceStart<super::effects::BorrowedEffectChain<'a>>,
+    pub(super) voice_id: crate::VoiceId,
+    pub(super) source: BorrowedSource<'a>,
+    pub(super) start: RecordedVoiceStart<super::effects::BorrowedEffectChain<'a>>,
 }
 
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-enum BorrowedSource<'a> {
+pub(super) enum BorrowedSource<'a> {
     Graph {
         graph: Box<super::graph::BorrowedGraph<'a>>,
     },
@@ -307,7 +307,7 @@ impl RecordedPlayback {
                 sample_rate,
                 channels,
                 ..
-            } => validate_samples(samples, *sample_rate, *channels)?,
+            } => validate_pcm(samples, *sample_rate, *channels)?,
             RecordedSource::Oscillator { options } => options.validate(rate)?,
             RecordedSource::Granular {
                 samples,
@@ -375,7 +375,7 @@ impl RecordedPlayback {
                 sample_rate,
                 channels,
             } => {
-                validate_samples(&samples, sample_rate, channels)?;
+                validate_pcm(&samples, sample_rate, channels)?;
                 AudioCommand::PlayVoice {
                     voice_id,
                     source,

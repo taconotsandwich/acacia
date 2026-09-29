@@ -13,6 +13,7 @@ macro_rules! value_commands {
             Timed { command: Box<super::RecordedTimedCommand> },
             Group { group: Box<super::RecordedVoiceGroup> },
             GraphReplacement { replacement: Box<super::RecordedGraphReplacement> },
+            Transition { transition: Box<super::RecordedTransition> },
             /// A command whose owned replay recipe is not available.
             Unavailable { command: String },
         }
@@ -26,6 +27,7 @@ macro_rules! value_commands {
             Timed { command: Box<super::schedule::BorrowedTimed<'a>> },
             Group { group: Box<super::group::BorrowedGroup<'a>> },
             GraphReplacement { replacement: Box<super::graph::BorrowedGraphReplacement<'a>> },
+            Transition { transition: Box<super::transition::BorrowedTransition<'a>> },
             Unavailable { command: &'static str },
         }
 
@@ -42,7 +44,10 @@ macro_rules! value_commands {
                                 Some(group) => BorrowedCommand::Group { group: Box::new(group) },
                                 None => match super::graph::BorrowedGraphReplacement::capture(other) {
                                     Some(replacement) => BorrowedCommand::GraphReplacement { replacement: Box::new(replacement) },
-                                    None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                                    None => match super::transition::BorrowedTransition::capture(other) {
+                                        Some(transition) => BorrowedCommand::Transition { transition: Box::new(transition) },
+                                        None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                                    },
                                 },
                             },
                         },
@@ -65,6 +70,7 @@ macro_rules! value_commands {
                     Self::Timed { command } => return command.prepare(&mut context.schedule),
                     Self::Group { group } => return group.prepare(layout, rate, context),
                     Self::GraphReplacement { replacement } => return replacement.prepare(rate, &mut context.graphs),
+                    Self::Transition { transition } => return transition.prepare(layout, rate, context),
                     Self::Unavailable { .. } => return Err(super::replay::invalid("recording contains an unavailable replay recipe")),
                 })
             }

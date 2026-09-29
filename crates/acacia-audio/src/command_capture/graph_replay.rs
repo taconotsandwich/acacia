@@ -12,8 +12,15 @@ use std::{
 };
 
 pub(super) struct ReplayContext {
+    pub(super) decision_failure: Arc<AtomicBool>,
     pub(super) schedule: crate::clock::deadline::ReplaySchedule,
     pub(super) graphs: GraphReplayRegistry,
+}
+
+impl ReplayContext {
+    pub(super) fn failed(&self) -> bool {
+        self.graphs.failed() || self.decision_failure.load(Ordering::Relaxed)
+    }
 }
 
 pub(super) struct GraphReplayRegistry {
