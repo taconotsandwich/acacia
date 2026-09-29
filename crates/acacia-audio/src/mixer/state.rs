@@ -57,6 +57,7 @@ pub struct ActiveVoice {
     pub(crate) resample_history: crate::resample::ResampleHistory,
     pub bus: BusId,
     pub priority: u8,
+    pub protected: bool,
     pub volume: f32,
     pub volume_fade: FadeState,
     pub ducking_fade: FadeState,

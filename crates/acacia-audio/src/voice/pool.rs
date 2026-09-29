@@ -57,31 +57,29 @@ impl VoicePool {
         if active_count >= self.max_virtual_voices {
             // Evict the lowest-priority active voice.
             // Priority is u8 where higher value = higher priority, so evict the min.
-            if let Some((evict_idx, evict_voice)) = self
+            let (evict_idx, evict_voice) = self
                 .virtual_voices
                 .iter()
                 .enumerate()
-                .filter(|(_, v)| v.state != VoiceState::Inactive)
-                .min_by_key(|(_, v)| v.priority)
-            {
-                // Only evict if the incoming voice has strictly higher priority.
-                if voice.priority <= evict_voice.priority {
-                    return None;
-                }
-                let evicted_id = self.virtual_voices[evict_idx].id;
-                let physical_index = self
-                    .physical_slots
-                    .iter()
-                    .position(|voice_id| *voice_id == evicted_id);
-                if let Some(index) = physical_index {
-                    self.physical_slots.remove(index);
-                }
-                evicted = Some(EvictedVoice {
-                    voice: self.virtual_voices.swap_remove(evict_idx),
-                    virtual_index: evict_idx,
-                    physical_index,
-                });
+                .filter(|(_, v)| v.state != VoiceState::Inactive && !v.protected)
+                .min_by_key(|(_, v)| v.priority)?;
+            // Only evict if the incoming voice has strictly higher priority.
+            if voice.priority <= evict_voice.priority {
+                return None;
             }
+            let evicted_id = self.virtual_voices[evict_idx].id;
+            let physical_index = self
+                .physical_slots
+                .iter()
+                .position(|voice_id| *voice_id == evicted_id);
+            if let Some(index) = physical_index {
+                self.physical_slots.remove(index);
+            }
+            evicted = Some(EvictedVoice {
+                voice: self.virtual_voices.swap_remove(evict_idx),
+                virtual_index: evict_idx,
+                physical_index,
+            });
         }
 
         let id = VoiceId(self.next_id);

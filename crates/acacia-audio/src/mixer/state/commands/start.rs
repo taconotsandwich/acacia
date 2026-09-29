@@ -74,6 +74,7 @@ impl ActiveVoice {
             resample_history: Default::default(),
             bus: start.bus,
             priority: start.priority,
+            protected: start.protected,
             volume,
             volume_fade: FadeState::new_instant(volume),
             ducking_fade: FadeState::new_transition(

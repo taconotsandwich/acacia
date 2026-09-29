@@ -12,6 +12,7 @@ fn make_voice_at(position: Vec3, priority: u8) -> VirtualVoice {
         playback_rate: 1.0,
         pan: 0.0,
         priority,
+        protected: false,
         min_distance: 1.0,
         max_distance: 100.0,
         attenuation_model: AttenuationModel::InverseSquared,

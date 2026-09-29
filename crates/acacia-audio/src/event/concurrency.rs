@@ -30,8 +30,8 @@ pub enum ConcurrencyRule {
 pub struct ConcurrencyOptions {
     pub groups: Vec<String>,
     pub owner: u64,
-    /// Keep this member out of the group's stealing candidates. It still counts
-    /// toward the limit and can be stopped explicitly.
+    /// Exclude this voice from group and engine-capacity stealing. It still
+    /// counts toward limits, may become virtual, and can be stopped explicitly.
     pub protected: bool,
 }
 

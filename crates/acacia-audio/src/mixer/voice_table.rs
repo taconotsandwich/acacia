@@ -47,6 +47,7 @@ impl VoiceTable {
             .iter()
             .enumerate()
             .filter_map(|(index, slot)| slot.as_ref().map(|voice| (index, voice)))
+            .filter(|(_, voice)| !voice.protected)
             .min_by_key(|(_, voice)| voice.priority)
         else {
             return TableInsert::Rejected(voice);
@@ -198,6 +199,7 @@ impl ScheduledTable {
             .iter()
             .enumerate()
             .filter_map(|(index, slot)| slot.as_ref().map(|voice| (index, voice)))
+            .filter(|(_, scheduled)| !scheduled.voice.protected)
             .min_by_key(|(_, voice)| voice.priority())
         else {
             return TableInsert::Rejected(scheduled);

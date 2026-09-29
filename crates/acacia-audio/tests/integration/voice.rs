@@ -25,6 +25,7 @@ fn virtual_voice(volume: f32, playback_rate: f32) -> VirtualVoice {
         playback_rate,
         pan: 0.0,
         priority: 128,
+        protected: false,
         min_distance: 1.0,
         max_distance: 100.0,
         attenuation_model: AttenuationModel::Linear,

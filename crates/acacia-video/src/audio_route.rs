@@ -173,6 +173,7 @@ fn start_stream_voice(
             monitor: None,
             bus: BusId(settings.bus()),
             priority: settings.priority(),
+            protected: false,
             start_at: None,
             start_frame: 0,
             looping: session.looping(),

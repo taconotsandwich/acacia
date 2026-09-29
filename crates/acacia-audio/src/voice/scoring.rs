@@ -14,6 +14,7 @@ pub struct VirtualVoice {
     pub playback_rate: f32,
     pub pan: f32,
     pub priority: u8,
+    pub protected: bool,
     pub min_distance: f32,
     pub max_distance: f32,
     pub attenuation_model: AttenuationModel,

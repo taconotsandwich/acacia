@@ -1,4 +1,6 @@
 use crate::*;
+#[path = "virtualization/protection.rs"]
+mod protection;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
