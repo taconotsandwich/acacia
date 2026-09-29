@@ -18,6 +18,8 @@ mod automation_sends;
 mod automation_transpose;
 mod clip;
 mod clock;
+#[cfg(feature = "convolution")]
+mod convolution;
 mod discovery;
 mod effects;
 mod events;

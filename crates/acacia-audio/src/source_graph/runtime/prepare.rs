@@ -283,6 +283,7 @@ fn node_state(
                     &clips[ir],
                     crate::RenderLimits::new(1, channels),
                     rate,
+                    &crate::SpeakerLayout::for_channels(channels as u16)?,
                 )
                 .map_err(|error| fail(error.to_string()))?;
             }

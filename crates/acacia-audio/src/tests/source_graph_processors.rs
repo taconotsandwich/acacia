@@ -1,5 +1,101 @@
 use super::*;
 
+#[cfg(feature = "convolution")]
+#[test]
+fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
+    for layout in [
+        SpeakerLayout::stereo(),
+        SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+    ] {
+        let channels = 2;
+        let width = usize::from(channels);
+        let mut source = vec![0.0; 2 * width];
+        source[..width].fill(1.0);
+        let impulse: Vec<_> = (0..2)
+            .flat_map(|frame| {
+                (0..width).map(move |channel| {
+                    (channel + 1) as f32 * 0.01 * if frame == 0 { 1.0 } else { -0.5 }
+                })
+            })
+            .collect();
+        let mut ordered = impulse.clone();
+        if layout != SpeakerLayout::stereo() {
+            for frame in ordered.chunks_exact_mut(width) {
+                frame.reverse();
+            }
+        }
+        let ir = Arc::new(
+            AudioClip::buffered(ordered.into(), 48_000, channels, 2, 2.0 / 48_000.0)
+                .with_speaker_layout(layout)
+                .unwrap(),
+        );
+        let mut definition = SourceGraphDefinition::default();
+        definition
+            .node(
+                1,
+                SourceGraphNodeKind::Clip {
+                    clip: "source".into(),
+                    channels,
+                    looping: false,
+                    autoplay: true,
+                },
+            )
+            .node(
+                2,
+                SourceGraphNodeKind::Effect {
+                    effect: DspEffectConfig::ConvolutionReverb {
+                        ir: "ir".into(),
+                        mix: 1.0,
+                        gain_db: 0.0,
+                    }
+                    .into(),
+                    channels,
+                },
+            )
+            .connect(pin(1, "audio"), pin(2, "audio"))
+            .output("audio", pin(2, "audio"));
+        let graph = definition
+            .prepare(48_000, options(16), |name| {
+                Some(if name == "ir" {
+                    ir.clone()
+                } else {
+                    clip(&source, channels)
+                })
+            })
+            .unwrap();
+        let (mut audio, mut mixer, rx) = engine_channels(channels);
+        audio
+            .play(
+                &graph,
+                &PlayOptions {
+                    mix_matrix: Some(ChannelMixMatrix::for_layouts(
+                        &SpeakerLayout::stereo(),
+                        &SpeakerLayout::stereo(),
+                    )),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let mut output = vec![0.0; 8 * width];
+        let memory = crate::test_allocation::measure_memory_operations(|| {
+            apply(&mut mixer, &rx);
+            for chunk in output.chunks_mut(3 * width) {
+                let frames = chunk.len() / width;
+                mixer.render(chunk, frames, width, 48_000);
+                mixer.advance_clock(frames as u64);
+            }
+        });
+        assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+        for (index, sample) in output.iter().enumerate() {
+            let expected = impulse.get(index).copied().unwrap_or(0.0);
+            assert!(
+                (sample - expected).abs() < 1e-5,
+                "{channels}/{index}: {sample} != {expected}"
+            );
+        }
+    }
+}
+
 #[test]
 fn graph_clip_uses_the_same_resampler_as_clip_voices() {
     for channels in [1, 2] {

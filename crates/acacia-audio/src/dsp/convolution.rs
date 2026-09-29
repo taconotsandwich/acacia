@@ -1,4 +1,4 @@
-//! Uniformly partitioned overlap-save convolution for mono and stereo buses.
+//! Uniformly partitioned overlap-save convolution with independent channel histories.
 
 use std::sync::Arc;
 
@@ -45,7 +45,7 @@ impl ConvolutionReverb {
     pub fn new(max_frames: usize, channels: usize) -> Self {
         let partition_size = max_frames.max(1).next_power_of_two();
         let fft_size = partition_size * 2;
-        let channels = if matches!(channels, 1 | 2) {
+        let channels = if (1..=super::MAX_CHANNELS).contains(&channels) {
             channels
         } else {
             0
@@ -124,19 +124,13 @@ impl ConvolutionReverb {
         channels: usize,
     ) -> Result<(), AudioError> {
         if self.channels == 0 {
-            return Err(invalid_ir(
-                "convolution effects require a mono or stereo bus",
-            ));
+            return Err(invalid_ir("convolution effects require 1..=64 channels"));
         }
-        if !matches!(channels, 1 | 2) {
+        if channels != 1 && channels != self.channels {
             return Err(invalid_ir(format!(
-                "expected one or two channels, got {channels}"
+                "expected a mono impulse or {} matching channels, got {channels}",
+                self.channels
             )));
-        }
-        if channels == 2 && self.channels != 2 {
-            return Err(invalid_ir(
-                "a stereo impulse response requires a stereo effect",
-            ));
         }
         if impulse_response.is_empty() {
             return Err(invalid_ir("the impulse response is empty"));

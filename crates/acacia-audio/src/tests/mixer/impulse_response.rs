@@ -2,6 +2,9 @@ use super::*;
 use crate::config::MasterConfig;
 use acacia_core::AssetId;
 
+#[path = "impulse_layout.rs"]
+mod layout;
+
 fn convolution() -> DspEffectConfig {
     DspEffectConfig::ConvolutionReverb {
         ir: "room".into(),

@@ -101,8 +101,12 @@ impl AudioMixer {
         pending: &mut PendingImpulse,
         resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
     ) -> Result<bool, AudioError> {
-        let Some(effect) =
-            pending.prepare(self.resources.limits, self.resources.sample_rate, resolve)?
+        let Some(effect) = pending.prepare(
+            self.resources.limits,
+            self.resources.sample_rate,
+            &self.resources.mix_layout,
+            resolve,
+        )?
         else {
             return Ok(false);
         };
@@ -136,6 +140,7 @@ impl AudioMixer {
             clip,
             self.resources.limits,
             self.resources.sample_rate,
+            &self.resources.mix_layout,
         )?;
         self.submit_impulse(handle, effect)
             .map_err(|_| AudioError::CommandQueueFull)?;
@@ -204,6 +209,7 @@ pub(crate) fn prepare_impulse_clip(
     clip: &AudioClip,
     limits: RenderLimits,
     rate: u32,
+    layout: &crate::SpeakerLayout,
 ) -> Result<Box<dyn DspEffect>, AudioError> {
     let AudioClipData::Buffer(samples) = &clip.data else {
         return Err(AudioError::Decode(
@@ -212,23 +218,46 @@ pub(crate) fn prepare_impulse_clip(
     };
     if clip.sample_rate == 0
         || clip.channels == 0
-        || clip.channels > 8
+        || usize::from(clip.channels) > crate::MAX_AUDIO_CHANNELS
         || samples.len() % usize::from(clip.channels) != 0
     {
         return Err(AudioError::InvalidClipMetadata);
     }
+    if layout.channels() != limits.out_channels {
+        return Err(AudioError::InvalidClipMetadata);
+    }
+    let channels = usize::from(clip.channels);
+    if channels != 1 && channels != limits.out_channels {
+        return Err(AudioError::InvalidParameter {
+            name: "impulse response",
+            reason: "must be mono or match the effect channel count",
+        });
+    }
+    let source = clip.speaker_layout()?;
+    let matrix = if channels > 1 && source != *layout {
+        if let (Some(source), Some(destination)) = (source.speakers(), layout.speakers())
+            && !destination.iter().all(|speaker| source.contains(speaker))
+        {
+            return Err(AudioError::InvalidParameter {
+                name: "impulse response",
+                reason: "named impulse speakers must match the effect layout",
+            });
+        }
+        Some(crate::ChannelMixMatrix::for_layouts(&source, layout))
+    } else {
+        None
+    };
     crate::resample::prepare_resampling();
     let mut resampled = Vec::new();
-    let samples = if clip.sample_rate == rate {
+    let samples = if clip.sample_rate == rate && matrix.is_none() {
         samples.as_ref()
     } else {
-        let channels = usize::from(clip.channels);
         let frames = ((samples.len() / channels) as u64 * u64::from(rate))
             .div_ceil(u64::from(clip.sample_rate)) as usize;
         crate::resample::convert_source_format_into(
             samples,
             crate::resample::ResampleSpec {
-                mix_matrix: None,
+                mix_matrix: matrix.as_ref(),
                 render_samples: true,
                 history: &[],
                 input_channels: channels,
@@ -272,6 +301,7 @@ impl PendingImpulse {
         &mut self,
         limits: RenderLimits,
         rate: u32,
+        layout: &crate::SpeakerLayout,
         resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
     ) -> Result<Option<Box<dyn DspEffect>>, AudioError> {
         if self.prepared.is_none() {
@@ -296,6 +326,7 @@ impl PendingImpulse {
                 &clip,
                 limits,
                 rate,
+                layout,
             )?));
         }
         Ok(Some(

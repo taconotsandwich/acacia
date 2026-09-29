@@ -30,6 +30,9 @@ impl AudioState {
     ) {
         let keys: Vec<_> = self.pending_voice_impulses.keys().copied().collect();
         let (limits, rate) = self.effect_format();
+        let layout = self
+            .mix_layout()
+            .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));
         for key @ (id, slot) in keys {
             let mut pending = self
                 .pending_voice_impulses
@@ -39,7 +42,7 @@ impl AudioState {
             let Some(handle) = self.effect_handle(voice, slot) else {
                 continue;
             };
-            match pending.prepare(limits, rate, &mut resolve) {
+            match pending.prepare(limits, rate, &layout, &mut resolve) {
                 Ok(Some(effect)) => match self.submit_voice_impulse(handle, effect) {
                     Ok(()) => self.set_voice_effect_load_state(voice, slot, EffectLoadState::Ready),
                     Err(effect) => {
@@ -78,7 +81,10 @@ impl AudioState {
         }
         let (limits, rate) = self.effect_format();
         let config = DspEffectConfig::for_kind(DspEffectKind::ConvolutionReverb)?;
-        let effect = prepare_impulse_clip(&config, clip, limits, rate)?;
+        let layout = self
+            .mix_layout()
+            .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));
+        let effect = prepare_impulse_clip(&config, clip, limits, rate, &layout)?;
         self.submit_voice_impulse(handle, effect)
             .map_err(|_| AudioError::CommandQueueFull)?;
         self.pending_voice_impulses.remove(&(voice.0, handle.slot));
