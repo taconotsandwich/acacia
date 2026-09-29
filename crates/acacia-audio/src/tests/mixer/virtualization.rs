@@ -1,6 +1,8 @@
 use crate::*;
 #[path = "virtualization/eviction.rs"]
 mod eviction;
+#[path = "virtualization/history.rs"]
+mod history;
 #[path = "virtualization/protection.rs"]
 mod protection;
 use std::sync::{
