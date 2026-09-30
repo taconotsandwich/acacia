@@ -316,7 +316,7 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
             2 => voice.transpose_automation[0].value = 25.0,
             3 => voice.send_automation[2][1].dsp_sample = 0,
             4 => voice.volume_fade.target = f32::NAN,
-            5 => voice.tape.initial = f32::INFINITY,
+            5 => voice.tape.current = f32::INFINITY,
             6 => voice.seek_ramp.target = f32::NEG_INFINITY,
             _ => unreachable!(),
         }

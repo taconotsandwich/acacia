@@ -27,7 +27,7 @@ impl SidechainDuck {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BusSend {
     pub source: u16,
     pub target: u16,
@@ -185,6 +185,48 @@ impl GraphLayout {
 
     pub fn index(&self, id: BusId) -> Option<usize> {
         self.routes.iter().position(|r| r.id == id)
+    }
+
+    pub(crate) fn restore_recorded(
+        &mut self,
+        sends: &[Option<BusSend>],
+        sidechains: &[Option<SidechainDuck>],
+    ) -> Result<(), AudioError> {
+        if sends.len() != self.sends.len() || sidechains.len() != self.routes.len() {
+            return Err(invalid("invalid recorded routing shape"));
+        }
+        for (index, send) in sends.iter().enumerate() {
+            let Some(send) = send else { continue };
+            if send.source as usize >= self.routes.len()
+                || send.target as usize >= self.routes.len()
+                || !send.level.is_finite()
+                || send.level < 0.0
+                || sends[..index].iter().flatten().any(|other| {
+                    other.source == send.source
+                        && other.target == send.target
+                        && other.tap == send.tap
+                })
+            {
+                return Err(invalid("invalid or duplicate recorded send"));
+            }
+        }
+        if sidechains
+            .iter()
+            .flatten()
+            .any(|duck| !duck.valid() || self.index(duck.key_bus).is_none())
+        {
+            return Err(invalid("invalid recorded sidechain"));
+        }
+        let mut restored = self.clone();
+        restored.sends.copy_from_slice(sends);
+        for (route, sidechain) in restored.routes.iter_mut().zip(sidechains) {
+            route.sidechain = *sidechain;
+        }
+        if !restored.reorder() {
+            return Err(invalid("recorded routing contains a cycle"));
+        }
+        *self = restored;
+        Ok(())
     }
 
     // This runs on both sides of the queue. Every temporary is fixed on the stack.

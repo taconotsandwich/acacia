@@ -24,7 +24,7 @@ mod commands;
 pub(crate) mod decision;
 pub use decision::RecordedDecision;
 mod transition_voice;
-pub use transition_voice::{RecordedInitialFade, RecordedPreparedVoice};
+pub use transition_voice::{RecordedFade, RecordedPreparedVoice};
 mod transition;
 pub use commands::RecordedAudioCommand;
 pub use transition::{RecordedTransition, RecordedTransitionBridge};
@@ -40,7 +40,9 @@ pub use effects::{RecordedEffect, RecordedEffectChain, RecordedEffectParameter};
 mod prepared;
 pub use prepared::RecordedPreparedCommand;
 mod bus_graph;
-pub use bus_graph::{RecordedBus, RecordedBusGraph, RecordedVca};
+pub use bus_graph::{
+    RecordedBus, RecordedBusGraph, RecordedModulator, RecordedSidechainHistory, RecordedVca,
+};
 mod mixer;
 pub use mixer::{RecordedMixerCommand, RecordedReverbZones};
 mod group;

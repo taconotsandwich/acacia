@@ -1,6 +1,7 @@
 use crate::dsp::chain::{EffectChain, EffectPreparation, MAX_EFFECTS, PreparedEffect};
 use crate::{AudioError, AutomationCurve, AutomationPoint};
 use serde::{Deserialize, Serialize};
+use serde::{Serializer, ser::SerializeSeq};
 
 use super::processor_snapshot as snapshot;
 
@@ -23,8 +24,8 @@ pub struct RecordedEffect {
 #[derive(Serialize)]
 pub(super) struct BorrowedEffect<'a> {
     preparation: &'a EffectPreparation,
-    parameters: Vec<f32>,
-    controls: Vec<RecordedEffectParameter<&'a [AutomationPoint]>>,
+    parameters: Parameters<'a>,
+    controls: Controls<'a>,
     reload: bool,
     snapshot: Option<snapshot::BorrowedSnapshot<'a>>,
 }
@@ -37,26 +38,55 @@ impl<'a> BorrowedEffect<'a> {
             .transpose()
             .ok()?;
         let preparation = effect.preparation.as_deref()?;
-        let parameters = (0..effect.effect().params().len())
-            .map(|index| effect.effect().param(index)?.float())
-            .collect::<Option<Vec<_>>>()?;
-        let controls = effect
-            .parameter_states()
-            .map(|(base, modulated, curve)| {
-                Some(RecordedEffectParameter {
-                    base: base?,
-                    modulated,
-                    automation: curve.points(),
-                })
-            })
-            .collect::<Option<Vec<_>>>()?;
+        for index in 0..effect.effect().params().len() {
+            effect.effect().param(index)?.float()?;
+        }
+        for (base, _, _) in effect.parameter_states() {
+            base?;
+        }
         Some(Self {
             preparation,
-            parameters,
-            controls,
+            parameters: Parameters(effect),
+            controls: Controls(effect),
             reload: effect.reload,
             snapshot,
         })
+    }
+}
+
+struct Parameters<'a>(&'a PreparedEffect);
+struct Controls<'a>(&'a PreparedEffect);
+
+impl Serialize for Parameters<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let count = self.0.effect().params().len();
+        let mut sequence = serializer.serialize_seq(Some(count))?;
+        for index in 0..count {
+            let value = self
+                .0
+                .effect()
+                .param(index)
+                .and_then(|value| value.float())
+                .ok_or_else(|| serde::ser::Error::custom("effect parameter is not a float"))?;
+            sequence.serialize_element(&value)?;
+        }
+        sequence.end()
+    }
+}
+
+impl Serialize for Controls<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut sequence = serializer.serialize_seq(Some(self.0.effect().params().len()))?;
+        for (base, modulated, curve) in self.0.parameter_states() {
+            let base =
+                base.ok_or_else(|| serde::ser::Error::custom("effect control is not a float"))?;
+            sequence.serialize_element(&RecordedEffectParameter {
+                base,
+                modulated,
+                automation: curve.points(),
+            })?;
+        }
+        sequence.end()
     }
 }
 

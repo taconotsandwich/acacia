@@ -88,7 +88,7 @@ macro_rules! value_commands {
                     Self::Group { group } => return group.prepare(layout, rate, context),
                     Self::GraphReplacement { replacement } => return replacement.prepare(rate, &mut context.graphs, &mut context.streams),
                     Self::Transition { transition } => return transition.prepare(layout, rate, context),
-                    Self::Mixer { command } => return command.prepare(&mut context.analyzers),
+                    Self::Mixer { command } => return command.prepare(&mut context.analyzers, &mut context.schedule),
                     Self::Analyzer { command } => return command.prepare(&mut context.analyzers),
                     Self::StreamReplacement { replacement } => return replacement.prepare(&mut context.streams),
                     Self::Unavailable { .. } => return Err(super::replay::invalid("recording contains an unavailable replay recipe")),

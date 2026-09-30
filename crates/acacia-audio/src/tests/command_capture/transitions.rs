@@ -152,7 +152,7 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
         capture.stop();
         let log = capture.snapshot();
         assert_eq!(log.status.unavailable, 0);
-        assert_eq!(recorded(&log).voices[0].fade.frames, 13);
+        assert_eq!(recorded(&log).voices[0].fade.duration, 13);
         assert!(recorded(&log).fade_commit.first_true.is_some());
         let expected = std::mem::take(&mut run.samples);
         drop(run);

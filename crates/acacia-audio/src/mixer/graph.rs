@@ -21,7 +21,6 @@ pub struct Vca {
 #[derive(Debug)]
 pub struct BusGraph {
     preparation: AudioConfig,
-    processed: bool,
     pub buses: Box<[Bus]>,
     pub vcas: Box<[Vca]>,
     pub(crate) layout: GraphLayout,
@@ -93,7 +92,6 @@ impl BusGraph {
         modulation_inputs.reserve(limits.max_frames);
         Ok(Self {
             preparation: config.clone(),
-            processed: false,
             modulation,
             modulation_inputs,
             duck_gains: vec![1.0; limits.max_frames].into_boxed_slice(),
@@ -150,8 +148,8 @@ impl BusGraph {
         self.layout.index(id).map(|index| &mut self.buses[index])
     }
 
-    pub(crate) fn recording_config(&self) -> Option<&AudioConfig> {
-        (!self.processed && self.layout == self.default_layout).then_some(&self.preparation)
+    pub(crate) fn recording_config(&self) -> &AudioConfig {
+        &self.preparation
     }
 
     /// Put `analyzer` in the bus's slot and return what was there. An
@@ -192,7 +190,6 @@ impl BusGraph {
         start_sample: u64,
         mut compensation: Option<&mut LatencyCompensation>,
     ) {
-        self.processed = true;
         self.profile.begin_if_needed(&self.layout);
         let samples = frames * channels;
         for vca in &mut self.vcas {

@@ -12,9 +12,6 @@ pub struct FadeState {
 }
 
 impl FadeState {
-    pub(crate) fn initial_values(&self) -> Option<(f32, f32, u32, FadeShape)> {
-        (self.elapsed == 0).then_some((self.start, self.target, self.duration, self.shape))
-    }
     pub fn new_fade_in(duration_samples: u32, shape: FadeShape) -> Self {
         Self::new_transition(0.0, 1.0, duration_samples, shape)
     }
@@ -79,6 +76,59 @@ impl FadeState {
             self.duration.saturating_sub(self.elapsed)
         } else {
             0
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct RecordedFade {
+    pub current: f32,
+    pub target: f32,
+    pub active: bool,
+    pub shape: FadeShape,
+    pub start: f32,
+    pub elapsed: u32,
+    pub duration: u32,
+}
+
+impl RecordedFade {
+    pub(crate) fn capture(fade: &FadeState) -> Option<Self> {
+        let result = Self {
+            current: fade.current,
+            target: fade.target,
+            active: fade.active,
+            shape: fade.shape,
+            start: fade.start,
+            elapsed: fade.elapsed,
+            duration: fade.duration,
+        };
+        result.validate().ok().map(|()| result)
+    }
+
+    pub(crate) fn validate(self) -> Result<(), crate::AudioError> {
+        if [self.current, self.target, self.start]
+            .iter()
+            .all(|value| value.is_finite())
+            && (!self.active || self.elapsed < self.duration)
+        {
+            Ok(())
+        } else {
+            Err(crate::AudioError::InvalidParameter {
+                name: "recorded fade",
+                reason: "invalid fade levels or cursor",
+            })
+        }
+    }
+
+    pub(crate) fn prepare(self) -> FadeState {
+        FadeState {
+            current: self.current,
+            target: self.target,
+            active: self.active,
+            shape: self.shape,
+            start: self.start,
+            elapsed: self.elapsed,
+            duration: self.duration,
         }
     }
 }

@@ -53,10 +53,11 @@ pub use command_capture::{
     RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite, RecordedFileWrite,
 };
 pub use command_capture::{
-    RecordedBus, RecordedBusGraph, RecordedMixerCommand, RecordedReverbZones, RecordedVca,
+    RecordedBus, RecordedBusGraph, RecordedMixerCommand, RecordedModulator, RecordedReverbZones,
+    RecordedSidechainHistory, RecordedVca,
 };
 pub use command_capture::{
-    RecordedDecision, RecordedInitialFade, RecordedPreparedVoice, RecordedTransition,
+    RecordedDecision, RecordedFade, RecordedPreparedVoice, RecordedTransition,
     RecordedTransitionBridge,
 };
 pub use command_capture::{RecordedGroupGate, RecordedVoiceGroup};

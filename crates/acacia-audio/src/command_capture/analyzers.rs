@@ -18,9 +18,9 @@ pub use event::{
 mod pcm;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct RecordedAnalyzer {
+pub struct RecordedAnalyzer<D = RecordedAnalyzerDefinition> {
     pub id: u64,
-    pub definition: RecordedAnalyzerDefinition,
+    pub definition: D,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -156,19 +156,29 @@ impl AnalyzerRecording {
         self.processed = true;
     }
 
-    fn capture(&self) -> Option<RecordedAnalyzer> {
+    fn capture(&self) -> Option<RecordedAnalyzer<&RecordedAnalyzerDefinition>> {
         if self.processed {
             return None;
         }
         Some(RecordedAnalyzer {
             id: self.trace.as_ref()?.id,
-            definition: self.definition.clone(),
+            definition: &self.definition,
         })
     }
 }
 
 impl RecordedAnalyzer {
     pub(super) fn capture(analyzer: &dyn AudioAnalyzer) -> Option<Self> {
+        let borrowed = Self::borrowed(analyzer)?;
+        Some(Self {
+            id: borrowed.id,
+            definition: borrowed.definition.clone(),
+        })
+    }
+
+    pub(super) fn borrowed(
+        analyzer: &dyn AudioAnalyzer,
+    ) -> Option<RecordedAnalyzer<&RecordedAnalyzerDefinition>> {
         analyzer.recording()?.capture()
     }
 

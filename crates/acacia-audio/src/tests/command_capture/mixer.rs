@@ -322,7 +322,7 @@ fn command_capture_rejects_malformed_mixer_resource_recipes_before_render() {
 }
 
 #[test]
-fn command_capture_reports_processed_bus_graphs_as_unavailable() {
+fn command_capture_replays_processed_bus_graphs() {
     let config = config();
     let mut run = Run::configured(config.clone());
     let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -334,10 +334,7 @@ fn command_capture_reports_processed_bus_graphs_as_unavailable() {
         .try_send(AudioCommand::SetBusGraph { graph: processed })
         .unwrap();
     run.render(31);
-    capture.stop();
-    let log = capture.snapshot();
-    assert_eq!(log.status.unavailable, 1);
-    assert!(AudioCommandReplay::new(log).is_err());
+    finish(run, capture);
 }
 
 #[test]

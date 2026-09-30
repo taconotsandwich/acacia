@@ -3,9 +3,11 @@ use serde::{Deserialize, Serialize};
 pub(crate) mod block;
 mod combination;
 pub(crate) mod control;
+mod state;
 pub use combination::ModulationCombination;
 pub(crate) use combination::evaluate;
 pub use control::{ModulatorAction, ModulatorHandle, ModulatorOwner};
+pub use state::RecordedModulator;
 
 pub const MAX_MODULATORS: usize = 8;
 

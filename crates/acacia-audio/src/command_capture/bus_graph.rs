@@ -1,116 +1,61 @@
-use super::{RecordedEffectChain, RecordedInitialFade, effects::BorrowedEffectChain};
+use super::{RecordedAnalyzer, RecordedEffectChain, RecordedFade, RecordedSnapshotMix};
 use crate::{
-    AudioConfig, AudioError, AutomationCurve, AutomationPoint, mixer::RenderLimits,
-    mixer::graph::BusGraph,
+    AudioConfig, AudioError, AutomationCurve, AutomationPoint, MAX_MODULATORS,
+    clock::deadline::ReplaySchedule, mixer::RenderLimits, mixer::graph::BusGraph,
 };
 use serde::{Deserialize, Serialize};
 
+pub use crate::mixer::sidechain::RecordedSidechainHistory;
+pub use crate::mixer::topology::{BusSend, SidechainDuck};
+pub use crate::voice::modulation::RecordedModulator;
+
+mod borrowed;
+pub(super) use borrowed::BorrowedBusGraph;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedBus<E = RecordedEffectChain, P = Vec<AutomationPoint>> {
+pub struct RecordedBus<
+    E = RecordedEffectChain,
+    P = Vec<AutomationPoint>,
+    A = Vec<Option<RecordedAnalyzer>>,
+    M = RecordedSnapshotMix,
+    L = Vec<f32>,
+> {
     pub volume: f32,
-    pub fade: RecordedInitialFade,
+    pub fade: RecordedFade,
     pub muted: bool,
     pub soloed: bool,
     pub paused: bool,
     pub effects: E,
     pub gain_automation: P,
-    pub analyzers: Vec<Option<super::RecordedAnalyzer>>,
+    pub analyzers: A,
+    pub snapshot: M,
+    pub modulators: [Option<RecordedModulator>; MAX_MODULATORS],
+    pub duck_gain: f32,
+    pub sidechain_levels: RecordedSidechainHistory<L>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedVca {
     pub volume: f32,
-    pub fade: RecordedInitialFade,
+    pub fade: RecordedFade,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedBusGraph<C = AudioConfig, E = RecordedEffectChain, P = Vec<AutomationPoint>> {
+pub struct RecordedBusGraph<
+    C = AudioConfig,
+    B = Vec<RecordedBus>,
+    V = Vec<RecordedVca>,
+    S = Vec<Option<BusSend>>,
+    D = Vec<Option<SidechainDuck>>,
+    P = Vec<Vec<AutomationPoint>>,
+> {
     pub config: C,
     pub limits: RenderLimits,
-    pub buses: Vec<RecordedBus<E, P>>,
-    pub vcas: Vec<RecordedVca>,
-    pub send_automation: Vec<P>,
-}
-
-pub(super) type BorrowedBusGraph<'a> =
-    RecordedBusGraph<&'a AudioConfig, BorrowedEffectChain<'a>, &'a [AutomationPoint]>;
-
-impl<'a> BorrowedBusGraph<'a> {
-    pub(super) fn capture(graph: &'a BusGraph) -> Option<Self> {
-        let config = graph.recording_config()?;
-        if graph.buses.len() != graph.layout.routes.len() || graph.vcas.len() != config.vcas.len() {
-            return None;
-        }
-        let mut buses = Vec::with_capacity(graph.buses.len());
-        for (index, bus) in graph.buses.iter().enumerate() {
-            let route = graph.layout.routes[index];
-            let name = if index == 0 {
-                "Master"
-            } else {
-                &config.buses[index - 1].name
-            };
-            if bus.id != route.id
-                || bus.name != name
-                || bus.parent
-                    != route
-                        .parent
-                        .map(|parent| graph.layout.routes[parent as usize].id)
-                || !bus.children.iter().copied().eq(graph
-                    .layout
-                    .routes
-                    .iter()
-                    .filter(|child| child.parent == Some(index as u16))
-                    .map(|child| child.id))
-                || !bus.snapshot.layers.is_empty()
-                || bus.modulators.iter().any(Option::is_some)
-                || bus.duck_gain != 1.0
-                || bus.mix_buffer.len() < graph.limits.sample_capacity()
-            {
-                return None;
-            }
-            buses.push(RecordedBus {
-                volume: bus.volume,
-                fade: RecordedInitialFade::capture(&bus.fade)?,
-                muted: bus.muted,
-                soloed: bus.soloed,
-                paused: bus.paused,
-                effects: BorrowedEffectChain::capture(&bus.effects)?,
-                gain_automation: bus.gain_automation.points(),
-                analyzers: bus
-                    .analyzers
-                    .iter()
-                    .map(|analyzer| match analyzer {
-                        Some(analyzer) => {
-                            Some(Some(super::RecordedAnalyzer::capture(analyzer.as_ref())?))
-                        }
-                        None => Some(None),
-                    })
-                    .collect::<Option<_>>()?,
-            });
-        }
-        let vcas = graph
-            .vcas
-            .iter()
-            .zip(&config.vcas)
-            .map(|(vca, config)| {
-                (vca.name == config.name).then_some(RecordedVca {
-                    volume: vca.volume,
-                    fade: RecordedInitialFade::capture(&vca.fade)?,
-                })
-            })
-            .collect::<Option<Vec<_>>>()?;
-        Some(Self {
-            config,
-            limits: graph.limits,
-            buses,
-            vcas,
-            send_automation: graph
-                .send_automation
-                .iter()
-                .map(AutomationCurve::points)
-                .collect(),
-        })
-    }
+    pub buses: B,
+    pub vcas: V,
+    pub sends: S,
+    pub sidechains: D,
+    pub send_automation: P,
 }
 
 impl RecordedBusGraph {
@@ -122,7 +67,8 @@ impl RecordedBusGraph {
         {
             return Err(super::replay::invalid("invalid recorded bus graph format"));
         }
-        let layout = crate::mixer::topology::GraphLayout::from_config(&self.config)?;
+        let mut layout = crate::mixer::topology::GraphLayout::from_config(&self.config)?;
+        layout.restore_recorded(&self.sends, &self.sidechains)?;
         if self.buses.len() != layout.routes.len()
             || self.vcas.len() != self.config.vcas.len()
             || self.send_automation.len() != layout.sends.len()
@@ -130,11 +76,17 @@ impl RecordedBusGraph {
             return Err(super::replay::invalid("invalid recorded bus graph shape"));
         }
         for bus in &self.buses {
-            if !bus.volume.is_finite() {
+            if !bus.volume.is_finite() || !(0.0..=1.0).contains(&bus.duck_gain) {
                 return Err(super::replay::invalid("invalid recorded bus volume"));
             }
             bus.fade.validate()?;
             bus.effects.validate()?;
+            bus.snapshot.validate()?;
+            bus.sidechain_levels.validate(self.limits.max_frames)?;
+            for modulator in bus.modulators.iter().flatten() {
+                modulator.validate()?;
+                modulator.definition.validate_bus()?;
+            }
             if bus.analyzers.len() != crate::mixer::analysis::MAX_BUS_ANALYZERS {
                 return Err(super::replay::invalid("invalid bus analyzer count"));
             }
@@ -158,9 +110,13 @@ impl RecordedBusGraph {
     pub(super) fn prepare(
         self,
         analyzers: &mut super::analyzers::AnalyzerReplayRegistry,
+        schedule: &mut ReplaySchedule,
     ) -> Result<Box<BusGraph>, AudioError> {
         self.validate()?;
         let mut graph = BusGraph::from_config(&self.config, &self.limits)?;
+        graph
+            .layout
+            .restore_recorded(&self.sends, &self.sidechains)?;
         for (bus, recorded) in graph.buses.iter_mut().zip(self.buses) {
             bus.volume = recorded.volume;
             bus.fade = recorded.fade.prepare();
@@ -169,6 +125,12 @@ impl RecordedBusGraph {
             bus.paused = recorded.paused;
             bus.effects = recorded.effects.prepare()?;
             bus.gain_automation = AutomationCurve::new(&recorded.gain_automation)?;
+            bus.snapshot = recorded.snapshot.prepare(schedule)?;
+            bus.duck_gain = recorded.duck_gain;
+            bus.sidechain_levels = recorded.sidechain_levels.prepare();
+            for (slot, modulator) in bus.modulators.iter_mut().zip(recorded.modulators) {
+                *slot = modulator.map(RecordedModulator::prepare).transpose()?;
+            }
             for (slot, analyzer) in bus.analyzers.iter_mut().zip(recorded.analyzers) {
                 *slot = analyzer
                     .map(|analyzer| analyzers.prepare(analyzer))

@@ -100,11 +100,12 @@ impl RecordedMixerCommand {
     pub(super) fn prepare(
         self,
         analyzers: &mut super::analyzers::AnalyzerReplayRegistry,
+        schedule: &mut crate::clock::deadline::ReplaySchedule,
     ) -> Result<AudioCommand, AudioError> {
         self.validate()?;
         Ok(match self {
             Self::SetBusGraph { graph } => AudioCommand::SetBusGraph {
-                graph: graph.prepare(analyzers)?,
+                graph: graph.prepare(analyzers, schedule)?,
             },
             Self::SetLatencyCompensation { compensation } => AudioCommand::SetLatencyCompensation {
                 compensation: compensation

@@ -54,6 +54,19 @@ pub(crate) struct SidechainEnvelope {
 }
 
 impl SidechainEnvelope {
+    pub(super) fn snapshot(&self) -> (f32, u32, f32, f32) {
+        (self.level, self.rate, self.attack, self.release)
+    }
+
+    pub(super) fn restored(level: f32, rate: u32, attack: f32, release: f32) -> Self {
+        Self {
+            level,
+            rate,
+            attack,
+            release,
+        }
+    }
+
     pub(crate) fn advance(&mut self, input: f32, rate: u32, attack: f32, release: f32) {
         if self.rate != rate {
             self.rate = rate;

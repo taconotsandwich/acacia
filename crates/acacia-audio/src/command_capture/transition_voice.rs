@@ -4,53 +4,24 @@ use super::{
     source::{BorrowedPlayback, BorrowedSource},
 };
 use crate::{
-    AudioError, AutomationCurve, AutomationPoint, Fade, FadeShape,
+    AudioError, AutomationCurve, AutomationPoint, Fade,
     mixer::state::{ActiveVoice, VoiceSampleSource},
-    voice::{fade::FadeState, source::VoiceState},
+    voice::source::VoiceState,
 };
 use serde::{Deserialize, Serialize};
 
-/// Initial fades are stored in frames so reconstruction cannot round a second
-/// conversion differently from the prepared replacement voice.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub struct RecordedInitialFade {
-    pub initial: f32,
-    pub target: f32,
-    pub frames: u32,
-    pub shape: FadeShape,
-}
-
-impl RecordedInitialFade {
-    pub(super) fn capture(fade: &FadeState) -> Option<Self> {
-        let (initial, target, frames, shape) = fade.initial_values()?;
-        Some(Self {
-            initial,
-            target,
-            frames,
-            shape,
-        })
-    }
-    pub(super) fn validate(self) -> Result<(), AudioError> {
-        if !self.initial.is_finite() || !self.target.is_finite() {
-            return Err(super::replay::invalid("invalid prepared voice fade"));
-        }
-        Ok(())
-    }
-    pub(super) fn prepare(self) -> FadeState {
-        FadeState::new_transition(self.initial, self.target, self.frames, self.shape)
-    }
-}
+pub use crate::voice::fade::RecordedFade;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedPreparedVoice<P = RecordedPlayback, A = Vec<AutomationPoint>> {
     pub playback: P,
     pub paused: bool,
-    pub fade: RecordedInitialFade,
-    pub ducking: RecordedInitialFade,
+    pub fade: RecordedFade,
+    pub ducking: RecordedFade,
     pub ducking_sample: u64,
-    pub volume_fade: RecordedInitialFade,
-    pub tape: RecordedInitialFade,
-    pub seek_ramp: RecordedInitialFade,
+    pub volume_fade: RecordedFade,
+    pub tape: RecordedFade,
+    pub seek_ramp: RecordedFade,
     pub gain_automation: A,
     pub pan_automation: A,
     pub transpose_automation: A,
@@ -140,12 +111,12 @@ impl<'a> BorrowedPreparedVoice<'a> {
                 source,
             },
             paused: voice.state == VoiceState::Paused,
-            fade: RecordedInitialFade::capture(&voice.fade)?,
-            ducking: RecordedInitialFade::capture(&voice.ducking_fade)?,
+            fade: RecordedFade::capture(&voice.fade)?,
+            ducking: RecordedFade::capture(&voice.ducking_fade)?,
             ducking_sample: voice.ducking_sample,
-            volume_fade: RecordedInitialFade::capture(&voice.volume_fade)?,
-            tape: RecordedInitialFade::capture(&voice.tape)?,
-            seek_ramp: RecordedInitialFade::capture(&voice.seek_ramp)?,
+            volume_fade: RecordedFade::capture(&voice.volume_fade)?,
+            tape: RecordedFade::capture(&voice.tape)?,
+            seek_ramp: RecordedFade::capture(&voice.seek_ramp)?,
             gain_automation: voice.gain_automation.points(),
             pan_automation: voice.pan_automation.points(),
             transpose_automation: voice.transpose_automation.points(),

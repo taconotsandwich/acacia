@@ -27,7 +27,7 @@ pub struct RecordedSnapshotMix {
 }
 
 impl RecordedSnapshotMix {
-    fn validate(&self) -> Result<(), AudioError> {
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
         if self.layers.len() > 1_000_000 {
             return Err(super::replay::invalid("too many snapshot layers"));
         }
@@ -47,7 +47,7 @@ impl RecordedSnapshotMix {
         Ok(())
     }
 
-    fn prepare(self, schedule: &mut ReplaySchedule) -> Result<SnapshotMix, AudioError> {
+    pub(super) fn prepare(self, schedule: &mut ReplaySchedule) -> Result<SnapshotMix, AudioError> {
         let layers = self
             .layers
             .into_iter()

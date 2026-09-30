@@ -5,7 +5,51 @@ pub(crate) struct SidechainHistory {
     range: std::ops::Range<u64>,
 }
 
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct RecordedSidechainHistory<L = Vec<f32>> {
+    pub levels: L,
+    pub delay_frames: usize,
+    pub range: std::ops::Range<u64>,
+}
+
+impl RecordedSidechainHistory {
+    pub(crate) fn validate(&self, frames: usize) -> Result<(), crate::AudioError> {
+        if self.delay_frames == frames
+            && self.levels.len() == frames.saturating_mul(2)
+            && self.range.start <= self.range.end
+            && self.range.end - self.range.start <= self.levels.len() as u64
+            && self
+                .levels
+                .iter()
+                .all(|value| value.is_finite() && *value >= 0.0)
+        {
+            Ok(())
+        } else {
+            Err(crate::AudioError::InvalidParameter {
+                name: "recorded sidechain",
+                reason: "invalid buffer or timeline range",
+            })
+        }
+    }
+
+    pub(crate) fn prepare(self) -> SidechainHistory {
+        SidechainHistory {
+            levels: self.levels.into_boxed_slice(),
+            delay_frames: self.delay_frames,
+            range: self.range,
+        }
+    }
+}
+
 impl SidechainHistory {
+    pub(crate) fn snapshot(&self) -> RecordedSidechainHistory<&[f32]> {
+        RecordedSidechainHistory {
+            levels: &self.levels,
+            delay_frames: self.delay_frames,
+            range: self.range.clone(),
+        }
+    }
+
     pub(crate) fn prepare(&mut self, frames: usize) {
         if self.delay_frames != frames {
             self.delay_frames = frames;

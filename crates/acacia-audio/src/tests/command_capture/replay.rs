@@ -4,6 +4,8 @@ use crate::*;
 #[cfg(feature = "analysis")]
 #[path = "analyzers.rs"]
 mod analyzers;
+#[path = "bus_graph_state.rs"]
+mod bus_graph_state;
 #[path = "effect_snapshots.rs"]
 mod effect_snapshots;
 #[path = "effects.rs"]
