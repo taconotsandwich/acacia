@@ -435,7 +435,7 @@ pub(super) fn apply_foot_placement(
             mid,
             tip,
             tip_target,
-            tip_target + Vec3::Z,
+            position_from_mat4(&model_space[mid as usize]),
             1.0,
         );
     }

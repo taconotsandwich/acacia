@@ -137,6 +137,40 @@ fn the_hips_approach_the_step_at_the_same_rate_at_any_frame_rate() {
 }
 
 #[test]
+fn a_turned_leg_keeps_its_animated_bend_direction_when_placed_on_a_step() {
+    let skeleton = skeleton();
+    let world = world(Some(1.1), Some(0.95));
+    let ctx = context(&skeleton, &world, 1.0 / 60.0);
+    for angle in [
+        0.0,
+        std::f32::consts::FRAC_PI_2,
+        -std::f32::consts::FRAC_PI_2,
+        std::f32::consts::PI,
+    ] {
+        let mut input = skeleton.rest_pose.clone();
+        input[2].rotation = Quat::from_rotation_y(angle);
+        input[5].rotation = Quat::from_rotation_y(-angle);
+        let pose = run(120, &input, &mut [0; STATE_BYTES], &ctx);
+        for [root, mid, foot] in [[2, 3, 4], [5, 6, 7]] {
+            let bend = |bones: &[BoneTransform]| {
+                let direction =
+                    model_position(&skeleton, bones, mid) - model_position(&skeleton, bones, root);
+                Vec3::new(direction.x, 0.0, direction.z).normalize()
+            };
+            assert!(
+                bend(&input).dot(bend(&pose)) > 0.999,
+                "angle {angle}, knee {mid}"
+            );
+            let rise = if foot == 4 { 0.1 } else { -0.05 };
+            assert!(near(
+                model_position(&skeleton, &pose, foot),
+                model_position(&skeleton, &input, foot) + Vec3::Y * rise,
+            ));
+        }
+    }
+}
+
+#[test]
 fn flat_ground_at_the_animated_height_leaves_the_pose_untouched() {
     let skeleton = skeleton();
     let world = world(Some(2.0), Some(2.0));
