@@ -16,7 +16,7 @@ use super::{find_named_or_ext, identifier_suffix};
 #[path = "ios/xcode.rs"]
 mod xcode;
 
-const REQUIRED_INFO_PLIST_KEYS: [&str; 8] = [
+const REQUIRED_INFO_PLIST_KEYS: [&str; 9] = [
     "CFBundleExecutable",
     "CFBundleIdentifier",
     "CFBundleName",
@@ -25,6 +25,7 @@ const REQUIRED_INFO_PLIST_KEYS: [&str; 8] = [
     "MinimumOSVersion",
     "UILaunchScreen",
     "UISupportedInterfaceOrientations",
+    "UIApplicationSceneManifest",
 ];
 
 pub fn bundle_ios(
@@ -143,7 +144,12 @@ int main(int argc, char * argv[]) {
     )?;
     std::fs::write(
         app_dir.join("Info.plist"),
-        build_info_plist(app_name, &bundle_id_suffix, &bundle.ios.info_plist)?,
+        build_info_plist(
+            app_name,
+            &bundle_id_suffix,
+            &bundle.ios.info_plist,
+            project_tests,
+        )?,
     )?;
     std::fs::write(
         xcodeproj_dir.join("project.pbxproj"),
@@ -168,6 +174,13 @@ int main(int argc, char * argv[]) {
 const TEST_MAIN: &str = r#"#import <UIKit/UIKit.h>
 extern int acacia_runtime_run_native(void);
 
+// The headless test host does not link the rendering/window backend. It still
+// adopts UIKit's scene lifecycle, with no window or rendering callbacks.
+@interface AcaciaTestSceneDelegate : UIResponder <UIWindowSceneDelegate>
+@end
+@implementation AcaciaTestSceneDelegate
+@end
+
 @interface AcaciaTestAppDelegate : UIResponder <UIApplicationDelegate>
 @end
 @implementation AcaciaTestAppDelegate
@@ -190,9 +203,15 @@ fn build_info_plist(
     app_name: &str,
     bundle_id_suffix: &str,
     declared: &std::collections::HashMap<String, toml::Value>,
+    project_tests: bool,
 ) -> Result<String, std::io::Error> {
     let name = xml_escaped(app_name);
     let identifier = xml_escaped(bundle_id_suffix);
+    let scene_delegate = if project_tests {
+        "AcaciaTestSceneDelegate"
+    } else {
+        "AcaciaSceneDelegate"
+    };
     let mut plist = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -212,6 +231,25 @@ fn build_info_plist(
     <string>13.0</string>
     <key>UILaunchScreen</key>
     <dict/>
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key>
+        <false/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>UIWindowSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneConfigurationName</key>
+                    <string>Acacia</string>
+                    <key>UISceneClassName</key>
+                    <string>UIWindowScene</string>
+                    <key>UISceneDelegateClassName</key>
+                    <string>{scene_delegate}</string>
+                </dict>
+            </array>
+        </dict>
+    </dict>
     <key>UISupportedInterfaceOrientations</key>
     <array>
         <string>UIInterfaceOrientationPortrait</string>

@@ -85,6 +85,12 @@ impl AcaciaApp {
             }
         };
 
+        #[cfg(target_os = "ios")]
+        if let Err(error) = ios_scene::attach_window(&window, true) {
+            tracing::error!(%error, "failed to attach window to UIKit scene");
+            return false;
+        }
+
         #[cfg(target_arch = "wasm32")]
         let canvas_metrics = self
             .canvas

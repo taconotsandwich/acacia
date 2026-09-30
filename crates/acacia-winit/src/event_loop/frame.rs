@@ -1,5 +1,11 @@
 impl AcaciaApp {
     fn redraw(&mut self, event_loop: &ActiveEventLoop) {
+        // UIKit may deactivate the scene before its queued engine event is
+        // delivered. Never consume demand or present during that interval.
+        #[cfg(target_os = "ios")]
+        if !self.ios_scene_ready() {
+            return;
+        }
         // On web the frame pump arms `web_frame_gate` once per animation frame and
         // emits both a `request_redraw()` and a user event; either may reach
         // `redraw()`, and `about_to_wait`/input handlers queue further redraws.
@@ -445,6 +451,10 @@ impl AcaciaApp {
     }
 
     fn render_secondary_window(&mut self, id: AcaciaWindowId) {
+        #[cfg(target_os = "ios")]
+        if !self.ios_scene_ready() {
+            return;
+        }
         if !self
             .surface_work
             .get(&id)
