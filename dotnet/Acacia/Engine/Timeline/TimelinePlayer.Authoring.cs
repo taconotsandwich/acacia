@@ -2,6 +2,15 @@ namespace Acacia.Engine.Timeline;
 
 public partial class TimelinePlayer
 {
+    private AuthoredTimelineSource? _authoredSource;
+
+    private sealed record AuthoredTimelineSource(
+        AssetHandle<TimelineDataAsset> Handle,
+        IReadOnlyDictionary<string, Node?>? Nodes,
+        IReadOnlyDictionary<string, TimelinePlayer?>? TimeControls,
+        IReadOnlyDictionary<string, AssetRef<NodeAsset>>? Assets,
+        IReadOnlyDictionary<string, AssetRef<TimelineDataAsset>>? Timelines);
+
     [SerializeField]
     private AssetRef<TimelineDataAsset> _timelineAsset;
 
@@ -42,7 +51,7 @@ public partial class TimelinePlayer
         set => _playOnStart = value;
     }
 
-    /// <summary>Diagnostics from the load, binding and validation pass of <see cref="Start"/>.</summary>
+    /// <summary>Diagnostics from the latest authored load or hot-reload binding and validation pass.</summary>
     public IReadOnlyList<TimelineValidationDiagnostic> StartDiagnostics { get; private set; } =
         Array.Empty<TimelineValidationDiagnostic>();
 
@@ -70,10 +79,20 @@ public partial class TimelinePlayer
         var diagnostics = new List<TimelineValidationDiagnostic>();
         if (!_timelineAsset.IsEmpty && Timeline is null)
         {
-            if (LoadTimeline(_timelineAsset, null, diagnostics) is { } asset)
+            if (OpenTimeline(_timelineAsset, null, diagnostics) is { } handle)
             {
-                SetTimeline(asset, ResolveBindings(asset, nodes, timeControls, assets, timelines, diagnostics));
-                diagnostics.AddRange(Validate());
+                try
+                {
+                    var asset = handle.Asset.Timeline!;
+                    SetTimeline(asset, ResolveBindings(asset, nodes, timeControls, assets, timelines, diagnostics));
+                    _authoredSource = new(handle, nodes, timeControls, assets, timelines);
+                    diagnostics.AddRange(Validate());
+                }
+                catch
+                {
+                    handle.Dispose();
+                    throw;
+                }
             }
         }
         else if (PlayOnStart)
@@ -81,6 +100,12 @@ public partial class TimelinePlayer
             diagnostics.AddRange(Validate());
         }
 
+        bool hasError = ReportAuthoredDiagnostics(diagnostics);
+        if (PlayOnStart && !hasError) Play();
+    }
+
+    private bool ReportAuthoredDiagnostics(List<TimelineValidationDiagnostic> diagnostics)
+    {
         StartDiagnostics = diagnostics;
         bool hasError = false;
         foreach (var diagnostic in diagnostics)
@@ -89,7 +114,40 @@ public partial class TimelinePlayer
             hasError = true;
             s_errorSink($"TimelinePlayer on {Entity}: {diagnostic.Message}");
         }
-        if (PlayOnStart && !hasError) Play();
+        return hasError;
+    }
+
+    private void RefreshAuthoredTimeline()
+    {
+        if (_authoredSource is not { } source || !source.Handle.IsLoaded
+            || source.Handle.Asset.Timeline is not { } asset || ReferenceEquals(asset, Timeline))
+            return;
+
+        var diagnostics = new List<TimelineValidationDiagnostic>();
+        var failures = new CallbackFailures();
+        try
+        {
+            var bindings = ResolveBindings(asset, source.Nodes, source.TimeControls, source.Assets, source.Timelines, diagnostics);
+            AssignTimeline(asset, bindings, retainAuthoredSource: true, ref failures);
+            _firedMarkers.Clear();
+            _firedMethodCallClips.Clear();
+            diagnostics.AddRange(Validate());
+            if (ReportAuthoredDiagnostics(diagnostics)) Stop(ref failures);
+        }
+        catch (Exception exception)
+        {
+            // A broken factory or asset owner must not fail again on every frame.
+            failures.Add(exception);
+            ReleaseAuthoredSource();
+            Stop(ref failures);
+        }
+        failures.ThrowIfAny();
+    }
+
+    private void ReleaseAuthoredSource()
+    {
+        _authoredSource?.Handle.Dispose();
+        _authoredSource = null;
     }
 
     // Binds only the assignments that resolve; the validator reports every required slot left unbound.
@@ -134,15 +192,25 @@ public partial class TimelinePlayer
         TimelineBindingId? bindingId,
         List<TimelineValidationDiagnostic> diagnostics)
     {
-        using var handle = Assets.Load(asset);
-        if (handle.IsLoaded && handle.Asset.Timeline is { } timeline)
-            return timeline;
+        using var handle = OpenTimeline(asset, bindingId, diagnostics);
+        return handle?.Asset.Timeline;
+    }
+
+    private static AssetHandle<TimelineDataAsset>? OpenTimeline(
+        AssetRef<TimelineDataAsset> asset,
+        TimelineBindingId? bindingId,
+        List<TimelineValidationDiagnostic> diagnostics)
+    {
+        var handle = Assets.Load(asset);
+        if (handle.IsLoaded && handle.Asset.Timeline is not null)
+            return handle;
 
         diagnostics.Add(new(
             TimelineDiagnosticSeverity.Error,
             "TimelineLoadFailed",
             $"timeline asset '{asset}' could not be loaded: {handle.Error ?? "it built no timeline"}",
             BindingId: bindingId));
+        handle.Dispose();
         return null;
     }
 }

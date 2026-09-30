@@ -53,6 +53,7 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
         ExitAllClips(ref failures);
         ReleaseAllProperties(ref failures);
         ReleaseBinderAssets();
+        ReleaseAuthoredSource();
         failures.ThrowIfAny();
     }
 

@@ -73,6 +73,15 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// </summary>
     public void SetTimeline(TimelineAsset asset, TimelineBindingSet bindings)
     {
+        var failures = new CallbackFailures();
+        AssignTimeline(asset, bindings, retainAuthoredSource: false, ref failures);
+        failures.ThrowIfAny();
+    }
+
+    private void AssignTimeline(
+        TimelineAsset asset, TimelineBindingSet bindings, bool retainAuthoredSource,
+        ref CallbackFailures failures)
+    {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(bindings);
 
@@ -83,7 +92,6 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
             if (binders[i] is ITrackAssetOwner owner)
                 owner.LoadAssets(asset.Tracks[i]);
         }
-        var failures = new CallbackFailures();
         ExitAllClips(ref failures);
         ReleaseAllProperties(ref failures);
         ReleaseBinderAssets();
@@ -91,9 +99,9 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         Bindings = bindings;
         _binders = binders;
         _trackMuted = new bool[asset.Tracks.Count];
+        if (!retainAuthoredSource) ReleaseAuthoredSource();
         ResolveMarkerHandlers(asset, _markerHandlers);
         _reconcilePending = true;
-        failures.ThrowIfAny();
     }
 
     /// <summary>Release the assets the current binders hold.</summary>
@@ -231,6 +239,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// </summary>
     internal void Tick(float deltaTime)
     {
+        RefreshAuthoredTimeline();
         if (State != PlaybackState.Playing) return;
 
         if (Timeline is null) return;
