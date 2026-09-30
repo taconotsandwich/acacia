@@ -165,12 +165,12 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
     let snapshot = capture.snapshot();
     assert_eq!(snapshot.status.accepted_commands, 5);
     assert_eq!(snapshot.status.missed_commands, 3);
-    assert_eq!(snapshot.status.unavailable, 1);
+    assert_eq!(snapshot.status.unavailable, 0);
     assert!(snapshot.status.payload_bytes <= 256);
     assert_eq!(snapshot.commands.len(), 2);
     assert_eq!(snapshot.commands[0].sequence, 2);
     assert!(
-        matches!(&snapshot.commands[0].command, RecordedAudioCommand::Unavailable { command } if command == "set_bus_analyzer")
+        matches!(&snapshot.commands[0].command, RecordedAudioCommand::Analyzer { command } if command.analyzer.is_none())
     );
     let mut last = None;
     while let Ok(command) = rx.try_recv() {

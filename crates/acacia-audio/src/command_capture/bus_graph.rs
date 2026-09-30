@@ -14,6 +14,7 @@ pub struct RecordedBus<E = RecordedEffectChain, P = Vec<AutomationPoint>> {
     pub paused: bool,
     pub effects: E,
     pub gain_automation: P,
+    pub analyzers: Vec<Option<super::RecordedAnalyzer>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -62,7 +63,6 @@ impl<'a> BorrowedBusGraph<'a> {
                     .map(|child| child.id))
                 || !bus.snapshot.layers.is_empty()
                 || bus.modulators.iter().any(Option::is_some)
-                || bus.analyzers.iter().any(Option::is_some)
                 || bus.duck_gain != 1.0
                 || bus.mix_buffer.len() < graph.limits.sample_capacity()
             {
@@ -76,6 +76,16 @@ impl<'a> BorrowedBusGraph<'a> {
                 paused: bus.paused,
                 effects: BorrowedEffectChain::capture(&bus.effects)?,
                 gain_automation: bus.gain_automation.points(),
+                analyzers: bus
+                    .analyzers
+                    .iter()
+                    .map(|analyzer| match analyzer {
+                        Some(analyzer) => {
+                            Some(Some(super::RecordedAnalyzer::capture(analyzer.as_ref())?))
+                        }
+                        None => Some(None),
+                    })
+                    .collect::<Option<_>>()?,
             });
         }
         let vcas = graph
@@ -125,6 +135,12 @@ impl RecordedBusGraph {
             }
             bus.fade.validate()?;
             bus.effects.validate()?;
+            if bus.analyzers.len() != crate::mixer::analysis::MAX_BUS_ANALYZERS {
+                return Err(super::replay::invalid("invalid bus analyzer count"));
+            }
+            for analyzer in bus.analyzers.iter().flatten() {
+                analyzer.validate()?;
+            }
             AutomationCurve::new(&bus.gain_automation)?.validate_range(0.0, f32::MAX)?;
         }
         for curve in &self.send_automation {
@@ -139,7 +155,10 @@ impl RecordedBusGraph {
         Ok(())
     }
 
-    pub(super) fn prepare(self) -> Result<Box<BusGraph>, AudioError> {
+    pub(super) fn prepare(
+        self,
+        analyzers: &mut super::analyzers::AnalyzerReplayRegistry,
+    ) -> Result<Box<BusGraph>, AudioError> {
         self.validate()?;
         let mut graph = BusGraph::from_config(&self.config, &self.limits)?;
         for (bus, recorded) in graph.buses.iter_mut().zip(self.buses) {
@@ -150,6 +169,11 @@ impl RecordedBusGraph {
             bus.paused = recorded.paused;
             bus.effects = recorded.effects.prepare()?;
             bus.gain_automation = AutomationCurve::new(&recorded.gain_automation)?;
+            for (slot, analyzer) in bus.analyzers.iter_mut().zip(recorded.analyzers) {
+                *slot = analyzer
+                    .map(|analyzer| analyzers.prepare(analyzer))
+                    .transpose()?;
+            }
         }
         for (curve, points) in graph.send_automation.iter_mut().zip(self.send_automation) {
             *curve = AutomationCurve::new(&points)?;

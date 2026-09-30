@@ -49,6 +49,10 @@ pub use command_capture::{
     RecordedGraphClip, RecordedGraphClipSource, RecordedGraphInput, RecordedGraphReplacement,
 };
 pub use command_capture::{
+    RecordedAnalyzer, RecordedAnalyzerCommand, RecordedAnalyzerDefinition,
+    RecordedAnalyzerObservation,
+};
+pub use command_capture::{
     RecordedBus, RecordedBusGraph, RecordedMixerCommand, RecordedReverbZones, RecordedVca,
 };
 pub use command_capture::{

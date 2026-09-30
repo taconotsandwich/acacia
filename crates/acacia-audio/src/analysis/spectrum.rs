@@ -22,7 +22,7 @@ const MAX_READ_RETRIES: usize = 1024;
 /// The taper applied to a window before its transform. A taper trades the
 /// exact reading of a tone centered on a bin for less leakage from tones
 /// between bins.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SpectrumWindow {
     /// No taper: exact for tones centered on a bin, leaky otherwise.
     Rectangular,
@@ -58,7 +58,7 @@ impl SpectrumWindow {
 }
 
 /// How a spectrum tap analyzes.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SpectrumOptions {
     /// Samples per analysis, a power of two in 128..=16384. A longer window
     /// tells nearby frequencies apart; a shorter one follows changes sooner.
@@ -308,6 +308,7 @@ impl SpectrumShared {
 
 /// The render-thread half of a spectrum tap.
 pub(crate) struct SpectrumAnalyzer {
+    recording: crate::command_capture::AnalyzerRecording,
     shared: Arc<SpectrumShared>,
     weights: Box<[f32]>,
     /// Turns a bin's transform into the amplitude of a sine centered there.
@@ -338,6 +339,12 @@ impl SpectrumAnalyzer {
         let spectrum = fft.make_output_vec().into_boxed_slice();
         Ok(Self {
             shared: Arc::new(SpectrumShared::new(size, range.clone())),
+            recording: crate::command_capture::AnalyzerRecording::new(
+                crate::command_capture::RecordedAnalyzerDefinition::Spectrum {
+                    options: options.clone(),
+                    sample_rate,
+                },
+            ),
             weights,
             scale: 2.0 / weight_sum,
             hop,
@@ -411,6 +418,8 @@ impl SpectrumAnalyzer {
         mut observe: impl FnMut(&[f32], f32, u64),
     ) {
         let channels = channels.max(1);
+        self.recording
+            .observe(samples.len(), channels, sample_rate, start_sample, false);
         let size = self.ring.len();
         for (frame_index, frame) in samples.chunks_exact(channels).enumerate() {
             self.ring[self.head] = frame.iter().sum::<f32>() / channels as f32;
@@ -432,6 +441,7 @@ impl AudioAnalyzer for SpectrumAnalyzer {
     }
 
     fn reset(&mut self) {
+        self.recording.used();
         self.ring.fill(0.0);
         self.head = 0;
         self.since_hop = 0;
@@ -439,5 +449,11 @@ impl AudioAnalyzer for SpectrumAnalyzer {
 
     fn name(&self) -> &'static str {
         "spectrum"
+    }
+    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+        Some(&self.recording)
+    }
+    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+        Some(&mut self.recording)
     }
 }

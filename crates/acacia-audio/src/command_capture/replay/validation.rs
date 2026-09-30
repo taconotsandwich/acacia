@@ -6,8 +6,8 @@ pub(super) fn log(log: &AudioCommandCaptureLog) -> Result<(usize, u64, usize), A
         || status.queued != 0
         || status.missed_commands != 0
         || status.missed_graph_inputs != 0
-        || status.missed_stream_observations != 0
-        || status.pending_stream_observations
+        || status.missed_input_observations != 0
+        || status.pending_input_observations
         || status.runtime_changed
         || status.pending_render_blocks != 0
         || status.missed_render_blocks != 0
@@ -122,6 +122,7 @@ pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Resul
         AudioCommand::GraphReplacement { replacement } => replacement.validate(rate)?,
         AudioCommand::Transition { transition } => transition.validate(rate)?,
         AudioCommand::Mixer { command } => command.validate()?,
+        AudioCommand::Analyzer { command } => command.validate()?,
         AudioCommand::StreamReplacement { replacement } => replacement.validate()?,
         AudioCommand::ControlBusModulator { slot, .. }
         | AudioCommand::ControlVoiceModulator { slot, .. } => {

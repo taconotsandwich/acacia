@@ -5,10 +5,9 @@ use std::sync::{
     atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
 };
 
-mod event;
+pub(super) mod event;
+use super::observations::InputCaptureBuffer;
 pub use event::{RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus};
-mod pool;
-pub(crate) use pool::StreamCaptureBuffer;
 mod replay;
 pub(super) use replay::StreamReplayRegistry;
 
@@ -94,7 +93,7 @@ impl RecordedStreamReplacement {
 #[derive(Debug, Clone)]
 pub(crate) struct StreamTrace {
     pub(crate) id: u64,
-    capture: Option<Arc<StreamCaptureBuffer>>,
+    capture: Option<Arc<InputCaptureBuffer>>,
     replay: Option<Arc<StreamReplay>>,
 }
 
@@ -106,7 +105,7 @@ struct StreamReplay {
 }
 
 impl StreamTrace {
-    pub(crate) fn capture(buffer: &Arc<StreamCaptureBuffer>) -> Self {
+    pub(crate) fn capture(buffer: &Arc<InputCaptureBuffer>) -> Self {
         static NEXT_STREAM: AtomicU64 = AtomicU64::new(1);
         Self {
             id: NEXT_STREAM.fetch_add(1, Ordering::Relaxed),
@@ -117,7 +116,7 @@ impl StreamTrace {
 
     pub(crate) fn record(&self, event: RecordedStreamEvent<&[f32]>) {
         if let Some(buffer) = &self.capture {
-            buffer.record(self.id, event);
+            buffer.record_stream(self.id, event);
         }
     }
 
@@ -142,7 +141,7 @@ impl StreamTrace {
     }
 }
 
-pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<StreamCaptureBuffer>) {
+pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<InputCaptureBuffer>) {
     match command {
         AudioCommand::PlaySourceGraph { graph, .. } => {
             if let Some(renderer) = graph.recording_renderer_mut() {
@@ -228,7 +227,7 @@ pub(super) fn detach(command: &mut AudioCommand) {
 
 fn trace_graph(
     renderer: &mut crate::source_graph::runtime::GraphRenderer,
-    buffer: Option<&Arc<StreamCaptureBuffer>>,
+    buffer: Option<&Arc<InputCaptureBuffer>>,
 ) {
     for (_, clip) in renderer.recording_clips_mut() {
         if let crate::mixer::state::VoiceSampleSource::Stream(stream) = clip.recording_source_mut()

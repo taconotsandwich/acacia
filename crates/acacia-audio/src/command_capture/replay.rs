@@ -7,6 +7,7 @@ use super::{
 };
 use crate::{AudioError, mixer::MixerEngine};
 
+mod analysis;
 mod validation;
 
 /// Offline, control-thread replay through the existing mixer. The recorded
@@ -33,6 +34,10 @@ impl AudioCommandReplay {
     pub fn new(mut log: AudioCommandCaptureLog) -> Result<Self, AudioError> {
         let (channels, total_frames, max_frames) = validation::log(&log)?;
         let graphs = super::graph_replay::GraphReplayRegistry::new(&log)?;
+        let analyzers = super::analyzers::AnalyzerReplayRegistry::new(
+            &log.commands,
+            std::mem::take(&mut log.analyzer_observations),
+        )?;
         let streams = super::stream::StreamReplayRegistry::new(
             &log.commands,
             std::mem::take(&mut log.stream_observations),
@@ -72,6 +77,7 @@ impl AudioCommandReplay {
         Ok(Self {
             mixer,
             context: super::graph_replay::ReplayContext {
+                analyzers,
                 streams,
                 schedule,
                 graphs,
@@ -165,9 +171,11 @@ impl AudioCommandReplay {
         self.delivered += (written / self.channels) as u64;
         if self.blocks.is_empty() && self.read_sample == self.buffered_samples {
             self.dispatch()?;
-            if self.commands.is_empty() && !self.context.streams.complete() {
+            if self.commands.is_empty()
+                && (!self.context.streams.complete() || !self.context.analyzers.complete())
+            {
                 return Err(invalid(
-                    "recorded stream observations remain after replay finished",
+                    "recorded input observations remain after replay finished",
                 ));
             }
         }

@@ -24,8 +24,8 @@ pub(super) fn finish(mut run: Run, capture: AudioCommandCapture) -> AudioCommand
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 0);
     assert_eq!(log.status.missed_commands, 0, "{:?}", log.status);
-    assert_eq!(log.status.missed_stream_observations, 0);
-    assert!(!log.status.pending_stream_observations);
+    assert_eq!(log.status.missed_input_observations, 0);
+    assert!(!log.status.pending_input_observations);
     let expected = std::mem::take(&mut run.samples);
     assert!(expected.iter().any(|value| value.abs() > 0.001));
     drop(run);
@@ -261,7 +261,7 @@ fn command_capture_reports_stream_buffer_exhaustion_without_interrupting_playbac
     let capture = run
         .audio
         .capture_commands(AudioCommandCaptureOptions {
-            max_stream_bytes: 256,
+            max_input_bytes: 256,
             ..Default::default()
         })
         .unwrap();
@@ -272,8 +272,8 @@ fn command_capture_reports_stream_buffer_exhaustion_without_interrupting_playbac
     capture.stop();
     let log = capture.snapshot();
     assert!(run.samples.iter().any(|value| value.abs() > 0.001));
-    assert!(log.status.missed_stream_observations > 0);
-    assert!(log.status.stream_bytes <= 256);
+    assert!(log.status.missed_input_observations > 0);
+    assert!(log.status.input_bytes <= 256);
     assert!(AudioCommandReplay::new(log).is_err());
 }
 

@@ -55,6 +55,7 @@ pub struct RecordedPreparedVoice<P = RecordedPlayback, A = Vec<AutomationPoint>>
     pub pan_automation: A,
     pub transpose_automation: A,
     pub send_automation: [A; crate::voice::routing::MAX_VOICE_SENDS],
+    pub analyzers: Vec<Option<super::RecordedAnalyzer>>,
 }
 
 pub(super) type BorrowedPreparedVoice<'a> =
@@ -86,7 +87,6 @@ impl<'a> BorrowedPreparedVoice<'a> {
             || voice.pending_stop.is_some()
             || voice.resample_phase != 0.0
             || voice.tail_remaining.is_some()
-            || voice.pcm.iter().any(Option::is_some)
             || !matches!(voice.state, VoiceState::Playing | VoiceState::Paused)
         {
             return None;
@@ -148,6 +148,16 @@ impl<'a> BorrowedPreparedVoice<'a> {
             pan_automation: voice.pan_automation.points(),
             transpose_automation: voice.transpose_automation.points(),
             send_automation: std::array::from_fn(|slot| voice.send_automation[slot].points()),
+            analyzers: voice
+                .pcm
+                .iter()
+                .map(|analyzer| match analyzer {
+                    Some(analyzer) => {
+                        Some(Some(super::RecordedAnalyzer::capture(analyzer.as_ref())?))
+                    }
+                    None => Some(None),
+                })
+                .collect::<Option<_>>()?,
         })
     }
 }
@@ -170,6 +180,12 @@ impl RecordedPreparedVoice {
             ));
         }
         self.playback.validate(rate)?;
+        if self.analyzers.len() != crate::pcm::MAX_SUBSCRIPTIONS {
+            return Err(super::replay::invalid("invalid voice analyzer count"));
+        }
+        for analyzer in self.analyzers.iter().flatten() {
+            analyzer.validate()?;
+        }
         self.fade.validate()?;
         self.ducking.validate()?;
         self.volume_fade.validate()?;
@@ -193,6 +209,11 @@ impl RecordedPreparedVoice {
         self.validate(rate)?;
         let command = self.playback.prepare(layout, rate, context)?;
         let mut voice = ActiveVoice::from_prepared(command, rate)?;
+        for (slot, analyzer) in voice.pcm.iter_mut().zip(self.analyzers) {
+            *slot = analyzer
+                .map(|analyzer| context.analyzers.prepare(analyzer))
+                .transpose()?;
+        }
         if self.paused {
             voice.state = VoiceState::Paused;
         }

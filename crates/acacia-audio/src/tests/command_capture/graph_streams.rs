@@ -372,7 +372,7 @@ fn command_capture_graph_stream_exhaustion_keeps_playback_and_refuses_incomplete
     let capture = run
         .audio
         .capture_commands(AudioCommandCaptureOptions {
-            max_stream_bytes: 256,
+            max_input_bytes: 256,
             ..Default::default()
         })
         .unwrap();
@@ -382,7 +382,7 @@ fn command_capture_graph_stream_exhaustion_keeps_playback_and_refuses_incomplete
     capture.stop();
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 0);
-    assert!(log.status.missed_stream_observations > 0);
+    assert!(log.status.missed_input_observations > 0);
     assert!(run.samples.iter().any(|sample| sample.abs() > 0.01));
     assert!(AudioCommandReplay::new(log).is_err());
 }

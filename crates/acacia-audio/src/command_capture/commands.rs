@@ -16,6 +16,7 @@ macro_rules! value_commands {
             Transition { transition: Box<super::RecordedTransition> },
             Mixer { command: Box<super::RecordedMixerCommand> },
             StreamReplacement { replacement: Box<super::RecordedStreamReplacement> },
+            Analyzer { command: Box<super::RecordedAnalyzerCommand> },
             /// A command whose owned replay recipe is not available.
             Unavailable { command: String },
         }
@@ -32,12 +33,18 @@ macro_rules! value_commands {
             Transition { transition: Box<super::transition::BorrowedTransition<'a>> },
             Mixer { command: Box<super::mixer::BorrowedMixer<'a>> },
             StreamReplacement { replacement: Box<super::RecordedStreamReplacement> },
+            Analyzer { command: Box<super::RecordedAnalyzerCommand> },
             Unavailable { command: &'static str },
         }
 
         pub(super) fn encode(command: &AudioCommand, limit: usize) -> Option<(RecordedAudioCommand, usize)> {
             let borrowed = match command {
                 $(AudioCommand::$name { $($field),* } => BorrowedCommand::$name { $($field),* },)*
+                other @ (AudioCommand::SetBusAnalyzer { .. } | AudioCommand::SetVoiceAnalyzer { .. }) =>
+                    match super::RecordedAnalyzerCommand::capture(other) {
+                        Some(command) => BorrowedCommand::Analyzer { command: Box::new(command) },
+                        None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                    },
                 other => match super::source::BorrowedPlayback::capture(other) {
                     Some(playback) => BorrowedCommand::Playback { playback: Box::new(playback) },
                     None => match super::prepared::BorrowedPrepared::capture(other) {
@@ -81,7 +88,8 @@ macro_rules! value_commands {
                     Self::Group { group } => return group.prepare(layout, rate, context),
                     Self::GraphReplacement { replacement } => return replacement.prepare(rate, &mut context.graphs, &mut context.streams),
                     Self::Transition { transition } => return transition.prepare(layout, rate, context),
-                    Self::Mixer { command } => return command.prepare(),
+                    Self::Mixer { command } => return command.prepare(&mut context.analyzers),
+                    Self::Analyzer { command } => return command.prepare(&mut context.analyzers),
                     Self::StreamReplacement { replacement } => return replacement.prepare(&mut context.streams),
                     Self::Unavailable { .. } => return Err(super::replay::invalid("recording contains an unavailable replay recipe")),
                 })

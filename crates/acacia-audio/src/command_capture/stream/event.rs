@@ -54,13 +54,13 @@ pub struct RecordedStreamObservation {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Header {
+pub(in crate::command_capture) struct Header {
     pub kind: u32,
     pub values: [u64; 8],
 }
 
 impl<P> RecordedStreamEvent<P> {
-    pub(super) fn header(&self) -> Header {
+    pub(in crate::command_capture) fn header(&self) -> Header {
         let mut values = [0; 8];
         let kind = match self {
             Self::Claim {
@@ -142,7 +142,7 @@ impl<P> RecordedStreamEvent<P> {
 }
 
 impl RecordedStreamEvent {
-    pub(super) fn from_header(header: Header, pcm_bits: Vec<u32>) -> Self {
+    pub(in crate::command_capture) fn from_header(header: Header, pcm_bits: Vec<u32>) -> Self {
         let v = header.values;
         match header.kind {
             1 => Self::Claim {

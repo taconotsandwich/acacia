@@ -24,6 +24,12 @@ pub trait AudioAnalyzer: Send + 'static {
     /// Mark the source ended before the box is reclaimed off the render thread.
     fn finish(&self) {}
     fn name(&self) -> &'static str;
+    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+        None
+    }
+    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+        None
+    }
 }
 
 impl fmt::Debug for dyn AudioAnalyzer {

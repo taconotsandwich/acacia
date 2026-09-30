@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering, fence};
 use crate::AudioError;
 use crate::mixer::analysis::AudioAnalyzer;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
 pub enum EnvelopeMode {
     /// Follow the largest absolute sample across channels.
@@ -14,7 +14,7 @@ pub enum EnvelopeMode {
     Rms = 1,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EnvelopeOptions {
     /// One-pole time constant in milliseconds (63.2% of an amplitude/power step).
     /// Zero follows a rising level immediately.
@@ -99,6 +99,7 @@ impl EnvelopeShared {
 }
 
 pub(crate) struct EnvelopeAnalyzer {
+    recording: crate::command_capture::AnalyzerRecording,
     shared: Arc<EnvelopeShared>,
     options: EnvelopeOptions,
     sample_rate: u32,
@@ -124,6 +125,12 @@ impl EnvelopeAnalyzer {
             });
         }
         let mut analyzer = Self {
+            recording: crate::command_capture::AnalyzerRecording::new(
+                crate::command_capture::RecordedAnalyzerDefinition::Envelope {
+                    options: *options,
+                    sample_rate,
+                },
+            ),
             shared: Arc::new(EnvelopeShared::default()),
             options: *options,
             sample_rate,
@@ -176,11 +183,16 @@ impl AudioAnalyzer for EnvelopeAnalyzer {
         if channels == 0 || sample_rate == 0 {
             return;
         }
+        let reset =
+            sample_rate == self.sample_rate && self.shared.reset.swap(false, Ordering::AcqRel);
+        let reset =
+            self.recording
+                .observe(samples.len(), channels, sample_rate, start_sample, reset);
         if sample_rate != self.sample_rate {
             self.retune(sample_rate);
             self.dsp_sample = start_sample;
             self.reset();
-        } else if self.shared.reset.swap(false, Ordering::AcqRel) {
+        } else if reset {
             self.dsp_sample = start_sample;
             self.reset();
         }
@@ -214,6 +226,7 @@ impl AudioAnalyzer for EnvelopeAnalyzer {
     }
 
     fn reset(&mut self) {
+        self.recording.used();
         self.shared.reset.store(false, Ordering::Release);
         self.level = 0.0;
         self.since_hop = 0;
@@ -222,6 +235,12 @@ impl AudioAnalyzer for EnvelopeAnalyzer {
 
     fn name(&self) -> &'static str {
         "Envelope"
+    }
+    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+        Some(&self.recording)
+    }
+    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+        Some(&mut self.recording)
     }
 }
 

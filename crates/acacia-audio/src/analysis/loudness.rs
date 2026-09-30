@@ -247,6 +247,7 @@ fn dbtp(peak: f32) -> f32 {
 
 /// The render-thread half of a loudness tap.
 pub(crate) struct LoudnessAnalyzer {
+    recording: crate::command_capture::AnalyzerRecording,
     shared: Arc<LoudnessShared>,
     sample_rate: u32,
     channels: usize,
@@ -269,6 +270,12 @@ impl LoudnessAnalyzer {
     /// the audio arrives at another rate.
     pub(crate) fn new(sample_rate: u32, layout: &crate::SpeakerLayout) -> Self {
         let mut analyzer = Self {
+            recording: crate::command_capture::AnalyzerRecording::new(
+                crate::command_capture::RecordedAnalyzerDefinition::Loudness {
+                    layout: layout.clone(),
+                    sample_rate,
+                },
+            ),
             shared: Arc::new(LoudnessShared::default()),
             sample_rate: 0,
             channels: layout.channels(),
@@ -384,10 +391,14 @@ impl AudioAnalyzer for LoudnessAnalyzer {
         if channels != self.channels {
             return;
         }
+        let reset = sample_rate == self.sample_rate && self.shared.take_reset();
+        let reset =
+            self.recording
+                .observe(samples.len(), channels, sample_rate, start_sample, reset);
         if sample_rate != self.sample_rate {
             self.retune(sample_rate);
             self.start_over();
-        } else if self.shared.take_reset() {
+        } else if reset {
             self.start_over();
         }
         for (frame_index, frame) in samples.chunks_exact(channels).enumerate() {
@@ -412,10 +423,17 @@ impl AudioAnalyzer for LoudnessAnalyzer {
     }
 
     fn reset(&mut self) {
+        self.recording.used();
         self.start_over();
     }
 
     fn name(&self) -> &'static str {
         "loudness"
+    }
+    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+        Some(&self.recording)
+    }
+    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+        Some(&mut self.recording)
     }
 }

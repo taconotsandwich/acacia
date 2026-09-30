@@ -13,7 +13,7 @@ const MAX_BANDS: usize = 256;
 const MAX_WINDOW: usize = 65_536;
 const MAX_COEFFICIENTS: usize = 1_048_576;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ConstantQOptions {
     pub min_hz: f32,
     pub bands: usize,
@@ -147,6 +147,7 @@ impl ConstantQShared {
 struct Kernel(Box<[[f32; 2]]>);
 
 pub(crate) struct ConstantQAnalyzer {
+    recording: crate::command_capture::AnalyzerRecording,
     shared: Arc<ConstantQShared>,
     kernels: Box<[Kernel]>,
     ring: Box<[f32]>,
@@ -216,6 +217,12 @@ impl ConstantQAnalyzer {
             .collect();
         Ok(Self {
             shared: Arc::new(ConstantQShared::new(options, sample_rate, window_size)),
+            recording: crate::command_capture::AnalyzerRecording::new(
+                crate::command_capture::RecordedAnalyzerDefinition::ConstantQ {
+                    options: options.clone(),
+                    sample_rate,
+                },
+            ),
             kernels,
             ring: vec![0.0; window_size].into_boxed_slice(),
             head: 0,
@@ -264,6 +271,8 @@ impl AudioAnalyzer for ConstantQAnalyzer {
         if sample_rate != self.shared.sample_rate {
             return;
         }
+        self.recording
+            .observe(samples.len(), channels, sample_rate, start_sample, false);
         for (index, frame) in samples.chunks_exact(channels.max(1)).enumerate() {
             self.ring[self.head] = frame.iter().sum::<f32>() / frame.len() as f32;
             self.head = (self.head + 1) % self.ring.len();
@@ -276,12 +285,19 @@ impl AudioAnalyzer for ConstantQAnalyzer {
     }
 
     fn reset(&mut self) {
+        self.recording.used();
         self.ring.fill(0.0);
         self.head = 0;
         self.since_hop = 0;
     }
     fn name(&self) -> &'static str {
         "constant_q"
+    }
+    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+        Some(&self.recording)
+    }
+    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+        Some(&mut self.recording)
     }
 }
 
