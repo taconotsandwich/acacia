@@ -73,7 +73,7 @@ impl StreamingVoiceConsumer {
 }
 
 impl StreamingVoiceSource {
-    pub(crate) fn processing_cursor(&self) -> StreamingVoiceCursor {
+    pub(super) fn processing_cursor_inner(&self) -> StreamingVoiceCursor {
         StreamingVoiceCursor {
             generation: self.generation,
             consumed_frames: self.ring.consumed_frames.load(Ordering::Acquire),

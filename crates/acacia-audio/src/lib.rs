@@ -56,6 +56,10 @@ pub use command_capture::{
     RecordedTransitionBridge,
 };
 pub use command_capture::{RecordedGroupGate, RecordedVoiceGroup};
+pub use command_capture::{
+    RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,
+    RecordedStreamReplacement,
+};
 pub mod mixer;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod node_descriptors;

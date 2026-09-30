@@ -1,7 +1,7 @@
 use super::*;
 
 impl StreamingVoiceSource {
-    pub(crate) fn drift_source_rate(
+    pub(super) fn drift_source_rate_inner(
         &mut self,
         source_rate: f64,
         frames: usize,
@@ -50,11 +50,11 @@ impl StreamingVoiceSource {
     }
 
     /// Whether the producer has queued enough frames to start playback.
-    pub(crate) fn is_primed(&self) -> bool {
+    pub(super) fn is_primed_inner(&self) -> bool {
         self.restart.is_some() || self.ring.primed.load(Ordering::Acquire)
     }
 
-    pub(crate) fn synchronize_resample_generation(&mut self) -> Option<bool> {
+    pub(super) fn synchronize_resample_generation_inner(&mut self) -> Option<bool> {
         if self.restart.is_some() {
             self.synchronize_restart();
             return Some(false);
@@ -86,7 +86,7 @@ impl StreamingVoiceSource {
         Some(changed)
     }
 
-    pub(crate) fn pull_resample_input(&mut self, requested_frames: usize) -> StreamingRead {
+    pub(super) fn pull_resample_input_inner(&mut self, requested_frames: usize) -> StreamingRead {
         if self.restart.is_some() {
             return self.pull_restart_input(requested_frames);
         }

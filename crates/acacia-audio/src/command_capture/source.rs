@@ -177,6 +177,10 @@ pub struct RecordedPlayback {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RecordedSource {
+    Stream {
+        stream: super::RecordedStream,
+        release: Option<super::RecordedStream>,
+    },
     Graph {
         graph: Box<super::RecordedGraph>,
     },
@@ -207,6 +211,10 @@ pub(super) struct BorrowedPlayback<'a> {
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(super) enum BorrowedSource<'a> {
+    Stream {
+        stream: super::RecordedStream,
+        release: Option<super::RecordedStream>,
+    },
     Graph {
         graph: Box<super::graph::BorrowedGraph<'a>>,
     },
@@ -230,6 +238,22 @@ pub(super) enum BorrowedSource<'a> {
 impl<'a> BorrowedPlayback<'a> {
     pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
         let (voice_id, start, source) = match command {
+            AudioCommand::PlayStream {
+                voice_id,
+                stream,
+                release,
+                start,
+            } => (
+                *voice_id,
+                start,
+                BorrowedSource::Stream {
+                    stream: super::RecordedStream::capture(stream)?,
+                    release: match release {
+                        Some(release) => Some(super::RecordedStream::capture(release)?),
+                        None => None,
+                    },
+                },
+            ),
             AudioCommand::PlaySourceGraph {
                 voice_id,
                 graph,
@@ -301,6 +325,12 @@ impl<'a> BorrowedPlayback<'a> {
 impl RecordedPlayback {
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
         match &self.source {
+            RecordedSource::Stream { stream, release } => {
+                stream.validate()?;
+                if let Some(release) = release {
+                    release.validate()?;
+                }
+            }
             RecordedSource::Graph { graph } => graph.validate(rate)?,
             RecordedSource::Buffer {
                 samples,
@@ -358,6 +388,17 @@ impl RecordedPlayback {
         let voice_id = self.voice_id;
         let schedule = &mut context.schedule;
         Ok(match self.source {
+            RecordedSource::Stream { stream, release } => {
+                let channels = stream.channels;
+                AudioCommand::PlayStream {
+                    voice_id,
+                    stream: context.streams.prepare(stream)?,
+                    release: release
+                        .map(|release| context.streams.prepare(release))
+                        .transpose()?,
+                    start: self.start.prepare(channels, layout, schedule)?,
+                }
+            }
             RecordedSource::Graph { graph } => {
                 let renderer = graph.prepare(output_rate, &mut context.graphs)?;
                 let channels = renderer.channels() as u16;

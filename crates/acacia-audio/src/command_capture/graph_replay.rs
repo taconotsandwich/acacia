@@ -12,6 +12,7 @@ use std::{
 };
 
 pub(super) struct ReplayContext {
+    pub(super) streams: super::stream::StreamReplayRegistry,
     pub(super) decision_failure: Arc<AtomicBool>,
     pub(super) schedule: crate::clock::deadline::ReplaySchedule,
     pub(super) graphs: GraphReplayRegistry,
@@ -19,7 +20,9 @@ pub(super) struct ReplayContext {
 
 impl ReplayContext {
     pub(super) fn failed(&self) -> bool {
-        self.graphs.failed() || self.decision_failure.load(Ordering::Relaxed)
+        self.graphs.failed()
+            || self.streams.failed()
+            || self.decision_failure.load(Ordering::Relaxed)
     }
 }
 

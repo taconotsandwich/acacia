@@ -64,6 +64,15 @@ pub(crate) fn streaming_voice_with_drift(
         .checked_add(999)?
         / 1_000;
     let capacity_frames = usize::try_from(capacity_frames_u64.max(1)).ok()?;
+    streaming_voice_with_capacity(sample_rate, channels, capacity_frames, drift)
+}
+
+pub(crate) fn streaming_voice_with_capacity(
+    sample_rate: u32,
+    channels: u16,
+    capacity_frames: usize,
+    drift: Option<AudioInputDriftOptions>,
+) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
     let capacity_samples = capacity_frames.checked_mul(usize::from(channels))?;
 
     let slots = allocate(capacity_samples, || AtomicU32::new(0.0f32.to_bits()))?;
@@ -104,6 +113,7 @@ pub(crate) fn streaming_voice_with_drift(
             finished: false,
         },
         StreamingVoiceConsumer {
+            trace: None,
             drift: drift.map(|_| Box::default()),
             ring,
             delivery: None,
@@ -381,6 +391,7 @@ impl fmt::Debug for StreamingVoiceProducer {
 }
 
 pub struct StreamingVoiceConsumer {
+    trace: Option<Arc<crate::command_capture::stream::StreamTrace>>,
     drift: Option<Box<DriftController>>,
     ring: Arc<StreamingVoiceRing>,
     delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
@@ -401,8 +412,9 @@ impl StreamingVoiceConsumer {
 
     /// Turns the one-shot token into the ring's source. Each ring has exactly
     /// one consumer and claiming consumes it, so a claim always succeeds.
-    pub(crate) fn claim(self) -> StreamingVoiceSource {
+    fn claim_unrecorded(self) -> StreamingVoiceSource {
         let Self {
+            trace,
             drift,
             ring,
             delivery,
@@ -423,6 +435,7 @@ impl StreamingVoiceConsumer {
             (0, 0)
         };
         StreamingVoiceSource {
+            trace,
             restart: None,
             ring,
             delivery,
@@ -449,6 +462,7 @@ impl fmt::Debug for StreamingVoiceConsumer {
 }
 
 pub struct StreamingVoiceSource {
+    trace: Option<Arc<crate::command_capture::stream::StreamTrace>>,
     restart: Option<Box<restart::RestartReader>>,
     drift: Option<Box<DriftController>>,
     ring: Arc<StreamingVoiceRing>,
@@ -471,6 +485,7 @@ mod monitor;
 pub(crate) mod playback;
 pub(crate) use playback::StreamPlaybackRoute;
 mod read;
+mod recording;
 mod restart;
 
 pub use monitor::StreamingVoiceMonitor;

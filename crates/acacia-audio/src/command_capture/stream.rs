@@ -1,0 +1,212 @@
+use crate::{AudioCommand, AudioError, StreamingVoiceConsumer};
+use serde::{Deserialize, Serialize};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+};
+
+mod event;
+pub use event::{RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus};
+mod pool;
+pub(crate) use pool::StreamCaptureBuffer;
+mod replay;
+pub(super) use replay::StreamReplayRegistry;
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct RecordedStream {
+    pub id: u64,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub capacity_frames: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedStreamReplacement {
+    pub voice_id: crate::VoiceId,
+    pub stream: RecordedStream,
+    pub release: Option<RecordedStream>,
+    pub start_frame: u64,
+    pub looping: bool,
+    pub loop_region: Option<std::ops::Range<u64>>,
+    pub offset_seconds: f64,
+}
+
+impl RecordedStreamReplacement {
+    pub(super) fn capture(command: &AudioCommand) -> Option<Self> {
+        let AudioCommand::ReplaceStream {
+            voice_id,
+            stream,
+            release,
+            start_frame,
+            looping,
+            loop_region,
+            offset_seconds,
+        } = command
+        else {
+            return None;
+        };
+        Some(Self {
+            voice_id: *voice_id,
+            stream: RecordedStream::capture(stream)?,
+            release: match release {
+                Some(release) => Some(RecordedStream::capture(release)?),
+                None => None,
+            },
+            start_frame: *start_frame,
+            looping: *looping,
+            loop_region: loop_region.clone(),
+            offset_seconds: *offset_seconds,
+        })
+    }
+
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        self.stream.validate()?;
+        if let Some(release) = self.release {
+            release.validate()?;
+        }
+        if !self.offset_seconds.is_finite() {
+            return Err(super::replay::invalid("invalid recorded stream offset"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn prepare(
+        self,
+        streams: &mut StreamReplayRegistry,
+    ) -> Result<AudioCommand, AudioError> {
+        self.validate()?;
+        Ok(AudioCommand::ReplaceStream {
+            voice_id: self.voice_id,
+            stream: streams.prepare(self.stream)?,
+            release: self
+                .release
+                .map(|release| streams.prepare(release))
+                .transpose()?,
+            start_frame: self.start_frame,
+            looping: self.looping,
+            loop_region: self.loop_region,
+            offset_seconds: self.offset_seconds,
+        })
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct StreamTrace {
+    pub(crate) id: u64,
+    capture: Option<Arc<StreamCaptureBuffer>>,
+    replay: Option<Arc<StreamReplay>>,
+}
+
+#[derive(Debug)]
+struct StreamReplay {
+    events: Box<[RecordedStreamEvent]>,
+    cursor: AtomicUsize,
+    failed: Arc<AtomicBool>,
+}
+
+impl StreamTrace {
+    pub(crate) fn capture(buffer: &Arc<StreamCaptureBuffer>) -> Self {
+        static NEXT_STREAM: AtomicU64 = AtomicU64::new(1);
+        Self {
+            id: NEXT_STREAM.fetch_add(1, Ordering::Relaxed),
+            capture: Some(Arc::clone(buffer)),
+            replay: None,
+        }
+    }
+
+    pub(crate) fn record(&self, event: RecordedStreamEvent<&[f32]>) {
+        if let Some(buffer) = &self.capture {
+            buffer.record(self.id, event);
+        }
+    }
+
+    pub(crate) fn is_replay(&self) -> bool {
+        self.replay.is_some()
+    }
+
+    pub(crate) fn next(&self) -> Option<&RecordedStreamEvent> {
+        let replay = self.replay.as_ref()?;
+        let cursor = replay.cursor.fetch_add(1, Ordering::Relaxed);
+        let event = replay.events.get(cursor);
+        if event.is_none() {
+            self.fail();
+        }
+        event
+    }
+
+    pub(crate) fn fail(&self) {
+        if let Some(replay) = &self.replay {
+            replay.failed.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<StreamCaptureBuffer>) {
+    match command {
+        AudioCommand::PlayStream {
+            stream, release, ..
+        }
+        | AudioCommand::ReplaceStream {
+            stream, release, ..
+        } => {
+            stream.capture_reads(StreamTrace::capture(buffer));
+            if let Some(release) = release {
+                release.capture_reads(StreamTrace::capture(buffer));
+            }
+        }
+        AudioCommand::PlayGroup(group) => {
+            for command in group.commands.iter_mut().flatten() {
+                attach(command, buffer);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub(super) fn detach(command: &mut AudioCommand) {
+    match command {
+        AudioCommand::PlayStream {
+            stream, release, ..
+        }
+        | AudioCommand::ReplaceStream {
+            stream, release, ..
+        } => {
+            stream.clear_capture_reads();
+            if let Some(release) = release {
+                release.clear_capture_reads();
+            }
+        }
+        AudioCommand::PlayGroup(group) => {
+            for command in group.commands.iter_mut().flatten() {
+                detach(command);
+            }
+        }
+        _ => {}
+    }
+}
+
+impl RecordedStream {
+    pub(super) fn capture(stream: &StreamingVoiceConsumer) -> Option<Self> {
+        let id = stream.recording_id()?;
+        let monitor = stream.monitor();
+        Some(Self {
+            id,
+            sample_rate: monitor.sample_rate(),
+            channels: monitor.channels(),
+            capacity_frames: monitor.capacity_frames(),
+        })
+    }
+
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        if self.id == 0
+            || self.sample_rate == 0
+            || self.channels == 0
+            || usize::from(self.channels) > crate::MAX_AUDIO_CHANNELS
+            || self.capacity_frames == 0
+            || self.capacity_frames > 16 * 1024 * 1024 / usize::from(self.channels)
+        {
+            return Err(super::replay::invalid("invalid recorded stream format"));
+        }
+        Ok(())
+    }
+}

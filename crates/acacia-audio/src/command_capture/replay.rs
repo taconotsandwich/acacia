@@ -30,9 +30,13 @@ pub struct AudioCommandReplay {
 }
 
 impl AudioCommandReplay {
-    pub fn new(log: AudioCommandCaptureLog) -> Result<Self, AudioError> {
+    pub fn new(mut log: AudioCommandCaptureLog) -> Result<Self, AudioError> {
         let (channels, total_frames, max_frames) = validation::log(&log)?;
         let graphs = super::graph_replay::GraphReplayRegistry::new(&log)?;
+        let streams = super::stream::StreamReplayRegistry::new(
+            &log.commands,
+            std::mem::take(&mut log.stream_observations),
+        )?;
         let mut config = log.config;
         if let Some(block) = log.render_blocks.first() {
             config.buffer_size = block.max_frames as u32;
@@ -68,6 +72,7 @@ impl AudioCommandReplay {
         Ok(Self {
             mixer,
             context: super::graph_replay::ReplayContext {
+                streams,
                 schedule,
                 graphs,
                 decision_failure: Default::default(),
@@ -160,6 +165,11 @@ impl AudioCommandReplay {
         self.delivered += (written / self.channels) as u64;
         if self.blocks.is_empty() && self.read_sample == self.buffered_samples {
             self.dispatch()?;
+            if self.commands.is_empty() && !self.context.streams.complete() {
+                return Err(invalid(
+                    "recorded stream observations remain after replay finished",
+                ));
+            }
         }
         Ok(written / self.channels)
     }

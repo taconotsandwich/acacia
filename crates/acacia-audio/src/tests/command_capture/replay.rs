@@ -11,6 +11,8 @@ mod groups;
 mod mixer;
 #[path = "schedule.rs"]
 mod schedule;
+#[path = "streams.rs"]
+mod streams;
 #[path = "transitions.rs"]
 mod transitions;
 

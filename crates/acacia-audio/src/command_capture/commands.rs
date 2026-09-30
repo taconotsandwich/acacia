@@ -15,6 +15,7 @@ macro_rules! value_commands {
             GraphReplacement { replacement: Box<super::RecordedGraphReplacement> },
             Transition { transition: Box<super::RecordedTransition> },
             Mixer { command: Box<super::RecordedMixerCommand> },
+            StreamReplacement { replacement: Box<super::RecordedStreamReplacement> },
             /// A command whose owned replay recipe is not available.
             Unavailable { command: String },
         }
@@ -30,6 +31,7 @@ macro_rules! value_commands {
             GraphReplacement { replacement: Box<super::graph::BorrowedGraphReplacement<'a>> },
             Transition { transition: Box<super::transition::BorrowedTransition<'a>> },
             Mixer { command: Box<super::mixer::BorrowedMixer<'a>> },
+            StreamReplacement { replacement: Box<super::RecordedStreamReplacement> },
             Unavailable { command: &'static str },
         }
 
@@ -50,7 +52,10 @@ macro_rules! value_commands {
                                         Some(transition) => BorrowedCommand::Transition { transition: Box::new(transition) },
                                         None => match super::mixer::BorrowedMixer::capture(other) {
                                             Some(command) => BorrowedCommand::Mixer { command: Box::new(command) },
-                                            None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                                            None => match super::RecordedStreamReplacement::capture(other) {
+                                                Some(replacement) => BorrowedCommand::StreamReplacement { replacement: Box::new(replacement) },
+                                                None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
+                                            },
                                         },
                                     },
                                 },
@@ -77,6 +82,7 @@ macro_rules! value_commands {
                     Self::GraphReplacement { replacement } => return replacement.prepare(rate, &mut context.graphs),
                     Self::Transition { transition } => return transition.prepare(layout, rate, context),
                     Self::Mixer { command } => return command.prepare(),
+                    Self::StreamReplacement { replacement } => return replacement.prepare(&mut context.streams),
                     Self::Unavailable { .. } => return Err(super::replay::invalid("recording contains an unavailable replay recipe")),
                 })
             }

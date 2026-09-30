@@ -7,6 +7,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::{AudioCommand, AudioError};
 
+pub(crate) mod stream;
+pub use stream::{
+    RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,
+    RecordedStreamReplacement,
+};
+
 mod commands;
 pub(crate) mod decision;
 pub use decision::RecordedDecision;
@@ -46,6 +52,7 @@ pub use replay::AudioCommandReplay;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct AudioCommandCaptureOptions {
+    pub max_stream_bytes: usize,
     pub max_commands: usize,
     pub max_payload_bytes: usize,
     pub max_render_blocks: usize,
@@ -54,6 +61,7 @@ pub struct AudioCommandCaptureOptions {
 impl Default for AudioCommandCaptureOptions {
     fn default() -> Self {
         Self {
+            max_stream_bytes: 16 * 1024 * 1024,
             max_commands: 4096,
             max_payload_bytes: 16 * 1024 * 1024,
             max_render_blocks: 65536,
@@ -94,6 +102,9 @@ pub struct AudioCommandRecord {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AudioCommandCaptureStatus {
+    pub stream_bytes: usize,
+    pub missed_stream_observations: usize,
+    pub pending_stream_observations: bool,
     pub recording: bool,
     pub accepted_commands: u64,
     pub missed_commands: u64,
@@ -115,6 +126,7 @@ pub struct AudioCommandCaptureStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioCommandCaptureLog {
+    pub stream_observations: Vec<RecordedStreamObservation>,
     pub sample_rate: u32,
     pub start_dsp_sample: u64,
     pub runtime_generation: u64,
@@ -180,7 +192,12 @@ impl AudioCommandCapture {
             })
             .collect();
         let graph_inputs = graph_inputs::snapshot(&data, &mut status);
+        let (stream_observations, bytes, missed, pending) = self.shared.streams.snapshot();
+        status.stream_bytes = bytes;
+        status.missed_stream_observations = missed;
+        status.pending_stream_observations = pending;
         AudioCommandCaptureLog {
+            stream_observations,
             sample_rate: self.shared.sample_rate,
             start_dsp_sample: self.shared.start_sample,
             runtime_generation: self.shared.generation,
@@ -216,6 +233,7 @@ struct Data {
 }
 
 struct Shared {
+    streams: Arc<stream::StreamCaptureBuffer>,
     config: crate::AudioConfig,
     timeline: Arc<timeline::Timeline>,
     sample_rate: u32,
@@ -240,6 +258,7 @@ impl CaptureSlot {
         generation: u64,
     ) -> Result<AudioCommandCapture, AudioError> {
         if !(1..=1_000_000).contains(&options.max_commands)
+            || !(256..=256 * 1024 * 1024).contains(&options.max_stream_bytes)
             || !(256..=256 * 1024 * 1024).contains(&options.max_payload_bytes)
             || !(1..=1_000_000).contains(&options.max_render_blocks)
         {
@@ -258,9 +277,14 @@ impl CaptureSlot {
                 reason: "a capture is recording or finishing an in-flight render block",
             });
         }
+        let timeline = Arc::new(timeline::Timeline::new(options.max_render_blocks));
         let shared = Arc::new(Shared {
+            streams: Arc::new(stream::StreamCaptureBuffer::new(
+                options.max_stream_bytes,
+                Arc::clone(&timeline),
+            )),
             config: config.clone(),
-            timeline: Arc::new(timeline::Timeline::new(options.max_render_blocks)),
+            timeline,
             sample_rate: config.sample_rate,
             start_sample,
             generation,
@@ -312,7 +336,7 @@ impl CaptureSlot {
     #[allow(clippy::result_large_err)]
     pub(crate) fn submit(
         &self,
-        command: AudioCommand,
+        mut command: AudioCommand,
         sample: u64,
         send: impl FnOnce(AudioCommand) -> Result<(), AudioCommand>,
     ) -> Result<(), AudioCommand> {
@@ -329,6 +353,7 @@ impl CaptureSlot {
             return send(command);
         }
         let mut data = shared.data.lock().unwrap_or_else(PoisonError::into_inner);
+        stream::attach(&mut command, &shared.streams);
         let encoded = (data.records.len() + data.graph_inputs.len() < data.options.max_commands)
             .then(|| {
                 commands::encode(
@@ -338,11 +363,15 @@ impl CaptureSlot {
             })
             .flatten();
         let Some((recorded, bytes)) = encoded else {
+            stream::detach(&mut command);
             send(command)?;
             data.status.accepted_commands += 1;
             data.status.missed_commands += 1;
             return Ok(());
         };
+        if matches!(recorded, RecordedAudioCommand::Unavailable { .. }) {
+            stream::detach(&mut command);
+        }
         let receipt = Arc::new(receipt::Receipt::default());
         let group = match &command {
             AudioCommand::PlayGroup(group)
@@ -366,13 +395,15 @@ impl CaptureSlot {
             timeline: Arc::clone(&shared.timeline),
         }));
         if let Err(returned) = send(wrapped) {
-            return Err(match returned {
+            let mut returned = match returned {
                 AudioCommand::Captured(mut returned) => returned
                     .command
                     .take()
                     .expect("queued command owns payload"),
                 other => other,
-            });
+            };
+            stream::detach(&mut returned);
+            return Err(returned);
         }
         let sequence = data.status.accepted_commands;
         data.status.accepted_commands += 1;
