@@ -13,6 +13,8 @@ mod mixer;
 mod schedule;
 #[path = "streams.rs"]
 mod streams;
+#[path = "transition_streams.rs"]
+mod transition_streams;
 #[path = "transitions.rs"]
 mod transitions;
 

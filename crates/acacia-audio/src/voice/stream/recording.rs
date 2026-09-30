@@ -41,6 +41,30 @@ impl StreamingVoiceConsumer {
 }
 
 impl StreamingVoiceSource {
+    pub(crate) fn capture_reads(&mut self, trace: StreamTrace) {
+        self.trace = Some(Arc::new(trace));
+    }
+
+    pub(crate) fn clear_capture_reads(&mut self) {
+        self.trace = None;
+    }
+
+    pub(crate) fn recorded_initial_stream(&self) -> Option<crate::command_capture::RecordedStream> {
+        if self.read_started || self.decoded_frames != 0 || self.input_ended {
+            return None;
+        }
+        Some(crate::command_capture::RecordedStream {
+            id: self.trace.as_ref()?.id,
+            sample_rate: self.ring.sample_rate,
+            channels: self.ring.channels,
+            capacity_frames: self.ring.capacity_frames,
+            claimed_cursor: Some(StreamingVoiceCursor {
+                generation: self.generation,
+                consumed_frames: self.ring.consumed_frames.load(Ordering::Acquire),
+            }),
+        })
+    }
+
     fn recorded_cursor(&mut self, generation: u64, consumed: u64) {
         self.generation = generation;
         self.ring.consumed_frames.store(consumed, Ordering::Release);
@@ -139,6 +163,7 @@ impl StreamingVoiceSource {
     }
 
     pub(crate) fn pull_resample_input(&mut self, requested: usize) -> StreamingRead {
+        self.read_started = true;
         if let Some(trace) = self.trace.as_ref().filter(|trace| trace.is_replay()) {
             let Some(Event::Pull {
                 requested: expected,

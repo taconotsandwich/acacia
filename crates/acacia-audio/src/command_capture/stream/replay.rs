@@ -45,6 +45,11 @@ impl StreamReplayRegistry {
                         source(&voice.source)?;
                     }
                 }
+                RecordedAudioCommand::Transition { transition } => {
+                    for voice in &transition.voices {
+                        source(&voice.playback.source)?;
+                    }
+                }
                 _ => {}
             }
         }
@@ -59,7 +64,20 @@ impl StreamReplayRegistry {
                 }
             }
         }
-        let mut events: BTreeMap<_, Vec<_>> = formats.keys().map(|id| (*id, Vec::new())).collect();
+        let mut events: BTreeMap<_, Vec<_>> = formats
+            .iter()
+            .map(|(id, format)| {
+                // Prepared voices claimed their streams before recording began.
+                // Rebuild that initial state through the same claim path.
+                let initial = format
+                    .claimed_cursor
+                    .map(|cursor| RecordedStreamEvent::Claim {
+                        generation: cursor.generation,
+                        consumed: cursor.consumed_frames,
+                    });
+                (*id, initial.into_iter().collect())
+            })
+            .collect();
         for observation in observations {
             let format = formats.get(&observation.stream).ok_or_else(|| {
                 super::super::replay::invalid("stream observation requires an unrecorded source")
@@ -116,10 +134,7 @@ impl StreamReplayRegistry {
             .traces
             .remove(&recorded.id)
             .ok_or_else(|| super::super::replay::invalid("stream identity already consumed"))?;
-        if format.sample_rate != recorded.sample_rate
-            || format.channels != recorded.channels
-            || format.capacity_frames != recorded.capacity_frames
-        {
+        if format != recorded {
             return Err(super::super::replay::invalid(
                 "stream recipe changed its format",
             ));

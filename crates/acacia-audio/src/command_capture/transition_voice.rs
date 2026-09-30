@@ -54,12 +54,26 @@ pub(super) type BorrowedPreparedVoice<'a> = RecordedPreparedVoice<BorrowedPlayba
 
 impl<'a> BorrowedPreparedVoice<'a> {
     pub(super) fn capture(voice: &'a ActiveVoice) -> Option<Self> {
-        let VoiceSampleSource::Buffer(samples) = &voice.sample_source else {
-            return None;
+        let source = match &voice.sample_source {
+            VoiceSampleSource::Buffer(samples) if voice.release_source.is_none() => {
+                BorrowedSource::Buffer {
+                    source: crate::voice::source::VoiceSource::Buffer,
+                    samples,
+                    sample_rate: voice.clip_sample_rate,
+                    channels: voice.clip_channels,
+                }
+            }
+            VoiceSampleSource::Stream(stream) => BorrowedSource::Stream {
+                stream: stream.recorded_initial_stream()?,
+                release: match &voice.release_source {
+                    Some(release) => Some(release.recorded_initial_stream()?),
+                    None => None,
+                },
+            },
+            _ => return None,
         };
         if voice.clip_channels == 0
             || voice.spatializer.is_some()
-            || voice.release_source.is_some()
             || voice.pending_seek.is_some()
             || voice.pending_stop.is_some()
             || voice.resample_phase != 0.0
@@ -113,12 +127,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
             playback: BorrowedPlayback {
                 voice_id: voice.id,
                 start,
-                source: BorrowedSource::Buffer {
-                    source: crate::voice::source::VoiceSource::Buffer,
-                    samples,
-                    sample_rate: voice.clip_sample_rate,
-                    channels: voice.clip_channels,
-                },
+                source,
             },
             paused: voice.state == VoiceState::Paused,
             fade: RecordedInitialFade::capture(&voice.fade)?,
@@ -130,7 +139,17 @@ impl<'a> BorrowedPreparedVoice<'a> {
 
 impl RecordedPreparedVoice {
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
-        if !matches!(self.playback.source, super::RecordedSource::Buffer { .. }) {
+        let prepared_clip = match &self.playback.source {
+            super::RecordedSource::Buffer { .. } => true,
+            super::RecordedSource::Stream { stream, release } => {
+                stream.claimed_cursor.is_some()
+                    && release
+                        .as_ref()
+                        .is_none_or(|release| release.claimed_cursor.is_some())
+            }
+            _ => false,
+        };
+        if !prepared_clip {
             return Err(super::replay::invalid(
                 "transition replacement must be a clip",
             ));

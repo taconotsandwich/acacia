@@ -12,12 +12,13 @@ pub(crate) use pool::StreamCaptureBuffer;
 mod replay;
 pub(super) use replay::StreamReplayRegistry;
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecordedStream {
     pub id: u64,
     pub sample_rate: u32,
     pub channels: u16,
     pub capacity_frames: usize,
+    pub claimed_cursor: Option<crate::StreamingVoiceCursor>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -159,6 +160,18 @@ pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<StreamCaptureBuffe
                 attach(command, buffer);
             }
         }
+        AudioCommand::TransitionGroup(group) => {
+            for voice in group.voices.iter_mut().flatten() {
+                if let crate::mixer::state::VoiceSampleSource::Stream(stream) =
+                    &mut voice.sample_source
+                {
+                    stream.capture_reads(StreamTrace::capture(buffer));
+                }
+                if let Some(release) = &mut voice.release_source {
+                    release.capture_reads(StreamTrace::capture(buffer));
+                }
+            }
+        }
         _ => {}
     }
 }
@@ -181,6 +194,18 @@ pub(super) fn detach(command: &mut AudioCommand) {
                 detach(command);
             }
         }
+        AudioCommand::TransitionGroup(group) => {
+            for voice in group.voices.iter_mut().flatten() {
+                if let crate::mixer::state::VoiceSampleSource::Stream(stream) =
+                    &mut voice.sample_source
+                {
+                    stream.clear_capture_reads();
+                }
+                if let Some(release) = &mut voice.release_source {
+                    release.clear_capture_reads();
+                }
+            }
+        }
         _ => {}
     }
 }
@@ -194,6 +219,7 @@ impl RecordedStream {
             sample_rate: monitor.sample_rate(),
             channels: monitor.channels(),
             capacity_frames: monitor.capacity_frames(),
+            claimed_cursor: None,
         })
     }
 
@@ -204,6 +230,9 @@ impl RecordedStream {
             || usize::from(self.channels) > crate::MAX_AUDIO_CHANNELS
             || self.capacity_frames == 0
             || self.capacity_frames > 16 * 1024 * 1024 / usize::from(self.channels)
+            || self
+                .claimed_cursor
+                .is_some_and(|cursor| cursor.generation >= 1 << 62)
         {
             return Err(super::replay::invalid("invalid recorded stream format"));
         }

@@ -17,7 +17,7 @@ const CONTROL_FLAGS: u64 = CONTROL_ACTIVE | CONTROL_FLUSHING;
 const GENERATION_MASK: u64 = !CONTROL_FLAGS;
 const INITIAL_GENERATION: u64 = 1;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StreamingVoiceCursor {
     pub generation: u64,
     pub consumed_frames: u64,
@@ -436,6 +436,7 @@ impl StreamingVoiceConsumer {
         };
         StreamingVoiceSource {
             trace,
+            read_started: false,
             restart: None,
             ring,
             delivery,
@@ -463,6 +464,7 @@ impl fmt::Debug for StreamingVoiceConsumer {
 
 pub struct StreamingVoiceSource {
     trace: Option<Arc<crate::command_capture::stream::StreamTrace>>,
+    read_started: bool,
     restart: Option<Box<restart::RestartReader>>,
     drift: Option<Box<DriftController>>,
     ring: Arc<StreamingVoiceRing>,

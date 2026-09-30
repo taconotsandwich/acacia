@@ -63,7 +63,7 @@ fn waiting(
     )
 }
 
-fn old_voice(run: &mut Run) -> VoiceId {
+pub(super) fn old_voice(run: &mut Run) -> VoiceId {
     let source = AudioClip::buffered(vec![0.25; 1024].into(), 48000, 1, 1024, 1024.0 / 48000.0);
     run.audio
         .play(

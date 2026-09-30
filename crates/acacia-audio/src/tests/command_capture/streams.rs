@@ -13,13 +13,13 @@ fn start(id: u32, stream: StreamingVoiceConsumer) -> AudioCommand {
     }
 }
 
-fn pcm(frames: usize, channels: usize) -> Vec<f32> {
+pub(super) fn pcm(frames: usize, channels: usize) -> Vec<f32> {
     (0..frames * channels)
         .map(|index| (index as f32 * 0.14).sin() * 0.3)
         .collect()
 }
 
-fn finish(mut run: Run, capture: AudioCommandCapture) -> AudioCommandCaptureLog {
+pub(super) fn finish(mut run: Run, capture: AudioCommandCapture) -> AudioCommandCaptureLog {
     capture.stop();
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 0);
