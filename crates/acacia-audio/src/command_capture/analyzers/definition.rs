@@ -4,6 +4,10 @@ use crate::analysis::*;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RecordedAnalyzerDefinition {
+    Pcm {
+        format: crate::AudioPcmFormat,
+        options: crate::AudioPcmOptions,
+    },
     Envelope {
         options: EnvelopeOptions,
         sample_rate: u32,
@@ -30,6 +34,7 @@ pub enum RecordedAnalyzerDefinition {
 }
 
 pub(in crate::command_capture) enum AnalyzerReader {
+    Pcm(crate::AudioPcmSubscription),
     Envelope(Arc<EnvelopeShared>),
     Loudness(Arc<LoudnessShared>),
     #[cfg(feature = "analysis")]
@@ -43,6 +48,7 @@ pub(in crate::command_capture) enum AnalyzerReader {
 impl RecordedAnalyzerDefinition {
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         let rate = match self {
+            Self::Pcm { format, .. } => format.sample_rate,
             Self::Envelope { sample_rate, .. } | Self::Loudness { sample_rate, .. } => *sample_rate,
             #[cfg(feature = "analysis")]
             Self::Spectrum { sample_rate, .. }
@@ -57,11 +63,25 @@ impl RecordedAnalyzerDefinition {
 
     pub(super) fn build(
         &self,
-        event_capacity: Option<usize>,
+        capacity: Option<super::replay::ReplayCapacity>,
     ) -> Result<(Box<dyn AudioAnalyzer>, AnalyzerReader), AudioError> {
-        #[cfg(not(feature = "analysis"))]
-        let _ = event_capacity;
         Ok(match self {
+            Self::Pcm { format, options } => {
+                let capacity = capacity.map_or(
+                    (
+                        options.capacity_frames as usize,
+                        options.capacity_frames as usize,
+                    ),
+                    |capacity| (capacity.pcm_frames, capacity.pcm_blocks),
+                );
+                let (analyzer, reader) = crate::pcm::subscribe_with_capacity(
+                    *format,
+                    Arc::new(crate::DspClock::new(format.sample_rate)),
+                    *options,
+                    capacity,
+                )?;
+                (Box::new(analyzer), AnalyzerReader::Pcm(reader))
+            }
             Self::Envelope {
                 options,
                 sample_rate,
@@ -104,7 +124,7 @@ impl RecordedAnalyzerDefinition {
                 let analyzer = OnsetAnalyzer::with_event_capacity(
                     options,
                     *sample_rate,
-                    event_capacity.unwrap_or(options.event_capacity),
+                    capacity.map_or(options.event_capacity, |capacity| capacity.events),
                 )?;
                 let reader = AnalyzerReader::Onset(analyzer.shared());
                 (Box::new(analyzer), reader)

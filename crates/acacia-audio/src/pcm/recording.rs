@@ -188,6 +188,7 @@ pub(crate) fn start(
     };
     Ok((
         Tap {
+            recording: None,
             writer: Sink::Recording(writer),
             format,
             shared: shared.clone(),

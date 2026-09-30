@@ -10,7 +10,7 @@ pub(crate) mod input;
 pub(crate) mod push;
 pub(crate) mod recording;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioPcmOptions {
     pub capacity_frames: u32,
 }
@@ -23,7 +23,7 @@ impl Default for AudioPcmOptions {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioPcmFormat {
     pub sample_rate: u32,
     pub channels: u16,
@@ -106,6 +106,7 @@ enum Sink {
 }
 
 pub(crate) struct Tap {
+    recording: Option<crate::command_capture::AnalyzerRecording>,
     writer: Sink,
     format: AudioPcmFormat,
     shared: Arc<Shared>,
@@ -119,11 +120,33 @@ impl Tap {
         Arc::clone(&self.shared)
     }
     pub(crate) fn write_stamped(&mut self, samples: &[f32], timestamp: AudioPcmRead) {
-        if !self.shared.closed() && !self.shared.finished() {
-            match &mut self.writer {
-                Sink::Reader(writer) => writer.write_stamped(samples, timestamp),
-                Sink::Recording(writer) => writer.write(samples, timestamp),
+        if self.open() {
+            self.write_open(samples, timestamp);
+        }
+    }
+
+    fn open(&mut self) -> bool {
+        let mut state = (self.shared.closed(), self.shared.finished());
+        if let Some(recording) = &mut self.recording {
+            state = recording.pcm_state(state);
+            if recording.replaying() {
+                self.shared.closed.store(state.0, Ordering::Release);
+                self.shared.finished.store(state.1, Ordering::Release);
             }
+        }
+        !state.0 && !state.1
+    }
+
+    fn write_open(&mut self, samples: &[f32], timestamp: AudioPcmRead) {
+        match &mut self.writer {
+            Sink::Reader(writer) => {
+                writer.write_stamped_observed(samples, timestamp, |frames, accepted| {
+                    self.recording
+                        .as_mut()
+                        .map_or(accepted, |recording| recording.pcm_write(frames, accepted))
+                })
+            }
+            Sink::Recording(writer) => writer.write(samples, timestamp),
         }
     }
 }
@@ -136,7 +159,10 @@ impl Drop for Tap {
 
 impl AudioAnalyzer for Tap {
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
-        if self.shared.closed() || self.shared.finished() {
+        if let Some(recording) = &mut self.recording {
+            recording.observe(samples.len(), channels, sample_rate, start_sample, false);
+        }
+        if !self.open() {
             return;
         }
         if channels != usize::from(self.format.channels) || sample_rate != self.format.sample_rate {
@@ -146,7 +172,7 @@ impl AudioAnalyzer for Tap {
         let frames = samples.len() / channels;
         let discontinuous = std::mem::take(&mut self.reset)
             || self.next_sample.is_some_and(|next| next != start_sample);
-        self.write_stamped(
+        self.write_open(
             samples,
             AudioPcmRead {
                 source_frame: self.source_frames,
@@ -164,6 +190,9 @@ impl AudioAnalyzer for Tap {
         self.source_frames = self.source_frames.saturating_add(frames as u64);
     }
     fn reset(&mut self) {
+        if let Some(recording) = &mut self.recording {
+            recording.used();
+        }
         self.reset = true;
     }
     fn finish(&self) {
@@ -172,12 +201,35 @@ impl AudioAnalyzer for Tap {
     fn name(&self) -> &'static str {
         "PCM subscription"
     }
+    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+        self.recording.as_ref()
+    }
+    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+        self.recording.as_mut()
+    }
 }
 
 pub(crate) fn subscribe(
     format: AudioPcmFormat,
     clock: Arc<DspClock>,
     options: AudioPcmOptions,
+) -> Result<(Tap, AudioPcmSubscription), AudioError> {
+    subscribe_with_capacity(
+        format,
+        clock,
+        options,
+        (
+            options.capacity_frames as usize,
+            options.capacity_frames as usize,
+        ),
+    )
+}
+
+pub(crate) fn subscribe_with_capacity(
+    format: AudioPcmFormat,
+    clock: Arc<DspClock>,
+    options: AudioPcmOptions,
+    capacity: (usize, usize),
 ) -> Result<(Tap, AudioPcmSubscription), AudioError> {
     if options.capacity_frames == 0 || options.capacity_frames > 1_048_576 {
         return Err(AudioError::InvalidParameter {
@@ -186,8 +238,19 @@ pub(crate) fn subscribe(
         });
     }
     validate_format(format)?;
+    if capacity
+        .0
+        .checked_mul(usize::from(format.channels))
+        .is_none_or(|samples| samples > isize::MAX as usize / size_of::<f32>())
+    {
+        return Err(AudioError::InvalidParameter {
+            name: "capacity_frames",
+            reason: "PCM storage size overflow",
+        });
+    }
     let (writer, reader) = pcm_ring(
-        options.capacity_frames as usize,
+        capacity.0.max(1),
+        capacity.1.max(1),
         usize::from(format.channels),
         format.sample_rate,
         clock,
@@ -195,6 +258,9 @@ pub(crate) fn subscribe(
     let shared = Arc::new(Shared::default());
     Ok((
         Tap {
+            recording: Some(crate::command_capture::AnalyzerRecording::new(
+                crate::command_capture::RecordedAnalyzerDefinition::Pcm { format, options },
+            )),
             writer: Sink::Reader(writer),
             format,
             shared: Arc::clone(&shared),

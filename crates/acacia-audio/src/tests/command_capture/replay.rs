@@ -18,6 +18,8 @@ mod mixer;
 #[cfg(feature = "analysis")]
 #[path = "onset.rs"]
 mod onset;
+#[path = "pcm.rs"]
+mod pcm;
 #[path = "prepared_automation.rs"]
 mod prepared_automation;
 #[path = "schedule.rs"]

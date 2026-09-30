@@ -287,7 +287,16 @@ impl CaptureWriter {
         );
     }
 
-    pub(crate) fn write_stamped(&mut self, block: &[f32], mut timestamp: AudioPcmRead) {
+    pub(crate) fn write_stamped(&mut self, block: &[f32], timestamp: AudioPcmRead) {
+        self.write_stamped_observed(block, timestamp, |_, accepted| accepted);
+    }
+
+    pub(crate) fn write_stamped_observed(
+        &mut self,
+        block: &[f32],
+        mut timestamp: AudioPcmRead,
+        accept: impl FnOnce(usize, usize) -> usize,
+    ) {
         let frames = block.len() / self.channels;
         if frames == 0 {
             return;
@@ -299,7 +308,7 @@ impl CaptureWriter {
         } else {
             self.producer.slots() / self.channels
         };
-        let pushed = frames.min(room);
+        let pushed = accept(frames, frames.min(room)).min(frames).min(room);
         let (_, remainder) = self
             .producer
             .push_partial_slice(&block[..pushed * self.channels]);
@@ -437,20 +446,36 @@ pub(crate) fn capture_ring(
     sample_rate: u32,
     clock: Arc<DspClock>,
 ) -> (CaptureWriter, CaptureReader) {
-    ring(capacity_frames, channels, sample_rate, clock, true)
+    ring(
+        capacity_frames,
+        capacity_frames,
+        channels,
+        sample_rate,
+        clock,
+        true,
+    )
 }
 
 pub(crate) fn pcm_ring(
     capacity_frames: usize,
+    capacity_blocks: usize,
     channels: usize,
     sample_rate: u32,
     clock: Arc<DspClock>,
 ) -> (CaptureWriter, CaptureReader) {
-    ring(capacity_frames, channels, sample_rate, clock, false)
+    ring(
+        capacity_frames,
+        capacity_blocks,
+        channels,
+        sample_rate,
+        clock,
+        false,
+    )
 }
 
 fn ring(
     capacity_frames: usize,
+    capacity_blocks: usize,
     channels: usize,
     sample_rate: u32,
     clock: Arc<DspClock>,
@@ -458,7 +483,7 @@ fn ring(
 ) -> (CaptureWriter, CaptureReader) {
     let channels = channels.max(1);
     let (producer, consumer) = rtrb::RingBuffer::new(capacity_frames.max(1) * channels);
-    let (block_tx, block_rx) = rtrb::RingBuffer::new(capacity_frames.max(1));
+    let (block_tx, block_rx) = rtrb::RingBuffer::new(capacity_blocks.max(1));
     let (control, subscriptions) = if subscribable {
         let (control, writer) = crate::pcm::input::channel(
             crate::AudioPcmFormat {

@@ -14,6 +14,14 @@ pub struct RecordedAnalyzerBlock {
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum RecordedAnalyzerEvent {
     Block(RecordedAnalyzerBlock),
+    PcmState {
+        closed: bool,
+        finished: bool,
+    },
+    PcmWrite {
+        frames: usize,
+        accepted: usize,
+    },
     Onset {
         dsp_sample: u64,
         strength_bits: u32,
@@ -25,6 +33,14 @@ pub enum RecordedAnalyzerEvent {
 impl RecordedAnalyzerEvent {
     pub(in crate::command_capture) fn header(self) -> Header {
         match self {
+            Self::PcmState { closed, finished } => Header {
+                kind: 9,
+                values: [u64::from(closed), u64::from(finished), 0, 0, 0, 0, 0, 0],
+            },
+            Self::PcmWrite { frames, accepted } => Header {
+                kind: 10,
+                values: [frames as u64, accepted as u64, 0, 0, 0, 0, 0, 0],
+            },
             Self::Block(block) => Header {
                 kind: 7,
                 values: [
@@ -62,6 +78,14 @@ impl RecordedAnalyzerEvent {
     pub(in crate::command_capture) fn from_header(header: Header) -> Self {
         let values = header.values;
         match header.kind {
+            9 => Self::PcmState {
+                closed: values[0] != 0,
+                finished: values[1] != 0,
+            },
+            10 => Self::PcmWrite {
+                frames: values[0] as usize,
+                accepted: values[1] as usize,
+            },
             7 => Self::Block(RecordedAnalyzerBlock {
                 samples: values[0] as usize,
                 channels: values[1] as usize,
@@ -84,6 +108,13 @@ impl RecordedAnalyzerEvent {
         definition: &RecordedAnalyzerDefinition,
     ) -> Result<(), AudioError> {
         let valid = match self {
+            Self::PcmState { .. } => matches!(definition, RecordedAnalyzerDefinition::Pcm { .. }),
+            Self::PcmWrite { frames, accepted } => {
+                matches!(definition, RecordedAnalyzerDefinition::Pcm { .. })
+                    && frames > 0
+                    && frames <= 8192
+                    && accepted <= frames
+            }
             Self::Block(block) => {
                 block.channels != 0
                     && block.channels <= crate::MAX_AUDIO_CHANNELS

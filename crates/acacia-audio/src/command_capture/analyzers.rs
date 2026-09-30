@@ -13,6 +13,7 @@ pub(super) use definition::AnalyzerReader;
 pub use definition::RecordedAnalyzerDefinition;
 mod event;
 pub use event::{RecordedAnalyzerBlock, RecordedAnalyzerEvent};
+mod pcm;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecordedAnalyzer {

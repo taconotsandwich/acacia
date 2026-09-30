@@ -5,6 +5,14 @@ use crate::command_capture::{
 };
 use std::collections::BTreeMap;
 
+#[derive(Default)]
+pub(super) struct ReplayCapacity {
+    #[cfg(feature = "analysis")]
+    pub(super) events: usize,
+    pub(super) pcm_frames: usize,
+    pub(super) pcm_blocks: usize,
+}
+
 pub(in crate::command_capture) struct AnalyzerReplayRegistry {
     traces: BTreeMap<u64, (RecordedAnalyzerDefinition, Arc<AnalyzerReplay>)>,
     progress: Vec<Arc<AnalyzerReplay>>,
@@ -113,6 +121,12 @@ impl AnalyzerReplayRegistry {
     pub(in crate::command_capture) fn reader(&self, id: u64) -> Option<&AnalyzerReader> {
         self.readers.get(&id)
     }
+    pub(in crate::command_capture) fn reader_mut(
+        &mut self,
+        id: u64,
+    ) -> Option<&mut AnalyzerReader> {
+        self.readers.get_mut(&id)
+    }
 
     pub(in crate::command_capture) fn prepare(
         &mut self,
@@ -124,18 +138,22 @@ impl AnalyzerReplayRegistry {
         if definition != recorded.definition {
             return Err(invalid("analyzer recipe changed its definition"));
         }
-        let event_capacity = trace
-            .observations
-            .iter()
-            .filter(|observation| {
-                matches!(
-                    observation.event,
-                    RecordedAnalyzerEvent::Onset { accepted: true, .. }
-                )
-            })
-            .count()
-            .max(1);
-        let (mut analyzer, reader) = definition.build(Some(event_capacity))?;
+        let mut capacity = ReplayCapacity::default();
+        for observation in &trace.observations {
+            match observation.event {
+                #[cfg(feature = "analysis")]
+                RecordedAnalyzerEvent::Onset { accepted: true, .. } => capacity.events += 1,
+                RecordedAnalyzerEvent::PcmWrite { accepted, .. } if accepted > 0 => {
+                    capacity.pcm_frames = capacity
+                        .pcm_frames
+                        .checked_add(accepted)
+                        .ok_or_else(|| invalid("PCM replay storage size overflow"))?;
+                    capacity.pcm_blocks += 1;
+                }
+                _ => {}
+            }
+        }
+        let (mut analyzer, reader) = definition.build(Some(capacity))?;
         analyzer.recording_mut().expect("built-in analyzer").trace = Some(AnalyzerTrace {
             id: recorded.id,
             capture: None,

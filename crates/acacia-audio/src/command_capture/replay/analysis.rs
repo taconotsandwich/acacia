@@ -3,6 +3,32 @@ use crate::analysis::*;
 use crate::command_capture::analyzers::AnalyzerReader;
 
 impl AudioCommandReplay {
+    pub fn pcm_format(&self, analyzer: u64) -> Option<crate::AudioPcmFormat> {
+        match self.context.analyzers.reader(analyzer)? {
+            AnalyzerReader::Pcm(reader) => Some(reader.format()),
+            _ => None,
+        }
+    }
+
+    pub fn pcm_status(&self, analyzer: u64) -> Option<crate::AudioPcmStatus> {
+        match self.context.analyzers.reader(analyzer)? {
+            AnalyzerReader::Pcm(reader) => Some(reader.status()),
+            _ => None,
+        }
+    }
+
+    /// Read PCM admitted to the original subscription, including frames already
+    /// read by its caller. Replay reads do not alter recorded overflow decisions.
+    pub fn read_pcm(
+        &mut self,
+        analyzer: u64,
+        output: &mut [f32],
+    ) -> Result<crate::AudioPcmRead, crate::AudioError> {
+        match self.context.analyzers.reader_mut(analyzer) {
+            Some(AnalyzerReader::Pcm(reader)) => reader.read(output),
+            _ => Err(super::invalid("recorded PCM reader is unavailable")),
+        }
+    }
     #[cfg(feature = "analysis")]
     pub fn onset(&self, analyzer: u64) -> Option<OnsetSnapshot> {
         match self.context.analyzers.reader(analyzer)? {
