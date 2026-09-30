@@ -5,6 +5,31 @@ impl AnalyzerRecording {
         &mut self,
         write: impl FnOnce(Option<RecordedClipWrite>) -> RecordedClipWrite,
     ) {
+        self.write_observation(|expected| {
+            RecordedAnalyzerEvent::ClipWrite(write(match expected {
+                Some(RecordedAnalyzerEvent::ClipWrite(write)) => Some(write),
+                _ => None,
+            }))
+        });
+    }
+
+    #[cfg(feature = "wav")]
+    pub(crate) fn file_write(
+        &mut self,
+        write: impl FnOnce(Option<RecordedFileWrite>) -> RecordedFileWrite,
+    ) {
+        self.write_observation(|expected| {
+            RecordedAnalyzerEvent::FileWrite(write(match expected {
+                Some(RecordedAnalyzerEvent::FileWrite(write)) => Some(write),
+                _ => None,
+            }))
+        });
+    }
+
+    fn write_observation(
+        &mut self,
+        write: impl FnOnce(Option<RecordedAnalyzerEvent>) -> RecordedAnalyzerEvent,
+    ) {
         self.processed = true;
         let Some(trace) = &self.trace else {
             write(None);
@@ -12,11 +37,8 @@ impl AnalyzerRecording {
         };
         if let Some(replay) = &trace.replay {
             let cursor = replay.cursor.fetch_add(1, Ordering::Relaxed);
-            if let Some(RecordedAnalyzerObservation {
-                event: RecordedAnalyzerEvent::ClipWrite(expected),
-                ..
-            }) = replay.observations.get(cursor)
-                && write(Some(*expected)) == *expected
+            if let Some(expected) = replay.observations.get(cursor)
+                && write(Some(expected.event)) == expected.event
             {
                 return;
             }
@@ -27,7 +49,7 @@ impl AnalyzerRecording {
         if let Some(capture) = &trace.capture {
             capture.record_analyzer(RecordedAnalyzerObservation {
                 analyzer: trace.id,
-                event: RecordedAnalyzerEvent::ClipWrite(observed),
+                event: observed,
             });
         }
     }

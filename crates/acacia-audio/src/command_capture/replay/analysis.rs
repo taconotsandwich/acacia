@@ -3,6 +3,27 @@ use crate::analysis::*;
 use crate::command_capture::analyzers::AnalyzerReader;
 
 impl AudioCommandReplay {
+    /// Export PCM admitted to the original file writer after replay finishes.
+    /// Encoding and speaker order match the original capture. Its filesystem
+    /// errors are not replayed; this call reports errors at the supplied path.
+    /// Export leaves the retained PCM intact, including after an I/O failure.
+    #[cfg(feature = "wav")]
+    pub fn export_capture(
+        &mut self,
+        analyzer: u64,
+        path: impl AsRef<std::path::Path>,
+    ) -> Result<crate::AudioCaptureStatus, crate::AudioError> {
+        if !self.is_finished() {
+            return Err(super::invalid(
+                "captures can be exported after replay finishes",
+            ));
+        }
+        match self.context.analyzers.reader_mut(analyzer) {
+            Some(AnalyzerReader::FileCapture(capture)) => capture.export(path.as_ref()),
+            _ => Err(super::invalid("recorded file capture is unavailable")),
+        }
+    }
+
     pub fn recording_status(&self, analyzer: u64) -> Option<crate::AudioRecordingStatus> {
         match self.context.analyzers.reader(analyzer)? {
             AnalyzerReader::Recording(reader) => Some(reader.status()),

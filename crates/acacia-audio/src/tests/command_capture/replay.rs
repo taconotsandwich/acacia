@@ -7,6 +7,9 @@ mod analyzers;
 #[path = "effects.rs"]
 mod effects;
 #[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
+#[path = "file_capture.rs"]
+mod file_capture;
+#[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
 #[path = "graph_streams.rs"]
 mod graph_streams;
 #[path = "graphs.rs"]

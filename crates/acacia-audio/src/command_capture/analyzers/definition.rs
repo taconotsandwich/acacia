@@ -4,6 +4,12 @@ use crate::analysis::*;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RecordedAnalyzerDefinition {
+    #[cfg(feature = "wav")]
+    FileCapture {
+        layout: crate::SpeakerLayout,
+        sample_rate: u32,
+        options: crate::AudioCaptureOptions,
+    },
     Recording {
         format: crate::AudioPcmFormat,
         options: crate::AudioRecordingOptions,
@@ -39,6 +45,8 @@ pub enum RecordedAnalyzerDefinition {
 }
 
 pub(in crate::command_capture) enum AnalyzerReader {
+    #[cfg(feature = "wav")]
+    FileCapture(crate::mixer::capture::ReplayCapture),
     Recording(crate::AudioRecording),
     Pcm(crate::AudioPcmSubscription),
     Envelope(Arc<EnvelopeShared>),
@@ -54,6 +62,8 @@ pub(in crate::command_capture) enum AnalyzerReader {
 impl RecordedAnalyzerDefinition {
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         let rate = match self {
+            #[cfg(feature = "wav")]
+            Self::FileCapture { sample_rate, .. } => *sample_rate,
             Self::Pcm { format, .. } | Self::Recording { format, .. } => format.sample_rate,
             Self::Envelope { sample_rate, .. } | Self::Loudness { sample_rate, .. } => *sample_rate,
             #[cfg(feature = "analysis")]
@@ -72,6 +82,20 @@ impl RecordedAnalyzerDefinition {
         capacity: Option<super::replay::ReplayCapacity>,
     ) -> Result<(Box<dyn AudioAnalyzer>, AnalyzerReader), AudioError> {
         Ok(match self {
+            #[cfg(feature = "wav")]
+            Self::FileCapture {
+                layout,
+                sample_rate,
+                options,
+            } => {
+                let (analyzer, reader) = crate::mixer::capture::ReplayCapture::new(
+                    layout,
+                    *sample_rate,
+                    options,
+                    capacity.map_or(0, |capacity| capacity.pcm_frames),
+                )?;
+                (Box::new(analyzer), AnalyzerReader::FileCapture(reader))
+            }
             Self::Recording {
                 format,
                 options,
@@ -153,6 +177,17 @@ impl RecordedAnalyzerDefinition {
 
     pub(super) fn allows_reset(&self) -> bool {
         matches!(self, Self::Envelope { .. } | Self::Loudness { .. }) || self.allows_onsets()
+    }
+
+    pub(super) fn allows_file_capture(&self) -> bool {
+        #[cfg(feature = "wav")]
+        {
+            matches!(self, Self::FileCapture { .. })
+        }
+        #[cfg(not(feature = "wav"))]
+        {
+            false
+        }
     }
 
     pub(super) fn allows_onsets(&self) -> bool {

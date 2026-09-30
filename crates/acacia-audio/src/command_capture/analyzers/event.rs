@@ -19,10 +19,20 @@ pub struct RecordedClipWrite {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordedFileWrite {
+    pub frames: usize,
+    pub accepted: usize,
+    pub paused: bool,
+    pub stopped: bool,
+    pub finished: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum RecordedAnalyzerEvent {
     Block(RecordedAnalyzerBlock),
     ClipWrite(RecordedClipWrite),
+    FileWrite(RecordedFileWrite),
     PcmState {
         closed: bool,
         finished: bool,
@@ -42,6 +52,19 @@ pub enum RecordedAnalyzerEvent {
 impl RecordedAnalyzerEvent {
     pub(in crate::command_capture) fn header(self) -> Header {
         match self {
+            Self::FileWrite(write) => Header {
+                kind: 12,
+                values: [
+                    write.frames as u64,
+                    write.accepted as u64,
+                    u64::from(write.paused),
+                    u64::from(write.stopped),
+                    u64::from(write.finished),
+                    0,
+                    0,
+                    0,
+                ],
+            },
             Self::ClipWrite(write) => Header {
                 kind: 11,
                 values: [
@@ -100,6 +123,13 @@ impl RecordedAnalyzerEvent {
     pub(in crate::command_capture) fn from_header(header: Header) -> Self {
         let values = header.values;
         match header.kind {
+            12 => Self::FileWrite(RecordedFileWrite {
+                frames: values[0] as usize,
+                accepted: values[1] as usize,
+                paused: values[2] != 0,
+                stopped: values[3] != 0,
+                finished: values[4] != 0,
+            }),
             11 => Self::ClipWrite(RecordedClipWrite {
                 frames: values[0] as usize,
                 accepted: values[1] as usize,
@@ -136,6 +166,12 @@ impl RecordedAnalyzerEvent {
         definition: &RecordedAnalyzerDefinition,
     ) -> Result<(), AudioError> {
         let valid = match self {
+            Self::FileWrite(write) => {
+                definition.allows_file_capture()
+                    && write.frames <= 8192
+                    && write.accepted <= write.frames
+                    && (!(write.paused || write.stopped || write.finished) || write.accepted == 0)
+            }
             Self::ClipWrite(write) => {
                 matches!(definition, RecordedAnalyzerDefinition::Recording { .. })
                     && write.frames <= 8192

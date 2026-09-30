@@ -16,14 +16,17 @@ use std::time::Duration;
 
 use super::analysis::AudioAnalyzer;
 use crate::AudioError;
+use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition, RecordedFileWrite};
 
+mod replay;
 mod wave;
+pub(crate) use replay::ReplayCapture;
 
 /// How long the writer sleeps when the ring is empty.
 const WRITER_NAP: Duration = Duration::from_millis(5);
 
 /// The sample format of a captured file.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AudioCaptureFormat {
     /// 16-bit PCM, which every player reads; the mix clips at full scale.
     #[default]
@@ -33,7 +36,7 @@ pub enum AudioCaptureFormat {
 }
 
 /// How to capture a bus.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioCaptureOptions {
     pub format: AudioCaptureFormat,
     /// How much audio the ring holds before frames drop. The writer thread
@@ -96,6 +99,7 @@ impl CaptureShared {
 
 /// The analyzer that copies the bus into the ring.
 pub(crate) struct CaptureTap {
+    recording: AnalyzerRecording,
     producer: rtrb::Producer<f32>,
     channels: usize,
     sample_rate: u32,
@@ -103,27 +107,47 @@ pub(crate) struct CaptureTap {
 }
 
 impl AudioAnalyzer for CaptureTap {
-    fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, _start_sample: u64) {
-        if self.shared.stop.load(Ordering::Acquire)
-            || self.shared.finished.load(Ordering::Acquire)
-            || self.shared.paused.load(Ordering::Acquire)
-        {
-            return;
-        }
+    fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
+        self.recording
+            .observe(samples.len(), channels, sample_rate, start_sample, false);
         let frames = samples.len() / channels.max(1);
-        let mut pushed = 0;
-        if channels == self.channels && sample_rate == self.sample_rate {
-            pushed = frames.min(self.producer.slots() / channels);
-            let (_, remainder) = self
-                .producer
-                .push_partial_slice(&samples[..pushed * channels]);
-            debug_assert!(remainder.is_empty());
-        }
-        if pushed < frames {
-            self.shared
-                .dropped_frames
-                .fetch_add((frames - pushed) as u64, Ordering::Relaxed);
-        }
+        self.recording.file_write(|expected| {
+            let mut write = expected.unwrap_or(RecordedFileWrite {
+                frames,
+                accepted: 0,
+                stopped: self.shared.stop.load(Ordering::Acquire),
+                finished: self.shared.finished.load(Ordering::Acquire),
+                paused: self.shared.paused.load(Ordering::Acquire),
+            });
+            write.frames = frames;
+            write.accepted = 0;
+            if expected.is_some() {
+                write.stopped |= self.shared.stop.load(Ordering::Acquire);
+                write.finished |= self.shared.finished.load(Ordering::Acquire);
+                self.shared.stop.store(write.stopped, Ordering::Release);
+                self.shared
+                    .finished
+                    .store(write.finished, Ordering::Release);
+                self.shared.paused.store(write.paused, Ordering::Release);
+            }
+            if write.stopped || write.finished || write.paused {
+                return write;
+            }
+            if channels == self.channels && sample_rate == self.sample_rate {
+                let room = frames.min(self.producer.slots() / channels);
+                write.accepted = expected.map_or(room, |expected| expected.accepted.min(room));
+                let (_, remainder) = self
+                    .producer
+                    .push_partial_slice(&samples[..write.accepted * channels]);
+                debug_assert!(remainder.is_empty());
+            }
+            if write.accepted < frames {
+                self.shared
+                    .dropped_frames
+                    .fetch_add((frames - write.accepted) as u64, Ordering::Relaxed);
+            }
+            write
+        });
     }
 
     /// The file keeps what it has; a reset of the graph is not a cut.
@@ -135,6 +159,12 @@ impl AudioAnalyzer for CaptureTap {
 
     fn name(&self) -> &'static str {
         "capture"
+    }
+    fn recording(&self) -> Option<&AnalyzerRecording> {
+        Some(&self.recording)
+    }
+    fn recording_mut(&mut self) -> Option<&mut AnalyzerRecording> {
+        Some(&mut self.recording)
     }
 }
 
@@ -190,24 +220,12 @@ pub(crate) fn start(
     sample_rate: u32,
     options: &AudioCaptureOptions,
 ) -> Result<(CaptureTap, CaptureHandle), AudioError> {
-    if options.buffer_ms == 0 {
-        return Err(AudioError::InvalidParameter {
-            name: "buffer_ms",
-            reason: "must be longer than zero",
-        });
-    }
+    validate(options, sample_rate)?;
     let (writer, order) = wave::create(path, layout, sample_rate, options.format)?;
-    let channels = layout.channels();
-    let capacity_frames =
-        (u64::from(options.buffer_ms) * u64::from(sample_rate) / 1000).max(1) as usize;
-    let (producer, consumer) = rtrb::RingBuffer::new(capacity_frames * channels);
-    let shared = Arc::new(CaptureShared::default());
-    let tap = CaptureTap {
-        producer,
-        channels,
-        sample_rate,
-        shared: Arc::clone(&shared),
-    };
+    let capacity = usize::try_from(u64::from(options.buffer_ms) * u64::from(sample_rate) / 1000)
+        .map_err(|_| storage_error())?;
+    let (tap, consumer) = pair(layout, sample_rate, options, capacity)?;
+    let shared = Arc::clone(&tap.shared);
     let format = options.format;
     let thread_shared = Arc::clone(&shared);
     let writer = std::thread::Builder::new()
@@ -220,6 +238,59 @@ pub(crate) fn start(
             writer: Some(writer),
         },
     ))
+}
+
+fn pair(
+    layout: &crate::SpeakerLayout,
+    sample_rate: u32,
+    options: &AudioCaptureOptions,
+    capacity: usize,
+) -> Result<(CaptureTap, rtrb::Consumer<f32>), AudioError> {
+    validate(options, sample_rate)?;
+    let channels = layout.channels();
+    let samples = capacity
+        .max(1)
+        .checked_mul(channels)
+        .filter(|samples| *samples <= isize::MAX as usize / size_of::<f32>())
+        .ok_or_else(storage_error)?;
+    let (producer, consumer) = rtrb::RingBuffer::new(samples);
+    Ok((
+        CaptureTap {
+            recording: AnalyzerRecording::new(RecordedAnalyzerDefinition::FileCapture {
+                layout: layout.clone(),
+                sample_rate,
+                options: options.clone(),
+            }),
+            producer,
+            channels,
+            sample_rate,
+            shared: Arc::new(CaptureShared::default()),
+        },
+        consumer,
+    ))
+}
+
+fn validate(options: &AudioCaptureOptions, sample_rate: u32) -> Result<(), AudioError> {
+    if options.buffer_ms == 0 {
+        return Err(AudioError::InvalidParameter {
+            name: "buffer_ms",
+            reason: "must be longer than zero",
+        });
+    }
+    if sample_rate == 0 {
+        return Err(AudioError::InvalidParameter {
+            name: "sample_rate",
+            reason: "must be positive",
+        });
+    }
+    Ok(())
+}
+
+fn storage_error() -> AudioError {
+    AudioError::InvalidParameter {
+        name: "buffer_ms",
+        reason: "capture storage size overflow",
+    }
 }
 
 fn wav_error(error: hound::Error) -> AudioError {

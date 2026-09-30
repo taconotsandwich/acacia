@@ -157,6 +157,7 @@ impl AnalyzerReplayRegistry {
                 #[cfg(feature = "analysis")]
                 RecordedAnalyzerEvent::Onset { accepted: true, .. } => capacity.events += 1,
                 RecordedAnalyzerEvent::PcmWrite { accepted, .. }
+                | RecordedAnalyzerEvent::FileWrite(RecordedFileWrite { accepted, .. })
                 | RecordedAnalyzerEvent::ClipWrite(RecordedClipWrite { accepted, .. })
                     if accepted > 0 =>
                 {
