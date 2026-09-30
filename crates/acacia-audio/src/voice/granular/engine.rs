@@ -1,6 +1,8 @@
 use super::*;
 
-#[derive(Debug, Clone, Copy)]
+mod snapshot;
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 struct Grain {
     position: f64,
     step: f64,

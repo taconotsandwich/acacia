@@ -29,8 +29,10 @@ impl<'a> BorrowedMixerState<'a> {
             {
                 return None;
             }
-            if !matches!(voice.sample_source, VoiceSampleSource::Buffer(_))
-                || voice.pcm.iter().any(Option::is_some)
+            if matches!(
+                voice.sample_source,
+                VoiceSampleSource::Stream(_) | VoiceSampleSource::Graph(_)
+            ) || voice.pcm.iter().any(Option::is_some)
             {
                 return None;
             }

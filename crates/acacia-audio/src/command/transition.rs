@@ -127,9 +127,37 @@ impl ActiveVoice {
                 voice.release_source = release.map(|release| release.claim());
                 voice
             }
+            AudioCommand::PlayOscillator {
+                voice_id,
+                oscillator,
+                start,
+            } => Self::new(
+                voice_id,
+                VoiceSampleSource::Oscillator(crate::voice::oscillator::Oscillator::new(
+                    oscillator,
+                )),
+                rate,
+                1,
+                start,
+                rate,
+                4.0,
+            ),
+            AudioCommand::PlayGranular {
+                voice_id,
+                granular,
+                start,
+            } => Self::new(
+                voice_id,
+                VoiceSampleSource::Granular(granular),
+                rate,
+                1,
+                start,
+                rate,
+                4.0,
+            ),
             _ => {
                 return Err(crate::AudioError::InvalidEvent(
-                    "replacement must be a clip voice".into(),
+                    "replacement must be a prepared voice".into(),
                 ));
             }
         })

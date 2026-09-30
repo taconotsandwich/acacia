@@ -45,7 +45,54 @@ pub struct Oscillator {
     noise: u32,
 }
 
+#[derive(Serialize, Deserialize)]
+struct Snapshot {
+    options: OscillatorOptions,
+    phase: f64,
+    noise: u32,
+}
+
 impl Oscillator {
+    pub(crate) fn options(&self) -> OscillatorOptions {
+        self.options
+    }
+
+    fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            options: self.options,
+            phase: self.phase,
+            noise: self.noise,
+        }
+    }
+
+    pub(crate) fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+        postcard::experimental::serialized_size(&(*b"OSCL", self.snapshot()))
+            .map_err(|_| crate::DspSnapshotError::InvalidState)
+    }
+
+    pub(crate) fn write_snapshot(
+        &self,
+        output: &mut dyn std::io::Write,
+    ) -> Result<usize, crate::DspSnapshotError> {
+        crate::dsp::snapshot::write_value((*b"OSCL", self.snapshot()), output)
+    }
+
+    pub(crate) fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), crate::DspSnapshotError> {
+        let ((magic, saved), remaining): (([u8; 4], Snapshot), _) =
+            postcard::take_from_bytes(bytes).map_err(|_| crate::DspSnapshotError::InvalidState)?;
+        if magic != *b"OSCL"
+            || !remaining.is_empty()
+            || saved.options != self.options
+            || Self::validate_phase(saved.phase).is_err()
+            || saved.noise == 0
+        {
+            return Err(crate::DspSnapshotError::InvalidState);
+        }
+        self.phase = saved.phase;
+        self.noise = saved.noise;
+        Ok(())
+    }
+
     pub(crate) fn validate_phase(phase: f64) -> Result<(), AudioError> {
         if !(0.0..1.0).contains(&phase) {
             return Err(AudioError::InvalidParameter {

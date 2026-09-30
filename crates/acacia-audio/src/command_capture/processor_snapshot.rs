@@ -14,9 +14,29 @@ enum Source<'a> {
     Effect(&'a dyn DspEffect),
     TimeStretch(&'a PreparedTimeStretch),
     Spatializer(&'a dyn crate::HrtfSpatializer),
+    Oscillator(&'a crate::voice::oscillator::Oscillator),
+    Granular(&'a crate::voice::granular::Granulator),
 }
 
 impl<'a> BorrowedSnapshot<'a> {
+    pub(super) fn oscillator(
+        processor: &'a crate::voice::oscillator::Oscillator,
+    ) -> Result<Self, DspSnapshotError> {
+        Ok(Self {
+            source: Source::Oscillator(processor),
+            size: processor.snapshot_size()?,
+        })
+    }
+
+    pub(super) fn granular(
+        processor: &'a crate::voice::granular::Granulator,
+    ) -> Result<Self, DspSnapshotError> {
+        Ok(Self {
+            source: Source::Granular(processor),
+            size: processor.snapshot_size()?,
+        })
+    }
+
     pub(crate) fn spatializer(
         processor: &'a dyn crate::HrtfSpatializer,
     ) -> Result<Self, DspSnapshotError> {
@@ -55,6 +75,8 @@ impl Serialize for BorrowedSnapshot<'_> {
             Source::Effect(effect) => effect.write_snapshot(&mut writer),
             Source::TimeStretch(processor) => processor.write_snapshot(&mut writer),
             Source::Spatializer(processor) => processor.write_snapshot(&mut writer),
+            Source::Oscillator(processor) => processor.write_snapshot(&mut writer),
+            Source::Granular(processor) => processor.write_snapshot(&mut writer),
         };
         if let Some(error) = writer.error {
             return Err(error);

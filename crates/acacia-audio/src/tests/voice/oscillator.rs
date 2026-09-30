@@ -288,3 +288,49 @@ fn phase_reset_preserves_noise_sequence_and_rejects_invalid_values_without_comma
     assert!(audio.reset_oscillator_phase(VoiceId(999), 0.0).is_err());
     assert!(rx.is_empty());
 }
+
+#[test]
+fn oscillator_snapshot_rejects_invalid_state_without_changing_playback() {
+    let options = OscillatorOptions {
+        waveform: Waveform::Noise,
+        ..Default::default()
+    };
+    let mut oscillator = Oscillator::new(options);
+    for _ in 0..117 {
+        oscillator.sample(48000, 0.731);
+    }
+    let size = oscillator.snapshot_size().unwrap();
+    let mut original = vec![0; size];
+    assert_eq!(
+        oscillator
+            .write_snapshot(&mut original.as_mut_slice())
+            .unwrap(),
+        size
+    );
+    for fault in 0..5 {
+        let mut state = oscillator.snapshot();
+        match fault {
+            0 => state.phase = f64::NAN,
+            1 => state.phase = -0.1,
+            2 => state.phase = 1.0,
+            3 => state.noise = 0,
+            4 => state.options.frequency += 1.0,
+            _ => unreachable!(),
+        }
+        let invalid = postcard::to_allocvec(&(*b"OSCL", state)).unwrap();
+        assert!(oscillator.load_snapshot(&invalid).is_err());
+        let mut actual = vec![0; size];
+        oscillator
+            .write_snapshot(&mut actual.as_mut_slice())
+            .unwrap();
+        assert_eq!(actual, original);
+    }
+    let mut restored = Oscillator::new(options);
+    restored.load_snapshot(&original).unwrap();
+    for _ in 0..217 {
+        assert_eq!(
+            oscillator.sample(48000, 1.317),
+            restored.sample(48000, 1.317)
+        );
+    }
+}

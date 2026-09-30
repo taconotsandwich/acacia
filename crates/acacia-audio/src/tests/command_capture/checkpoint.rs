@@ -15,7 +15,7 @@ fn voice(run: &mut Run, volume: f32, at: Option<ScheduledTime>) -> VoiceId {
         .unwrap()
 }
 
-fn finish(mut run: Run, capture: AudioCommandCapture) -> AudioCommandCaptureLog {
+pub(super) fn finish(mut run: Run, capture: AudioCommandCapture) -> AudioCommandCaptureLog {
     capture.stop();
     let log = capture.snapshot();
     assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
@@ -287,10 +287,15 @@ fn command_capture_checkpoint_bounds_storage_and_reports_unsupported_running_sta
     assert!(log.checkpoint.is_none());
     assert!(run.samples.iter().any(|value| value.abs() > 0.01));
     assert!(AudioCommandReplay::new(log).is_err());
-    let mut run = Run::new();
-    run.audio
-        .play_oscillator(Default::default(), &PlayOptions::default())
-        .unwrap();
+    let config = AudioConfig {
+        buffer_size: 64,
+        physical_voices: 4,
+        virtual_voices: 4,
+        ..Default::default()
+    };
+    let mut run = Run::configured(config.clone());
+    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    mixer.set_latency_compensation(32).unwrap();
     run.render(37);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.render(17);

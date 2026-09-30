@@ -18,8 +18,10 @@ pub struct RecordedPreparedVoice<
     A = Vec<AutomationPoint>,
     H = Vec<f32>,
     D = super::RecordedAnalyzer,
+    S = Vec<u8>,
 > {
     pub playback: P,
+    pub source_snapshot: Option<S>,
     pub state: VoiceState,
     pub transport: RecordedVoiceTransport,
     pub reverb: RecordedReverbSends,
@@ -45,6 +47,7 @@ pub(crate) type BorrowedPreparedVoice<'a> = RecordedPreparedVoice<
     &'a [AutomationPoint],
     &'a [f32],
     super::RecordedAnalyzer<&'a super::RecordedAnalyzerDefinition>,
+    super::processor_snapshot::BorrowedSnapshot<'a>,
 >;
 
 mod transport;
@@ -68,7 +71,30 @@ impl<'a> BorrowedPreparedVoice<'a> {
                     None => None,
                 },
             },
+            VoiceSampleSource::Oscillator(oscillator) if voice.release_source.is_none() => {
+                BorrowedSource::Oscillator {
+                    options: oscillator.options(),
+                }
+            }
+            VoiceSampleSource::Granular(granular) if voice.release_source.is_none() => {
+                let (samples, sample_rate, channels) = granular.capture_samples();
+                BorrowedSource::Granular {
+                    samples,
+                    sample_rate,
+                    channels,
+                    options: granular.options(),
+                }
+            }
             _ => return None,
+        };
+        let source_snapshot = match &voice.sample_source {
+            VoiceSampleSource::Oscillator(source) => {
+                Some(super::processor_snapshot::BorrowedSnapshot::oscillator(source).ok()?)
+            }
+            VoiceSampleSource::Granular(source) => {
+                Some(super::processor_snapshot::BorrowedSnapshot::granular(source).ok()?)
+            }
+            _ => None,
         };
         if voice.clip_channels == 0 || voice.state == VoiceState::Inactive {
             return None;
@@ -125,6 +151,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
             }
         }
         Some(Self {
+            source_snapshot,
             transport: RecordedVoiceTransport::capture(voice)?,
             reverb: RecordedReverbSends::capture(&voice.reverb)?,
             listener_occlusion: voice.listener_occlusion,
@@ -154,26 +181,31 @@ impl<'a> BorrowedPreparedVoice<'a> {
 
 impl RecordedPreparedVoice {
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
-        let prepared_clip = match &self.playback.source {
-            super::RecordedSource::Buffer { .. } => true,
+        let prepared = match &self.playback.source {
+            super::RecordedSource::Buffer { .. } => self.source_snapshot.is_none(),
             super::RecordedSource::Stream { stream, release } => {
-                stream.claimed_cursor.is_some()
+                self.source_snapshot.is_none()
+                    && stream.claimed_cursor.is_some()
                     && release
                         .as_ref()
                         .is_none_or(|release| release.claimed_cursor.is_some())
             }
+            super::RecordedSource::Oscillator { .. } | super::RecordedSource::Granular { .. } => {
+                self.source_snapshot.is_some()
+            }
             _ => false,
         };
-        if !prepared_clip {
+        if !prepared {
             return Err(super::replay::invalid(
-                "transition replacement must be a clip",
+                "recorded source does not contain the required playback state",
             ));
         }
         self.playback.validate(rate)?;
         let channels = match &self.playback.source {
             super::RecordedSource::Buffer { channels, .. } => *channels,
             super::RecordedSource::Stream { stream, .. } => stream.channels,
-            _ => unreachable!("validated clip source"),
+            super::RecordedSource::Oscillator { .. } | super::RecordedSource::Granular { .. } => 1,
+            _ => unreachable!("validated source"),
         };
         crate::resample::ResampleHistory::validate_recorded(&self.resample_history, channels)?;
         let phase = f64::from_bits(self.resample_phase_bits);
@@ -226,10 +258,20 @@ impl RecordedPreparedVoice {
         let mut command = self.playback.prepare(layout, rate, context)?;
         let time_stretch = match &mut command {
             crate::AudioCommand::PlayVoice { start, .. }
-            | crate::AudioCommand::PlayStream { start, .. } => start.time_stretch.take(),
-            _ => unreachable!("validated clip source"),
+            | crate::AudioCommand::PlayStream { start, .. }
+            | crate::AudioCommand::PlayOscillator { start, .. }
+            | crate::AudioCommand::PlayGranular { start, .. } => start.time_stretch.take(),
+            _ => unreachable!("validated source"),
         };
         let mut voice = ActiveVoice::from_prepared(command, rate)?;
+        if let Some(snapshot) = self.source_snapshot {
+            match &mut voice.sample_source {
+                VoiceSampleSource::Oscillator(source) => source.load_snapshot(&snapshot),
+                VoiceSampleSource::Granular(source) => source.load_snapshot(&snapshot),
+                _ => unreachable!("validated source snapshot"),
+            }
+            .map_err(|_| super::replay::invalid("invalid generator playback state"))?;
+        }
         voice.time_stretch = time_stretch;
         voice.resample_phase = f64::from_bits(self.resample_phase_bits);
         voice
