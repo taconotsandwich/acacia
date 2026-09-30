@@ -26,18 +26,6 @@ impl StreamReplayRegistry {
             }
             Ok(())
         };
-        let mut source = |source: &RecordedSource| -> Result<(), AudioError> {
-            if let RecordedSource::Stream { stream, release } = source {
-                register(stream)?;
-                if let Some(release) = release {
-                    register(release)?;
-                }
-            }
-            if let RecordedSource::Graph { graph } = source {
-                register_graph(graph, &mut register)?;
-            }
-            Ok(())
-        };
         if let Some(checkpoint) = checkpoint {
             for voice in checkpoint
                 .active
@@ -45,7 +33,7 @@ impl StreamReplayRegistry {
                 .chain(&checkpoint.scheduled)
                 .flatten()
             {
-                source(&voice.voice.playback.source)?;
+                register_voice(&voice.voice, &mut register)?;
             }
         }
         for command in commands
@@ -53,15 +41,17 @@ impl StreamReplayRegistry {
             .filter(|record| record.disposition == AudioCommandDisposition::Dispatched)
         {
             match &command.command {
-                RecordedAudioCommand::Playback { playback } => source(&playback.source)?,
+                RecordedAudioCommand::Playback { playback } => {
+                    register_source(&playback.source, &mut register)?
+                }
                 RecordedAudioCommand::Group { group } => {
                     for voice in &group.voices {
-                        source(&voice.source)?;
+                        register_source(&voice.source, &mut register)?;
                     }
                 }
                 RecordedAudioCommand::Transition { transition } => {
                     for voice in &transition.voices {
-                        source(&voice.playback.source)?;
+                        register_voice(voice, &mut register)?;
                     }
                 }
                 _ => {}
@@ -168,6 +158,39 @@ impl StreamReplayRegistry {
         consumer.capture_reads(trace);
         Ok(consumer)
     }
+}
+
+fn register_voice(
+    voice: &crate::RecordedPreparedVoice,
+    register: &mut impl FnMut(&RecordedStream) -> Result<(), AudioError>,
+) -> Result<(), AudioError> {
+    register_source(&voice.playback.source, register)?;
+    if let Some(crate::RecordedPendingSeek::Stream {
+        stream, release, ..
+    }) = &voice.transport.seek
+    {
+        register(stream)?;
+        if let Some(release) = release {
+            register(release)?;
+        }
+    }
+    Ok(())
+}
+
+fn register_source(
+    source: &RecordedSource,
+    register: &mut impl FnMut(&RecordedStream) -> Result<(), AudioError>,
+) -> Result<(), AudioError> {
+    if let RecordedSource::Stream { stream, release } = source {
+        register(stream)?;
+        if let Some(release) = release {
+            register(release)?;
+        }
+    }
+    if let RecordedSource::Graph { graph } = source {
+        register_graph(graph, register)?;
+    }
+    Ok(())
 }
 
 fn register_graph(

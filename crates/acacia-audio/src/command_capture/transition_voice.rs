@@ -25,7 +25,7 @@ pub struct RecordedPreparedVoice<
     pub release_snapshot: Option<S>,
     pub stream_routes: [Option<RecordedStreamRoute>; 2],
     pub state: VoiceState,
-    pub transport: RecordedVoiceTransport,
+    pub transport: RecordedVoiceTransport<S>,
     pub reverb: RecordedReverbSends,
     pub listener_occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS],
     pub fade: RecordedFade,
@@ -52,8 +52,10 @@ pub(crate) type BorrowedPreparedVoice<'a> = RecordedPreparedVoice<
     super::processor_snapshot::BorrowedSnapshot<'a>,
 >;
 
+mod seek;
 mod streams;
 mod transport;
+pub use seek::RecordedPendingSeek;
 pub use streams::RecordedStreamRoute;
 pub use transport::{RecordedPendingStop, RecordedReverbSends, RecordedVoiceTransport};
 
@@ -237,6 +239,22 @@ impl RecordedPreparedVoice {
             super::RecordedSource::Oscillator { .. } | super::RecordedSource::Granular { .. } => 1,
             _ => unreachable!("validated source"),
         };
+        if let Some(RecordedPendingSeek::Stream { stream, .. }) = &self.transport.seek
+            && (stream.channels != channels
+                || self
+                    .playback
+                    .start
+                    .time_stretch
+                    .as_ref()
+                    .is_some_and(|processor| {
+                        processor.channels != stream.channels
+                            || processor.sample_rate != stream.sample_rate
+                    }))
+        {
+            return Err(super::replay::invalid(
+                "pending stream changes the prepared voice format",
+            ));
+        }
         crate::resample::ResampleHistory::validate_recorded(&self.resample_history_bits, channels)?;
         if !matches!(self.playback.source, super::RecordedSource::Stream { .. })
             && self
@@ -338,7 +356,7 @@ impl RecordedPreparedVoice {
                 .transpose()?;
         }
         voice.state = self.state;
-        self.transport.restore(&mut voice, &mut context.schedule)?;
+        self.transport.restore(&mut voice, context)?;
         voice.reverb = self.reverb.prepare();
         voice.listener_occlusion = self.listener_occlusion;
         voice.fade = self.fade.prepare();

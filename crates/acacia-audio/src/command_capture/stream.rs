@@ -169,14 +169,10 @@ pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<InputCaptureBuffer
         }
         AudioCommand::TransitionGroup(group) => {
             for voice in group.voices.iter_mut().flatten() {
-                if let crate::mixer::state::VoiceSampleSource::Stream(stream) =
-                    &mut voice.sample_source
-                {
+                visit_voice_streams(voice, |stream| {
                     stream.capture_reads(StreamTrace::capture(buffer));
-                }
-                if let Some(release) = &mut voice.release_source {
-                    release.capture_reads(StreamTrace::capture(buffer));
-                }
+                    true
+                });
             }
         }
         _ => {}
@@ -211,18 +207,44 @@ pub(super) fn detach(command: &mut AudioCommand) {
         }
         AudioCommand::TransitionGroup(group) => {
             for voice in group.voices.iter_mut().flatten() {
-                if let crate::mixer::state::VoiceSampleSource::Stream(stream) =
-                    &mut voice.sample_source
-                {
+                visit_voice_streams(voice, |stream| {
                     stream.clear_capture_reads();
-                }
-                if let Some(release) = &mut voice.release_source {
-                    release.clear_capture_reads();
-                }
+                    true
+                });
             }
         }
         _ => {}
     }
+}
+
+pub(super) fn visit_voice_streams(
+    voice: &mut crate::mixer::state::ActiveVoice,
+    mut visit: impl FnMut(&mut crate::voice::stream::StreamingVoiceSource) -> bool,
+) -> bool {
+    use crate::mixer::state::{VoiceSampleSource, playhead::SeekTarget};
+    if let VoiceSampleSource::Stream(stream) = &mut voice.sample_source
+        && !visit(stream)
+    {
+        return false;
+    }
+    if let Some(stream) = &mut voice.release_source
+        && !visit(stream)
+    {
+        return false;
+    }
+    if let Some(pending) = &mut voice.pending_seek
+        && let SeekTarget::Stream(next) = &mut pending.target
+    {
+        if !visit(&mut next.stream) {
+            return false;
+        }
+        if let Some(stream) = &mut next.release
+            && !visit(stream)
+        {
+            return false;
+        }
+    }
+    true
 }
 
 fn trace_graph(

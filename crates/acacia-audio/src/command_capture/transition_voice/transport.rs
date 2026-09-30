@@ -1,10 +1,5 @@
 use super::*;
-use crate::clock::deadline::ReplaySchedule;
-use crate::mixer::state::{
-    playhead::{PendingSeek, SeekTarget},
-    reverb_zones::ReverbSends,
-    stop::PendingStop,
-};
+use crate::mixer::state::{reverb_zones::ReverbSends, stop::PendingStop};
 use crate::{MAX_REVERB_BUSES, SendTap, VoiceSend};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -15,8 +10,8 @@ pub struct RecordedPendingStop {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedVoiceTransport {
-    pub seek: Option<(u64, u64)>,
+pub struct RecordedVoiceTransport<S = Vec<u8>> {
+    pub seek: Option<RecordedPendingSeek<S>>,
     pub stop: Option<RecordedPendingStop>,
     pub tail_remaining: Option<usize>,
     pub effect_tail: usize,
@@ -25,17 +20,10 @@ pub struct RecordedVoiceTransport {
     pub transition_out: bool,
 }
 
-impl RecordedVoiceTransport {
-    pub(super) fn capture(voice: &ActiveVoice) -> Option<Self> {
+impl<'a> RecordedVoiceTransport<crate::command_capture::processor_snapshot::BorrowedSnapshot<'a>> {
+    pub(super) fn capture(voice: &'a ActiveVoice) -> Option<Self> {
         let seek = match &voice.pending_seek {
-            Some(PendingSeek {
-                target: SeekTarget::Frame(frame),
-                at,
-            }) => Some((*frame, *at)),
-            Some(PendingSeek {
-                target: SeekTarget::Stream(_),
-                ..
-            }) => return None,
+            Some(pending) => Some(RecordedPendingSeek::capture(pending)?),
             None => None,
         };
         Some(Self {
@@ -55,8 +43,13 @@ impl RecordedVoiceTransport {
             transition_out: voice.transition_out,
         })
     }
+}
 
+impl RecordedVoiceTransport {
     pub(super) fn validate(&self) -> Result<(), AudioError> {
+        if let Some(seek) = &self.seek {
+            seek.validate()?;
+        }
         if let Some(stop) = &self.stop {
             stop.at.validate()?;
             if !stop.fade.seconds.is_finite() || stop.fade.seconds < 0.0 {
@@ -71,17 +64,17 @@ impl RecordedVoiceTransport {
     pub(super) fn restore(
         self,
         voice: &mut ActiveVoice,
-        schedule: &mut ReplaySchedule,
+        context: &mut crate::command_capture::graph_replay::ReplayContext,
     ) -> Result<(), AudioError> {
-        voice.pending_seek = self.seek.map(|(frame, at)| PendingSeek {
-            target: SeekTarget::Frame(frame),
-            at,
-        });
+        voice.pending_seek = self
+            .seek
+            .map(|seek| seek.prepare(&mut context.streams))
+            .transpose()?;
         voice.pending_stop = self
             .stop
             .map(|stop| {
                 Ok::<_, AudioError>(PendingStop {
-                    at: schedule.time(stop.at)?,
+                    at: context.schedule.time(stop.at)?,
                     fade: stop.fade,
                     started: stop.started,
                 })

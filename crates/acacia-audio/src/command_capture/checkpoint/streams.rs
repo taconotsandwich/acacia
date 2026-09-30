@@ -1,6 +1,5 @@
 use super::*;
 use crate::command_capture::{observations::InputCaptureBuffer, stream::StreamTrace};
-use crate::mixer::state::VoiceSampleSource;
 
 #[derive(Debug)]
 pub(super) struct Streams {
@@ -29,14 +28,9 @@ impl Streams {
                 .flatten()
                 .map(|voice| &mut voice.voice),
         ) {
-            if let VoiceSampleSource::Stream(stream) = &mut voice.sample_source
-                && !self.attach_source(stream)
-            {
-                return false;
-            }
-            if let Some(stream) = &mut voice.release_source
-                && !self.attach_source(stream)
-            {
+            if !super::super::stream::visit_voice_streams(voice, |source| {
+                self.attach_source(source)
+            }) {
                 return false;
             }
         }
