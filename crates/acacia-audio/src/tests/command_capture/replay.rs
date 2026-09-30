@@ -33,6 +33,8 @@ mod recordings;
 mod schedule;
 #[path = "streams.rs"]
 mod streams;
+#[path = "time_stretch_state.rs"]
+mod time_stretch_state;
 #[path = "transition_streams.rs"]
 mod transition_streams;
 #[path = "transitions.rs"]

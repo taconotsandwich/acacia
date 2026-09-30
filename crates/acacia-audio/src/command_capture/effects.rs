@@ -2,7 +2,7 @@ use crate::dsp::chain::{EffectChain, EffectPreparation, MAX_EFFECTS, PreparedEff
 use crate::{AudioError, AutomationCurve, AutomationPoint};
 use serde::{Deserialize, Serialize};
 
-mod snapshot;
+use super::processor_snapshot as snapshot;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedEffectParameter<P = Vec<AutomationPoint>> {

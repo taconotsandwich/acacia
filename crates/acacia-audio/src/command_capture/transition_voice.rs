@@ -108,7 +108,9 @@ impl<'a> BorrowedPreparedVoice<'a> {
             time_stretch: voice
                 .time_stretch
                 .as_ref()
-                .map(|value| super::RecordedTimeStretch::capture(value)),
+                .map(|value| super::source::BorrowedTimeStretch::capture(value))
+                .transpose()
+                .ok()?,
             ducking: Default::default(),
             key_off: voice.key_off,
             modulators,

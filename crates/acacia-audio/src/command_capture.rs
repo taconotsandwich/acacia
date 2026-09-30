@@ -35,6 +35,7 @@ pub use timeline::AudioRecordedRenderBlock;
 mod source;
 pub use source::{RecordedPlayback, RecordedSource, RecordedTimeStretch, RecordedVoiceStart};
 mod effects;
+mod processor_snapshot;
 pub use effects::{RecordedEffect, RecordedEffectChain, RecordedEffectParameter};
 mod prepared;
 pub use prepared::RecordedPreparedCommand;

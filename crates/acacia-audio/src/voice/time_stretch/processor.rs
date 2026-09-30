@@ -4,6 +4,8 @@ use crate::time_pitch::TimePitchProcessor;
 use super::TimeStretchOptions;
 use super::mapping::{SourceFrame, SourceMap};
 
+mod state;
+
 // Playback-rate conversion is bounded by 4x source sample rate and a 4x
 // playback multiplier. Render one output frame at a time so even very small
 // device callbacks share the same retained input and sinc history.

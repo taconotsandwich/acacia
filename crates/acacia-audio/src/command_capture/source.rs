@@ -3,19 +3,23 @@ use serde::{Deserialize, Serialize};
 use crate::{AudioCommand, AudioError, VoiceStart};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedTimeStretch {
+pub struct RecordedTimeStretch<S = Vec<u8>> {
     pub options: crate::TimeStretchOptions,
     pub channels: u16,
     pub sample_rate: u32,
+    pub snapshot: Option<S>,
 }
 
+pub(super) type BorrowedTimeStretch<'a> =
+    RecordedTimeStretch<super::processor_snapshot::BorrowedSnapshot<'a>>;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedVoiceStart<E = super::RecordedEffectChain> {
+pub struct RecordedVoiceStart<E = super::RecordedEffectChain, T = RecordedTimeStretch> {
     pub effects: E,
     pub ambisonic: Option<(crate::AmbisonicOptions, glam::Quat)>,
     pub mix_matrix: Option<crate::ChannelMixMatrix>,
     pub default_mix_matrix: Option<crate::ChannelMixMatrix>,
-    pub time_stretch: Option<RecordedTimeStretch>,
+    pub time_stretch: Option<T>,
     pub ducking: crate::command::DuckingRamp,
     pub key_off: bool,
     pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
@@ -36,7 +40,7 @@ pub struct RecordedVoiceStart<E = super::RecordedEffectChain> {
     pub spatial: Option<crate::SpatialParams>,
 }
 
-impl<'a> RecordedVoiceStart<super::effects::BorrowedEffectChain<'a>> {
+impl<'a> RecordedVoiceStart<super::effects::BorrowedEffectChain<'a>, BorrowedTimeStretch<'a>> {
     fn capture(start: &'a VoiceStart) -> Option<Self> {
         if start.spatializer.is_some() {
             return None;
@@ -56,11 +60,9 @@ impl<'a> RecordedVoiceStart<super::effects::BorrowedEffectChain<'a>> {
             time_stretch: start
                 .time_stretch
                 .as_ref()
-                .map(|prepared| RecordedTimeStretch {
-                    options: prepared.options,
-                    channels: prepared.channels as u16,
-                    sample_rate: prepared.sample_rate,
-                }),
+                .map(|prepared| BorrowedTimeStretch::capture(prepared))
+                .transpose()
+                .ok()?,
             ducking: start.ducking,
             key_off: start.key_off,
             modulators: start.modulators,
@@ -133,15 +135,23 @@ impl RecordedVoiceStart {
     }
 }
 
-impl RecordedTimeStretch {
-    pub(super) fn capture(prepared: &crate::voice::time_stretch::PreparedTimeStretch) -> Self {
-        Self {
+impl<'a> BorrowedTimeStretch<'a> {
+    pub(super) fn capture(
+        prepared: &'a crate::voice::time_stretch::PreparedTimeStretch,
+    ) -> Result<Self, crate::DspSnapshotError> {
+        Ok(Self {
             options: prepared.options,
             channels: prepared.channels as u16,
             sample_rate: prepared.sample_rate,
-        }
+            snapshot: prepared
+                .needs_snapshot()
+                .then(|| super::processor_snapshot::BorrowedSnapshot::time_stretch(prepared))
+                .transpose()?,
+        })
     }
+}
 
+impl RecordedTimeStretch {
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         self.options.validate()?;
         if self.channels == 0
@@ -157,13 +167,22 @@ impl RecordedTimeStretch {
         self,
     ) -> Result<Box<crate::voice::time_stretch::PreparedTimeStretch>, AudioError> {
         self.validate()?;
-        Ok(Box::new(
-            crate::voice::time_stretch::PreparedTimeStretch::new(
-                self.options,
-                usize::from(self.channels),
-                self.sample_rate,
-            ),
-        ))
+        let mut prepared = Box::new(crate::voice::time_stretch::PreparedTimeStretch::new(
+            self.options,
+            usize::from(self.channels),
+            self.sample_rate,
+        ));
+        if let Some(snapshot) = self.snapshot {
+            prepared
+                .restore_snapshot(&snapshot)
+                .map_err(|_| super::replay::invalid("invalid time-stretch processor state"))?;
+            if prepared.options != self.options {
+                return Err(super::replay::invalid(
+                    "time-stretch snapshot options disagree",
+                ));
+            }
+        }
+        Ok(prepared)
     }
 }
 
@@ -205,7 +224,8 @@ pub enum RecordedSource {
 pub(super) struct BorrowedPlayback<'a> {
     pub(super) voice_id: crate::VoiceId,
     pub(super) source: BorrowedSource<'a>,
-    pub(super) start: RecordedVoiceStart<super::effects::BorrowedEffectChain<'a>>,
+    pub(super) start:
+        RecordedVoiceStart<super::effects::BorrowedEffectChain<'a>, BorrowedTimeStretch<'a>>,
 }
 
 #[derive(Serialize)]

@@ -91,6 +91,13 @@ impl TimePitchState {
         self.input_frames
     }
 
+    pub(crate) fn retains_source_positions_since(&self, first: u64) -> bool {
+        self.positions
+            .iter()
+            .chain(self.segments.iter().map(|segment| &segment.source))
+            .all(|position| position.frame >= first as f64)
+    }
+
     fn validate(&self, destination: &TimePitchProcessor) -> Result<(), DspSnapshotError> {
         let expected_filled = if self.input_frames < destination.window as u64 {
             self.input_frames as usize

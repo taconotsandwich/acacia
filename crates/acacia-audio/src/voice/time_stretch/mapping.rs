@@ -1,4 +1,8 @@
-#[derive(Clone, Copy, Debug, Default)]
+mod state;
+pub(super) use state::SourceMapState;
+pub(super) const CAPACITY: usize = 16_384;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct SourceFrame {
     pub(crate) start: f64,
     pub(crate) end: f64,
@@ -9,7 +13,7 @@ pub(crate) struct SourceFrame {
     pub(crate) stream: Option<StreamFrame>,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct StreamFrame {
     pub(crate) route: u8,
     pub(crate) generation: u64,
@@ -66,7 +70,7 @@ impl SourceMap {
                     index: u64::MAX,
                     frame: SourceFrame::default()
                 };
-                16_384
+                CAPACITY
             ]
             .into_boxed_slice(),
         }

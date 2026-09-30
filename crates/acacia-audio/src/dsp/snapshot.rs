@@ -24,6 +24,13 @@ pub(super) fn write(
     state: impl Serialize,
     output: &mut dyn Write,
 ) -> Result<usize, DspSnapshotError> {
+    write_value((kind as u8, state), output)
+}
+
+pub(crate) fn write_value(
+    value: impl Serialize,
+    output: &mut dyn Write,
+) -> Result<usize, DspSnapshotError> {
     struct Counter<'a> {
         output: &'a mut dyn Write,
         written: usize,
@@ -38,7 +45,7 @@ pub(super) fn write(
             self.output.flush()
         }
     }
-    postcard::to_io(&(kind as u8, state), Counter { output, written: 0 })
+    postcard::to_io(&value, Counter { output, written: 0 })
         .map(|writer| writer.written)
         .map_err(|_| DspSnapshotError::WriteFailed)
 }

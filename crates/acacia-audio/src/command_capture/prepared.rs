@@ -9,6 +9,7 @@ pub enum RecordedPreparedCommand<
     E = RecordedEffect,
     C = RecordedEffectChain,
     P = Vec<crate::AutomationPoint>,
+    T = RecordedTimeStretch,
 > {
     SetEffect {
         target: EffectTarget,
@@ -21,24 +22,24 @@ pub enum RecordedPreparedCommand<
         effects: Box<C>,
         sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
         modulators: Box<[Option<crate::Modulator>; crate::MAX_MODULATORS]>,
-        time_stretch: Option<RecordedTimeStretch>,
+        time_stretch: Option<T>,
     },
     SetVoiceTimeStretch {
         voice_id: VoiceId,
         options: crate::TimeStretchOptions,
-        prepared: Option<RecordedTimeStretch>,
+        prepared: Option<T>,
     },
     SetAutomation {
         target: crate::ClockAutomationTarget,
         points: P,
-        prepared: Option<RecordedTimeStretch>,
+        prepared: Option<T>,
     },
     SetVoiceModulator {
         voice_id: VoiceId,
         slot: usize,
         modulator: Option<crate::Modulator>,
         initial_control: Option<crate::ModulatorAction>,
-        prepared: Option<RecordedTimeStretch>,
+        prepared: Option<T>,
     },
 }
 
@@ -46,13 +47,19 @@ pub(super) type BorrowedPrepared<'a> = RecordedPreparedCommand<
     BorrowedEffect<'a>,
     BorrowedEffectChain<'a>,
     &'a [crate::AutomationPoint],
+    super::source::BorrowedTimeStretch<'a>,
 >;
 
 impl<'a> BorrowedPrepared<'a> {
     pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
-        let stretch = |prepared: &Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>| {
-            prepared.as_deref().map(RecordedTimeStretch::capture)
-        };
+        let stretch =
+            |prepared: &'a Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>| {
+                prepared
+                    .as_deref()
+                    .map(super::source::BorrowedTimeStretch::capture)
+                    .transpose()
+                    .ok()
+            };
         Some(match command {
             AudioCommand::SetVoiceEffect {
                 voice_id,
@@ -93,7 +100,7 @@ impl<'a> BorrowedPrepared<'a> {
                 effects: Box::new(BorrowedEffectChain::capture(effects)?),
                 sends: *sends,
                 modulators: Box::new(*modulators),
-                time_stretch: stretch(time_stretch),
+                time_stretch: stretch(time_stretch)?,
             },
             AudioCommand::SetVoiceTimeStretch {
                 voice_id,
@@ -102,7 +109,7 @@ impl<'a> BorrowedPrepared<'a> {
             } => Self::SetVoiceTimeStretch {
                 voice_id: *voice_id,
                 options: *options,
-                prepared: stretch(prepared),
+                prepared: stretch(prepared)?,
             },
             AudioCommand::SetAutomation {
                 target,
@@ -111,7 +118,7 @@ impl<'a> BorrowedPrepared<'a> {
             } => Self::SetAutomation {
                 target: *target,
                 points: curve.points(),
-                prepared: stretch(prepared),
+                prepared: stretch(prepared)?,
             },
             AudioCommand::SetVoiceModulator {
                 voice_id,
@@ -124,7 +131,7 @@ impl<'a> BorrowedPrepared<'a> {
                 slot: *slot,
                 modulator: *modulator,
                 initial_control: *initial_control,
-                prepared: stretch(prepared),
+                prepared: stretch(prepared)?,
             },
             _ => return None,
         })

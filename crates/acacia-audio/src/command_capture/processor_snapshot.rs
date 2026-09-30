@@ -2,18 +2,33 @@ use std::io::{self, Write};
 
 use serde::{Serialize, Serializer, ser::SerializeSeq};
 
+use crate::voice::time_stretch::PreparedTimeStretch;
 use crate::{DspEffect, DspSnapshotError};
 
 pub(super) struct BorrowedSnapshot<'a> {
-    effect: &'a dyn DspEffect,
+    source: Source<'a>,
     size: usize,
+}
+
+enum Source<'a> {
+    Effect(&'a dyn DspEffect),
+    TimeStretch(&'a PreparedTimeStretch),
 }
 
 impl<'a> BorrowedSnapshot<'a> {
     pub(super) fn new(effect: &'a dyn DspEffect) -> Result<Self, DspSnapshotError> {
         Ok(Self {
-            effect,
+            source: Source::Effect(effect),
             size: effect.snapshot_size()?,
+        })
+    }
+
+    pub(super) fn time_stretch(
+        processor: &'a PreparedTimeStretch,
+    ) -> Result<Self, DspSnapshotError> {
+        Ok(Self {
+            source: Source::TimeStretch(processor),
+            size: processor.snapshot_size()?,
         })
     }
 }
@@ -27,7 +42,10 @@ impl Serialize for BorrowedSnapshot<'_> {
             remaining: self.size,
             error: None,
         };
-        let result = self.effect.write_snapshot(&mut writer);
+        let result = match self.source {
+            Source::Effect(effect) => effect.write_snapshot(&mut writer),
+            Source::TimeStretch(processor) => processor.write_snapshot(&mut writer),
+        };
         if let Some(error) = writer.error {
             return Err(error);
         }
