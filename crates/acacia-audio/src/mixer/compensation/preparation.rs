@@ -69,7 +69,11 @@ impl CompensationPreparation {
 
 impl LatencyCompensation {
     pub(crate) fn recording_preparation(&self) -> Option<CompensationPreparation> {
-        (!self.processed && self.enabled).then_some(CompensationPreparation {
+        (!self.processed && self.enabled).then(|| self.preparation())
+    }
+
+    pub(super) fn preparation(&self) -> CompensationPreparation {
+        CompensationPreparation {
             frames: self.meter.budget,
             channels: self.channels,
             spatial_rendered: self.spatial_rendered,
@@ -77,7 +81,7 @@ impl LatencyCompensation {
             voices: self.voice_count,
             buses: self.bus_count,
             send_slots: self.send_count,
-        })
+        }
     }
 }
 

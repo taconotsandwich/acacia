@@ -8,7 +8,7 @@ impl<'a> BorrowedMixerState<'a> {
         mixer: &'a MixerEngine,
         samples: &crate::command_capture::checkpoint::Samples,
     ) -> Option<Self> {
-        if mixer.compensation.is_some() || mixer.transitions.iter().any(Option::is_some) {
+        if mixer.transitions.iter().any(Option::is_some) {
             return None;
         }
         if mixer
@@ -66,6 +66,9 @@ impl Serialize for BorrowedMixerState<'_> {
                 buses: mixer.reverb_zones.buses,
                 fades: mixer.reverb_zones.fades,
             },
+            // Binary history precedes this JSON in the checkpoint buffer and
+            // is filled into the exported recording on the control thread.
+            compensation: mixer.compensation.as_ref().map(|_| &[] as &[u8]),
             limits: mixer.render_limits,
             layout: mixer.mix_layout.as_ref(),
             sample_rate: mixer.output_sample_rate,

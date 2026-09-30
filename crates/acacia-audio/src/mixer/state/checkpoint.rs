@@ -28,6 +28,7 @@ pub struct RecordedMixerState<
     S = Vec<Option<RecordedSpatialVoice>>,
     R = RecordedReverbZones,
     L = SpeakerLayout,
+    C = Vec<u8>,
 > {
     pub position: AudioCommandApplication,
     pub graph: G,
@@ -35,6 +36,7 @@ pub struct RecordedMixerState<
     pub scheduled: V,
     pub spatial: S,
     pub reverb: R,
+    pub compensation: Option<C>,
     pub limits: RenderLimits,
     pub layout: L,
     pub sample_rate: u32,
@@ -48,6 +50,12 @@ pub struct RecordedMixerState<
 }
 
 impl MixerEngine {
+    pub(crate) fn checkpoint_compensation(
+        &self,
+    ) -> Option<&crate::mixer::compensation::LatencyCompensation> {
+        self.compensation.as_deref()
+    }
+
     pub(crate) fn write_checkpoint(
         &self,
         output: &mut dyn std::io::Write,
@@ -166,7 +174,14 @@ impl MixerEngine {
                 )
             })
             .collect::<Result<Vec<_>, _>>()?;
+        let compensation = state
+            .compensation
+            .map(|snapshot| {
+                crate::mixer::compensation::LatencyCompensation::from_snapshot(&snapshot)
+            })
+            .transpose()?;
         self.graph = graph;
+        self.compensation = compensation;
         self.reverb_zones = reverb;
         self.active_voices.restore_slots(active);
         self.scheduled_voices.restore_slots(scheduled);

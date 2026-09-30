@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 mod preparation;
+mod snapshot;
 pub use preparation::CompensationPreparation;
 mod delay;
 use delay::{DelayLine, RouteKey};

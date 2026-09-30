@@ -28,6 +28,7 @@ pub enum AudioCheckpointStatus {
 pub(crate) struct Checkpoint {
     bytes: Box<[AtomicU8]>,
     length: AtomicUsize,
+    compensation_length: AtomicUsize,
     sample_bytes: AtomicUsize,
     samples: Samples,
     streams: streams::Streams,
@@ -43,6 +44,7 @@ impl Checkpoint {
         Self {
             bytes: (0..capacity).map(|_| AtomicU8::new(0)).collect(),
             length: AtomicUsize::new(0),
+            compensation_length: AtomicUsize::new(0),
             sample_bytes: AtomicUsize::new(0),
             samples: Samples::new(),
             streams: streams::Streams::new(inputs),
@@ -59,16 +61,36 @@ impl Checkpoint {
             return;
         }
         self.sample_bytes.store(sample_bytes, Ordering::Relaxed);
+        let available = self.bytes.len() - sample_bytes;
+        let compensation_length = match mixer
+            .checkpoint_compensation()
+            .map(|value| value.snapshot_size())
+            .transpose()
+        {
+            Ok(length) => length.unwrap_or(0),
+            Err(_) => {
+                self.state.store(2, Ordering::Release);
+                return;
+            }
+        };
+        if compensation_length > available {
+            self.length.store(available, Ordering::Relaxed);
+            self.state.store(3, Ordering::Release);
+            return;
+        }
         if !self.streams.attach(mixer) {
             self.state.store(2, Ordering::Release);
             return;
         }
-        let available = self.bytes.len() - sample_bytes;
         let mut writer = BufferWriter {
             bytes: &self.bytes[..available],
             length: 0,
         };
-        let supported = mixer.write_checkpoint(&mut writer, &self.samples);
+        let supported = mixer.checkpoint_compensation().is_none_or(|value| {
+            value
+                .write_snapshot(&mut writer)
+                .is_ok_and(|written| written == compensation_length)
+        }) && mixer.write_checkpoint(&mut writer, &self.samples);
         let state = if !supported {
             2
         } else if writer.length > available {
@@ -78,6 +100,8 @@ impl Checkpoint {
         };
         self.length
             .store(writer.length.min(available), Ordering::Relaxed);
+        self.compensation_length
+            .store(compensation_length, Ordering::Relaxed);
         self.state.store(state, Ordering::Release);
     }
 
@@ -108,8 +132,15 @@ impl Checkpoint {
             .iter()
             .map(|byte| byte.load(Ordering::Relaxed))
             .collect();
-        match serde_json::from_slice(&bytes) {
+        let compensation_length = self.compensation_length.load(Ordering::Relaxed);
+        match serde_json::from_slice::<RecordedMixerState>(&bytes[compensation_length..]) {
             Ok(mut saved) => {
+                if saved.compensation.is_some() != (compensation_length > 0) {
+                    return (Unavailable, retained, None);
+                }
+                if let Some(history) = &mut saved.compensation {
+                    history.extend_from_slice(&bytes[..compensation_length]);
+                }
                 if self.samples.restore(&mut saved) {
                     (Ready, retained, Some(saved))
                 } else {

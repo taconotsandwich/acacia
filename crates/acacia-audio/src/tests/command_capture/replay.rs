@@ -8,6 +8,8 @@ mod analyzers;
 mod bus_graph_state;
 #[path = "checkpoint.rs"]
 mod checkpoint;
+#[path = "checkpoint_compensation.rs"]
+mod checkpoint_compensation;
 #[path = "checkpoint_samples.rs"]
 mod checkpoint_samples;
 #[path = "checkpoint_seeks.rs"]

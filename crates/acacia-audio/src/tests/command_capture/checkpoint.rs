@@ -265,7 +265,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
 }
 
 #[test]
-fn command_capture_checkpoint_bounds_storage_and_reports_unsupported_running_state() {
+fn command_capture_checkpoint_bounds_storage() {
     let mut run = Run::new();
     voice(&mut run, 0.7, None);
     run.render(37);
@@ -286,22 +286,6 @@ fn command_capture_checkpoint_bounds_storage_and_reports_unsupported_running_sta
     assert_eq!(log.status.checkpoint_bytes, 256);
     assert!(log.checkpoint.is_none());
     assert!(run.samples.iter().any(|value| value.abs() > 0.01));
-    assert!(AudioCommandReplay::new(log).is_err());
-    let config = AudioConfig {
-        buffer_size: 64,
-        physical_voices: 4,
-        virtual_voices: 4,
-        ..Default::default()
-    };
-    let mut run = Run::configured(config.clone());
-    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
-    mixer.set_latency_compensation(32).unwrap();
-    run.render(37);
-    let capture = run.audio.capture_commands(Default::default()).unwrap();
-    run.render(17);
-    capture.stop();
-    let log = capture.snapshot();
-    assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Unavailable);
     assert!(AudioCommandReplay::new(log).is_err());
 }
 
