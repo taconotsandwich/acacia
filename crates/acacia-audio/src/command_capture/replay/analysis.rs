@@ -3,6 +3,31 @@ use crate::analysis::*;
 use crate::command_capture::analyzers::AnalyzerReader;
 
 impl AudioCommandReplay {
+    pub fn recording_status(&self, analyzer: u64) -> Option<crate::AudioRecordingStatus> {
+        match self.context.analyzers.reader(analyzer)? {
+            AnalyzerReader::Recording(reader) => Some(reader.status()),
+            _ => None,
+        }
+    }
+
+    /// After replay finishes, take the frames admitted to this recording during
+    /// the captured interval. A concurrent native `finish` may have returned a
+    /// shorter prefix while its last callback was still writing.
+    pub fn take_recording(
+        &mut self,
+        analyzer: u64,
+    ) -> Result<crate::AudioRecordedClip, crate::AudioError> {
+        if !self.is_finished() {
+            return Err(super::invalid(
+                "recordings can be taken after replay finishes",
+            ));
+        }
+        self.context
+            .analyzers
+            .take_recording(analyzer)
+            .ok_or_else(|| super::invalid("recorded clip is unavailable"))
+    }
+
     pub fn pcm_format(&self, analyzer: u64) -> Option<crate::AudioPcmFormat> {
         match self.context.analyzers.reader(analyzer)? {
             AnalyzerReader::Pcm(reader) => Some(reader.format()),

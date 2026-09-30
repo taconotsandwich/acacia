@@ -13,6 +13,7 @@ pub(crate) mod stream;
 pub use analyzers::{
     AnalyzerRecording, RecordedAnalyzer, RecordedAnalyzerBlock, RecordedAnalyzerCommand,
     RecordedAnalyzerDefinition, RecordedAnalyzerEvent, RecordedAnalyzerObservation,
+    RecordedClipWrite,
 };
 pub use stream::{
     RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,

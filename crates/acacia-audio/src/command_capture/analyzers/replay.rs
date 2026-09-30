@@ -128,6 +128,19 @@ impl AnalyzerReplayRegistry {
         self.readers.get_mut(&id)
     }
 
+    pub(in crate::command_capture) fn take_recording(
+        &mut self,
+        id: u64,
+    ) -> Option<crate::AudioRecordedClip> {
+        if !matches!(self.readers.get(&id), Some(AnalyzerReader::Recording(_))) {
+            return None;
+        }
+        let AnalyzerReader::Recording(recording) = self.readers.remove(&id)? else {
+            unreachable!()
+        };
+        Some(recording.finish())
+    }
+
     pub(in crate::command_capture) fn prepare(
         &mut self,
         recorded: RecordedAnalyzer,
@@ -143,7 +156,10 @@ impl AnalyzerReplayRegistry {
             match observation.event {
                 #[cfg(feature = "analysis")]
                 RecordedAnalyzerEvent::Onset { accepted: true, .. } => capacity.events += 1,
-                RecordedAnalyzerEvent::PcmWrite { accepted, .. } if accepted > 0 => {
+                RecordedAnalyzerEvent::PcmWrite { accepted, .. }
+                | RecordedAnalyzerEvent::ClipWrite(RecordedClipWrite { accepted, .. })
+                    if accepted > 0 =>
+                {
                     capacity.pcm_frames = capacity
                         .pcm_frames
                         .checked_add(accepted)

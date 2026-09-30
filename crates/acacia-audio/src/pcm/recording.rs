@@ -2,10 +2,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use super::{AudioPcmFormat, Shared, Sink, Tap};
+use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition, RecordedClipWrite};
 use crate::{AudioClip, AudioError, AudioPcmRead};
 
 /// A finite recording budget, allocated before capture starts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioRecordingOptions {
     pub max_frames: u32,
 }
@@ -46,6 +47,7 @@ pub struct AudioRecording {
     layout: crate::SpeakerLayout,
     shared: Arc<Shared>,
     progress: Arc<Progress>,
+    max_frames: u32,
 }
 
 pub struct AudioRecordedClip {
@@ -63,7 +65,7 @@ impl AudioRecording {
         let finished = self.shared.closed() || self.shared.finished();
         AudioRecordingStatus {
             frames: (self.consumer.slots() / channels) as u64,
-            max_frames: (self.consumer.buffer().capacity() / channels) as u64,
+            max_frames: u64::from(self.max_frames),
             dropped_frames: self.progress.dropped_frames.load(Ordering::Acquire),
             discontinuities: self.progress.discontinuities.load(Ordering::Acquire),
             paused: !finished && self.progress.paused.load(Ordering::Acquire),
@@ -126,10 +128,28 @@ pub(super) struct Writer {
 }
 
 impl Writer {
-    pub(super) fn write(&mut self, samples: &[f32], timestamp: AudioPcmRead) {
-        if self.progress.paused.load(Ordering::Acquire) {
+    pub(super) fn write(
+        &mut self,
+        samples: &[f32],
+        timestamp: AudioPcmRead,
+        expected: Option<RecordedClipWrite>,
+    ) -> RecordedClipWrite {
+        let frames = samples.len() / self.channels;
+        let paused = expected.map_or_else(
+            || self.progress.paused.load(Ordering::Acquire),
+            |expected| expected.paused,
+        );
+        if expected.is_some() {
+            self.progress.paused.store(paused, Ordering::Release);
+        }
+        if paused {
             self.next_frame = None;
-            return;
+            return RecordedClipWrite {
+                frames,
+                accepted: 0,
+                paused,
+                limit_reached: false,
+            };
         }
         let gap = self
             .next_frame
@@ -142,7 +162,9 @@ impl Writer {
         self.progress
             .dropped_frames
             .fetch_add(gap.max(timestamp.dropped_frames), Ordering::Relaxed);
-        let count = samples.len().min(self.producer.slots()) / self.channels * self.channels;
+        let room = frames.min(self.producer.slots() / self.channels);
+        let accepted = expected.map_or(room, |expected| expected.accepted.min(room));
+        let count = accepted * self.channels;
         let (_, rest) = self.producer.push_partial_slice(&samples[..count]);
         debug_assert!(rest.is_empty());
         self.next_frame = Some(
@@ -150,9 +172,19 @@ impl Writer {
                 .source_frame
                 .saturating_add((samples.len() / self.channels) as u64),
         );
-        if self.producer.slots() < self.channels {
+        let limit_reached = expected.map_or_else(
+            || self.producer.slots() < self.channels,
+            |expected| expected.limit_reached,
+        );
+        if limit_reached {
             self.progress.limit_reached.store(true, Ordering::Release);
             self.shared.finish();
+        }
+        RecordedClipWrite {
+            frames,
+            accepted,
+            paused,
+            limit_reached,
         }
     }
 }
@@ -161,6 +193,15 @@ pub(crate) fn start(
     format: AudioPcmFormat,
     options: AudioRecordingOptions,
     layout: Option<crate::SpeakerLayout>,
+) -> Result<(Tap, AudioRecording), AudioError> {
+    start_with_capacity(format, options, layout, options.max_frames as usize)
+}
+
+pub(crate) fn start_with_capacity(
+    format: AudioPcmFormat,
+    options: AudioRecordingOptions,
+    layout: Option<crate::SpeakerLayout>,
+    capacity: usize,
 ) -> Result<(Tap, AudioRecording), AudioError> {
     super::validate_format(format)?;
     let layout = layout.map_or_else(|| crate::SpeakerLayout::for_channels(format.channels), Ok)?;
@@ -176,7 +217,15 @@ pub(crate) fn start(
             reason: "must be positive and fit a 256 MiB PCM buffer",
         });
     }
-    let (producer, consumer) = rtrb::RingBuffer::new(samples as usize);
+    let samples = capacity
+        .max(1)
+        .checked_mul(usize::from(format.channels))
+        .filter(|samples| *samples <= isize::MAX as usize / size_of::<f32>())
+        .ok_or(AudioError::InvalidParameter {
+            name: "max_frames",
+            reason: "recording storage size overflow",
+        })?;
+    let (producer, consumer) = rtrb::RingBuffer::new(samples);
     let shared = Arc::new(Shared::default());
     let progress = Arc::new(Progress::default());
     let writer = Writer {
@@ -188,7 +237,11 @@ pub(crate) fn start(
     };
     Ok((
         Tap {
-            recording: None,
+            recording: AnalyzerRecording::new(RecordedAnalyzerDefinition::Recording {
+                format,
+                options,
+                layout: layout.clone(),
+            }),
             writer: Sink::Recording(writer),
             format,
             shared: shared.clone(),
@@ -202,6 +255,7 @@ pub(crate) fn start(
             layout,
             shared,
             progress,
+            max_frames: options.max_frames,
         },
     ))
 }

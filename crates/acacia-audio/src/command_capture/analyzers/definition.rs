@@ -4,6 +4,11 @@ use crate::analysis::*;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RecordedAnalyzerDefinition {
+    Recording {
+        format: crate::AudioPcmFormat,
+        options: crate::AudioRecordingOptions,
+        layout: crate::SpeakerLayout,
+    },
     Pcm {
         format: crate::AudioPcmFormat,
         options: crate::AudioPcmOptions,
@@ -34,6 +39,7 @@ pub enum RecordedAnalyzerDefinition {
 }
 
 pub(in crate::command_capture) enum AnalyzerReader {
+    Recording(crate::AudioRecording),
     Pcm(crate::AudioPcmSubscription),
     Envelope(Arc<EnvelopeShared>),
     Loudness(Arc<LoudnessShared>),
@@ -48,7 +54,7 @@ pub(in crate::command_capture) enum AnalyzerReader {
 impl RecordedAnalyzerDefinition {
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         let rate = match self {
-            Self::Pcm { format, .. } => format.sample_rate,
+            Self::Pcm { format, .. } | Self::Recording { format, .. } => format.sample_rate,
             Self::Envelope { sample_rate, .. } | Self::Loudness { sample_rate, .. } => *sample_rate,
             #[cfg(feature = "analysis")]
             Self::Spectrum { sample_rate, .. }
@@ -66,6 +72,19 @@ impl RecordedAnalyzerDefinition {
         capacity: Option<super::replay::ReplayCapacity>,
     ) -> Result<(Box<dyn AudioAnalyzer>, AnalyzerReader), AudioError> {
         Ok(match self {
+            Self::Recording {
+                format,
+                options,
+                layout,
+            } => {
+                let (analyzer, reader) = crate::pcm::recording::start_with_capacity(
+                    *format,
+                    *options,
+                    Some(layout.clone()),
+                    capacity.map_or(options.max_frames as usize, |capacity| capacity.pcm_frames),
+                )?;
+                (Box::new(analyzer), AnalyzerReader::Recording(reader))
+            }
             Self::Pcm { format, options } => {
                 let capacity = capacity.map_or(
                     (

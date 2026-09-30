@@ -22,6 +22,8 @@ mod onset;
 mod pcm;
 #[path = "prepared_automation.rs"]
 mod prepared_automation;
+#[path = "recordings.rs"]
+mod recordings;
 #[path = "schedule.rs"]
 mod schedule;
 #[path = "streams.rs"]

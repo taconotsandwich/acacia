@@ -12,7 +12,7 @@ mod definition;
 pub(super) use definition::AnalyzerReader;
 pub use definition::RecordedAnalyzerDefinition;
 mod event;
-pub use event::{RecordedAnalyzerBlock, RecordedAnalyzerEvent};
+pub use event::{RecordedAnalyzerBlock, RecordedAnalyzerEvent, RecordedClipWrite};
 mod pcm;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -50,7 +50,7 @@ pub use command_capture::{
 };
 pub use command_capture::{
     RecordedAnalyzer, RecordedAnalyzerBlock, RecordedAnalyzerCommand, RecordedAnalyzerDefinition,
-    RecordedAnalyzerEvent, RecordedAnalyzerObservation,
+    RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite,
 };
 pub use command_capture::{
     RecordedBus, RecordedBusGraph, RecordedMixerCommand, RecordedReverbZones, RecordedVca,
