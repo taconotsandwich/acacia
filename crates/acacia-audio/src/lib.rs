@@ -40,9 +40,9 @@ pub use command_capture::{
     AudioCommandCaptureOptions, AudioCommandCaptureStatus, AudioCommandDisposition,
     AudioCommandRecord, AudioCommandReplay, AudioRecordedRenderBlock, RecordedAudioCommand,
     RecordedDeadline, RecordedDeadlineUpdate, RecordedEffect, RecordedEffectChain,
-    RecordedPlayback, RecordedPreparedCommand, RecordedScheduledTime, RecordedSnapshotLayer,
-    RecordedSnapshotMix, RecordedSnapshotRamp, RecordedSource, RecordedTimeStretch,
-    RecordedTimedCommand, RecordedVoiceStart,
+    RecordedEffectParameter, RecordedPlayback, RecordedPreparedCommand, RecordedScheduledTime,
+    RecordedSnapshotLayer, RecordedSnapshotMix, RecordedSnapshotRamp, RecordedSource,
+    RecordedTimeStretch, RecordedTimedCommand, RecordedVoiceStart,
 };
 pub use command_capture::{
     GraphInputApplication, GraphInputDisposition, RecordedGraph, RecordedGraphAsset,

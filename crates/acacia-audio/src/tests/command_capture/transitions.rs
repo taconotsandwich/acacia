@@ -29,7 +29,7 @@ fn prepared(id: u32, value: f32, at: u64) -> ActiveVoice {
     .unwrap()
 }
 
-fn waiting(
+pub(super) fn waiting(
     old: VoiceId,
     at: u64,
     overlap: bool,

@@ -12,6 +12,8 @@ mod graphs;
 mod groups;
 #[path = "mixer.rs"]
 mod mixer;
+#[path = "prepared_automation.rs"]
+mod prepared_automation;
 #[path = "schedule.rs"]
 mod schedule;
 #[path = "streams.rs"]

@@ -1,11 +1,19 @@
-use crate::AudioError;
 use crate::dsp::chain::{EffectChain, EffectPreparation, MAX_EFFECTS, PreparedEffect};
+use crate::{AudioError, AutomationCurve, AutomationPoint};
 use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedEffectParameter<P = Vec<AutomationPoint>> {
+    pub base: f32,
+    pub modulated: bool,
+    pub automation: P,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedEffect {
     pub preparation: EffectPreparation,
     pub parameters: Vec<f32>,
+    pub controls: Vec<RecordedEffectParameter>,
     pub reload: bool,
 }
 
@@ -13,21 +21,33 @@ pub struct RecordedEffect {
 pub(super) struct BorrowedEffect<'a> {
     preparation: &'a EffectPreparation,
     parameters: Vec<f32>,
+    controls: Vec<RecordedEffectParameter<&'a [AutomationPoint]>>,
     reload: bool,
 }
 
 impl<'a> BorrowedEffect<'a> {
     pub(super) fn capture(effect: &'a PreparedEffect) -> Option<Self> {
-        if effect.processed || effect.has_automation() {
+        if effect.processed {
             return None;
         }
         let preparation = effect.preparation.as_deref()?;
         let parameters = (0..effect.effect().params().len())
             .map(|index| effect.effect().param(index)?.float())
             .collect::<Option<Vec<_>>>()?;
+        let controls = effect
+            .parameter_states()
+            .map(|(base, modulated, curve)| {
+                Some(RecordedEffectParameter {
+                    base: base?,
+                    modulated,
+                    automation: curve.points(),
+                })
+            })
+            .collect::<Option<Vec<_>>>()?;
         Some(Self {
             preparation,
             parameters,
+            controls,
             reload: effect.reload,
         })
     }
@@ -38,11 +58,21 @@ impl RecordedEffect {
         self.preparation.validate()?;
         let params = self.preparation.config.kind().params();
         if self.parameters.len() != params.len()
+            || self.controls.len() != params.len()
             || self.parameters.iter().any(|value| !value.is_finite())
             || (self.reload
                 && self.preparation.config.kind() != crate::DspEffectKind::ConvolutionReverb)
         {
             return Err(super::replay::invalid("invalid recorded effect parameters"));
+        }
+        for (control, param) in self.controls.iter().zip(params) {
+            let Some((min, max, _)) = param.float_bounds() else {
+                return Err(super::replay::invalid("invalid recorded effect control"));
+            };
+            if !control.base.is_finite() || !(min..=max).contains(&control.base) {
+                return Err(super::replay::invalid("invalid recorded effect base value"));
+            }
+            AutomationCurve::new(&control.automation)?;
         }
         Ok(())
     }
@@ -56,6 +86,14 @@ impl RecordedEffect {
                     "effect rejected a recorded parameter",
                 ));
             }
+        }
+        for (index, control) in self.controls.into_iter().enumerate() {
+            effect.restore_parameter_state(
+                index,
+                control.base,
+                control.modulated,
+                AutomationCurve::new(&control.automation)?,
+            );
         }
         effect.reload = self.reload;
         Ok(effect)

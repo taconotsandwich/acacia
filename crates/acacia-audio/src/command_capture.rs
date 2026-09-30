@@ -28,7 +28,7 @@ pub use timeline::AudioRecordedRenderBlock;
 mod source;
 pub use source::{RecordedPlayback, RecordedSource, RecordedTimeStretch, RecordedVoiceStart};
 mod effects;
-pub use effects::{RecordedEffect, RecordedEffectChain};
+pub use effects::{RecordedEffect, RecordedEffectChain, RecordedEffectParameter};
 mod prepared;
 pub use prepared::RecordedPreparedCommand;
 mod bus_graph;

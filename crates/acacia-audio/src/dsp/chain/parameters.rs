@@ -41,10 +41,26 @@ impl PreparedEffect {
         self.processor.as_ref()
     }
 
-    pub(crate) fn has_automation(&self) -> bool {
+    pub(crate) fn parameter_states(
+        &self,
+    ) -> impl Iterator<Item = (Option<f32>, bool, &crate::AutomationCurve)> {
         self.parameters
             .iter()
-            .any(|parameter| parameter.curve.bounds().is_some())
+            .map(|parameter| (parameter.base, parameter.modulated, &parameter.curve))
+    }
+
+    pub(crate) fn restore_parameter_state(
+        &mut self,
+        index: usize,
+        base: f32,
+        modulated: bool,
+        curve: crate::AutomationCurve,
+    ) {
+        self.parameters[index] = ParameterState {
+            base: Some(base),
+            modulated,
+            curve,
+        };
     }
 
     /// Return ownership on the control thread after a rejected installation.

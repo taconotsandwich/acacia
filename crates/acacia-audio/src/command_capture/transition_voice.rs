@@ -4,7 +4,7 @@ use super::{
     source::{BorrowedPlayback, BorrowedSource},
 };
 use crate::{
-    AudioError, Fade, FadeShape,
+    AudioError, AutomationCurve, AutomationPoint, Fade, FadeShape,
     mixer::state::{ActiveVoice, VoiceSampleSource},
     voice::{fade::FadeState, source::VoiceState},
 };
@@ -42,15 +42,23 @@ impl RecordedInitialFade {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedPreparedVoice<P = RecordedPlayback> {
+pub struct RecordedPreparedVoice<P = RecordedPlayback, A = Vec<AutomationPoint>> {
     pub playback: P,
     pub paused: bool,
     pub fade: RecordedInitialFade,
     pub ducking: RecordedInitialFade,
     pub ducking_sample: u64,
+    pub volume_fade: RecordedInitialFade,
+    pub tape: RecordedInitialFade,
+    pub seek_ramp: RecordedInitialFade,
+    pub gain_automation: A,
+    pub pan_automation: A,
+    pub transpose_automation: A,
+    pub send_automation: [A; crate::voice::routing::MAX_VOICE_SENDS],
 }
 
-pub(super) type BorrowedPreparedVoice<'a> = RecordedPreparedVoice<BorrowedPlayback<'a>>;
+pub(super) type BorrowedPreparedVoice<'a> =
+    RecordedPreparedVoice<BorrowedPlayback<'a>, &'a [AutomationPoint]>;
 
 impl<'a> BorrowedPreparedVoice<'a> {
     pub(super) fn capture(voice: &'a ActiveVoice) -> Option<Self> {
@@ -133,6 +141,13 @@ impl<'a> BorrowedPreparedVoice<'a> {
             fade: RecordedInitialFade::capture(&voice.fade)?,
             ducking: RecordedInitialFade::capture(&voice.ducking_fade)?,
             ducking_sample: voice.ducking_sample,
+            volume_fade: RecordedInitialFade::capture(&voice.volume_fade)?,
+            tape: RecordedInitialFade::capture(&voice.tape)?,
+            seek_ramp: RecordedInitialFade::capture(&voice.seek_ramp)?,
+            gain_automation: voice.gain_automation.points(),
+            pan_automation: voice.pan_automation.points(),
+            transpose_automation: voice.transpose_automation.points(),
+            send_automation: std::array::from_fn(|slot| voice.send_automation[slot].points()),
         })
     }
 }
@@ -156,7 +171,17 @@ impl RecordedPreparedVoice {
         }
         self.playback.validate(rate)?;
         self.fade.validate()?;
-        self.ducking.validate()
+        self.ducking.validate()?;
+        self.volume_fade.validate()?;
+        self.tape.validate()?;
+        self.seek_ramp.validate()?;
+        AutomationCurve::new(&self.gain_automation)?.validate_range(0.0, f32::MAX)?;
+        AutomationCurve::new(&self.pan_automation)?.validate_range(-1.0, 1.0)?;
+        AutomationCurve::new(&self.transpose_automation)?.validate_range(-24.0, 24.0)?;
+        for curve in &self.send_automation {
+            AutomationCurve::new(curve)?.validate_range(0.0, f32::MAX)?;
+        }
+        Ok(())
     }
 
     pub(super) fn prepare(
@@ -174,6 +199,15 @@ impl RecordedPreparedVoice {
         voice.fade = self.fade.prepare();
         voice.ducking_fade = self.ducking.prepare();
         voice.ducking_sample = self.ducking_sample;
+        voice.volume_fade = self.volume_fade.prepare();
+        voice.tape = self.tape.prepare();
+        voice.seek_ramp = self.seek_ramp.prepare();
+        voice.gain_automation = AutomationCurve::new(&self.gain_automation)?;
+        voice.pan_automation = AutomationCurve::new(&self.pan_automation)?;
+        voice.transpose_automation = AutomationCurve::new(&self.transpose_automation)?;
+        for (curve, points) in voice.send_automation.iter_mut().zip(self.send_automation) {
+            *curve = AutomationCurve::new(&points)?;
+        }
         Ok(voice)
     }
 }

@@ -374,11 +374,7 @@ fn command_capture_does_not_drop_automation_embedded_in_a_replacement_graph() {
         .unwrap();
     play(&mut run);
     run.render(67);
-    capture.stop();
-    let log = capture.snapshot();
-    assert_eq!(log.status.unavailable, 1);
-    assert!(run.samples.iter().any(|value| value.abs() > 0.001));
-    assert!(AudioCommandReplay::new(log).is_err());
+    finish(run, capture);
 }
 
 #[test]

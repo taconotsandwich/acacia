@@ -151,13 +151,7 @@ impl BusGraph {
     }
 
     pub(crate) fn recording_config(&self) -> Option<&AudioConfig> {
-        (!self.processed
-            && self.layout == self.default_layout
-            && self
-                .send_automation
-                .iter()
-                .all(|curve| curve.bounds().is_none()))
-        .then_some(&self.preparation)
+        (!self.processed && self.layout == self.default_layout).then_some(&self.preparation)
     }
 
     /// Put `analyzer` in the bus's slot and return what was there. An
