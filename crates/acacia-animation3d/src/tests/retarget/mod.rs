@@ -210,6 +210,58 @@ fn invalid_skeletons_and_numeric_settings_are_rejected() {
 }
 
 #[test]
+fn each_skeleton_reference_must_be_nonempty() {
+    let skeleton = skeleton();
+    for (empty_source, empty_target) in [(true, false), (false, true), (true, true)] {
+        let mut descriptor = descriptor();
+        if empty_source {
+            descriptor.source_skeleton = AssetId::NIL;
+        }
+        if empty_target {
+            descriptor.target_skeleton = AssetId::NIL;
+        }
+        assert!(matches!(
+            descriptor.compile(&skeleton, &skeleton),
+            Err(RetargetError::InvalidSetting {
+                field: "skeletons",
+                ..
+            })
+        ));
+    }
+}
+
+#[test]
+fn root_motion_composes_source_alignment_and_target_frames() {
+    let quarter_turn = std::f32::consts::FRAC_PI_2;
+    let mut source = skeleton();
+    source.rest_pose[0].rotation = Quat::from_rotation_x(quarter_turn);
+    let mut target = skeleton();
+    target.rest_pose[0].rotation = Quat::from_rotation_z(quarter_turn);
+    let mut descriptor = descriptor();
+    descriptor.rest_alignment = Quat::from_rotation_y(quarter_turn);
+    descriptor.root_motion = Some(RetargetRootMotion {
+        source: BonePath::new(["root"]),
+        target: BonePath::new(["root"]),
+    });
+    let transfer = descriptor
+        .compile(&source, &target)
+        .unwrap()
+        .root_motion
+        .unwrap();
+    // Source local -> source model -> aligned model -> target local.
+    for (source_axis, target_axis) in [
+        (Vec3::X, -Vec3::Z),
+        (Vec3::Y, -Vec3::Y),
+        (Vec3::Z, -Vec3::X),
+    ] {
+        assert!(
+            (transfer.basis * source_axis).abs_diff_eq(target_axis, 1e-5),
+            "{source_axis} did not become {target_axis}"
+        );
+    }
+}
+
+#[test]
 fn root_motion_requires_an_explicit_mapped_pair() {
     let skeleton = skeleton();
     let mut descriptor = descriptor();

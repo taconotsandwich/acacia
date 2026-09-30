@@ -194,6 +194,29 @@ fn goals_bring_the_chain_tip_where_copied_rotations_miss() {
 }
 
 #[test]
+fn chain_goals_preserve_relative_precision_across_rig_scales() {
+    let source = limb(Vec3::Y, &[1.0, 1.0]);
+    let pose = bent(&source, &[(0, 0.4), (1, -1.2)]);
+    let expected = positions(&source, &pose)[4] * 2.0;
+    for scale in [0.01, 1.0, 100.0] {
+        let lengths = [0.6, 1.0, 1.4, 1.0].map(|length| length * scale);
+        let target = limb(Vec3::Y * (2.0 * scale), &lengths);
+        let descriptor = RetargetMapDescriptor {
+            translation_scale: 2.0 * scale,
+            ..leg(4, goal(Model, 1.0))
+        };
+        let reached = positions(
+            &target,
+            &retarget_with(&descriptor, &source, &target, &pose),
+        )[6] / scale;
+        assert!(
+            reached.distance(expected) <= 4e-4,
+            "scale {scale}: {reached} did not reach {expected}"
+        );
+    }
+}
+
+#[test]
 fn a_goal_of_weight_zero_leaves_the_rotation_pass_bit_for_bit() {
     let source = limb(Vec3::Y, &[1.0, 1.0]);
     let target = limb(Vec3::Y, &[0.6, 1.4]);
