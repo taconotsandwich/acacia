@@ -1,6 +1,8 @@
 pub fn collect_animation_controller_outputs(
-    controllers: Query<AnimationControllerItem<'_>, Active>,
-    boundaries: Query<Entity, acacia_ecs::IncludeInactive, acacia_ecs::With<Animator3D>>,
+    (controllers, boundaries): (
+        Query<AnimationControllerItem<'_>, Active>,
+        Query<Entity, acacia_ecs::IncludeInactive, acacia_ecs::With<Animator3D>>,
+    ),
     parents: Query<AnimationParentItem<'_>, Active>,
     targets: Query<AnimationTargetLookupItem<'_>, Active>,
     local_transforms: Query<AnimationLocalTransformLookupItem<'_>, Active>,
