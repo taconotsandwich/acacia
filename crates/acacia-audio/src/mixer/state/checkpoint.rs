@@ -1,0 +1,187 @@
+use super::*;
+use crate::command_capture::{
+    bus_graph::BorrowedBusGraph, graph_replay::ReplayContext,
+    transition_voice::BorrowedPreparedVoice,
+};
+use crate::spatial::{
+    hrtf::Spatializer,
+    voice::{RecordedSpatialVoice, SpatialVoiceState},
+};
+use crate::{
+    AudioCommandApplication, AudioError, RecordedBusGraph, RecordedPreparedVoice,
+    RecordedReverbZones, SpeakerLayout,
+};
+use serde::{Deserialize, Serialize};
+
+mod borrowed;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedMixerVoice<P = RecordedPreparedVoice> {
+    pub voice: P,
+    pub physical_slot: Option<usize>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedMixerState<
+    G = RecordedBusGraph,
+    V = Vec<Option<RecordedMixerVoice>>,
+    S = Vec<Option<RecordedSpatialVoice>>,
+    R = RecordedReverbZones,
+    L = SpeakerLayout,
+> {
+    pub position: AudioCommandApplication,
+    pub graph: G,
+    pub active: V,
+    pub scheduled: V,
+    pub spatial: S,
+    pub reverb: R,
+    pub limits: RenderLimits,
+    pub layout: L,
+    pub sample_rate: u32,
+    pub spatializer: Spatializer,
+    pub master_id: BusId,
+    pub master_volume: f32,
+    pub listeners: ListenerSet,
+    pub speed_of_sound: f32,
+    pub default_speed_of_sound: f32,
+    pub paused: bool,
+}
+
+impl MixerEngine {
+    pub(crate) fn write_checkpoint(&self, output: &mut dyn std::io::Write) -> bool {
+        let Some(state) = borrowed::BorrowedMixerState::capture(self) else {
+            return false;
+        };
+        serde_json::to_writer(output, &state).is_ok()
+    }
+
+    pub(crate) fn restore_checkpoint(
+        &mut self,
+        state: RecordedMixerState,
+        context: &mut ReplayContext,
+    ) -> Result<(), AudioError> {
+        if state.limits != self.render_limits
+            || state.sample_rate != self.output_sample_rate
+            || state.layout != *self.mix_layout
+            || state.spatializer != self.spatializer
+            || state.active.len() != self.active_voices.slots().len()
+            || state.scheduled.len() != self.scheduled_voices.slots().len()
+            || state.spatial.len() != self.spatial_voices.len()
+            || state.graph.limits != state.limits
+            || state.graph.config.sample_rate != state.sample_rate
+            || !state.master_volume.is_finite()
+            || state.master_volume < 0.0
+            || !state.speed_of_sound.is_finite()
+            || state.speed_of_sound <= 0.0
+            || !state.default_speed_of_sound.is_finite()
+            || state.default_speed_of_sound <= 0.0
+        {
+            return Err(invalid());
+        }
+        let mut ids = std::collections::HashSet::new();
+        for (scheduled, voices) in [(false, &state.active), (true, &state.scheduled)] {
+            for saved in voices.iter().flatten() {
+                let id = saved.voice.playback.voice_id;
+                if !ids.insert(id)
+                    || (scheduled && saved.physical_slot.is_some())
+                    || saved.physical_slot.is_some_and(|slot| {
+                        state
+                            .spatial
+                            .get(slot)
+                            .and_then(Option::as_ref)
+                            .is_none_or(|spatial| spatial.voice != id)
+                    })
+                {
+                    return Err(invalid());
+                }
+                if saved
+                    .voice
+                    .playback
+                    .start
+                    .spatializer
+                    .as_ref()
+                    .is_some_and(|spatializer| spatializer.sample_rate != state.sample_rate)
+                {
+                    return Err(invalid());
+                }
+            }
+        }
+        let mut spatial_ids = std::collections::HashSet::new();
+        for spatial in state.spatial.iter().flatten() {
+            if !spatial_ids.insert(spatial.voice) {
+                return Err(invalid());
+            }
+        }
+        let graph = state
+            .graph
+            .prepare(&mut context.analyzers, &mut context.schedule)?;
+        if !graph.buses.iter().any(|bus| bus.id == state.master_id) {
+            return Err(invalid());
+        }
+        let zones = crate::RecordedMixerCommand::SetReverbZones {
+            zones: state.reverb,
+        }
+        .prepare(&mut context.analyzers, &mut context.schedule)?;
+        let crate::AudioCommand::SetReverbZones(reverb) = zones else {
+            unreachable!("reverb preparation");
+        };
+        let mut restore =
+            |saved: Option<RecordedMixerVoice>| -> Result<Option<ActiveVoice>, AudioError> {
+                saved
+                    .map(|saved| {
+                        let mut voice =
+                            saved
+                                .voice
+                                .prepare(&state.layout, state.sample_rate, context)?;
+                        voice.physical_slot = saved.physical_slot;
+                        Ok(voice)
+                    })
+                    .transpose()
+            };
+        let active = state
+            .active
+            .into_iter()
+            .map(&mut restore)
+            .collect::<Result<Vec<_>, _>>()?;
+        let scheduled = state
+            .scheduled
+            .into_iter()
+            .map(|voice| {
+                restore(voice).map(|voice| {
+                    voice.map(|voice| crate::mixer::voice_table::ScheduledVoice { voice })
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let spatial = state
+            .spatial
+            .into_iter()
+            .map(|saved| {
+                saved.map_or_else(
+                    || Ok(SpatialVoiceState::new(state.spatializer, state.sample_rate)),
+                    |saved| saved.prepare(state.spatializer, state.sample_rate),
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        self.graph = graph;
+        self.reverb_zones = reverb;
+        self.active_voices.restore_slots(active);
+        self.scheduled_voices.restore_slots(scheduled);
+        self.spatial_voices = spatial.into_boxed_slice();
+        self.master_id = state.master_id;
+        self.master_volume = state.master_volume;
+        self.listeners = state.listeners;
+        self.speed_of_sound = state.speed_of_sound;
+        self.default_speed_of_sound = state.default_speed_of_sound;
+        self.command_position.restore(state.position);
+        self.clock.set_replay_sample(state.position.dsp_sample);
+        self.clock.set_paused(state.paused);
+        Ok(())
+    }
+}
+
+fn invalid() -> AudioError {
+    AudioError::InvalidParameter {
+        name: "mixer checkpoint",
+        reason: "invalid mixer format, voice slots, or routing state",
+    }
+}

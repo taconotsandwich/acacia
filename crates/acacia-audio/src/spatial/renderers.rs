@@ -39,6 +39,10 @@ impl PreparedSpatializers {
         self.renderers[0].latency_frames()
     }
 
+    pub(crate) fn into_renderers(self) -> [Box<dyn HrtfSpatializer>; MAX_LISTENERS] {
+        self.renderers
+    }
+
     pub(crate) fn renderer(&self, index: usize) -> &dyn HrtfSpatializer {
         self.renderers[index].as_ref()
     }

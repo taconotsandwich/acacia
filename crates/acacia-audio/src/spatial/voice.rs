@@ -6,6 +6,8 @@ use super::{
     renderers::PreparedSpatializers,
 };
 use crate::{SpatialParams, VoiceId};
+mod state;
+pub use state::{RecordedSpatialListener, RecordedSpatialVoice};
 
 #[derive(Debug)]
 pub(crate) struct SpatialVoiceState {

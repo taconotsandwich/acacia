@@ -19,6 +19,10 @@ pub struct VoiceTable {
 }
 
 impl VoiceTable {
+    pub(crate) fn restore_slots(&mut self, slots: Vec<Option<ActiveVoice>>) {
+        self.len = slots.iter().flatten().count();
+        self.slots = slots.into_boxed_slice();
+    }
     pub(crate) fn new(virtual_voices: usize) -> Self {
         Self {
             slots: empty_slots(virtual_voices),
@@ -170,6 +174,10 @@ pub struct ScheduledTable {
 }
 
 impl ScheduledTable {
+    pub(crate) fn restore_slots(&mut self, slots: Vec<Option<ScheduledVoice>>) {
+        self.len = slots.iter().flatten().count();
+        self.slots = slots.into_boxed_slice();
+    }
     pub(crate) fn new(virtual_voices: usize) -> Self {
         Self {
             slots: empty_slots(virtual_voices),

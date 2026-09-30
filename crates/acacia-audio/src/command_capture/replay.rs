@@ -33,6 +33,8 @@ pub struct AudioCommandReplay {
 impl AudioCommandReplay {
     pub fn new(mut log: AudioCommandCaptureLog) -> Result<Self, AudioError> {
         let (channels, total_frames, max_frames) = validation::log(&log)?;
+        let initial = log.checkpoint.take().expect("validated checkpoint");
+        let base = initial.position;
         let graphs = super::graph_replay::GraphReplayRegistry::new(&log)?;
         let analyzers = super::analyzers::AnalyzerReplayRegistry::new(
             &log.commands,
@@ -43,11 +45,9 @@ impl AudioCommandReplay {
             std::mem::take(&mut log.stream_observations),
         )?;
         let mut config = log.config;
-        if let Some(block) = log.render_blocks.first() {
-            config.buffer_size = block.max_frames as u32;
-        }
-        config.mix_layout = Some(config.resolved_mix_layout(channels));
-        let layout = config.resolved_mix_layout(channels);
+        config.buffer_size = initial.limits.max_frames as u32;
+        config.mix_layout = Some(initial.layout.clone());
+        let layout = initial.layout.clone();
         let mut commands = VecDeque::new();
         for record in log.commands {
             if record.disposition == AudioCommandDisposition::Discarded {
@@ -71,25 +71,28 @@ impl AudioCommandReplay {
             commands.push_back((at, record.command, rejected));
         }
         let rate = config.sample_rate;
-        let mixer = MixerEngine::new_with_diagnostics(&config, Default::default());
+        let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default());
+        mixer.prepare_render(initial.limits, rate);
         let schedule =
             crate::clock::deadline::ReplaySchedule::new(std::sync::Arc::clone(&mixer.clock));
+        let mut context = super::graph_replay::ReplayContext {
+            analyzers,
+            streams,
+            schedule,
+            graphs,
+            decision_failure: Default::default(),
+        };
+        mixer.restore_checkpoint(initial, &mut context)?;
         Ok(Self {
             mixer,
-            context: super::graph_replay::ReplayContext {
-                analyzers,
-                streams,
-                schedule,
-                graphs,
-                decision_failure: Default::default(),
-            },
+            context,
             commands,
             blocks: log.render_blocks.into(),
             block_buffer: vec![0.0; max_frames * channels],
             buffered_samples: 0,
             read_sample: 0,
-            next_block: 0,
-            frame: 0,
+            next_block: base.render_block,
+            frame: base.render_frame,
             delivered: 0,
             total_frames,
             channels,

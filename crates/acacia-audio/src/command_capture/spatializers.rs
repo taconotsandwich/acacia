@@ -12,16 +12,24 @@ pub struct RecordedSpatializers<S = [Vec<u8>; MAX_LISTENERS]> {
     pub renderers: S,
 }
 
-pub(super) type BorrowedSpatializers<'a> =
+pub(crate) type BorrowedSpatializers<'a> =
     RecordedSpatializers<[BorrowedSnapshot<'a>; MAX_LISTENERS]>;
 
 impl<'a> BorrowedSpatializers<'a> {
     pub(super) fn capture(prepared: &'a PreparedSpatializers) -> Option<Self> {
         let kind = prepared.builtin?;
         let sample_rate = prepared.sample_rate?;
+        Self::capture_renderers(kind, sample_rate, |index| prepared.renderer(index))
+    }
+
+    pub(crate) fn capture_renderers(
+        kind: Spatializer,
+        sample_rate: u32,
+        renderer: impl Fn(usize) -> &'a dyn crate::HrtfSpatializer,
+    ) -> Option<Self> {
         let mut renderers = std::array::from_fn(|_| None);
-        for (index, renderer) in renderers.iter_mut().enumerate() {
-            *renderer = Some(BorrowedSnapshot::spatializer(prepared.renderer(index)).ok()?);
+        for (index, saved) in renderers.iter_mut().enumerate() {
+            *saved = Some(BorrowedSnapshot::spatializer(renderer(index)).ok()?);
         }
         Some(Self {
             kind,
@@ -32,7 +40,7 @@ impl<'a> BorrowedSpatializers<'a> {
 }
 
 impl RecordedSpatializers {
-    pub(super) fn validate(&self) -> Result<(), AudioError> {
+    pub(crate) fn validate(&self) -> Result<(), AudioError> {
         if self.sample_rate == 0
             || self.sample_rate > 384000
             || (self.kind == Spatializer::Hrtf
@@ -44,7 +52,7 @@ impl RecordedSpatializers {
         Ok(())
     }
 
-    pub(super) fn prepare(self) -> Result<Box<PreparedSpatializers>, AudioError> {
+    pub(crate) fn prepare(self) -> Result<Box<PreparedSpatializers>, AudioError> {
         self.validate()?;
         let mut prepared =
             PreparedSpatializers::new(|| Ok(hrtf::build(self.kind, self.sample_rate)))?;

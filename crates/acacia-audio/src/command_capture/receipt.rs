@@ -59,6 +59,7 @@ impl Receipt {
 /// Internal transport envelope. Its allocation is reclaimed off the renderer.
 #[derive(Debug)]
 pub struct CapturedCommand {
+    pub(crate) checkpoint: Option<Arc<super::checkpoint::Checkpoint>>,
     pub(crate) command: Option<AudioCommand>,
     pub(crate) receipt: Arc<Receipt>,
     pub(crate) timeline: Arc<Timeline>,
@@ -93,6 +94,21 @@ impl Default for RenderPosition {
 }
 
 impl RenderPosition {
+    pub(crate) fn restore(&mut self, at: AudioCommandApplication) {
+        self.mixer = at.mixer;
+        self.order = at.order;
+        self.block = at.render_block;
+        self.frame = at.render_frame;
+    }
+    pub(crate) fn current(&self, dsp_sample: u64) -> AudioCommandApplication {
+        AudioCommandApplication {
+            mixer: self.mixer,
+            order: self.order,
+            render_block: self.block,
+            render_frame: self.frame,
+            dsp_sample,
+        }
+    }
     pub(crate) fn frame(&self) -> u64 {
         self.frame
     }

@@ -386,6 +386,7 @@ fn command_capture_failed_admission_does_not_attach_reads_to_an_old_recording() 
         samples: Vec::new(),
     };
     let capture = run.audio.capture_commands(Default::default()).unwrap();
+    begin(&run.rx, &mut run.mixer);
     run.audio
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .unwrap();

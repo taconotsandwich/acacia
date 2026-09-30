@@ -40,7 +40,7 @@ pub struct RecordedPreparedVoice<
     pub modulators: [Option<super::RecordedModulator>; crate::MAX_MODULATORS],
 }
 
-pub(super) type BorrowedPreparedVoice<'a> = RecordedPreparedVoice<
+pub(crate) type BorrowedPreparedVoice<'a> = RecordedPreparedVoice<
     BorrowedPlayback<'a>,
     &'a [AutomationPoint],
     &'a [f32],
@@ -51,7 +51,7 @@ mod transport;
 pub use transport::{RecordedPendingStop, RecordedReverbSends, RecordedVoiceTransport};
 
 impl<'a> BorrowedPreparedVoice<'a> {
-    pub(super) fn capture(voice: &'a ActiveVoice) -> Option<Self> {
+    pub(crate) fn capture(voice: &'a ActiveVoice) -> Option<Self> {
         let source = match &voice.sample_source {
             VoiceSampleSource::Buffer(samples) if voice.release_source.is_none() => {
                 BorrowedSource::Buffer {
@@ -216,7 +216,7 @@ impl RecordedPreparedVoice {
         Ok(())
     }
 
-    pub(super) fn prepare(
+    pub(crate) fn prepare(
         self,
         layout: &crate::SpeakerLayout,
         rate: u32,

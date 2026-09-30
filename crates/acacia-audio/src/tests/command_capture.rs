@@ -25,6 +25,7 @@ fn command_capture_records_queue_admission_and_actual_dispatch_without_callback_
     let (audio, rx, mut mixer) = setup(1);
     let old_sink = audio.command_sink();
     let capture = audio.capture_commands(Default::default()).unwrap();
+    begin(&rx, &mut mixer);
     assert!(audio.capture_commands(Default::default()).is_err());
     audio.clock_handle().advance(17);
     old_sink
@@ -66,6 +67,7 @@ fn command_capture_tracks_render_boundaries_through_pause_with_full_width_clock_
     let capture = audio.capture_commands(Default::default()).unwrap();
     let mut output = [0.0; 32];
     mixer.render(&mut output, 16, 2, 48000);
+    begin(&rx, &mut mixer);
     audio
         .try_send(AudioCommand::SetDspClockPause { paused: true })
         .unwrap();
@@ -96,6 +98,7 @@ fn command_capture_tracks_render_boundaries_through_pause_with_full_width_clock_
 fn command_capture_stops_without_detaching_new_capture_and_receipts_survive_stop() {
     let (audio, rx, mut mixer) = setup(8);
     let first = audio.capture_commands(Default::default()).unwrap();
+    begin(&rx, &mut mixer);
     audio
         .try_send(AudioCommand::SetMasterVolume { volume: 0.25 })
         .unwrap();
@@ -104,6 +107,7 @@ fn command_capture_stops_without_detaching_new_capture_and_receipts_survive_stop
     first.stop();
     mixer.apply_command(rx.recv().unwrap()).unwrap();
     assert_eq!(first.snapshot().status.dispatched, 1);
+    begin(&rx, &mut mixer);
     audio
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .unwrap();
@@ -123,7 +127,7 @@ fn command_capture_stops_without_detaching_new_capture_and_receipts_survive_stop
 
 #[test]
 fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_recipes() {
-    let (audio, rx, _) = setup(8);
+    let (audio, rx, mut mixer) = setup(8);
     let capture = audio
         .capture_commands(AudioCommandCaptureOptions {
             max_commands: 2,
@@ -137,6 +141,7 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
         index: 0,
         value: crate::DspValue::Data(vec![7; 1024].into()),
     };
+    begin(&rx, &mut mixer);
     audio.try_send(oversized).unwrap();
     assert!(matches!(
         rx.recv().unwrap(),
@@ -186,6 +191,7 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
 fn command_capture_cloned_producers_preserve_queue_order() {
     let (audio, rx, mut mixer) = setup(128);
     let capture = audio.capture_commands(Default::default()).unwrap();
+    begin(&rx, &mut mixer);
     std::thread::scope(|scope| {
         for producer in 0..4 {
             let sink = audio.command_sink();
@@ -221,6 +227,7 @@ fn command_capture_cloned_producers_preserve_queue_order() {
 fn command_capture_reclaim_backpressure_preserves_pending_command_for_retry() {
     let (audio, rx, mut mixer) = setup(512);
     let capture = audio.capture_commands(Default::default()).unwrap();
+    begin(&rx, &mut mixer);
     for _ in 0..256 {
         audio
             .try_send(AudioCommand::SetMasterVolume { volume: 0.25 })
@@ -271,3 +278,12 @@ fn command_capture_runtime_retirement_and_dropped_queues_are_explicit() {
 
 #[path = "command_capture/replay.rs"]
 mod replay;
+
+fn begin(rx: &crossbeam_channel::Receiver<AudioCommand>, mixer: &mut MixerEngine) {
+    let command = rx.recv().unwrap();
+    assert!(matches!(&command, AudioCommand::Captured(value) if value.command.is_none()));
+    let memory =
+        crate::test_allocation::measure_memory_operations(|| mixer.apply_command(command).unwrap());
+    assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+    mixer.drain_reclaims();
+}

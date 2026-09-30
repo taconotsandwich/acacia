@@ -347,6 +347,7 @@ fn command_capture_graph_stream_queue_failure_detaches_before_retry() {
     };
     let source = graph(&definition(1, true), clip(9000, 48000, 1));
     let capture = run.audio.capture_commands(Default::default()).unwrap();
+    begin(&run.rx, &mut run.mixer);
     let mut renderer = run.audio.prepare_graph(&source).unwrap();
     let _control = renderer.control.take();
     run.audio.set_master_volume(0.7).unwrap();

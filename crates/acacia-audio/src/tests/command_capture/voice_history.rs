@@ -8,7 +8,15 @@ use crate::command_capture::{
 use crate::dsp::chain::EffectChain;
 
 pub(super) fn context(run: &Run) -> ReplayContext {
-    let capture = run.audio.capture_commands(Default::default()).unwrap();
+    let capture = run
+        .audio
+        .capture_commands(AudioCommandCaptureOptions {
+            max_checkpoint_bytes: 256,
+            max_input_bytes: 256,
+            max_render_blocks: 1,
+            ..Default::default()
+        })
+        .unwrap();
     capture.stop();
     let log = capture.snapshot();
     ReplayContext {

@@ -2,6 +2,12 @@ use super::*;
 
 pub(super) fn log(log: &AudioCommandCaptureLog) -> Result<(usize, u64, usize), AudioError> {
     let status = &log.status;
+    let initial = log
+        .checkpoint
+        .as_ref()
+        .filter(|_| status.checkpoint == crate::AudioCheckpointStatus::Ready)
+        .ok_or_else(|| invalid("recording has no complete mixer checkpoint"))?;
+    let base = initial.position;
     if status.recording
         || status.queued != 0
         || status.missed_commands != 0
@@ -27,31 +33,33 @@ pub(super) fn log(log: &AudioCommandCaptureLog) -> Result<(usize, u64, usize), A
     if log.config.sample_rate != log.sample_rate
         || log.config.buffer_size > 8192
         || log.sample_rate > 384000
+        || initial.sample_rate != log.sample_rate
+        || initial.limits != initial.limits.normalized()
+        || initial.limits.max_frames > 8192
+        || initial.limits.out_channels != initial.layout.channels()
     {
         return Err(invalid("recorded render format exceeds replay limits"));
     }
-    let channels = log.render_blocks.first().map_or_else(
-        || log.config.resolved_mix_layout(2).channels(),
-        |block| usize::from(block.channels),
-    );
+    let channels = initial.layout.channels();
     if channels == 0
         || channels > crate::MAX_AUDIO_CHANNELS
         || log.config.resolved_mix_layout(channels).channels() != channels
     {
         return Err(invalid("invalid recorded output layout"));
     }
-    let mut mixer = None;
-    let mut frame = 0u64;
+    let mut mixer = Some(base.mixer);
+    let mut frame = base.render_frame;
     let mut max_frames = 0;
     for (index, block) in log.render_blocks.iter().enumerate() {
         if mixer.is_some_and(|mixer| mixer != block.mixer)
-            || block.render_block != index as u64
+            || Some(block.render_block) != base.render_block.checked_add(index as u64)
             || block.render_frame != frame
             || block.frames == 0
             || block.frames > 65536
             || block.max_frames == 0
             || block.max_frames > 8192
             || block.max_frames != log.render_blocks[0].max_frames
+            || block.max_frames != initial.limits.max_frames
             || block.sample_rate != log.sample_rate
             || usize::from(block.channels) != channels
         {
@@ -65,8 +73,8 @@ pub(super) fn log(log: &AudioCommandCaptureLog) -> Result<(usize, u64, usize), A
             .ok_or_else(|| invalid("render frame count overflow"))?;
         max_frames = max_frames.max(block.frames);
     }
-    let mut order = 0;
-    let mut previous_block = 0;
+    let mut order = base.order;
+    let mut previous_block = base.render_block;
     for (index, record) in log.commands.iter().enumerate() {
         if record.sequence != index as u64 {
             return Err(invalid("command sequence contains a gap"));
@@ -89,7 +97,7 @@ pub(super) fn log(log: &AudioCommandCaptureLog) -> Result<(usize, u64, usize), A
         if mixer.is_some_and(|mixer| mixer != at.mixer)
             || at.order != order
             || at.render_block < previous_block
-            || at.render_block > log.render_blocks.len() as u64
+            || at.render_block.saturating_sub(base.render_block) > log.render_blocks.len() as u64
         {
             return Err(invalid(
                 "capture requires prior mixer state or has unordered commands",
@@ -97,16 +105,18 @@ pub(super) fn log(log: &AudioCommandCaptureLog) -> Result<(usize, u64, usize), A
         }
         let expected_frame = log
             .render_blocks
-            .get(at.render_block as usize)
+            .get((at.render_block - base.render_block) as usize)
             .map_or(frame, |block| block.render_frame);
         if at.render_frame != expected_frame {
             return Err(invalid("command frame is outside its render boundary"));
         }
         mixer = Some(at.mixer);
-        order += 1;
+        order = order
+            .checked_add(1)
+            .ok_or_else(|| invalid("command order overflow"))?;
         previous_block = at.render_block;
     }
-    Ok((channels, frame, max_frames))
+    Ok((channels, frame - base.render_frame, max_frames))
 }
 
 pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Result<(), AudioError> {

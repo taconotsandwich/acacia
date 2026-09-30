@@ -243,7 +243,7 @@ pub enum RecordedSource {
 }
 
 #[derive(Serialize)]
-pub(super) struct BorrowedPlayback<'a> {
+pub(crate) struct BorrowedPlayback<'a> {
     pub(super) voice_id: crate::VoiceId,
     pub(super) source: BorrowedSource<'a>,
     pub(super) start: RecordedVoiceStart<

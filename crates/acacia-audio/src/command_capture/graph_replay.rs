@@ -11,11 +11,11 @@ use std::{
     },
 };
 
-pub(super) struct ReplayContext {
-    pub(super) analyzers: super::analyzers::AnalyzerReplayRegistry,
+pub(crate) struct ReplayContext {
+    pub(crate) analyzers: super::analyzers::AnalyzerReplayRegistry,
     pub(super) streams: super::stream::StreamReplayRegistry,
     pub(super) decision_failure: Arc<AtomicBool>,
-    pub(super) schedule: crate::clock::deadline::ReplaySchedule,
+    pub(crate) schedule: crate::clock::deadline::ReplaySchedule,
     pub(super) graphs: GraphReplayRegistry,
 }
 

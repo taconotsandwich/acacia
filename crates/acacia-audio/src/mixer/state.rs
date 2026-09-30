@@ -16,6 +16,7 @@ use crate::voice::fade::FadeState;
 use crate::voice::source::VoiceState;
 use crate::voice::stream::StreamingVoiceSource;
 use crate::{BusId, VoiceId};
+pub(crate) mod checkpoint;
 mod groups;
 mod transitions;
 mod virtualization;

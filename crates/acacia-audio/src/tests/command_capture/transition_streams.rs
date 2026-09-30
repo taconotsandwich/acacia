@@ -273,6 +273,7 @@ fn command_capture_prepared_stream_admission_failure_detaches_the_read_recorder(
         samples: Vec::new(),
     };
     let capture = run.audio.capture_commands(Default::default()).unwrap();
+    begin(&run.rx, &mut run.mixer);
     let old = old_voice(&mut run);
     let (mut producer, consumer) = streaming_voice(48000, 1).unwrap();
     producer.write_interleaved(&pcm(300, 1));

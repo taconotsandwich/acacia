@@ -5,7 +5,7 @@ use serde::{Serialize, Serializer, ser::SerializeSeq};
 use crate::voice::time_stretch::PreparedTimeStretch;
 use crate::{DspEffect, DspSnapshotError};
 
-pub(super) struct BorrowedSnapshot<'a> {
+pub(crate) struct BorrowedSnapshot<'a> {
     source: Source<'a>,
     size: usize,
 }
@@ -17,7 +17,7 @@ enum Source<'a> {
 }
 
 impl<'a> BorrowedSnapshot<'a> {
-    pub(super) fn spatializer(
+    pub(crate) fn spatializer(
         processor: &'a dyn crate::HrtfSpatializer,
     ) -> Result<Self, DspSnapshotError> {
         Ok(Self {

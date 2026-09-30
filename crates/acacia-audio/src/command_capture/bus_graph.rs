@@ -10,7 +10,7 @@ pub use crate::mixer::topology::{BusSend, SidechainDuck};
 pub use crate::voice::modulation::RecordedModulator;
 
 mod borrowed;
-pub(super) use borrowed::BorrowedBusGraph;
+pub(crate) use borrowed::BorrowedBusGraph;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedBus<
@@ -107,7 +107,7 @@ impl RecordedBusGraph {
         Ok(())
     }
 
-    pub(super) fn prepare(
+    pub(crate) fn prepare(
         self,
         analyzers: &mut super::analyzers::AnalyzerReplayRegistry,
         schedule: &mut ReplaySchedule,

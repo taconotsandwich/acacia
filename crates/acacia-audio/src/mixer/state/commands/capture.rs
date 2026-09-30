@@ -25,6 +25,26 @@ impl MixerEngine {
         &mut self,
         mut captured: Box<crate::command_capture::CapturedCommand>,
     ) -> Result<(), AudioCommand> {
+        if captured.command.is_none() {
+            if !self.reclaimer.prepare_objects(2) {
+                return Err(AudioCommand::Captured(captured));
+            }
+            captured
+                .checkpoint
+                .as_ref()
+                .expect("capture boundary owns checkpoint")
+                .capture(self);
+            if let Some(previous) = self.command_position.attach(&captured.timeline) {
+                self.reclaimer.defer(Reclaim::CommandTimeline(previous));
+            }
+            captured.receipt.applied(
+                self.command_position.current(self.clock.current_samples()),
+                false,
+            );
+            self.reclaimer
+                .defer(Reclaim::Command(AudioCommand::Captured(captured)));
+            return Ok(());
+        }
         let inner = captured
             .command
             .as_ref()

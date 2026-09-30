@@ -97,7 +97,7 @@ impl RecordedMixerCommand {
         }
     }
 
-    pub(super) fn prepare(
+    pub(crate) fn prepare(
         self,
         analyzers: &mut super::analyzers::AnalyzerReplayRegistry,
         schedule: &mut crate::clock::deadline::ReplaySchedule,

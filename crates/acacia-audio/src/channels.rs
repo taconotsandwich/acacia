@@ -64,8 +64,8 @@ impl Speaker {
 }
 
 /// Interleaved channel order. Discrete channels carry no speaker-position claim.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "LayoutData", into = "LayoutData")]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "LayoutData")]
 pub struct SpeakerLayout(LayoutData);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,9 +85,9 @@ impl TryFrom<LayoutData> for SpeakerLayout {
     }
 }
 
-impl From<SpeakerLayout> for LayoutData {
-    fn from(layout: SpeakerLayout) -> Self {
-        layout.0
+impl Serialize for SpeakerLayout {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
     }
 }
 

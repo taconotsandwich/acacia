@@ -40,7 +40,23 @@ pub(super) fn send_command(
     capture: &crate::command_capture::CaptureSlot,
     command: AudioCommand,
 ) -> Result<(), AudioCommand> {
-    let result = capture.submit(command, clock.current_samples(), |command| match sender {
+    let result = capture.submit(command, clock.current_samples(), |command| {
+        send_uncaptured(sender, runtime, generation, command)
+    });
+    if result.is_err() {
+        diagnostics.drop_command();
+    }
+    result
+}
+
+#[allow(clippy::result_large_err)]
+pub(super) fn send_uncaptured(
+    sender: &AudioCommandSender,
+    runtime: Option<&AudioRuntimeControl>,
+    generation: u64,
+    command: AudioCommand,
+) -> Result<(), AudioCommand> {
+    match sender {
         AudioCommandSender::Direct(sender) => {
             sender.try_send(command).map_err(|error| error.into_inner())
         }
@@ -55,11 +71,7 @@ pub(super) fn send_command(
                 })
                 .map_err(|error| error.command)
         }
-    });
-    if result.is_err() {
-        diagnostics.drop_command();
     }
-    result
 }
 
 impl AudioState {

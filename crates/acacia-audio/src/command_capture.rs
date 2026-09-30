@@ -8,7 +8,14 @@ use serde::{Deserialize, Serialize};
 use crate::{AudioCommand, AudioError};
 
 pub(crate) mod analyzers;
+pub(crate) mod checkpoint;
 mod observations;
+pub use crate::mixer::state::checkpoint::{RecordedMixerState, RecordedMixerVoice};
+pub use crate::spatial::{
+    occlusion::RecordedOcclusionFilter,
+    voice::{RecordedSpatialListener, RecordedSpatialVoice},
+};
+pub use checkpoint::AudioCheckpointStatus;
 pub(crate) mod stream;
 pub use analyzers::{
     AnalyzerRecording, RecordedAnalyzer, RecordedAnalyzerBlock, RecordedAnalyzerCommand,
@@ -23,7 +30,7 @@ pub use stream::{
 mod commands;
 pub(crate) mod decision;
 pub use decision::RecordedDecision;
-mod transition_voice;
+pub(crate) mod transition_voice;
 pub use transition_voice::{
     RecordedFade, RecordedPendingStop, RecordedPreparedVoice, RecordedReverbSends,
     RecordedVoiceTransport,
@@ -38,11 +45,11 @@ pub use timeline::AudioRecordedRenderBlock;
 mod source;
 pub use source::{RecordedPlayback, RecordedSource, RecordedTimeStretch, RecordedVoiceStart};
 mod effects;
-mod processor_snapshot;
+pub(crate) mod processor_snapshot;
 pub use effects::{RecordedEffect, RecordedEffectChain, RecordedEffectParameter};
 mod prepared;
 pub use prepared::RecordedPreparedCommand;
-mod bus_graph;
+pub(crate) mod bus_graph;
 pub use bus_graph::{
     RecordedBus, RecordedBusGraph, RecordedModulator, RecordedSidechainHistory, RecordedVca,
 };
@@ -58,7 +65,7 @@ mod graph_clips;
 pub use graph_clips::{RecordedGraphAsset, RecordedGraphClip, RecordedGraphClipSource};
 pub(crate) mod graph_replay;
 mod schedule;
-mod spatializers;
+pub(crate) mod spatializers;
 pub use schedule::{
     RecordedDeadline, RecordedDeadlineUpdate, RecordedScheduledTime, RecordedSnapshotLayer,
     RecordedSnapshotMix, RecordedSnapshotRamp, RecordedTimedCommand,
@@ -69,6 +76,7 @@ pub use replay::AudioCommandReplay;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct AudioCommandCaptureOptions {
+    pub max_checkpoint_bytes: usize,
     pub max_input_bytes: usize,
     pub max_commands: usize,
     pub max_payload_bytes: usize,
@@ -78,6 +86,7 @@ pub struct AudioCommandCaptureOptions {
 impl Default for AudioCommandCaptureOptions {
     fn default() -> Self {
         Self {
+            max_checkpoint_bytes: 16 * 1024 * 1024,
             max_input_bytes: 16 * 1024 * 1024,
             max_commands: 4096,
             max_payload_bytes: 16 * 1024 * 1024,
@@ -119,6 +128,8 @@ pub struct AudioCommandRecord {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AudioCommandCaptureStatus {
+    pub checkpoint: AudioCheckpointStatus,
+    pub checkpoint_bytes: usize,
     pub input_bytes: usize,
     pub missed_input_observations: usize,
     pub pending_input_observations: bool,
@@ -143,6 +154,7 @@ pub struct AudioCommandCaptureStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioCommandCaptureLog {
+    pub checkpoint: Option<RecordedMixerState>,
     pub analyzer_observations: Vec<RecordedAnalyzerObservation>,
     pub stream_observations: Vec<RecordedStreamObservation>,
     pub sample_rate: u32,
@@ -214,7 +226,11 @@ impl AudioCommandCapture {
         status.input_bytes = inputs.bytes;
         status.missed_input_observations = inputs.missed;
         status.pending_input_observations = inputs.pending;
+        let (checkpoint_status, checkpoint_bytes, checkpoint) = self.shared.checkpoint.snapshot();
+        status.checkpoint = checkpoint_status;
+        status.checkpoint_bytes = checkpoint_bytes;
         AudioCommandCaptureLog {
+            checkpoint,
             stream_observations: inputs.streams,
             analyzer_observations: inputs.analyzers,
             sample_rate: self.shared.sample_rate,
@@ -252,6 +268,7 @@ struct Data {
 }
 
 struct Shared {
+    checkpoint: Arc<checkpoint::Checkpoint>,
     inputs: Arc<observations::InputCaptureBuffer>,
     config: crate::AudioConfig,
     timeline: Arc<timeline::Timeline>,
@@ -275,8 +292,10 @@ impl CaptureSlot {
         config: &crate::AudioConfig,
         start_sample: u64,
         generation: u64,
+        send: impl FnOnce(AudioCommand) -> Result<(), AudioError>,
     ) -> Result<AudioCommandCapture, AudioError> {
         if !(1..=1_000_000).contains(&options.max_commands)
+            || !(256..=256 * 1024 * 1024).contains(&options.max_checkpoint_bytes)
             || !(256..=256 * 1024 * 1024).contains(&options.max_input_bytes)
             || !(256..=256 * 1024 * 1024).contains(&options.max_payload_bytes)
             || !(1..=1_000_000).contains(&options.max_render_blocks)
@@ -298,6 +317,7 @@ impl CaptureSlot {
         }
         let timeline = Arc::new(timeline::Timeline::new(options.max_render_blocks));
         let shared = Arc::new(Shared {
+            checkpoint: Arc::new(checkpoint::Checkpoint::new(options.max_checkpoint_bytes)),
             inputs: Arc::new(observations::InputCaptureBuffer::new(
                 options.max_input_bytes,
                 Arc::clone(&timeline),
@@ -317,6 +337,13 @@ impl CaptureSlot {
                 graph_inputs: Vec::new(),
             }),
         });
+        let begin = AudioCommand::Captured(Box::new(CapturedCommand {
+            command: None,
+            checkpoint: Some(Arc::clone(&shared.checkpoint)),
+            receipt: Arc::clone(&shared.checkpoint.receipt),
+            timeline: Arc::clone(&shared.timeline),
+        }));
+        send(begin)?;
         *owner = Arc::downgrade(&shared);
         self.draining.store(false, Ordering::Release);
         self.active.store(true, Ordering::Release);
@@ -359,9 +386,6 @@ impl CaptureSlot {
         sample: u64,
         send: impl FnOnce(AudioCommand) -> Result<(), AudioCommand>,
     ) -> Result<(), AudioCommand> {
-        if !self.active.load(Ordering::Acquire) {
-            return send(command);
-        }
         // Only producers touch these locks. Keep ordering and queue admission
         // in the same critical section, including concurrent cloned sinks.
         let owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
@@ -412,6 +436,7 @@ impl CaptureSlot {
             _ => None,
         };
         let wrapped = AudioCommand::Captured(Box::new(CapturedCommand {
+            checkpoint: None,
             command: Some(command),
             receipt: Arc::clone(&receipt),
             timeline: Arc::clone(&shared.timeline),

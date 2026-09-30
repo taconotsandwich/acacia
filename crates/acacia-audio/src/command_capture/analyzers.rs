@@ -7,7 +7,7 @@ use std::sync::{
 };
 
 mod replay;
-pub(super) use replay::AnalyzerReplayRegistry;
+pub(crate) use replay::AnalyzerReplayRegistry;
 mod definition;
 pub(super) use definition::AnalyzerReader;
 pub use definition::RecordedAnalyzerDefinition;

@@ -195,6 +195,7 @@ fn command_capture_graph_inputs_share_capture_budget_and_exclude_refused_writes(
 fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_thread() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
+    begin(&run.rx, &mut run.mixer);
     let source = graph(0.5, "gain", 2);
     let mut renderer = run.audio.prepare_graph(&source).unwrap();
     let mut control = renderer.control.take().unwrap();

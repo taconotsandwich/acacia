@@ -13,7 +13,7 @@ pub(super) struct ReplayCapacity {
     pub(super) pcm_blocks: usize,
 }
 
-pub(in crate::command_capture) struct AnalyzerReplayRegistry {
+pub(crate) struct AnalyzerReplayRegistry {
     traces: BTreeMap<u64, (RecordedAnalyzerDefinition, Arc<AnalyzerReplay>)>,
     progress: Vec<Arc<AnalyzerReplay>>,
     readers: BTreeMap<u64, AnalyzerReader>,

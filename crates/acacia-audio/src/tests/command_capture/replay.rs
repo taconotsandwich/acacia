@@ -6,6 +6,8 @@ use crate::*;
 mod analyzers;
 #[path = "bus_graph_state.rs"]
 mod bus_graph_state;
+#[path = "checkpoint.rs"]
+mod checkpoint;
 #[path = "effect_snapshots.rs"]
 mod effect_snapshots;
 #[path = "effects.rs"]
@@ -351,7 +353,7 @@ fn command_capture_timeline_stop_seals_admission_and_publishes_inflight_blocks()
 }
 
 #[test]
-fn command_capture_replay_rejects_incomplete_timeline_and_unrecorded_initial_state() {
+fn command_capture_replay_rejects_incomplete_timeline_and_restores_initial_controls() {
     let mut run = Run::new();
     let capture = run
         .audio
@@ -378,7 +380,7 @@ fn command_capture_replay_rejects_incomplete_timeline_and_unrecorded_initial_sta
         .unwrap();
     run.render(32);
     capture.stop();
-    assert!(AudioCommandReplay::new(capture.snapshot()).is_err());
+    assert_eq!(replay(capture.snapshot(), &[1, 37]), run.samples);
 }
 
 #[test]
