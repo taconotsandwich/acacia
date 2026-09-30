@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::num::NonZeroUsize;
+use std::panic::{RefUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
@@ -183,7 +184,7 @@ impl MotionMatchWorkers {
                 let queue = queue.clone();
                 thread::Builder::new()
                     .name(format!("acacia-animation3d-motion-match-{index}"))
-                    .spawn(move || work(&queue))
+                    .spawn(move || work(&queue, MotionMatchRequest::run))
                     .is_ok()
             })
             .count();
@@ -200,13 +201,28 @@ struct MotionMatchJob {
 
 /// Answer queued jobs until the queue closes, skipping cancelled ones.
 /// Returns how many it answered.
-fn work(queue: &Mutex<Receiver<MotionMatchJob>>) -> usize {
+fn work(
+    queue: &Mutex<Receiver<MotionMatchJob>>,
+    run: impl Fn(&MotionMatchRequest, &MotionDatabase) -> Option<MotionMatchResult> + RefUnwindSafe,
+) -> usize {
     let mut answered = 0;
     // The lock is held while waiting for a job, never while answering one.
     while let Ok(Ok(job)) = queue.lock().map(|queue| queue.recv()) {
         if !job.cancelled.load(Ordering::Relaxed) {
-            let _ = job.reply.send(job.request.run(&job.database));
-            answered += 1;
+            match catch_unwind(|| run(&job.request, &job.database)) {
+                Ok(result) => {
+                    let _ = job.reply.send(result);
+                    answered += 1;
+                }
+                Err(_) => {
+                    // Drop this reply, not the worker. Complete recomputes the same request;
+                    // a failed query must never masquerade as a successful "no match".
+                    tracing::error!(
+                        database = %job.request.database_id,
+                        "motion match worker query panicked; retaining worker capacity"
+                    );
+                }
+            }
         }
     }
     answered

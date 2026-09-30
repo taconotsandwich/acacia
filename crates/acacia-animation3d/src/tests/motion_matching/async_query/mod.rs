@@ -135,7 +135,7 @@ fn held_queue() -> (MotionMatchAsyncQueries, Receiver<MotionMatchJob>) {
 /// many jobs were answered.
 fn answer_held(queries: &mut MotionMatchAsyncQueries, queue: Receiver<MotionMatchJob>) -> usize {
     drop(queries.workers.take());
-    work(&Mutex::new(queue))
+    work(&Mutex::new(queue), MotionMatchRequest::run)
 }
 
 fn entity_key(entity: u32, database_id: AssetId) -> MotionMatchQueryKey {
@@ -258,4 +258,42 @@ fn stale_work_cannot_override_a_restored_request_or_cancel_other_entities() {
     let mut different = request.clone();
     different.tag_mask = 1;
     assert!(queries.complete(other, &database, &different).is_none());
+}
+
+#[test]
+fn a_panicking_job_does_not_remove_worker_capacity_or_publish_a_false_miss() {
+    let (mut queries, queue) = held_queue();
+    let database = Arc::new(test_database(AssetId::new()));
+    let request = test_request(AssetId::new());
+    let failed_key = entity_key(1, request.database_id);
+    let next_key = entity_key(2, request.database_id);
+    queries.request(failed_key, database.clone(), &request);
+    queries.request(next_key, database.clone(), &request);
+    drop(queries.workers.take());
+
+    let worker = thread::spawn(move || {
+        let first_job = AtomicBool::new(true);
+        work(&Mutex::new(queue), |request, database| {
+            assert!(
+                !first_job.swap(false, Ordering::Relaxed),
+                "injected query panic"
+            );
+            request.run(database)
+        })
+    });
+    assert_eq!(worker.join().expect("worker died after one bad query"), 1);
+    let slots = queries.lock_slots();
+    assert!(matches!(
+        slots[&failed_key].receiver.try_recv(),
+        Err(mpsc::TryRecvError::Disconnected)
+    ));
+    // The same worker processed the next job; its result is ready without fallback.
+    let next = slots[&next_key].receiver.try_recv().unwrap().unwrap();
+    drop(slots);
+    let expected = bits(request.run(&database).unwrap());
+    assert_eq!(bits(next), expected);
+    assert_eq!(
+        bits(queries.complete(failed_key, &database, &request).unwrap()),
+        expected
+    );
 }
