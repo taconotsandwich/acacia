@@ -71,6 +71,12 @@ impl ClipSamplingContext {
         self.lod.as_deref()
     }
 
+    /// Restarting a graph cursor must not display the previous playback's pose
+    /// while its new starting segment is pending. Other samplers keep theirs.
+    pub(crate) fn reset_cursor(&self, offset: u32) {
+        self.scratch.borrow_mut().held.reset_cursor(offset);
+    }
+
     /// Record the segments each sample's cursor reaches within `scale` times
     /// the distance it just moved, for [`Self::prefetch`] to admit.
     pub(crate) fn with_travel(mut self, scale: f32) -> Self {

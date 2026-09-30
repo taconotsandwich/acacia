@@ -161,7 +161,11 @@ pub(super) fn states_end(nodes: &[GraphNode], states: &[State], first: usize) ->
 }
 
 /// Zeroes the blob bytes `node` keeps, which is its spawn state.
-pub(super) fn reset_node_state(node: &GraphNode, state: &mut [u8]) {
+pub(super) fn reset_node_state(
+    node: &GraphNode,
+    state: &mut [u8],
+    sampling: &crate::clip_source::ClipSamplingContext,
+) {
     let mut zero = |offset: u32, size: usize| {
         if let Some(bytes) = state
             .get_mut(offset as usize..)
@@ -171,22 +175,28 @@ pub(super) fn reset_node_state(node: &GraphNode, state: &mut [u8]) {
         }
     };
     match node {
-        GraphNode::SampleClip { cursor_offset, .. } => zero(*cursor_offset, 4),
+        GraphNode::SampleClip { cursor_offset, .. } => {
+            zero(*cursor_offset, 4);
+            sampling.reset_cursor(*cursor_offset);
+        }
         GraphNode::BlendSpace1D { entries, .. } => {
             for entry in entries {
                 zero(entry.cursor_offset, 4);
+                sampling.reset_cursor(entry.cursor_offset);
             }
         }
         GraphNode::BlendSpace2D { entries, .. } => {
             for entry in entries {
                 zero(entry.cursor_offset, 4);
+                sampling.reset_cursor(entry.cursor_offset);
             }
         }
         GraphNode::StateMachine { state_offset, .. } => {
             zero(*state_offset, STATE_MACHINE_STATE_BYTES as usize)
         }
         GraphNode::MotionMatch { state_offset, .. } => {
-            zero(*state_offset, MOTION_MATCH_STATE_BYTES as usize)
+            zero(*state_offset, MOTION_MATCH_STATE_BYTES as usize);
+            sampling.reset_cursor(*state_offset + MOTION_MATCH_CURSOR_OFFSET);
         }
         GraphNode::Inertialize { state_offset, .. } => {
             zero(*state_offset, INERTIALIZE_STATE_BYTES as usize)

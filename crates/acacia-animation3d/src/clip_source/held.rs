@@ -29,6 +29,10 @@ struct HeldPose {
 }
 
 impl HeldPoses {
+    pub(super) fn reset_cursor(&mut self, offset: u32) {
+        self.cursors.remove(&offset);
+    }
+
     pub(super) fn begin_frame(&mut self) {
         for held in self.cursors.values_mut().chain(self.montages.values_mut()) {
             held.used = false;

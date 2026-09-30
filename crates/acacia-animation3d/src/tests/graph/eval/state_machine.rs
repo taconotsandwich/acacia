@@ -11,6 +11,7 @@ mod debug;
 mod entry;
 mod nested;
 mod rollback;
+mod streaming;
 mod transition;
 
 /// Every step advances by this binary fraction, so cursors add up exactly.

@@ -377,7 +377,7 @@ impl Evaluation<'_, '_, '_, '_> {
         };
         let nodes = self.nodes;
         for node in &nodes[range.clone()] {
-            reset_node_state(node, self.state);
+            reset_node_state(node, self.state, &self.ctx.sampling);
             if let Some(runtime) = self.runtime.as_deref_mut() {
                 runtime.reset_node(node);
             }
