@@ -6,7 +6,7 @@ use super::{DspEffectKind, DspParam};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DspSnapshotError {
-    #[error("this effect does not support processor snapshots")]
+    #[error("this processor does not support snapshots")]
     Unsupported,
     #[error("the processor snapshot writer rejected the output")]
     WriteFailed,

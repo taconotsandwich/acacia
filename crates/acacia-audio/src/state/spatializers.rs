@@ -42,6 +42,7 @@ impl Spatializers {
                     "hrtf" => Some(Spatializer::Hrtf),
                     _ => None,
                 };
+                prepared.sample_rate = prepared.builtin.map(|_| sample_rate);
                 Some(Box::new(prepared))
             },
         )

@@ -56,7 +56,6 @@ impl<'a> BorrowedPreparedVoice<'a> {
             _ => return None,
         };
         if voice.clip_channels == 0
-            || voice.spatializer.is_some()
             || voice.pending_seek.is_some()
             || voice.pending_stop.is_some()
             || voice.tail_remaining.is_some()
@@ -68,6 +67,12 @@ impl<'a> BorrowedPreparedVoice<'a> {
             .modulators
             .map(|state| state.map(|state| state.snapshot()));
         let start = RecordedVoiceStart {
+            spatializer: match &voice.spatializer {
+                Some(prepared) => Some(super::spatializers::BorrowedSpatializers::capture(
+                    prepared,
+                )?),
+                None => None,
+            },
             effects: BorrowedEffectChain::capture(&voice.effects)?,
             ambisonic: voice
                 .ambisonic

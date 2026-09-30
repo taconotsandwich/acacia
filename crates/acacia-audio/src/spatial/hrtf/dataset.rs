@@ -22,6 +22,7 @@ pub struct HrtfDataset {
     pub(super) responses: Box<[Response]>,
     sample_rate: u32,
     pub(super) frames: usize,
+    pub(super) kemar: bool,
 }
 
 #[derive(Debug)]
@@ -73,6 +74,7 @@ impl HrtfDataset {
             responses: responses.into_boxed_slice(),
             sample_rate,
             frames,
+            kemar: false,
         })
     }
 
@@ -135,6 +137,7 @@ impl HrtfDataset {
             responses,
             sample_rate,
             frames,
+            kemar: false,
         })
     }
 
@@ -149,11 +152,13 @@ impl HrtfDataset {
         }
         let source = kemar_measurements();
         let dataset = Self::new(44_100, source)?;
-        let dataset = Arc::new(if sample_rate == 44_100 {
+        let mut dataset = if sample_rate == 44_100 {
             dataset
         } else {
             dataset.resampled(sample_rate)?
-        });
+        };
+        dataset.kemar = true;
+        let dataset = Arc::new(dataset);
         cache.retain(|_, dataset| dataset.strong_count() > 0);
         cache.insert(sample_rate, Arc::downgrade(&dataset));
         Ok(dataset)

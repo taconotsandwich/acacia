@@ -13,9 +13,18 @@ pub(super) struct BorrowedSnapshot<'a> {
 enum Source<'a> {
     Effect(&'a dyn DspEffect),
     TimeStretch(&'a PreparedTimeStretch),
+    Spatializer(&'a dyn crate::HrtfSpatializer),
 }
 
 impl<'a> BorrowedSnapshot<'a> {
+    pub(super) fn spatializer(
+        processor: &'a dyn crate::HrtfSpatializer,
+    ) -> Result<Self, DspSnapshotError> {
+        Ok(Self {
+            source: Source::Spatializer(processor),
+            size: processor.snapshot_size()?,
+        })
+    }
     pub(super) fn new(effect: &'a dyn DspEffect) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: Source::Effect(effect),
@@ -45,6 +54,7 @@ impl Serialize for BorrowedSnapshot<'_> {
         let result = match self.source {
             Source::Effect(effect) => effect.write_snapshot(&mut writer),
             Source::TimeStretch(processor) => processor.write_snapshot(&mut writer),
+            Source::Spatializer(processor) => processor.write_snapshot(&mut writer),
         };
         if let Some(error) = writer.error {
             return Err(error);

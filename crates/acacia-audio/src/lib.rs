@@ -42,7 +42,7 @@ pub use command_capture::{
     RecordedDeadline, RecordedDeadlineUpdate, RecordedEffect, RecordedEffectChain,
     RecordedEffectParameter, RecordedPlayback, RecordedPreparedCommand, RecordedScheduledTime,
     RecordedSnapshotLayer, RecordedSnapshotMix, RecordedSnapshotRamp, RecordedSource,
-    RecordedTimeStretch, RecordedTimedCommand, RecordedVoiceStart,
+    RecordedSpatializers, RecordedTimeStretch, RecordedTimedCommand, RecordedVoiceStart,
 };
 pub use command_capture::{
     GraphInputApplication, GraphInputDisposition, RecordedGraph, RecordedGraphAsset,

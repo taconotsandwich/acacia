@@ -4,6 +4,7 @@ use super::{
 };
 use glam::Vec3;
 use std::sync::Arc;
+mod state;
 
 #[derive(Debug)]
 pub struct MeasuredHrtf {
@@ -111,5 +112,17 @@ impl HrtfSpatializer for MeasuredHrtf {
     }
     fn tail_frames(&self) -> usize {
         self.history.len().saturating_sub(1)
+    }
+    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+        super::snapshot::size(super::Spatializer::Hrtf, self.snapshot_state())
+    }
+    fn write_snapshot(
+        &self,
+        output: &mut dyn std::io::Write,
+    ) -> Result<usize, crate::DspSnapshotError> {
+        super::snapshot::write(super::Spatializer::Hrtf, self.snapshot_state(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+        self.restore_state(input)
     }
 }

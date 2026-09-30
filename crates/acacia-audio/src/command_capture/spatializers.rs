@@ -1,0 +1,61 @@
+use super::{processor_snapshot::BorrowedSnapshot, replay::invalid};
+use crate::{
+    AudioError, MAX_LISTENERS, PreparedSpatializers,
+    spatial::hrtf::{self, Spatializer},
+};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedSpatializers<S = [Vec<u8>; MAX_LISTENERS]> {
+    pub kind: Spatializer,
+    pub sample_rate: u32,
+    pub renderers: S,
+}
+
+pub(super) type BorrowedSpatializers<'a> =
+    RecordedSpatializers<[BorrowedSnapshot<'a>; MAX_LISTENERS]>;
+
+impl<'a> BorrowedSpatializers<'a> {
+    pub(super) fn capture(prepared: &'a PreparedSpatializers) -> Option<Self> {
+        let kind = prepared.builtin?;
+        let sample_rate = prepared.sample_rate?;
+        let mut renderers = std::array::from_fn(|_| None);
+        for (index, renderer) in renderers.iter_mut().enumerate() {
+            *renderer = Some(BorrowedSnapshot::spatializer(prepared.renderer(index)).ok()?);
+        }
+        Some(Self {
+            kind,
+            sample_rate,
+            renderers: renderers.map(|renderer| renderer.expect("captured renderer")),
+        })
+    }
+}
+
+impl RecordedSpatializers {
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        if self.sample_rate == 0
+            || self.sample_rate > 384000
+            || (self.kind == Spatializer::Hrtf
+                && (!cfg!(feature = "hrtf") || !(8000..=192000).contains(&self.sample_rate)))
+            || self.renderers.iter().any(Vec::is_empty)
+        {
+            return Err(invalid("invalid recorded spatializer preparation"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn prepare(self) -> Result<Box<PreparedSpatializers>, AudioError> {
+        self.validate()?;
+        let mut prepared =
+            PreparedSpatializers::new(|| Ok(hrtf::build(self.kind, self.sample_rate)))?;
+        prepared.builtin = Some(self.kind);
+        prepared.sample_rate = Some(self.sample_rate);
+        for (index, saved) in self.renderers.iter().enumerate() {
+            prepared
+                .renderer_mut(index)
+                .restore_snapshot(saved)
+                .map_err(|_| invalid("invalid recorded spatializer history"))?;
+        }
+        Ok(Box::new(prepared))
+    }
+}

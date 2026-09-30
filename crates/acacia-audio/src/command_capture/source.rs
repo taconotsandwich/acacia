@@ -14,7 +14,11 @@ pub(super) type BorrowedTimeStretch<'a> =
     RecordedTimeStretch<super::processor_snapshot::BorrowedSnapshot<'a>>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedVoiceStart<E = super::RecordedEffectChain, T = RecordedTimeStretch> {
+pub struct RecordedVoiceStart<
+    E = super::RecordedEffectChain,
+    T = RecordedTimeStretch,
+    S = super::RecordedSpatializers,
+> {
     pub effects: E,
     pub ambisonic: Option<(crate::AmbisonicOptions, glam::Quat)>,
     pub mix_matrix: Option<crate::ChannelMixMatrix>,
@@ -38,18 +42,28 @@ pub struct RecordedVoiceStart<E = super::RecordedEffectChain, T = RecordedTimeSt
     pub playback_rate: f32,
     pub pan: f32,
     pub spatial: Option<crate::SpatialParams>,
+    pub spatializer: Option<S>,
 }
 
-impl<'a> RecordedVoiceStart<super::effects::BorrowedEffectChain<'a>, BorrowedTimeStretch<'a>> {
+impl<'a>
+    RecordedVoiceStart<
+        super::effects::BorrowedEffectChain<'a>,
+        BorrowedTimeStretch<'a>,
+        super::spatializers::BorrowedSpatializers<'a>,
+    >
+{
     fn capture(start: &'a VoiceStart) -> Option<Self> {
-        if start.spatializer.is_some() {
-            return None;
-        }
         let start_at = start
             .start_at
             .as_ref()
             .map(super::RecordedScheduledTime::from);
         Some(Self {
+            spatializer: match &start.spatializer {
+                Some(prepared) => Some(super::spatializers::BorrowedSpatializers::capture(
+                    prepared,
+                )?),
+                None => None,
+            },
             effects: super::effects::BorrowedEffectChain::capture(&start.effects)?,
             ambisonic: start
                 .ambisonic
@@ -103,6 +117,10 @@ impl RecordedVoiceStart {
             })
             .transpose()?;
         Ok(VoiceStart {
+            spatializer: self
+                .spatializer
+                .map(super::RecordedSpatializers::prepare)
+                .transpose()?,
             effects: self.effects.prepare()?,
             ambisonic,
             resample_history: crate::PreparedResampleHistory::new(channels)?,
@@ -224,8 +242,11 @@ pub enum RecordedSource {
 pub(super) struct BorrowedPlayback<'a> {
     pub(super) voice_id: crate::VoiceId,
     pub(super) source: BorrowedSource<'a>,
-    pub(super) start:
-        RecordedVoiceStart<super::effects::BorrowedEffectChain<'a>, BorrowedTimeStretch<'a>>,
+    pub(super) start: RecordedVoiceStart<
+        super::effects::BorrowedEffectChain<'a>,
+        BorrowedTimeStretch<'a>,
+        super::spatializers::BorrowedSpatializers<'a>,
+    >,
 }
 
 #[derive(Serialize)]
@@ -376,6 +397,9 @@ impl RecordedPlayback {
         }
         if let Some(stretch) = &self.start.time_stretch {
             stretch.validate()?;
+        }
+        if let Some(spatializer) = &self.start.spatializer {
+            spatializer.validate()?;
         }
         self.start.effects.validate()?;
         if let Some(at) = &self.start.start_at {

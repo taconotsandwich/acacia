@@ -55,10 +55,12 @@ mod graph_clips;
 pub use graph_clips::{RecordedGraphAsset, RecordedGraphClip, RecordedGraphClipSource};
 pub(crate) mod graph_replay;
 mod schedule;
+mod spatializers;
 pub use schedule::{
     RecordedDeadline, RecordedDeadlineUpdate, RecordedScheduledTime, RecordedSnapshotLayer,
     RecordedSnapshotMix, RecordedSnapshotRamp, RecordedTimedCommand,
 };
+pub use spatializers::RecordedSpatializers;
 mod replay;
 pub use replay::AudioCommandReplay;
 

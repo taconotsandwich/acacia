@@ -1,5 +1,6 @@
 use super::panning::constant_power_pan;
 use serde::{Deserialize, Serialize};
+mod snapshot;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Spatializer {
@@ -18,6 +19,18 @@ pub trait HrtfSpatializer: Send + 'static {
     /// It must remain constant across direction changes for this instance.
     fn latency_frames(&self) -> usize {
         0
+    }
+    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+        Err(crate::DspSnapshotError::Unsupported)
+    }
+    fn write_snapshot(
+        &self,
+        _output: &mut dyn std::io::Write,
+    ) -> Result<usize, crate::DspSnapshotError> {
+        Err(crate::DspSnapshotError::Unsupported)
+    }
+    fn restore_snapshot(&mut self, _input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+        Err(crate::DspSnapshotError::Unsupported)
     }
 }
 
@@ -58,6 +71,23 @@ impl HrtfSpatializer for PanningSpatializer {
     fn tail_frames(&self) -> usize {
         0
     }
+    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+        snapshot::size(Spatializer::Panning, self.gains)
+    }
+    fn write_snapshot(
+        &self,
+        output: &mut dyn std::io::Write,
+    ) -> Result<usize, crate::DspSnapshotError> {
+        snapshot::write(Spatializer::Panning, self.gains, output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+        let gains: [f32; 2] = snapshot::read(Spatializer::Panning, input)?;
+        if gains.iter().any(|gain| !(0.0..=1.0).contains(gain)) {
+            return Err(crate::DspSnapshotError::InvalidState);
+        }
+        self.gains = gains;
+        Ok(())
+    }
 }
 
 #[cfg(feature = "hrtf")]
@@ -91,3 +121,7 @@ pub(crate) fn build(kind: Spatializer, sample_rate: u32) -> Box<dyn HrtfSpatiali
 #[cfg(all(test, feature = "hrtf"))]
 #[path = "../tests/spatial/dataset.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/spatial/snapshots.rs"]
+mod snapshot_tests;

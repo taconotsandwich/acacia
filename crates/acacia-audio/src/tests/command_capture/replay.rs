@@ -33,6 +33,8 @@ mod prepared_automation;
 mod recordings;
 #[path = "schedule.rs"]
 mod schedule;
+#[path = "spatializers.rs"]
+mod spatializers;
 #[path = "streams.rs"]
 mod streams;
 #[path = "time_stretch_state.rs"]
