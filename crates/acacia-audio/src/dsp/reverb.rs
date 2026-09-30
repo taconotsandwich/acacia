@@ -1,9 +1,11 @@
 //! An eight-line feedback delay network with damped, orthonormal feedback.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
-    frames_for_ms, input_samples,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    flush_non_finite, frames_for_ms, input_samples, snapshot,
 };
+
+mod state;
 
 const LINE_COUNT: usize = 8;
 const MAX_PRE_DELAY_MS: f32 = 100.0;
@@ -148,6 +150,16 @@ impl Reverb {
 }
 
 impl DspEffect for Reverb {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot_state())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot_state(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        self.restore_state(input)
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;

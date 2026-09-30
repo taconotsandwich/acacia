@@ -7,9 +7,11 @@ use realfft::{ComplexToReal, RealFftPlanner, RealToComplex, num_complex::Complex
 use crate::AudioError;
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, clamp_param, db_to_gain, defaults, flush_non_finite,
-    input_samples,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
+
+mod state;
 
 pub const MAX_IR_PARTITIONS: usize = 256;
 
@@ -263,6 +265,16 @@ fn invalid_ir(message: impl Into<String>) -> AudioError {
 }
 
 impl DspEffect for ConvolutionReverb {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot_state())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot_state(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        self.restore_state(input)
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _sample_rate: u32) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;

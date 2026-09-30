@@ -36,17 +36,25 @@ fn processed(config: &DspEffectConfig) -> PreparedEffect {
 
 #[test]
 fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_controls() {
-    for kind in DspEffectKind::ALL.into_iter().take(13).chain([
-        DspEffectKind::Eq,
-        DspEffectKind::Chorus,
-        DspEffectKind::Flanger,
-        DspEffectKind::Phaser,
-        DspEffectKind::Tremolo,
-        DspEffectKind::Distortion,
-        DspEffectKind::Bitcrusher,
-        DspEffectKind::Normalize,
-        DspEffectKind::MultibandDynamics,
-    ]) {
+    for kind in DspEffectKind::ALL
+        .into_iter()
+        .take(14)
+        .chain([
+            DspEffectKind::Eq,
+            DspEffectKind::Chorus,
+            DspEffectKind::Flanger,
+            DspEffectKind::Phaser,
+            DspEffectKind::Tremolo,
+            DspEffectKind::Distortion,
+            DspEffectKind::Bitcrusher,
+            DspEffectKind::Normalize,
+            DspEffectKind::MultibandDynamics,
+        ])
+        .chain(
+            std::iter::once(DspEffectKind::ConvolutionReverb)
+                .filter(|_| cfg!(feature = "convolution")),
+        )
+    {
         let config = DspEffectConfig::for_kind(kind).unwrap();
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -233,7 +241,7 @@ fn command_capture_limits_processor_snapshots_without_losing_the_live_command() 
 fn command_capture_rejects_processed_effects_that_cannot_restore_their_history() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let effect = processed(&DspEffectConfig::for_kind(DspEffectKind::Reverb).unwrap());
+    let effect = processed(&DspEffectConfig::for_kind(DspEffectKind::PitchShift).unwrap());
     run.audio
         .try_send(AudioCommand::SetBusEffect {
             bus: BusId(0),
@@ -247,4 +255,62 @@ fn command_capture_rejects_processed_effects_that_cannot_restore_their_history()
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 1);
     assert!(AudioCommandReplay::new(log).is_err());
+}
+
+#[cfg(feature = "convolution")]
+#[test]
+fn command_capture_keeps_loaded_convolution_history_and_partial_partitions() {
+    let config = DspEffectConfig::ConvolutionReverb {
+        ir: String::new(),
+        mix: 1.0,
+        gain_db: -6.0,
+    };
+    let impulse = streams::pcm(321, 1);
+    let (processor, error) = config.build_with_ir(64, 2, 48000, Some((&impulse, 1)));
+    assert!(error.is_none());
+    let mut effect =
+        PreparedEffect::configured(processor, &config, RenderLimits::new(64, 2), 48000)
+            .with_impulse(&impulse, 1);
+    effect.process(
+        &mut streams::pcm(87, 2),
+        ProcessBlock {
+            frames: 87,
+            channels: 2,
+            sample_rate: 48000,
+            dsp_sample: 0,
+        },
+        None,
+    );
+    let mut run = Run::new();
+    let capture = run.audio.capture_commands(Default::default()).unwrap();
+    run.audio
+        .try_send(AudioCommand::SetBusEffect {
+            bus: BusId(0),
+            slot: 0,
+            effect: Some(effect),
+            bypass: false,
+        })
+        .unwrap();
+    run.render(17);
+    run.render(257);
+    run.render(31);
+    capture.stop();
+    let log = capture.snapshot();
+    assert_eq!(log.status.unavailable, 0);
+    assert_eq!(log.status.missed_commands, 0);
+    assert!(run.samples.iter().any(|sample| sample.abs() > 0.001));
+    assert_eq!(replay(log.clone(), &[3, 99]), run.samples);
+    let mut missing = log;
+    let RecordedAudioCommand::Prepared { command } = &mut missing.commands[0].command else {
+        panic!()
+    };
+    let RecordedPreparedCommand::SetEffect {
+        effect: Some(effect),
+        ..
+    } = command.as_mut()
+    else {
+        panic!()
+    };
+    effect.snapshot = None;
+    assert_ne!(replay(missing, &[3, 99]), run.samples);
 }

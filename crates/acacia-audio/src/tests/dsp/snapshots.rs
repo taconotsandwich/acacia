@@ -2,19 +2,27 @@ use super::*;
 
 mod dynamics;
 mod filters;
+mod reverb;
 
 fn kinds() -> impl Iterator<Item = DspEffectKind> {
-    DspEffectKind::ALL.into_iter().take(13).chain([
-        DspEffectKind::Eq,
-        DspEffectKind::Chorus,
-        DspEffectKind::Flanger,
-        DspEffectKind::Phaser,
-        DspEffectKind::Tremolo,
-        DspEffectKind::Distortion,
-        DspEffectKind::Bitcrusher,
-        DspEffectKind::Normalize,
-        DspEffectKind::MultibandDynamics,
-    ])
+    DspEffectKind::ALL
+        .into_iter()
+        .take(14)
+        .chain([
+            DspEffectKind::Eq,
+            DspEffectKind::Chorus,
+            DspEffectKind::Flanger,
+            DspEffectKind::Phaser,
+            DspEffectKind::Tremolo,
+            DspEffectKind::Distortion,
+            DspEffectKind::Bitcrusher,
+            DspEffectKind::Normalize,
+            DspEffectKind::MultibandDynamics,
+        ])
+        .chain(
+            std::iter::once(DspEffectKind::ConvolutionReverb)
+                .filter(|_| cfg!(feature = "convolution")),
+        )
 }
 
 fn save(effect: &dyn DspEffect) -> Vec<u8> {
