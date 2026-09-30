@@ -1,4 +1,4 @@
-use super::analyzers::RecordedAnalyzerObservation;
+use super::analyzers::{RecordedAnalyzerEvent, RecordedAnalyzerObservation};
 use super::stream::event::{Header, RecordedStreamEvent, RecordedStreamObservation};
 use crate::command_capture::timeline::Timeline;
 use std::sync::{
@@ -50,24 +50,7 @@ impl InputCaptureBuffer {
     }
 
     pub(super) fn record_analyzer(&self, observation: RecordedAnalyzerObservation) {
-        self.record(
-            observation.analyzer,
-            Header {
-                kind: 7,
-                values: [
-                    observation.samples as u64,
-                    observation.channels as u64,
-                    u64::from(observation.sample_rate),
-                    observation.dsp_sample,
-                    u64::from(observation.reset),
-                    0,
-                    0,
-                    0,
-                ],
-            },
-            &[],
-            false,
-        );
+        self.record(observation.analyzer, observation.event.header(), &[], false);
     }
 
     fn record(&self, id: u64, header: Header, pcm: &[f32], settle: bool) {
@@ -120,15 +103,10 @@ impl InputCaptureBuffer {
                 kind: slots[1].load(Ordering::Relaxed),
                 values: std::array::from_fn(|index| read_pair(&slots[4 + index * 2..])),
             };
-            if header.kind == 7 {
-                let values = header.values;
+            if header.kind >= 7 {
                 analyzers.push(RecordedAnalyzerObservation {
                     analyzer: read_pair(&slots[2..]),
-                    samples: values[0] as usize,
-                    channels: values[1] as usize,
-                    sample_rate: values[2] as u32,
-                    dsp_sample: values[3],
-                    reset: values[4] != 0,
+                    event: RecordedAnalyzerEvent::from_header(header),
                 });
             } else {
                 observations.push(RecordedStreamObservation {

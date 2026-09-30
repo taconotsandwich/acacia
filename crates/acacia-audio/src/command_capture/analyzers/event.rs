@@ -1,0 +1,114 @@
+use super::*;
+use crate::command_capture::stream::event::Header;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordedAnalyzerBlock {
+    pub samples: usize,
+    pub channels: usize,
+    pub sample_rate: u32,
+    pub dsp_sample: u64,
+    pub reset: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "operation", rename_all = "snake_case")]
+pub enum RecordedAnalyzerEvent {
+    Block(RecordedAnalyzerBlock),
+    Onset {
+        dsp_sample: u64,
+        strength_bits: u32,
+        sample_rate: u32,
+        accepted: bool,
+    },
+}
+
+impl RecordedAnalyzerEvent {
+    pub(in crate::command_capture) fn header(self) -> Header {
+        match self {
+            Self::Block(block) => Header {
+                kind: 7,
+                values: [
+                    block.samples as u64,
+                    block.channels as u64,
+                    u64::from(block.sample_rate),
+                    block.dsp_sample,
+                    u64::from(block.reset),
+                    0,
+                    0,
+                    0,
+                ],
+            },
+            Self::Onset {
+                dsp_sample,
+                strength_bits,
+                sample_rate,
+                accepted,
+            } => Header {
+                kind: 8,
+                values: [
+                    dsp_sample,
+                    u64::from(strength_bits),
+                    u64::from(sample_rate),
+                    u64::from(accepted),
+                    0,
+                    0,
+                    0,
+                    0,
+                ],
+            },
+        }
+    }
+
+    pub(in crate::command_capture) fn from_header(header: Header) -> Self {
+        let values = header.values;
+        match header.kind {
+            7 => Self::Block(RecordedAnalyzerBlock {
+                samples: values[0] as usize,
+                channels: values[1] as usize,
+                sample_rate: values[2] as u32,
+                dsp_sample: values[3],
+                reset: values[4] != 0,
+            }),
+            8 => Self::Onset {
+                dsp_sample: values[0],
+                strength_bits: values[1] as u32,
+                sample_rate: values[2] as u32,
+                accepted: values[3] != 0,
+            },
+            _ => unreachable!("only native analyzer observations enter the capture buffer"),
+        }
+    }
+
+    pub(super) fn validate(
+        self,
+        definition: &RecordedAnalyzerDefinition,
+    ) -> Result<(), AudioError> {
+        let valid = match self {
+            Self::Block(block) => {
+                block.channels != 0
+                    && block.channels <= crate::MAX_AUDIO_CHANNELS
+                    && block.sample_rate != 0
+                    && block.sample_rate <= 384000
+                    && block.samples <= 8192 * block.channels
+                    && block.samples.is_multiple_of(block.channels)
+                    && (!block.reset || definition.allows_reset())
+            }
+            Self::Onset {
+                strength_bits,
+                sample_rate,
+                ..
+            } => {
+                definition.allows_onsets()
+                    && sample_rate != 0
+                    && sample_rate <= 384000
+                    && f32::from_bits(strength_bits).is_finite()
+                    && f32::from_bits(strength_bits) > 0.0
+            }
+        };
+        if valid {
+            Ok(())
+        } else {
+            Err(invalid("invalid recorded analyzer observation"))
+        }
+    }
+}

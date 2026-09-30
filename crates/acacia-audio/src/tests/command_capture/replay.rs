@@ -15,6 +15,9 @@ mod graphs;
 mod groups;
 #[path = "mixer.rs"]
 mod mixer;
+#[cfg(feature = "analysis")]
+#[path = "onset.rs"]
+mod onset;
 #[path = "prepared_automation.rs"]
 mod prepared_automation;
 #[path = "schedule.rs"]

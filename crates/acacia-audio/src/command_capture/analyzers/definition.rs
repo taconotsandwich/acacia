@@ -22,6 +22,11 @@ pub enum RecordedAnalyzerDefinition {
         options: ConstantQOptions,
         sample_rate: u32,
     },
+    #[cfg(feature = "analysis")]
+    Onset {
+        options: OnsetOptions,
+        sample_rate: u32,
+    },
 }
 
 pub(in crate::command_capture) enum AnalyzerReader {
@@ -31,6 +36,8 @@ pub(in crate::command_capture) enum AnalyzerReader {
     Spectrum(Arc<SpectrumShared>),
     #[cfg(feature = "analysis")]
     ConstantQ(Arc<ConstantQShared>),
+    #[cfg(feature = "analysis")]
+    Onset(Arc<OnsetShared>),
 }
 
 impl RecordedAnalyzerDefinition {
@@ -38,17 +45,22 @@ impl RecordedAnalyzerDefinition {
         let rate = match self {
             Self::Envelope { sample_rate, .. } | Self::Loudness { sample_rate, .. } => *sample_rate,
             #[cfg(feature = "analysis")]
-            Self::Spectrum { sample_rate, .. } | Self::ConstantQ { sample_rate, .. } => {
-                *sample_rate
-            }
+            Self::Spectrum { sample_rate, .. }
+            | Self::ConstantQ { sample_rate, .. }
+            | Self::Onset { sample_rate, .. } => *sample_rate,
         };
         if rate == 0 || rate > 384000 {
             return Err(invalid("invalid analyzer sample rate"));
         }
-        self.build().map(|_| ())
+        self.build(None).map(|_| ())
     }
 
-    pub(super) fn build(&self) -> Result<(Box<dyn AudioAnalyzer>, AnalyzerReader), AudioError> {
+    pub(super) fn build(
+        &self,
+        event_capacity: Option<usize>,
+    ) -> Result<(Box<dyn AudioAnalyzer>, AnalyzerReader), AudioError> {
+        #[cfg(not(feature = "analysis"))]
+        let _ = event_capacity;
         Ok(match self {
             Self::Envelope {
                 options,
@@ -84,10 +96,34 @@ impl RecordedAnalyzerDefinition {
                 let reader = AnalyzerReader::ConstantQ(analyzer.shared());
                 (Box::new(analyzer), reader)
             }
+            #[cfg(feature = "analysis")]
+            Self::Onset {
+                options,
+                sample_rate,
+            } => {
+                let analyzer = OnsetAnalyzer::with_event_capacity(
+                    options,
+                    *sample_rate,
+                    event_capacity.unwrap_or(options.event_capacity),
+                )?;
+                let reader = AnalyzerReader::Onset(analyzer.shared());
+                (Box::new(analyzer), reader)
+            }
         })
     }
 
     pub(super) fn allows_reset(&self) -> bool {
-        matches!(self, Self::Envelope { .. } | Self::Loudness { .. })
+        matches!(self, Self::Envelope { .. } | Self::Loudness { .. }) || self.allows_onsets()
+    }
+
+    pub(super) fn allows_onsets(&self) -> bool {
+        #[cfg(feature = "analysis")]
+        {
+            matches!(self, Self::Onset { .. })
+        }
+        #[cfg(not(feature = "analysis"))]
+        {
+            false
+        }
     }
 }

@@ -1,6 +1,13 @@
 use super::*;
 use crate::{analysis::*, mixer::analysis::AudioAnalyzer};
 
+fn block(observation: &mut RecordedAnalyzerObservation) -> &mut RecordedAnalyzerBlock {
+    let RecordedAnalyzerEvent::Block(block) = &mut observation.event else {
+        panic!()
+    };
+    block
+}
+
 fn replay_finished(log: AudioCommandCaptureLog, expected: &[f32]) -> AudioCommandReplay {
     let serialized = serde_json::to_vec(&log).unwrap();
     let mut replay = AudioCommandReplay::new(serde_json::from_slice(&serialized).unwrap()).unwrap();
@@ -115,7 +122,10 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
     assert_eq!(
         log.analyzer_observations
             .iter()
-            .filter(|observation| observation.reset)
+            .filter(|observation| matches!(
+                observation.event,
+                RecordedAnalyzerEvent::Block(RecordedAnalyzerBlock { reset: true, .. })
+            ))
             .count(),
         4
     );
@@ -137,9 +147,9 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
     for fault in 0..6 {
         let mut malformed = log.clone();
         match fault {
-            0 => malformed.analyzer_observations[0].channels = 0,
+            0 => block(&mut malformed.analyzer_observations[0]).channels = 0,
             1 => malformed.analyzer_observations[0].analyzer = u64::MAX,
-            2 => malformed.analyzer_observations[0].samples = usize::MAX,
+            2 => block(&mut malformed.analyzer_observations[0]).samples = usize::MAX,
             3 => {
                 let RecordedAudioCommand::Analyzer { command } = &mut malformed.commands[0].command
                 else {
@@ -160,12 +170,14 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
                 options.hop_size = 0;
             }
             5 => {
-                malformed
-                    .analyzer_observations
-                    .iter_mut()
-                    .find(|value| value.analyzer == ids[2])
-                    .unwrap()
-                    .reset = true
+                block(
+                    malformed
+                        .analyzer_observations
+                        .iter_mut()
+                        .find(|value| value.analyzer == ids[2])
+                        .unwrap(),
+                )
+                .reset = true
             }
             _ => unreachable!(),
         }
@@ -411,7 +423,10 @@ fn command_capture_replays_reset_requests_consumed_during_render() {
     capture.stop();
     let log = capture.snapshot();
     assert_eq!(log.status.missed_input_observations, 0);
-    assert!(log.analyzer_observations.iter().any(|value| value.reset));
+    assert!(log.analyzer_observations.iter().any(|value| matches!(
+        value.event,
+        RecordedAnalyzerEvent::Block(RecordedAnalyzerBlock { reset: true, .. })
+    )));
     let id = ids(&log)[0];
     let replay = replay_finished(log, &run.samples);
     assert_eq!(replay.envelope(id), shared.read());

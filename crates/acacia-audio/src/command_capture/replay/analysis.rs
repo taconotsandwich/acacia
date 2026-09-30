@@ -3,6 +3,23 @@ use crate::analysis::*;
 use crate::command_capture::analyzers::AnalyzerReader;
 
 impl AudioCommandReplay {
+    #[cfg(feature = "analysis")]
+    pub fn onset(&self, analyzer: u64) -> Option<OnsetSnapshot> {
+        match self.context.analyzers.reader(analyzer)? {
+            AnalyzerReader::Onset(reader) => reader.read(),
+            _ => None,
+        }
+    }
+
+    /// Events follow recorded queue-admission decisions. Reading replayed events
+    /// at a different pace does not change the recorded dropped-event counts.
+    #[cfg(feature = "analysis")]
+    pub fn poll_onset(&self, analyzer: u64) -> Option<OnsetEvent> {
+        match self.context.analyzers.reader(analyzer)? {
+            AnalyzerReader::Onset(reader) => reader.poll(),
+            _ => None,
+        }
+    }
     /// Read a replayed tap by its recorded analyzer identity, including retired taps.
     pub fn envelope(&self, analyzer: u64) -> Option<EnvelopeSnapshot> {
         match self.context.analyzers.reader(analyzer)? {

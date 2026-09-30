@@ -11,6 +11,8 @@ pub(super) use replay::AnalyzerReplayRegistry;
 mod definition;
 pub(super) use definition::AnalyzerReader;
 pub use definition::RecordedAnalyzerDefinition;
+mod event;
+pub use event::{RecordedAnalyzerBlock, RecordedAnalyzerEvent};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecordedAnalyzer {
@@ -21,11 +23,7 @@ pub struct RecordedAnalyzer {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecordedAnalyzerObservation {
     pub analyzer: u64,
-    pub samples: usize,
-    pub channels: usize,
-    pub sample_rate: u32,
-    pub dsp_sample: u64,
-    pub reset: bool,
+    pub event: RecordedAnalyzerEvent,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -78,8 +76,7 @@ impl AnalyzerRecording {
         let Some(trace) = &self.trace else {
             return reset;
         };
-        let observation = RecordedAnalyzerObservation {
-            analyzer: trace.id,
+        let block = RecordedAnalyzerBlock {
             samples,
             channels,
             sample_rate,
@@ -88,11 +85,14 @@ impl AnalyzerRecording {
         };
         if let Some(replay) = &trace.replay {
             let cursor = replay.cursor.fetch_add(1, Ordering::Relaxed);
-            if let Some(expected) = replay.observations.get(cursor)
+            if let Some(RecordedAnalyzerObservation {
+                event: RecordedAnalyzerEvent::Block(expected),
+                ..
+            }) = replay.observations.get(cursor)
                 && *expected
-                    == (RecordedAnalyzerObservation {
+                    == (RecordedAnalyzerBlock {
                         reset: expected.reset,
-                        ..observation
+                        ..block
                     })
             {
                 return expected.reset;
@@ -101,9 +101,52 @@ impl AnalyzerRecording {
             return false;
         }
         if let Some(capture) = &trace.capture {
-            capture.record_analyzer(observation);
+            capture.record_analyzer(RecordedAnalyzerObservation {
+                analyzer: trace.id,
+                event: RecordedAnalyzerEvent::Block(block),
+            });
         }
         reset
+    }
+
+    #[cfg(feature = "analysis")]
+    pub(crate) fn onset(&mut self, event: crate::OnsetEvent, send: impl FnOnce() -> bool) -> bool {
+        self.processed = true;
+        let Some(trace) = &self.trace else {
+            return send();
+        };
+        let observation = |accepted| RecordedAnalyzerEvent::Onset {
+            dsp_sample: event.dsp_sample,
+            strength_bits: event.strength.to_bits(),
+            sample_rate: event.sample_rate,
+            accepted,
+        };
+        if let Some(replay) = &trace.replay {
+            let cursor = replay.cursor.fetch_add(1, Ordering::Relaxed);
+            if let Some(RecordedAnalyzerObservation {
+                event: expected @ RecordedAnalyzerEvent::Onset { accepted, .. },
+                ..
+            }) = replay.observations.get(cursor)
+                && *expected == observation(*accepted)
+            {
+                if !*accepted {
+                    return false;
+                }
+                if send() {
+                    return true;
+                }
+            }
+            replay.failed.store(true, Ordering::Relaxed);
+            return false;
+        }
+        let accepted = send();
+        if let Some(capture) = &trace.capture {
+            capture.record_analyzer(RecordedAnalyzerObservation {
+                analyzer: trace.id,
+                event: observation(accepted),
+            });
+        }
+        accepted
     }
 
     pub(crate) fn used(&mut self) {

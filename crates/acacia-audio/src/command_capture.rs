@@ -11,8 +11,8 @@ pub(crate) mod analyzers;
 mod observations;
 pub(crate) mod stream;
 pub use analyzers::{
-    AnalyzerRecording, RecordedAnalyzer, RecordedAnalyzerCommand, RecordedAnalyzerDefinition,
-    RecordedAnalyzerObservation,
+    AnalyzerRecording, RecordedAnalyzer, RecordedAnalyzerBlock, RecordedAnalyzerCommand,
+    RecordedAnalyzerDefinition, RecordedAnalyzerEvent, RecordedAnalyzerObservation,
 };
 pub use stream::{
     RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,

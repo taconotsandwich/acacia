@@ -69,16 +69,7 @@ impl AnalyzerReplayRegistry {
                     "analyzer observation requires an unrecorded resource",
                 ));
             };
-            if observation.channels == 0
-                || observation.channels > crate::MAX_AUDIO_CHANNELS
-                || observation.sample_rate == 0
-                || observation.sample_rate > 384000
-                || observation.samples > 8192 * observation.channels
-                || !observation.samples.is_multiple_of(observation.channels)
-                || (observation.reset && !definition.allows_reset())
-            {
-                return Err(invalid("invalid recorded analyzer observation"));
-            }
+            observation.event.validate(definition)?;
             events
                 .get_mut(&observation.analyzer)
                 .expect("registered analyzer")
@@ -133,7 +124,18 @@ impl AnalyzerReplayRegistry {
         if definition != recorded.definition {
             return Err(invalid("analyzer recipe changed its definition"));
         }
-        let (mut analyzer, reader) = definition.build()?;
+        let event_capacity = trace
+            .observations
+            .iter()
+            .filter(|observation| {
+                matches!(
+                    observation.event,
+                    RecordedAnalyzerEvent::Onset { accepted: true, .. }
+                )
+            })
+            .count()
+            .max(1);
+        let (mut analyzer, reader) = definition.build(Some(event_capacity))?;
         analyzer.recording_mut().expect("built-in analyzer").trace = Some(AnalyzerTrace {
             id: recorded.id,
             capture: None,

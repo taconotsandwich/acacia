@@ -15,7 +15,7 @@ use super::{SpectrumAnalyzer, SpectrumOptions, SpectrumWindow};
 use crate::AudioError;
 use crate::mixer::analysis::AudioAnalyzer;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct OnsetOptions {
     pub window_size: usize,
     pub hop_size: usize,
@@ -79,6 +79,14 @@ pub(crate) struct OnsetAnalyzer {
 
 impl OnsetAnalyzer {
     pub(crate) fn new(options: &OnsetOptions, sample_rate: u32) -> Result<Self, AudioError> {
+        Self::with_event_capacity(options, sample_rate, options.event_capacity)
+    }
+
+    pub(crate) fn with_event_capacity(
+        options: &OnsetOptions,
+        sample_rate: u32,
+        event_capacity: usize,
+    ) -> Result<Self, AudioError> {
         let invalid = || AudioError::InvalidParameter {
             name: "onset",
             reason: "requires a positive hop no larger than the FFT window, sensitivity 0..=100, history 1..=10000 ms, interval 0..=10000 ms, silence -160..=0 dBFS, and capacity 1..=4096",
@@ -116,7 +124,7 @@ impl OnsetAnalyzer {
                 reason: "onset history must fit 1..=4096 hops",
             });
         }
-        let (sender, receiver) = crossbeam_channel::bounded(options.event_capacity);
+        let (sender, receiver) = crossbeam_channel::bounded(event_capacity.max(1));
         let shared = Arc::new(OnsetShared::new(receiver));
         Ok(Self {
             spectrum,
@@ -148,7 +156,15 @@ impl AudioAnalyzer for OnsetAnalyzer {
         if channels == 0 || sample_rate != self.sample_rate {
             return;
         }
-        if self.shared.reset.swap(false, Ordering::AcqRel)
+        let reset = self.shared.reset.swap(false, Ordering::AcqRel);
+        let reset = self.detector.recording.observe(
+            samples.len(),
+            channels,
+            sample_rate,
+            start_sample,
+            reset,
+        );
+        if reset
             || self
                 .next_sample
                 .is_some_and(|sample| sample != start_sample)
@@ -171,6 +187,7 @@ impl AudioAnalyzer for OnsetAnalyzer {
     }
 
     fn reset(&mut self) {
+        self.detector.recording.used();
         self.spectrum.reset();
         self.detector.reset(self.next_sample.unwrap_or(0));
         self.next_sample = None;
@@ -178,6 +195,12 @@ impl AudioAnalyzer for OnsetAnalyzer {
 
     fn name(&self) -> &'static str {
         "Onset"
+    }
+    fn recording(&self) -> Option<&crate::command_capture::AnalyzerRecording> {
+        Some(&self.detector.recording)
+    }
+    fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
+        Some(&mut self.detector.recording)
     }
 }
 
