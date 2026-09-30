@@ -187,7 +187,7 @@ public sealed class TimelineClipRestoreTests : IDisposable
         var bindings = RootBindings(Target)
             .BindEntity(TargetId, Target)
             .BindAsset(PrefabId, AssetRef<NodeAsset>.Parse("6f9619ff-8b86-d011-b42d-00cf4fc964ff"));
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(asset, bindings);
         player.Play();
         return player;

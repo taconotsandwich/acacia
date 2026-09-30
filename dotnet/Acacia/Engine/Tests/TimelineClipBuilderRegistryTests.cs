@@ -88,7 +88,7 @@ public class TimelineClipBuilderRegistryTests
         Assert.Equal(new Vector3(4f, 5f, 6f), clip.Curve.Keyframes[1].Value);
 
         // And the curve actually samples correctly through the binder layer.
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(asset, RootBindings());
         player.Play();
         player.Tick(0.5f);

@@ -16,7 +16,7 @@ public class TimelineBinderTests
 {
     private static TimelinePlayer Player(TimelineAsset asset, WrapMode wrapMode = WrapMode.Once)
     {
-        var player = new TimelinePlayer { WrapMode = wrapMode };
+        var player = TimelineTestPlayers.Create(wrapMode: wrapMode);
         player.SetTimeline(asset, RootBindings());
         return player;
     }
@@ -283,7 +283,7 @@ public class TimelineBinderTests
         IEnumerable<TimelineBindingSlot> bindingSlots)
     {
         var asset = Asset(2f, new[] { track }, bindings: bindingSlots);
-        return new TimelineEvaluationContext(new TimelinePlayer(), asset, bindings, track, 0f);
+        return new TimelineEvaluationContext(TimelineTestPlayers.Create(), asset, bindings, track, 0f);
     }
 
     // ---------------------------------------------------------------------
@@ -303,7 +303,7 @@ public class TimelineBinderTests
 
         var asset = Asset(2f, new[] { track });
 
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         Assert.Empty(player.Binders);
 
         player.SetTimeline(asset, RootBindings());
@@ -473,7 +473,7 @@ public class TimelineBinderTests
         var track = Track("Activation", id, bindingId: new TimelineBindingId("Missing"));
         track.AddClip(ActivationClip("active", 0f, 2f));
 
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(
             Asset(
                 duration: 4f,

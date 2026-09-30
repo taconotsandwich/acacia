@@ -93,7 +93,7 @@ public sealed class TimelinePropertyTrackTests : IDisposable
 
     private TimelinePlayer Play(TimelineAsset timeline)
     {
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(timeline, new TimelineBindingSet().BindEntity(new TimelineBindingId("Lamp"), _lampEntity));
         player.Play();
         return player;

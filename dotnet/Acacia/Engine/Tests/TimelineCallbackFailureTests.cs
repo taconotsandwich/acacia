@@ -147,7 +147,7 @@ public sealed class TimelineCallbackFailureTests : IDisposable
 
     private static TimelinePlayer Player(params TimelineTrack[] tracks)
     {
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(Asset(4f, tracks), RootBindings());
         player.Play();
         return player;

@@ -100,7 +100,7 @@ public class TimelineLiveEngineTests
             """;
 
         var asset = TimelineTomlText.LoadAsset(toml);
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(asset, RootBindings());
 
         Assert.Same(binder, Assert.Single(player.Binders));
@@ -135,8 +135,8 @@ public class TimelineLiveEngineTests
         var assetA = MakeSingleClipAsset(new Vector3(0f, 0f, 0f));
         var assetB = MakeSingleClipAsset(new Vector3(10f, 0f, 0f));
 
-        var pA = new TimelinePlayer { Weight = 0.7f };
-        var pB = new TimelinePlayer { Weight = 0.3f };
+        var pA = TimelineTestPlayers.Create(weight: 0.7f);
+        var pB = TimelineTestPlayers.Create(weight: 0.3f);
         pA.SetTimeline(assetA, RootBindings());
         pB.SetTimeline(assetB, RootBindings());
         pA.Play();

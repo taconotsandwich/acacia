@@ -223,7 +223,7 @@ public class TimelineDiscreteBlendTests
 
     private static TimelinePlayer Play(TimelineAsset timeline, float weight)
     {
-        var player = new TimelinePlayer { Weight = weight };
+        var player = TimelineTestPlayers.Create(weight: weight);
         player.SetTimeline(timeline, RootBindings());
         player.Play();
         return player;

@@ -262,7 +262,7 @@ public class TimelinePlayerExtrapolationTests
     {
         var track = Track("Value", id);
         foreach (var clip in clips) track.AddClip(clip);
-        var player = new TimelinePlayer { Weight = weight };
+        var player = TimelineTestPlayers.Create(weight: weight);
         player.SetTimeline(Asset(10f, new[] { track }), RootBindings());
         player.Play();
         return player;

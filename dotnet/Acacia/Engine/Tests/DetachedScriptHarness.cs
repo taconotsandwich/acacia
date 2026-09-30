@@ -35,16 +35,16 @@ internal static class DetachedScripts
         AttachmentIdentity.SetValue(
             script,
             checked((ulong)Interlocked.Increment(ref s_nextAttachmentIdentity)));
-        int fixedLength = FixedLengthOf(type);
+        var fields = FixedFieldsOf(type);
         ScriptOwnerKey owner = script.PacketOwnerKey;
-        var transport = new ScriptPacketTransport(new DetachedScriptExchange(owner, fixedLength));
+        var transport = new ScriptPacketTransport(new DetachedScriptExchange(owner, fields));
         _ = ScriptOwnerCache.For(owner, transport);
         return script;
     }
 
-    private static int FixedLengthOf(Type type)
+    private static Dictionary<uint, (int Offset, int Width)> FixedFieldsOf(Type type)
     {
-        int size = 0;
+        var fields = new Dictionary<uint, (int Offset, int Width)>();
         for (Type? current = type; current is not null && current != typeof(AcaciaScript); current = current.BaseType)
         {
             AcaciaWovenFieldsAttribute? attribute =
@@ -56,10 +56,10 @@ internal static class DetachedScripts
                 string[] parts = record.Split(':');
                 int offset = int.Parse(parts[2]);
                 int width = int.Parse(parts[3]);
-                size = Math.Max(size, checked(offset + width));
+                if (width > 0) fields[uint.Parse(parts[0])] = (offset, width);
             }
         }
-        return size;
+        return fields;
     }
 
     private static ulong LayoutIdOf(Type type)
@@ -79,14 +79,18 @@ internal static class DetachedScripts
     {
         private readonly ScriptOwnerKey _owner;
         private readonly byte[] _fixedBytes;
+        private readonly IReadOnlyDictionary<uint, (int Offset, int Width)> _fields;
         private static long s_storageEpoch = 1_000_000_000;
         private ulong _ownerRevision = 1;
         private ulong _fixedRevision = 1;
 
-        internal DetachedScriptExchange(ScriptOwnerKey owner, int fixedLength)
+        internal DetachedScriptExchange(
+            ScriptOwnerKey owner,
+            IReadOnlyDictionary<uint, (int Offset, int Width)> fields)
         {
             _owner = owner;
-            _fixedBytes = new byte[fixedLength];
+            _fields = fields;
+            _fixedBytes = new byte[fields.Values.Select(field => checked(field.Offset + field.Width)).DefaultIfEmpty().Max()];
         }
 
         public uint Exchange(Span<byte> packet)
@@ -160,6 +164,12 @@ internal static class DetachedScripts
                     packet.Slice(
                         checked((int)patchOwner.PatchesOffset) +
                         index * ScriptPacketWire.MutationPatchSize));
+                var patch = patches[index];
+                var field = _fields[patch.FieldId];
+                if (patch.ValueLength != field.Width)
+                    throw new InvalidOperationException("Detached-script PATCH value has the wrong fixed-field width.");
+                packet.Slice(checked((int)patch.ValueOffset), field.Width)
+                    .CopyTo(_fixedBytes.AsSpan(field.Offset, field.Width));
             }
 
             packet[..usedBytes].Clear();

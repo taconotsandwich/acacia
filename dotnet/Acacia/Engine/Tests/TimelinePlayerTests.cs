@@ -43,7 +43,7 @@ public class TimelinePlayerTests
 
     private static TimelinePlayer MakePlayer(TimelineAsset asset, WrapMode wrap = WrapMode.Once)
     {
-        var player = new TimelinePlayer { WrapMode = wrap };
+        var player = TimelineTestPlayers.Create(wrapMode: wrap);
         player.SetTimeline(asset, RootBindings());
         return player;
     }

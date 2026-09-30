@@ -215,8 +215,8 @@ public class TimelineBlendCoordinatorTests
         var assetA = MakeVec3Asset(id, constantValue: new Vector3(0f, 0f, 0f));
         var assetB = MakeVec3Asset(id, constantValue: new Vector3(10f, 10f, 10f));
 
-        var playerA = new TimelinePlayer { Weight = 0.7f };
-        var playerB = new TimelinePlayer { Weight = 0.3f };
+        var playerA = TimelineTestPlayers.Create(weight: 0.7f);
+        var playerB = TimelineTestPlayers.Create(weight: 0.3f);
         playerA.SetTimeline(assetA, RootBindings());
         playerB.SetTimeline(assetB, RootBindings());
 
@@ -248,8 +248,8 @@ public class TimelineBlendCoordinatorTests
         var assetA = MakeVec3Asset(id, constantValue: new Vector3(5f, 0f, 0f));
         var assetB = MakeVec3Asset(id, constantValue: new Vector3(99f, 0f, 0f));
 
-        var playerA = new TimelinePlayer { Weight = 1f };
-        var playerB = new TimelinePlayer { Weight = 0f };
+        var playerA = TimelineTestPlayers.Create(weight: 1f);
+        var playerB = TimelineTestPlayers.Create(weight: 0f);
         playerA.SetTimeline(assetA, RootBindings());
         playerB.SetTimeline(assetB, RootBindings());
 

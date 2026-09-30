@@ -98,7 +98,7 @@ public class TimelineDataModelTests
     public void TimelineBindingSet_TimeControlBinding_RoundTrips()
     {
         var id = new TimelineBindingId("Clock");
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         var bindings = new TimelineBindingSet().BindTimeControl(id, player);
 
         Assert.True(bindings.HasTimeControl(id));

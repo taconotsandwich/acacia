@@ -57,7 +57,7 @@ public class TimelineIntegrationTests
 
     private static TimelinePlayer Player(TimelineAsset asset, WrapMode wrapMode = WrapMode.Once)
     {
-        var player = new TimelinePlayer { WrapMode = wrapMode };
+        var player = TimelineTestPlayers.Create(wrapMode: wrapMode);
         player.SetTimeline(asset, RootBindings());
         return player;
     }
@@ -313,7 +313,7 @@ public class TimelineIntegrationTests
     [Fact]
     public void Failure_NullTimeline_TickIsNoOpWithoutThrow()
     {
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.Play();
         player.Tick(1f);   // must not throw
         Assert.Equal(PlaybackState.Playing, player.State);

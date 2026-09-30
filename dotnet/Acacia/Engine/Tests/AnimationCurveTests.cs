@@ -278,7 +278,7 @@ public class AnimationCurveTests
         clip.PostExtrapolation = ClipExtrapolation.Hold;
         var track = Track("Switch", typeId);
         track.AddClip(clip);
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(Asset(4f, new[] { track }), RootBindings());
         player.Play();
 

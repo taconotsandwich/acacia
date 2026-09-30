@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Gameplay;
+using Acacia.Engine.Timeline;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -196,6 +197,21 @@ public class Tier1FieldWeaveTests
             fields.Select(field => field.Name));
         Assert.True(fields[2].HasInitializer);
         Assert.Equal("1", fields[2].DefaultValueJson);
+    }
+
+    [Fact]
+    public void Engine_manifest_preserves_timeline_playback_settings()
+    {
+        using var document = JsonDocument.Parse(ReadManifestJson());
+        var player = document.RootElement.GetProperty("types").EnumerateArray()
+            .Single(type => type.GetProperty("fullName").GetString() == typeof(TimelinePlayer).FullName);
+        var fields = player.GetProperty("fixedFields").EnumerateArray()
+            .ToDictionary(field => field.GetProperty("name").GetString()!);
+
+        Assert.Equal(1f, fields["_speed"].GetProperty("defaultValue").GetSingle());
+        Assert.Equal(1f, fields["_weight"].GetProperty("defaultValue").GetSingle());
+        Assert.Equal(0f, fields["_initialTime"].GetProperty("defaultValue").GetSingle());
+        Assert.Equal((int)WrapMode.Once, fields["_wrapMode"].GetProperty("defaultValue").GetInt32());
     }
 
     // ------------------------------------------------------------------

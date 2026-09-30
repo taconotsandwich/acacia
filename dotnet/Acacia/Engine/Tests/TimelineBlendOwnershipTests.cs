@@ -155,7 +155,7 @@ public sealed class TimelineBlendOwnershipTests : IDisposable
         var track = Track("value", typeId);
         track.AddClip(CurveClip("value", 0f, 2f,
             new AnimationCurve<T>(new[] { new Keyframe<T>(0f, value) }, InterpolationMode.Linear)));
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(Asset(4f, new[] { track }), RootBindings(Lamp));
         player.Play();
         return player;

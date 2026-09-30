@@ -237,7 +237,7 @@ public class AnimationPropertyGeneratorTests
         var track = new TimelineTrack(new("Lamp"), "lamp fade", typeId, TimelineTestHelpers.RootBindingId,
             new[] { TimelineTestHelpers.CurveClip("Fade", 0, 1,
                 new AnimationCurve<float>(new[] { new Keyframe<float>(0, 1f) }, InterpolationMode.Linear)) });
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(TimelineTestHelpers.Asset(1f, new[] { track }), TimelineTestHelpers.RootBindings());
         player.ValidateOrThrow();
     }

@@ -86,7 +86,7 @@ public class TimelineSnapshotTests
         actTrack.AddClip(ActivationClip("toggle-c", 1.5f, 0.25f));
 
         var asset = Asset(2f, new[] { posTrack, altTrack, actTrack });
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(asset, RootBindings());
 
         const int totalFrames = 120;
@@ -169,7 +169,7 @@ public class TimelineSnapshotTests
         trackB.AddClip(bClip2);
 
         var asset = Asset(1f, new[] { trackA, trackB });
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(asset, RootBindings());
 
         const int totalFrames = 60;

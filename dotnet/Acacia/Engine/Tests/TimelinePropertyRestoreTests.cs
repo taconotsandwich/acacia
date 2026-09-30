@@ -288,7 +288,7 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
 
     private static TimelinePlayer Play(TimelineAsset asset)
     {
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(asset, RootBindings(Lamp));
         player.Play();
         return player;

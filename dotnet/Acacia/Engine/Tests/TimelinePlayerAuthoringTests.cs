@@ -15,7 +15,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
     private readonly List<string> _errors = new();
     private readonly Node _cube = new(new Entity { Bits = 0x0000_0001_0000_0101 });
     private readonly Node _rig = new(new Entity { Bits = 0x0000_0001_0000_0102 });
-    private readonly TimelinePlayer _director = new();
+    private readonly TimelinePlayer _director = TimelineTestPlayers.Create();
     private readonly AssetRef<NodeAsset> _prop = AssetRef<NodeAsset>.From(AssetId.New());
 
     public TimelinePlayerAuthoringTests()
@@ -56,6 +56,27 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         Assert.Equal(_prop, prop);
         Assert.True(bindings.TryGetTimeline(new("Intro"), out TimelineAsset intro));
         Assert.Same(CachedTimeline(introId), intro);
+    }
+
+    [Fact]
+    public void PlaybackSettings_SurviveStorageRefetchAndDrivePlayback()
+    {
+        var player = TimelineTestPlayers.Create(WrapMode.Loop, speed: 2f, initialTime: 0.75f, weight: 0.3f);
+        ScriptOwnerKey owner = player.PacketOwnerKey;
+        ScriptPacketTransport transport = ScriptOwnerCache.For(owner).Transport;
+        ScriptOwnerCache.Evict(owner);
+        _ = ScriptOwnerCache.For(owner, transport);
+
+        Assert.Equal(WrapMode.Loop, player.WrapMode);
+        Assert.Equal(2f, player.Speed);
+        Assert.Equal(0.75f, player.InitialTime);
+        Assert.Equal(0.3f, player.Weight);
+        player.SetTimeline(new TimelineAsset(TimelineAsset.V1Schema, 1f, [], []), new TimelineBindingSet());
+        player.Play();
+        player.Tick(0.25f);
+        Assert.Equal(0.25f, player.CurrentTime);
+        Assert.Equal(PlaybackState.Playing, player.State);
+        player.Stop();
     }
 
     [Fact]
@@ -112,7 +133,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
     [Fact]
     public void PlayOnStart_WithoutAnyTimeline_ReportsAndDoesNotPlay()
     {
-        TimelinePlayer player = DetachedScripts.Create<TimelinePlayer>();
+        TimelinePlayer player = TimelineTestPlayers.Create();
         player.PlayOnStart = true;
 
         player.Start();
@@ -124,7 +145,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
 
     private static TimelinePlayer CreateAuthoredPlayer(AssetId timeline)
     {
-        TimelinePlayer player = DetachedScripts.Create<TimelinePlayer>();
+        TimelinePlayer player = TimelineTestPlayers.Create();
         player.TimelineAssetRef = AssetRef<TimelineDataAsset>.From(timeline);
         player.PlayOnStart = true;
         Assert.Equal(timeline, player.TimelineAssetRef.Id);

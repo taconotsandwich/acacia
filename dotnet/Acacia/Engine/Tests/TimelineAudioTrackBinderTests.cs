@@ -158,7 +158,7 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
 
     private static TimelinePlayer Player(params TimelineAudioClip[] clips)
     {
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(AudioTimeline(clips), RootBindings(Speaker));
         return player;
     }

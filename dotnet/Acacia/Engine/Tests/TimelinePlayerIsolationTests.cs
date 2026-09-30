@@ -29,7 +29,7 @@ public class TimelinePlayerIsolationTests
 
     private static TimelinePlayer Player(TimelineAsset asset, TimelineBindingSet? bindings = null)
     {
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(asset, bindings ?? RootBindings());
         return player;
     }
@@ -177,7 +177,7 @@ public class TimelinePlayerIsolationTests
         var asset = Asset(1f, new[] { Track("T", id) });
         Player(asset);
 
-        var second = new TimelinePlayer();
+        var second = TimelineTestPlayers.Create();
         Assert.Throws<InvalidOperationException>(() => second.SetTimeline(asset, RootBindings()));
         Assert.Null(second.Timeline);
         Assert.Empty(second.Binders);

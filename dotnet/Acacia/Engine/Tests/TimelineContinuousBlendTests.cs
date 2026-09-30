@@ -148,8 +148,8 @@ public class TimelineContinuousBlendTests
         TimelineRegistry.Reset();
         TimelineRegistry.Register<RecordingBinder<T>>(id);
 
-        var playerA = new TimelinePlayer { Weight = 0.7f };
-        var playerB = new TimelinePlayer { Weight = 0.3f };
+        var playerA = TimelineTestPlayers.Create(weight: 0.7f);
+        var playerB = TimelineTestPlayers.Create(weight: 0.3f);
         playerA.SetTimeline(ConstantAsset(id, first), RootBindings());
         playerB.SetTimeline(ConstantAsset(id, second), RootBindings());
 

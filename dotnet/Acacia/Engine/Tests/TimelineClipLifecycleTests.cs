@@ -444,7 +444,7 @@ public sealed class TimelineClipLifecycleTests : IDisposable
 
     private static TimelinePlayer Player(float duration, WrapMode wrapMode, params TimelineTrack[] tracks)
     {
-        var player = new TimelinePlayer { WrapMode = wrapMode };
+        var player = TimelineTestPlayers.Create(wrapMode: wrapMode);
         player.SetTimeline(Asset(duration, tracks), RootBindings());
         return player;
     }

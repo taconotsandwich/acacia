@@ -31,8 +31,14 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 
     private float _currentTime;
     private float _previousTime;
+    [SerializeField]
     private float _speed = 1f;
+    [SerializeField]
     private float _weight = 1f;
+    [SerializeField]
+    private WrapMode _wrapMode = WrapMode.Once;
+    [SerializeField]
+    private float _initialTime = 0f;
     /// <summary>Playback direction for PingPong mode. +1 forward, -1 backward.</summary>
     private int _direction = 1;
 
@@ -141,7 +147,11 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     }
 
     /// <summary>How playback wraps at the end of the timeline.</summary>
-    public WrapMode WrapMode { get; set; } = WrapMode.Once;
+    public WrapMode WrapMode
+    {
+        get => _wrapMode;
+        set => _wrapMode = value;
+    }
 
     /// <summary>Global speed multiplier applied to every <see cref="Update"/>'s delta time.</summary>
     public float Speed
@@ -151,7 +161,11 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     }
 
     /// <summary>Time offset at which playback begins when <see cref="Play"/> is called.</summary>
-    public float InitialTime { get; set; }
+    public float InitialTime
+    {
+        get => _initialTime;
+        set => _initialTime = value;
+    }
 
     /// <summary>
     /// Blend weight contributed by this player when multiple players drive the same property.
@@ -194,7 +208,15 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     // -----------------------------------------------------------------
 
     /// <summary>Implements <see cref="IUpdate"/>. Delegates to <see cref="Tick"/>.</summary>
-    public void Update() => Tick(Time.DeltaTime);
+    public void Update()
+    {
+        if (State == PlaybackState.Playing && Entity.Inner.Bits != 0 && !IsAlive)
+        {
+            Stop();
+            return;
+        }
+        Tick(Time.DeltaTime);
+    }
 
     /// <summary>
     /// Implements <see cref="ILateUpdate"/>. Triggers the blend coordinator's flush so weighted
@@ -210,16 +232,6 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     internal void Tick(float deltaTime)
     {
         if (State != PlaybackState.Playing) return;
-
-        // Spec 8.5: stop cleanly if the owning entity is gone. Only check when an entity is
-        // actually assigned (bits != 0). The base AcaciaScript follows the same pattern for
-        // its Enabled setter; without the guard, unit tests that exercise the playback math
-        // without standing up the engine would hit an FFI entrypoint that does not exist.
-        if (Entity.Inner.Bits != 0 && !IsAlive)
-        {
-            Stop();
-            return;
-        }
 
         if (Timeline is null) return;
 

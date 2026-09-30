@@ -38,7 +38,7 @@ public class TimelineFailureModeTests
             1f,
             new AnimationCurve<float>(new[] { new Keyframe<float>(0f, 1f) }, InterpolationMode.Linear)));
 
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(
             Asset(
                 duration: 1f,
@@ -73,7 +73,7 @@ public class TimelineFailureModeTests
                 new[] { new Keyframe<float>(0f, 1f), new Keyframe<float>(2f, 5f) },
                 InterpolationMode.Linear)));
 
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(Asset(2f, new[] { track }), RootBindings());
         Assert.Null(Assert.Single(player.Binders));  // resolver could not find a factory
 
@@ -96,7 +96,7 @@ public class TimelineFailureModeTests
         var track = Track("Fire", new TrackTypeId(50001));
         track.AddClip(MethodCallClip("fire", 1f, "DoesNotExistComponent", "Fire"));
 
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(Asset(2f, new[] { track }), RootBindings());
         player.Play();
         Assert.Throws<InvalidOperationException>(() => player.Tick(2f));
@@ -137,7 +137,7 @@ public class TimelineFailureModeTests
     [Fact]
     public void SeekToNegativeTime_ClampsToZero()
     {
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.SetTimeline(Asset(5f), RootBindings());
         player.Play();
         player.Seek(-100f);
@@ -147,7 +147,7 @@ public class TimelineFailureModeTests
     [Fact]
     public void NullTimeline_Seek_DoesNotThrow()
     {
-        var player = new TimelinePlayer();
+        var player = TimelineTestPlayers.Create();
         player.Seek(5f);
         Assert.Equal(5f, player.CurrentTime, Tol);   // Seek without a Timeline accepts the value
     }
@@ -190,8 +190,8 @@ public class TimelineFailureModeTests
         track.AddClip(CurveClip("f", 0f, 2f, curve));
         var asset = Asset(2f, new[] { track });
 
-        var p1 = new TimelinePlayer { Weight = 0f };
-        var p2 = new TimelinePlayer { Weight = 0f };
+        var p1 = TimelineTestPlayers.Create(weight: 0f);
+        var p2 = TimelineTestPlayers.Create(weight: 0f);
         p1.SetTimeline(asset, RootBindings());
         p2.SetTimeline(asset, RootBindings());
         p1.Play(); p2.Play();
