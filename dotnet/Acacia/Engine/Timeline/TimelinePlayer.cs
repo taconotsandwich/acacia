@@ -242,10 +242,13 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
                 break;
 
             default:
-                throw new ArgumentOutOfRangeException(
+                failures.Add(new ArgumentOutOfRangeException(
                     nameof(WrapMode),
                     WrapMode,
-                    "Unsupported timeline wrap mode.");
+                    "Unsupported timeline wrap mode."));
+                Stop(ref failures);
+                failures.ThrowIfAny();
+                return;
         }
 
         EvaluateValueTracks(newTime, ref failures);

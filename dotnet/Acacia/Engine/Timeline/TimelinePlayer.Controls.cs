@@ -118,13 +118,18 @@ public partial class TimelinePlayer {
     /// </summary>
     public void Stop()
     {
+        var failures = new CallbackFailures();
+        Stop(ref failures);
+        failures.ThrowIfAny();
+    }
+
+    private void Stop(ref CallbackFailures failures)
+    {
         State = PlaybackState.Stopped;
         _firedMarkers.Clear();
         _firedMethodCallClips.Clear();
-        var failures = new CallbackFailures();
         ExitAllClips(ref failures);
         ReleaseAllProperties(ref failures);
-        failures.ThrowIfAny();
     }
 
     /// <summary>

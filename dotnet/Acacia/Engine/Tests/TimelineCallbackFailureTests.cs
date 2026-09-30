@@ -99,6 +99,24 @@ public sealed class TimelineCallbackFailureTests : IDisposable
     }
 
     [Fact]
+    public void InvalidWrapMode_StopsAndExitsEveryClipWhileReportingBothFailures()
+    {
+        var player = Player(NewTrack(Clip("A", 0f, 2f)), NewTrack(Clip("B", 0f, 2f)));
+        player.Tick(0.5f);
+        _failOn.Add("exit A");
+        player.WrapMode = (WrapMode)byte.MaxValue;
+
+        var error = Assert.Throws<AggregateException>(() => player.Tick(0.25f));
+
+        Assert.IsType<ArgumentOutOfRangeException>(error.InnerExceptions[0]);
+        Assert.Equal("exit A failed", error.InnerExceptions[1].Message);
+        Assert.Equal(PlaybackState.Stopped, player.State);
+        Assert.Empty(player.EnteredClips);
+        Assert.Equal(new[] { "enter A", "enter B", "exit A", "exit B" }, Transitions);
+        player.Tick(0.25f);
+    }
+
+    [Fact]
     public void SetTimelineWithAnExitThatThrows_StillAssignsTheNewTimeline()
     {
         _failOn.Add("exit A");
