@@ -1,6 +1,6 @@
 use super::{
-    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
-    input_samples,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
 
 const STAGES: usize = 6;
@@ -14,6 +14,16 @@ pub struct Phaser {
 }
 
 impl Phaser {
+    fn snapshot(&self) -> impl serde::Serialize + '_ {
+        (
+            self.values,
+            self.state.as_slice(),
+            self.feedback.as_slice(),
+            self.phase,
+            self.sample_rate,
+        )
+    }
+
     pub const RATE_HZ: usize = 0;
     pub const LOW_HZ: usize = 1;
     pub const HIGH_HZ: usize = 2;
@@ -38,6 +48,45 @@ impl Phaser {
 }
 
 impl DspEffect for Phaser {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        let (values, state, feedback, phase, sample_rate): (
+            [f32; 5],
+            Vec<[f32; STAGES]>,
+            Vec<f32>,
+            f32,
+            u32,
+        ) = snapshot::read(self.kind(), input)?;
+        let state: [[f32; STAGES]; MAX_CHANNELS] = state
+            .try_into()
+            .map_err(|_| DspSnapshotError::InvalidState)?;
+        let feedback: [f32; MAX_CHANNELS] = feedback
+            .try_into()
+            .map_err(|_| DspSnapshotError::InvalidState)?;
+        if !snapshot::parameters(&values, Self::PARAMS)
+            || !(0.0..1.0).contains(&phase)
+            || sample_rate == 0
+            || !state
+                .iter()
+                .flatten()
+                .chain(&feedback)
+                .all(|value| value.is_finite())
+        {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        self.values = values;
+        self.state = state;
+        self.feedback = feedback;
+        self.phase = phase;
+        self.sample_rate = sample_rate;
+        Ok(())
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;

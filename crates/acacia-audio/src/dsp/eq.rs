@@ -1,4 +1,4 @@
-use super::{DspEffect, DspEffectKind, DspParam, Peaking, clamp_param};
+use super::{DspEffect, DspEffectKind, DspParam, DspSnapshotError, Peaking, clamp_param, snapshot};
 use std::f32::consts::FRAC_1_SQRT_2;
 
 pub struct Eq {
@@ -45,6 +45,30 @@ impl Eq {
 }
 
 impl DspEffect for Eq {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(
+            self.kind(),
+            self.bands.each_ref().map(Peaking::snapshot_state),
+        )
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(
+            self.kind(),
+            self.bands.each_ref().map(Peaking::snapshot_state),
+            output,
+        )
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        let [low, low_mid, high_mid, high] = snapshot::read(self.kind(), input)?;
+        self.bands = [
+            Peaking::from_snapshot_state(low)?,
+            Peaking::from_snapshot_state(low_mid)?,
+            Peaking::from_snapshot_state(high_mid)?,
+            Peaking::from_snapshot_state(high)?,
+        ];
+        Ok(())
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
         for band in &mut self.bands {
             band.process(buffer, frames, channels, sample_rate);

@@ -1,13 +1,19 @@
 use super::*;
 
 mod dynamics;
+mod filters;
 
 fn kinds() -> impl Iterator<Item = DspEffectKind> {
     DspEffectKind::ALL.into_iter().take(13).chain([
+        DspEffectKind::Eq,
+        DspEffectKind::Chorus,
+        DspEffectKind::Flanger,
+        DspEffectKind::Phaser,
         DspEffectKind::Tremolo,
         DspEffectKind::Distortion,
         DspEffectKind::Bitcrusher,
         DspEffectKind::Normalize,
+        DspEffectKind::MultibandDynamics,
     ])
 }
 
@@ -28,6 +34,16 @@ fn signal(frames: usize, channels: usize) -> Vec<f32> {
     (0..frames * channels)
         .map(|index| ((index * 31 % 97) as f32 - 48.0) / 64.0)
         .collect()
+}
+
+fn reject<T: serde::Serialize>(effect: &mut dyn DspEffect, state: T) {
+    let before = save(effect);
+    let invalid = postcard::to_stdvec(&(effect.kind() as u8, state)).unwrap();
+    assert_eq!(
+        effect.restore_snapshot(&invalid),
+        Err(DspSnapshotError::InvalidState)
+    );
+    assert_eq!(save(effect), before);
 }
 
 #[test]

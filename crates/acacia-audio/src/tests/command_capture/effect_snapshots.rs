@@ -25,7 +25,7 @@ fn processed(config: &DspEffectConfig) -> PreparedEffect {
         ProcessBlock {
             frames: 145,
             channels: 2,
-            sample_rate: 44100,
+            sample_rate: 48000,
             dsp_sample: 19,
         },
         None,
@@ -37,10 +37,15 @@ fn processed(config: &DspEffectConfig) -> PreparedEffect {
 #[test]
 fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_controls() {
     for kind in DspEffectKind::ALL.into_iter().take(13).chain([
+        DspEffectKind::Eq,
+        DspEffectKind::Chorus,
+        DspEffectKind::Flanger,
+        DspEffectKind::Phaser,
         DspEffectKind::Tremolo,
         DspEffectKind::Distortion,
         DspEffectKind::Bitcrusher,
         DspEffectKind::Normalize,
+        DspEffectKind::MultibandDynamics,
     ]) {
         let config = DspEffectConfig::for_kind(kind).unwrap();
         let mut run = Run::new();

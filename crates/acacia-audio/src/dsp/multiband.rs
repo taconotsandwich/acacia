@@ -3,11 +3,13 @@
 //! three bands sum flat at unity gain. Phase changes, but no lookahead is used.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, HighPass, LowPass, MAX_CHANNELS, clamp_param, db_to_gain,
-    defaults, flush_non_finite, gain_to_db, input_samples, smoothing_coefficient,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, HighPass, LowPass, MAX_CHANNELS,
+    clamp_param, db_to_gain, defaults, flush_non_finite, gain_to_db, input_samples,
+    smoothing_coefficient, snapshot,
 };
 
 mod config;
+mod state;
 pub use config::DynamicsBandConfig;
 
 /// Ratios above one compress, and ratios below one expand. Above the upper
@@ -131,6 +133,16 @@ impl MultibandDynamics {
 }
 
 impl DspEffect for MultibandDynamics {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot_state())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot_state(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        self.restore_state(input)
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;

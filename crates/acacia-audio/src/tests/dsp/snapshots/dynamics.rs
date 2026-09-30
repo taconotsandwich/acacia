@@ -57,16 +57,6 @@ fn processor_snapshots_keep_a_bitcrusher_hold_after_a_downsample_parameter_chang
     assert_ne!(actual[126], actual[125]);
 }
 
-fn reject<T: serde::Serialize>(effect: &mut dyn DspEffect, state: T) {
-    let before = save(effect);
-    let invalid = postcard::to_stdvec(&(effect.kind() as u8, state)).unwrap();
-    assert_eq!(
-        effect.restore_snapshot(&invalid),
-        Err(DspSnapshotError::InvalidState)
-    );
-    assert_eq!(save(effect), before);
-}
-
 #[test]
 fn processor_snapshots_reject_invalid_dynamics_phase_and_held_samples() {
     let mut compressor = Compressor::new(1000);

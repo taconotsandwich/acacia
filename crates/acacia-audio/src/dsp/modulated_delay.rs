@@ -2,8 +2,8 @@ use std::f32::consts::TAU;
 use std::marker::PhantomData;
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
-    input_samples,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
 
 pub type Chorus = ModulatedDelay<ChorusMode>;
@@ -50,6 +50,17 @@ pub struct ModulatedDelay<M: DelayMode> {
 }
 
 impl<M: DelayMode> ModulatedDelay<M> {
+    fn snapshot(&self) -> impl serde::Serialize + '_ {
+        (
+            self.values,
+            &self.lines,
+            self.capacity,
+            self.write,
+            self.phase,
+            self.sample_rate,
+        )
+    }
+
     pub const RATE_HZ: usize = 0;
     pub const DEPTH_MS: usize = 1;
     pub const DELAY_MS: usize = 2;
@@ -72,6 +83,39 @@ impl<M: DelayMode> ModulatedDelay<M> {
 }
 
 impl<M: DelayMode> DspEffect for ModulatedDelay<M> {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        let (values, lines, capacity, write, phase, sample_rate): (
+            [f32; 5],
+            Box<[f32]>,
+            usize,
+            usize,
+            f32,
+            u32,
+        ) = snapshot::read(self.kind(), input)?;
+        if !snapshot::parameters(&values, M::PARAMS)
+            || capacity != self.capacity
+            || lines.len() != self.lines.len()
+            || write >= capacity
+            || !(0.0..1.0).contains(&phase)
+            || sample_rate == 0
+            || !lines.iter().all(|value| value.is_finite())
+        {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        self.values = values;
+        self.lines = lines;
+        self.write = write;
+        self.phase = phase;
+        self.sample_rate = sample_rate;
+        Ok(())
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
