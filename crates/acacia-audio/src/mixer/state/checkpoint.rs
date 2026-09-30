@@ -48,8 +48,12 @@ pub struct RecordedMixerState<
 }
 
 impl MixerEngine {
-    pub(crate) fn write_checkpoint(&self, output: &mut dyn std::io::Write) -> bool {
-        let Some(state) = borrowed::BorrowedMixerState::capture(self) else {
+    pub(crate) fn write_checkpoint(
+        &self,
+        output: &mut dyn std::io::Write,
+        samples: &crate::command_capture::checkpoint::Samples,
+    ) -> bool {
+        let Some(state) = borrowed::BorrowedMixerState::capture(self, samples) else {
             return false;
         };
         serde_json::to_writer(output, &state).is_ok()

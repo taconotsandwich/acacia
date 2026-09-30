@@ -4,7 +4,10 @@ use serde::{Serializer, ser::SerializeSeq};
 pub(super) struct BorrowedMixerState<'a>(&'a MixerEngine);
 
 impl<'a> BorrowedMixerState<'a> {
-    pub(super) fn capture(mixer: &'a MixerEngine) -> Option<Self> {
+    pub(super) fn capture(
+        mixer: &'a MixerEngine,
+        samples: &crate::command_capture::checkpoint::Samples,
+    ) -> Option<Self> {
         if mixer.compensation.is_some() || mixer.transitions.iter().any(Option::is_some) {
             return None;
         }
@@ -37,6 +40,9 @@ impl<'a> BorrowedMixerState<'a> {
                 return None;
             }
             BorrowedPreparedVoice::capture(voice)?;
+            if !samples.capture(voice) {
+                return None;
+            }
         }
         for spatial in &mixer.spatial_voices {
             if spatial.voice.is_some() {
@@ -87,9 +93,13 @@ impl Serialize for Voices<'_> {
             self.0.active_voices.slots().len()
         }))?;
         let mut voice = |value: Option<&ActiveVoice>| {
-            sequence.serialize_element(&value.map(|voice| RecordedMixerVoice {
-                physical_slot: voice.physical_slot,
-                voice: BorrowedPreparedVoice::capture(voice).expect("validated voice"),
+            sequence.serialize_element(&value.map(|voice| {
+                RecordedMixerVoice {
+                    physical_slot: voice.physical_slot,
+                    voice: BorrowedPreparedVoice::capture(voice)
+                        .expect("validated voice")
+                        .without_pcm(),
+                }
             }))
         };
         if self.1 {

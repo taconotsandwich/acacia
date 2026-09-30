@@ -54,6 +54,16 @@ mod transport;
 pub use transport::{RecordedPendingStop, RecordedReverbSends, RecordedVoiceTransport};
 
 impl<'a> BorrowedPreparedVoice<'a> {
+    pub(crate) fn without_pcm(mut self) -> Self {
+        match &mut self.playback.source {
+            BorrowedSource::Buffer { samples, .. } | BorrowedSource::Granular { samples, .. } => {
+                *samples = &[];
+            }
+            _ => {}
+        }
+        self
+    }
+
     pub(crate) fn capture(voice: &'a ActiveVoice) -> Option<Self> {
         let source = match &voice.sample_source {
             VoiceSampleSource::Buffer(samples) if voice.release_source.is_none() => {

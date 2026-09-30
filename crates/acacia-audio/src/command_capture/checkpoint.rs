@@ -9,6 +9,9 @@ use std::{
     },
 };
 
+mod samples;
+pub(crate) use samples::Samples;
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AudioCheckpointStatus {
@@ -24,6 +27,8 @@ pub enum AudioCheckpointStatus {
 pub(crate) struct Checkpoint {
     bytes: Box<[AtomicU8]>,
     length: AtomicUsize,
+    sample_bytes: AtomicUsize,
+    samples: Samples,
     state: AtomicU8,
     pub(crate) receipt: Arc<Receipt>,
 }
@@ -33,26 +38,36 @@ impl Checkpoint {
         Self {
             bytes: (0..capacity).map(|_| AtomicU8::new(0)).collect(),
             length: AtomicUsize::new(0),
+            sample_bytes: AtomicUsize::new(0),
+            samples: Samples::new(),
             state: AtomicU8::new(0),
             receipt: Arc::default(),
         }
     }
 
     pub(crate) fn capture(&self, mixer: &MixerEngine) {
+        let sample_bytes = Samples::bytes(mixer).unwrap_or(usize::MAX);
+        if sample_bytes > self.bytes.len() {
+            self.sample_bytes.store(self.bytes.len(), Ordering::Relaxed);
+            self.state.store(3, Ordering::Release);
+            return;
+        }
+        self.sample_bytes.store(sample_bytes, Ordering::Relaxed);
+        let available = self.bytes.len() - sample_bytes;
         let mut writer = BufferWriter {
-            bytes: &self.bytes,
+            bytes: &self.bytes[..available],
             length: 0,
         };
-        let supported = mixer.write_checkpoint(&mut writer);
+        let supported = mixer.write_checkpoint(&mut writer, &self.samples);
         let state = if !supported {
             2
-        } else if writer.length > self.bytes.len() {
+        } else if writer.length > available {
             3
         } else {
             1
         };
         self.length
-            .store(writer.length.min(self.bytes.len()), Ordering::Relaxed);
+            .store(writer.length.min(available), Ordering::Relaxed);
         self.state.store(state, Ordering::Release);
     }
 
@@ -67,6 +82,7 @@ impl Checkpoint {
         }
         let state = self.state.load(Ordering::Acquire);
         let length = self.length.load(Ordering::Relaxed);
+        let retained = length + self.sample_bytes.load(Ordering::Relaxed);
         if state != 1 {
             return (
                 if state == 3 {
@@ -74,7 +90,7 @@ impl Checkpoint {
                 } else {
                     Unavailable
                 },
-                length,
+                retained,
                 None,
             );
         }
@@ -83,8 +99,14 @@ impl Checkpoint {
             .map(|byte| byte.load(Ordering::Relaxed))
             .collect();
         match serde_json::from_slice(&bytes) {
-            Ok(saved) => (Ready, length, Some(saved)),
-            Err(_) => (Unavailable, length, None),
+            Ok(mut saved) => {
+                if self.samples.restore(&mut saved) {
+                    (Ready, retained, Some(saved))
+                } else {
+                    (Unavailable, retained, None)
+                }
+            }
+            Err(_) => (Unavailable, retained, None),
         }
     }
 }
