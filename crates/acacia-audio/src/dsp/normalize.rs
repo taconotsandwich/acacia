@@ -4,8 +4,8 @@
 //! where it is instead of pulling noise up.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, clamp_param, defaults, flush_non_finite, input_samples,
-    smoothing_coefficient,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, defaults, flush_non_finite,
+    input_samples, smoothing_coefficient, snapshot,
 };
 
 pub struct Normalize {
@@ -19,6 +19,14 @@ pub struct Normalize {
 }
 
 impl Normalize {
+    fn snapshot(&self) -> impl serde::Serialize {
+        (
+            self.values,
+            self.sample_rate,
+            [self.coefficient, self.envelope, self.gain],
+        )
+    }
+
     pub const FADE_MS: usize = 0;
     pub const THRESHOLD: usize = 1;
     pub const MAX_GAIN: usize = 2;
@@ -68,6 +76,31 @@ impl Normalize {
 }
 
 impl DspEffect for Normalize {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        let (values, sample_rate, [coefficient, envelope, gain]): ([f32; 3], u32, [f32; 3]) =
+            snapshot::read(self.kind(), input)?;
+        if !snapshot::parameters(&values, Self::PARAMS)
+            || !(0.0..=1.0).contains(&coefficient)
+            || ![envelope, gain]
+                .iter()
+                .all(|value| value.is_finite() && *value >= 0.0)
+        {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        self.values = values;
+        self.sample_rate = sample_rate;
+        self.coefficient = coefficient;
+        self.envelope = envelope;
+        self.gain = gain;
+        Ok(())
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;

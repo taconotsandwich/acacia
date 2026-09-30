@@ -1,4 +1,7 @@
-use super::{DspEffect, DspEffectKind, DspParam, clamp_param, defaults, input_samples};
+use super::{
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, defaults, input_samples,
+    snapshot,
+};
 
 pub struct Tremolo {
     values: [f32; 2],
@@ -27,6 +30,22 @@ impl Default for Tremolo {
 }
 
 impl DspEffect for Tremolo {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), (self.values, self.phase))
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), (self.values, self.phase), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        let (values, phase): ([f32; 2], f32) = snapshot::read(self.kind(), input)?;
+        if !snapshot::parameters(&values, Self::PARAMS) || !(0.0..1.0).contains(&phase) {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        self.values = values;
+        self.phase = phase;
+        Ok(())
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;

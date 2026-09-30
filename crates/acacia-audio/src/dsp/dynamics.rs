@@ -1,9 +1,12 @@
 //! Linked dynamics processors with fixed state and allocation-free callbacks.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, db_to_gain, defaults,
-    flush_non_finite, frames_for_ms, gain_to_db, input_samples, smoothing_coefficient,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain,
+    defaults, flush_non_finite, frames_for_ms, gain_to_db, input_samples, smoothing_coefficient,
+    snapshot,
 };
+
+mod state;
 
 const MAX_LOOKAHEAD_MS: f32 = 5.0;
 
@@ -68,6 +71,16 @@ impl Compressor {
 }
 
 impl DspEffect for Compressor {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot_state())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot_state(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        self.restore_state(input)
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
@@ -186,6 +199,16 @@ impl Limiter {
 }
 
 impl DspEffect for Limiter {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot_state())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot_state(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        self.restore_state(input)
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
@@ -332,6 +355,16 @@ impl Gate {
 }
 
 impl DspEffect for Gate {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot_state())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot_state(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        self.restore_state(input)
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;

@@ -36,7 +36,12 @@ fn processed(config: &DspEffectConfig) -> PreparedEffect {
 
 #[test]
 fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_controls() {
-    for kind in DspEffectKind::ALL.into_iter().take(10) {
+    for kind in DspEffectKind::ALL.into_iter().take(13).chain([
+        DspEffectKind::Tremolo,
+        DspEffectKind::Distortion,
+        DspEffectKind::Bitcrusher,
+        DspEffectKind::Normalize,
+    ]) {
         let config = DspEffectConfig::for_kind(kind).unwrap();
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();

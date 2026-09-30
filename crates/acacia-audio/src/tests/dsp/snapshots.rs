@@ -1,5 +1,16 @@
 use super::*;
 
+mod dynamics;
+
+fn kinds() -> impl Iterator<Item = DspEffectKind> {
+    DspEffectKind::ALL.into_iter().take(13).chain([
+        DspEffectKind::Tremolo,
+        DspEffectKind::Distortion,
+        DspEffectKind::Bitcrusher,
+        DspEffectKind::Normalize,
+    ])
+}
+
 fn save(effect: &dyn DspEffect) -> Vec<u8> {
     let mut bytes = vec![0; effect.snapshot_size().unwrap()];
     let mut result = Ok(0);
@@ -20,8 +31,8 @@ fn signal(frames: usize, channels: usize) -> Vec<f32> {
 }
 
 #[test]
-fn processor_snapshots_preserve_filters_delay_history_and_cached_gains() {
-    for kind in DspEffectKind::ALL.into_iter().take(10) {
+fn processor_snapshots_preserve_history_and_cached_coefficients() {
+    for kind in kinds() {
         let config = DspEffectConfig::for_kind(kind).unwrap();
         for channels in [1, 2, 8, MAX_CHANNELS] {
             let mut original = config.build(64, channels, 1000);
@@ -43,6 +54,7 @@ fn processor_snapshots_preserve_filters_delay_history_and_cached_gains() {
                 restored.process(&mut actual, frames, channels, rate);
                 assert_eq!(actual, expected, "{kind:?}, {channels}, {rate}");
                 assert_eq!(restored.tail_samples(), original.tail_samples());
+                assert_eq!(restored.latency_frames(), original.latency_frames());
             }
             for effect in [&mut original, &mut restored] {
                 let (min, _, _) = kind.params()[0].float_bounds().unwrap();
@@ -76,7 +88,7 @@ fn processor_snapshots_handle_pan_endpoints_and_delay_zero_without_recomputing()
 
 #[test]
 fn processor_snapshot_failures_preserve_the_destination_and_do_not_allocate_when_writing() {
-    for kind in DspEffectKind::ALL.into_iter().take(10) {
+    for kind in kinds() {
         let mut effect = DspEffectConfig::for_kind(kind).unwrap().build(64, 2, 1000);
         effect.process(&mut signal(317, 2), 317, 2, 1000);
         let bytes = save(effect.as_ref());

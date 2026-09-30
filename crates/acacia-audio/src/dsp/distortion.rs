@@ -1,6 +1,6 @@
 use super::{
-    DspEffect, DspEffectKind, DspParam, clamp_param, db_to_gain, defaults, flush_non_finite,
-    input_samples,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
 
 pub struct Distortion {
@@ -30,6 +30,21 @@ impl Default for Distortion {
 }
 
 impl DspEffect for Distortion {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.values)
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.values, output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        let values: [f32; 3] = snapshot::read(self.kind(), input)?;
+        if !snapshot::parameters(&values, Self::PARAMS) {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        self.values = values;
+        Ok(())
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _sample_rate: u32) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
