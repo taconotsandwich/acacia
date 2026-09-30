@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 pub use crate::voice::fade::RecordedFade;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedPreparedVoice<P = RecordedPlayback, A = Vec<AutomationPoint>> {
+pub struct RecordedPreparedVoice<P = RecordedPlayback, A = Vec<AutomationPoint>, H = Vec<f32>> {
     pub playback: P,
     pub paused: bool,
     pub fade: RecordedFade,
@@ -27,10 +27,13 @@ pub struct RecordedPreparedVoice<P = RecordedPlayback, A = Vec<AutomationPoint>>
     pub transpose_automation: A,
     pub send_automation: [A; crate::voice::routing::MAX_VOICE_SENDS],
     pub analyzers: Vec<Option<super::RecordedAnalyzer>>,
+    pub resample_phase_bits: u64,
+    pub resample_history: H,
+    pub modulators: [Option<super::RecordedModulator>; crate::MAX_MODULATORS],
 }
 
 pub(super) type BorrowedPreparedVoice<'a> =
-    RecordedPreparedVoice<BorrowedPlayback<'a>, &'a [AutomationPoint]>;
+    RecordedPreparedVoice<BorrowedPlayback<'a>, &'a [AutomationPoint], &'a [f32]>;
 
 impl<'a> BorrowedPreparedVoice<'a> {
     pub(super) fn capture(voice: &'a ActiveVoice) -> Option<Self> {
@@ -56,18 +59,14 @@ impl<'a> BorrowedPreparedVoice<'a> {
             || voice.spatializer.is_some()
             || voice.pending_seek.is_some()
             || voice.pending_stop.is_some()
-            || voice.resample_phase != 0.0
             || voice.tail_remaining.is_some()
             || !matches!(voice.state, VoiceState::Playing | VoiceState::Paused)
         {
             return None;
         }
-        let mut modulators = [None; crate::MAX_MODULATORS];
-        for (slot, state) in modulators.iter_mut().zip(&voice.modulators) {
-            if let Some(state) = state {
-                *slot = Some(state.initial_definition()?);
-            }
-        }
+        let modulators = voice
+            .modulators
+            .map(|state| state.map(|state| state.snapshot()));
         let start = RecordedVoiceStart {
             effects: BorrowedEffectChain::capture(&voice.effects)?,
             ambisonic: voice
@@ -84,7 +83,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
                 .ok()?,
             ducking: Default::default(),
             key_off: voice.key_off,
-            modulators,
+            modulators: modulators.map(|state| state.map(|state| state.definition)),
             sends: voice.sends,
             listeners: voice.listeners,
             bus: voice.bus,
@@ -105,6 +104,9 @@ impl<'a> BorrowedPreparedVoice<'a> {
             spatial: voice.spatial.clone(),
         };
         Some(Self {
+            modulators,
+            resample_phase_bits: voice.resample_phase.to_bits(),
+            resample_history: voice.resample_history.samples(),
             playback: BorrowedPlayback {
                 voice_id: voice.id,
                 start,
@@ -153,6 +155,27 @@ impl RecordedPreparedVoice {
             ));
         }
         self.playback.validate(rate)?;
+        let channels = match &self.playback.source {
+            super::RecordedSource::Buffer { channels, .. } => *channels,
+            super::RecordedSource::Stream { stream, .. } => stream.channels,
+            _ => unreachable!("validated clip source"),
+        };
+        crate::resample::ResampleHistory::validate_recorded(&self.resample_history, channels)?;
+        let phase = f64::from_bits(self.resample_phase_bits);
+        if !phase.is_finite()
+            || phase < 0.0
+            || self
+                .modulators
+                .map(|state| state.map(|state| state.definition))
+                != self.playback.start.modulators
+        {
+            return Err(super::replay::invalid(
+                "invalid recorded voice playback history",
+            ));
+        }
+        for modulator in self.modulators.iter().flatten() {
+            modulator.validate()?;
+        }
         if self.analyzers.len() != crate::pcm::MAX_SUBSCRIPTIONS {
             return Err(super::replay::invalid("invalid voice analyzer count"));
         }
@@ -180,8 +203,23 @@ impl RecordedPreparedVoice {
         context: &mut super::graph_replay::ReplayContext,
     ) -> Result<ActiveVoice, AudioError> {
         self.validate(rate)?;
-        let command = self.playback.prepare(layout, rate, context)?;
+        let mut command = self.playback.prepare(layout, rate, context)?;
+        let time_stretch = match &mut command {
+            crate::AudioCommand::PlayVoice { start, .. }
+            | crate::AudioCommand::PlayStream { start, .. } => start.time_stretch.take(),
+            _ => unreachable!("validated clip source"),
+        };
         let mut voice = ActiveVoice::from_prepared(command, rate)?;
+        voice.time_stretch = time_stretch;
+        voice.resample_phase = f64::from_bits(self.resample_phase_bits);
+        voice
+            .resample_history
+            .restore_recorded(&self.resample_history, voice.clip_channels)?;
+        for (slot, recorded) in voice.modulators.iter_mut().zip(self.modulators) {
+            *slot = recorded
+                .map(super::RecordedModulator::prepare)
+                .transpose()?;
+        }
         for (slot, analyzer) in voice.pcm.iter_mut().zip(self.analyzers) {
             *slot = analyzer
                 .map(|analyzer| context.analyzers.prepare(analyzer))

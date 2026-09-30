@@ -1,0 +1,167 @@
+use super::*;
+use crate::command_capture::{
+    analyzers::AnalyzerReplayRegistry,
+    graph_replay::{GraphReplayRegistry, ReplayContext},
+    stream::StreamReplayRegistry,
+    transition_voice::BorrowedPreparedVoice,
+};
+use crate::dsp::chain::EffectChain;
+
+fn context(run: &Run) -> ReplayContext {
+    let capture = run.audio.capture_commands(Default::default()).unwrap();
+    capture.stop();
+    let log = capture.snapshot();
+    ReplayContext {
+        analyzers: AnalyzerReplayRegistry::new(&[], vec![]).unwrap(),
+        streams: StreamReplayRegistry::new(&[], vec![]).unwrap(),
+        graphs: GraphReplayRegistry::new(&log).unwrap(),
+        schedule: crate::clock::deadline::ReplaySchedule::new(run.audio.clock_handle()),
+        decision_failure: Default::default(),
+    }
+}
+
+fn playing(channels: u16, stretch: bool) -> Run {
+    let run = Run::new();
+    let samples: Vec<_> = (0..311 * usize::from(channels))
+        .map(|index| {
+            ((index / usize::from(channels)) as f32 * 0.093
+                + (index % usize::from(channels)) as f32 * 0.17)
+                .sin()
+                * 0.31
+        })
+        .collect();
+    let mut modulators = [None; MAX_MODULATORS];
+    modulators[0] = Some(Modulator::volume(ModulatorSource::Random {
+        min: 0.5,
+        max: 0.9,
+        rate_hz: 799.1,
+        seed: 717,
+    }));
+    modulators[1] = Some(Modulator::volume(ModulatorSource::Lfo {
+        waveform: LfoWaveform::Triangle,
+        frequency_hz: 701.7,
+        phase: 0.13,
+        min: 0.3,
+        max: 0.9,
+    }));
+    run.audio
+        .try_send(AudioCommand::PlayVoice {
+            voice_id: VoiceId(77),
+            source: crate::voice::source::VoiceSource::Buffer,
+            clip_data: samples.into(),
+            clip_sample_rate: 44100,
+            clip_channels: channels,
+            start: VoiceStart {
+                resample_history: PreparedResampleHistory::new(channels).unwrap(),
+                looping: true,
+                loop_region: Some(17..291),
+                playback_rate: 0.913,
+                fade_in: Fade::s_curve(0.013),
+                modulators,
+                effects: EffectChain::from_config(
+                    &[DspEffectConfig::Delay {
+                        time_ms: 0.5,
+                        feedback: 0.3,
+                        mix: 0.17,
+                    }],
+                    RenderLimits::new(64, 2),
+                    48000,
+                ),
+                time_stretch: stretch.then(|| {
+                    Box::new(crate::voice::time_stretch::PreparedTimeStretch::new(
+                        TimeStretchOptions {
+                            tempo: 0.73,
+                            transpose_semitones: 3.7,
+                            quality: TimeStretchQuality::LowLatency,
+                        },
+                        usize::from(channels),
+                        44100,
+                    ))
+                }),
+                ..Default::default()
+            },
+        })
+        .unwrap();
+    run
+}
+
+fn record(run: &Run) -> RecordedPreparedVoice {
+    let voice = run.mixer.active_voices.get(&VoiceId(77)).unwrap();
+    let borrowed = BorrowedPreparedVoice::capture(voice).unwrap();
+    let bytes = serde_json::to_vec(&borrowed).unwrap();
+    serde_json::from_slice(&bytes).unwrap()
+}
+
+#[test]
+fn command_capture_voice_history_continues_resampling_modulation_effects_and_loops() {
+    for channels in [1, 2, 9, 64] {
+        for history in [1, 17, 129] {
+            compare(channels, history, false);
+        }
+    }
+    for channels in [1, 2] {
+        compare(channels, 2173, true);
+    }
+}
+
+fn compare(channels: u16, history: usize, stretch: bool) {
+    let mut original = playing(channels, stretch);
+    original.render(history);
+    let recorded = record(&original);
+    if history > 1 {
+        assert!(!recorded.resample_history.is_empty());
+    }
+    if !stretch {
+        assert_ne!(recorded.resample_phase_bits, 0);
+    }
+    let mut restored = Run::new();
+    let voice = recorded
+        .prepare(&SpeakerLayout::stereo(), 48000, &mut context(&restored))
+        .unwrap();
+    restored.mixer.active_voices.insert(voice);
+    restored.mixer.clock.advance(history as u64);
+    original.samples.clear();
+    for frames in [1, 37, 64, 103, 711] {
+        original.render(frames);
+        restored.render(frames);
+        assert_eq!(
+            original.samples, restored.samples,
+            "channels {channels}, history {history}, stretch {stretch}, chunk {frames}"
+        );
+        let original = original.mixer.active_voices.get(&VoiceId(77)).unwrap();
+        let restored = restored.mixer.active_voices.get(&VoiceId(77)).unwrap();
+        assert_eq!(original.playback_position, restored.playback_position);
+        assert_eq!(
+            original.resample_phase.to_bits(),
+            restored.resample_phase.to_bits()
+        );
+    }
+}
+
+#[test]
+fn command_capture_voice_history_rejects_invalid_samples_phase_and_modulator_definitions() {
+    let mut run = playing(2, false);
+    run.render(37);
+    let recorded = record(&run);
+    for fault in 0..7 {
+        let mut broken = recorded.clone();
+        match fault {
+            0 => broken.resample_phase_bits = f64::NAN.to_bits(),
+            1 => broken.resample_phase_bits = (-0.1_f64).to_bits(),
+            2 => {
+                broken.resample_history.pop();
+            }
+            3 => broken.resample_history[0] = f32::INFINITY,
+            4 => broken.resample_history.resize(1000, 0.0),
+            5 => broken.modulators[0] = None,
+            6 => broken.modulators[0].as_mut().unwrap().phase_bits = 1_f64.to_bits(),
+            _ => unreachable!(),
+        }
+        assert!(
+            broken
+                .prepare(&SpeakerLayout::stereo(), 48000, &mut context(&run))
+                .is_err(),
+            "fault {fault}"
+        );
+    }
+}

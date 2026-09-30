@@ -347,9 +347,6 @@ pub(crate) struct ModulatorState {
 }
 
 impl ModulatorState {
-    pub(crate) fn initial_definition(&self) -> Option<Modulator> {
-        (self.seconds == 0.0).then_some(self.definition)
-    }
     pub(crate) fn control(&mut self, action: ModulatorAction) {
         if action.validate(self.definition).is_err() {
             return;

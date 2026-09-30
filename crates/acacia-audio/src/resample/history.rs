@@ -65,6 +65,45 @@ impl ResampleHistory {
         &self.prepared.samples.as_deref().unwrap_or(&self.samples)[..self.len]
     }
 
+    pub(crate) fn validate_recorded(
+        samples: &[f32],
+        channels: u16,
+    ) -> Result<(), crate::AudioError> {
+        let channels = usize::from(channels);
+        if channels == 0
+            || channels > crate::MAX_AUDIO_CHANNELS
+            || samples.len() > super::filter::HALF * channels
+            || !samples.len().is_multiple_of(channels)
+            || samples.iter().any(|sample| !sample.is_finite())
+        {
+            return Err(crate::channels::invalid(
+                "invalid recorded resampling history",
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn restore_recorded(
+        &mut self,
+        samples: &[f32],
+        channels: u16,
+    ) -> Result<(), crate::AudioError> {
+        Self::validate_recorded(samples, channels)?;
+        if !self.supports(usize::from(channels)) {
+            return Err(crate::channels::invalid(
+                "recorded resampling history exceeds prepared capacity",
+            ));
+        }
+        let storage = self
+            .prepared
+            .samples
+            .as_deref_mut()
+            .unwrap_or(&mut self.samples);
+        storage[..samples.len()].copy_from_slice(samples);
+        self.len = samples.len();
+        Ok(())
+    }
+
     pub(crate) fn advance(&mut self, input: &[f32], consumed: usize, channels: usize) {
         self.advance_channels(input, consumed, channels, 0..channels);
     }

@@ -41,6 +41,8 @@ mod time_stretch_state;
 mod transition_streams;
 #[path = "transitions.rs"]
 mod transitions;
+#[path = "voice_history.rs"]
+mod voice_history;
 
 struct Run {
     audio: AudioState,
