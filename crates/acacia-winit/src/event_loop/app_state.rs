@@ -10,6 +10,8 @@ impl AcaciaApp {
             app,
             #[cfg(target_os = "ios")]
             scene_state: ios_scene::SceneState::default(),
+            #[cfg(target_os = "ios")]
+            scene_key_window: None,
             windows: BTreeMap::new(),
             native_window_ids: HashMap::new(),
             surfaces: BTreeMap::new(),
@@ -344,6 +346,12 @@ impl AcaciaApp {
         if let Some(events) = self.app.world.get_resource_mut::<WindowEvents>() {
             events.push(id, kind);
         }
+    }
+
+    fn report_window_focus(&mut self, id: AcaciaWindowId, focused: bool) {
+        self.update_window_state(id, |state| state.focused = focused);
+        self.push_window_event(id, WindowEventKind::Focused(focused));
+        self.apply_text_capture(id);
     }
 
     fn ensure_window_state_from_descriptor(

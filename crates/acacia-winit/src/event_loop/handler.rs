@@ -11,7 +11,10 @@ impl AcaciaApp {
             work.suspended = false;
             work.reconfigured();
             self.update_window_state(PRIMARY_WINDOW_ID, |state| {
-                state.focused = true;
+                #[cfg(not(target_os = "ios"))]
+                {
+                    state.focused = true;
+                }
                 state.resized = true;
             });
             self.request_frame();
@@ -255,12 +258,18 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             WindowEvent::Focused(focused) => {
+                // A key-window notification does not activate an inactive
+                // scene. Use its payload: winit delivers becomeKeyWindow
+                // before UIKit has updated isKeyWindow.
+                #[cfg(target_os = "ios")]
+                let focused = {
+                    if focused {
+                        self.scene_key_window = Some(id);
+                    }
+                    ios_scene::snapshot().window_focused(focused)
+                };
                 tracing::trace!(target: "acacia_winit::frame", ?id, focused, "window focus");
-                self.update_window_state(id, |ws| {
-                    ws.focused = focused;
-                });
-                self.push_window_event(id, WindowEventKind::Focused(focused));
-                self.apply_text_capture(id);
+                self.report_window_focus(id, focused);
             }
 
             WindowEvent::Occluded(occluded) => {

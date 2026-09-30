@@ -11,6 +11,9 @@ impl AcaciaApp {
         let next = ios_scene::snapshot();
         let transition = self.scene_state.transition_to(next);
         if transition.suspend {
+            if let Some((&id, _)) = self.windows.iter().find(|(_, window)| window.has_focus()) {
+                self.scene_key_window = Some(id);
+            }
             self.suspend_primary_window();
             self.surfaces.clear();
             for work in self.surface_work.values_mut() {
@@ -18,10 +21,21 @@ impl AcaciaApp {
             }
             let ids: Vec<_> = self.windows.keys().copied().collect();
             for id in ids {
-                self.update_window_state(id, |state| state.focused = false);
-                self.push_window_event(id, WindowEventKind::Focused(false));
+                self.report_window_focus(id, false);
             }
-            self.touch_slots.fill(None);
+            for slot in 0..self.touch_slots.len() {
+                if self.touch_slots[slot].take().is_some() {
+                    emit_touch_control_events(
+                        slot,
+                        TouchKind::Canceled,
+                        [0.0; 2],
+                        None,
+                        |path, value| {
+                            self.push_input(path.to_owned(), value);
+                        },
+                    );
+                }
+            }
         }
         if transition.detach {
             // Preserve each logical/native window and its configuration across
@@ -35,8 +49,10 @@ impl AcaciaApp {
             }
         }
         if transition.resume {
-            for window in self.windows.values() {
-                if let Err(error) = ios_scene::attach_window(window) {
+            for (id, window) in &self.windows {
+                if let Err(error) =
+                    ios_scene::attach_window(window, Some(*id) == self.scene_key_window)
+                {
                     tracing::error!(%error, "failed to reattach window to UIKit scene");
                     event_loop.exit();
                     return;
@@ -50,6 +66,11 @@ impl AcaciaApp {
                 let work = self.surface_work.entry(id).or_default();
                 work.suspended = false;
                 work.reconfigured();
+                let key = self
+                    .windows
+                    .get(&id)
+                    .is_some_and(|window| window.has_focus());
+                self.report_window_focus(id, ios_scene::snapshot().window_focused(key));
             }
         }
     }

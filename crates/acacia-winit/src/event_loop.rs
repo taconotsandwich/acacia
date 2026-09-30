@@ -222,6 +222,8 @@ struct AcaciaApp {
     app: AppOwner,
     #[cfg(target_os = "ios")]
     scene_state: ios_scene::SceneState,
+    #[cfg(target_os = "ios")]
+    scene_key_window: Option<AcaciaWindowId>,
     windows: BTreeMap<AcaciaWindowId, Arc<Window>>,
     native_window_ids: HashMap<WinitWindowId, AcaciaWindowId>,
     surfaces: BTreeMap<AcaciaWindowId, Surface>,

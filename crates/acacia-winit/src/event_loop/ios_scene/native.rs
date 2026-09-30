@@ -139,7 +139,7 @@ pub(in super::super) fn snapshot() -> SceneState {
     })
 }
 
-pub(in super::super) fn attach_window(window: &Window) -> Result<(), &'static str> {
+pub(in super::super) fn attach_window(window: &Window, make_key: bool) -> Result<(), &'static str> {
     MainThreadMarker::new().ok_or("UIKit window attachment requires the main thread")?;
     // Clone outside the borrow: UIKit calls can synchronously invoke delegates.
     let scene = HOST
@@ -147,9 +147,18 @@ pub(in super::super) fn attach_window(window: &Window) -> Result<(), &'static st
         .ok_or("no connected application scene")?;
     let native = native_window(window)?;
     unsafe {
+        // An ordinary activation retains its window association and key
+        // status. Do not refocus every window while resuming its surface.
+        if native.windowScene().as_deref() == Some(&*scene) {
+            return Ok(());
+        }
         native.setWindowScene(Some(&scene));
         native.setFrame(scene.coordinateSpace().bounds());
-        native.makeKeyAndVisible();
+        if make_key {
+            native.makeKeyAndVisible();
+        } else {
+            native.setHidden(false);
+        }
         native.layoutIfNeeded();
         if native.windowScene().as_deref() != Some(&*scene) {
             return Err("UIKit did not attach the window to its application scene");
