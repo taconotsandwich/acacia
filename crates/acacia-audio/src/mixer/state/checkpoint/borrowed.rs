@@ -28,14 +28,11 @@ impl<'a> BorrowedMixerState<'a> {
                 .flatten()
                 .map(|scheduled| &scheduled.voice),
         ) {
-            if voice.group_start.is_some() || voice.time_stretch_routes.iter().any(Option::is_some)
-            {
+            if voice.group_start.is_some() {
                 return None;
             }
-            if matches!(
-                voice.sample_source,
-                VoiceSampleSource::Stream(_) | VoiceSampleSource::Graph(_)
-            ) || voice.pcm.iter().any(Option::is_some)
+            if matches!(voice.sample_source, VoiceSampleSource::Graph(_))
+                || voice.pcm.iter().any(Option::is_some)
             {
                 return None;
             }

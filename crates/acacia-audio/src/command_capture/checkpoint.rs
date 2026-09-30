@@ -10,6 +10,7 @@ use std::{
 };
 
 mod samples;
+mod streams;
 pub(crate) use samples::Samples;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,23 +30,28 @@ pub(crate) struct Checkpoint {
     length: AtomicUsize,
     sample_bytes: AtomicUsize,
     samples: Samples,
+    streams: streams::Streams,
     state: AtomicU8,
     pub(crate) receipt: Arc<Receipt>,
 }
 
 impl Checkpoint {
-    pub(super) fn new(capacity: usize) -> Self {
+    pub(super) fn new(
+        capacity: usize,
+        inputs: Arc<super::observations::InputCaptureBuffer>,
+    ) -> Self {
         Self {
             bytes: (0..capacity).map(|_| AtomicU8::new(0)).collect(),
             length: AtomicUsize::new(0),
             sample_bytes: AtomicUsize::new(0),
             samples: Samples::new(),
+            streams: streams::Streams::new(inputs),
             state: AtomicU8::new(0),
             receipt: Arc::default(),
         }
     }
 
-    pub(crate) fn capture(&self, mixer: &MixerEngine) {
+    pub(crate) fn capture(&self, mixer: &mut MixerEngine) {
         let sample_bytes = Samples::bytes(mixer).unwrap_or(usize::MAX);
         if sample_bytes > self.bytes.len() {
             self.sample_bytes.store(self.bytes.len(), Ordering::Relaxed);
@@ -53,6 +59,10 @@ impl Checkpoint {
             return;
         }
         self.sample_bytes.store(sample_bytes, Ordering::Relaxed);
+        if !self.streams.attach(mixer) {
+            self.state.store(2, Ordering::Release);
+            return;
+        }
         let available = self.bytes.len() - sample_bytes;
         let mut writer = BufferWriter {
             bytes: &self.bytes[..available],

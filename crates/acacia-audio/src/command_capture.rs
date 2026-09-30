@@ -33,7 +33,7 @@ pub use decision::RecordedDecision;
 pub(crate) mod transition_voice;
 pub use transition_voice::{
     RecordedFade, RecordedPendingStop, RecordedPreparedVoice, RecordedReverbSends,
-    RecordedVoiceTransport,
+    RecordedStreamRoute, RecordedVoiceTransport,
 };
 mod transition;
 pub use commands::RecordedAudioCommand;
@@ -316,12 +316,16 @@ impl CaptureSlot {
             });
         }
         let timeline = Arc::new(timeline::Timeline::new(options.max_render_blocks));
+        let inputs = Arc::new(observations::InputCaptureBuffer::new(
+            options.max_input_bytes,
+            Arc::clone(&timeline),
+        ));
         let shared = Arc::new(Shared {
-            checkpoint: Arc::new(checkpoint::Checkpoint::new(options.max_checkpoint_bytes)),
-            inputs: Arc::new(observations::InputCaptureBuffer::new(
-                options.max_input_bytes,
-                Arc::clone(&timeline),
+            checkpoint: Arc::new(checkpoint::Checkpoint::new(
+                options.max_checkpoint_bytes,
+                Arc::clone(&inputs),
             )),
+            inputs,
             config: config.clone(),
             timeline,
             sample_rate: config.sample_rate,

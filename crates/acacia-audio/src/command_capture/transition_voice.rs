@@ -16,12 +16,14 @@ pub use crate::voice::fade::RecordedFade;
 pub struct RecordedPreparedVoice<
     P = RecordedPlayback,
     A = Vec<AutomationPoint>,
-    H = Vec<f32>,
+    H = Vec<u32>,
     D = super::RecordedAnalyzer,
     S = Vec<u8>,
 > {
     pub playback: P,
     pub source_snapshot: Option<S>,
+    pub release_snapshot: Option<S>,
+    pub stream_routes: [Option<RecordedStreamRoute>; 2],
     pub state: VoiceState,
     pub transport: RecordedVoiceTransport,
     pub reverb: RecordedReverbSends,
@@ -38,19 +40,21 @@ pub struct RecordedPreparedVoice<
     pub send_automation: [A; crate::voice::routing::MAX_VOICE_SENDS],
     pub analyzers: [Option<D>; crate::pcm::MAX_SUBSCRIPTIONS],
     pub resample_phase_bits: u64,
-    pub resample_history: H,
+    pub resample_history_bits: H,
     pub modulators: [Option<super::RecordedModulator>; crate::MAX_MODULATORS],
 }
 
 pub(crate) type BorrowedPreparedVoice<'a> = RecordedPreparedVoice<
     BorrowedPlayback<'a>,
     &'a [AutomationPoint],
-    &'a [f32],
+    super::processor_snapshot::BorrowedSampleBits<'a>,
     super::RecordedAnalyzer<&'a super::RecordedAnalyzerDefinition>,
     super::processor_snapshot::BorrowedSnapshot<'a>,
 >;
 
+mod streams;
 mod transport;
+pub use streams::RecordedStreamRoute;
 pub use transport::{RecordedPendingStop, RecordedReverbSends, RecordedVoiceTransport};
 
 impl<'a> BorrowedPreparedVoice<'a> {
@@ -75,9 +79,9 @@ impl<'a> BorrowedPreparedVoice<'a> {
                 }
             }
             VoiceSampleSource::Stream(stream) => BorrowedSource::Stream {
-                stream: stream.recorded_initial_stream()?,
+                stream: stream.recorded_stream()?,
                 release: match &voice.release_source {
-                    Some(release) => Some(release.recorded_initial_stream()?),
+                    Some(release) => Some(release.recorded_stream()?),
                     None => None,
                 },
             },
@@ -103,6 +107,9 @@ impl<'a> BorrowedPreparedVoice<'a> {
             }
             VoiceSampleSource::Granular(source) => {
                 Some(super::processor_snapshot::BorrowedSnapshot::granular(source).ok()?)
+            }
+            VoiceSampleSource::Stream(source) => {
+                Some(super::processor_snapshot::BorrowedSnapshot::stream(source).ok()?)
             }
             _ => None,
         };
@@ -161,13 +168,22 @@ impl<'a> BorrowedPreparedVoice<'a> {
             }
         }
         Some(Self {
+            stream_routes: streams::capture(voice)?,
             source_snapshot,
+            release_snapshot: voice
+                .release_source
+                .as_ref()
+                .map(super::processor_snapshot::BorrowedSnapshot::stream)
+                .transpose()
+                .ok()?,
             transport: RecordedVoiceTransport::capture(voice)?,
             reverb: RecordedReverbSends::capture(&voice.reverb)?,
             listener_occlusion: voice.listener_occlusion,
             modulators,
             resample_phase_bits: voice.resample_phase.to_bits(),
-            resample_history: voice.resample_history.samples(),
+            resample_history_bits: super::processor_snapshot::BorrowedSampleBits(
+                voice.resample_history.samples(),
+            ),
             playback: BorrowedPlayback {
                 voice_id: voice.id,
                 start,
@@ -192,16 +208,19 @@ impl<'a> BorrowedPreparedVoice<'a> {
 impl RecordedPreparedVoice {
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
         let prepared = match &self.playback.source {
-            super::RecordedSource::Buffer { .. } => self.source_snapshot.is_none(),
+            super::RecordedSource::Buffer { .. } => {
+                self.source_snapshot.is_none() && self.release_snapshot.is_none()
+            }
             super::RecordedSource::Stream { stream, release } => {
-                self.source_snapshot.is_none()
+                self.source_snapshot.is_some()
+                    && self.release_snapshot.is_some() == release.is_some()
                     && stream.claimed_cursor.is_some()
                     && release
                         .as_ref()
                         .is_none_or(|release| release.claimed_cursor.is_some())
             }
             super::RecordedSource::Oscillator { .. } | super::RecordedSource::Granular { .. } => {
-                self.source_snapshot.is_some()
+                self.source_snapshot.is_some() && self.release_snapshot.is_none()
             }
             _ => false,
         };
@@ -211,13 +230,24 @@ impl RecordedPreparedVoice {
             ));
         }
         self.playback.validate(rate)?;
+        streams::validate(self.stream_routes, &self.playback.source)?;
         let channels = match &self.playback.source {
             super::RecordedSource::Buffer { channels, .. } => *channels,
             super::RecordedSource::Stream { stream, .. } => stream.channels,
             super::RecordedSource::Oscillator { .. } | super::RecordedSource::Granular { .. } => 1,
             _ => unreachable!("validated source"),
         };
-        crate::resample::ResampleHistory::validate_recorded(&self.resample_history, channels)?;
+        crate::resample::ResampleHistory::validate_recorded(&self.resample_history_bits, channels)?;
+        if !matches!(self.playback.source, super::RecordedSource::Stream { .. })
+            && self
+                .resample_history_bits
+                .iter()
+                .any(|bits| !f32::from_bits(*bits).is_finite())
+        {
+            return Err(super::replay::invalid(
+                "non-finite buffered resampling history",
+            ));
+        }
         let phase = f64::from_bits(self.resample_phase_bits);
         if !phase.is_finite()
             || phase < 0.0
@@ -278,15 +308,25 @@ impl RecordedPreparedVoice {
             match &mut voice.sample_source {
                 VoiceSampleSource::Oscillator(source) => source.load_snapshot(&snapshot),
                 VoiceSampleSource::Granular(source) => source.load_snapshot(&snapshot),
+                VoiceSampleSource::Stream(source) => source.load_snapshot(&snapshot),
                 _ => unreachable!("validated source snapshot"),
             }
-            .map_err(|_| super::replay::invalid("invalid generator playback state"))?;
+            .map_err(|_| super::replay::invalid("invalid source playback state"))?;
         }
+        if let Some(snapshot) = self.release_snapshot {
+            voice
+                .release_source
+                .as_mut()
+                .expect("validated release source")
+                .load_snapshot(&snapshot)
+                .map_err(|_| super::replay::invalid("invalid release playback state"))?;
+        }
+        streams::restore(self.stream_routes, &mut voice);
         voice.time_stretch = time_stretch;
         voice.resample_phase = f64::from_bits(self.resample_phase_bits);
         voice
             .resample_history
-            .restore_recorded(&self.resample_history, voice.clip_channels)?;
+            .restore_recorded(&self.resample_history_bits, voice.clip_channels)?;
         for (slot, recorded) in voice.modulators.iter_mut().zip(self.modulators) {
             *slot = recorded
                 .map(super::RecordedModulator::prepare)

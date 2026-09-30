@@ -22,7 +22,7 @@ pub(crate) struct StreamReplacement {
 #[derive(Debug)]
 #[allow(
     clippy::large_enum_variant,
-    reason = "a stream replacement must not allocate a box on the callback"
+    reason = "queuing a stream replacement must not allocate a box on the callback"
 )]
 pub(crate) enum SeekTarget {
     Frame(u64),

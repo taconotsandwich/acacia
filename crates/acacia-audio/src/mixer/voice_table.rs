@@ -276,6 +276,10 @@ impl ScheduledTable {
         &self.slots
     }
 
+    pub(crate) fn slots_mut(&mut self) -> &mut [Option<ScheduledVoice>] {
+        &mut self.slots
+    }
+
     pub(crate) fn drain(&mut self, mut take: impl FnMut(ScheduledVoice)) {
         for slot in &mut self.slots {
             if let Some(voice) = slot.take() {

@@ -5,7 +5,7 @@ use crate::command_capture::stream::{
 
 impl StreamingVoiceConsumer {
     pub(crate) fn capture_reads(&mut self, trace: StreamTrace) {
-        self.trace = Some(Arc::new(trace));
+        self.trace = Some(trace);
     }
     pub(crate) fn recording_id(&self) -> Option<u64> {
         self.trace.as_ref().map(|trace| trace.id)
@@ -42,7 +42,14 @@ impl StreamingVoiceConsumer {
 
 impl StreamingVoiceSource {
     pub(crate) fn capture_reads(&mut self, trace: StreamTrace) {
-        self.trace = Some(Arc::new(trace));
+        self.trace = Some(trace);
+    }
+
+    pub(crate) fn replace_capture_reads(
+        &mut self,
+        trace: Option<StreamTrace>,
+    ) -> Option<StreamTrace> {
+        std::mem::replace(&mut self.trace, trace)
     }
 
     pub(crate) fn clear_capture_reads(&mut self) {
@@ -53,6 +60,10 @@ impl StreamingVoiceSource {
         if self.read_started || self.decoded_frames != 0 || self.input_ended {
             return None;
         }
+        self.recorded_stream()
+    }
+
+    pub(crate) fn recorded_stream(&self) -> Option<crate::command_capture::RecordedStream> {
         Some(crate::command_capture::RecordedStream {
             id: self.trace.as_ref()?.id,
             sample_rate: self.ring.sample_rate,

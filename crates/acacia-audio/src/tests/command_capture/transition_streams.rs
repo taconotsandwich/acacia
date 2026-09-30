@@ -292,7 +292,7 @@ fn command_capture_prepared_stream_admission_failure_detaches_the_read_recorder(
 }
 
 #[test]
-fn command_capture_does_not_silently_reset_an_already_read_transition_stream() {
+fn command_capture_preserves_an_already_read_transition_stream() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let old = old_voice(&mut run);
@@ -310,10 +310,8 @@ fn command_capture_does_not_silently_reset_an_already_read_transition_stream() {
         .try_send(AudioCommand::TransitionGroup(next))
         .unwrap();
     run.render(711);
-    capture.stop();
-    let log = capture.snapshot();
-    assert_eq!(log.status.unavailable, 1);
-    assert!(log.stream_observations.is_empty());
-    assert!(AudioCommandReplay::new(log).is_err());
     assert!(run.samples[120..].iter().any(|sample| *sample < 0.0));
+    let log = finish(run, capture);
+    assert_eq!(log.status.unavailable, 0);
+    assert!(!log.stream_observations.is_empty());
 }

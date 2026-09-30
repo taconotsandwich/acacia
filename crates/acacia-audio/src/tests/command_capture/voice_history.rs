@@ -21,7 +21,7 @@ pub(super) fn context(run: &Run) -> ReplayContext {
     let log = capture.snapshot();
     ReplayContext {
         analyzers: AnalyzerReplayRegistry::new(&[], vec![]).unwrap(),
-        streams: StreamReplayRegistry::new(&[], vec![]).unwrap(),
+        streams: StreamReplayRegistry::new(&[], vec![], None).unwrap(),
         graphs: GraphReplayRegistry::new(&log).unwrap(),
         schedule: crate::clock::deadline::ReplaySchedule::new(run.audio.clock_handle()),
         decision_failure: Default::default(),
@@ -125,7 +125,7 @@ fn compare(channels: u16, history: usize, stretch: bool) {
     original.render(history);
     let recorded = record(&original);
     if history > 1 {
-        assert!(!recorded.resample_history.is_empty());
+        assert!(!recorded.resample_history_bits.is_empty());
     }
     if !stretch {
         assert_ne!(recorded.resample_phase_bits, 0);
@@ -165,10 +165,10 @@ fn command_capture_voice_history_rejects_invalid_samples_phase_and_modulator_def
             0 => broken.resample_phase_bits = f64::NAN.to_bits(),
             1 => broken.resample_phase_bits = (-0.1_f64).to_bits(),
             2 => {
-                broken.resample_history.pop();
+                broken.resample_history_bits.pop();
             }
-            3 => broken.resample_history[0] = f32::INFINITY,
-            4 => broken.resample_history.resize(1000, 0.0),
+            3 => broken.resample_history_bits[0] = f32::INFINITY.to_bits(),
+            4 => broken.resample_history_bits.resize(1000, 0),
             5 => broken.modulators[0] = None,
             6 => broken.modulators[0].as_mut().unwrap().phase_bits = 1_f64.to_bits(),
             _ => unreachable!(),

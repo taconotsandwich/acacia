@@ -250,7 +250,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     let mut registry =
         crate::command_capture::graph_replay::GraphReplayRegistry::new(&log).unwrap();
     let mut streams =
-        crate::command_capture::stream::StreamReplayRegistry::new(&log.commands, Vec::new())
+        crate::command_capture::stream::StreamReplayRegistry::new(&log.commands, Vec::new(), None)
             .unwrap();
     let RecordedAudioCommand::Playback { playback } = log.commands.remove(0).command else {
         panic!("playback")

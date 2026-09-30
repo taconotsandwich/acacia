@@ -66,7 +66,7 @@ impl ResampleHistory {
     }
 
     pub(crate) fn validate_recorded(
-        samples: &[f32],
+        samples: &[u32],
         channels: u16,
     ) -> Result<(), crate::AudioError> {
         let channels = usize::from(channels);
@@ -74,7 +74,6 @@ impl ResampleHistory {
             || channels > crate::MAX_AUDIO_CHANNELS
             || samples.len() > super::filter::HALF * channels
             || !samples.len().is_multiple_of(channels)
-            || samples.iter().any(|sample| !sample.is_finite())
         {
             return Err(crate::channels::invalid(
                 "invalid recorded resampling history",
@@ -85,7 +84,7 @@ impl ResampleHistory {
 
     pub(crate) fn restore_recorded(
         &mut self,
-        samples: &[f32],
+        samples: &[u32],
         channels: u16,
     ) -> Result<(), crate::AudioError> {
         Self::validate_recorded(samples, channels)?;
@@ -99,7 +98,9 @@ impl ResampleHistory {
             .samples
             .as_deref_mut()
             .unwrap_or(&mut self.samples);
-        storage[..samples.len()].copy_from_slice(samples);
+        for (destination, bits) in storage.iter_mut().zip(samples) {
+            *destination = f32::from_bits(*bits);
+        }
         self.len = samples.len();
         Ok(())
     }

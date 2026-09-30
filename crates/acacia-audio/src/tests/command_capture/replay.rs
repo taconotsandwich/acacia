@@ -10,6 +10,8 @@ mod bus_graph_state;
 mod checkpoint;
 #[path = "checkpoint_samples.rs"]
 mod checkpoint_samples;
+#[path = "checkpoint_streams.rs"]
+mod checkpoint_streams;
 #[path = "effect_snapshots.rs"]
 mod effect_snapshots;
 #[path = "effects.rs"]

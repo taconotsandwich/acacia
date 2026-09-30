@@ -14,6 +14,7 @@ impl StreamReplayRegistry {
     pub(in crate::command_capture) fn new(
         commands: &[AudioCommandRecord],
         observations: Vec<RecordedStreamObservation>,
+        checkpoint: Option<&crate::RecordedMixerState>,
     ) -> Result<Self, AudioError> {
         let mut formats = BTreeMap::new();
         let mut register = |stream: &RecordedStream| -> Result<(), AudioError> {
@@ -37,6 +38,16 @@ impl StreamReplayRegistry {
             }
             Ok(())
         };
+        if let Some(checkpoint) = checkpoint {
+            for voice in checkpoint
+                .active
+                .iter()
+                .chain(&checkpoint.scheduled)
+                .flatten()
+            {
+                source(&voice.voice.playback.source)?;
+            }
+        }
         for command in commands
             .iter()
             .filter(|record| record.disposition == AudioCommandDisposition::Dispatched)

@@ -391,7 +391,7 @@ impl fmt::Debug for StreamingVoiceProducer {
 }
 
 pub struct StreamingVoiceConsumer {
-    trace: Option<Arc<crate::command_capture::stream::StreamTrace>>,
+    trace: Option<crate::command_capture::stream::StreamTrace>,
     drift: Option<Box<DriftController>>,
     ring: Arc<StreamingVoiceRing>,
     delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
@@ -463,7 +463,7 @@ impl fmt::Debug for StreamingVoiceConsumer {
 }
 
 pub struct StreamingVoiceSource {
-    trace: Option<Arc<crate::command_capture::stream::StreamTrace>>,
+    trace: Option<crate::command_capture::stream::StreamTrace>,
     read_started: bool,
     restart: Option<Box<restart::RestartReader>>,
     drift: Option<Box<DriftController>>,
@@ -489,6 +489,7 @@ pub(crate) use playback::StreamPlaybackRoute;
 mod read;
 mod recording;
 mod restart;
+pub(crate) mod snapshot;
 
 pub use monitor::StreamingVoiceMonitor;
 

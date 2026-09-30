@@ -5,6 +5,18 @@ use serde::{Serialize, Serializer, ser::SerializeSeq};
 use crate::voice::time_stretch::PreparedTimeStretch;
 use crate::{DspEffect, DspSnapshotError};
 
+pub(crate) struct BorrowedSampleBits<'a>(pub(crate) &'a [f32]);
+
+impl Serialize for BorrowedSampleBits<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut sequence = serializer.serialize_seq(Some(self.0.len()))?;
+        for sample in self.0 {
+            sequence.serialize_element(&sample.to_bits())?;
+        }
+        sequence.end()
+    }
+}
+
 pub(crate) struct BorrowedSnapshot<'a> {
     source: Source<'a>,
     size: usize,
@@ -16,9 +28,21 @@ enum Source<'a> {
     Spatializer(&'a dyn crate::HrtfSpatializer),
     Oscillator(&'a crate::voice::oscillator::Oscillator),
     Granular(&'a crate::voice::granular::Granulator),
+    Stream(crate::voice::stream::snapshot::BorrowedStreamSnapshot<'a>),
 }
 
 impl<'a> BorrowedSnapshot<'a> {
+    pub(super) fn stream(
+        processor: &'a crate::voice::stream::StreamingVoiceSource,
+    ) -> Result<Self, DspSnapshotError> {
+        let state = processor.snapshot();
+        let size = state.size()?;
+        Ok(Self {
+            source: Source::Stream(state),
+            size,
+        })
+    }
+
     pub(super) fn oscillator(
         processor: &'a crate::voice::oscillator::Oscillator,
     ) -> Result<Self, DspSnapshotError> {
@@ -71,12 +95,13 @@ impl Serialize for BorrowedSnapshot<'_> {
             remaining: self.size,
             error: None,
         };
-        let result = match self.source {
+        let result = match &self.source {
             Source::Effect(effect) => effect.write_snapshot(&mut writer),
             Source::TimeStretch(processor) => processor.write_snapshot(&mut writer),
             Source::Spatializer(processor) => processor.write_snapshot(&mut writer),
             Source::Oscillator(processor) => processor.write_snapshot(&mut writer),
             Source::Granular(processor) => processor.write_snapshot(&mut writer),
+            Source::Stream(state) => state.write(&mut writer),
         };
         if let Some(error) = writer.error {
             return Err(error);

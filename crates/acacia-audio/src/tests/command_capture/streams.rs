@@ -1,6 +1,6 @@
 use super::*;
 
-fn start(id: u32, stream: StreamingVoiceConsumer) -> AudioCommand {
+pub(super) fn start(id: u32, stream: StreamingVoiceConsumer) -> AudioCommand {
     let channels = stream.monitor().channels();
     AudioCommand::PlayStream {
         voice_id: VoiceId(id),
