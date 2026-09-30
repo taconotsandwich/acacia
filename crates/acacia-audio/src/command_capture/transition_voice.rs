@@ -13,9 +13,17 @@ use serde::{Deserialize, Serialize};
 pub use crate::voice::fade::RecordedFade;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedPreparedVoice<P = RecordedPlayback, A = Vec<AutomationPoint>, H = Vec<f32>> {
+pub struct RecordedPreparedVoice<
+    P = RecordedPlayback,
+    A = Vec<AutomationPoint>,
+    H = Vec<f32>,
+    D = super::RecordedAnalyzer,
+> {
     pub playback: P,
-    pub paused: bool,
+    pub state: VoiceState,
+    pub transport: RecordedVoiceTransport,
+    pub reverb: RecordedReverbSends,
+    pub listener_occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS],
     pub fade: RecordedFade,
     pub ducking: RecordedFade,
     pub ducking_sample: u64,
@@ -26,14 +34,21 @@ pub struct RecordedPreparedVoice<P = RecordedPlayback, A = Vec<AutomationPoint>,
     pub pan_automation: A,
     pub transpose_automation: A,
     pub send_automation: [A; crate::voice::routing::MAX_VOICE_SENDS],
-    pub analyzers: Vec<Option<super::RecordedAnalyzer>>,
+    pub analyzers: [Option<D>; crate::pcm::MAX_SUBSCRIPTIONS],
     pub resample_phase_bits: u64,
     pub resample_history: H,
     pub modulators: [Option<super::RecordedModulator>; crate::MAX_MODULATORS],
 }
 
-pub(super) type BorrowedPreparedVoice<'a> =
-    RecordedPreparedVoice<BorrowedPlayback<'a>, &'a [AutomationPoint], &'a [f32]>;
+pub(super) type BorrowedPreparedVoice<'a> = RecordedPreparedVoice<
+    BorrowedPlayback<'a>,
+    &'a [AutomationPoint],
+    &'a [f32],
+    super::RecordedAnalyzer<&'a super::RecordedAnalyzerDefinition>,
+>;
+
+mod transport;
+pub use transport::{RecordedPendingStop, RecordedReverbSends, RecordedVoiceTransport};
 
 impl<'a> BorrowedPreparedVoice<'a> {
     pub(super) fn capture(voice: &'a ActiveVoice) -> Option<Self> {
@@ -55,12 +70,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
             },
             _ => return None,
         };
-        if voice.clip_channels == 0
-            || voice.pending_seek.is_some()
-            || voice.pending_stop.is_some()
-            || voice.tail_remaining.is_some()
-            || !matches!(voice.state, VoiceState::Playing | VoiceState::Paused)
-        {
+        if voice.clip_channels == 0 || voice.state == VoiceState::Inactive {
             return None;
         }
         let modulators = voice
@@ -78,8 +88,8 @@ impl<'a> BorrowedPreparedVoice<'a> {
                 .ambisonic
                 .as_ref()
                 .map(|value| (value.options, value.source_rotation)),
-            mix_matrix: voice.mix_matrix.clone(),
-            default_mix_matrix: voice.default_mix_matrix.clone(),
+            mix_matrix: voice.mix_matrix.as_ref(),
+            default_mix_matrix: voice.default_mix_matrix.as_ref(),
             time_stretch: voice
                 .time_stretch
                 .as_ref()
@@ -106,9 +116,18 @@ impl<'a> BorrowedPreparedVoice<'a> {
             volume: voice.volume,
             playback_rate: voice.playback_rate,
             pan: voice.pan,
-            spatial: voice.spatial.clone(),
+            spatial: voice.spatial.as_ref(),
         };
+        let mut analyzers = std::array::from_fn(|_| None);
+        for (slot, analyzer) in analyzers.iter_mut().zip(&voice.pcm) {
+            if let Some(analyzer) = analyzer {
+                *slot = Some(super::RecordedAnalyzer::borrowed(analyzer.as_ref())?);
+            }
+        }
         Some(Self {
+            transport: RecordedVoiceTransport::capture(voice)?,
+            reverb: RecordedReverbSends::capture(&voice.reverb)?,
+            listener_occlusion: voice.listener_occlusion,
             modulators,
             resample_phase_bits: voice.resample_phase.to_bits(),
             resample_history: voice.resample_history.samples(),
@@ -117,7 +136,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
                 start,
                 source,
             },
-            paused: voice.state == VoiceState::Paused,
+            state: voice.state,
             fade: RecordedFade::capture(&voice.fade)?,
             ducking: RecordedFade::capture(&voice.ducking_fade)?,
             ducking_sample: voice.ducking_sample,
@@ -128,16 +147,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
             pan_automation: voice.pan_automation.points(),
             transpose_automation: voice.transpose_automation.points(),
             send_automation: std::array::from_fn(|slot| voice.send_automation[slot].points()),
-            analyzers: voice
-                .pcm
-                .iter()
-                .map(|analyzer| match analyzer {
-                    Some(analyzer) => {
-                        Some(Some(super::RecordedAnalyzer::capture(analyzer.as_ref())?))
-                    }
-                    None => Some(None),
-                })
-                .collect::<Option<_>>()?,
+            analyzers,
         })
     }
 }
@@ -181,8 +191,13 @@ impl RecordedPreparedVoice {
         for modulator in self.modulators.iter().flatten() {
             modulator.validate()?;
         }
-        if self.analyzers.len() != crate::pcm::MAX_SUBSCRIPTIONS {
-            return Err(super::replay::invalid("invalid voice analyzer count"));
+        if self.state == VoiceState::Inactive {
+            return Err(super::replay::invalid("inactive recorded voice"));
+        }
+        self.transport.validate()?;
+        self.reverb.validate()?;
+        for params in self.listener_occlusion.iter().flatten() {
+            params.validate()?;
         }
         for analyzer in self.analyzers.iter().flatten() {
             analyzer.validate()?;
@@ -230,9 +245,10 @@ impl RecordedPreparedVoice {
                 .map(|analyzer| context.analyzers.prepare(analyzer))
                 .transpose()?;
         }
-        if self.paused {
-            voice.state = VoiceState::Paused;
-        }
+        voice.state = self.state;
+        self.transport.restore(&mut voice, &mut context.schedule)?;
+        voice.reverb = self.reverb.prepare();
+        voice.listener_occlusion = self.listener_occlusion;
         voice.fade = self.fade.prepare();
         voice.ducking_fade = self.ducking.prepare();
         voice.ducking_sample = self.ducking_sample;

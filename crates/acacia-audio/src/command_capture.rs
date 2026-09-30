@@ -24,7 +24,10 @@ mod commands;
 pub(crate) mod decision;
 pub use decision::RecordedDecision;
 mod transition_voice;
-pub use transition_voice::{RecordedFade, RecordedPreparedVoice};
+pub use transition_voice::{
+    RecordedFade, RecordedPendingStop, RecordedPreparedVoice, RecordedReverbSends,
+    RecordedVoiceTransport,
+};
 mod transition;
 pub use commands::RecordedAudioCommand;
 pub use transition::{RecordedTransition, RecordedTransitionBridge};

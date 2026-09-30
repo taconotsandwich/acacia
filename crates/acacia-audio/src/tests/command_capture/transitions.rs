@@ -389,7 +389,10 @@ fn command_capture_replay_retimes_paused_released_transition_voices() {
     capture.stop();
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 0);
-    assert!(recorded(&log).voices[0].paused);
+    assert_eq!(
+        recorded(&log).voices[0].state,
+        crate::voice::source::VoiceState::Paused
+    );
     assert!(recorded(&log).voices[0].playback.start.key_off);
     assert_eq!(replay(log, &[23, 111]), run.samples);
 }

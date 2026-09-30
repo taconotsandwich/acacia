@@ -57,8 +57,8 @@ pub use command_capture::{
     RecordedSidechainHistory, RecordedVca,
 };
 pub use command_capture::{
-    RecordedDecision, RecordedFade, RecordedPreparedVoice, RecordedTransition,
-    RecordedTransitionBridge,
+    RecordedDecision, RecordedFade, RecordedPendingStop, RecordedPreparedVoice,
+    RecordedReverbSends, RecordedTransition, RecordedTransitionBridge, RecordedVoiceTransport,
 };
 pub use command_capture::{RecordedGroupGate, RecordedVoiceGroup};
 pub use command_capture::{

@@ -441,10 +441,10 @@ fn reserve_vec_capacity<T>(vec: &mut Vec<T>, capacity: usize) {
 
 mod commands;
 mod effects;
-mod playhead;
+pub(crate) mod playhead;
 mod render;
 pub(crate) mod reverb_zones;
-mod stop;
+pub(crate) mod stop;
 
 #[cfg(test)]
 #[path = "../tests/mixer/state/mod.rs"]

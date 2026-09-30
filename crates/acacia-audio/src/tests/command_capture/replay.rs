@@ -45,6 +45,8 @@ mod transition_streams;
 mod transitions;
 #[path = "voice_history.rs"]
 mod voice_history;
+#[path = "voice_transport.rs"]
+mod voice_transport;
 
 struct Run {
     audio: AudioState,

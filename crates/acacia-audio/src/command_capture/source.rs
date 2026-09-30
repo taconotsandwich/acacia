@@ -18,11 +18,13 @@ pub struct RecordedVoiceStart<
     E = super::RecordedEffectChain,
     T = RecordedTimeStretch,
     S = super::RecordedSpatializers,
+    M = crate::ChannelMixMatrix,
+    P = crate::SpatialParams,
 > {
     pub effects: E,
     pub ambisonic: Option<(crate::AmbisonicOptions, glam::Quat)>,
-    pub mix_matrix: Option<crate::ChannelMixMatrix>,
-    pub default_mix_matrix: Option<crate::ChannelMixMatrix>,
+    pub mix_matrix: Option<M>,
+    pub default_mix_matrix: Option<M>,
     pub time_stretch: Option<T>,
     pub ducking: crate::command::DuckingRamp,
     pub key_off: bool,
@@ -41,7 +43,7 @@ pub struct RecordedVoiceStart<
     pub volume: f32,
     pub playback_rate: f32,
     pub pan: f32,
-    pub spatial: Option<crate::SpatialParams>,
+    pub spatial: Option<P>,
     pub spatializer: Option<S>,
 }
 
@@ -50,6 +52,8 @@ impl<'a>
         super::effects::BorrowedEffectChain<'a>,
         BorrowedTimeStretch<'a>,
         super::spatializers::BorrowedSpatializers<'a>,
+        &'a crate::ChannelMixMatrix,
+        &'a crate::SpatialParams,
     >
 {
     fn capture(start: &'a VoiceStart) -> Option<Self> {
@@ -69,8 +73,8 @@ impl<'a>
                 .ambisonic
                 .as_ref()
                 .map(|prepared| (prepared.options, prepared.source_rotation)),
-            mix_matrix: start.mix_matrix.clone(),
-            default_mix_matrix: start.default_mix_matrix.clone(),
+            mix_matrix: start.mix_matrix.as_ref(),
+            default_mix_matrix: start.default_mix_matrix.as_ref(),
             time_stretch: start
                 .time_stretch
                 .as_ref()
@@ -94,7 +98,7 @@ impl<'a>
             volume: start.volume,
             playback_rate: start.playback_rate,
             pan: start.pan,
-            spatial: start.spatial.clone(),
+            spatial: start.spatial.as_ref(),
         })
     }
 }
@@ -246,6 +250,8 @@ pub(super) struct BorrowedPlayback<'a> {
         super::effects::BorrowedEffectChain<'a>,
         BorrowedTimeStretch<'a>,
         super::spatializers::BorrowedSpatializers<'a>,
+        &'a crate::ChannelMixMatrix,
+        &'a crate::SpatialParams,
     >,
 }
 

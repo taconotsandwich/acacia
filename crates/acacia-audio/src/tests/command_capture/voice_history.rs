@@ -7,7 +7,7 @@ use crate::command_capture::{
 };
 use crate::dsp::chain::EffectChain;
 
-fn context(run: &Run) -> ReplayContext {
+pub(super) fn context(run: &Run) -> ReplayContext {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     capture.stop();
     let log = capture.snapshot();
@@ -20,7 +20,7 @@ fn context(run: &Run) -> ReplayContext {
     }
 }
 
-fn playing(channels: u16, stretch: bool) -> Run {
+pub(super) fn playing(channels: u16, stretch: bool) -> Run {
     let run = Run::new();
     let samples: Vec<_> = (0..311 * usize::from(channels))
         .map(|index| {
@@ -85,11 +85,19 @@ fn playing(channels: u16, stretch: bool) -> Run {
     run
 }
 
-fn record(run: &Run) -> RecordedPreparedVoice {
+pub(super) fn record(run: &Run) -> RecordedPreparedVoice {
     let voice = run.mixer.active_voices.get(&VoiceId(77)).unwrap();
-    let borrowed = BorrowedPreparedVoice::capture(voice).unwrap();
-    let bytes = serde_json::to_vec(&borrowed).unwrap();
-    serde_json::from_slice(&bytes).unwrap()
+    let mut bytes = vec![0; 8 * 1024 * 1024];
+    let mut length = 0;
+    let memory = crate::test_allocation::measure_memory_operations(|| {
+        let borrowed = BorrowedPreparedVoice::capture(voice).unwrap();
+        let capacity = bytes.len();
+        let mut output = bytes.as_mut_slice();
+        serde_json::to_writer(&mut output, &borrowed).unwrap();
+        length = capacity - output.len();
+    });
+    assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+    serde_json::from_slice(&bytes[..length]).unwrap()
 }
 
 #[test]

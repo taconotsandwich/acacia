@@ -3,8 +3,8 @@ use crate::AudioError;
 use serde::{Deserialize, Serialize};
 
 /// Row-major gains: output channel is the row, input channel is the column.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(try_from = "MatrixData", into = "MatrixData")]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(try_from = "MatrixData")]
 pub struct ChannelMixMatrix {
     input_channels: u16,
     output_channels: u16,
@@ -13,10 +13,10 @@ pub struct ChannelMixMatrix {
 }
 
 #[derive(Serialize, Deserialize)]
-struct MatrixData {
+struct MatrixData<G = Vec<f32>> {
     input_channels: u16,
     output_channels: u16,
-    gains: Vec<f32>,
+    gains: G,
 }
 
 impl TryFrom<MatrixData> for ChannelMixMatrix {
@@ -26,13 +26,14 @@ impl TryFrom<MatrixData> for ChannelMixMatrix {
     }
 }
 
-impl From<ChannelMixMatrix> for MatrixData {
-    fn from(matrix: ChannelMixMatrix) -> Self {
-        Self {
-            input_channels: matrix.input_channels,
-            output_channels: matrix.output_channels,
-            gains: matrix.gains,
+impl Serialize for ChannelMixMatrix {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        MatrixData {
+            input_channels: self.input_channels,
+            output_channels: self.output_channels,
+            gains: self.gains.as_slice(),
         }
+        .serialize(serializer)
     }
 }
 

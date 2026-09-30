@@ -1,0 +1,148 @@
+use super::*;
+use crate::clock::deadline::ReplaySchedule;
+use crate::mixer::state::{
+    playhead::{PendingSeek, SeekTarget},
+    reverb_zones::ReverbSends,
+    stop::PendingStop,
+};
+use crate::{MAX_REVERB_BUSES, SendTap, VoiceSend};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedPendingStop {
+    pub at: crate::RecordedScheduledTime,
+    pub fade: Fade,
+    pub started: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedVoiceTransport {
+    pub seek: Option<(u64, u64)>,
+    pub stop: Option<RecordedPendingStop>,
+    pub tail_remaining: Option<usize>,
+    pub effect_tail: usize,
+    pub compensation_tail: usize,
+    pub routing_epoch: u64,
+    pub transition_out: bool,
+}
+
+impl RecordedVoiceTransport {
+    pub(super) fn capture(voice: &ActiveVoice) -> Option<Self> {
+        let seek = match &voice.pending_seek {
+            Some(PendingSeek {
+                target: SeekTarget::Frame(frame),
+                at,
+            }) => Some((*frame, *at)),
+            Some(PendingSeek {
+                target: SeekTarget::Stream(_),
+                ..
+            }) => return None,
+            None => None,
+        };
+        Some(Self {
+            seek,
+            stop: voice
+                .pending_stop
+                .as_ref()
+                .map(|pending| RecordedPendingStop {
+                    at: (&pending.at).into(),
+                    fade: pending.fade,
+                    started: pending.started,
+                }),
+            tail_remaining: voice.tail_remaining,
+            effect_tail: voice.effect_tail,
+            compensation_tail: voice.compensation_tail,
+            routing_epoch: voice.routing_epoch,
+            transition_out: voice.transition_out,
+        })
+    }
+
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        if let Some(stop) = &self.stop {
+            stop.at.validate()?;
+            if !stop.fade.seconds.is_finite() || stop.fade.seconds < 0.0 {
+                return Err(crate::command_capture::replay::invalid(
+                    "invalid pending stop fade",
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn restore(
+        self,
+        voice: &mut ActiveVoice,
+        schedule: &mut ReplaySchedule,
+    ) -> Result<(), AudioError> {
+        voice.pending_seek = self.seek.map(|(frame, at)| PendingSeek {
+            target: SeekTarget::Frame(frame),
+            at,
+        });
+        voice.pending_stop = self
+            .stop
+            .map(|stop| {
+                Ok::<_, AudioError>(PendingStop {
+                    at: schedule.time(stop.at)?,
+                    fade: stop.fade,
+                    started: stop.started,
+                })
+            })
+            .transpose()?;
+        voice.tail_remaining = self.tail_remaining;
+        voice.effect_tail = self.effect_tail;
+        voice.compensation_tail = self.compensation_tail;
+        voice.routing_epoch = self.routing_epoch;
+        voice.transition_out = self.transition_out;
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedReverbSends {
+    pub level: f32,
+    pub sends: [Option<VoiceSend>; MAX_REVERB_BUSES],
+    pub fades: [RecordedFade; MAX_REVERB_BUSES],
+}
+
+impl RecordedReverbSends {
+    pub(super) fn capture(reverb: &ReverbSends) -> Option<Self> {
+        let mut fades = [None; MAX_REVERB_BUSES];
+        for (saved, fade) in fades.iter_mut().zip(&reverb.fades) {
+            *saved = Some(RecordedFade::capture(fade)?);
+        }
+        Some(Self {
+            level: reverb.level,
+            sends: reverb.sends,
+            fades: fades.map(|fade| fade.expect("captured fade")),
+        })
+    }
+
+    pub(super) fn validate(&self) -> Result<(), AudioError> {
+        if !self.level.is_finite()
+            || self.level < 0.0
+            || self.sends.iter().flatten().any(|send| {
+                !send.level.is_finite() || send.level < 0.0 || send.tap != SendTap::PostFader
+            })
+        {
+            return Err(crate::command_capture::replay::invalid(
+                "invalid recorded reverb sends",
+            ));
+        }
+        for fade in &self.fades {
+            fade.validate()?;
+            if fade.current < 0.0 || fade.target < 0.0 || fade.start < 0.0 {
+                return Err(crate::command_capture::replay::invalid(
+                    "invalid recorded reverb fade",
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn prepare(self) -> ReverbSends {
+        ReverbSends {
+            level: self.level,
+            sends: self.sends,
+            fades: self.fades.map(RecordedFade::prepare),
+        }
+    }
+}

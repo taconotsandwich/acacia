@@ -9,8 +9,8 @@ pub(crate) const MAX_ROUTE_SENDS: usize = MAX_VOICE_SENDS + MAX_REVERB_BUSES;
 #[derive(Debug)]
 pub(crate) struct ReverbSends {
     pub level: f32,
-    sends: [Option<VoiceSend>; MAX_REVERB_BUSES],
-    fades: [FadeState; MAX_REVERB_BUSES],
+    pub(crate) sends: [Option<VoiceSend>; MAX_REVERB_BUSES],
+    pub(crate) fades: [FadeState; MAX_REVERB_BUSES],
 }
 
 impl Default for ReverbSends {
