@@ -16,6 +16,7 @@ fn kinds() -> impl Iterator<Item = DspEffectKind> {
             DspEffectKind::Tremolo,
             DspEffectKind::Distortion,
             DspEffectKind::Bitcrusher,
+            DspEffectKind::PitchShift,
             DspEffectKind::Normalize,
             DspEffectKind::MultibandDynamics,
         ])

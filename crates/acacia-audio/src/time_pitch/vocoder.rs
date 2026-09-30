@@ -1,8 +1,11 @@
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex, num_complex::Complex};
 use std::{f64::consts::TAU, sync::Arc};
 
+pub(super) mod state;
+
 /// Streaming STFT synthesis with instantaneous-frequency phase propagation
-/// and identity phase locking around spectral peaks.
+/// and identity phase locking around spectral peaks. Only history is saved;
+/// FFT plans, windows and scratch are reconstructed during preparation.
 pub(super) struct Vocoder {
     hop: usize,
     forward: Arc<dyn RealToComplex<f32>>,
@@ -169,7 +172,7 @@ impl Vocoder {
 
 fn wrap(phase: f64) -> f64 {
     // Subtracting a rounded multiple can land just outside [-PI, PI] at
-    // Nyquist after a large synthesis hop.
+    // Nyquist after a large synthesis hop, making our own snapshots invalid.
     let phase = phase % TAU;
     if phase > std::f64::consts::PI {
         phase - TAU

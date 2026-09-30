@@ -47,6 +47,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
             DspEffectKind::Tremolo,
             DspEffectKind::Distortion,
             DspEffectKind::Bitcrusher,
+            DspEffectKind::PitchShift,
             DspEffectKind::Normalize,
             DspEffectKind::MultibandDynamics,
         ])
@@ -238,10 +239,11 @@ fn command_capture_limits_processor_snapshots_without_losing_the_live_command() 
 }
 
 #[test]
-fn command_capture_rejects_processed_effects_that_cannot_restore_their_history() {
+fn command_capture_rejects_processed_effects_without_a_reconstruction_recipe() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let effect = processed(&DspEffectConfig::for_kind(DspEffectKind::PitchShift).unwrap());
+    let mut effect = processed(&DspEffectConfig::for_kind(DspEffectKind::PitchShift).unwrap());
+    effect.preparation = None;
     run.audio
         .try_send(AudioCommand::SetBusEffect {
             bus: BusId(0),
@@ -255,6 +257,60 @@ fn command_capture_rejects_processed_effects_that_cannot_restore_their_history()
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 1);
     assert!(AudioCommandReplay::new(log).is_err());
+}
+
+#[test]
+fn command_capture_keeps_pitch_shift_history_after_priming_and_transposition_changes() {
+    let config = DspEffectConfig::PitchShift {
+        semitones: 7.13,
+        mix: 0.7,
+    };
+    let mut effect = PreparedEffect::from_config(&config, RenderLimits::new(64, 2), 48000);
+    for (frames, semitones) in [(2179, 7.13f32), (173, -19.1), (137, 0.0)] {
+        effect.set_param(crate::dsp::PitchShift::SEMITONES, semitones.into());
+        effect.process(
+            &mut streams::pcm(frames, 2),
+            ProcessBlock {
+                frames,
+                channels: 2,
+                sample_rate: 48000,
+                dsp_sample: 0,
+            },
+            None,
+        );
+    }
+    let mut run = Run::new();
+    let capture = run.audio.capture_commands(Default::default()).unwrap();
+    run.audio
+        .try_send(AudioCommand::SetBusEffect {
+            bus: BusId(0),
+            slot: 0,
+            effect: Some(effect),
+            bypass: false,
+        })
+        .unwrap();
+    for frames in [17, 257, 1999, 31] {
+        run.render(frames);
+    }
+    capture.stop();
+    let log = capture.snapshot();
+    assert_eq!(log.status.unavailable, 0);
+    assert_eq!(log.status.missed_commands, 0);
+    assert!(run.samples.iter().any(|sample| sample.abs() > 0.001));
+    assert_eq!(replay(log.clone(), &[3, 99, 409]), run.samples);
+    let mut missing = log;
+    let RecordedAudioCommand::Prepared { command } = &mut missing.commands[0].command else {
+        panic!()
+    };
+    let RecordedPreparedCommand::SetEffect {
+        effect: Some(effect),
+        ..
+    } = command.as_mut()
+    else {
+        panic!()
+    };
+    effect.snapshot = None;
+    assert_ne!(replay(missing, &[3, 99, 409]), run.samples);
 }
 
 #[cfg(feature = "convolution")]

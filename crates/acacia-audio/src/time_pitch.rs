@@ -13,16 +13,19 @@ pub(crate) const MIN_RATE: f64 = 0.25;
 pub(crate) const MAX_RATE: f64 = 4.0;
 const MAX_STRETCH: f64 = MAX_RATE / MIN_RATE;
 
+mod state;
 mod vocoder;
+pub(crate) use state::TimePitchState;
 
-struct Segment {
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Segment {
     position: f64,
     frames: usize,
     pitch: f64,
     source: SourcePosition,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct SourcePosition {
     /// Fractional input-frame position, before source loop wrapping or
     /// conversion back to the clip's original sample rate.

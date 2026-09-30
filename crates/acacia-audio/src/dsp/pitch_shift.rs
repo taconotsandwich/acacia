@@ -1,7 +1,10 @@
 use super::{
-    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, defaults, input_samples,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    input_samples, snapshot,
 };
 use crate::time_pitch::TimePitchProcessor;
+
+mod state;
 
 /// Phase-locked spectral transposition followed by band-limited resampling.
 /// The same prepared source processor supplies independent tempo and pitch.
@@ -102,6 +105,15 @@ impl DspEffect for PitchShift {
     }
     fn kind(&self) -> DspEffectKind {
         DspEffectKind::PitchShift
+    }
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot_state())
+    }
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot_state(), output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        self.restore_state(input)
     }
 }
 
