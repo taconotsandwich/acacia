@@ -84,6 +84,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         Timeline = asset;
         Bindings = bindings;
         _binders = binders;
+        _trackMuted = new bool[asset.Tracks.Count];
         ResolveMarkerHandlers(asset, _markerHandlers);
         _reconcilePending = true;
         failures.ThrowIfAny();
@@ -256,11 +257,13 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         _previousTime = _currentTime;
         _currentTime = newTime;
 
-        // A callback that stopped the player leaves it owning nothing; a finished timeline holds
-        // its last values until the player stops.
+        // A finished timeline holds only properties still contributing at its endpoint.
         if (State == PlaybackState.Stopped) ReleaseAllProperties(ref failures);
-        else if (finished) _claimedProperties.Clear();
-        else ReleaseUnclaimedProperties(ref failures);
+        else
+        {
+            if (finished) HoldEndingProperties(newTime, ref failures);
+            ReleaseUnclaimedProperties(ref failures);
+        }
         if (finished) State = PlaybackState.Stopped;
         // Also covers a callback that stopped the player during this tick.
         if (State == PlaybackState.Stopped) ExitAllClips(ref failures);

@@ -126,6 +126,28 @@ public sealed class TimelineClipLifecycleTests : IDisposable
         Assert.Empty(player.EnteredClips);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MutingAndUnmutingMidClip_ReconcilesWithoutMovingTheHead(bool contextual)
+    {
+        var track = NewTrack(contextual ? Context : Plain, Clip("A", 0f, 2f));
+        var player = Player(4f, WrapMode.Once, track);
+        player.Play();
+        player.Tick(0.5f);
+
+        track.Muted = true;
+        player.Tick(0f);
+        Assert.Equal(new[] { "enter A", "exit A" }, Transitions);
+        Assert.Empty(player.EnteredClips);
+
+        track.Muted = false;
+        player.Tick(0f);
+        player.Tick(0.25f);
+        Assert.Equal(new[] { "enter A", "exit A", "enter A" }, Transitions);
+        Assert.Equal(new[] { "A" }, EnteredIds(player));
+    }
+
     // -----------------------------------------------------------------
     // Backward travel and wraps
     // -----------------------------------------------------------------

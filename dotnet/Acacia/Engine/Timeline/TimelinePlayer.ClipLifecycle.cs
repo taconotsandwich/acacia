@@ -7,6 +7,7 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
     // Set when the head jumps outside travel (Play from Stopped, Seek, a new timeline, OnDisable):
     // the next Tick brings the entered set in line with the clips at the head before it advances.
     private bool _reconcilePending;
+    private bool[] _trackMuted = Array.Empty<bool>();
 
     /// <summary>The clips entered and not exited yet, in track then clip order.</summary>
     internal IReadOnlyList<TimelineClip> EnteredClips
@@ -67,9 +68,37 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
     /// </summary>
     private void BeginTravel(float start, ref CallbackFailures failures)
     {
-        if (!_reconcilePending && start == _currentTime) return;
-        _reconcilePending = false;
-        ReconcileEnteredClips(start, ref failures);
+        if (_reconcilePending || start != _currentTime)
+        {
+            _reconcilePending = false;
+            ReconcileEnteredClips(start, ref failures);
+        }
+        else
+            ReconcileMutedTracks(start, ref failures);
+    }
+
+    private void ReconcileMutedTracks(float time, ref CallbackFailures failures)
+    {
+        if (Timeline is not { } timeline) return;
+        // Only reconcile changed tracks: reconciling every clip would undo the directional
+        // enter/exit semantics when reverse travel lands exactly on a clip boundary.
+        for (int index = 0; index < timeline.Tracks.Count; index++)
+        {
+            var track = timeline.Tracks[index];
+            if (!track.Muted || _trackMuted[index]) continue;
+            _trackMuted[index] = true;
+            for (int clip = 0; clip < track.Clips.Count; clip++)
+                ExitClip(index, clip, time, ref failures);
+        }
+        for (int index = 0; index < timeline.Tracks.Count; index++)
+        {
+            var track = timeline.Tracks[index];
+            if (track.Muted || !_trackMuted[index]) continue;
+            _trackMuted[index] = false;
+            for (int clip = 0; clip < track.Clips.Count; clip++)
+                if (IsActive(track, track.Clips[clip], time))
+                    EnterClip(index, clip, time, ref failures);
+        }
     }
 
     /// <summary>
@@ -83,6 +112,7 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
         for (int trackIndex = 0; trackIndex < timeline.Tracks.Count; trackIndex++)
         {
             var track = timeline.Tracks[trackIndex];
+            _trackMuted[trackIndex] = track.Muted;
             for (int clipIndex = 0; clipIndex < track.Clips.Count; clipIndex++)
             {
                 if (!IsActive(track, track.Clips[clipIndex], time))

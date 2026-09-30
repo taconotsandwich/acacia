@@ -79,6 +79,56 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
     }
 
     [Fact]
+    public void FinishingTick_RestoresEarlierClipsButHoldsClipsEndingWithTheTimeline()
+    {
+        var level = Track("level", LevelTypeId);
+        level.AddClip(CurveClip("level", 0f, 2f, Constant(4, InterpolationMode.Step)));
+        var player = Play(Asset(2f, new[] { IntensityTrack(10f, duration: 1f), level }));
+        Frame(0.5f, player);
+        Assert.Equal(10f, _intensity[Lamp]);
+        Assert.Equal(4, _level[Lamp]);
+
+        Frame(2f, player);
+
+        Assert.Equal(PlaybackState.Stopped, player.State);
+        Assert.Equal(3f, _intensity[Lamp]);
+        Assert.Equal(4, _level[Lamp]);
+        player.Stop();
+        Assert.Equal(1, _level[Lamp]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FinishingTick_DoesNotHoldAMutedOrZeroWeightProperty(bool mute)
+    {
+        var track = IntensityTrack(10f);
+        var player = Play(Asset(2f, new[] { track }));
+        Frame(0.5f, player);
+        if (mute) track.Muted = true;
+        else player.Weight = 0f;
+
+        Frame(2f, player);
+
+        Assert.Equal(3f, _intensity[Lamp]);
+    }
+
+    [Fact]
+    public void FinishingTick_HoldsAnEarlierClipWithPostExtrapolation()
+    {
+        var track = IntensityTrack(10f, duration: 1f);
+        track.Clips[0].PostExtrapolation = ClipExtrapolation.Hold;
+        var player = Play(Asset(2f, new[] { track }));
+        Frame(0.5f, player);
+
+        Frame(2f, player);
+
+        Assert.Equal(10f, _intensity[Lamp]);
+        player.Stop();
+        Assert.Equal(3f, _intensity[Lamp]);
+    }
+
+    [Fact]
     public void PausedPlayer_HoldsItsValueUntilStop()
     {
         var player = Play(IntensityTrack(10f));
