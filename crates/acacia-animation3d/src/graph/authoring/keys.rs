@@ -144,6 +144,7 @@ impl AnimationGraphDescriptorKeys {
     pub const PROPERTY_CONVERGENCE_THRESHOLD: &'static str =
         "acacia.animation3d.property.convergence_threshold";
     pub const PROPERTY_SOLVER: &'static str = "acacia.animation3d.property.solver";
+    pub const PROPERTY_SOFT_REACH: &'static str = "acacia.animation3d.property.soft_reach";
     pub const PROPERTY_CHAIN_WEIGHTS: &'static str = "acacia.animation3d.property.chain_weights";
     pub const PROPERTY_CLAMP_HORIZONTAL: &'static str =
         "acacia.animation3d.property.clamp_horizontal";

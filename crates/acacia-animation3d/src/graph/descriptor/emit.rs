@@ -195,30 +195,39 @@ pub(super) fn emit_node(
             },
             out,
         }),
-        AnimationNodeDescriptor::IKChain { input, config, .. } => Ok(GraphNode::IKChain {
-            input: node_slot(slot_by_node, *input)?,
-            config: ChainIKConfig {
-                bone_chain: config.bone_chain.clone(),
-                target_param: resolve_parameter(
-                    parameters,
-                    config.target_parameter,
-                    ParameterKind::Vec3,
-                )?,
-                pole_param: config
-                    .pole_parameter
-                    .map(|id| resolve_parameter(parameters, id, ParameterKind::Vec3))
-                    .transpose()?,
-                blend_weight: resolve_parameter(
-                    parameters,
-                    config.weight_parameter,
-                    ParameterKind::Float,
-                )?,
-                max_iterations: config.max_iterations,
-                convergence_threshold: config.convergence_threshold,
-                solver: config.solver,
-            },
-            out,
-        }),
+        AnimationNodeDescriptor::IKChain { id, input, config } => {
+            if !(0.0..=1.0).contains(&config.soft_reach) {
+                return Err(DescriptorCompileError::InvalidNodeInput {
+                    node: id.0,
+                    reason: "chain IK soft reach must be finite and between zero and one".into(),
+                });
+            }
+            Ok(GraphNode::IKChain {
+                input: node_slot(slot_by_node, *input)?,
+                config: ChainIKConfig {
+                    bone_chain: config.bone_chain.clone(),
+                    target_param: resolve_parameter(
+                        parameters,
+                        config.target_parameter,
+                        ParameterKind::Vec3,
+                    )?,
+                    pole_param: config
+                        .pole_parameter
+                        .map(|id| resolve_parameter(parameters, id, ParameterKind::Vec3))
+                        .transpose()?,
+                    blend_weight: resolve_parameter(
+                        parameters,
+                        config.weight_parameter,
+                        ParameterKind::Float,
+                    )?,
+                    max_iterations: config.max_iterations,
+                    convergence_threshold: config.convergence_threshold,
+                    soft_reach: config.soft_reach,
+                    solver: config.solver,
+                },
+                out,
+            })
+        }
         AnimationNodeDescriptor::LookAt { id, input, config } => {
             let state_size = u32::try_from(config.bone_chain.len())
                 .ok()

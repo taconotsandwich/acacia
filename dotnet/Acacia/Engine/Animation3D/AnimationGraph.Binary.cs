@@ -214,9 +214,11 @@ internal static class AnimationGraphBinary
                 if (ik.MaxIterations == 0)
                     throw new InvalidOperationException("IKChain max iterations must be greater than zero.");
                 AnimationGraph.RequireNonNegative(ik.ConvergenceThreshold, nameof(ik));
+                AnimationGraph.RequireWeight(ik.SoftReach, nameof(ik));
                 writer.Write((byte)ik.Solver);
                 writer.Write(ik.MaxIterations);
                 writer.Write(ik.ConvergenceThreshold);
+                writer.Write(ik.SoftReach);
                 break;
             case AnimationLookAtNodeDescriptor lookAt:
                 ArgumentNullException.ThrowIfNull(lookAt.Chain);

@@ -94,6 +94,7 @@ fn ik_chains_the_level_omits_solve_as_at_full_detail() {
                     blend_weight: 0,
                     max_iterations: 4,
                     convergence_threshold: 0.01,
+                    soft_reach: 0.0,
                     solver,
                 },
             }
@@ -245,6 +246,7 @@ fn fabrik_chain_node_reaches_a_general_target() {
                 blend_weight: 0,
                 max_iterations: 10,
                 convergence_threshold: 0.001,
+                soft_reach: 0.0,
                 solver: ChainIKSolver::FABRIK,
             },
         },
@@ -264,6 +266,73 @@ fn fabrik_chain_node_reaches_a_general_target() {
         (end - target).length() < 0.001,
         "end {end}, target {target}"
     );
+}
+
+#[test]
+fn chain_node_soft_reach_changes_extension_without_stretching_bones() {
+    let origin = Vec3::new(2.0, 0.0, 1.0);
+    let skeleton = Skeleton::new(
+        vec!["base".into(), "hinge".into(), "tool".into()],
+        vec![-1, 0, 1],
+        vec![
+            BoneTransform {
+                translation: origin,
+                rotation: Quat::from_rotation_z(0.3),
+                ..BoneTransform::IDENTITY
+            },
+            BoneTransform {
+                translation: Vec3::Y,
+                rotation: Quat::from_rotation_z(-0.6),
+                ..BoneTransform::IDENTITY
+            },
+            BoneTransform {
+                translation: Vec3::Y,
+                ..BoneTransform::IDENTITY
+            },
+        ],
+        vec![Mat4::IDENTITY; 3],
+    );
+    let direction = Vec3::new(0.6, 0.8, 0.0);
+    for solver in [ChainIKSolver::CCD, ChainIKSolver::FABRIK] {
+        for fraction in [0.0, 0.25] {
+            let mut graph = constraint_graph(
+                GraphNode::IKChain {
+                    input: 0,
+                    out: 1,
+                    config: ChainIKConfig {
+                        bone_chain: vec![0, 1, 2],
+                        target_param: 0,
+                        pole_param: None,
+                        blend_weight: 0,
+                        max_iterations: 100,
+                        convergence_threshold: 0.0001,
+                        soft_reach: fraction,
+                        solver,
+                    },
+                },
+                0,
+            );
+            graph.parameter_layout.vec3_defaults[0] = origin + direction * 2.05;
+            let (_, pose) = run_constraint(&skeleton, &graph, 0);
+            let mut model = Mat4::IDENTITY;
+            for (bone, local) in pose.local_transforms.iter().enumerate() {
+                assert_eq!(local.translation, skeleton.rest_pose[bone].translation);
+                assert_eq!(local.scale, skeleton.rest_pose[bone].scale);
+                model *= local.to_mat4();
+            }
+            let distance = if fraction == 0.0 {
+                2.0
+            } else {
+                2.0 - 0.5 * (-1.1_f32).exp()
+            };
+            let expected = origin + direction * distance;
+            let actual = model.w_axis.truncate();
+            assert!(
+                actual.abs_diff_eq(expected, 0.01),
+                "{solver:?} soft={fraction}: {actual}, expected {expected}"
+            );
+        }
+    }
 }
 
 #[test]

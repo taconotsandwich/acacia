@@ -252,7 +252,8 @@ public sealed record AnimationIKChainNodeDescriptor(
     AnimationParameterId Weight,
     ChainIKSolver Solver,
     byte MaxIterations,
-    float ConvergenceThreshold) : AnimationNodeDescriptor(Id, AnimationNodeKind.IKChain);
+    float ConvergenceThreshold,
+    float SoftReach) : AnimationNodeDescriptor(Id, AnimationNodeKind.IKChain);
 
 public sealed record AnimationLookAtNodeDescriptor(
     AnimationNodeId Id,

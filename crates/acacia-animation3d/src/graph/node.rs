@@ -331,6 +331,9 @@ pub struct ChainIKConfig {
     pub blend_weight: u16,
     pub max_iterations: u8,
     pub convergence_threshold: f32,
+    /// Fraction of chain length used to ease toward full extension, in 0..=1.
+    /// Zero disables soft reach.
+    pub soft_reach: f32,
     pub solver: ChainIKSolver,
 }
 

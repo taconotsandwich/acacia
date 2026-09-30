@@ -90,6 +90,13 @@ impl Evaluation<'_, '_, '_, '_> {
                 let weight = params.float(config.blend_weight);
                 // A chain is atomic: omitting any member bypasses the solver.
                 if let Some(chain) = ctx.bone_chain(&config.bone_chain) {
+                    let target = ik::soften_chain_target(
+                        ctx.skeleton,
+                        arena.slot(*out),
+                        &chain,
+                        target,
+                        config.soft_reach,
+                    );
                     match config.solver {
                         ChainIKSolver::CCD => ik::solve_ccd_ik(
                             ctx.skeleton,

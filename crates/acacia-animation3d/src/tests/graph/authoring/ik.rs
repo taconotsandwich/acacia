@@ -61,6 +61,7 @@ fn chain_pole_and_axis_limits_reach_the_compiled_graph() {
         panic!("{:?}", nodes[1]);
     };
     assert_eq!(config.pole_parameter, Some(AnimationParameterId(3)));
+    assert_eq!(config.soft_reach, 0.0);
     let AnimationNodeDescriptor::FullBodyIK { bone_settings, .. } = &nodes[2] else {
         panic!("{:?}", nodes[2]);
     };

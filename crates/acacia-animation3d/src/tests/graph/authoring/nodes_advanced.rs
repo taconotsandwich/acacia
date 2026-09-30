@@ -162,6 +162,7 @@ fn ik_chain_round_trips() {
             (Keys::PROPERTY_BLEND_WEIGHT, variable_value(weight)),
             (Keys::PROPERTY_MAX_ITERATIONS, GraphValue::U64(12)),
             (Keys::PROPERTY_CONVERGENCE_THRESHOLD, GraphValue::F64(0.002)),
+            (Keys::PROPERTY_SOFT_REACH, GraphValue::F64(0.25)),
             (Keys::PROPERTY_SOLVER, GraphValue::String("CCD".to_string())),
         ]),
     );
@@ -180,6 +181,7 @@ fn ik_chain_round_trips() {
                 weight_parameter: AnimationParameterId(2),
                 max_iterations: 12,
                 convergence_threshold: 0.002,
+                soft_reach: 0.25,
                 solver: ChainIKSolver::CCD,
             },
         }

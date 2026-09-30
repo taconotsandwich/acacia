@@ -312,6 +312,7 @@ fn read_pose_constraint_node(
             let solver = read_chain_solver(reader.read_u8()?)?;
             let max_iterations = reader.read_u8()?;
             let convergence_threshold = reader.read_f32()?;
+            let soft_reach = reader.read_f32()?;
             AnimationNodeDescriptor::IKChain {
                 id,
                 input,
@@ -322,6 +323,7 @@ fn read_pose_constraint_node(
                     weight_parameter,
                     max_iterations,
                     convergence_threshold,
+                    soft_reach,
                     solver,
                 },
             }

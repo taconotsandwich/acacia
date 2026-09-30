@@ -286,6 +286,37 @@ pub fn solve_ccd_ik(
     }
 }
 
+/// Ease the target distance toward the chain's full extension. The exponential
+/// meets the unchanged region with unit slope and approaches full reach without
+/// crossing it. `fraction` is validated by the graph compiler and scales with the rig.
+pub(crate) fn soften_chain_target(
+    skeleton: &Skeleton,
+    pose: &PoseBuffer,
+    chain: &[u16],
+    target: Vec3,
+    fraction: f32,
+) -> Vec3 {
+    if fraction == 0.0 || chain.len() < 2 {
+        return target;
+    }
+    let model = compute_model_transforms(skeleton, pose);
+    let position = |bone: u16| position_from_mat4(&model[bone as usize]);
+    let root = position(chain[0]);
+    let reach: f32 = chain
+        .windows(2)
+        .map(|pair| position(pair[0]).distance(position(pair[1])))
+        .sum();
+    let zone = reach * fraction;
+    let offset = target - root;
+    let distance = offset.length();
+    let start = reach - zone;
+    if zone <= f32::EPSILON || distance <= start || distance <= f32::EPSILON {
+        return target;
+    }
+    let softened = start - zone * (-(distance - start) / zone).exp_m1();
+    root + offset * (softened / distance)
+}
+
 // ---------------------------------------------------------------------------
 // FABRIK (Forward And Backward Reaching Inverse Kinematics)
 // ---------------------------------------------------------------------------

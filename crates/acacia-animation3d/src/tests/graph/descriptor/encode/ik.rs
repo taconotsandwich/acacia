@@ -49,6 +49,7 @@ fn ik_graph() -> AnimationGraphDescriptor {
                     weight_parameter: AnimationParameterId(3),
                     max_iterations: 12,
                     convergence_threshold: 0.002,
+                    soft_reach: 0.25,
                     solver: ChainIKSolver::CCD,
                 },
             },
@@ -114,6 +115,7 @@ fn pole_and_axis_limits_reach_the_runtime_nodes() {
         panic!("{:?}", graph.nodes[1]);
     };
     assert_eq!(config.pole_param, Some(1));
+    assert_eq!(config.soft_reach, 0.25);
     let GraphNode::FullBodyIK { config, .. } = &graph.nodes[2] else {
         panic!("{:?}", graph.nodes[2]);
     };
@@ -175,6 +177,21 @@ fn compilation_rejects_a_pole_that_is_not_vec3() {
         ),
         "{error}"
     );
+}
+
+#[test]
+fn compilation_rejects_soft_reach_outside_the_unit_interval() {
+    for fraction in [-0.01, 1.01, f32::NAN, f32::INFINITY] {
+        let mut descriptor = ik_graph();
+        let AnimationNodeDescriptor::IKChain { config, .. } = &mut descriptor.nodes[1] else {
+            unreachable!();
+        };
+        config.soft_reach = fraction;
+        assert!(matches!(
+            compile_descriptor(&descriptor),
+            Err(DescriptorCompileError::InvalidNodeInput { node: 2, .. })
+        ));
+    }
 }
 
 #[test]

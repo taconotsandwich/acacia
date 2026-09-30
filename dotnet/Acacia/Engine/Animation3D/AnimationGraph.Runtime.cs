@@ -178,7 +178,8 @@ public sealed class AnimationGraph
         ChainIKSolver solver = ChainIKSolver.Fabrik,
         byte maxIterations = 10,
         float convergenceThreshold = 0.001f,
-        AnimationVector3? pole = null)
+        AnimationVector3? pole = null,
+        float softReach = 0f)
     {
         ArgumentNullException.ThrowIfNull(chain);
         RequirePose(input, nameof(input));
@@ -192,6 +193,7 @@ public sealed class AnimationGraph
         if (maxIterations == 0)
             throw new ArgumentOutOfRangeException(nameof(maxIterations), maxIterations, "IK max iterations must be greater than zero.");
         RequireNonNegative(convergenceThreshold, nameof(convergenceThreshold));
+        RequireWeight(softReach, nameof(softReach));
         return AddNode(new AnimationIKChainNodeDescriptor(
             NextNode(),
             input.Id,
@@ -201,7 +203,8 @@ public sealed class AnimationGraph
             weight.Id,
             solver,
             maxIterations,
-            convergenceThreshold));
+            convergenceThreshold,
+            softReach));
     }
 
     public AnimationPose LookAt(

@@ -301,6 +301,7 @@ pub struct AnimationChainIKDescriptor {
     pub weight_parameter: AnimationParameterId,
     pub max_iterations: u8,
     pub convergence_threshold: f32,
+    pub soft_reach: f32,
     pub solver: ChainIKSolver,
 }
 

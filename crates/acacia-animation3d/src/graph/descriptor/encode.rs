@@ -261,6 +261,7 @@ fn write_node_descriptor(writer: &mut GraphWriter, node: &AnimationNodeDescripto
             write_chain_solver(writer, config.solver);
             writer.write_u8(config.max_iterations);
             writer.write_f32(config.convergence_threshold);
+            writer.write_f32(config.soft_reach);
         }
         AnimationNodeDescriptor::LookAt { id, input, config } => {
             write_node_header(writer, 12, *id);

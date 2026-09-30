@@ -2,6 +2,8 @@ use super::*;
 use crate::pose::PoseBuffer;
 use crate::skeleton::Skeleton;
 
+mod soft_reach;
+
 /// Build a chain of `bones` joints along the Y axis, one unit apart, with
 /// bone 0 at the origin.
 fn make_chain_skeleton(bones: usize) -> (Skeleton, PoseBuffer) {

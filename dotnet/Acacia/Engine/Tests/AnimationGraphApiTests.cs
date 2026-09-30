@@ -377,7 +377,8 @@ public class AnimationGraphApiTests
             ChainIKSolver.Ccd,
             maxIterations: 12,
             convergenceThreshold: 0.002f,
-            pole: pole);
+            pole: pole,
+            softReach: 0.25f);
         var boneSetting = new AnimationFullBodyIKBoneSetting(
             2,
             RotationStiffness: 0.25f,

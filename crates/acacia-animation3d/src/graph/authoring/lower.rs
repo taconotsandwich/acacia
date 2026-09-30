@@ -313,6 +313,7 @@ fn lower_ik_chain(
             )?,
             max_iterations: u8_or(node, Keys::PROPERTY_MAX_ITERATIONS, 10)?,
             convergence_threshold: f32_or(node, Keys::PROPERTY_CONVERGENCE_THRESHOLD, 0.001)?,
+            soft_reach: f32_or(node, Keys::PROPERTY_SOFT_REACH, 0.0)?,
             solver,
         },
     })

@@ -101,6 +101,7 @@ pub(super) fn properties(kind: &str) -> Vec<PropertyDescriptor> {
                 0.001,
             ),
             string(Keys::PROPERTY_SOLVER, "Solver", "FABRIK"),
+            float(Keys::PROPERTY_SOFT_REACH, "Soft Reach Fraction", 0.0),
         ],
         Keys::NODE_LOOK_AT => vec![
             bone_chain(),
