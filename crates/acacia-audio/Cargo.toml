@@ -98,6 +98,7 @@ glam.workspace              = true
 thiserror.workspace         = true
 serde.workspace             = true
 serde_json.workspace        = true
+postcard.workspace          = true
 bitflags.workspace          = true
 lewton                      = { workspace = true, optional = true }
 hound                       = { workspace = true, optional = true }

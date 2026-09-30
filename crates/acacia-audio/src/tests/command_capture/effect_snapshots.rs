@@ -1,0 +1,240 @@
+use super::*;
+use crate::dsp::chain::{EffectChain, PreparedEffect, ProcessBlock};
+
+fn processed(config: &DspEffectConfig) -> PreparedEffect {
+    let mut effect = PreparedEffect::from_config(config, RenderLimits::new(64, 2), 48000);
+    let (min, max, _) = config.kind().params()[0].float_bounds().unwrap();
+    effect.replace_automation(
+        0,
+        &mut AutomationCurve::new(&[
+            AutomationPoint {
+                dsp_sample: 0,
+                value: min * 0.8 + max * 0.2,
+                shape: FadeShape::Linear,
+            },
+            AutomationPoint {
+                dsp_sample: 300,
+                value: min * 0.6 + max * 0.4,
+                shape: FadeShape::Linear,
+            },
+        ])
+        .unwrap(),
+    );
+    effect.process(
+        &mut streams::pcm(145, 2),
+        ProcessBlock {
+            frames: 145,
+            channels: 2,
+            sample_rate: 44100,
+            dsp_sample: 19,
+        },
+        None,
+    );
+    assert!(effect.processed);
+    effect
+}
+
+#[test]
+fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_controls() {
+    for kind in DspEffectKind::ALL.into_iter().take(10) {
+        let config = DspEffectConfig::for_kind(kind).unwrap();
+        let mut run = Run::new();
+        let capture = run.audio.capture_commands(Default::default()).unwrap();
+        let mut effects = EffectChain::default();
+        effects.install(3, Some(processed(&config)));
+        run.audio
+            .try_send(AudioCommand::PlayOscillator {
+                voice_id: VoiceId(19),
+                oscillator: Default::default(),
+                start: VoiceStart {
+                    effects,
+                    ..Default::default()
+                },
+            })
+            .unwrap();
+        run.audio
+            .try_send(AudioCommand::SetBusEffect {
+                bus: BusId(0),
+                slot: 1,
+                effect: Some(processed(&config)),
+                bypass: false,
+            })
+            .unwrap();
+        run.render(371);
+        for target in [
+            EffectTarget::Voice(VoiceId(19)),
+            EffectTarget::Bus(BusId(0)),
+        ] {
+            let slot = if matches!(target, EffectTarget::Voice(_)) {
+                3
+            } else {
+                1
+            };
+            run.audio
+                .try_send(AudioCommand::SetAutomation {
+                    target: ClockAutomationTarget::EffectParameter {
+                        effect: EffectHandle {
+                            target,
+                            slot,
+                            generation: 1,
+                        },
+                        index: 0,
+                    },
+                    curve: Default::default(),
+                    prepared: None,
+                })
+                .unwrap();
+        }
+        run.render(177);
+        capture.stop();
+        let log = capture.snapshot();
+        assert_eq!(log.status.unavailable, 0, "{kind:?}");
+        assert_eq!(log.status.missed_commands, 0, "{kind:?}");
+        let RecordedAudioCommand::Playback { playback } = &log.commands[0].command else {
+            panic!()
+        };
+        assert!(
+            playback.start.effects.slots[3]
+                .as_ref()
+                .unwrap()
+                .snapshot
+                .is_some()
+        );
+        assert_eq!(replay(log, &[1, 37, 211]), run.samples, "{kind:?}");
+    }
+}
+
+#[test]
+fn command_capture_keeps_a_delay_tail_when_a_processed_effect_is_installed() {
+    let config = DspEffectConfig::Delay {
+        time_ms: 1.0,
+        feedback: 0.7,
+        mix: 1.0,
+    };
+    let mut effect = PreparedEffect::from_config(&config, RenderLimits::new(64, 2), 48000);
+    let mut impulse = [0.0; 34];
+    impulse[0] = 1.0;
+    impulse[1] = -0.5;
+    effect.process(
+        &mut impulse,
+        ProcessBlock {
+            frames: 17,
+            channels: 2,
+            sample_rate: 48000,
+            dsp_sample: 0,
+        },
+        None,
+    );
+    let mut run = Run::new();
+    let capture = run.audio.capture_commands(Default::default()).unwrap();
+    run.audio
+        .try_send(AudioCommand::SetBusEffect {
+            bus: BusId(0),
+            slot: 0,
+            effect: Some(effect),
+            bypass: false,
+        })
+        .unwrap();
+    run.render(257);
+    capture.stop();
+    let log = capture.snapshot();
+    assert!(run.samples.iter().any(|sample| sample.abs() > 0.1));
+    assert_eq!(replay(log.clone(), &[13, 51]), run.samples);
+    let mut missing = log.clone();
+    let RecordedAudioCommand::Prepared { command } = &mut missing.commands[0].command else {
+        panic!()
+    };
+    let RecordedPreparedCommand::SetEffect {
+        effect: Some(effect),
+        ..
+    } = command.as_mut()
+    else {
+        panic!()
+    };
+    effect.snapshot = None;
+    assert_ne!(replay(missing, &[13, 51]), run.samples);
+    for fault in 0..5 {
+        let mut malformed = log.clone();
+        let RecordedAudioCommand::Prepared { command } = &mut malformed.commands[0].command else {
+            panic!()
+        };
+        let RecordedPreparedCommand::SetEffect {
+            effect: Some(effect),
+            ..
+        } = command.as_mut()
+        else {
+            panic!()
+        };
+        match fault {
+            0 => {
+                effect.snapshot.as_mut().unwrap().pop();
+            }
+            1 => effect.snapshot.as_mut().unwrap().push(0),
+            2 => effect.snapshot.as_mut().unwrap()[0] = DspEffectKind::Pan as u8,
+            3 => effect.preparation.channels = 1,
+            4 => effect.parameters[0] = 2.0,
+            _ => unreachable!(),
+        }
+        let mut replay = AudioCommandReplay::new(malformed).unwrap();
+        let mut output = [99.0; 64];
+        assert!(replay.render(&mut output).is_err(), "fault {fault}");
+        assert!(output.iter().all(|sample| *sample == 0.0));
+        assert!(replay.render(&mut output).is_err());
+        assert!(!replay.is_finished());
+    }
+}
+
+#[test]
+fn command_capture_limits_processor_snapshots_without_losing_the_live_command() {
+    let mut run = Run::new();
+    let capture = run
+        .audio
+        .capture_commands(AudioCommandCaptureOptions {
+            max_payload_bytes: 1024,
+            ..Default::default()
+        })
+        .unwrap();
+    let effect = processed(&DspEffectConfig::for_kind(DspEffectKind::Delay).unwrap());
+    run.audio
+        .try_send(AudioCommand::SetBusEffect {
+            bus: BusId(0),
+            slot: 0,
+            effect: Some(effect),
+            bypass: false,
+        })
+        .unwrap();
+    run.render(31);
+    capture.stop();
+    let log = capture.snapshot();
+    assert_eq!(log.status.missed_commands, 1);
+    assert_eq!(log.status.payload_bytes, 0);
+    assert_eq!(
+        run.mixer.graph.buses[0].effects.slots[0]
+            .as_ref()
+            .unwrap()
+            .effect()
+            .kind(),
+        DspEffectKind::Delay
+    );
+    assert!(AudioCommandReplay::new(log).is_err());
+}
+
+#[test]
+fn command_capture_rejects_processed_effects_that_cannot_restore_their_history() {
+    let mut run = Run::new();
+    let capture = run.audio.capture_commands(Default::default()).unwrap();
+    let effect = processed(&DspEffectConfig::for_kind(DspEffectKind::Reverb).unwrap());
+    run.audio
+        .try_send(AudioCommand::SetBusEffect {
+            bus: BusId(0),
+            slot: 0,
+            effect: Some(effect),
+            bypass: false,
+        })
+        .unwrap();
+    run.render(31);
+    capture.stop();
+    let log = capture.snapshot();
+    assert_eq!(log.status.unavailable, 1);
+    assert!(AudioCommandReplay::new(log).is_err());
+}

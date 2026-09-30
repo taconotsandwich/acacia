@@ -7,8 +7,8 @@ use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 use std::marker::PhantomData;
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
-    input_samples,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
 
 pub type LowPass = Filter<LowPassMode>;
@@ -30,7 +30,7 @@ const fn cutoff_param(default: f32) -> DspParam {
 }
 
 /// Cookbook coefficients with `a0` divided out.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Coefficients {
     b0: f32,
     b1: f32,
@@ -73,6 +73,15 @@ pub struct Filter<M: FilterMode> {
 impl<M: FilterMode> Filter<M> {
     pub const CUTOFF: usize = 0;
     pub const PARAMS: &'static [DspParam] = M::PARAMS;
+
+    fn snapshot(&self) -> impl serde::Serialize + '_ {
+        (
+            self.values,
+            self.sample_rate,
+            self.coefficients,
+            self.state.as_slice(),
+        )
+    }
 
     pub fn new(sample_rate: u32) -> Self {
         let mut filter = Self {
@@ -130,6 +139,39 @@ impl Filter<PeakingMode> {
 }
 
 impl<M: FilterMode> DspEffect for Filter<M> {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot())
+    }
+
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot(), output)
+    }
+
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        let (values, sample_rate, coefficients, state): (
+            [f32; 3],
+            u32,
+            Coefficients,
+            Vec<[f32; 2]>,
+        ) = snapshot::read(self.kind(), input)?;
+        let state = <[[f32; 2]; MAX_CHANNELS]>::try_from(state)
+            .map_err(|_| DspSnapshotError::InvalidState)?;
+        let c = coefficients;
+        if !snapshot::parameters(&values, M::PARAMS)
+            || ![c.b0, c.b1, c.b2, c.a1, c.a2]
+                .iter()
+                .all(|value| value.is_finite())
+            || !state.iter().flatten().all(|value| value.is_finite())
+        {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        self.values = values;
+        self.sample_rate = sample_rate;
+        self.coefficients = coefficients;
+        self.state = state;
+        Ok(())
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;

@@ -2,6 +2,7 @@ use super::*;
 use crate::test_allocation::measure_memory_operations;
 
 mod additional;
+mod snapshots;
 mod wide;
 
 const SAMPLE_RATE: u32 = 48_000;

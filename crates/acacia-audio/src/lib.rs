@@ -160,7 +160,9 @@ pub use devices::{
     AudioDefaultDeviceChange, AudioDeviceInfo, AudioDeviceKind, AudioDeviceListChange,
     AudioDeviceUpdate, AudioDevices,
 };
-pub use dsp::{DspEffect, DspEffectConfig, DspEffectKind, DspParam, DspParamKind, DspValue};
+pub use dsp::{
+    DspEffect, DspEffectConfig, DspEffectKind, DspParam, DspParamKind, DspSnapshotError, DspValue,
+};
 pub use error::AudioError;
 pub use event::{
     ActiveSnapshot, AudioEventDefinition, AudioEventId, AudioEvents, AudioNotice, Automation,

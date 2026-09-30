@@ -1,8 +1,8 @@
 //! A feedback delay on rings preallocated for two seconds per channel.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
-    frames_for_ms, input_samples,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    flush_non_finite, frames_for_ms, input_samples, snapshot,
 };
 
 pub const MAX_DELAY_MS: f32 = 2000.0;
@@ -19,6 +19,17 @@ pub struct Delay {
 }
 
 impl Delay {
+    fn snapshot(&self) -> impl serde::Serialize + '_ {
+        (
+            self.values,
+            self.sample_rate,
+            self.capacity,
+            &self.lines,
+            self.write,
+            self.delay_frames,
+        )
+    }
+
     pub const TIME_MS: usize = 0;
     pub const FEEDBACK: usize = 1;
     pub const MIX: usize = 2;
@@ -52,6 +63,41 @@ impl Delay {
 }
 
 impl DspEffect for Delay {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        snapshot::size(self.kind(), self.snapshot())
+    }
+
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        snapshot::write(self.kind(), self.snapshot(), output)
+    }
+
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+        let (values, sample_rate, capacity, lines, write, delay_frames): (
+            [f32; 3],
+            u32,
+            usize,
+            Box<[f32]>,
+            usize,
+            usize,
+        ) = snapshot::read(self.kind(), input)?;
+        if !snapshot::parameters(&values, Self::PARAMS)
+            || capacity != self.capacity
+            || lines.len() != self.lines.len()
+            || write >= capacity
+            || delay_frames >= capacity
+            || delay_frames != frames_for_ms(values[Self::TIME_MS], sample_rate).min(capacity - 1)
+            || !lines.iter().all(|sample| sample.is_finite())
+        {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        self.values = values;
+        self.sample_rate = sample_rate;
+        self.lines = lines;
+        self.write = write;
+        self.delay_frames = delay_frames;
+        Ok(())
+    }
+
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;

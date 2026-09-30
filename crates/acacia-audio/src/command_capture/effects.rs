@@ -2,6 +2,8 @@ use crate::dsp::chain::{EffectChain, EffectPreparation, MAX_EFFECTS, PreparedEff
 use crate::{AudioError, AutomationCurve, AutomationPoint};
 use serde::{Deserialize, Serialize};
 
+mod snapshot;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedEffectParameter<P = Vec<AutomationPoint>> {
     pub base: f32,
@@ -15,6 +17,7 @@ pub struct RecordedEffect {
     pub parameters: Vec<f32>,
     pub controls: Vec<RecordedEffectParameter>,
     pub reload: bool,
+    pub snapshot: Option<Vec<u8>>,
 }
 
 #[derive(Serialize)]
@@ -23,13 +26,16 @@ pub(super) struct BorrowedEffect<'a> {
     parameters: Vec<f32>,
     controls: Vec<RecordedEffectParameter<&'a [AutomationPoint]>>,
     reload: bool,
+    snapshot: Option<snapshot::BorrowedSnapshot<'a>>,
 }
 
 impl<'a> BorrowedEffect<'a> {
     pub(super) fn capture(effect: &'a PreparedEffect) -> Option<Self> {
-        if effect.processed {
-            return None;
-        }
+        let snapshot = effect
+            .processed
+            .then(|| snapshot::BorrowedSnapshot::new(effect.effect()))
+            .transpose()
+            .ok()?;
         let preparation = effect.preparation.as_deref()?;
         let parameters = (0..effect.effect().params().len())
             .map(|index| effect.effect().param(index)?.float())
@@ -49,6 +55,7 @@ impl<'a> BorrowedEffect<'a> {
             parameters,
             controls,
             reload: effect.reload,
+            snapshot,
         })
     }
 }
@@ -80,7 +87,7 @@ impl RecordedEffect {
     pub(super) fn prepare(self) -> Result<PreparedEffect, AudioError> {
         self.validate()?;
         let mut effect = self.preparation.build()?;
-        for (index, value) in self.parameters.into_iter().enumerate() {
+        for (index, value) in self.parameters.iter().copied().enumerate() {
             if !effect.set_param(index, value.into()) {
                 return Err(super::replay::invalid(
                     "effect rejected a recorded parameter",
@@ -94,6 +101,19 @@ impl RecordedEffect {
                 control.modulated,
                 AutomationCurve::new(&control.automation)?,
             );
+        }
+        if let Some(snapshot) = self.snapshot {
+            effect.processor.restore_snapshot(&snapshot).map_err(|_| {
+                super::replay::invalid("invalid or unsupported recorded processor state")
+            })?;
+            if self.parameters.iter().enumerate().any(|(index, value)| {
+                effect.effect().param(index).and_then(|value| value.float()) != Some(*value)
+            }) {
+                return Err(super::replay::invalid(
+                    "processor snapshot parameters disagree",
+                ));
+            }
+            effect.processed = true;
         }
         effect.reload = self.reload;
         Ok(effect)

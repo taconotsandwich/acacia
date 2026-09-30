@@ -19,6 +19,7 @@ pub mod normalize;
 pub mod phaser;
 pub mod pitch_shift;
 pub mod reverb;
+pub(crate) mod snapshot;
 mod tail;
 pub mod tremolo;
 pub use tail::DspParamRange;
@@ -39,6 +40,7 @@ pub use normalize::Normalize;
 pub use phaser::Phaser;
 pub use pitch_shift::PitchShift;
 pub use reverb::Reverb;
+pub use snapshot::DspSnapshotError;
 pub use tremolo::Tremolo;
 
 /// The most channels an effect keeps per-channel state for. Channels beyond
@@ -201,6 +203,21 @@ impl TryFrom<u8> for DspEffectKind {
 pub trait DspEffect: Send + 'static {
     fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32);
     fn reset(&mut self);
+    /// Size of the current processor snapshot, without allocating or changing state.
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        Err(DspSnapshotError::Unsupported)
+    }
+    /// Write the complete processor state without allocating or changing it.
+    /// On the render thread the supplied writer, including `flush`, must be
+    /// nonblocking and allocation-free. A short buffer returns an error.
+    fn write_snapshot(&self, _output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        Err(DspSnapshotError::Unsupported)
+    }
+    /// Restore on the control thread. Validate before changing the processor;
+    /// the destination must have the same preparation and buffer capacities.
+    fn restore_snapshot(&mut self, _input: &[u8]) -> Result<(), DspSnapshotError> {
+        Err(DspSnapshotError::Unsupported)
+    }
     /// Samples the effect keeps producing after its input goes silent.
     fn tail_samples(&self) -> usize;
     /// Conservative tail over the current values and the supplied parameter

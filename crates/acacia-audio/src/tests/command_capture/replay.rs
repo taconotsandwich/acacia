@@ -4,6 +4,8 @@ use crate::*;
 #[cfg(feature = "analysis")]
 #[path = "analyzers.rs"]
 mod analyzers;
+#[path = "effect_snapshots.rs"]
+mod effect_snapshots;
 #[path = "effects.rs"]
 mod effects;
 #[cfg(all(feature = "wav", not(target_arch = "wasm32")))]

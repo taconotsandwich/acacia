@@ -1,0 +1,66 @@
+use std::io::{self, Write};
+
+use serde::{Serialize, Serializer, ser::SerializeSeq};
+
+use crate::{DspEffect, DspSnapshotError};
+
+pub(super) struct BorrowedSnapshot<'a> {
+    effect: &'a dyn DspEffect,
+    size: usize,
+}
+
+impl<'a> BorrowedSnapshot<'a> {
+    pub(super) fn new(effect: &'a dyn DspEffect) -> Result<Self, DspSnapshotError> {
+        Ok(Self {
+            effect,
+            size: effect.snapshot_size()?,
+        })
+    }
+}
+
+// Stream bytes into the capture's bounded serializer. A large delay buffer
+// must not allocate a full temporary snapshot before the payload limit applies.
+impl Serialize for BorrowedSnapshot<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut writer = SequenceWriter {
+            sequence: serializer.serialize_seq(Some(self.size))?,
+            remaining: self.size,
+            error: None,
+        };
+        let result = self.effect.write_snapshot(&mut writer);
+        if let Some(error) = writer.error {
+            return Err(error);
+        }
+        let written = result.map_err(serde::ser::Error::custom)?;
+        if written != self.size || writer.remaining != 0 {
+            return Err(serde::ser::Error::custom("processor snapshot size changed"));
+        }
+        writer.sequence.end()
+    }
+}
+
+struct SequenceWriter<S: SerializeSeq> {
+    sequence: S,
+    remaining: usize,
+    error: Option<S::Error>,
+}
+
+impl<S: SerializeSeq> Write for SequenceWriter<S> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if self.error.is_some() || bytes.len() > self.remaining {
+            return Err(io::ErrorKind::WriteZero.into());
+        }
+        for byte in bytes {
+            if let Err(error) = self.sequence.serialize_element(byte) {
+                self.error = Some(error);
+                return Err(io::ErrorKind::WriteZero.into());
+            }
+        }
+        self.remaining -= bytes.len();
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
