@@ -32,6 +32,9 @@ impl StreamReplayRegistry {
                     register(release)?;
                 }
             }
+            if let RecordedSource::Graph { graph } = source {
+                register_graph(graph, &mut register)?;
+            }
             Ok(())
         };
         for command in commands
@@ -57,6 +60,9 @@ impl StreamReplayRegistry {
             .iter()
             .filter(|record| record.disposition == AudioCommandDisposition::Dispatched)
         {
+            if let RecordedAudioCommand::GraphReplacement { replacement } = &command.command {
+                register_graph(&replacement.graph, &mut register)?;
+            }
             if let RecordedAudioCommand::StreamReplacement { replacement } = &command.command {
                 register(&replacement.stream)?;
                 if let Some(release) = &replacement.release {
@@ -151,6 +157,18 @@ impl StreamReplayRegistry {
         consumer.capture_reads(trace);
         Ok(consumer)
     }
+}
+
+fn register_graph(
+    graph: &crate::command_capture::RecordedGraph,
+    register: &mut impl FnMut(&RecordedStream) -> Result<(), AudioError>,
+) -> Result<(), AudioError> {
+    for (_, source) in &graph.clip_nodes {
+        if let crate::command_capture::RecordedGraphClipSource::Stream { stream } = source {
+            register(stream)?;
+        }
+    }
+    Ok(())
 }
 
 fn validate(event: &RecordedStreamEvent, format: RecordedStream) -> Result<(), AudioError> {

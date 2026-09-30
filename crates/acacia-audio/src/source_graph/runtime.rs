@@ -6,6 +6,7 @@ use std::sync::Arc;
 pub(crate) mod controls;
 mod delay;
 pub(crate) mod prepare;
+mod recording;
 mod render;
 pub mod replacement;
 pub(crate) mod replacement_control;

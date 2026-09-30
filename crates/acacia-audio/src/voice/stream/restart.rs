@@ -26,6 +26,14 @@ impl StreamingVoiceSource {
         }));
     }
     pub(crate) fn restart(&mut self) {
+        if self.trace.as_ref().is_some_and(|trace| trace.is_replay()) {
+            // The captured reads include the cached opening and worker handoff.
+            // Reset the same local state without starting an external decoder.
+            self.decoded_frames = 0;
+            self.input_ended = false;
+            self.underrun_phase = 0.0;
+            return;
+        }
         let Some(reader) = &mut self.restart else {
             return;
         };

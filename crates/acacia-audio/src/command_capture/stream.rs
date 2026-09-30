@@ -144,6 +144,14 @@ impl StreamTrace {
 
 pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<StreamCaptureBuffer>) {
     match command {
+        AudioCommand::PlaySourceGraph { graph, .. } => {
+            if let Some(renderer) = graph.recording_renderer_mut() {
+                trace_graph(renderer, Some(buffer));
+            }
+        }
+        AudioCommand::ReplaceSourceGraph { replacement, .. } => {
+            trace_graph(&mut replacement.renderer, Some(buffer));
+        }
         AudioCommand::PlayStream {
             stream, release, ..
         }
@@ -178,6 +186,14 @@ pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<StreamCaptureBuffe
 
 pub(super) fn detach(command: &mut AudioCommand) {
     match command {
+        AudioCommand::PlaySourceGraph { graph, .. } => {
+            if let Some(renderer) = graph.recording_renderer_mut() {
+                trace_graph(renderer, None);
+            }
+        }
+        AudioCommand::ReplaceSourceGraph { replacement, .. } => {
+            trace_graph(&mut replacement.renderer, None);
+        }
         AudioCommand::PlayStream {
             stream, release, ..
         }
@@ -207,6 +223,22 @@ pub(super) fn detach(command: &mut AudioCommand) {
             }
         }
         _ => {}
+    }
+}
+
+fn trace_graph(
+    renderer: &mut crate::source_graph::runtime::GraphRenderer,
+    buffer: Option<&Arc<StreamCaptureBuffer>>,
+) {
+    for (_, clip) in renderer.recording_clips_mut() {
+        if let crate::mixer::state::VoiceSampleSource::Stream(stream) = clip.recording_source_mut()
+        {
+            if let Some(buffer) = buffer {
+                stream.capture_reads(StreamTrace::capture(buffer));
+            } else {
+                stream.clear_capture_reads();
+            }
+        }
     }
 }
 

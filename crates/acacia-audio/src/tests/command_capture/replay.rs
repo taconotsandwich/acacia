@@ -3,6 +3,9 @@ use crate::*;
 
 #[path = "effects.rs"]
 mod effects;
+#[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
+#[path = "graph_streams.rs"]
+mod graph_streams;
 #[path = "graphs.rs"]
 mod graphs;
 #[path = "groups.rs"]

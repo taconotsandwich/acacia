@@ -19,28 +19,40 @@ impl GraphClip {
         autoplay: bool,
         streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
     ) -> Result<Self, AudioError> {
+        Self::with_source(clip, sample_rate, looping, autoplay, || {
+            Ok(match &clip.data {
+                AudioClipData::Buffer(data) => VoiceSampleSource::Buffer(Arc::clone(data)),
+                AudioClipData::Streaming { .. } => {
+                    let streams = streams.ok_or(AudioError::InvalidParameter {
+                        name: "graph stream",
+                        reason: "missing stream worker",
+                    })?;
+                    match streams.open(clip, looping)? {
+                        crate::stream::restart::GraphStream::Buffered(data) => {
+                            VoiceSampleSource::Buffer(data)
+                        }
+                        crate::stream::restart::GraphStream::Streaming(stream) => {
+                            VoiceSampleSource::Stream(stream)
+                        }
+                    }
+                }
+            })
+        })
+    }
+
+    pub(crate) fn with_source(
+        clip: &AudioClip,
+        sample_rate: u32,
+        looping: bool,
+        autoplay: bool,
+        source: impl FnOnce() -> Result<VoiceSampleSource, AudioError>,
+    ) -> Result<Self, AudioError> {
         crate::state::validate_clip(clip, sample_rate)?;
         let default_mix_matrix = crate::ChannelMixMatrix::for_layouts(
             &clip.speaker_layout()?,
             &crate::SpeakerLayout::for_channels(clip.channels)?,
         );
-        let source = match &clip.data {
-            AudioClipData::Buffer(data) => VoiceSampleSource::Buffer(Arc::clone(data)),
-            AudioClipData::Streaming { .. } => {
-                let streams = streams.ok_or(AudioError::InvalidParameter {
-                    name: "graph stream",
-                    reason: "missing stream worker",
-                })?;
-                match streams.open(clip, looping)? {
-                    crate::stream::restart::GraphStream::Buffered(data) => {
-                        VoiceSampleSource::Buffer(data)
-                    }
-                    crate::stream::restart::GraphStream::Streaming(stream) => {
-                        VoiceSampleSource::Stream(stream)
-                    }
-                }
-            }
-        };
+        let source = source()?;
         let looping = looping && matches!(source, VoiceSampleSource::Buffer(_));
         crate::resample::prepare_resampling();
         let mut scratch = RenderScratch::default();
@@ -65,6 +77,14 @@ impl GraphClip {
             sample_rate,
             playing: autoplay,
         })
+    }
+
+    pub(crate) fn recording_source(&self) -> &VoiceSampleSource {
+        &self.voice.sample_source
+    }
+
+    pub(crate) fn recording_source_mut(&mut self) -> &mut VoiceSampleSource {
+        &mut self.voice.sample_source
     }
 
     pub(crate) fn restart(&mut self) {

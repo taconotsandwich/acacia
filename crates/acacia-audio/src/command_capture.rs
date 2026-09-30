@@ -40,7 +40,9 @@ pub use group::{RecordedGroupGate, RecordedVoiceGroup};
 pub(crate) mod graph_inputs;
 pub use graph_inputs::{GraphInputApplication, GraphInputDisposition, RecordedGraphInput};
 mod graph;
-pub use graph::{RecordedGraph, RecordedGraphClip, RecordedGraphReplacement};
+pub use graph::{RecordedGraph, RecordedGraphReplacement};
+mod graph_clips;
+pub use graph_clips::{RecordedGraphAsset, RecordedGraphClip, RecordedGraphClipSource};
 pub(crate) mod graph_replay;
 mod schedule;
 pub use schedule::{

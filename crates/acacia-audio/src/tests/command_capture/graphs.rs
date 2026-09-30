@@ -248,13 +248,16 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     log.commands[0].disposition = AudioCommandDisposition::Dispatched;
     let mut registry =
         crate::command_capture::graph_replay::GraphReplayRegistry::new(&log).unwrap();
+    let mut streams =
+        crate::command_capture::stream::StreamReplayRegistry::new(&log.commands, Vec::new())
+            .unwrap();
     let RecordedAudioCommand::Playback { playback } = log.commands.remove(0).command else {
         panic!("playback")
     };
     let RecordedSource::Graph { graph: recipe } = playback.source else {
         panic!("recipe")
     };
-    let mut replayed = recipe.prepare(48000, &mut registry).unwrap();
+    let mut replayed = recipe.prepare(48000, &mut registry, &mut streams).unwrap();
     let actual: Vec<_> = (0..64)
         .map(|tick| replayed.sample(tick, 1.0).0[0])
         .collect();

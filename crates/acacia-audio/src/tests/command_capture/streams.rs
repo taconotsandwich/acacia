@@ -23,6 +23,7 @@ pub(super) fn finish(mut run: Run, capture: AudioCommandCapture) -> AudioCommand
     capture.stop();
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 0);
+    assert_eq!(log.status.missed_commands, 0, "{:?}", log.status);
     assert_eq!(log.status.missed_stream_observations, 0);
     assert!(!log.status.pending_stream_observations);
     let expected = std::mem::take(&mut run.samples);

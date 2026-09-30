@@ -45,8 +45,8 @@ pub use command_capture::{
     RecordedTimedCommand, RecordedVoiceStart,
 };
 pub use command_capture::{
-    GraphInputApplication, GraphInputDisposition, RecordedGraph, RecordedGraphClip,
-    RecordedGraphInput, RecordedGraphReplacement,
+    GraphInputApplication, GraphInputDisposition, RecordedGraph, RecordedGraphAsset,
+    RecordedGraphClip, RecordedGraphClipSource, RecordedGraphInput, RecordedGraphReplacement,
 };
 pub use command_capture::{
     RecordedBus, RecordedBusGraph, RecordedMixerCommand, RecordedReverbZones, RecordedVca,

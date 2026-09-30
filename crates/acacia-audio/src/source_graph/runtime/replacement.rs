@@ -59,6 +59,10 @@ impl GraphVoice {
         self.replacement.is_none().then_some(self.current.as_ref())
     }
 
+    pub(crate) fn recording_renderer_mut(&mut self) -> Option<&mut GraphRenderer> {
+        self.replacement.is_none().then_some(self.current.as_mut())
+    }
+
     pub(crate) fn new(mut renderer: Box<GraphRenderer>) -> Self {
         Self {
             control: renderer.control.take(),

@@ -79,7 +79,7 @@ macro_rules! value_commands {
                     Self::Prepared { command } => return command.prepare(),
                     Self::Timed { command } => return command.prepare(&mut context.schedule),
                     Self::Group { group } => return group.prepare(layout, rate, context),
-                    Self::GraphReplacement { replacement } => return replacement.prepare(rate, &mut context.graphs),
+                    Self::GraphReplacement { replacement } => return replacement.prepare(rate, &mut context.graphs, &mut context.streams),
                     Self::Transition { transition } => return transition.prepare(layout, rate, context),
                     Self::Mixer { command } => return command.prepare(),
                     Self::StreamReplacement { replacement } => return replacement.prepare(&mut context.streams),

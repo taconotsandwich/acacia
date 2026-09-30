@@ -1,6 +1,9 @@
 use super::super::{GraphLayout, SourceGraphOptions};
 use super::*;
 
+type ClipFactory<'a> = dyn FnMut(u32, &AudioClip, bool, bool) -> Result<crate::mixer::state::GraphClip, crate::AudioError>
+    + 'a;
+
 #[derive(Debug)]
 struct PreparedNode {
     id: u32,
@@ -195,6 +198,15 @@ impl Program {
         self: &Arc<Self>,
         streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
     ) -> Result<GraphRenderer, crate::AudioError> {
+        self.instantiate_clips(&mut |_, clip, looping, autoplay| {
+            crate::mixer::state::GraphClip::new(clip, self.rate, looping, autoplay, streams)
+        })
+    }
+
+    pub(crate) fn instantiate_clips(
+        self: &Arc<Self>,
+        clips: &mut ClipFactory<'_>,
+    ) -> Result<GraphRenderer, crate::AudioError> {
         let input_values = self.input_values.clone();
         let nodes = self
             .nodes
@@ -209,7 +221,7 @@ impl Program {
                         self.rate,
                         &self.clips,
                         &self.input_names,
-                        streams,
+                        clips,
                     )?,
                 })
             })
@@ -246,7 +258,7 @@ fn node_state(
     rate: u32,
     clips: &BTreeMap<String, Arc<AudioClip>>,
     inputs: &BTreeMap<String, usize>,
-    streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
+    prepare_clip: &mut ClipFactory<'_>,
 ) -> Result<NodeState, crate::AudioError> {
     use SourceGraphNodeKind as Kind;
     let fail =
@@ -264,8 +276,7 @@ fn node_state(
             autoplay,
             ..
         } => NodeState::Clip(Box::new(
-            crate::mixer::state::GraphClip::new(&clips[clip], rate, *looping, *autoplay, streams)
-                .map_err(|error| match error {
+            prepare_clip(id, &clips[clip], *looping, *autoplay).map_err(|error| match error {
                 crate::AudioError::NoVoiceSlot | crate::AudioError::CommandQueueFull => error,
                 _ => fail(error.to_string()),
             })?,

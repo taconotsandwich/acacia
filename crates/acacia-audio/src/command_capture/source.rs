@@ -400,7 +400,8 @@ impl RecordedPlayback {
                 }
             }
             RecordedSource::Graph { graph } => {
-                let renderer = graph.prepare(output_rate, &mut context.graphs)?;
+                let renderer =
+                    graph.prepare(output_rate, &mut context.graphs, &mut context.streams)?;
                 let channels = renderer.channels() as u16;
                 AudioCommand::PlaySourceGraph {
                     voice_id,
