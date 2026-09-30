@@ -309,6 +309,12 @@ fn pending_segment_keeps_root_motion_and_range_and_holds_each_samplers_pose() {
     );
     assert_eq!(context.take_diagnostics().len(), 2);
 
+    close(sample(&context, 16, 0.0, 0.25).1, 0.25);
+    context.reset_cursor(0);
+    close(sample(&context, 0, 1.5, 1.6).1, 0.0);
+    close(sample(&context, 16, 0.25, 1.5).1, 0.25);
+    assert_eq!(context.take_diagnostics().len(), 2);
+
     server.process_dependencies();
     assert_eq!(pending.state(), HandleState::Loaded);
     let context = next(context);
