@@ -40,7 +40,7 @@ public static partial class TimelineTomlLoader
     {
         if (TimelineRegistry.TryBuiltInTypeName(typeName, out BuiltinTrackTypeId id))
             return id.AsHandle();
-        if (TimelineRegistry.TryResolveTrackType(typeName, out var customId))
+        if (!string.IsNullOrWhiteSpace(typeName) && TimelineRegistry.TryResolveTrackType(typeName, out var customId))
             return customId;
         throw new FormatException($"timeline TOML: unknown track type '{typeName}'");
     }
@@ -52,7 +52,7 @@ public static partial class TimelineTomlLoader
     {
         if (TimelineRegistry.TryBuiltInTypeName(typeName, out BuiltinMarkerTypeId id))
             return id.AsHandle();
-        if (TimelineRegistry.TryResolveMarkerType(typeName, out var customId))
+        if (!string.IsNullOrWhiteSpace(typeName) && TimelineRegistry.TryResolveMarkerType(typeName, out var customId))
             return customId;
         throw new FormatException($"timeline TOML: unknown marker type '{typeName}'");
     }
@@ -118,18 +118,7 @@ public static partial class TimelineTomlLoader
     }
 
     private static bool IsBuiltinTrackTypeName(string typeName) =>
-        typeName is "TransformPosition"
-            or "TransformRotation"
-            or "TransformScale"
-            or "Activation"
-            or "Control"
-            or "NestedTimeline"
-            or "CameraCut"
-            or "CameraBlend"
-            or "Playable"
-            or "MethodCall"
-            or "AnimationOverride"
-            or "Audio";
+        TimelineRegistry.TryBuiltInTypeName<BuiltinTrackTypeId>(typeName, out _);
 
     // -----------------------------------------------------------------
     // Primitive readers -- handle TOML numeric type normalization without accepting strings.

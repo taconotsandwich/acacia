@@ -48,9 +48,12 @@ public static class TimelineTomlReaders
         => ReadStringOrNull(entry, key)
             ?? throw new FormatException($"timeline TOML: missing required string key '{key}'");
 
-    /// <summary>Read an optional string; returns null when absent.</summary>
+    /// <summary>Read an optional string; returns null when absent and rejects any other value.</summary>
     public static string? ReadStringOrNull(IReadOnlyDictionary<string, object?> entry, string key)
-        => entry.TryGetValue(key, out var raw) && raw is string s ? s : null;
+        => !entry.TryGetValue(key, out var raw)
+            ? null
+            : raw as string
+                ?? throw new FormatException($"timeline TOML: '{key}' must be a string (got {raw?.GetType()})");
 
     /// <summary>Read an optional bool.</summary>
     public static bool ReadBoolOrDefault(
@@ -59,9 +62,13 @@ public static class TimelineTomlReaders
 
     internal static bool TryReadBool(IReadOnlyDictionary<string, object?> entry, string key, out bool value)
     {
-        if (entry.TryGetValue(key, out var raw) && raw is bool b) { value = b; return true; }
         value = false;
-        return false;
+        if (!entry.TryGetValue(key, out var raw))
+            return false;
+        value = raw is bool flag
+            ? flag
+            : throw new FormatException($"timeline TOML: '{key}' must be a boolean (got {raw?.GetType()})");
+        return true;
     }
 
     /// <summary>Read a required TOML boolean.</summary>

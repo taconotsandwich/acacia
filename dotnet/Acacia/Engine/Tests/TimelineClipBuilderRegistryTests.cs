@@ -32,8 +32,9 @@ public class TimelineClipBuilderRegistryTests
         TimelineRegistry.RegisterTrack<TimelineCurveClip<Vector3>, CustomVec3Binder>(
             "MyVec3Track",
             CustomVec3TrackId,
-            static (id, start, duration, _, clipEntry) =>
+            static (id, start, duration, trackEntry, clipEntry) =>
         {
+            Assert.Equal("custom data", trackEntry["custom_setting"]);
             var interp = TimelineTomlReaders.ReadInterpolationMode(clipEntry);
             var keyframes = TimelineTomlReaders.ReadTableList(clipEntry, "keyframes");
             var typed = new List<Keyframe<Vector3>>();
@@ -63,6 +64,7 @@ public class TimelineClipBuilderRegistryTests
             name = "Custom"
             type = "MyVec3Track"
             binding = "Root"
+            custom_setting = "custom data"
 
             [[timeline.tracks.clips]]
             id = "move"

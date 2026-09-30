@@ -112,6 +112,8 @@ public static partial class TimelineTomlLoader
         string typeName = ReadString(entry, "type");
         if (IsBuiltinTrackTypeName(typeName))
             RejectUnknownKeys(entry, BuiltinTrackKeys(typeName));
+        else
+            TimelineClipBuilderRegistry.ValidateTrack(typeName, entry);
         var id = new TimelineTrackId(ReadString(entry, "id"));
         string name = ReadString(entry, "name");
         var bindingId = new TimelineBindingId(ReadString(entry, "binding"));
@@ -271,6 +273,9 @@ public static partial class TimelineTomlLoader
     internal static TimelineKeyReader<T>? BuiltInKeyReader<T>() =>
         CurveValueReaders.TryGetValue(typeof(T), out var read) ? new((CurveValueReader<T>)read) : null;
 
+    internal static void ValidatePropertyTrack(IReadOnlyDictionary<string, object?> entry) =>
+        RejectUnknownKeys(entry, TrackKeys);
+
     /// <summary>
     /// Clip builder of a property track: the same keys and keyframe shape as a built-in curve
     /// track, with values read by <paramref name="readKey"/>.
@@ -280,10 +285,8 @@ public static partial class TimelineTomlLoader
         TimelineClipId id,
         float startTime,
         float duration,
-        IReadOnlyDictionary<string, object?> trackEntry,
         IReadOnlyDictionary<string, object?> clipEntry)
     {
-        RejectUnknownKeys(trackEntry, TrackKeys);
         RejectUnknownKeys(clipEntry, CurveClipKeys);
         return BuildCurveClip(readKey.Read, id, startTime, duration, clipEntry);
     }

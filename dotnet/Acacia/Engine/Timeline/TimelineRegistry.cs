@@ -121,12 +121,13 @@ public static class TimelineRegistry
     {
         ArgumentNullException.ThrowIfNull(readKey);
         var track = new PropertyTrack(typeName, id, static () => new TBinder(),
-            (clipId, start, duration, trackEntry, clipEntry) =>
-                TimelineTomlLoader.BuildPropertyClip(readKey, clipId, start, duration, trackEntry, clipEntry));
+            (clipId, start, duration, _, clipEntry) =>
+                TimelineTomlLoader.BuildPropertyClip(readKey, clipId, start, duration, clipEntry));
         bool collectible = typeof(TBinder).IsCollectible;
         lock (Gate)
         {
-            AddTrack(track.TypeName, track.Id, track.Create, collectible, track.Build);
+            AddTrack(track.TypeName, track.Id, track.Create, collectible, track.Build,
+                TimelineTomlLoader.ValidatePropertyTrack);
             if (!collectible)
                 _propertyTracks[typeName] = track;
         }
@@ -254,7 +255,8 @@ public static class TimelineRegistry
             TimelineClipBuilderRegistry.ResetForPlayExit();
             GeneratedTrackBinders.Register();
             foreach (PropertyTrack track in _propertyTracks.Values)
-                AddTrack(track.TypeName, track.Id, track.Create, collectible: false, track.Build);
+                AddTrack(track.TypeName, track.Id, track.Create, collectible: false, track.Build,
+                    TimelineTomlLoader.ValidatePropertyTrack);
         }
     }
 
@@ -272,7 +274,8 @@ public static class TimelineRegistry
         TrackTypeId id,
         Func<ITrackBinder> factory,
         bool collectible,
-        TimelineClipBuilder? build = null)
+        TimelineClipBuilder? build = null,
+        Action<IReadOnlyDictionary<string, object?>>? validateTrack = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(typeName);
         if (IsBuiltInTrackTypeName(typeName))
@@ -289,7 +292,7 @@ public static class TimelineRegistry
             AddFactory(id, factory, collectible);
             _typeNames[typeName] = new(id, collectible);
             if (build is not null)
-                TimelineClipBuilderRegistry.Register(typeName, build, collectible);
+                TimelineClipBuilderRegistry.Register(typeName, build, collectible, validateTrack);
         }
     }
 
