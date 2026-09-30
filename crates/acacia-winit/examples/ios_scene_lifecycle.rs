@@ -13,13 +13,14 @@ mod probe {
     };
     use acacia_gpu::{Color, GpuDevice, GpuPlugin, LoadOp, Operations, StoreOp, TextureStore};
     use acacia_render::FrameTarget;
-    use acacia_window::{WindowInputFrames, WindowState};
+    use acacia_window::{WindowInputFrames, WindowMouseButton, WindowState, PRIMARY_WINDOW_ID};
     use acacia_winit::{run_winit, WinitPlugin};
 
     #[derive(Default)]
     struct Probe {
         frames: u64,
         resumptions: u64,
+        taps: u64,
         size: (u32, u32),
     }
     impl Resource for Probe {}
@@ -38,17 +39,44 @@ mod probe {
     }
 
     fn update(world: &mut World) {
-        if world
-            .resource::<WindowInputFrames>()
-            .iter()
-            .any(|(_, frame)| frame.focus_lost())
-        {
+        let (lost_focus, focused, taps) = {
+            let frames = world.resource::<WindowInputFrames>();
+            let Some(frame) = frames.get(PRIMARY_WINDOW_ID) else {
+                return;
+            };
+            let mut taps = 0;
+            let window = world.resource::<WindowState>();
+            for pointer in frame.pointers() {
+                if frame.focus_lost() {
+                    assert!(
+                        pointer.buttons().is_empty(),
+                        "held input survived suspension"
+                    );
+                } else if frame.focused() {
+                    for edge in pointer.transitions() {
+                        if edge.button == WindowMouseButton::Left && !edge.pressed {
+                            let [x, y] = pointer.position();
+                            assert!((0.0..=window.width as f32).contains(&x));
+                            assert!((0.0..=window.height as f32).contains(&y));
+                            taps += 1;
+                            record(format_args!("IOS_SCENE_PROBE tap={x},{y}"));
+                        }
+                    }
+                }
+            }
+            (frame.focus_lost(), frame.focused(), taps)
+        };
+        world.resource_mut::<Probe>().taps += taps;
+        if lost_focus {
             let probe = world.resource_mut::<Probe>();
             probe.resumptions += 1;
             record(format_args!(
-                "IOS_SCENE_PROBE resumed={} frames={}",
-                probe.resumptions, probe.frames
+                "IOS_SCENE_PROBE resumed={} frames={} focused={focused} taps={}",
+                probe.resumptions, probe.frames, probe.taps,
             ));
+        }
+        if world.resource::<Probe>().resumptions > 0 {
+            assert!(focused, "scene resumed without restoring input focus");
         }
     }
 
@@ -62,18 +90,26 @@ mod probe {
             let gpu = world.resource::<GpuDevice>();
             let textures = world.resource::<TextureStore>();
             let view = textures.view(target.texture).unwrap();
-            let resumed = world.resource::<Probe>().resumptions > 0;
-            let color = if resumed {
+            let probe = world.resource::<Probe>();
+            let color = if probe.resumptions > 0 {
                 Color {
                     r: 0.8,
-                    g: 0.3,
+                    g: if probe.taps.is_multiple_of(2) {
+                        0.3
+                    } else {
+                        0.6
+                    },
                     b: 0.1,
                     a: 1.0,
                 }
             } else {
                 Color {
                     r: 0.1,
-                    g: 0.6,
+                    g: if probe.taps.is_multiple_of(2) {
+                        0.6
+                    } else {
+                        0.3
+                    },
                     b: 0.8,
                     a: 1.0,
                 }
@@ -101,11 +137,11 @@ mod probe {
         };
         let probe = world.resource_mut::<Probe>();
         probe.frames += 1;
-        if probe.size != size || probe.frames % 60 == 0 {
+        if probe.size != size || probe.frames.is_multiple_of(60) {
             probe.size = size;
             record(format_args!(
-                "IOS_SCENE_PROBE submitted={} size={}x{} resumptions={}",
-                probe.frames, size.0, size.1, probe.resumptions
+                "IOS_SCENE_PROBE submitted={} size={}x{} resumptions={} taps={}",
+                probe.frames, size.0, size.1, probe.resumptions, probe.taps
             ));
         }
     }
@@ -117,7 +153,10 @@ mod probe {
             STARTUPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             0
         );
-        record(format_args!("IOS_SCENE_PROBE startup"));
+        record(format_args!(
+            "IOS_SCENE_PROBE startup pid={}",
+            std::process::id()
+        ));
         if std::env::args().any(|arg| arg == "--ios-headless-probe") {
             record(format_args!("IOS_SCENE_PROBE headless-result=0"));
             return 0;
