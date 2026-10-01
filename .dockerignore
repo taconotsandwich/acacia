@@ -7,3 +7,4 @@
 !.config/nextest.toml
 !containers/fedora/packages.txt
 !containers/fedora/image-smoke-test
+!containers/android/device
