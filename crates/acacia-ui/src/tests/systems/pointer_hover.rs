@@ -232,31 +232,22 @@ fn hover_follows_content_that_scrolls_under_a_still_pointer() {
     assert_eq!(canvas(&world, entity).hovered_node, Some(a));
     let _ = demand.take_work();
 
-    // One row's height of travel brings the second row under the pointer.
-    // Nothing else will report that, so the frame that scrolled asks for the
-    // one after it, the way Slint follows a scroll with a move of its own.
+    // One row's height of travel brings the second row under the pointer. The
+    // frame that scrolled reads what the pointer is over once the box moved,
+    // so hover follows the content in that frame rather than a frame behind,
+    // where Slint's synthesized move lags it.
     drive_window_wheel(&mut world, [20.0, 20.0], &[], [0.0, -40.0]);
-    interaction_frame(&mut world);
-    assert!(
-        demand.has_update_work(),
-        "a scroll asks for the frame that reads what the pointer is over now"
-    );
-    let _ = demand.take_work();
-
-    world
-        .resource_mut::<acacia_window::WindowInputFrames>()
-        .begin_frame();
     interaction_frame(&mut world);
     assert_eq!(
         canvas(&world, entity).hovered_node,
         Some(b),
-        "the row now under the still pointer is the one hovered"
+        "the row now under the still pointer is hovered in the frame that scrolled"
     );
     assert!(same(fill(&world, entity, b), RED));
     assert_eq!(fill(&world, entity, a)[3], 0.0);
     assert!(
         !demand.has_update_work(),
-        "once hover has caught up, nothing more is asked for"
+        "hover has caught up already, so no frame is asked for after it"
     );
 }
 

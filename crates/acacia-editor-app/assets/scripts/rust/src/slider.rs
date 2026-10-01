@@ -89,9 +89,11 @@ impl Slider {
         let hidden = element(&format!("{}-host", self.id))
             .and_then(|element| snapshot.element(element))
             .is_none_or(|element| !element.visible.get());
+        // A drag outlives its window's focus, as Slint's press does, while the
+        // inline field closes when the window loses focus, as Slint's field
+        // does when it loses the keyboard.
         let cancelled = frame.is_none_or(|frame| {
-            !frame.focused()
-                || frame.focus_lost()
+            self.edit.editing && frame.focus_lost()
                 || self.edit.dragging
                     && frame
                         .key_transitions()

@@ -37,17 +37,19 @@ impl Tree {
         }
     }
 
+    /// Whether rows of this tree may be dragged. Slint's trees drag while Play
+    /// runs too: only a filter, or a structure the editor cannot author, stops
+    /// them.
     fn enabled(self, snapshot: &EditorPanelSnapshot) -> bool {
-        !snapshot.play_session_state.is_active()
-            && match self {
-                Self::Hierarchy => snapshot.presentation.hierarchy.filter.is_empty(),
-                Self::Structure => {
-                    let panel = AssetStructurePanel::from_snapshot(snapshot);
-                    snapshot.presentation.asset_structure.filter.is_empty()
-                        && panel.authorable
-                        && panel.rows.iter().all(|row| !row.id.is_empty())
-                }
+        match self {
+            Self::Hierarchy => snapshot.presentation.hierarchy.filter.is_empty(),
+            Self::Structure => {
+                let panel = AssetStructurePanel::from_snapshot(snapshot);
+                snapshot.presentation.asset_structure.filter.is_empty()
+                    && panel.authorable
+                    && panel.rows.iter().all(|row| !row.id.is_empty())
             }
+        }
     }
 
     fn count(self, snapshot: &EditorPanelSnapshot) -> usize {
@@ -112,15 +114,15 @@ impl TreeDrag {
                         .is_none_or(|rect| rect.height.get() <= 0.0)
             });
         // Slint's hierarchy row gesture ignores keys, so only the structure
-        // tree drops its drag on Escape.
+        // tree drops its drag on Escape. Neither drops it when its window loses
+        // focus: Slint keeps the press, and the platform still reports the
+        // release to this window.
         let cancelled = frames.get(WindowId(capture.window)).is_none_or(|frame| {
-            !frame.focused()
-                || frame.focus_lost()
-                || (capture.tree == Tree::Structure
-                    && frame
-                        .key_transitions()
-                        .iter()
-                        .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape"))
+            capture.tree == Tree::Structure
+                && frame
+                    .key_transitions()
+                    .iter()
+                    .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
         });
         // A hierarchy press outlives a filter that forbids dragging, because
         // its release still selects the row.

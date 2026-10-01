@@ -15,10 +15,11 @@
 //!
 //! A movement is stated as the logical pixels the content travels: a wheel
 //! arrives in them already, and a pan reports the pixels the contact dragged
-//! the content. Either way the offset moves against the travel. Whichever it
-//! was, the movement is routed to the nearest box holding the pointer that
-//! scrolls the axis and still has room along it. `overscroll-behavior` decides
-//! whether a box the movement has exhausted lets it carry on to the box above.
+//! the content. Either way the offset moves against the travel. A pan is routed
+//! to the nearest box holding the pointer that scrolls the axis and still has
+//! room along it, and [`wheel`] decides which box a wheel moves and how.
+//! `overscroll-behavior` decides whether a box the movement has exhausted lets
+//! it carry on to the box above.
 
 use acacia_ui_controls::StepOp;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
@@ -30,6 +31,7 @@ use crate::mounted::{MountedDom, MountedUiInstance};
 pub(crate) mod anchor;
 pub(crate) mod bar;
 pub(crate) mod into_view;
+pub(crate) mod wheel;
 
 pub(crate) use bar::ScrollbarGrab;
 pub(crate) use into_view::into_view;
@@ -162,8 +164,8 @@ pub(crate) fn scroll_to(
 /// Move the box holding `from` that a movement of the content reaches, and
 /// report what moved by how much.
 ///
-/// `travel` is how far the content is carried, in logical pixels: a wheel's
-/// travel as the platform signs it, or the pixels a contact dragged it.
+/// `travel` is how far the content is carried, in logical pixels: the pixels a
+/// contact dragged it.
 /// Carrying the content down brings what is above it into view, so the offset
 /// moves against the travel.
 pub(crate) fn travel(

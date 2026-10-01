@@ -249,6 +249,7 @@ fn graph_wheel_zoom_keeps_the_surface_point_under_the_pointer() {
                 pointer: acacia_window::WindowPointerId::MOUSE,
                 kind: acacia_window::WindowPointerKind::Mouse,
                 unit: acacia_window::WindowWheelUnit::Lines,
+                phase: acacia_window::WindowWheelPhase::Moved,
                 delta_x: 0.0,
                 delta_y: lines,
             },

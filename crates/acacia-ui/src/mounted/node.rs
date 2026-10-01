@@ -29,6 +29,9 @@ pub struct MountedNode {
     pub taffy_node: Option<taffy::NodeId>,
     /// How far this node has scrolled its own content.
     pub scroll_offset: [f32; 2],
+    /// The axis of this box's bar a pointer is on or is dragging the thumb
+    /// of, which is drawn hovered.
+    pub(crate) scrollbar_hover: Option<usize>,
     /// Full derived row extent, including rows outside the mounted viewport.
     pub(crate) virtual_extent: Option<f32>,
     /// The box a `@container` rule written under this node reads, as the last
@@ -111,6 +114,7 @@ impl MountedNode {
             computed_style: ComputedStyle::default(),
             taffy_node: None,
             scroll_offset: [0.0, 0.0],
+            scrollbar_hover: None,
             virtual_extent: None,
             container: None,
             values: Vec::new(),

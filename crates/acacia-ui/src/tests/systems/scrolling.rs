@@ -140,7 +140,8 @@ fn offset_of(world: &World, entity: acacia_core::Entity, selector: &str) -> [f32
 }
 
 /// Turn the wheel by `delta`, counted in `unit`, over `position` in physical
-/// window pixels, and route the frame on its own.
+/// window pixels, as a report that moves a box at once, and route the frame on
+/// its own.
 fn wheel_in(
     world: &mut World,
     position: [f32; 2],
@@ -150,7 +151,14 @@ fn wheel_in(
     let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, position, &[]);
-    frames.drive_wheel(PRIMARY_WINDOW_ID, unit, delta);
+    frames.drive_wheel(
+        PRIMARY_WINDOW_ID,
+        acacia_window::WindowWheel {
+            unit,
+            phase: acacia_window::WindowWheelPhase::Cancelled,
+            delta,
+        },
+    );
     route_frame(world);
 }
 
@@ -328,7 +336,7 @@ fn an_axis_a_box_contains_leaves_the_other_axis_alone() {
 }
 
 #[test]
-fn each_axis_reaches_the_nearest_box_that_scrolls_it_and_reports_its_own() {
+fn the_box_that_takes_a_wheel_takes_all_of_it_and_reports_what_it_moved() {
     let document = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 div { position: absolute; left: 0; top: 0; }
@@ -340,15 +348,21 @@ div { position: absolute; left: 0; top: 0; }
     let outer = node_index(&world, entity, "#outer");
     let inner = node_index(&world, entity, "#inner");
 
+    // `#inner` scrolls across and has room to, so it takes the report the way
+    // Slint's Flickable does: whole, though only one axis of it moves it.
     wheel_at(&mut world, [20.0, 20.0], [-20.0, -20.0]);
 
     assert_eq!(offset_of(&world, entity, "#inner"), [20.0, 0.0]);
-    assert_eq!(offset_of(&world, entity, "#outer"), [0.0, 20.0]);
+    assert_eq!(offset_of(&world, entity, "#outer"), [0.0, 0.0]);
     assert_eq!(
         frame_scrolls(&world),
-        vec![(inner, [20.0, 0.0]), (outer, [0.0, 20.0])],
-        "each box reports the axis it took and no other"
+        vec![(inner, [20.0, 0.0])],
+        "the box reports the axis it moved along and no other"
     );
+
+    // A report along the axis it cannot scroll passes it by.
+    wheel_at(&mut world, [20.0, 20.0], [0.0, -20.0]);
+    assert_eq!(frame_scrolls(&world), vec![(outer, [0.0, 20.0])]);
 }
 
 #[test]

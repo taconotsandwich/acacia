@@ -119,13 +119,13 @@ impl Input {
                 || snapshot
                     .element(capture.source)
                     .is_some_and(|element| !element.visible.get())
+                // The drag outlives its window's focus, as Slint's press does:
+                // the platform still reports the release to this window.
                 || frames.get(WindowId(capture.window)).is_some_and(|frame| {
-                    !frame.focused()
-                        || frame.focus_lost()
-                        || frame
-                            .key_transitions()
-                            .iter()
-                            .any(|key| key.pressed && key.control_path == "Keyboard/Escape")
+                    frame
+                        .key_transitions()
+                        .iter()
+                        .any(|key| key.pressed && key.control_path == "Keyboard/Escape")
                 })
         });
         if cancelled {
@@ -136,9 +136,12 @@ impl Input {
                 || snapshot
                     .element(focus.element)
                     .is_none_or(|element| !element.visible.get())
+                // Slint lets the graph's keyboard claim go when its window
+                // loses focus (`clear_window_input`); a press in a window
+                // without focus keeps it for when the window gets focus.
                 || frames
                     .get(WindowId(focus.window))
-                    .is_some_and(|frame| !frame.focused() || frame.focus_lost())
+                    .is_some_and(|frame| frame.focus_lost())
         });
         if lost {
             self.release_focus(session);

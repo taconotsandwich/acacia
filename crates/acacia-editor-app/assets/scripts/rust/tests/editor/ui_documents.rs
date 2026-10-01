@@ -22,18 +22,26 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     let panel = InspectorPanel::from_snapshot(&snapshot, &structure);
     assert_eq!(structure.rows.len(), 3);
     let inspector = menus::point(&app, entity, "inspector-fields", None);
+    // A wheel line glides for Slint's 180 ms on the app's clock.
+    app.world.insert_resource(acacia_app::Time::new());
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, inspector, &[]);
     frames.drive_wheel(
         PRIMARY_WINDOW_ID,
-        acacia_window::WindowWheelUnit::Lines,
-        [0.0, -1000.0],
+        acacia_window::WindowWheel {
+            unit: acacia_window::WindowWheelUnit::Lines,
+            phase: acacia_window::WindowWheelPhase::Moved,
+            delta: [0.0, -1000.0],
+        },
     );
     app.update();
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
+    app.world
+        .resource_mut::<acacia_app::Time>()
+        .advance_seconds_before_schedule(0.2);
     settle(&mut app);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();

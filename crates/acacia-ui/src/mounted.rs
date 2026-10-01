@@ -292,7 +292,12 @@ pub struct MountedUiInstance {
     /// node, so the pointer that took one is remembered here rather than in
     /// the capture book, which binds pointers to elements.
     pub(crate) scrollbar_grab: Option<ScrollbarGrab>,
+    /// The box and axis of the one bar drawn hovered, if any is.
+    pub(crate) scrollbar_hover: Option<(u32, usize)>,
     pub(crate) split_grabs: Vec<crate::systems::SplitGrab>,
+    /// What each box the wheel turned remembers between reports: the gesture
+    /// it holds, when it last moved, and the glide or fling it is in.
+    pub(crate) wheel_boxes: crate::systems::scroll::wheel::WheelBoxes,
     /// The tooltip whose anchor the pointer is resting on, and when it
     /// arrived. A tooltip waits before it shows, so the wait is a fact about
     /// the canvas the pointer is over rather than about the tooltip, which is
@@ -392,7 +397,9 @@ impl MountedUiInstance {
             gestures: GestureState::default(),
             drag: DragState::default(),
             scrollbar_grab: None,
+            scrollbar_hover: None,
             split_grabs: Vec::new(),
+            wheel_boxes: BTreeMap::new(),
             tooltip_hover: None,
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),

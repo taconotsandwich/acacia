@@ -146,6 +146,44 @@ impl WindowWheelUnit {
     pub const LINE: f32 = 60.0;
 }
 
+/// Where one wheel report stands in the gesture that sent it.
+///
+/// A wheel that clicks through notches reports every notch as `Moved`. A
+/// trackpad opens a gesture with `Started`, reports each movement as `Moved`
+/// and closes it with `Ended` when the fingers lift; momentum the platform adds
+/// after the lift arrives as a gesture of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowWheelPhase {
+    Started,
+    Moved,
+    Ended,
+    Cancelled,
+}
+
+/// One wheel report, as the platform sent it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WindowWheel {
+    pub unit: WindowWheelUnit,
+    pub phase: WindowWheelPhase,
+    /// Movement counted in `unit`. A positive delta moves the content right
+    /// and down.
+    pub delta: [f32; 2],
+}
+
+impl WindowWheel {
+    /// How far this report carries content, in logical pixels on a window
+    /// drawn at `scale_factor`.
+    ///
+    /// A line carries [`WindowWheelUnit::LINE`] at any scale, and a pixel is
+    /// the physical pixel it was reported as.
+    pub fn travel(&self, scale_factor: f32) -> [f32; 2] {
+        self.delta.map(|delta| match self.unit {
+            WindowWheelUnit::Lines => delta * WindowWheelUnit::LINE,
+            WindowWheelUnit::Pixels => delta / scale_factor,
+        })
+    }
+}
+
 /// Retained facts for one pointer on one window.
 ///
 /// `position`, `buttons` and whether the pointer is outside survive across
@@ -160,10 +198,14 @@ pub struct WindowPointer {
     reported_pressure: Option<f32>,
     buttons: WindowMouseButtons,
     transitions: Vec<WindowButtonTransition>,
-    wheel_lines: [f32; 2],
-    wheel_pixels: [f32; 2],
+    wheels: Vec<WindowWheel>,
     moved: bool,
     outside: bool,
+    /// The held press left the window. Cleared when the press ends.
+    left_while_held: bool,
+    /// The window lost focus while the press was held. Cleared when the press
+    /// ends.
+    focus_lost_while_held: bool,
 }
 
 impl WindowPointer {
@@ -176,10 +218,11 @@ impl WindowPointer {
             reported_pressure: None,
             buttons: WindowMouseButtons::EMPTY,
             transitions: Vec::new(),
-            wheel_lines: [0.0, 0.0],
-            wheel_pixels: [0.0, 0.0],
+            wheels: Vec::new(),
             moved: false,
             outside: false,
+            left_while_held: false,
+            focus_lost_while_held: false,
         }
     }
 
@@ -281,41 +324,39 @@ impl WindowPointer {
             .any(|edge| edge.button == button && !edge.pressed)
     }
 
-    /// Wheel movement accumulated over this frame, as it was reported: lines
-    /// and pixels are added together, whichever unit each report counted in.
-    pub fn wheel(&self) -> [f32; 2] {
-        [
-            self.wheel_lines[0] + self.wheel_pixels[0],
-            self.wheel_lines[1] + self.wheel_pixels[1],
-        ]
+    /// Wheel reports received inside this frame, in arrival order, each with
+    /// the gesture phase it was sent in. A report that moves nothing still
+    /// marks its phase.
+    pub fn wheels(&self) -> &[WindowWheel] {
+        &self.wheels
     }
 
-    /// How far this frame's wheel movement carries content, in logical pixels
-    /// on a window drawn at `scale_factor`.
-    ///
-    /// A line carries [`WindowWheelUnit::LINE`] at any scale, and a pixel is
-    /// the physical pixel it was reported as. The sign is the platform's: a
-    /// positive travel moves the content right and down.
-    pub fn wheel_travel(&self, scale_factor: f32) -> [f32; 2] {
-        [0, 1].map(|axis| {
-            self.wheel_lines[axis] * WindowWheelUnit::LINE + self.wheel_pixels[axis] / scale_factor
+    /// Wheel movement over this frame, as it was reported: every report's
+    /// delta added together, whichever unit it counted in.
+    pub fn wheel(&self) -> [f32; 2] {
+        self.wheels.iter().fold([0.0, 0.0], |sum, wheel| {
+            [sum[0] + wheel.delta[0], sum[1] + wheel.delta[1]]
         })
     }
 
-    /// Add one wheel report to this frame's accumulation.
-    pub(super) fn accumulate_wheel(&mut self, unit: WindowWheelUnit, delta: [f32; 2]) {
-        let wheel = match unit {
-            WindowWheelUnit::Lines => &mut self.wheel_lines,
-            WindowWheelUnit::Pixels => &mut self.wheel_pixels,
-        };
-        wheel[0] += delta[0];
-        wheel[1] += delta[1];
+    /// How far this frame's wheel movement carries content, in logical pixels
+    /// on a window drawn at `scale_factor`: every report's
+    /// [`WindowWheel::travel`] added together. The sign is the platform's: a
+    /// positive travel moves the content right and down.
+    pub fn wheel_travel(&self, scale_factor: f32) -> [f32; 2] {
+        self.wheels.iter().fold([0.0, 0.0], |sum, wheel| {
+            let travel = wheel.travel(scale_factor);
+            [sum[0] + travel[0], sum[1] + travel[1]]
+        })
+    }
+
+    pub(super) fn push_wheel(&mut self, wheel: WindowWheel) {
+        self.wheels.push(wheel);
     }
 
     pub(super) fn begin_frame(&mut self) {
         self.transitions.clear();
-        self.wheel_lines = [0.0, 0.0];
-        self.wheel_pixels = [0.0, 0.0];
+        self.wheels.clear();
         self.moved = false;
         self.frame_start = self.sample();
     }
@@ -324,12 +365,36 @@ impl WindowPointer {
     ///
     /// A pointer holding a button stays the window's until it lets go, so
     /// leaving means nothing yet -- unless `ends_press` says leaving ended the
-    /// press, which releases every button outside. A pointer holding nothing
-    /// is over nothing from here on.
+    /// press, or the window lost focus while the press was held, either of
+    /// which releases every button outside. A pointer holding nothing is over
+    /// nothing from here on.
     pub(super) fn leave(&mut self, ends_press: bool, sequence: &mut usize) {
-        if !ends_press && !self.buttons.is_empty() {
+        if !ends_press && !self.buttons.is_empty() && !self.focus_lost_while_held {
+            self.left_while_held = true;
             return;
         }
+        self.end_press_outside(sequence);
+    }
+
+    /// The window lost focus.
+    ///
+    /// A held press stays held: the platform keeps following a pointer that
+    /// pressed here and reports its release here. It may no longer do so once
+    /// the pointer is outside the window as well, so a press that left the
+    /// window, or leaves it from now on, releases every button outside rather
+    /// than stay down for good.
+    pub(super) fn lose_focus(&mut self, sequence: &mut usize) {
+        if self.buttons.is_empty() {
+            return;
+        }
+        if self.left_while_held {
+            self.end_press_outside(sequence);
+        } else {
+            self.focus_lost_while_held = true;
+        }
+    }
+
+    fn end_press_outside(&mut self, sequence: &mut usize) {
         self.outside = true;
         self.release_all(sequence);
     }
@@ -349,6 +414,8 @@ impl WindowPointer {
             // resting at that position.
             if self.buttons.is_empty() {
                 self.reported_pressure = None;
+                self.left_while_held = false;
+                self.focus_lost_while_held = false;
             }
         }
         self.transitions.push(WindowButtonTransition {
@@ -359,7 +426,7 @@ impl WindowPointer {
         });
     }
 
-    pub(super) fn release_all(&mut self, sequence: &mut usize) {
+    fn release_all(&mut self, sequence: &mut usize) {
         for button in self.buttons.iter() {
             self.set_button(button, false, *sequence);
             *sequence += 1;

@@ -53,3 +53,91 @@ pub enum ScrollbarVisibility {
     /// view all reach it -- with nothing drawn to say so.
     Hidden,
 }
+
+/// One of the engine's `scrollbar-*` lengths: `auto`, which is the engine's
+/// own bar, or a pixel length.
+///
+/// A bar is no box, so it has nothing a percentage could resolve against, and
+/// a length is a pixel length or nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum ScrollbarLength {
+    /// The engine's own bar.
+    #[default]
+    Auto,
+    /// A pixel length.
+    Px(f32),
+}
+
+impl ScrollbarLength {
+    /// This length, with `auto` standing for `fallback`.
+    pub fn or(self, fallback: f32) -> f32 {
+        match self {
+            Self::Auto => fallback,
+            Self::Px(value) => value,
+        }
+    }
+}
+
+/// One of the engine's `scrollbar-*` colours: `auto`, which is the engine's
+/// own bar, or a colour.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum ScrollbarColor {
+    /// The engine's own bar.
+    #[default]
+    Auto,
+    /// An authored colour.
+    Color(super::Color),
+}
+
+impl ScrollbarColor {
+    /// The authored colour, or `None` where this is `auto`.
+    pub fn authored(self) -> Option<super::Color> {
+        match self {
+            Self::Auto => None,
+            Self::Color(color) => Some(color),
+        }
+    }
+}
+
+/// How the bars of a box that scrolls are drawn.
+///
+/// A bar is a strip `size` deep along the box's far edge. Its thumb sits
+/// `thumb_inset` in from that edge, `thumb_size` deep, and travels the strip
+/// kept `track_inset` clear of either end. While a pointer is on the bar or
+/// dragging its thumb, the bar is drawn hovered: its thumb `hover_thumb_size`
+/// deep on a strip of `hover_track_color`.
+///
+/// Every value starts as `auto`, which is the engine's own bar, so a document
+/// that writes none of them draws the bar it always did. They inherit, as
+/// `scrollbar-visibility` does, so one rule at the top of a screen styles every
+/// list under it. A bar is drawn over the box's own edge, so none of them lays
+/// anything out again.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ScrollbarStyle {
+    /// `scrollbar-size`: how deep the strip is.
+    pub size: ScrollbarLength,
+    /// `scrollbar-thumb-size`: how deep the thumb is at rest. `auto` fills
+    /// the strip inside `thumb_inset`.
+    pub thumb_size: ScrollbarLength,
+    /// `scrollbar-hover-thumb-size`: how deep the thumb is while the bar is
+    /// hovered. `auto` keeps the size it has at rest.
+    pub hover_thumb_size: ScrollbarLength,
+    /// `scrollbar-thumb-min-length`: the shortest the thumb is drawn.
+    pub thumb_min_length: ScrollbarLength,
+    /// `scrollbar-track-inset`: how far short of either end of the strip the
+    /// thumb stops.
+    pub track_inset: ScrollbarLength,
+    /// `scrollbar-thumb-inset`: how far in from the box's edge the thumb
+    /// sits.
+    pub thumb_inset: ScrollbarLength,
+    /// `scrollbar-radius`: how round the strip and the thumb are, each held
+    /// to half its own depth.
+    pub radius: ScrollbarLength,
+    /// `scrollbar-thumb-color`.
+    pub thumb_color: ScrollbarColor,
+    /// `scrollbar-track-color`: the strip's colour at rest.
+    pub track_color: ScrollbarColor,
+    /// `scrollbar-hover-track-color`: the strip's colour while the bar is
+    /// hovered. `auto` keeps the colour it has at rest.
+    pub hover_track_color: ScrollbarColor,
+}

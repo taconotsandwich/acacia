@@ -55,7 +55,7 @@ pub use text::{writable_text_slot, CompiledTextSlot};
 ///
 /// Bytes written by a different version are rejected: a compiled document is
 /// build output, and a stale one is rebuilt rather than interpreted.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 14;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 15;
 
 /// The tables a compiled document is made of.
 ///

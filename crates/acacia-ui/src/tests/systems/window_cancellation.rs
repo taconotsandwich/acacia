@@ -1,3 +1,9 @@
+// What losing focus does to the pointer: nothing. Focus loss hands the keyboard
+// to another window, and a press held through it stays held, so the capture,
+// drag, pan or pinch it drives completes on the release the platform reports
+// here, as Slint keeps a press through `set_active(false)`. Only a press that
+// is outside the window as well ends there, over nothing.
+
 use super::*;
 use acacia_ui_style::PseudoState;
 use acacia_window::{
@@ -15,17 +21,21 @@ fn report(world: &mut World, window: acacia_window::WindowId, kind: WindowEventK
         .ingest(&WindowEvent { id: window, kind });
 }
 
+fn pointer_id(kind: WindowPointerKind) -> WindowPointerId {
+    if kind == WindowPointerKind::Mouse {
+        WindowPointerId::MOUSE
+    } else {
+        WindowPointerId(17)
+    }
+}
+
 fn pointer(
     world: &mut World,
     window: acacia_window::WindowId,
     kind: WindowPointerKind,
     pressed: bool,
 ) {
-    let pointer = if kind == WindowPointerKind::Mouse {
-        WindowPointerId::MOUSE
-    } else {
-        WindowPointerId(17)
-    };
+    let pointer = pointer_id(kind);
     report(
         world,
         window,
@@ -49,6 +59,17 @@ fn pointer(
     );
 }
 
+/// Route a frame in which the primary window lost focus, and got it back in
+/// the same frame when `refocus` says so.
+fn lose_focus(world: &mut World, refocus: bool) {
+    begin(world);
+    report(world, PRIMARY_WINDOW_ID, WindowEventKind::Focused(false));
+    if refocus {
+        report(world, PRIMARY_WINDOW_ID, WindowEventKind::Focused(true));
+    }
+    route_frame(world);
+}
+
 fn button_doc() -> String {
     POINTER_TARGET_DOC.replace(
         "<div id=\"target\"></div>",
@@ -56,7 +77,26 @@ fn button_doc() -> String {
     )
 }
 
-fn no_completion(world: &World) {
+fn bound(world: &World, window: acacia_window::WindowId) -> usize {
+    world
+        .resource::<crate::systems::UiPointerCapture>()
+        .bound_on(window)
+        .count()
+}
+
+/// The commands this frame published, by the canvas each came from.
+fn commands(world: &World) -> Vec<acacia_core::Entity> {
+    world
+        .resource::<UiActionStream>()
+        .current_frame_actions()
+        .iter()
+        .filter(|record| record.event.kind == UiActionKind::Command)
+        .map(|record| record.canvas)
+        .collect()
+}
+
+/// That this frame neither completed nor cancelled anything a press drives.
+fn nothing_ends(world: &World, case: &str) {
     let kinds = frame_kinds(world);
     assert!(
         kinds.iter().all(|kind| !matches!(
@@ -66,117 +106,83 @@ fn no_completion(world: &World) {
                 | UiActionKind::Command
                 | UiActionKind::Drop
                 | UiActionKind::DragEnd
+                | UiActionKind::DragCancel
                 | UiActionKind::PanEnd
+                | UiActionKind::PanCancel
                 | UiActionKind::PinchEnd
+                | UiActionKind::PinchCancel
         )),
-        "cancelled input must not complete: {kinds:?}"
+        "{case}: losing focus ends nothing the pointer holds, got {kinds:?}"
     );
 }
 
 #[test]
-fn window_focus_loss_cancels_presses_and_a_late_release_never_activates() {
+fn a_press_held_through_focus_loss_completes_on_its_release() {
     for kind in [
         WindowPointerKind::Mouse,
         WindowPointerKind::Touch,
         WindowPointerKind::Pen,
     ] {
-        for refocus_same_frame in [false, true] {
+        for refocus in [false, true] {
+            let case = format!("{kind:?}, refocused in the same frame: {refocus}");
             let (mut world, entity) = input_canvas(&button_doc(), 200, 200);
             let target = node_index(&world, entity, "#target");
             pointer(&mut world, PRIMARY_WINDOW_ID, kind, true);
             route_frame(&mut world);
+            assert_eq!(bound(&world, PRIMARY_WINDOW_ID), 1, "{case}");
+
+            lose_focus(&mut world, refocus);
+            nothing_ends(&world, &case);
             assert_eq!(
-                world
-                    .resource::<crate::systems::UiPointerCapture>()
-                    .bound_on(PRIMARY_WINDOW_ID)
-                    .count(),
-                1
+                bound(&world, PRIMARY_WINDOW_ID),
+                1,
+                "{case}: the press keeps the element it landed on"
             );
-            begin(&mut world);
-            report(
-                &mut world,
-                PRIMARY_WINDOW_ID,
-                WindowEventKind::Focused(false),
-            );
-            if refocus_same_frame {
-                report(
-                    &mut world,
-                    PRIMARY_WINDOW_ID,
-                    WindowEventKind::Focused(true),
-                );
-            }
-            route_frame(&mut world);
-            no_completion(&world);
-            assert_eq!(
-                world
-                    .resource::<crate::systems::UiPointerCapture>()
-                    .bound_on(PRIMARY_WINDOW_ID)
-                    .count(),
-                0
-            );
-            // Losing focus is not the pointer leaving: the window keeps the
-            // hover it had, as Slint's does, and lets go of the press alone.
-            assert_eq!(canvas(&world, entity).hovered_node, Some(target));
+            assert_eq!(canvas(&world, entity).hovered_node, Some(target), "{case}");
             let pseudo = canvas(&world, entity).nodes[target as usize].pseudo_state;
-            assert!(pseudo.contains(PseudoState::HOVER), "{kind:?}");
-            assert!(!pseudo.contains(PseudoState::ACTIVE), "{kind:?}");
-            assert_eq!(focused(&world, entity), Some(target));
+            assert!(pseudo.contains(PseudoState::HOVER), "{case}");
+            assert!(
+                pseudo.contains(PseudoState::ACTIVE),
+                "{case}: the element stays pressed"
+            );
+            assert_eq!(focused(&world, entity), Some(target), "{case}");
 
             begin(&mut world);
-            report(
-                &mut world,
-                PRIMARY_WINDOW_ID,
-                WindowEventKind::Focused(true),
-            );
-            pointer(&mut world, PRIMARY_WINDOW_ID, kind, false);
-            route_frame(&mut world);
-            no_completion(&world);
-            begin(&mut world);
-            pointer(&mut world, PRIMARY_WINDOW_ID, kind, true);
-            route_frame(&mut world);
-            begin(&mut world);
             pointer(&mut world, PRIMARY_WINDOW_ID, kind, false);
             route_frame(&mut world);
             assert_eq!(
-                frame_kinds(&world)
-                    .iter()
-                    .filter(|&&kind| kind == UiActionKind::Command)
-                    .count(),
-                1
+                commands(&world),
+                vec![entity],
+                "{case}: the release the platform reports here completes the press"
             );
+            assert_eq!(bound(&world, PRIMARY_WINDOW_ID), 0, "{case}");
         }
     }
 }
 
 #[test]
-fn window_focus_loss_cancels_an_active_drag_without_dropping() {
+fn a_drag_held_through_focus_loss_drops_on_its_release() {
     let (mut world, entity) = input_canvas(DRAG_DOC, 200, 200);
     let source = node_index(&world, entity, "#source");
     let target = node_index(&world, entity, "#target");
     start_drag(&mut world);
     drag_frame(&mut world, [130.0, 30.0], true);
     assert!(frame_kinds(&world).contains(&UiActionKind::DragEnter));
-    begin(&mut world);
-    report(
-        &mut world,
-        PRIMARY_WINDOW_ID,
-        WindowEventKind::Focused(false),
-    );
-    route_frame(&mut world);
-    no_completion(&world);
-    assert_eq!(drag_action(&world, UiActionKind::DragLeave).0, target);
-    assert_eq!(drag_action(&world, UiActionKind::DragCancel).0, source);
+
+    lose_focus(&mut world, false);
+    nothing_ends(&world, "a drag");
     assert!(matches!(
         canvas(&world, entity).drag,
-        crate::systems::DragState::Resting
+        crate::systems::DragState::Dragging { .. }
     ));
-    begin(&mut world);
-    route_frame(&mut world);
-    assert!(!frame_kinds(&world).contains(&UiActionKind::DragCancel));
+
+    drag_frame(&mut world, [130.0, 30.0], false);
+    assert_eq!(drag_action(&world, UiActionKind::Drop).0, target);
+    assert_eq!(drag_action(&world, UiActionKind::DragEnd).0, source);
 }
 
 #[test]
-fn window_focus_loss_cancels_active_pan_and_pinch() {
+fn a_pan_or_pinch_held_through_focus_loss_ends_when_its_contacts_lift() {
     for pinch in [false, true] {
         let (mut world, _) = gesture_canvas("", "");
         let initial = if pinch {
@@ -193,56 +199,121 @@ fn window_focus_loss_cancels_active_pan_and_pinch() {
         route_frame(&mut world);
         drive_contacts(&mut world, &moved);
         route_frame(&mut world);
-        let (start, cancel) = if pinch {
-            (UiActionKind::PinchStart, UiActionKind::PinchCancel)
+        let (start, end) = if pinch {
+            (UiActionKind::PinchStart, UiActionKind::PinchEnd)
         } else {
-            (UiActionKind::PanStart, UiActionKind::PanCancel)
+            (UiActionKind::PanStart, UiActionKind::PanEnd)
         };
         assert!(frame_kinds(&world).contains(&start));
-        begin(&mut world);
-        report(
-            &mut world,
-            PRIMARY_WINDOW_ID,
-            WindowEventKind::Focused(false),
+
+        lose_focus(&mut world, false);
+        nothing_ends(&world, &format!("{start:?}"));
+
+        let lifted: Vec<_> = moved
+            .iter()
+            .map(|&(slot, position, _)| (slot, position, false))
+            .collect();
+        drive_contacts(&mut world, &lifted);
+        route_frame(&mut world);
+        assert!(
+            frame_kinds(&world).contains(&end),
+            "lifting the contacts ends the gesture, got {:?}",
+            frame_kinds(&world)
         );
-        route_frame(&mut world);
-        no_completion(&world);
-        assert!(frame_kinds(&world).contains(&cancel));
-        begin(&mut world);
-        route_frame(&mut world);
-        assert!(!frame_kinds(&world).contains(&cancel));
     }
 }
 
 #[test]
-fn window_focus_loss_leaves_another_windows_press_intact() {
+fn focus_loss_on_one_window_leaves_every_press_held() {
     let doc = button_doc();
-    let (mut world, _, secondary) = two_window_input_world(&doc, &doc);
+    let (mut world, primary, secondary) = two_window_input_world(&doc, &doc);
     for window in [PRIMARY_WINDOW_ID, SECOND_WINDOW] {
         pointer(&mut world, window, WindowPointerKind::Touch, true);
     }
     route_frame(&mut world);
+
+    lose_focus(&mut world, false);
+    nothing_ends(&world, "two windows");
+    assert_eq!(bound(&world, PRIMARY_WINDOW_ID), 1);
+    assert_eq!(bound(&world, SECOND_WINDOW), 1);
+
     begin(&mut world);
-    report(
-        &mut world,
-        PRIMARY_WINDOW_ID,
-        WindowEventKind::Focused(false),
+    for window in [PRIMARY_WINDOW_ID, SECOND_WINDOW] {
+        pointer(&mut world, window, WindowPointerKind::Touch, false);
+    }
+    route_frame(&mut world);
+    let completed = commands(&world);
+    assert!(
+        completed.len() == 2 && completed.contains(&primary) && completed.contains(&secondary),
+        "each window completes its own press, got {completed:?}"
     );
-    route_frame(&mut world);
-    no_completion(&world);
-    let captures = world.resource::<crate::systems::UiPointerCapture>();
-    assert_eq!(captures.bound_on(PRIMARY_WINDOW_ID).count(), 0);
-    assert_eq!(captures.bound_on(SECOND_WINDOW).count(), 1);
-    drop(captures);
-    begin(&mut world);
-    pointer(&mut world, SECOND_WINDOW, WindowPointerKind::Touch, false);
-    route_frame(&mut world);
-    let stream = world.resource::<UiActionStream>();
-    let commands = stream
-        .current_frame_actions()
-        .iter()
-        .filter(|record| record.event.kind == UiActionKind::Command)
-        .collect::<Vec<_>>();
-    assert_eq!(commands.len(), 1);
-    assert_eq!(commands[0].canvas, secondary);
+}
+
+#[test]
+fn a_press_outside_a_window_that_lost_focus_ends_over_nothing() {
+    for leaves_first in [false, true] {
+        let case = format!("left before losing focus: {leaves_first}");
+        let (mut world, entity) = input_canvas(&button_doc(), 200, 200);
+        let target = node_index(&world, entity, "#target");
+        pointer(
+            &mut world,
+            PRIMARY_WINDOW_ID,
+            WindowPointerKind::Mouse,
+            true,
+        );
+        route_frame(&mut world);
+
+        let leave = WindowEventKind::PointerLeft {
+            pointer: WindowPointerId::MOUSE,
+            ends_press: false,
+        };
+        let events = if leaves_first {
+            [leave, WindowEventKind::Focused(false)]
+        } else {
+            [WindowEventKind::Focused(false), leave]
+        };
+        for event in events {
+            begin(&mut world);
+            report(&mut world, PRIMARY_WINDOW_ID, event);
+            route_frame(&mut world);
+            assert!(commands(&world).is_empty(), "{case}");
+        }
+        assert_eq!(
+            bound(&world, PRIMARY_WINDOW_ID),
+            0,
+            "{case}: the platform may never report this release, so it ends here"
+        );
+        assert_eq!(canvas(&world, entity).hovered_node, None, "{case}");
+        let pseudo = canvas(&world, entity).nodes[target as usize].pseudo_state;
+        assert!(!pseudo.contains(PseudoState::ACTIVE), "{case}");
+
+        // A release the platform reports late changes nothing, and the next
+        // press is a press like any other.
+        begin(&mut world);
+        pointer(
+            &mut world,
+            PRIMARY_WINDOW_ID,
+            WindowPointerKind::Mouse,
+            false,
+        );
+        route_frame(&mut world);
+        assert!(commands(&world).is_empty(), "{case}");
+        begin(&mut world);
+        pointer(
+            &mut world,
+            PRIMARY_WINDOW_ID,
+            WindowPointerKind::Mouse,
+            true,
+        );
+        route_frame(&mut world);
+        begin(&mut world);
+        pointer(
+            &mut world,
+            PRIMARY_WINDOW_ID,
+            WindowPointerKind::Mouse,
+            false,
+        );
+        route_frame(&mut world);
+        assert_eq!(commands(&world), vec![entity], "{case}");
+    }
 }

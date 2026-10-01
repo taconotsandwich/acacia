@@ -9,10 +9,10 @@ use crate::property::{
     FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering,
     IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode,
     ObjectFit, OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlayState,
-    PlaybackDirection, PointerEvents, Position, ScrollbarVisibility, Sides, TextAlign,
-    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
-    TextTransform, TimingFunction, TouchAction, TrackBreadth, TrackComponent, TrackSize,
-    UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    PlaybackDirection, PointerEvents, Position, ScrollbarStyle, ScrollbarVisibility, Sides,
+    TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow,
+    TextSpacing, TextTransform, TimingFunction, TouchAction, TrackBreadth, TrackComponent,
+    TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -98,6 +98,10 @@ pub struct ComputedStyle {
     /// it scrolls. Inherited, so one answer at the top of a screen covers
     /// every list beneath it, and read only where the bars are derived.
     pub scrollbar_visibility: ScrollbarVisibility,
+    /// The engine's `scrollbar-*` lengths and colours: how this box draws the
+    /// bars it shows. Inherited, as `scrollbar_visibility` is, and read only
+    /// where the bars are painted and pointed at.
+    pub scrollbar: ScrollbarStyle,
     /// CSS `container-type`: what a `@container` rule may ask this box about.
     /// A box that answers nothing is not a query container, and the queries
     /// written under it read the nearest box above it that is one.
@@ -341,6 +345,7 @@ impl Default for ComputedStyle {
             overscroll_behavior_x: Overscroll::Auto,
             overscroll_behavior_y: Overscroll::Auto,
             scrollbar_visibility: ScrollbarVisibility::Auto,
+            scrollbar: ScrollbarStyle::default(),
             container_type: ContainerType::Normal,
             container_name: None,
             pointer_events: PointerEvents::Auto,

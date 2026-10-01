@@ -16,36 +16,77 @@
 //! What a pointer does to one is stated here and applied through the seam
 //! above: dragging the thumb puts the box where the thumb now points, and
 //! pressing the track pages toward the press. Neither writes an offset itself.
+//!
+//! How a bar looks is its owner's `scrollbar-*` style, where `auto` is the
+//! bar below. A bar a pointer is on, or is dragging the thumb of, is drawn
+//! hovered.
 
 use acacia_ui_api::UiPointerId;
+use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiRectInstance;
-use acacia_ui_style::{ComputedStyle, Display, ScrollbarVisibility, Visibility};
+use acacia_ui_style::{
+    ComputedStyle, Display, ScrollbarColor, ScrollbarStyle, ScrollbarVisibility, Visibility,
+};
 
 use crate::mounted::MountedUiInstance;
 use crate::systems::coordinates::{absolute_node_coordinates, node_coordinates, ChildSpace};
 
 use super::{area, scroll_to, ScrollArea, ScrollView, AXES};
 
-/// How thick a bar is drawn, in logical pixels.
-pub(crate) const THICKNESS: f32 = 12.0;
-/// The shortest a thumb is drawn, so a very long page still leaves something
-/// to take hold of.
+/// How deep a bar is drawn where its box says `auto`, in logical pixels.
+const SIZE: f32 = 12.0;
+/// The shortest a thumb is drawn where its box says `auto`, so a very long
+/// page still leaves something to take hold of.
 const MIN_THUMB: f32 = 24.0;
-/// The track's fill: dark enough to say where the bar is, faint enough to
-/// leave the content under it legible.
+/// The track's fill where its box says `auto`: dark enough to say where the
+/// bar is, faint enough to leave the content under it legible.
 pub(crate) const TRACK_FILL: [f32; 4] = [0.0, 0.0, 0.0, 0.06];
-/// The thumb's fill.
+/// The thumb's fill where its box says `auto`.
 pub(crate) const THUMB_FILL: [f32; 4] = [0.0, 0.0, 0.0, 0.35];
 
 /// One axis's bar of one box, in canvas coordinates.
 ///
-/// Both rectangles are `[x, y, width, height]`. The thumb is always inside the
-/// track, and its length says what fraction of the content is on screen while
-/// its position along the track says which fraction.
+/// Both rectangles are `[x, y, width, height]`. The track is the whole strip
+/// the bar takes, and the thumb lies inside it: its length says what fraction
+/// of the content is on screen, and its position along the track which
+/// fraction.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Scrollbar {
     pub(crate) track: [f32; 4],
     pub(crate) thumb: [f32; 4],
+    /// Where along the axis the thumb starts with the content at its start,
+    /// and how much further it goes with the content at its end.
+    travel: [f32; 2],
+}
+
+/// The lengths one bar is drawn at, read from its owner's style for the state
+/// it is in.
+#[derive(Clone, Copy)]
+struct Look {
+    size: f32,
+    thumb_size: f32,
+    thumb_inset: f32,
+    track_inset: f32,
+    thumb_min_length: f32,
+}
+
+impl Look {
+    fn of(style: &ScrollbarStyle, hovered: bool) -> Self {
+        let size = style.size.or(SIZE);
+        let thumb_inset = style.thumb_inset.or(0.0);
+        let resting = style.thumb_size.or((size - thumb_inset).max(0.0));
+        Self {
+            size,
+            thumb_size: if hovered {
+                style.hover_thumb_size.or(resting)
+            } else {
+                resting
+            },
+            thumb_inset,
+            track_inset: style.track_inset.or(0.0),
+            thumb_min_length: style.thumb_min_length.or(MIN_THUMB),
+        }
+    }
 }
 
 /// The part of a bar a point landed on.
@@ -98,54 +139,87 @@ fn visibility(style: &ComputedStyle) -> ScrollbarVisibility {
     }
 }
 
-/// The bars `area` shows inside `border_box`, by axis.
+/// The bars `area` shows inside the `border_box` of a box styled by `style`,
+/// by axis, with the bar along `hovered` drawn hovered.
 ///
 /// A box showing both keeps them out of each other's way: each track stops one
-/// thickness short of the corner they would otherwise share.
+/// bar's depth short of the corner they would otherwise share.
 pub(crate) fn bars(
     area: &ScrollArea,
-    visibility: ScrollbarVisibility,
+    style: &ComputedStyle,
+    hovered: Option<usize>,
     border_box: [f32; 4],
 ) -> [Option<Scrollbar>; 2] {
+    let visibility = visibility(style);
     let shown = AXES.map(|axis| shown(area, visibility, axis));
     AXES.map(|axis| {
-        let corner = if shown[1 - axis] { THICKNESS } else { 0.0 };
-        shown[axis].then(|| bar(area, axis, border_box, corner))
+        let look = Look::of(&style.scrollbar, hovered == Some(axis));
+        let corner = if shown[1 - axis] { look.size } else { 0.0 };
+        shown[axis].then(|| bar(area, axis, border_box, corner, look))
     })
 }
 
 /// One axis's bar, with `corner` taken off the far end of its track for the
 /// other axis's bar.
-fn bar(area: &ScrollArea, axis: usize, border_box: [f32; 4], corner: f32) -> Scrollbar {
+fn bar(area: &ScrollArea, axis: usize, border_box: [f32; 4], corner: f32, look: Look) -> Scrollbar {
     let cross = 1 - axis;
+    let far = border_box[cross] + border_box[2 + cross];
     let mut track = [0.0f32; 4];
     // Along the axis the track runs the length of the box; across it, the
-    // track sits at the far edge and is one thickness deep.
+    // track sits at the far edge and is one bar deep.
     track[axis] = border_box[axis];
-    track[cross] = border_box[cross] + border_box[2 + cross] - THICKNESS;
+    track[cross] = far - look.size;
     track[2 + axis] = (border_box[2 + axis] - corner).max(0.0);
-    track[2 + cross] = THICKNESS;
+    track[2 + cross] = look.size;
 
     let length = track[2 + axis];
-    // What fraction of the content is on screen is what fraction of the track
+    let room = (length - 2.0 * look.track_inset).max(0.0);
+    // What fraction of the content is on screen is what fraction of its room
     // the thumb takes, down to a length a pointer can still catch.
     let visible = if area.content[axis] > 0.0 {
         (area.viewport[axis] / area.content[axis]).clamp(0.0, 1.0)
     } else {
         1.0
     };
-    let thumb_length = (length * visible).max(MIN_THUMB.min(length));
+    let thumb_length = (room * visible).max(look.thumb_min_length.min(length));
     let limit = area.limit()[axis];
-    let travel = (length - thumb_length).max(0.0);
+    let travel = [
+        track[axis] + look.track_inset,
+        (room - thumb_length).max(0.0),
+    ];
     let along = if limit > 0.0 {
-        travel * (area.offset[axis] / limit).clamp(0.0, 1.0)
+        travel[1] * (area.offset[axis] / limit).clamp(0.0, 1.0)
     } else {
         0.0
     };
-    let mut thumb = track;
-    thumb[axis] = track[axis] + along;
+    let mut thumb = [0.0f32; 4];
+    thumb[axis] = travel[0] + along;
+    thumb[cross] = far - look.thumb_inset - look.thumb_size;
     thumb[2 + axis] = thumb_length;
-    Scrollbar { track, thumb }
+    thumb[2 + cross] = look.thumb_size;
+    Scrollbar {
+        track,
+        thumb,
+        travel,
+    }
+}
+
+/// Draw the bar along `hovered.1` of the box `hovered.0` hovered and every
+/// other bar at rest, repainting each box whose bar changed.
+pub(crate) fn hover(state: &mut MountedUiInstance, hovered: Option<(u32, usize)>) {
+    if state.scrollbar_hover == hovered {
+        return;
+    }
+    for (node, _) in [state.scrollbar_hover, hovered].into_iter().flatten() {
+        if let Some(mounted) = state.nodes.get_mut(node as usize) {
+            mounted.scrollbar_hover = None;
+            mounted.dirty.insert(DirtyFlags::PAINT_DIRTY);
+        }
+    }
+    if let Some(mounted) = hovered.and_then(|(node, _)| state.nodes.get_mut(node as usize)) {
+        mounted.scrollbar_hover = hovered.map(|(_, axis)| axis);
+    }
+    state.scrollbar_hover = hovered;
 }
 
 /// Whether `rect` covers `point`.
@@ -200,7 +274,8 @@ fn walk(
     let layout = coordinates.border_box;
     let bars = bars(
         &area,
-        visibility(style),
+        style,
+        view.dom.nodes[idx as usize].scrollbar_hover,
         [layout.x, layout.y, layout.width, layout.height],
     );
     for (axis, bar) in bars.iter().enumerate() {
@@ -208,7 +283,10 @@ fn walk(
         if !covers(bar.track, point) {
             continue;
         }
-        let part = if covers(bar.thumb, point) {
+        // The thumb is taken hold of anywhere across the bar, however thin
+        // it is drawn.
+        let along = point[axis] - bar.thumb[axis];
+        let part = if (0.0..=bar.thumb[2 + axis]).contains(&along) {
             Part::Thumb
         } else {
             Part::Track
@@ -278,13 +356,17 @@ pub(crate) fn drag(
     let rect = coordinates.border_box;
     let point = coordinates.transform.inverse()?.apply(point);
     let area = area(view, grab.node)?;
-    let shown = visibility(view.dom.style(grab.node));
-    let bar = bars(&area, shown, [rect.x, rect.y, rect.width, rect.height])[axis]?;
-    let travel = (bar.track[2 + axis] - bar.thumb[2 + axis]).max(0.0);
+    let bar = bars(
+        &area,
+        view.dom.style(grab.node),
+        Some(axis),
+        [rect.x, rect.y, rect.width, rect.height],
+    )[axis]?;
+    let [start, travel] = bar.travel;
     if travel <= 0.0 {
         return None;
     }
-    let along = (point[axis] - grab.grab - bar.track[axis]) / travel;
+    let along = (point[axis] - grab.grab - start) / travel;
     let mut wanted = area.offset;
     wanted[axis] = along.clamp(0.0, 1.0) * area.limit()[axis];
     Some((grab.node, scroll_to(state, grab.node, wanted)?))
@@ -295,7 +377,7 @@ pub(crate) fn drag(
 /// Nothing here is cached: the geometry cache is keyed by node index and a bar
 /// has none, so a bar is derived again every time its owner is drawn. Its
 /// owner is repainted whenever it scrolls, which is exactly when a thumb
-/// moves.
+/// moves, and whenever its bar is hovered or left.
 pub(crate) fn for_each_rect(
     view: ScrollView<'_>,
     node: u32,
@@ -310,19 +392,48 @@ pub(crate) fn for_each_rect(
     let Some(area) = area(view, node) else {
         return;
     };
-    for bar in bars(&area, visibility(style), border_box)
+    let hovered = view.dom.nodes[node as usize].scrollbar_hover;
+    let look = &style.scrollbar;
+    let radius = look.radius.or(0.0);
+    let resting = fill(look.track_color, TRACK_FILL);
+    for (axis, bar) in bars(&area, style, hovered, border_box)
         .into_iter()
-        .flatten()
+        .enumerate()
     {
-        push(UiRectInstance::solid(
-            [bar.track[0], bar.track[1]],
-            [bar.track[2], bar.track[3]],
-            TRACK_FILL,
-        ));
-        push(UiRectInstance::solid(
-            [bar.thumb[0], bar.thumb[1]],
-            [bar.thumb[2], bar.thumb[3]],
-            THUMB_FILL,
-        ));
+        let Some(bar) = bar else { continue };
+        let track = if hovered == Some(axis) {
+            fill(look.hover_track_color, resting)
+        } else {
+            resting
+        };
+        push_rect(&mut push, bar.track, track, radius);
+        push_rect(
+            &mut push,
+            bar.thumb,
+            fill(look.thumb_color, THUMB_FILL),
+            radius,
+        );
     }
+}
+
+/// The linear fill `color` paints, with `auto` painting `fallback`.
+fn fill(color: ScrollbarColor, fallback: [f32; 4]) -> [f32; 4] {
+    color.authored().map_or(fallback, |color| {
+        crate::systems::paint::linear_rgba(color, 1.0)
+    })
+}
+
+/// Hand `rect` to `push` filled with `color`, its corners rounded by `radius`
+/// held to half its depth. A rectangle that would paint nothing is not drawn.
+fn push_rect(push: &mut impl FnMut(UiRectInstance), rect: [f32; 4], color: [f32; 4], radius: f32) {
+    if color[3] <= 0.0 || rect[2] <= 0.0 || rect[3] <= 0.0 {
+        return;
+    }
+    let radius = radius.min(rect[2].min(rect[3]) / 2.0);
+    let (position, size) = ([rect[0], rect[1]], [rect[2], rect[3]]);
+    push(if radius > 0.0 {
+        UiRectInstance::fill(position, size, color, [radius; 4])
+    } else {
+        UiRectInstance::solid(position, size, color)
+    });
 }

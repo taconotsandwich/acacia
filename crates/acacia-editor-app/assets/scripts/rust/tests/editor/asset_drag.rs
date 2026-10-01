@@ -28,8 +28,16 @@ fn carry(app: &mut App, start: [f32; 2], end: [f32; 2]) {
     settle(app);
 }
 
-#[test]
-fn node_asset_drags_use_hierarchy_and_viewport_commands_with_single_step_undo() {
+/// A project whose asset browser shows one node asset. Returns the app with
+/// the asset's id and the id of the world's root node.
+fn node_asset_project() -> (
+    tempfile::TempDir,
+    App,
+    SessionThread,
+    acacia_core::Entity,
+    String,
+    String,
+) {
     let temp = tempfile::tempdir().unwrap();
     let (mut session, _) = EditorSession::create_project(&temp.path().join("drag"), None).unwrap();
     assert!(session.create_node().is_success());
@@ -53,7 +61,13 @@ fn node_asset_drags_use_hierarchy_and_viewport_commands_with_single_step_undo() 
         .id
         .clone();
     assert!(session.set_asset_browser_folder("node-assets").is_success());
-    let (mut app, thread, entity) = service_fixture_with(session);
+    let (app, thread, entity) = service_fixture_with(session);
+    (temp, app, thread, entity, asset, parent)
+}
+
+#[test]
+fn node_asset_drags_use_hierarchy_and_viewport_commands_with_single_step_undo() {
+    let (_temp, mut app, thread, entity, asset, parent) = node_asset_project();
     for viewport in [false, true] {
         let before = thread.handle().read().snapshot;
         let source = point(
@@ -86,6 +100,41 @@ fn node_asset_drags_use_hierarchy_and_viewport_commands_with_single_step_undo() 
         thread.handle().command(|session| session.undo()).unwrap();
         settle(&mut app);
         assert_eq!(thread.handle().read().snapshot.nodes, before.nodes);
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn asset_drags_outlive_their_window_focus() {
+    let (_temp, mut app, thread, entity, asset, parent) = node_asset_project();
+    // Slint keeps a press its window never had focus for, or loses focus
+    // during: either drag drops the asset once the release arrives.
+    for focus_lost_mid_drag in [false, true] {
+        window_focus(&mut app, focus_lost_mid_drag);
+        let before = thread.handle().read().snapshot.nodes.len();
+        let source = point(
+            &app,
+            entity,
+            "assets",
+            &format!("asset:{asset}"),
+            "asset-entry",
+        );
+        let target = point(&app, entity, "hierarchy", &parent, "hierarchy-row");
+        carry(&mut app, source, target);
+        if focus_lost_mid_drag {
+            window_focus(&mut app, false);
+            settle(&mut app);
+        }
+        pointer_frame(&mut app, target, false);
+        settle(&mut app);
+        assert_eq!(
+            thread.handle().read().snapshot.nodes.len(),
+            before + 1,
+            "{focus_lost_mid_drag}"
+        );
+        thread.handle().command(|session| session.undo()).unwrap();
+        settle(&mut app);
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();

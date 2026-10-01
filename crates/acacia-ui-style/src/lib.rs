@@ -56,10 +56,11 @@ pub use property::{
     ImageRendering, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto,
     LineHeight, LinearDirection, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
     OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position,
-    RadialGradientShape, ScrollbarVisibility, ShapeRadius, Sides, StepPosition, Steps, TextAlign,
-    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextSpacing,
-    TextTransform, TimingFunction, TouchAction, TouchActionPermissions, TrackBreadth,
-    TrackComponent, TrackRepeat, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    RadialGradientShape, ScrollbarColor, ScrollbarLength, ScrollbarStyle, ScrollbarVisibility,
+    ShapeRadius, Sides, StepPosition, Steps, TextAlign, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
+    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect,
+    Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{

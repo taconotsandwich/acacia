@@ -106,6 +106,18 @@ pub enum CssProperty {
     /// an axis. Read where the bars are derived, which is the only place a
     /// scrollbar exists at all.
     ScrollbarVisibility(ScrollbarVisibility),
+    /// The engine's `scrollbar-*` lengths and colours: how a box that scrolls
+    /// draws its bars. Read where the bars are painted and pointed at.
+    ScrollbarSize(ScrollbarLength),
+    ScrollbarThumbSize(ScrollbarLength),
+    ScrollbarHoverThumbSize(ScrollbarLength),
+    ScrollbarThumbMinLength(ScrollbarLength),
+    ScrollbarTrackInset(ScrollbarLength),
+    ScrollbarThumbInset(ScrollbarLength),
+    ScrollbarRadius(ScrollbarLength),
+    ScrollbarThumbColor(ScrollbarColor),
+    ScrollbarTrackColor(ScrollbarColor),
+    ScrollbarHoverTrackColor(ScrollbarColor),
     /// `container-type`: what a `@container` rule may ask this box about.
     ContainerType(ContainerType),
     /// `container-name`: the name a `@container` rule may call this box by.

@@ -257,6 +257,11 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
     assert!(!open(&app));
     viewport::keys(&mut app, &[("Space", true), ("Space", false)]);
     assert!(open(&app));
+    // Slint's popovers stay open when their window loses focus.
+    window_focus(&mut app, false);
+    settle(&mut app);
+    assert!(open(&app));
+    window_focus(&mut app, true);
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     assert!(!open(&app));
     assert_eq!(std::fs::read(&source).unwrap(), before);

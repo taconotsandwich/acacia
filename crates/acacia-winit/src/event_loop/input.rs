@@ -5,9 +5,10 @@ use acacia_input_core::provider::{ControlInfo, DeviceInfo, InputProvider, RawInp
 use acacia_input_core::raw::{touch::MAX_FINGERS, TextInputEvent};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
 use acacia_window::{
-    WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowWheelUnit,
+    WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowWheelPhase,
+    WindowWheelUnit,
 };
-use winit::event::MouseScrollDelta;
+use winit::event::{MouseScrollDelta, TouchPhase};
 use winit::keyboard::KeyCode;
 
 const KEYBOARD_CONTROLS: &[(KeyCode, &str, &str)] = &[
@@ -355,8 +356,10 @@ pub(super) fn touch_window_events(
 /// Translate one winit wheel report into the window event the frame retains.
 ///
 /// A line delta counts in lines and a pixel delta in physical pixels. The sign
-/// is winit's: a positive delta moves the content right and down.
-pub(super) fn wheel_window_event(delta: MouseScrollDelta) -> WindowEventKind {
+/// is winit's: a positive delta moves the content right and down. So is the
+/// phase: a notched wheel and the web report every movement as moved, while a
+/// trackpad on macOS or Wayland opens and closes its gesture.
+pub(super) fn wheel_window_event(delta: MouseScrollDelta, phase: TouchPhase) -> WindowEventKind {
     let (unit, delta_x, delta_y) = match delta {
         MouseScrollDelta::LineDelta(x, y) => (WindowWheelUnit::Lines, x, y),
         MouseScrollDelta::PixelDelta(position) => (
@@ -369,6 +372,12 @@ pub(super) fn wheel_window_event(delta: MouseScrollDelta) -> WindowEventKind {
         pointer: WindowPointerId::MOUSE,
         kind: WindowPointerKind::Mouse,
         unit,
+        phase: match phase {
+            TouchPhase::Started => WindowWheelPhase::Started,
+            TouchPhase::Moved => WindowWheelPhase::Moved,
+            TouchPhase::Ended => WindowWheelPhase::Ended,
+            TouchPhase::Cancelled => WindowWheelPhase::Cancelled,
+        },
         delta_x,
         delta_y,
     }

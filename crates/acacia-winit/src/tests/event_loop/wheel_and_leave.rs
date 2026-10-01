@@ -1,9 +1,9 @@
 use acacia_window::{
     WindowEvent, WindowEventKind, WindowInputFrames, WindowMouseButton, WindowPointerId,
-    WindowPointerKind, WindowWheelUnit, PRIMARY_WINDOW_ID,
+    WindowPointerKind, WindowWheelPhase, WindowWheelUnit, PRIMARY_WINDOW_ID,
 };
 use winit::dpi::PhysicalPosition;
-use winit::event::MouseScrollDelta;
+use winit::event::{MouseScrollDelta, TouchPhase};
 
 use super::super::input::{pointer_left_window_event, wheel_window_event};
 
@@ -20,7 +20,7 @@ fn frames_with(kinds: Vec<WindowEventKind>) -> WindowInputFrames {
 }
 
 fn travel(delta: MouseScrollDelta, scale_factor: f32) -> [f32; 2] {
-    frames_with(vec![wheel_window_event(delta)])
+    frames_with(vec![wheel_window_event(delta, TouchPhase::Moved)])
         .get(PRIMARY_WINDOW_ID)
         .expect("primary frame")
         .wheel_travel(scale_factor)
@@ -29,11 +29,12 @@ fn travel(delta: MouseScrollDelta, scale_factor: f32) -> [f32; 2] {
 #[test]
 fn a_line_delta_counts_in_lines_with_winits_sign() {
     assert_eq!(
-        wheel_window_event(MouseScrollDelta::LineDelta(-0.5, 1.0)),
+        wheel_window_event(MouseScrollDelta::LineDelta(-0.5, 1.0), TouchPhase::Moved),
         WindowEventKind::PointerWheel {
             pointer: WindowPointerId::MOUSE,
             kind: WindowPointerKind::Mouse,
             unit: WindowWheelUnit::Lines,
+            phase: WindowWheelPhase::Moved,
             delta_x: -0.5,
             delta_y: 1.0,
         }
@@ -43,17 +44,42 @@ fn a_line_delta_counts_in_lines_with_winits_sign() {
 #[test]
 fn a_pixel_delta_counts_in_physical_pixels_with_winits_sign() {
     assert_eq!(
-        wheel_window_event(MouseScrollDelta::PixelDelta(PhysicalPosition::new(
-            12.0, -240.0
-        ))),
+        wheel_window_event(
+            MouseScrollDelta::PixelDelta(PhysicalPosition::new(12.0, -240.0)),
+            TouchPhase::Moved
+        ),
         WindowEventKind::PointerWheel {
             pointer: WindowPointerId::MOUSE,
             kind: WindowPointerKind::Mouse,
             unit: WindowWheelUnit::Pixels,
+            phase: WindowWheelPhase::Moved,
             delta_x: 12.0,
             delta_y: -240.0,
         }
     );
+}
+
+#[test]
+fn a_wheel_report_keeps_the_gesture_phase_winit_gave_it() {
+    let phases = [
+        (TouchPhase::Started, WindowWheelPhase::Started),
+        (TouchPhase::Moved, WindowWheelPhase::Moved),
+        (TouchPhase::Ended, WindowWheelPhase::Ended),
+        (TouchPhase::Cancelled, WindowWheelPhase::Cancelled),
+    ];
+    for (winit, phase) in phases {
+        let delta = MouseScrollDelta::PixelDelta(PhysicalPosition::new(0.0, 8.0));
+        let frames = frames_with(vec![wheel_window_event(delta, winit)]);
+        let wheels = frames
+            .get(PRIMARY_WINDOW_ID)
+            .and_then(|frame| frame.pointer(WindowPointerId::MOUSE))
+            .expect("mouse")
+            .wheels()
+            .to_vec();
+        assert_eq!(wheels.len(), 1);
+        assert_eq!(wheels[0].phase, phase);
+        assert_eq!(wheels[0].delta, [0.0, 8.0]);
+    }
 }
 
 #[test]

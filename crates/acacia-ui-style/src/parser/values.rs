@@ -466,6 +466,32 @@ pub(crate) fn parse_outline_offset<'i, 't>(input: &mut Parser<'i, 't>) -> Result
     }
 }
 
+/// The engine's `scrollbar-*` lengths: `auto | <length [0,inf]>`.
+///
+/// A bar is no box, so a percentage has nothing to resolve against and is
+/// refused.
+pub(crate) fn parse_scrollbar_length<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<ScrollbarLength, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(ScrollbarLength::Auto);
+    }
+    match parse_length_percentage(input)? {
+        LengthPercentage::Px(px) if px >= 0.0 => Ok(ScrollbarLength::Px(px)),
+        _ => Err(()),
+    }
+}
+
+/// The engine's `scrollbar-*` colours: `auto | <color>`.
+pub(crate) fn parse_scrollbar_color<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<ScrollbarColor, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(ScrollbarColor::Auto);
+    }
+    parse_color(input).map(ScrollbarColor::Color)
+}
+
 /// CSS `outline-style`: `none | solid | dotted | dashed`.
 ///
 /// The registry row publishes the same spellings for the editor; this is the

@@ -338,15 +338,18 @@ fn density_drag_cancellation_restores_live_preview_and_ignores_the_remaining_dra
     pointer_frame(&mut app, end, true);
     settle(&mut app);
     assert_eq!(zoom(&thread), 2.0);
-    app.world
-        .resource_mut::<acacia_window::WindowInputFrames>()
-        .ingest(&acacia_window::WindowEvent {
-            id: PRIMARY_WINDOW_ID,
-            kind: acacia_window::WindowEventKind::Focused(false),
-        });
+    // Slint keeps the press when its window loses focus, and the platform
+    // still reports the release to this window.
+    window_focus(&mut app, false);
     app.update();
     settle(&mut app);
-    assert_eq!(zoom(&thread), before, "losing the window cancels the edit");
+    assert_eq!(zoom(&thread), 2.0, "the drag outlives its window's focus");
+    pointer_frame(&mut app, end, false);
+    settle(&mut app);
+    window_focus(&mut app, true);
+    viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
+    settle(&mut app);
+    assert_eq!(zoom(&thread), 2.0, "the release committed the drag");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

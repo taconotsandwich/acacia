@@ -46,10 +46,6 @@ pub(super) struct PointerFrame {
     pub(super) up: Option<UiPointerButton>,
     /// Buttons held this frame.
     pub(super) buttons: UiPointerButtons,
-    /// How far the wheel or trackpad carries content this frame, in logical
-    /// pixels, with the platform's sign: positive moves the content right and
-    /// down.
-    pub(super) scroll: [f32; 2],
     /// Whether the pointer is over nothing: it has left the window, or the
     /// window has reported no pointer at all.
     pub(super) away: bool,
@@ -69,7 +65,6 @@ impl PointerFrame {
             down: None,
             up: None,
             buttons: UiPointerButtons::EMPTY,
-            scroll: [0.0, 0.0],
             away: true,
         }
     }
@@ -114,6 +109,9 @@ pub(super) struct PointerFrames {
     all: Vec<PointerFrame>,
     /// Index into `all` of the pointer a single-pointer route follows.
     primary: usize,
+    /// The wheel reports the primary pointer sent this frame, in arrival
+    /// order. Only the frame's last step carries them.
+    wheels: Vec<scroll::wheel::WheelTurn>,
 }
 
 impl PointerFrames {
@@ -122,7 +120,17 @@ impl PointerFrames {
             all.push(PointerFrame::none_reported());
             all.len() - 1
         });
-        Self { all, primary }
+        Self {
+            all,
+            primary,
+            wheels: Vec::new(),
+        }
+    }
+
+    /// The wheel reports the primary pointer sent this frame, in arrival
+    /// order, each in the logical pixels it carries content.
+    pub(super) fn wheels(&self) -> &[scroll::wheel::WheelTurn] {
+        &self.wheels
     }
 
     /// The pointer a single-pointer route follows.
@@ -246,16 +254,26 @@ pub(super) fn read_pointer_frames(
     }
     // The final step carries remaining travel and wheel movement exactly once.
     // Keyboard actions are routed with this step after all pointer edges.
-    for (frame, pointer) in current.iter_mut().zip(pointers) {
+    for (frame, pointer) in current.iter_mut().zip(pointers.iter().copied()) {
         let previous = frame.position;
         *frame = pointer_frame(pointer, pointer.sample(), scale);
         frame.delta = [
             frame.position[0] - previous[0],
             frame.position[1] - previous[1],
         ];
-        frame.scroll = pointer.wheel_travel(scale);
     }
-    routed.push(PointerFrames::new(current));
+    let mut last = PointerFrames::new(current);
+    if let Some(pointer) = pointers.get(last.primary) {
+        last.wheels = pointer
+            .wheels()
+            .iter()
+            .map(|wheel| scroll::wheel::WheelTurn {
+                phase: wheel.phase,
+                travel: wheel.travel(scale),
+            })
+            .collect();
+    }
+    routed.push(last);
     Some(routed)
 }
 
@@ -302,7 +320,6 @@ fn pointer_frame(pointer: &WindowPointer, sample: WindowPointerSample, scale: f3
         down: None,
         up: None,
         buttons,
-        scroll: [0.0; 2],
         away: sample.outside,
     }
 }

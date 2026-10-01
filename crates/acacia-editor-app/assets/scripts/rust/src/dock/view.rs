@@ -52,15 +52,15 @@ impl DockView {
         snapshot
             .element(element)
             .is_none_or(|element| !element.visible.get())
+            // The drag outlives its window's focus, as Slint's press does: the
+            // platform still reports the release to this window.
             || frames
                 .get(acacia_window::WindowId(window))
                 .is_none_or(|frame| {
-                    !frame.focused()
-                        || frame.focus_lost()
-                        || frame
-                            .key_transitions()
-                            .iter()
-                            .any(|key| key.pressed && key.control_path == "Keyboard/Escape")
+                    frame
+                        .key_transitions()
+                        .iter()
+                        .any(|key| key.pressed && key.control_path == "Keyboard/Escape")
                 })
     }
 

@@ -44,7 +44,7 @@ pub(super) fn route_step(
         candidate_area: None,
         cursor: acacia_window::WindowCursorIcon::default(),
         focus_took: None,
-        scrolled: false,
+        hover_stale: false,
     };
     // Whether a canvas nearer the front has already stated the window's cursor.
     let mut cursor_stated = false;
@@ -83,30 +83,14 @@ pub(super) fn route_step(
             };
             let modifiers = keyboard.modifiers;
             focus::drop_disabled(state, stream.as_deref_mut(), entity, window, modifiers);
-            let canvas_positions: Vec<Option<[f32; 2]>> =
-                if state.render_mode == crate::canvas::RenderMode::WorldSpace {
-                    world_space_pointer_positions
-                        .get(&entity)
-                        .cloned()
-                        .unwrap_or_default()
-                } else {
-                    let viewport =
-                        screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
-                    pointers
-                        .all()
-                        .iter()
-                        .map(|pointer| {
-                            canvas_pointer_position(
-                                state,
-                                pointer.position,
-                                &frame_context.window_sizes,
-                                frame_context.authoring_preview.as_ref(),
-                                viewport,
-                            )
-                            .filter(|_| !pointer.away)
-                        })
-                        .collect()
-                };
+            let canvas_positions = canvas_pointer_positions(
+                state,
+                frame_context,
+                pointers,
+                world_space_pointer_positions
+                    .get(&entity)
+                    .map(Vec::as_slice),
+            );
             // What every pointer on this canvas is over. Depth-first order
             // means the deepest node under a pointer is the one it is over.
             // A pointer another canvas has captured is over nothing here: it
@@ -116,22 +100,32 @@ pub(super) fn route_step(
             // bar is drawn over the box's content and is no part of the
             // document, so its pointer presses nothing, focuses nothing,
             // clicks nothing and drags nothing.
-            let mut scrolling = Scrolling::read(state, &canvas_positions);
-            let targets: Vec<Option<u32>> = canvas_positions
-                .iter()
-                .zip(pointers.all())
-                .enumerate()
-                .map(|(index, (position, frame))| {
-                    if captures.is_bound_elsewhere(window, frame.pointer, entity) {
-                        return None;
-                    }
-                    if scrolling.takes(state, index, frame.pointer) {
-                        return None;
-                    }
-                    let target = position.and_then(|position| hit_test_canvas_at(state, position));
-                    popups.reached(state.view(), entity, target)
-                })
-                .collect();
+            let mut scrolling = Scrolling::read(state, &canvas_positions, now);
+            let hit = |state: &MountedUiInstance, scrolling: &Scrolling| -> Vec<Option<u32>> {
+                canvas_positions
+                    .iter()
+                    .zip(pointers.all())
+                    .enumerate()
+                    .map(|(index, (position, frame))| {
+                        if captures.is_bound_elsewhere(window, frame.pointer, entity) {
+                            return None;
+                        }
+                        if scrolling.takes(state, index, frame.pointer) {
+                            return None;
+                        }
+                        let target =
+                            position.and_then(|position| hit_test_canvas_at(state, position));
+                        popups.reached(state.view(), entity, target)
+                    })
+                    .collect()
+            };
+            let mut targets = hit(state, &scrolling);
+            // The wheel moves its boxes before anything reads what the
+            // pointers are over, so a pointer is over what the wheel brought
+            // under it in the frame it did so.
+            if scrolling.wheel(state, pointers, &targets, &canvas_positions, modifiers, now) {
+                targets = hit(state, &scrolling);
+            }
             popups.note_press(&mut presses, state.view(), entity, pointers.all(), &targets);
 
             // What every pointer on this canvas is over, in the shape the
@@ -159,6 +153,8 @@ pub(super) fn route_step(
             // seam, so all four are collected in `scrolling` and published
             // once, below, in the same terms.
             scrolling.bar(state, &pointer, pointers.primary_index(), canvas_position);
+            scrolling.hover(state, pointers.primary_index());
+            Scrolling::press(state, &pointer, hovered_node);
 
             // A press binds the pointer to the element it landed on, and from
             // here until it lifts the pointer is that element's wherever it
@@ -581,11 +577,10 @@ pub(super) fn route_step(
                 pressed_node.filter(|_| pointer.any_held),
             );
 
-            // The wheel and the pan, last, and then the frame's whole answer
-            // about what moved.
-            let primary = pointers.primary_index();
-            scrolling.travel(state, hovered_node, primary, &pointer, modifiers, panned);
-            answer.scrolled |=
+            // The pan, last, and then the frame's whole answer about what
+            // moved.
+            scrolling.pan(state, panned);
+            answer.hover_stale |=
                 scrolling.publish(state, stream.as_deref_mut(), entity, window, modifiers);
 
             // Only a focused text input drives the window IME; a focused slider

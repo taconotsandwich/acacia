@@ -139,6 +139,16 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (261, "mask-mode", "luminance"),
     (270, "filter", "blur(4px) saturate(150%)"),
     (271, "backdrop-filter", "blur(2px) brightness(50%)"),
+    (280, "scrollbar-size", "14px"),
+    (281, "scrollbar-thumb-size", "2px"),
+    (282, "scrollbar-hover-thumb-size", "6px"),
+    (283, "scrollbar-thumb-min-length", "16px"),
+    (284, "scrollbar-track-inset", "16px"),
+    (285, "scrollbar-thumb-inset", "4px"),
+    (286, "scrollbar-radius", "7px"),
+    (287, "scrollbar-thumb-color", "#ffffff14"),
+    (288, "scrollbar-track-color", "transparent"),
+    (289, "scrollbar-hover-track-color", "#2c2c2c"),
 ];
 
 #[test]

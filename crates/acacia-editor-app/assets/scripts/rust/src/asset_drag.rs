@@ -83,13 +83,13 @@ impl AssetDrag {
         let Some(capture) = &self.capture else {
             return false;
         };
+        // The drag outlives its window's focus, as Slint's press does: the
+        // platform still reports the release to this window.
         let cancelled = frames.get(WindowId(capture.window)).is_none_or(|frame| {
-            !frame.focused()
-                || frame.focus_lost()
-                || frame
-                    .key_transitions()
-                    .iter()
-                    .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
+            frame
+                .key_transitions()
+                .iter()
+                .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
         });
         if cancelled
             || !capture.matches(&session.read().snapshot)

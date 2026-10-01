@@ -1,6 +1,6 @@
 use super::*;
 use acacia_editor_ui::dock::{DockAction, EditorDock};
-use acacia_window::{WindowEvent, WindowEventKind, WindowId, WindowInputFrames};
+use acacia_window::{WindowId, WindowInputFrames};
 
 fn tab_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
     let store = app.world.resource::<UiDocumentStore>();
@@ -21,7 +21,7 @@ fn tab_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
 
 #[test]
 fn interrupted_dock_drags_cancel_once_and_late_releases_do_not_select() {
-    for interruption in ["escape", "focus", "modal", "reload"] {
+    for interruption in ["escape", "modal", "reload"] {
         let (mut app, thread, entity) = fixture();
         let point = tab_point(&app, entity);
         pointer_frame(&mut app, point, true);
@@ -37,13 +37,6 @@ fn interrupted_dock_drags_cancel_once_and_late_releases_do_not_select() {
         app.world.resource_mut::<WindowInputFrames>().begin_frame();
         match interruption {
             "escape" => viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]),
-            "focus" => app
-                .world
-                .resource_mut::<WindowInputFrames>()
-                .ingest(&WindowEvent {
-                    id: PRIMARY_WINDOW_ID,
-                    kind: WindowEventKind::Focused(false),
-                }),
             "modal" => {
                 app.world
                     .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
@@ -78,6 +71,48 @@ fn interrupted_dock_drags_cancel_once_and_late_releases_do_not_select() {
         assert!(
             app.world.resource::<EditorDock>().requests.is_empty(),
             "{interruption}"
+        );
+        app.shutdown().unwrap();
+        thread.stop().unwrap();
+    }
+}
+
+#[test]
+fn dock_drags_outlive_their_window_focus() {
+    // Slint keeps a press its window never had focus for, or loses focus
+    // during, and the platform still reports the release to that window.
+    for focus_lost_mid_drag in [false, true] {
+        let (mut app, thread, entity) = fixture();
+        let point = tab_point(&app, entity);
+        let moved = [point[0] + 20.0, point[1]];
+        let further = [point[0] + 40.0, point[1]];
+        if !focus_lost_mid_drag {
+            window_focus(&mut app, false);
+        }
+        pointer_frame(&mut app, point, true);
+        pointer_frame(&mut app, moved, true);
+        if focus_lost_mid_drag {
+            window_focus(&mut app, false);
+            settle(&mut app);
+        }
+        pointer_frame(&mut app, further, true);
+        pointer_frame(&mut app, further, false);
+        app.world.resource_mut::<WindowInputFrames>().begin_frame();
+        settle(&mut app);
+        let requests = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
+        assert!(
+            matches!(requests.first().map(|request| &request.action), Some(DockAction::BeginPanelDrag { panel, .. }) if panel == "log"),
+            "{focus_lost_mid_drag}"
+        );
+        assert!(
+            matches!(requests.last().map(|request| &request.action), Some(DockAction::FinishPanelDrag(position)) if *position == further),
+            "{focus_lost_mid_drag}"
+        );
+        assert!(
+            !requests
+                .iter()
+                .any(|request| matches!(request.action, DockAction::CancelPanelDrag)),
+            "{focus_lost_mid_drag}"
         );
         app.shutdown().unwrap();
         thread.stop().unwrap();

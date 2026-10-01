@@ -160,7 +160,7 @@ fn two_contacts_hold_two_elements_at_once() {
 }
 
 #[test]
-fn a_window_that_loses_focus_lets_go_of_what_its_pointer_held() {
+fn a_window_that_loses_focus_keeps_what_its_pointer_holds_until_it_lets_go() {
     let (mut world, canvas_entity, _) =
         two_window_input_world(&routing_doc("crosshair"), &routing_doc("crosshair"));
     let field = node_index(&world, canvas_entity, "#f");
@@ -173,10 +173,16 @@ fn a_window_that_loses_focus_lets_go_of_what_its_pointer_held() {
 
     focus_window(&mut world, SECOND_WINDOW);
     route_frame(&mut world);
+    assert_eq!(
+        held_on(&world, PRIMARY_WINDOW_ID),
+        vec![(canvas_entity, field)],
+        "losing focus lets go of the keyboard, not of a held button"
+    );
 
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &[]);
     assert!(
         held_on(&world, PRIMARY_WINDOW_ID).is_empty(),
-        "a window that let go of its buttons is holding nothing"
+        "the release reaches the window that lost focus"
     );
 }
 

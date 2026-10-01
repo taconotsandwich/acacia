@@ -26,7 +26,7 @@ mod pointer;
 
 pub use pointer::{
     WindowButtonTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
-    WindowPointerSample, WindowWheelUnit,
+    WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit,
 };
 
 /// One key edge reported inside the frame, in arrival order.
@@ -87,9 +87,13 @@ impl WindowInputFrame {
         self.focused
     }
 
-    /// Whether this window lost focus inside this frame. The pressed state it
-    /// held was released in the same frame, so nothing stays stuck down while
-    /// another window owns input.
+    /// Whether this window lost focus inside this frame. The keys it held were
+    /// released in the same frame, so none stays stuck down while another
+    /// window owns the keyboard. A pointer button stays held: the platform
+    /// keeps following a pointer that pressed here until it lets go, and
+    /// reports that release here. A held pointer that is outside the window
+    /// without focus lets go outside instead, since the platform may give
+    /// its release to another window.
     pub fn focus_lost(&self) -> bool {
         self.focus_lost
     }
@@ -248,11 +252,15 @@ impl WindowInputFrame {
                 pointer,
                 kind,
                 unit,
+                phase,
                 delta_x,
                 delta_y,
             } => {
-                self.pointer_mut(*pointer, *kind)
-                    .accumulate_wheel(*unit, [*delta_x, *delta_y]);
+                self.pointer_mut(*pointer, *kind).push_wheel(WindowWheel {
+                    unit: *unit,
+                    phase: *phase,
+                    delta: [*delta_x, *delta_y],
+                });
             }
             WindowEventKind::PointerLeft {
                 pointer,
@@ -311,7 +319,7 @@ impl WindowInputFrame {
             });
         }
         for pointer in self.pointers.values_mut() {
-            pointer.release_all(&mut self.pointer_sequence);
+            pointer.lose_focus(&mut self.pointer_sequence);
         }
         self.text.lose_focus();
         self.clipboard.lose_focus();
@@ -475,18 +483,18 @@ impl WindowInputFrames {
         }
     }
 
-    /// Accumulate wheel movement on `window`'s mouse cursor for this frame,
-    /// counted in `unit`, the driving counterpart to
-    /// [`drive_pointer`](Self::drive_pointer).
-    pub fn drive_wheel(&mut self, window: WindowId, unit: WindowWheelUnit, delta: [f32; 2]) {
+    /// Report one wheel movement on `window`'s mouse cursor for this frame,
+    /// the driving counterpart to [`drive_pointer`](Self::drive_pointer).
+    pub fn drive_wheel(&mut self, window: WindowId, wheel: WindowWheel) {
         self.ingest(&WindowEvent {
             id: window,
             kind: WindowEventKind::PointerWheel {
                 pointer: WindowPointerId::MOUSE,
                 kind: WindowPointerKind::Mouse,
-                unit,
-                delta_x: delta[0],
-                delta_y: delta[1],
+                unit: wheel.unit,
+                phase: wheel.phase,
+                delta_x: wheel.delta[0],
+                delta_y: wheel.delta[1],
             },
         });
     }

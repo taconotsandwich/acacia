@@ -160,6 +160,11 @@ fn damage_classes_match_documented_css_behavior() {
         // A scrollbar is drawn over the box's own edge, so showing or hiding
         // one repaints and lays nothing out again.
         ("scrollbar-visibility", UiDamage::PAINT),
+        // So is the look of one: its depth, its thumb and its colours.
+        ("scrollbar-size", UiDamage::PAINT),
+        ("scrollbar-hover-thumb-size", UiDamage::PAINT),
+        ("scrollbar-track-inset", UiDamage::PAINT),
+        ("scrollbar-thumb-color", UiDamage::PAINT),
         // Declaring a transition changes nothing on screen by itself.
         ("transition-property", UiDamage::NONE),
         ("transition-duration", UiDamage::NONE),
@@ -233,9 +238,10 @@ fn damage_classes_match_documented_css_behavior() {
 /// and for what the box contains at once, so hit testing carries the answer
 /// down the tree instead of the cascade handing each descendant a copy.
 ///
-/// `scrollbar-visibility` inherits for the reason the `scrollbar-*` properties
-/// CSS already has do: an author decides once, at the top of a screen, how
-/// every list under it shows what it can scroll to.
+/// `scrollbar-visibility` and the engine's `scrollbar-*` look inherit for the
+/// reason the `scrollbar-*` properties CSS already has do: an author decides
+/// once, at the top of a screen, how every list under it shows what it can
+/// scroll to.
 #[test]
 fn inheritance_matches_documented_css_behavior() {
     let inherited: Vec<&str> = longhands()
@@ -268,6 +274,16 @@ fn inheritance_matches_documented_css_behavior() {
             "direction",
             "text-transform",
             "font-style",
+            "scrollbar-size",
+            "scrollbar-thumb-size",
+            "scrollbar-hover-thumb-size",
+            "scrollbar-thumb-min-length",
+            "scrollbar-track-inset",
+            "scrollbar-thumb-inset",
+            "scrollbar-radius",
+            "scrollbar-thumb-color",
+            "scrollbar-track-color",
+            "scrollbar-hover-track-color",
         ]
     );
 }

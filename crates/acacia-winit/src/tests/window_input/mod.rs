@@ -2,7 +2,7 @@ use super::*;
 
 use acacia_window::{
     WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMouseButton,
-    WindowPointerKind, WindowWheelUnit, PRIMARY_WINDOW_ID,
+    WindowPointerKind, WindowWheelPhase, WindowWheelUnit, PRIMARY_WINDOW_ID,
 };
 
 const SECONDARY: WindowId = WindowId(1);
@@ -39,6 +39,7 @@ fn wheel(id: WindowId, delta_x: f32, delta_y: f32) -> WindowEvent {
             pointer: WindowPointerId::MOUSE,
             kind: WindowPointerKind::Mouse,
             unit: WindowWheelUnit::Lines,
+            phase: WindowWheelPhase::Moved,
             delta_x,
             delta_y,
         },
@@ -197,7 +198,7 @@ fn only_the_primary_windows_facts_reach_gameplay() {
 }
 
 #[test]
-fn focus_loss_releases_gameplay_input_held_by_the_window() {
+fn focus_loss_releases_held_keys_and_leaves_the_pointer_press_to_its_release() {
     let mut frames = WindowInputFrames::default();
     frames.begin_frame();
     frames.ingest(&key(PRIMARY_WINDOW_ID, "Keyboard/KeyW", true));
@@ -209,17 +210,26 @@ fn focus_loss_releases_gameplay_input_held_by_the_window() {
         kind: WindowEventKind::Focused(false),
     });
 
-    let mut adapted = Vec::new();
-    adapt_gameplay_input(
-        frames.get(PRIMARY_WINDOW_ID).expect("primary frame"),
-        |event| adapted.push((event.control_path, event.value)),
-    );
+    let adapted = |frames: &WindowInputFrames| {
+        let mut adapted = Vec::new();
+        adapt_gameplay_input(
+            frames.get(PRIMARY_WINDOW_ID).expect("primary frame"),
+            |event| adapted.push((event.control_path, event.value)),
+        );
+        adapted
+    };
     assert_eq!(
-        adapted,
-        vec![
-            ("Mouse/LeftButton".to_string(), ActionValue::Bool(false)),
-            ("Keyboard/KeyW".to_string(), ActionValue::Bool(false)),
-        ]
+        adapted(&frames),
+        vec![("Keyboard/KeyW".to_string(), ActionValue::Bool(false))]
+    );
+
+    // The platform keeps following the pointer that pressed in the window and
+    // reports its release there.
+    frames.begin_frame();
+    frames.ingest(&button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false));
+    assert_eq!(
+        adapted(&frames),
+        vec![("Mouse/LeftButton".to_string(), ActionValue::Bool(false))]
     );
 }
 

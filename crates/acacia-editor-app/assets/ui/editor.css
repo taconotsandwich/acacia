@@ -7,6 +7,16 @@ body {
     background-color: #050505;
     font-family: "JetBrains Mono";
     font-size: 12px;
+    scrollbar-size: 14px;
+    scrollbar-thumb-size: 2px;
+    scrollbar-hover-thumb-size: 6px;
+    scrollbar-thumb-inset: 4px;
+    scrollbar-track-inset: 16px;
+    scrollbar-thumb-min-length: 16px;
+    scrollbar-radius: 7px;
+    scrollbar-thumb-color: #ffffff14;
+    scrollbar-track-color: transparent;
+    scrollbar-hover-track-color: #2c2c2c;
 }
 #editor { display: flex; flex-direction: column; width: 100%; height: 100%; visibility: hidden; }
 #editor.presented { visibility: visible; }

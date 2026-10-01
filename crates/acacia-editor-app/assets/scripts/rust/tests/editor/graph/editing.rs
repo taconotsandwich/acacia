@@ -124,6 +124,48 @@ fn graph_node_drag_previews_without_authoring_then_commits_one_undo_step() {
 }
 
 #[test]
+fn graph_node_drags_outlive_their_window_focus() {
+    let (_temp, mut app, thread, entity, source) = project_fixture();
+    thread
+        .handle()
+        .with_services(|services| services.graph_surface().set_snap_enabled(false))
+        .unwrap();
+    // Slint keeps a press its window never had focus for, or loses focus
+    // during: either drag moves the node once the release arrives.
+    for focus_lost_mid_drag in [false, true] {
+        window_focus(&mut app, focus_lost_mid_drag);
+        let before = std::fs::read(&source).unwrap();
+        let node = item(
+            &app,
+            entity,
+            "graph-items",
+            &format!("node:{SOURCE}"),
+            "graph-node",
+        );
+        let original = rect(&app, entity, node);
+        let start = [original[0] + 40.0, original[1] + 12.0];
+        let end = [start[0] + 38.0, start[1] + 53.0];
+        pointer_frame(&mut app, start, true);
+        pointer_frame(&mut app, end, true);
+        app.world.resource_mut::<WindowInputFrames>().begin_frame();
+        settle(&mut app);
+        if focus_lost_mid_drag {
+            window_focus(&mut app, false);
+            settle(&mut app);
+        }
+        pointer_frame(&mut app, end, false);
+        settle(&mut app);
+        assert_ne!(
+            std::fs::read(&source).unwrap(),
+            before,
+            "{focus_lost_mid_drag}"
+        );
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
 fn graph_property_drafts_commit_on_enter_or_blur_and_reject_invalid_values() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let before = std::fs::read(&source).unwrap();

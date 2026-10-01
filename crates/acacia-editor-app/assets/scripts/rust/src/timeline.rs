@@ -70,13 +70,13 @@ impl Timeline {
                     .element(capture.source)
                     .is_none_or(|element| !element.visible.get())
                 || session.read().snapshot.timeline_selection.context != capture.context
+                // The drag outlives its window's focus, as Slint's press does:
+                // the platform still reports the release to this window.
                 || frames.get(WindowId(capture.window)).is_none_or(|frame| {
-                    !frame.focused()
-                        || frame.focus_lost()
-                        || frame
-                            .key_transitions()
-                            .iter()
-                            .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
+                    frame
+                        .key_transitions()
+                        .iter()
+                        .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
                 })
         });
         if cancelled {

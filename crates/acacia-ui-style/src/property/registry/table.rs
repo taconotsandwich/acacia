@@ -66,6 +66,8 @@ mod clip;
 mod mask;
 #[macro_use]
 mod filter;
+#[macro_use]
+mod scrollbar;
 
 properties! {
     [
@@ -90,5 +92,6 @@ properties! {
         rows_clip,
         rows_mask,
         rows_filter,
+        rows_scrollbar,
     ]
 }

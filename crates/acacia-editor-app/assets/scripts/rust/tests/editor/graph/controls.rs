@@ -1,5 +1,5 @@
 use super::*;
-use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames};
+use acacia_window::WindowInputFrames;
 
 const OUTPUT: &str = "33333333-3333-4333-8333-333333333333";
 const INPUT: &str = "55555555-5555-4555-8555-555555555555";
@@ -87,26 +87,17 @@ fn graph_slider_previews_then_commits_one_undo_and_accepts_keyboard_steps() {
 }
 
 #[test]
-fn graph_slider_cancels_escape_focus_loss_hide_and_document_reload() {
+fn graph_slider_cancels_escape_hide_and_document_reload() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let before = std::fs::read_to_string(&source).unwrap();
     let key = format!("property:{SOURCE}:factor");
-    for reason in ["escape", "focus", "hide", "reload"] {
+    for reason in ["escape", "hide", "reload"] {
         let start = point(&app, entity, &key, "graph-property-slider-knob");
         let end = [start[0] + 120.0, start[1]];
         pointer_frame(&mut app, start, true);
         pointer_frame(&mut app, end, true);
         match reason {
             "escape" => viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]),
-            "focus" => {
-                app.world
-                    .resource_mut::<WindowInputFrames>()
-                    .ingest(&WindowEvent {
-                        id: PRIMARY_WINDOW_ID,
-                        kind: WindowEventKind::Focused(false),
-                    });
-                app.update();
-            }
             "hide" => asset_preview::show(&mut app, "graph", "viewport"),
             "reload" => {
                 let handle = app
@@ -134,14 +125,6 @@ fn graph_slider_cancels_escape_focus_loss_hide_and_document_reload() {
         );
         if reason == "hide" {
             asset_preview::show(&mut app, "viewport", "graph");
-        }
-        if reason == "focus" {
-            app.world
-                .resource_mut::<WindowInputFrames>()
-                .ingest(&WindowEvent {
-                    id: PRIMARY_WINDOW_ID,
-                    kind: WindowEventKind::Focused(true),
-                });
         }
         settle(&mut app);
     }

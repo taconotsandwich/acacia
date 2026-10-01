@@ -57,6 +57,9 @@ impl MountedUiInstance {
         {
             self.scrollbar_grab = None;
         }
+        if self.scrollbar_hover.is_some_and(|(node, _)| holds(node)) {
+            crate::systems::scroll::bar::hover(self, None);
+        }
         if self.tooltip_hover.is_some_and(|hover| holds(hover.tooltip)) {
             self.tooltip_hover = None;
         }
@@ -75,6 +78,7 @@ impl MountedUiInstance {
             self.nodes[node as usize].visible = false;
             self.text_fields.remove(&node);
             self.transitions.remove(&node);
+            self.wheel_boxes.remove(&node);
             self.animations.remove(&node);
             self.compositor_opacity.remove(&node);
         }

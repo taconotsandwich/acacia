@@ -6,7 +6,7 @@ pub fn window_events(
 ) -> impl Iterator<Item = crate::WindowEvent> + '_ {
     use crate::{
         WindowEvent, WindowEventKind, WindowPointerId, WindowPointerKind, WindowTextEvent,
-        WindowWheelUnit,
+        WindowWheelPhase, WindowWheelUnit,
     };
     events.iter().filter_map(move |event| {
         let kind = match event {
@@ -34,6 +34,7 @@ pub fn window_events(
                 pointer: WindowPointerId::MOUSE,
                 kind: WindowPointerKind::Mouse,
                 unit: WindowWheelUnit::Lines,
+                phase: WindowWheelPhase::Moved,
                 delta_x: delta[0],
                 delta_y: delta[1],
             },

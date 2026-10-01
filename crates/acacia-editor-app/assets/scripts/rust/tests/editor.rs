@@ -56,6 +56,16 @@ fn text_input(app: &mut App, enabled: bool) {
         .text_input_enabled = enabled;
 }
 
+/// Give the window focus or take it away, as the platform reports either.
+fn window_focus(app: &mut App, focused: bool) {
+    app.world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .ingest(&acacia_window::WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: acacia_window::WindowEventKind::Focused(focused),
+        });
+}
+
 fn position_source(
     app: &App,
     thread: &SessionThread,

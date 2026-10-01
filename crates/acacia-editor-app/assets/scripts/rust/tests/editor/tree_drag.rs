@@ -25,6 +25,52 @@ fn cue(app: &App, entity: acacia_core::Entity) -> bool {
         .unwrap()
 }
 
+/// Start a world holding two root nodes, returning their ids.
+fn two_roots(thread: &SessionThread) -> (String, String) {
+    thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.new_world(None).is_success());
+            assert!(session.create_node().is_success());
+            let first = session.snapshot().selected_node_id;
+            session.clear_selection();
+            assert!(session.create_node().is_success());
+            (first, session.snapshot().selected_node_id)
+        })
+        .unwrap()
+}
+
+fn parent_of(thread: &SessionThread, id: &str) -> Option<String> {
+    thread
+        .handle()
+        .read()
+        .snapshot
+        .nodes
+        .iter()
+        .find(|node| node.id == id)
+        .unwrap()
+        .parent_id
+        .clone()
+}
+
+/// Whether the hierarchy lights row `key` as the drop target.
+fn lit(app: &App, entity: acacia_core::Entity, key: &str) -> bool {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let row = document
+        .collection_item_handle(
+            document.element_handle("hierarchy").unwrap(),
+            &acacia_ui::UiSelectionKey::Text(key.into()),
+            "hierarchy-row",
+        )
+        .unwrap();
+    document
+        .style(document.resolve(row).unwrap())
+        .background_color
+        .r
+        > 0.5
+}
+
 #[test]
 fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
@@ -90,17 +136,7 @@ fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
 #[test]
 fn world_hierarchy_drag_uses_the_same_gesture_and_undoable_move() {
     let (mut app, thread, entity) = fixture();
-    let (first, second) = thread
-        .handle()
-        .with_session(|session| {
-            assert!(session.new_world(None).is_success());
-            assert!(session.create_node().is_success());
-            let first = session.snapshot().selected_node_id;
-            session.clear_selection();
-            assert!(session.create_node().is_success());
-            (first, session.snapshot().selected_node_id)
-        })
-        .unwrap();
+    let (first, second) = two_roots(&thread);
     settle(&mut app);
     let before = thread
         .handle()
@@ -147,48 +183,70 @@ fn world_hierarchy_drag_uses_the_same_gesture_and_undoable_move() {
     settle(&mut app);
     let start = point(&app, entity, "hierarchy", &first, "hierarchy-row");
     let end = point(&app, entity, "hierarchy", &second, "hierarchy-row");
-    let lit = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
-        let document = store.get(entity).unwrap();
-        let row = document
-            .collection_item_handle(
-                document.element_handle("hierarchy").unwrap(),
-                &acacia_ui::UiSelectionKey::Text(second.clone()),
-                "hierarchy-row",
-            )
-            .unwrap();
-        document
-            .style(document.resolve(row).unwrap())
-            .background_color
-            .r
-            > 0.5
-    };
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     settle(&mut app);
-    assert!(lit(&app));
-    app.world
-        .resource_mut::<acacia_window::WindowInputFrames>()
-        .ingest(&acacia_window::WindowEvent {
-            id: PRIMARY_WINDOW_ID,
-            kind: acacia_window::WindowEventKind::Focused(false),
-        });
+    assert!(lit(&app, entity, &second));
+    // Slint keeps the press when its window loses focus, and the platform
+    // still reports the release to this window.
+    window_focus(&mut app, false);
     settle(&mut app);
-    assert!(!lit(&app));
+    assert!(lit(&app, entity, &second));
     pointer_frame(&mut app, end, false);
     settle(&mut app);
-    assert_eq!(
-        thread
-            .handle()
-            .read()
-            .snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == first)
-            .unwrap()
-            .parent_id,
-        before
-    );
+    assert_eq!(parent_of(&thread, &first).as_deref(), Some(second.as_str()));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn a_hierarchy_drag_starts_in_a_window_without_focus() {
+    let (mut app, thread, entity) = fixture();
+    let (first, second) = two_roots(&thread);
+    // Another window holds focus, and Slint still takes this press as a drag.
+    window_focus(&mut app, false);
+    settle(&mut app);
+    let start = point(&app, entity, "hierarchy", &first, "hierarchy-row");
+    let end = point(&app, entity, "hierarchy", &second, "hierarchy-row");
+    pointer_frame(&mut app, start, true);
+    pointer_frame(&mut app, end, true);
+    settle(&mut app);
+    assert!(lit(&app, entity, &second));
+    pointer_frame(&mut app, end, false);
+    settle(&mut app);
+    assert_eq!(parent_of(&thread, &first).as_deref(), Some(second.as_str()));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn a_hierarchy_drag_reparents_while_play_runs() {
+    let (mut app, thread, entity) = fixture();
+    let (first, second) = two_roots(&thread);
+    thread
+        .handle()
+        .with_session(|session| {
+            session
+                .install_play_backend(super::transport::Backend::default())
+                .unwrap();
+            assert!(session.enter_play_mode().unwrap().is_success());
+        })
+        .unwrap();
+    settle(&mut app);
+    assert!(thread
+        .handle()
+        .read()
+        .snapshot
+        .play_session_state
+        .is_active());
+    // Slint's hierarchy has no Play gate: the row drops as it does in edit.
+    let start = point(&app, entity, "hierarchy", &first, "hierarchy-row");
+    let end = point(&app, entity, "hierarchy", &second, "hierarchy-row");
+    pointer_frame(&mut app, start, true);
+    pointer_frame(&mut app, end, true);
+    pointer_frame(&mut app, end, false);
+    settle(&mut app);
+    assert_eq!(parent_of(&thread, &first).as_deref(), Some(second.as_str()));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

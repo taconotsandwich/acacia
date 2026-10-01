@@ -6,23 +6,28 @@
 //! stands in front of the document rather than in it. Every movement is
 //! collected as the box that took it and the pixels it took, and the frame's
 //! whole answer is published together, in the logical pixels the payload is
-//! documented in, so nothing downstream re-derives a scroll. Whether anything
-//! moved is part of the answer, because content that moved under a still
-//! pointer changes what that pointer is over.
+//! documented in, so nothing downstream re-derives a scroll.
+//!
+//! The wheel moves its boxes -- at once, or a step of a glide -- before the
+//! document is hit tested for the last time, so a pointer is over what the
+//! wheel brought under it in the frame it did so. What moves later in the
+//! frame -- a dragged bar, a page key, a pan -- is reported as having moved
+//! under the pointer, and the next frame reads what the pointer is over then.
 //!
 //! How far a box may move is the scroll seam's answer, not this module's; this
 //! only says which box is being asked, and in what order.
 
-use acacia_ui_api::{UiActionModifiers, UiPointerId};
+use acacia_ui_api::{UiActionModifiers, UiPointerButton, UiPointerId};
 use acacia_ui_controls::StepOp;
 use acacia_window::WindowId;
 
 use crate::action_stream::UiActionStream;
 use crate::mounted::MountedUiInstance;
 
-use super::frame::PointerFrame;
+use super::frame::{PointerFrame, PointerFrames};
 use super::publish::push_scroll;
 use super::scroll;
+use super::scroll::wheel::Over;
 use super::{control_kind, ControlKind, UiActionSource};
 
 /// What one canvas's frame does to the boxes on it that scroll.
@@ -32,22 +37,24 @@ pub(super) struct Scrolling {
     bars: Vec<Option<scroll::bar::BarHit>>,
     /// Every box this canvas scrolled this frame, and the pixels each took.
     moved: Vec<(u32, [f32; 2])>,
+    /// How many of `moved` the pointers were last hit tested after.
+    seen: usize,
 }
 
 impl Scrolling {
-    /// Read what every pointer on the canvas is over on a bar, from where each
-    /// pointer is in canvas space.
-    pub(super) fn read(state: &MountedUiInstance, positions: &[Option<[f32; 2]>]) -> Self {
+    /// Carry every box the wheel set moving to where it has reached at `now`,
+    /// then read what every pointer on the canvas is over on a bar, from where
+    /// each pointer is in canvas space.
+    pub(super) fn read(
+        state: &mut MountedUiInstance,
+        positions: &[Option<[f32; 2]>],
+        now: f64,
+    ) -> Self {
+        let moved = scroll::wheel::tick(state, now);
         Self {
-            bars: positions
-                .iter()
-                .map(|position| {
-                    position.and_then(|position| {
-                        scroll::bar::hit(state.scroll_view(), state.root(), position)
-                    })
-                })
-                .collect(),
-            moved: Vec::new(),
+            bars: bars(state, positions),
+            seen: moved.len(),
+            moved,
         }
     }
 
@@ -65,6 +72,51 @@ impl Scrolling {
             || state
                 .scrollbar_grab
                 .is_some_and(|grab| grab.pointer == pointer)
+    }
+
+    /// Hand the primary pointer's wheel reports to what it is over: the bar it
+    /// is on, or else the element in `targets`, for which Shift turns the
+    /// wheel across the way Slint's Flickable does.
+    ///
+    /// Says whether a box moved, which leaves what every pointer was found
+    /// over stale: the bars are read again here, and the caller hit tests the
+    /// document again.
+    pub(super) fn wheel(
+        &mut self,
+        state: &mut MountedUiInstance,
+        pointers: &PointerFrames,
+        targets: &[Option<u32>],
+        positions: &[Option<[f32; 2]>],
+        modifiers: UiActionModifiers,
+        now: f64,
+    ) -> bool {
+        let index = pointers.primary_index();
+        let Some(position) = positions.get(index).copied().flatten() else {
+            return false;
+        };
+        let over = match self.bars.get(index).copied().flatten() {
+            Some(hit) => Over::Bar {
+                node: hit.node,
+                axis: hit.axis,
+            },
+            None => match targets.get(index).copied().flatten() {
+                Some(node) => Over::Content(node),
+                None => return false,
+            },
+        };
+        let before = self.moved.len();
+        for &turn in pointers.wheels() {
+            let swapped = wheel_axes(turn.travel, modifiers, cfg!(target_os = "macos"));
+            self.moved.extend(scroll::wheel::turn(
+                state, over, turn, swapped, position, now,
+            ));
+        }
+        if self.moved.len() == before {
+            return false;
+        }
+        self.bars = bars(state, positions);
+        self.seen = self.moved.len();
+        true
     }
 
     /// Act on what one pointer does to a bar: a press takes hold of a thumb or
@@ -95,6 +147,27 @@ impl Scrolling {
         self.moved.extend(moved);
     }
 
+    /// Draw hovered the bar the pointer at `index` is dragging the thumb of,
+    /// or else the one it is on, and every other bar at rest.
+    pub(super) fn hover(&self, state: &mut MountedUiInstance, index: usize) {
+        let hovered = state
+            .scrollbar_grab
+            .map(|grab| (grab.node, grab.axis))
+            .or_else(|| {
+                let hit = self.bars.get(index).copied().flatten()?;
+                Some((hit.node, hit.axis))
+            });
+        scroll::bar::hover(state, hovered);
+    }
+
+    /// Stop every box holding `over` where the wheel had it gliding, when the
+    /// primary button presses there, the way a press stops Slint's Flickable.
+    pub(super) fn press(state: &mut MountedUiInstance, pointer: &PointerFrame, over: Option<u32>) {
+        if let (Some(UiPointerButton::Primary), Some(over)) = (pointer.down, over) {
+            scroll::wheel::stop(state, over);
+        }
+    }
+
     /// Move the box the focused element sits in the way a stepping key asks,
     /// so a page or a jump to either end moves what is on screen.
     ///
@@ -122,34 +195,19 @@ impl Scrolling {
         }
     }
 
-    /// Move the box a wheel turns over, and the box a pan drags.
-    ///
-    /// The two are one movement, which is why they arrive here together: both
-    /// are how far the content travels, in logical pixels, with positive
-    /// carrying it right and down. The wheel of the primary `pointer`, at
-    /// `index`, reaches the box it is over, or the box a bar it is over stands
-    /// for, and Shift turns it across the way Slint's Flickable does.
-    pub(super) fn travel(
-        &mut self,
-        state: &mut MountedUiInstance,
-        hovered: Option<u32>,
-        index: usize,
-        pointer: &PointerFrame,
-        modifiers: UiActionModifiers,
-        panned: Option<(u32, [f32; 2])>,
-    ) {
-        let over = hovered.or_else(|| self.bars.get(index).copied().flatten().map(|hit| hit.node));
-        if let Some(over) = over.filter(|_| pointer.scroll != [0.0, 0.0]) {
-            let wheel = wheel_axes(pointer.scroll, modifiers, cfg!(target_os = "macos"));
-            self.moved.extend(scroll::travel(state, over, wheel));
-        }
+    /// Move the box a pan drags by the pixels the contact dragged the content,
+    /// with positive carrying it right and down.
+    pub(super) fn pan(&mut self, state: &mut MountedUiInstance, panned: Option<(u32, [f32; 2])>) {
         if let Some((node, travel)) = panned {
             self.moved.extend(scroll::travel(state, node, travel));
         }
     }
 
     /// Publish what each box took, once the frame has asked everything it is
-    /// going to ask, and say whether any box moved.
+    /// going to ask, and say whether content moved under a pointer after the
+    /// frame last read what the pointer is over. A box that lays its rows out
+    /// as they come into view counts whenever it moved, because the rows it
+    /// moved to have no place until layout runs.
     pub(super) fn publish(
         self,
         state: &MountedUiInstance,
@@ -158,7 +216,11 @@ impl Scrolling {
         window: WindowId,
         modifiers: UiActionModifiers,
     ) -> bool {
-        let moved = !self.moved.is_empty();
+        let stale = self.moved.len() > self.seen
+            || self
+                .moved
+                .iter()
+                .any(|&(node, _)| state.nodes[node as usize].virtual_extent.is_some());
         for (node, delta) in self.moved {
             push_scroll(
                 stream.as_deref_mut(),
@@ -169,8 +231,22 @@ impl Scrolling {
                 delta,
             );
         }
-        moved
+        stale
     }
+}
+
+/// What every pointer, at its position in canvas space, is over on a bar.
+fn bars(
+    state: &MountedUiInstance,
+    positions: &[Option<[f32; 2]>],
+) -> Vec<Option<scroll::bar::BarHit>> {
+    positions
+        .iter()
+        .map(|position| {
+            position
+                .and_then(|position| scroll::bar::hit(state.scroll_view(), state.root(), position))
+        })
+        .collect()
 }
 
 /// The wheel as a box reads it. Shift turns a vertical wheel horizontal and a

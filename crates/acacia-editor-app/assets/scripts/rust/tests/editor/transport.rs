@@ -12,7 +12,7 @@ use std::sync::{
 };
 
 #[derive(Debug, Default)]
-struct Backend {
+pub(super) struct Backend {
     world: Option<NodeFile>,
     steps: Arc<AtomicUsize>,
 }

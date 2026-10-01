@@ -2,8 +2,8 @@
 //!
 //! An on-demand host draws only when something asks it to. Input, commands
 //! and loads ask for themselves; what the UI moves on its own clock -- a CSS
-//! animation, a transition -- asks here, once the frame's passes have started,
-//! ticked and ended everything they will.
+//! animation, a transition, a box gliding after the wheel -- asks here, once
+//! the frame's passes have started, ticked and ended everything they will.
 
 use acacia_app::{FrameDemand, Time};
 use acacia_ecs::World;
@@ -30,7 +30,8 @@ pub fn ui_motion_frame_system(world: &mut World) {
 }
 
 /// Whether a later frame writes something new on `state`: a transition has
-/// not reached its end, or an animation is running or waiting out its delay.
+/// not reached its end, an animation is running or waiting out its delay, or a
+/// box is still gliding or flung.
 /// The frame an animation stops on is the one after its last moving frame, so
 /// asking while it moves is what gets its final value painted.
 pub(crate) fn still_moving(state: &MountedUiInstance, time_secs: f64) -> bool {
@@ -43,4 +44,5 @@ pub(crate) fn still_moving(state: &MountedUiInstance, time_secs: f64) -> bool {
             .values()
             .flatten()
             .any(|animation| animation.moving(time_secs))
+        || super::scroll::wheel::moving(state, time_secs)
 }

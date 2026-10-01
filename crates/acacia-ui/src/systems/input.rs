@@ -63,7 +63,9 @@ pub(crate) use drag::DragState;
 pub(crate) use focus::settle_state as settle_popup_focus;
 pub use focus::{UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind};
 pub(crate) use gesture::GestureState;
+#[cfg(test)]
 pub(super) use hit_test::canvas_pointer_position;
+use hit_test::canvas_pointer_positions;
 pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
 use hit_test::{node_accepts_input, window_position_from_canvas, world_space_pointer_positions};
 pub(crate) use navigate::focus_step;

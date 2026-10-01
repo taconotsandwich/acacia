@@ -200,6 +200,7 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_window() {
                 pointer: acacia_window::WindowPointerId::MOUSE,
                 kind: acacia_window::WindowPointerKind::Mouse,
                 unit: acacia_window::WindowWheelUnit::Lines,
+                phase: acacia_window::WindowWheelPhase::Moved,
                 delta_x: 0.0,
                 delta_y: 1.0,
             },

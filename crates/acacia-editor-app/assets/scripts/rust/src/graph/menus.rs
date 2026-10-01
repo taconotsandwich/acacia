@@ -318,11 +318,9 @@ impl Menus {
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
         let current = self.current?;
+        // Slint's popovers stay open when their window loses focus: only
+        // Escape, a choice or a click outside closes them.
         let frame = frames.get(WindowId(self.window))?;
-        if !frame.focused() || frame.focus_lost() {
-            self.cancel(session);
-            return Some(Ok(()));
-        }
         let key = frame.key_transitions().iter().find(|key| key.pressed)?;
         let owner = self.owner.clone()?;
         match key.control_path.as_str() {

@@ -360,6 +360,38 @@ pub(super) fn world_space_pointer_positions(
     positions
 }
 
+/// Where each pointer is in `state`'s canvas space, in the order the frame
+/// reports them, or `None` for one that is over nothing there. A world-space
+/// canvas reads the raycast `world_space` answered for it before the store was
+/// borrowed out; a canvas drawn over the window maps the window position.
+pub(super) fn canvas_pointer_positions(
+    state: &MountedUiInstance,
+    frame_context: &UiFrameContext,
+    pointers: &PointerFrames,
+    world_space: Option<&[Option<[f32; 2]>]>,
+) -> Vec<Option<[f32; 2]>> {
+    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+        return world_space
+            .map(|positions| positions.to_vec())
+            .unwrap_or_default();
+    }
+    let viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
+    pointers
+        .all()
+        .iter()
+        .map(|pointer| {
+            canvas_pointer_position(
+                state,
+                pointer.position,
+                &frame_context.window_sizes,
+                frame_context.authoring_preview.as_ref(),
+                viewport,
+            )
+            .filter(|_| !pointer.away)
+        })
+        .collect()
+}
+
 pub(super) fn world_space_canvas_position(
     world: &World,
     state: &MountedUiInstance,

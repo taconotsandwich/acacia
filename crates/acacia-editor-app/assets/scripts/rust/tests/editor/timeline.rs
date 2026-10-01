@@ -228,12 +228,63 @@ fn cancelling_or_hiding_a_timeline_drag_leaves_source_untouched() {
 }
 
 #[test]
-fn timeline_drags_end_on_focus_loss_context_change_and_document_reload() {
+fn timeline_drags_outlive_their_window_focus() {
+    let (_temp, mut app, thread, entity, source) = project_fixture();
+    add_clip(&mut app, entity);
+    // Slint keeps a press its window never had focus for, or loses focus
+    // during: either drag moves the clip once the release arrives.
+    for focus_lost_mid_drag in [false, true] {
+        window_focus(&mut app, focus_lost_mid_drag);
+        let before = std::fs::read(&source).unwrap();
+        let clip = clip_rect(&app, &thread, entity, "timeline-clip-body");
+        let start = [
+            clip.x + clip.width.get() / 2.0,
+            clip.y + clip.height.get() / 2.0,
+        ];
+        let end = [start[0] + scale(&app, entity), start[1]];
+        pointer_frame(&mut app, start, true);
+        pointer_frame(&mut app, end, true);
+        settle(&mut app);
+        if focus_lost_mid_drag {
+            window_focus(&mut app, false);
+            settle(&mut app);
+        }
+        assert!(
+            thread
+                .handle()
+                .read()
+                .snapshot
+                .timeline_selection
+                .drag
+                .is_some(),
+            "{focus_lost_mid_drag}"
+        );
+        pointer_frame(&mut app, end, false);
+        settle(&mut app);
+        assert!(thread
+            .handle()
+            .read()
+            .snapshot
+            .timeline_selection
+            .drag
+            .is_none());
+        assert_ne!(
+            std::fs::read(&source).unwrap(),
+            before,
+            "{focus_lost_mid_drag}"
+        );
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn timeline_drags_end_on_context_change_and_document_reload() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     add_clip(&mut app, entity);
     let before = std::fs::read(&source).unwrap();
     let asset = thread.handle().read().snapshot.selected_asset_id.clone();
-    for reason in ["focus", "selection", "reload"] {
+    for reason in ["selection", "reload"] {
         let clip = clip_rect(&app, &thread, entity, "timeline-clip-body");
         let start = [
             clip.x + clip.width.get() / 2.0,
@@ -251,14 +302,6 @@ fn timeline_drags_end_on_focus_loss_context_change_and_document_reload() {
             .drag
             .is_some());
         match reason {
-            "focus" => {
-                app.world
-                    .resource_mut::<acacia_window::WindowInputFrames>()
-                    .ingest(&acacia_window::WindowEvent {
-                        id: PRIMARY_WINDOW_ID,
-                        kind: acacia_window::WindowEventKind::Focused(false),
-                    });
-            }
             "selection" => {
                 thread
                     .handle()
@@ -291,12 +334,6 @@ fn timeline_drags_end_on_focus_loss_context_change_and_document_reload() {
             .drag
             .is_none());
         assert_eq!(std::fs::read(&source).unwrap(), before, "{reason}");
-        app.world
-            .resource_mut::<acacia_window::WindowInputFrames>()
-            .ingest(&acacia_window::WindowEvent {
-                id: PRIMARY_WINDOW_ID,
-                kind: acacia_window::WindowEventKind::Focused(true),
-            });
         let asset = asset.clone();
         thread
             .handle()

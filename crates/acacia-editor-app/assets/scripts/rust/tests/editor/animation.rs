@@ -211,6 +211,29 @@ fn animation_key_selection_and_scrubbing_do_not_edit_source() {
     pointer_frame(&mut app, start, false);
     settle(&mut app);
     assert!((thread.handle().read().snapshot.animation_selection.playhead - 0.1875).abs() < 0.001);
+    // A scrub outlives its window's focus, as Slint's press does: one that
+    // starts without focus, or loses it, still follows the pointer.
+    for focus_lost_mid_drag in [false, true] {
+        window_focus(&mut app, focus_lost_mid_drag);
+        click_at(&mut app, point);
+        assert_eq!(
+            thread.handle().read().snapshot.animation_selection.playhead,
+            0.125
+        );
+        pointer_frame(&mut app, start, true);
+        if focus_lost_mid_drag {
+            window_focus(&mut app, false);
+            settle(&mut app);
+        }
+        pointer_frame(&mut app, end, true);
+        settle(&mut app);
+        assert!(
+            (thread.handle().read().snapshot.animation_selection.playhead - 0.1875).abs() < 0.001,
+            "{focus_lost_mid_drag}"
+        );
+        pointer_frame(&mut app, end, false);
+        settle(&mut app);
+    }
     assert_eq!(std::fs::read(&source).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();

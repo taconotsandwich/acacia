@@ -30,7 +30,7 @@ pub use cursor::{pointer_grab, PointerCapabilities, PointerOperation, WindowCurs
 pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers,
     WindowKeyTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
-    WindowPointerSample, WindowWheelUnit,
+    WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit,
 };
 pub use menu::{
     WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu,
@@ -126,10 +126,12 @@ pub enum WindowEventKind {
     },
     /// Wheel movement from one pointer. The deltas count in `unit`, and a
     /// positive delta moves the content under the pointer right and down.
+    /// `phase` places the report in its gesture.
     PointerWheel {
         pointer: WindowPointerId,
         kind: WindowPointerKind,
         unit: WindowWheelUnit,
+        phase: WindowWheelPhase,
         delta_x: f32,
         delta_y: f32,
     },

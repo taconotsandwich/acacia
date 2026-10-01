@@ -192,23 +192,6 @@ pub(super) fn release_to_drag(state: &mut MountedUiInstance, pointer: UiPointerI
     state.gestures.commit(pointer, ContactRole::Spent);
 }
 
-/// Cancel the gestures a window can no longer deliver input for.
-pub(super) fn cancel(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
-    frame: &RoutedFrame<'_>,
-) {
-    let mut gestures = std::mem::take(&mut state.gestures);
-    finish_pinch(
-        state,
-        stream.as_deref_mut(),
-        frame,
-        &mut gestures,
-        UiActionKind::PinchCancel,
-    );
-    finish_pan(state, stream, frame, &mut gestures, UiActionKind::PanCancel);
-}
-
 /// Recognize this frame's gestures on one canvas, publishing what they mean.
 ///
 /// The pan's element and the pixels it travelled come back, because a pan over

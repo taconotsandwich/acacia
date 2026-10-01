@@ -409,8 +409,8 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 self.request_web_redraw();
             }
 
-            WindowEvent::MouseWheel { delta, .. } => {
-                self.push_window_event(id, wheel_window_event(delta));
+            WindowEvent::MouseWheel { delta, phase, .. } => {
+                self.push_window_event(id, wheel_window_event(delta, phase));
                 #[cfg(target_arch = "wasm32")]
                 self.request_web_redraw();
             }
