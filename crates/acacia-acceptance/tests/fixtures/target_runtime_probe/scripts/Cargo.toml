@@ -1,0 +1,19 @@
+[package]
+name = "target-runtime-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["rlib"]
+
+[features]
+acacia-tests = ["dep:acacia-test", "dep:serde"]
+
+[dependencies]
+acacia-ecs = { path = "../../../../../acacia-ecs" }
+acacia-script-rs = { path = "../../../../../acacia-script-rs" }
+acacia-test = { path = "../../../../../acacia-test", optional = true, features = ["native"] }
+serde = { version = "=1.0.229", features = ["derive"], optional = true }

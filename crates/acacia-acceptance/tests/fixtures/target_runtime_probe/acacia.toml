@@ -1,0 +1,15 @@
+[project]
+name = "targetruntimeprobe"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-script-rs", "acacia-platform-android", "acacia-platform-ios-sim", "acacia-platform-macos"]
+
+[build]
+startup_world = "assets/worlds/main.acacia"
+
+[native_plugins]
+target-runtime-probe = { path = "scripts", importers = false }
