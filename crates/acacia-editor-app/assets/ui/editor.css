@@ -35,9 +35,41 @@ input.slider-input { position: absolute; left: 0; top: 0; width: 100%; height: 1
 .flat-slider:disabled { cursor: default; }
 .workspace { position: relative; flex-grow: 1; min-height: 0; overflow: hidden; }
 .panel { position: absolute; display: flex; flex-direction: column; background-color: #0a0a0a; }
-.panel-title { height: 24px; padding: 5px 8px; background-color: #111111; }
+.panel-title { height: 24px; padding: 5px 8px; background-color: #111111; font-weight: 700; }
 
-#hierarchy { flex-grow: 1; }
+.panel-scope.hierarchy-scope { height: 20px; background-color: #0a0a0a; gap: 6px; }
+.hierarchy-scope label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hierarchy-scope label:last-child { flex-grow: 1; text-align: right; }
+.hierarchy-cue { height: 20px; flex-shrink: 0; padding: 0 8px; align-content: center; color: #9a9a9a; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; }
+.hierarchy-filter-strip { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 2px 8px; gap: 6px; background-color: #111111; }
+.hierarchy-search { width: 14px; height: 22px; flex-shrink: 0; background-image: url(project://assets/ui/icons/magnifying-glass.png); background-size: 12px 12px; background-repeat: no-repeat; background-position: 1px 4px; }
+#hierarchy-filter { flex-grow: 1; min-width: 0; padding: 2px 2px 0; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; }
+#hierarchy-filter:focus { border-color: #ffffff; }
+#hierarchy { flex: 0 1 auto; min-height: 0; }
+#hierarchy-blank { flex-grow: 1; }
+.hierarchy-row { display: flex; flex-direction: row; align-items: center; height: 20px; padding: 0 8px; gap: 4px; cursor: grab; }
+#hierarchy.filtered .hierarchy-row { cursor: default; }
+#hierarchy.dragging .hierarchy-row { cursor: grabbing; }
+.hierarchy-row.hoverable:hover, .hierarchy-row.grabbed { background-color: #181818; }
+.hierarchy-row.selected { background-color: #2b2b2b; }
+#hierarchy .hierarchy-row.drop-inside, #hierarchy .hierarchy-row.asset-drop-hover { background-color: #ffffff; outline-style: none; }
+.hierarchy-disclosure-cell { width: 14px; height: 20px; flex-shrink: 0; }
+.depth-1 { margin-left: 12px; } .depth-2 { margin-left: 24px; } .depth-3 { margin-left: 36px; } .depth-4 { margin-left: 48px; } .depth-5 { margin-left: 60px; } .depth-6 { margin-left: 72px; } .depth-7 { margin-left: 84px; } .depth-8 { margin-left: 96px; }
+.depth-9 { margin-left: 108px; } .depth-10 { margin-left: 120px; } .depth-11 { margin-left: 132px; } .depth-12 { margin-left: 144px; } .depth-13 { margin-left: 156px; } .depth-14 { margin-left: 168px; } .depth-15 { margin-left: 180px; } .depth-16 { margin-left: 192px; }
+.hierarchy-disclosure { width: 14px; height: 20px; border-radius: 2px; cursor: pointer; background-size: 12px 12px; background-repeat: no-repeat; background-position: 1px 3px; }
+.hierarchy-disclosure:hover { background-color: #181818; }
+.hierarchy-disclosure.expanded { background-image: url(project://assets/ui/icons/chevron-down.png); }
+.hierarchy-disclosure.collapsed { background-image: url(project://assets/ui/icons/chevron-right.png); }
+.hierarchy-label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hierarchy-label.inactive { color: #9a9a9a; }
+.hierarchy-rename { flex-grow: 1; min-width: 0; height: 20px; padding: 1px 2px 0; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; }
+.hierarchy-rename:focus { border-color: #ffffff; }
+.hierarchy-badge { width: 12px; height: 12px; flex-shrink: 0; align-self: flex-start; background-size: 12px 12px; background-repeat: no-repeat; pointer-events: none; }
+.hierarchy-badge.flag { background-image: url(project://assets/ui/icons/flag.png); }
+.hierarchy-badge.warn { background-image: url(project://assets/ui/icons/exclamation-triangle.png); }
+.hierarchy-drop { position: absolute; left: 0; width: 100%; height: 2px; background-color: #ffffff; pointer-events: none; }
+.hierarchy-drop.before { top: 0; }
+.hierarchy-drop.after { bottom: 0; }
 .node-row { display: flex; flex-direction: row; height: 20px; padding-left: 8px; }
 .node-row.inactive { color: #666666; }
 #notifications { position: absolute; right: 8px; bottom: 28px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: box-none; }
@@ -146,6 +178,7 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .field-swatch { width: 14px; height: 14px; margin-right: 4px; align-self: center; flex-shrink: 0; border-width: 1px; border-color: #202020; border-radius: 2px; }
 .field-swatch.css-color { width: 16px; height: 16px; margin-right: 8px; border-color: #343434; border-radius: 0; }
 .field-array-actions button { padding: 2px; }
+.field-picker-dialog .panel-title { font-weight: 400; }
 .field-picker-dialog { display: flex; flex-direction: column; width: 340px; height: 320px; background-color: #0a0a0a; border-width: 1px; border-color: #343434; }
 .field-picker-dialog.references { width: 320px; height: 400px; }
 .picker-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; padding: 2px 6px; gap: 4px; text-align: left; pointer-events: box-only; font-size: 11px; }
@@ -281,6 +314,7 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .log-detail-heading { height: 48px; align-items: flex-start; padding: 0; }
 .log-detail-message { color: #9a9a9a; white-space: pre-wrap; font-size: 11px; }
 .panel-scope { height: 24px; justify-content: space-between; }
+.panel-scope label:first-child { font-weight: 700; }
 .panel-scope label:last-child { color: #9a9a9a; font-size: 11px; }
 .empty-state { flex-grow: 1; text-align: center; align-content: center; color: #9a9a9a; }
 .activity-footer { justify-content: flex-end; border-top-width: 1px; border-color: #343434; }

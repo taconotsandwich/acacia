@@ -147,7 +147,7 @@ impl EditorShell {
             &mut commands,
             document,
             &snapshot.snapshot,
-            &self.elements,
+            self.tree_drag.hierarchy_press(),
             &mut self.collections,
         );
         asset_structure::publish(

@@ -24,10 +24,23 @@ fn filtering_hierarchy_keeps_hidden_selection_and_restores_its_highlight() {
     type_field(&mut app, entity, &source, "");
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let tree = document.element_handle("hierarchy").unwrap();
-    assert_eq!(
-        acacia_ui::presentation_selected_keys(document, tree).unwrap(),
-        vec![acacia_ui::UiSelectionKey::Text(selected)]
+    let row = document
+        .collection_item_handle(
+            document.element_handle("hierarchy").unwrap(),
+            &acacia_ui::UiSelectionKey::Text(selected),
+            "hierarchy-row",
+        )
+        .unwrap();
+    let color = document
+        .style(document.resolve(row).unwrap())
+        .background_color;
+    let fill = [color.r, color.g, color.b, color.a];
+    let selection = 43.0 / 255.0;
+    assert!(
+        fill.iter()
+            .zip([selection, selection, selection, 1.0])
+            .all(|(channel, expected)| (channel - expected).abs() < 0.002),
+        "{fill:?}"
     );
     drop(store);
     app.shutdown().unwrap();

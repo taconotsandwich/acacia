@@ -1,6 +1,5 @@
-use acacia_editor_protocol::{routes::api, EditorHostRequest, EditorHostValue};
-use acacia_ui::script::{arena_slice, arena_str, UiActionEvent};
-use acacia_ui_api::{UiActionId, UiActionSelection};
+use acacia_editor_protocol::{routes::api, EditorHostRequest};
+use acacia_ui_api::UiActionId;
 
 pub fn result(result: acacia_editor::session::EditorCommandResult) -> Result<(), String> {
     if result.is_success() {
@@ -69,19 +68,4 @@ pub fn execute(
             .map(result)
             .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
     )
-}
-
-pub fn select_nodes(event: &UiActionEvent, selection: UiActionSelection) -> EditorHostRequest {
-    let nodes: Vec<_> = arena_slice(event.arena(), selection.selected_keys)
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|key| arena_str(event.arena(), key.text))
-        .map(|id| EditorHostValue::String(id.to_owned()))
-        .collect();
-    if nodes.is_empty() {
-        EditorHostRequest::new(api::WORLD_SELECTION_CLEAR)
-    } else {
-        EditorHostRequest::new(api::WORLD_SELECTION_SET)
-            .with_argument("nodes", EditorHostValue::List(nodes))
-    }
 }

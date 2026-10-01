@@ -36,7 +36,7 @@ impl Capture {
 
     fn accepts(&self, event: &UiActionEvent) -> bool {
         match event.authored_id() {
-            "hierarchy" | "hierarchy-row" | "world-input" => self.world.is_some(),
+            "hierarchy-row" | "world-input" => self.world.is_some(),
             "field-picker" => self.inspector.rows.iter().any(|row| {
                 Some(row.stamp.as_str()) == event.item_text_key()
                     && row.editable
@@ -186,7 +186,7 @@ fn drop_asset(
     session: &SessionHandle,
 ) -> Result<(), String> {
     let result = match event.authored_id() {
-        "hierarchy" | "hierarchy-row" => {
+        "hierarchy-row" => {
             let parent = event.item_text_key().map(str::to_owned);
             session.command(move |session| {
                 session.drop_asset_into_world(

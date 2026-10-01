@@ -3,7 +3,9 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
-use acacia_ui_api::{UiActionId, UiActionKind, UiActionPayloadData, UiElementId, UiPointerButton};
+use acacia_ui_api::{
+    UiActionId, UiActionKind, UiActionPayloadData, UiElementId, UiPointerButton, UiPopupCloseReason,
+};
 use acacia_window::{WindowId, WindowInputFrames, WindowMenu, WindowMenuEntry};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -16,11 +18,15 @@ enum Tree {
 pub struct TreeInput {
     focus: Option<(Tree, UiElementId, u64)>,
     edit_target: Option<(String, String)>,
+    popup_escaped: bool,
 }
 
 impl TreeInput {
     pub fn observe_event(&mut self, event: &UiActionEvent, session: &SessionHandle) -> bool {
         let previous = self.edit_target.clone();
+        if let Some(UiActionPayloadData::PopupClosed(closed)) = event.payload() {
+            self.popup_escaped |= closed.reason == UiPopupCloseReason::Escape;
+        }
         if matches!(
             event.kind(),
             UiActionKind::PointerDown | UiActionKind::Focus
@@ -66,7 +72,7 @@ impl TreeInput {
             return None;
         }
         let tree = match event.authored_id() {
-            "hierarchy" => Tree::Hierarchy,
+            "hierarchy-blank" => Tree::Hierarchy,
             "asset-structure" => Tree::Structure,
             _ => return None,
         };
@@ -75,6 +81,41 @@ impl TreeInput {
 
     pub fn keyboard(
         &mut self,
+        frames: &WindowInputFrames,
+        window: Option<WindowId>,
+        text_focused: bool,
+        snapshot: &UiPresentationSnapshot,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        let popup_escaped = std::mem::take(&mut self.popup_escaped);
+        // Slint's shortcut scope sees a bare Escape before anything focused
+        // does and clears the world selection, unless a text field holds
+        // focus, the game plays, or the Escape just closed a popup.
+        let escape = window
+            .and_then(|window| frames.get(window))
+            .is_some_and(|frame| {
+                frame.focused()
+                    && !frame.focus_lost()
+                    && frame.key_transitions().iter().any(|key| {
+                        key.pressed
+                            && key.control_path == "Keyboard/Escape"
+                            && !key.modifiers.control
+                            && !key.modifiers.meta
+                            && !key.modifiers.alt
+                            && !key.modifiers.shift
+                    })
+            });
+        if escape && !popup_escaped && !text_focused {
+            let model = session.read().snapshot;
+            if !model.selected_node_ids.is_empty() && !model.play_session_state.is_active() {
+                return Self::edit(Tree::Hierarchy, "clear-selection", session);
+            }
+        }
+        self.focused_row(frames, snapshot, session)
+    }
+
+    fn focused_row(
+        &self,
         frames: &WindowInputFrames,
         snapshot: &UiPresentationSnapshot,
         session: &SessionHandle,
@@ -101,10 +142,10 @@ impl TreeInput {
                         key.control_path.as_str(),
                         "Keyboard/Delete" | "Keyboard/Backspace"
                     ))
-                && matches!(
+                && (matches!(
                     key.control_path.as_str(),
-                    "Keyboard/F2" | "Keyboard/Delete" | "Keyboard/Backspace" | "Keyboard/Escape"
-                )
+                    "Keyboard/F2" | "Keyboard/Delete" | "Keyboard/Backspace"
+                ) || (tree == Tree::Structure && key.control_path == "Keyboard/Escape"))
         })?;
         let command = match key.control_path.as_str() {
             "Keyboard/F2" => "rename",
@@ -119,6 +160,10 @@ impl TreeInput {
         action: UiActionId,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
+        // Edit > Rename always renames the world node, as in Slint.
+        if action == UiActionId::from_name("rename") {
+            return Self::edit(Tree::Hierarchy, "rename", session);
+        }
         if !self.edit_context(&session.read().snapshot) {
             return None;
         }

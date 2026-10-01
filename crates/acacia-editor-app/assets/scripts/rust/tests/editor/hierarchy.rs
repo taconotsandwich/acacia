@@ -42,9 +42,7 @@ fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElem
     ]
 }
 
-fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
-    let source = source(app, entity, key, "hierarchy-row");
-    let point = center(app, entity, source.element);
+fn secondary(app: &mut App, point: [f32; 2]) {
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, point, &["RightButton"]);
@@ -53,14 +51,33 @@ fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
     settle(app);
 }
 
+fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
+    let source = source(app, entity, key, "hierarchy-row");
+    let point = center(app, entity, source.element);
+    secondary(app, point);
+}
+
+fn menu_open(app: &App, entity: acacia_core::Entity) -> bool {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    document.view().is_open_popup(
+        document
+            .resolve(document.element_handle("hierarchy-menu").unwrap())
+            .unwrap(),
+    )
+}
+
 fn command(app: &mut App, entity: acacia_core::Entity, id: &str) {
-    let key = if id == "hierarchy-create" {
-        "submenu:hierarchy-create-menu"
-    } else {
-        id
-    };
-    let point = menus::point(app, entity, "hierarchy-menu", Some(key));
+    let point = menus::point(app, entity, "hierarchy-menu", Some(id));
     click_at(app, point);
+}
+
+fn native_request(app: &mut App) -> acacia_window::WindowContextMenuRequest {
+    app.world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .take_context_requests()
+        .pop()
+        .unwrap()
 }
 
 #[test]
@@ -135,6 +152,165 @@ fn native_hierarchy_menu_uses_the_captured_selection_and_rejects_stale_results()
         .finish_context(request.window, request.id, Ok(None));
     settle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes.len(), before);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Slint opens the node menu only from a row's right-press; the blank area
+/// under the rows takes only a left click, which clears the selection.
+#[test]
+fn a_secondary_press_below_the_rows_opens_no_menu_and_a_click_there_clears_the_selection() {
+    let (mut app, thread, entity) = fixture();
+    let (_, second) = roots(&thread);
+    settle(&mut app);
+    let row = source(&app, entity, &second, "hierarchy-row");
+    let [x, y] = center(&app, entity, row.element);
+    let blank = [x, y + 60.0];
+    for native in [false, true] {
+        app.world
+            .resource_mut::<acacia_window::WindowMenus>()
+            .set_native(native);
+        settle(&mut app);
+        secondary(&mut app, blank);
+        assert!(!menu_open(&app, entity), "native: {native}");
+        assert!(app
+            .world
+            .resource_mut::<acacia_window::WindowMenus>()
+            .take_context_requests()
+            .is_empty());
+        assert_eq!(
+            thread.handle().read().snapshot.selected_node_ids,
+            vec![second.clone()]
+        );
+    }
+    click_at(&mut app, blank);
+    assert!(thread.handle().read().snapshot.selected_node_ids.is_empty());
+    assert_eq!(
+        thread.handle().read().snapshot.undo_label,
+        "Clear selection"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+fn entries(menu: &acacia_window::WindowMenu) -> Vec<(String, bool)> {
+    menu.entries
+        .iter()
+        .map(|entry| match entry {
+            acacia_window::WindowMenuEntry::Item(item) => (item.label.clone(), item.enabled),
+            acacia_window::WindowMenuEntry::Menu(menu) => {
+                (format!("{} >", menu.label), menu.enabled)
+            }
+            acacia_window::WindowMenuEntry::System(_) => ("system".into(), false),
+            acacia_window::WindowMenuEntry::Separator => ("-".into(), false),
+        })
+        .collect()
+}
+
+/// The row menu carries Slint's items, labels and enable rules. Its Create
+/// Child Node lists only the registered node declarations, so with none it is
+/// a plain item that just closes the menu.
+#[test]
+fn hierarchy_menu_matches_the_slint_items_and_their_enable_rules() {
+    let (mut app, thread, entity) = fixture();
+    let (first, second) = roots(&thread);
+    app.world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .set_native(true);
+    settle(&mut app);
+    let expected = |single: bool, mark: &str| {
+        let mut rows = vec![
+            ("Create Child Node".to_owned(), true),
+            ("Add Component…".to_owned(), single),
+            ("-".to_owned(), false),
+            ("Rename".to_owned(), single),
+            ("Duplicate".to_owned(), true),
+            ("Save as Node Asset".to_owned(), single),
+            (
+                "Mark for Reparent (or drag a row to move it directly)".to_owned(),
+                true,
+            ),
+        ];
+        rows.push(if mark.is_empty() {
+            ("Move Marked Here (nothing marked)".to_owned(), false)
+        } else {
+            (format!("Move Marked Here ({mark})"), true)
+        });
+        rows.extend([("-".to_owned(), false), ("Delete".to_owned(), true)]);
+        rows
+    };
+    context(&mut app, entity, &first);
+    let request = native_request(&mut app);
+    assert_eq!(entries(&request.menu), expected(true, ""));
+    let before = thread.handle().read().snapshot.nodes.clone();
+    assert!(app
+        .world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .finish_context(
+            request.window,
+            request.id,
+            Ok(Some("hierarchy-create".into()))
+        ));
+    settle(&mut app);
+    assert_eq!(thread.handle().read().snapshot.nodes, before);
+
+    context(&mut app, entity, &first);
+    let request = native_request(&mut app);
+    app.world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .finish_context(
+            request.window,
+            request.id,
+            Ok(Some("hierarchy-mark".into())),
+        );
+    settle(&mut app);
+    let selection = vec![first.clone(), second.clone()];
+    thread
+        .handle()
+        .command(move |session| session.select_nodes(&selection))
+        .unwrap();
+    settle(&mut app);
+    context(&mut app, entity, &second);
+    let request = native_request(&mut app);
+    let snapshot = thread.handle().read().snapshot;
+    assert_eq!(snapshot.selected_node_ids.len(), 2);
+    let (_, mark) = acacia_editor::presentation::hierarchy::reparent_mark(&snapshot);
+    assert!(!mark.is_empty());
+    assert_eq!(entries(&request.menu), expected(false, &mark));
+    app.world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .finish_context(request.window, request.id, Ok(None));
+    settle(&mut app);
+
+    app.world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .set_native(false);
+    settle(&mut app);
+    context(&mut app, entity, &first);
+    assert!(menu_open(&app, entity));
+    command(&mut app, entity, "hierarchy-create");
+    assert!(!menu_open(&app, entity));
+    assert_eq!(thread.handle().read().snapshot.nodes, before);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Escape closes the open row menu the way Slint's popup takes it, and the
+/// selection the right-press settled stays.
+#[test]
+fn escape_closes_the_hierarchy_menu_and_keeps_the_selection() {
+    let (mut app, thread, entity) = fixture();
+    let (first, _) = roots(&thread);
+    settle(&mut app);
+    context(&mut app, entity, &first);
+    assert!(menu_open(&app, entity));
+    viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
+    settle(&mut app);
+    assert!(!menu_open(&app, entity));
+    assert_eq!(
+        thread.handle().read().snapshot.selected_node_ids,
+        vec![first.clone()]
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -286,7 +462,7 @@ fn hierarchy_creation_submenu_uses_registered_node_declarations() {
     authoring::install_node(&mut app, &thread);
     let before = thread.handle().read().snapshot.nodes.clone();
     context(&mut app, entity, &parent);
-    command(&mut app, entity, "hierarchy-create");
+    command(&mut app, entity, "submenu:hierarchy-create-menu");
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -336,12 +512,9 @@ fn a_hierarchy_row_fills_while_the_pointer_rests_on_its_label() {
     let (label, height) = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let node = document
-            .view()
-            .children(document.resolve(row.element).unwrap())[0];
         let rect = acacia_ui::presentation_element_rect(&app.world, document, row.element);
         (
-            acacia_ui::UiActionSource::new(document, node),
+            source(&app, entity, &first, "hierarchy-label"),
             rect.unwrap().height.get(),
         )
     };

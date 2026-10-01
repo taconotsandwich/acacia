@@ -46,6 +46,16 @@ fn click_at(app: &mut App, position: [f32; 2]) {
     settle(app);
 }
 
+/// Turn the window's text input on or off, as the platform does once a field
+/// takes or gives up the keyboard; a headless frame never does it itself.
+fn text_input(app: &mut App, enabled: bool) {
+    app.world
+        .resource_mut::<Windows>()
+        .get_mut(PRIMARY_WINDOW_ID)
+        .unwrap()
+        .text_input_enabled = enabled;
+}
+
 fn position_source(
     app: &App,
     thread: &SessionThread,
@@ -323,6 +333,8 @@ mod asset_drag;
 
 #[path = "editor/hierarchy.rs"]
 mod hierarchy;
+#[path = "editor/hierarchy_rows.rs"]
+mod hierarchy_rows;
 
 #[path = "editor/pickers.rs"]
 mod pickers;

@@ -160,6 +160,7 @@ pub fn build(
                 false,
             ),
             item("delete", "Delete", edits.delete, None, false),
+            item("rename", "Rename", edits.rename, None, false),
             Entry::Separator,
             item(
                 "project-settings",

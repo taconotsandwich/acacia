@@ -37,10 +37,14 @@
     </div>
   </ui-template>
   <ui-template name="node-row">
-    <div id="hierarchy-row" class="node-row" data-bind-class="$item.class" data-item-key="$key" data-drop="asset">
-      <label data-bind-visible="$item.label-visible" data-bind-text="$item.name"></label>
-      <input id="hierarchy-rename-input" class="structure-rename" data-bind-visible="$item.renaming" data-bind-value="$item.rename-text">
-      <label class="row-issue" data-bind-text="$item.issues"></label>
+    <div id="hierarchy-row" class="hierarchy-row" tab-index="-1" data-bind-class="$item.fill" data-item-key="$key" data-drop="asset">
+      <div class="hierarchy-disclosure-cell" data-bind-class="$item.indent"><div id="hierarchy-disclosure" class="hierarchy-disclosure" data-bind-visible="$item.has-children" data-bind-class="$item.chevron"></div></div>
+      <label id="hierarchy-label" class="hierarchy-label" data-bind-class="$item.tone" data-bind-visible="$item.label-visible" data-bind-text="$item.name"></label>
+      <input id="hierarchy-rename-input" class="hierarchy-rename" data-bind-visible="$item.renaming" data-bind-value="$item.rename-text">
+      <div class="hierarchy-badge flag" data-bind-visible="$item.marked"></div>
+      <div class="hierarchy-badge warn" data-bind-visible="$item.warn"></div>
+      <div id="hierarchy-drop-before" class="hierarchy-drop before" data-bind-visible="$item.drop-before"></div>
+      <div id="hierarchy-drop-after" class="hierarchy-drop after" data-bind-visible="$item.drop-after"></div>
     </div>
   </ui-template>
   <ui-template name="folder-row">
@@ -202,11 +206,11 @@
     </div>
     <div id="dock-area" class="workspace">
       <div id="hierarchy-panel" class="panel">
-        <label class="panel-title">Hierarchy</label>
-        <input id="hierarchy-filter" type="search" placeholder="Search hierarchy" data-bind-value="hierarchy-filter">
-        <label class="asset-caption" data-bind-visible="hierarchy-has-mark" data-bind-text="hierarchy-mark"></label>
-        <tree-view id="hierarchy" data-items="nodes" data-item-template="node-row" data-drop="asset"
-                   selection-mode="multiple" item-height="20" overscan="3"></tree-view>
+        <div class="panel-scope hierarchy-scope"><label>World</label><label>Live nodes</label></div>
+        <label id="hierarchy-cue" class="hierarchy-cue" data-bind-visible="hierarchy-has-mark" data-bind-text="hierarchy-mark"></label>
+        <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="hierarchy-filter" tab-index="1" placeholder="Filter  (name, s:script)" data-bind-value="hierarchy-filter"></div>
+        <list-view id="hierarchy" data-items="nodes" data-item-template="node-row" item-height="20" overscan="3" data-bind-class="hierarchy-drag"></list-view>
+        <div id="hierarchy-blank"></div>
       </div>
         <div id="world-panel" class="panel">
           <label class="panel-title">World</label>

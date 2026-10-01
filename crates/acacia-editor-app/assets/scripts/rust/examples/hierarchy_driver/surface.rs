@@ -48,12 +48,7 @@ pub(super) fn hierarchy(
     let document = store
         .get(canvas)
         .ok_or_else(|| failed("editor document is not mounted"))?;
-    let tree = document
-        .element_handle("hierarchy")
-        .ok_or_else(|| failed("hierarchy is missing"))?;
     let rows = acacia_ui::presentation_collection(document, UiCollectionId::from_name("nodes"))
-        .map_err(|error| failed(format!("{error:?}")))?;
-    let selected = acacia_ui::presentation_selected_keys(document, tree)
         .map_err(|error| failed(format!("{error:?}")))?;
     let snapshot = session.read().snapshot;
     let metadata = acacia_editor::presentation::hierarchy::world_hierarchy_rows(&snapshot);
@@ -67,19 +62,16 @@ pub(super) fn hierarchy(
                 .iter()
                 .find(|node| node.id == *id)
                 .ok_or_else(|| failed("published hierarchy key is not in the session"))?;
+            let has_children = flag(row, "has-children")?;
             Ok(UiHierarchyRowProjection {
                 id: id.clone(),
                 name: text(row, "name")?,
                 depth: model.depth,
-                selected: selected.contains(&row.key),
+                selected: text(row, "fill")? == "selected",
                 index: index as i32,
-                has_children: rows
-                    .iter()
-                    .any(|child| child.parent.as_ref() == Some(&row.key)),
-                expanded: !model.has_children
-                    || acacia_ui::presentation_tree_expanded(document, tree, &row.key)
-                        .map_err(|error| failed(format!("{error:?}")))?,
-                active: text(row, "class")? != "inactive",
+                has_children,
+                expanded: !has_children || text(row, "chevron")? == "expanded",
+                active: text(row, "tone")? != "inactive",
                 script_count: model.script_count,
                 issue_count: model.issue_count,
                 issue_tooltip: model.issue_tooltip.clone(),
@@ -132,6 +124,15 @@ fn text(row: &UiCollectionRecord, name: &str) -> Result<String, DriverErrorProje
     }
 }
 
+fn flag(row: &UiCollectionRecord, name: &str) -> Result<bool, DriverErrorProjection> {
+    match row.field(UiCollectionFieldId::from_name(name)) {
+        Some(UiBindingValue::Boolean(value)) => Ok(*value),
+        _ => Err(failed(format!(
+            "published hierarchy field {name} is not a flag"
+        ))),
+    }
+}
+
 pub(super) fn drag_active(
     host: &ApplicationHost,
     canvas: Entity,
@@ -141,10 +142,19 @@ pub(super) fn drag_active(
     let document = store
         .get(canvas)
         .ok_or_else(|| failed("editor document is not mounted"))?;
-    let cue = document
-        .element_handle("tree-drop")
-        .ok_or_else(|| failed("drag cue is missing"))?;
-    acacia_ui::presentation_visible(document, cue).map_err(|error| failed(format!("{error:?}")))
+    // A dragging row marks the row it would drop into, or a line before or
+    // after it.
+    let rows = acacia_ui::presentation_collection(document, UiCollectionId::from_name("nodes"))
+        .map_err(|error| failed(format!("{error:?}")))?;
+    for row in &rows {
+        if text(row, "fill")? == "drop-inside"
+            || flag(row, "drop-before")?
+            || flag(row, "drop-after")?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn failed(message: impl Into<String>) -> DriverErrorProjection {

@@ -55,12 +55,11 @@ impl Hierarchy {
             && event.kind() == UiActionKind::PointerDown
             && matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer)) if pointer.button == UiPointerButton::Secondary)
         {
+            // Only a row raises the menu, as in Slint: a press that misses
+            // every row targets nothing and leaves the selection alone.
             self.target = None;
-            let key = event.item_text_key().map(str::to_owned);
-            let result = session.command(move |session| match key {
-                Some(key) => session.select_node_for_context(&key),
-                None => session.clear_selection(),
-            })?;
+            let key = event.item_text_key()?.to_owned();
+            let result = session.command(move |session| session.select_node_for_context(&key))?;
             if result.is_success() {
                 let snapshot = session.read().snapshot;
                 self.target = Some(Target {
@@ -112,10 +111,10 @@ impl Hierarchy {
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
         if !id.starts_with("node:")
-            && !id.starts_with("primitive-node:")
             && !matches!(
                 id,
-                "hierarchy-component"
+                "hierarchy-create"
+                    | "hierarchy-component"
                     | "hierarchy-rename"
                     | "hierarchy-duplicate"
                     | "hierarchy-save-asset"
@@ -132,27 +131,30 @@ impl Hierarchy {
                 "The hierarchy selection changed; the menu action was discarded.".into(),
             ));
         }
-        if id.starts_with("node:") || id.starts_with("primitive-node:") {
+        if id.starts_with("node:") {
             return authoring::execute(id, session);
         }
-        if id == "hierarchy-component" {
-            self.component_picker = true;
-            return Some(Ok(()));
-        }
-        if id == "hierarchy-rename" && target.selection.len() != 1 {
-            return Some(Err("Select one node to rename.".into()));
+        match id {
+            // With no node declarations the submenu has nothing to open, so
+            // choosing it only closes the menu, as in Slint.
+            "hierarchy-create" => return Some(Ok(())),
+            "hierarchy-component" => {
+                self.component_picker = true;
+                return Some(Ok(()));
+            }
+            "hierarchy-rename" => {
+                let [node] = target.selection.as_slice() else {
+                    return Some(Err("Select one node to rename.".into()));
+                };
+                let node = node.clone();
+                session.with_session(move |session| session.begin_node_rename(&node))?;
+                return Some(Ok(()));
+            }
+            _ => {}
         }
         let id = id.to_owned();
         Some(actions::result(session.command(
             move |session| match id.as_str() {
-                "hierarchy-rename" => {
-                    session.begin_node_rename(&target.selection[0]);
-                    acacia_editor::session::EditorCommandResult::no_op(
-                        "Rename started.",
-                        "hierarchy",
-                        vec![],
-                    )
-                }
                 "hierarchy-duplicate" => session.duplicate_node_selection(),
                 "hierarchy-save-asset" => {
                     session.create_and_select_asset(AssetCreation::SelectedNode)
@@ -176,47 +178,66 @@ impl Hierarchy {
             .target
             .as_ref()
             .is_some_and(|target| target.matches(snapshot));
-        let selected = valid && !snapshot.selected_node_ids.is_empty();
-        let single = selected && snapshot.selected_node_ids.len() == 1;
+        let count = snapshot.inspector_selection_count;
         let (_, mark) = acacia_editor::presentation::hierarchy::reparent_mark(snapshot);
-        let capabilities =
-            acacia_editor::project_capabilities::editor_package_capabilities_for_project(
-                std::path::Path::new(&snapshot.project_path),
+        // Slint lists only the registered node declarations here, each enabled
+        // when it may hang off the row the menu was raised on.
+        let dimension = acacia_editor::presentation::selection::create_target_dimension(snapshot);
+        let create = &authoring.declarations.nodes;
+        let create = if create.is_empty() {
+            item("hierarchy-create", "Create Child Node", valid, None, true)
+        } else {
+            let mut menu = WindowMenu::new(
+                "hierarchy-create-menu",
+                "Create Child Node",
+                create
+                    .iter()
+                    .map(|node| {
+                        item(
+                            &format!("node:{}", node.id),
+                            &node.title,
+                            valid && (node.dimension == "general" || node.dimension == dimension),
+                            None,
+                            true,
+                        )
+                    })
+                    .collect(),
             );
-        let mut create = WindowMenu::new(
-            "hierarchy-create-menu",
-            "Create Child Node",
-            menus::nodes::create_entries(snapshot, capabilities, authoring),
-        );
-        create.enabled = valid && snapshot.can_save_world;
+            menu.enabled = valid;
+            Entry::Menu(menu)
+        };
         WindowMenu::new(
             "hierarchy-menu",
             "Hierarchy",
             vec![
-                Entry::Menu(create),
+                create,
                 item(
                     "hierarchy-component",
                     "Add Component…",
-                    single
-                        && snapshot.inspector_target_type == "node"
-                        && snapshot.inspector_selection_count == 1,
+                    valid && !snapshot.selected_node_ids.is_empty() && count <= 1,
                     None,
                     true,
                 ),
                 Entry::Separator,
-                item("hierarchy-rename", "Rename", single, None, true),
-                item("hierarchy-duplicate", "Duplicate", selected, None, true),
+                item(
+                    "hierarchy-rename",
+                    "Rename",
+                    valid && count == 1,
+                    None,
+                    true,
+                ),
+                item("hierarchy-duplicate", "Duplicate", valid, None, true),
                 item(
                     "hierarchy-save-asset",
                     "Save as Node Asset",
-                    single,
+                    valid && count == 1,
                     None,
                     true,
                 ),
                 item(
                     "hierarchy-mark",
-                    "Mark for Reparent (or drag a row)",
-                    single,
+                    "Mark for Reparent (or drag a row to move it directly)",
+                    valid,
                     None,
                     true,
                 ),
@@ -227,12 +248,12 @@ impl Hierarchy {
                     } else {
                         format!("Move Marked Here ({mark})")
                     },
-                    single && !mark.is_empty(),
+                    valid && !mark.is_empty(),
                     None,
                     true,
                 ),
                 Entry::Separator,
-                item("hierarchy-delete", "Delete", selected, None, true),
+                item("hierarchy-delete", "Delete", valid, None, true),
             ],
         )
     }

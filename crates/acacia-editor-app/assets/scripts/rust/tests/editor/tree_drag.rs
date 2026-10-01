@@ -147,8 +147,26 @@ fn world_hierarchy_drag_uses_the_same_gesture_and_undoable_move() {
     settle(&mut app);
     let start = point(&app, entity, "hierarchy", &first, "hierarchy-row");
     let end = point(&app, entity, "hierarchy", &second, "hierarchy-row");
+    let lit = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let row = document
+            .collection_item_handle(
+                document.element_handle("hierarchy").unwrap(),
+                &acacia_ui::UiSelectionKey::Text(second.clone()),
+                "hierarchy-row",
+            )
+            .unwrap();
+        document
+            .style(document.resolve(row).unwrap())
+            .background_color
+            .r
+            > 0.5
+    };
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
+    settle(&mut app);
+    assert!(lit(&app));
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .ingest(&acacia_window::WindowEvent {
@@ -156,7 +174,7 @@ fn world_hierarchy_drag_uses_the_same_gesture_and_undoable_move() {
             kind: acacia_window::WindowEventKind::Focused(false),
         });
     settle(&mut app);
-    assert!(!cue(&app, entity));
+    assert!(!lit(&app));
     pointer_frame(&mut app, end, false);
     settle(&mut app);
     assert_eq!(

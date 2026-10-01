@@ -570,7 +570,10 @@ impl Update for EditorShell {
                     self.notifications.report(cx.elapsed(), result);
                     changed = true;
                 }
-                if let Some(result) = self.tree_input.keyboard(&frames, &snapshot, &session) {
+                if let Some(result) =
+                    self.tree_input
+                        .keyboard(&frames, window, text_focused, &snapshot, &session)
+                {
                     self.notifications.report(cx.elapsed(), result);
                     changed = true;
                 }

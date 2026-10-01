@@ -1,23 +1,30 @@
 use super::*;
 use acacia_editor::presentation::asset_structure::AssetStructurePanel;
 
-fn point(app: &App, entity: acacia_core::Entity, tree: &str, key: &str, gutter: bool) -> [f32; 2] {
+fn point(
+    app: &App,
+    entity: acacia_core::Entity,
+    tree: &str,
+    key: &str,
+    disclosure: bool,
+) -> [f32; 2] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let row = document
+    let local = match (tree, disclosure) {
+        ("hierarchy", true) => "hierarchy-disclosure",
+        ("hierarchy", false) => "hierarchy-row",
+        _ => "structure-row",
+    };
+    let element = document
         .collection_item_handle(
             document.element_handle(tree).unwrap(),
             &acacia_ui::UiSelectionKey::Text(key.into()),
-            if tree == "hierarchy" {
-                "hierarchy-row"
-            } else {
-                "structure-row"
-            },
+            local,
         )
         .unwrap();
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, row).unwrap();
+    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
     [
-        rect.x + if gutter { 8.0 } else { rect.width.get() / 2.0 },
+        rect.x + rect.width.get() / 2.0,
         rect.y + rect.height.get() / 2.0,
     ]
 }
@@ -55,8 +62,10 @@ fn preloaded_hierarchy_mounts_expanded_children_before_selection() {
     thread.stop().unwrap();
 }
 
+/// The chevron folds and unfolds its row without touching the selection, as
+/// Slint's disclosure cell does; the rows take no arrow keys.
 #[test]
-fn hierarchy_row_selection_folding_and_arrow_navigation_are_independent() {
+fn hierarchy_disclosure_folds_without_changing_the_selection() {
     let (mut app, thread, entity) = fixture();
     let (parent, child) = thread
         .handle()
@@ -69,44 +78,30 @@ fn hierarchy_row_selection_folding_and_arrow_navigation_are_independent() {
         })
         .unwrap();
     settle(&mut app);
+    let collapsed = |thread: &SessionThread| {
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .presentation
+            .hierarchy
+            .collapsed
+            .contains(&parent)
+    };
     let row = point(&app, entity, "hierarchy", &parent, false);
     click_at(&mut app, row);
     assert_eq!(thread.handle().read().snapshot.selected_node_id, parent);
-    assert!(!thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .hierarchy
-        .collapsed
-        .contains(&parent));
+    assert!(!collapsed(&thread));
     let child_row = point(&app, entity, "hierarchy", &child, false);
     click_at(&mut app, child_row);
     let disclosure = point(&app, entity, "hierarchy", &parent, true);
     click_at(&mut app, disclosure);
     assert_eq!(thread.handle().read().snapshot.selected_node_id, child);
-    assert!(thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .hierarchy
-        .collapsed
-        .contains(&parent));
+    assert!(collapsed(&thread));
     key(&mut app, "ArrowRight");
-    assert!(!thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .hierarchy
-        .collapsed
-        .contains(&parent));
-    key(&mut app, "ArrowRight");
-    assert_eq!(thread.handle().read().snapshot.selected_node_id, child);
-    key(&mut app, "ArrowLeft");
-    assert_eq!(thread.handle().read().snapshot.selected_node_id, parent);
-    key(&mut app, "End");
+    assert!(collapsed(&thread));
+    click_at(&mut app, disclosure);
+    assert!(!collapsed(&thread));
     assert_eq!(thread.handle().read().snapshot.selected_node_id, child);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -139,6 +134,7 @@ fn hierarchy_rename_delete_and_clear_respect_text_focus_and_modals() {
             .target,
         selected
     );
+    text_input(&mut app, true);
     let before = thread.handle().read().snapshot.nodes.len();
     key(&mut app, "Delete");
     assert_eq!(thread.handle().read().snapshot.nodes.len(), before);
@@ -151,6 +147,7 @@ fn hierarchy_rename_delete_and_clear_respect_text_focus_and_modals() {
         .rename
         .is_none());
     assert_eq!(thread.handle().read().snapshot.selected_node_id, selected);
+    text_input(&mut app, false);
     click_at(&mut app, row);
     app.world
         .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
@@ -169,7 +166,7 @@ fn hierarchy_rename_delete_and_clear_respect_text_focus_and_modals() {
     key(&mut app, "Escape");
     assert!(thread.handle().read().snapshot.selected_node_ids.is_empty());
     click_at(&mut app, row);
-    let blank = menus::point(&app, entity, "hierarchy", None);
+    let blank = menus::point(&app, entity, "hierarchy-blank", None);
     click_at(&mut app, blank);
     assert!(thread.handle().read().snapshot.selected_node_ids.is_empty());
     app.shutdown().unwrap();
