@@ -1,6 +1,9 @@
 # Build context for the images under containers/, built from the repository
-# root: only the toolchain pins and that directory reach the builder.
+# root: only the files their Containerfiles copy reach the builder.
 *
 !rust-toolchain.toml
 !global.json
-!containers/
+!.config/dev-tools.toml
+!.config/nextest.toml
+!containers/fedora/packages.txt
+!containers/fedora/image-smoke-test
