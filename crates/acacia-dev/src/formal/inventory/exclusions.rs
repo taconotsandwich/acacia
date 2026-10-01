@@ -368,6 +368,13 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-winit",
+        target: "ios_scene_lifecycle",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-winit example `ios_scene_lifecycle` is excluded from correctness evidence because it is the staticlib archive for opt-in packaged UIKit scene-lifecycle QA; it builds only for an iOS target, and a person drives the packaged simulator app.",
+    },
+    ExclusionRow {
+        package: "acacia-winit",
         target: "multi_window",
         target_kind: "example",
         target_class: "example",

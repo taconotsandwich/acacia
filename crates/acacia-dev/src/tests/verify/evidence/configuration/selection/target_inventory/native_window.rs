@@ -21,6 +21,7 @@ fn native_window_coverage_preserves_libtest_targets_and_accounts_for_manual_harn
         window_omissions,
         [
             "acacia-winit:custom-test:native_lifecycle",
+            "acacia-winit:example:ios_scene_lifecycle",
             "acacia-winit:example:multi_window",
         ]
     );
