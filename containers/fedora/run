@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Builds the acacia development image and runs a command in it against the
+# host's session. The default command is bash:
+#   containers/fedora/run [command...]
+#   containers/fedora/run just check linux
+# The build (containers/fedora/Containerfile, tagged acacia-fedora) runs every
+# time. It is cached, so it is quick unless a pin changed, and the command runs
+# on the image this build returns, whatever the tag points at by then.
+#
+# The container gets:
+# - the worktree at its own path, and the git common dir when it lies outside
+#   the worktree. The working directory is the caller's when that is inside
+#   the worktree, else the worktree's top.
+# - the session: DISPLAY, WAYLAND_DISPLAY, XDG_RUNTIME_DIR,
+#   XDG_CURRENT_DESKTOP, XDG_SESSION_TYPE, DBUS_SESSION_BUS_ADDRESS and
+#   XAUTHORITY; the runtime dir (the Wayland, D-Bus and PipeWire sockets, and
+#   KWin's X authority file) and /tmp/.X11-unix at their own paths; and
+#   /dev/dri with the caller's groups.
+#   A caller with a display gives its own values. Otherwise, as in a remote
+#   login, the user's systemd manager gives the graphical session's values,
+#   and the caller's fill any gaps.
+# - CARGO_BUILD_JOBS and RUST_TEST_THREADS, when the caller sets them.
+# - named volumes for what builds fetch: crates, NuGet packages, Gradle with
+#   AGP, ~/.android with the debug keystore, and the engine's own cache.
+# - the Android device's network and ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID,
+#   while containers/android/run up has the device running.
+#
+# Rootless podman maps the container's root to the caller, so files written
+# into the worktree stay the caller's. SELinux labelling is off, so the
+# same-path mounts never relabel the caller's files, and seccomp is unconfined
+# so unshare works for the network-impairment tests (see the Containerfile).
+# The pids limit is off: podman's default of 2048 counts threads, and a wide
+# test tier exceeds it.
+
+die() {
+    printf 'containers/fedora/run: %s\n' "$*" >&2
+    exit 1
+}
+
+command -v podman >/dev/null 2>&1 || die "podman is not on PATH"
+top="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+common="$(git -C "$top" rev-parse --path-format=absolute --git-common-dir)"
+
+iid="$(mktemp)"
+trap 'rm -f "$iid"' EXIT
+podman build --quiet --iidfile "$iid" --tag acacia-fedora \
+    --file "$top/containers/fedora/Containerfile" "$top" >/dev/null \
+    || die "the image build failed; without --quiet, podman shows each step:" \
+        "podman build --tag acacia-fedora --file $top/containers/fedora/Containerfile $top"
+image="$(<"$iid")"
+image="${image#sha256:}"
+[[ -n "$image" ]] || die "podman build wrote no image ID"
+
+args=(
+    --rm --init --pids-limit=-1
+    --security-opt label=disable
+    --security-opt seccomp=unconfined
+    --volume acacia-cargo-registry:/root/.cargo/registry
+    --volume acacia-cargo-git:/root/.cargo/git
+    --volume acacia-nuget:/root/.nuget/packages
+    --volume acacia-gradle:/root/.gradle
+    --volume acacia-android-user:/root/.android
+    --volume acacia-cache:/root/.cache/acacia
+    --volume "$top:$top"
+    --env CARGO_BUILD_JOBS
+    --env RUST_TEST_THREADS
+)
+case "$common/" in
+    "$top"/*) ;;
+    *) args+=(--volume "$common:$common") ;;
+esac
+
+# session_value <name>: the caller's value when the caller has a display, else
+# the systemd manager's. A remote login has no display, and pam_systemd sets
+# its XDG_SESSION_TYPE to tty, so there the manager's values come first.
+systemd_env="$(systemctl --user show-environment 2>/dev/null || true)"
+graphical="${DISPLAY:-}${WAYLAND_DISPLAY:-}"
+session_value() {
+    local mine="${!1:-}" theirs
+    theirs="$(sed -n "s/^$1=//p" <<<"$systemd_env")"
+    if [[ -n "$graphical" ]]; then
+        printf '%s' "${mine:-$theirs}"
+    else
+        printf '%s' "${theirs:-$mine}"
+    fi
+}
+runtime_dir=""
+for name in DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
+    DBUS_SESSION_BUS_ADDRESS XAUTHORITY; do
+    value="$(session_value "$name")"
+    if [[ -n "$value" ]]; then
+        args+=(--env "$name=$value")
+    fi
+    if [[ "$name" == XDG_RUNTIME_DIR ]]; then
+        runtime_dir="$value"
+    fi
+done
+if [[ -n "$runtime_dir" && -d "$runtime_dir" ]]; then
+    args+=(--volume "$runtime_dir:$runtime_dir")
+fi
+if [[ -d /tmp/.X11-unix ]]; then
+    args+=(--volume /tmp/.X11-unix:/tmp/.X11-unix)
+fi
+if [[ -e /dev/dri ]]; then
+    args+=(--device /dev/dri --group-add keep-groups)
+fi
+
+# The device container from containers/android/run, when it is up: sharing
+# its network puts its adb server on this container's 127.0.0.1:5037.
+running="$(podman container inspect --format '{{.State.Running}}' acacia-android 2>/dev/null || true)"
+if [[ "$running" == true ]]; then
+    args+=(--network container:acacia-android --env ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID=emulator-5554)
+fi
+
+if [[ -t 0 && -t 1 ]]; then
+    args+=(--interactive --tty)
+fi
+workdir="$(pwd -P)"
+case "$workdir/" in
+    "$top"/*) ;;
+    *) workdir="$top" ;;
+esac
+args+=(--workdir "$workdir")
+if [[ $# -eq 0 ]]; then
+    set -- bash
+fi
+
+rm -f "$iid"
+trap - EXIT
+exec podman run "${args[@]}" "$image" "$@"
