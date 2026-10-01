@@ -4,8 +4,17 @@ use crate::EvidenceDigest;
 
 pub const REQUEST_SCHEMA: &str = "acacia-target-runtime-request";
 pub const RESULT_SCHEMA: &str = "acacia-target-runtime-result";
+/// The largest target-runtime request file, in bytes.
+pub const REQUEST_LIMIT: u64 = 64 * 1024;
+/// The largest target-runtime result file, in bytes.
+pub const RESULT_LIMIT: u64 = 64 * 1024;
 pub const PROTOCOL_VERSION: u32 = 1;
 pub const CONTROLLED_FRAME_COUNT: u64 = 3;
+/// The case a target-device runner launches: `TargetRuntimeProbeCase` in the
+/// probe fixture's `target-runtime-probe` plugin.
+pub const PROBE_TEST_ID: &str = "target_runtime_probe::tests::TargetRuntimeProbeCase";
+/// The bundle ID of the probe fixture's packaged test build.
+pub const PROBE_BUNDLE_ID: &str = "com.acacia.targetruntimeprobe.acaciatests";
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]

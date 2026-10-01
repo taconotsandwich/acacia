@@ -2386,6 +2386,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-target-device-runner"
+version = "0.1.0"
+dependencies = [
+ "acacia-process-supervisor",
+ "acacia-test",
+ "acacia-test-runner",
+ "acacia-validation",
+ "serde_json",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
 name = "acacia-terrain"
 version = "0.1.0"
 dependencies = [

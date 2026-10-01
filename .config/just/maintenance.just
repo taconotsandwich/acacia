@@ -123,6 +123,7 @@ warnings-runtime:
         -p acacia-shader \
         -p acacia-shader-aot \
         -p acacia-storage \
+        -p acacia-target-device-runner \
         -p acacia-terrain \
         -p acacia-terrain-import \
         -p acacia-test \

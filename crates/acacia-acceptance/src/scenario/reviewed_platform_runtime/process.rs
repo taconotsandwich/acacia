@@ -1,7 +1,7 @@
 use acacia_process_supervisor::{display_output, BoundedPipeCapture};
 use acacia_validation::target_runtime::{
     TargetRuntimeRequest, TargetRuntimeResult, CONTROLLED_FRAME_COUNT, PROTOCOL_VERSION,
-    REQUEST_SCHEMA,
+    REQUEST_LIMIT, REQUEST_SCHEMA, RESULT_LIMIT,
 };
 use std::{
     fs::OpenOptions,
@@ -25,8 +25,6 @@ use crate::{
 
 const REQUEST_FILE: &str = "target-runtime-request.json";
 const RESULT_FILE: &str = "target-runtime-result.json";
-const REQUEST_LIMIT: u64 = 64 * 1024;
-const RESULT_LIMIT: u64 = 64 * 1024;
 const RUNNER_TIMEOUT: Duration = Duration::from_secs(3_600);
 
 pub(super) struct TargetRuntimeExecution {
