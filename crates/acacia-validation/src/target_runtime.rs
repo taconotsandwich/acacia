@@ -1,18 +1,15 @@
-use acacia_validation::EvidenceDigest;
 use serde::{Deserialize, Serialize};
 
-pub(super) const REQUEST_SCHEMA: &str = "acacia-target-runtime-request";
-pub(super) const RESULT_SCHEMA: &str = "acacia-target-runtime-result";
-pub(super) const PROTOCOL_VERSION: u32 = 1;
-pub(super) const CONTROLLED_FRAME_COUNT: u64 = 3;
+use crate::EvidenceDigest;
 
-pub(super) const EXPECTED_WORLD_NAME: &str = "main";
-pub(super) const EXPECTED_ROOT_NAME: &str = "TargetRuntimeProbe";
-pub(super) const EXPECTED_SEMANTIC_COUNTER: u64 = 3;
+pub const REQUEST_SCHEMA: &str = "acacia-target-runtime-request";
+pub const RESULT_SCHEMA: &str = "acacia-target-runtime-result";
+pub const PROTOCOL_VERSION: u32 = 1;
+pub const CONTROLLED_FRAME_COUNT: u64 = 3;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct TargetRuntimeFileIdentity {
+pub struct TargetRuntimeFileIdentity {
     pub file_name: String,
     pub byte_length: u64,
     pub digest: EvidenceDigest,
@@ -20,14 +17,14 @@ pub(super) struct TargetRuntimeFileIdentity {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct TargetRuntimeInputArtifact {
+pub struct TargetRuntimeInputArtifact {
     pub path: String,
     pub identity: TargetRuntimeFileIdentity,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct TargetRuntimeRequest {
+pub struct TargetRuntimeRequest {
     pub schema: String,
     pub version: u32,
     pub target: String,
@@ -41,7 +38,7 @@ pub(super) struct TargetRuntimeRequest {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct TargetRuntimeResult {
+pub struct TargetRuntimeResult {
     pub schema: String,
     pub version: u32,
     pub target: String,
@@ -57,21 +54,21 @@ pub(super) struct TargetRuntimeResult {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct TargetRuntimeWorldProjection {
+pub struct TargetRuntimeWorldProjection {
     pub world_name: String,
     pub roots: Vec<TargetRuntimeRootProjection>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct TargetRuntimeRootProjection {
+pub struct TargetRuntimeRootProjection {
     pub name: String,
     pub enabled: bool,
     pub semantic_counter: u64,
 }
 
 impl TargetRuntimeRequest {
-    pub(super) fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), String> {
         if self.schema != REQUEST_SCHEMA {
             return Err(format!(
                 "target-runtime request schema `{}` is not `{REQUEST_SCHEMA}`",
@@ -99,7 +96,7 @@ impl TargetRuntimeRequest {
 }
 
 impl TargetRuntimeResult {
-    pub(super) fn validate_protocol(&self) -> Result<(), String> {
+    pub fn validate_protocol(&self) -> Result<(), String> {
         if self.schema != RESULT_SCHEMA {
             return Err(format!(
                 "target-runtime result schema `{}` is not `{RESULT_SCHEMA}`",
@@ -113,17 +110,6 @@ impl TargetRuntimeResult {
             ));
         }
         Ok(())
-    }
-}
-
-pub(super) fn expected_world_projection() -> TargetRuntimeWorldProjection {
-    TargetRuntimeWorldProjection {
-        world_name: EXPECTED_WORLD_NAME.to_owned(),
-        roots: vec![TargetRuntimeRootProjection {
-            name: EXPECTED_ROOT_NAME.to_owned(),
-            enabled: true,
-            semantic_counter: EXPECTED_SEMANTIC_COUNTER,
-        }],
     }
 }
 

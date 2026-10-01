@@ -4,9 +4,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_validation::EvidenceDigest;
+use acacia_validation::{
+    target_runtime::{TargetRuntimeFileIdentity, TargetRuntimeInputArtifact},
+    EvidenceDigest,
+};
 
-use super::artifact::{TargetRuntimeFileIdentity, TargetRuntimeInputArtifact};
 use crate::bounded_file::read_bounded_nofollow_regular_file;
 
 pub const TARGET_RUNTIME_PACKAGE_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_RUNTIME_PACKAGE_PATH";

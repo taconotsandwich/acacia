@@ -261,7 +261,6 @@ crates/acacia-acceptance/src/scenario/reviewed_platform_build/process.rs
 crates/acacia-acceptance/src/scenario/reviewed_platform_build/wasm_bindgen_host.rs
 crates/acacia-acceptance/src/scenario/reviewed_platform_build/worker_host.rs
 crates/acacia-acceptance/src/scenario/reviewed_platform_runtime.rs
-crates/acacia-acceptance/src/scenario/reviewed_platform_runtime/artifact.rs
 crates/acacia-acceptance/src/scenario/reviewed_platform_runtime/files.rs
 crates/acacia-acceptance/src/scenario/reviewed_platform_runtime/process.rs
 crates/acacia-acceptance/src/scenario/reviewed_platform_runtime/projection.rs
@@ -508,6 +507,7 @@ crates/acacia-validation/src/seed.rs
 crates/acacia-validation/src/specification.rs
 crates/acacia-validation/src/specification/markdown.rs
 crates/acacia-validation/src/specification/triage.rs
+crates/acacia-validation/src/target_runtime.rs
 dotnet/Acacia/PackageContract/Acacia.PackageContract.csproj
 dotnet/Acacia/PackageContract/CompilerContext.cs
 dotnet/Acacia/PackageContract/Conditions.cs
