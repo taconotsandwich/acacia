@@ -14,7 +14,7 @@ use process::ManagedSdkExecution;
 
 const FIXTURE_NAME: &str = "managed_sdk";
 const PACKAGE_PIN_PROJECTION: &str =
-    "the C# package global.json selects SDK 10.0.400 with rollForward disable and stable-only resolution";
+    "the C# package global.json selects SDK 10.0.401 with rollForward disable and stable-only resolution";
 const RUST_PIN_PROJECTION: &str = "the Rust-only project has no global.json SDK pin";
 const REJECTION_PROJECTION: &str =
     "the reviewed untrusted SDK input is rejected by its typed provisioner boundary";

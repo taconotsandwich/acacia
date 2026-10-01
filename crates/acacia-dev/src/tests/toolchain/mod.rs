@@ -38,10 +38,10 @@ fn pin_formats_deserialize_expected_fields() {
     assert_eq!(rust.toolchain.targets, ["wasm32-unknown-unknown"]);
 
     let dotnet: GlobalJson = serde_json::from_str(
-        r#"{"sdk":{"version":"10.0.400","rollForward":"disable","allowPrerelease":false}}"#,
+        r#"{"sdk":{"version":"10.0.401","rollForward":"disable","allowPrerelease":false}}"#,
     )
     .unwrap();
-    assert_eq!(dotnet.sdk.version, "10.0.400");
+    assert_eq!(dotnet.sdk.version, "10.0.401");
     assert_eq!(dotnet.sdk.roll_forward, "disable");
     assert!(!dotnet.sdk.allow_prerelease);
 
