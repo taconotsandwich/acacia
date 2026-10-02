@@ -8,7 +8,7 @@ use acacia_editor_protocol::EditorHostResponse;
 use serde::Deserialize;
 
 use super::fixture::{
-    CAMERA_ID, DISABLED_ROOT_ID, FIXTURE_NAME, WORLD_ID, WORLD_PATH, WORLD_ROOT_ID,
+    CAMERA_ID, DISABLED_ROOT_ID, PROJECT_NAME, WORLD_ID, WORLD_PATH, WORLD_ROOT_ID,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -256,7 +256,7 @@ pub(super) fn protocol_projection(
 
 pub(super) fn initial_projection() -> SessionProjection {
     SessionProjection {
-        project_name: FIXTURE_NAME.to_owned(),
+        project_name: PROJECT_NAME.to_owned(),
         model: initial_model(),
         selection: empty_selection(),
         dirty: clean_dirty(),
@@ -562,7 +562,7 @@ fn expected_protocol_projection(
     undo_label: &str,
 ) -> ProtocolProjection {
     ProtocolProjection {
-        project_name: FIXTURE_NAME.to_owned(),
+        project_name: PROJECT_NAME.to_owned(),
         nodes,
         selected_node_id: selected_node_id.to_owned(),
         selected_node_name: selected_node_name.to_owned(),
