@@ -43,13 +43,19 @@ impl BuiltManagedFixture {
         fs::create_dir_all(&cli_home).expect("create isolated dotnet CLI home");
         let repository_property = format!("AcaciaRepositoryRoot={}", repository_root.display());
 
+        // NuGet restore ignores the fixture's `AdditionalProperties`, so only a
+        // global editor flag restores the Engine's editor-only Tomlyn package
+        // into the isolated CLI home, as the editor's own Engine build does.
         run_dotnet_build(
             &toolchain,
             &repository_root,
             &cli_home,
             &root.join("ManagedRuntimeFixture.csproj"),
             &artifact_root,
-            &[format!("-p:{repository_property}")],
+            &[
+                format!("-p:{repository_property}"),
+                "-p:AcaciaEditor=true".to_owned(),
+            ],
         );
         run_dotnet_build(
             &toolchain,
