@@ -31,7 +31,7 @@ fn soundness_miri_script_rs_step() -> Step {
         vec!["run", "-p", "acacia-dev", "--", "miri"],
     )
     .no_cache()
-    .requiring_host(HostPlatform::LinuxX86_64)
+    .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(3_600))
 }
 
