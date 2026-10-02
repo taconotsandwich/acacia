@@ -149,6 +149,23 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (287, "scrollbar-thumb-color", "#ffffff14"),
     (288, "scrollbar-track-color", "transparent"),
     (289, "scrollbar-hover-track-color", "#2c2c2c"),
+    (290, "scrollbar-button-shape", "triangle"),
+    (291, "scrollbar-button-breadth", "8px"),
+    (292, "scrollbar-button-length", "6px"),
+    (293, "scrollbar-button-inset", "4px"),
+    (294, "scrollbar-button-radius", "1px"),
+    (295, "scrollbar-button-tip-radius", "1.474px"),
+    (296, "scrollbar-button-color", "#ffffff0b"),
+    (297, "scrollbar-hover-button-color", "#ffffff6d"),
+    (298, "scrollbar-active-button-color", "#ffffff0b"),
+    (299, "scrollbar-active-button-shrink", "2px"),
+    (300, "scrollbar-button-step", "10px"),
+    (301, "scrollbar-track-press", "drag"),
+    (
+        302,
+        "scrollbar-transition",
+        "thumb-size 150ms ease-out 150ms",
+    ),
 ];
 
 #[test]

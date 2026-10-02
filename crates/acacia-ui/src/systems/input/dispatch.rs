@@ -126,7 +126,8 @@ pub(super) fn route_step(
             if scrolling.wheel(state, pointers, &targets, &canvas_positions, modifiers, now) {
                 targets = hit(state, &scrolling);
             }
-            popups.note_press(&mut presses, state.view(), entity, pointers.all(), &targets);
+            let pressed = scrolling.owners(&targets);
+            popups.note_press(&mut presses, state.view(), entity, pointers.all(), &pressed);
             // Hover is read before a menu takes the press that closes it, so the
             // pointer stays over what it is over.
             let hovering = targets.get(pointers.primary_index()).copied().flatten();

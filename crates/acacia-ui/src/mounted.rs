@@ -288,12 +288,12 @@ pub struct MountedUiInstance {
     pub(crate) gestures: GestureState,
     /// The drag this canvas is following: what it carries, and what it is over.
     pub(crate) drag: DragState,
-    /// The scrollbar thumb a pointer is holding, if one is held. A bar is no
-    /// node, so the pointer that took one is remembered here rather than in
-    /// the capture book, which binds pointers to elements.
+    /// The scrollbar a pointer is holding, and what part of it, if one is
+    /// held. A bar is no node, so the pointer that took one is remembered here
+    /// rather than in the capture book, which binds pointers to elements.
     pub(crate) scrollbar_grab: Option<ScrollbarGrab>,
-    /// The box and axis of the one bar drawn hovered, if any is.
-    pub(crate) scrollbar_hover: Option<(u32, usize)>,
+    /// The box of the one bar drawn hovered, and how, if any is.
+    pub(crate) scrollbar_hover: Option<(u32, crate::systems::scroll::bar::BarHover)>,
     pub(crate) split_grabs: Vec<crate::systems::SplitGrab>,
     /// What each box the wheel turned remembers between reports: the gesture
     /// it holds, when it last moved, and the glide or fling it is in.

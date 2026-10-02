@@ -522,7 +522,7 @@ pub(super) fn paint_node_cached(
     // say about is the whole of it. They sit inside the border box, which is
     // the rectangle the box clips to, so they are drawn inside its own clip.
     let layout = coordinates.border_box;
-    crate::systems::scroll::bar::for_each_rect(
+    crate::systems::scroll::bar::paint(
         crate::systems::scroll::ScrollView {
             dom: view,
             layout_tree,
@@ -530,7 +530,10 @@ pub(super) fn paint_node_cached(
         },
         idx,
         [layout.x, layout.y, layout.width, layout.height],
-        |rect| builder.push_rect(rect),
+        |part| match part {
+            crate::systems::scroll::bar::BarPaint::Rect(rect) => builder.push_rect(rect),
+            crate::systems::scroll::bar::BarPaint::Path(vertex) => builder.push_path_vertex(vertex),
+        },
     );
 
     if clip_pushed {

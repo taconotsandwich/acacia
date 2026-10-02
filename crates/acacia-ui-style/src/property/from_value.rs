@@ -375,6 +375,14 @@ impl FromStyleValue for ScrollbarColor {
     }
 }
 
+/// A typed value carries no list of parts, so only `none` arrives this way;
+/// a list is written as CSS text.
+impl FromStyleValue for ScrollbarTransition {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        value.is_keyword("none").then(Self::default)
+    }
+}
+
 impl FromStyleValue for ColorOrCurrent {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         if value.is_keyword("currentcolor") {

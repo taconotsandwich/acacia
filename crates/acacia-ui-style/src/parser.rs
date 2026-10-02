@@ -21,6 +21,7 @@ pub(crate) mod filter;
 pub(crate) mod gradient;
 pub(crate) mod grid_tracks;
 mod keyframes;
+pub(crate) mod scrollbar;
 pub(crate) mod shorthand;
 pub(crate) mod transform;
 pub(crate) mod values;

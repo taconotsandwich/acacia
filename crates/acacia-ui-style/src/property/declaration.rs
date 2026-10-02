@@ -118,6 +118,21 @@ pub enum CssProperty {
     ScrollbarThumbColor(ScrollbarColor),
     ScrollbarTrackColor(ScrollbarColor),
     ScrollbarHoverTrackColor(ScrollbarColor),
+    /// The buttons a bar draws at either end of its strip, how a press beside
+    /// its thumb acts, and which of its parts ease to a new value.
+    ScrollbarButtonShape(ScrollbarButtonShape),
+    ScrollbarButtonBreadth(ScrollbarLength),
+    ScrollbarButtonLength(ScrollbarLength),
+    ScrollbarButtonInset(ScrollbarLength),
+    ScrollbarButtonRadius(ScrollbarLength),
+    ScrollbarButtonTipRadius(ScrollbarLength),
+    ScrollbarButtonColor(ScrollbarColor),
+    ScrollbarHoverButtonColor(ScrollbarColor),
+    ScrollbarActiveButtonColor(ScrollbarColor),
+    ScrollbarActiveButtonShrink(ScrollbarLength),
+    ScrollbarButtonStep(ScrollbarLength),
+    ScrollbarTrackPress(ScrollbarTrackPress),
+    ScrollbarTransition(ScrollbarTransition),
     /// `container-type`: what a `@container` rule may ask this box about.
     ContainerType(ContainerType),
     /// `container-name`: the name a `@container` rule may call this box by.

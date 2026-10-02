@@ -119,10 +119,10 @@ impl Scrolling {
         true
     }
 
-    /// Act on what one pointer does to a bar: a press takes hold of a thumb or
-    /// pages the track, and a pointer that is holding one puts the box where
-    /// the thumb it is dragging now points. The hold ends with the button,
-    /// wherever the pointer has travelled to.
+    /// Act on what one pointer does to a bar: a press takes hold of it or pages
+    /// the track, a pointer that is holding one moves the box as what it took
+    /// hold of says, and letting go of a button over itself clicks it. The
+    /// hold ends with the button, wherever the pointer has travelled to.
     pub(super) fn bar(
         &mut self,
         state: &mut MountedUiInstance,
@@ -130,8 +130,13 @@ impl Scrolling {
         index: usize,
         position: Option<[f32; 2]>,
     ) {
+        let hit = self.bars.get(index).copied().flatten();
         if !pointer.any_held {
-            state.scrollbar_grab = None;
+            if let Some(grab) = state.scrollbar_grab.take() {
+                if let (true, Some(hit)) = (grab.pointer == pointer.pointer, hit) {
+                    self.moved.extend(scroll::bar::release(state, grab, hit));
+                }
+            }
         }
         let Some(position) = position else {
             return;
@@ -139,25 +144,48 @@ impl Scrolling {
         let held = state
             .scrollbar_grab
             .filter(|grab| grab.pointer == pointer.pointer && pointer.any_held);
-        let moved = match (pointer.down, self.bars[index], held) {
-            (Some(_), Some(hit), _) => scroll::bar::press(state, pointer.pointer, hit, position),
-            (None, _, Some(grab)) => scroll::bar::drag(state, grab, position),
+        let moved = match (pointer.down, hit, held) {
+            (Some(button), Some(hit), _) => {
+                scroll::bar::press(state, pointer.pointer, button, hit, position)
+            }
+            (None, _, Some(grab)) => {
+                scroll::bar::drag(state, grab, position, pointer.delta != [0.0; 2])
+            }
             _ => None,
         };
         self.moved.extend(moved);
     }
 
-    /// Draw hovered the bar the pointer at `index` is dragging the thumb of,
-    /// or else the one it is on, and every other bar at rest.
+    /// Draw hovered the bar the pointer at `index` is holding, or else the one
+    /// it is on, and every other bar at rest.
     pub(super) fn hover(&self, state: &mut MountedUiInstance, index: usize) {
         let hovered = state
             .scrollbar_grab
-            .map(|grab| (grab.node, grab.axis))
+            .map(|grab| (grab.node, grab.hover()))
             .or_else(|| {
                 let hit = self.bars.get(index).copied().flatten()?;
-                Some((hit.node, hit.axis))
+                Some((hit.node, hit.hover()))
             });
         scroll::bar::hover(state, hovered);
+    }
+
+    /// What each pointer presses, for telling a press on a popup from one away
+    /// from it: the box whose bar it is on, or else the element in `targets`.
+    /// A bar is drawn by the box it belongs to, so a press on a menu's own bar
+    /// is a press on the menu.
+    pub(super) fn owners(&self, targets: &[Option<u32>]) -> Vec<Option<u32>> {
+        targets
+            .iter()
+            .enumerate()
+            .map(|(index, &target)| {
+                self.bars
+                    .get(index)
+                    .copied()
+                    .flatten()
+                    .map(|hit| hit.node)
+                    .or(target)
+            })
+            .collect()
     }
 
     /// Stop every box holding `over` where the wheel had it gliding, when the

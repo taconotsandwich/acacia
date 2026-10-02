@@ -19,6 +19,7 @@ use crate::parser::clip_path::*;
 use crate::parser::filter::*;
 use crate::parser::gradient::*;
 use crate::parser::grid_tracks::*;
+use crate::parser::scrollbar::*;
 use crate::parser::shorthand::*;
 use crate::parser::transform::*;
 use crate::parser::values::*;

@@ -48,6 +48,7 @@ include!("text_input_variants.rs");
 include!("scrolling.rs");
 include!("scrollbars.rs");
 include!("scrollbar_style.rs");
+include!("scrollbar_buttons.rs");
 include!("scroll_anchoring.rs");
 mod snapshot;
 mod tree;
