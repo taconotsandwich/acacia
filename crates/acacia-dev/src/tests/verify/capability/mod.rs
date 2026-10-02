@@ -9,7 +9,13 @@ use crate::verify::{
 };
 use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
-fn target_device_step() -> Step {
+const TARGET_DEVICES: [(&str, &str); 3] = [
+    ("android", ANDROID_DEVICE_ID_ENV),
+    ("ios", IOS_DEVICE_ID_ENV),
+    ("windows", WINDOWS_DEVICE_ID_ENV),
+];
+
+fn target_device_step(target: &'static str) -> Step {
     Step::command(
         "fixture.target-device",
         "target-device fixture",
@@ -17,6 +23,25 @@ fn target_device_step() -> Step {
         Vec::new(),
     )
     .with_env("ACACIA_REQUIRE_TARGET_DEVICE", "1")
+    .with_env("ACACIA_ACCEPTANCE_TARGET", target)
+}
+
+fn preflight_target_device_step(
+    step: Step,
+    environment: impl FnMut(&'static str) -> Option<OsString>,
+) -> Result<BTreeMap<String, String>, StepOutcome> {
+    let root = tempfile::tempdir().unwrap();
+    step.validate_required_artifacts_and_capability_with(
+        root.path(),
+        CapabilityProbes {
+            gpu: || panic!("unexpected GPU probe"),
+            network: || panic!("unexpected network probe"),
+            av1_video_decode: || panic!("unexpected AV1 video decode probe"),
+            apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
+            audio_output: || panic!("unexpected audio output probe"),
+        },
+        environment,
+    )
 }
 
 fn capability_step(capability: RequiredCapabilityKind) -> Step {
@@ -423,91 +448,78 @@ fn empty_browser_runner_configuration_fails_preflight() {
 }
 
 #[test]
-fn configured_target_device_capability_is_ready() {
-    let root = tempfile::tempdir().unwrap();
-    let result = target_device_step().validate_required_artifacts_and_capability_with(
-        root.path(),
-        CapabilityProbes {
-            gpu: || panic!("unexpected GPU probe"),
-            network: || panic!("unexpected network probe"),
-            av1_video_decode: || panic!("unexpected AV1 video decode probe"),
-            apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
-            audio_output: || panic!("unexpected audio output probe"),
-        },
-        |name| match name {
-            TARGET_DEVICE_RUNNER_PATH_ENV | TARGET_DEVICE_ID_ENV => Some(OsString::new()),
-            _ => panic!("unexpected environment lookup: {name}"),
-        },
-    );
-
-    assert!(result.is_ok());
+fn target_device_capability_is_ready_when_its_device_is_set() {
+    for (target, variable) in TARGET_DEVICES {
+        let result = preflight_target_device_step(target_device_step(target), |name| {
+            assert_eq!(
+                name, variable,
+                "{target} must read only its own device variable"
+            );
+            Some(OsString::from("device-01"))
+        });
+        assert!(result.is_ok(), "{target} device must be ready");
+    }
 }
 
 #[test]
-fn unconfigured_target_device_capability_is_unavailable() {
-    let root = tempfile::tempdir().unwrap();
-    let Err(StepOutcome::Unavailable(reason)) = target_device_step()
-        .validate_required_artifacts_and_capability_with(
-            root.path(),
-            CapabilityProbes {
-                gpu: || panic!("unexpected GPU probe"),
-                network: || panic!("unexpected network probe"),
-                av1_video_decode: || panic!("unexpected AV1 video decode probe"),
-                apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
-                audio_output: || panic!("unexpected audio output probe"),
-            },
-            |_| None,
-        )
-    else {
-        panic!("an unconfigured target-device runner must be unavailable");
-    };
-
-    assert!(reason.contains(TARGET_DEVICE_RUNNER_PATH_ENV));
-    assert!(reason.contains(TARGET_DEVICE_ID_ENV));
+fn unset_target_device_is_unavailable_with_one_fixed_hint_per_target() {
+    for (target, expected) in [
+        (
+            "android",
+            "required target-device capability is unavailable: \
+             ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID is not set; boot an Android emulator and export \
+             its adb serial (on Linux: containers/android/run up, then run inside \
+             containers/fedora/run)",
+        ),
+        (
+            "ios",
+            "required target-device capability is unavailable: ACACIA_ACCEPTANCE_IOS_DEVICE_ID \
+             is not set; boot an iOS simulator and export its UDID",
+        ),
+        (
+            "windows",
+            "required target-device capability is unavailable: \
+             ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID is not set",
+        ),
+    ] {
+        let Err(StepOutcome::Unavailable(reason)) =
+            preflight_target_device_step(target_device_step(target), |_| None)
+        else {
+            panic!("an unset {target} device must be unavailable");
+        };
+        assert_eq!(reason, expected);
+        assert!(!reason.contains("containers/macos"), "{reason}");
+    }
 }
 
 #[test]
-fn target_device_runner_without_device_id_fails() {
-    let root = tempfile::tempdir().unwrap();
-    let Err(StepOutcome::Failed(reason)) = target_device_step()
-        .validate_required_artifacts_and_capability_with(
-            root.path(),
-            CapabilityProbes {
-                gpu: || panic!("unexpected GPU probe"),
-                network: || panic!("unexpected network probe"),
-                av1_video_decode: || panic!("unexpected AV1 video decode probe"),
-                apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
-                audio_output: || panic!("unexpected audio output probe"),
-            },
-            |name| (name == TARGET_DEVICE_RUNNER_PATH_ENV).then(OsString::new),
-        )
-    else {
-        panic!("a target-device runner without a device ID must fail");
-    };
-
-    assert!(reason.contains(TARGET_DEVICE_ID_ENV));
+fn empty_target_device_id_fails_preflight() {
+    for (target, variable) in TARGET_DEVICES {
+        let Err(StepOutcome::Failed(reason)) =
+            preflight_target_device_step(target_device_step(target), |_| Some(OsString::new()))
+        else {
+            panic!("an empty {target} device ID must fail");
+        };
+        assert!(reason.contains(variable), "{reason}");
+        assert!(reason.contains("empty"), "{reason}");
+    }
 }
 
 #[test]
-fn target_device_id_without_runner_fails() {
-    let root = tempfile::tempdir().unwrap();
-    let Err(StepOutcome::Failed(reason)) = target_device_step()
-        .validate_required_artifacts_and_capability_with(
-            root.path(),
-            CapabilityProbes {
-                gpu: || panic!("unexpected GPU probe"),
-                network: || panic!("unexpected network probe"),
-                av1_video_decode: || panic!("unexpected AV1 video decode probe"),
-                apple_av1_hardware_decode: || panic!("unexpected Apple AV1 probe"),
-                audio_output: || panic!("unexpected audio output probe"),
-            },
-            |name| (name == TARGET_DEVICE_ID_ENV).then(OsString::new),
-        )
-    else {
-        panic!("a target-device ID without a runner must fail");
-    };
-
-    assert!(reason.contains(TARGET_DEVICE_RUNNER_PATH_ENV));
+fn target_device_step_without_a_device_target_fails_preflight() {
+    let untargeted = Step::command("fixture.untargeted", "untargeted", "true", Vec::new())
+        .with_env("ACACIA_REQUIRE_TARGET_DEVICE", "1");
+    for (step, expected) in [
+        (untargeted, "ACACIA_ACCEPTANCE_TARGET"),
+        (target_device_step("web-wasm32"), "web-wasm32"),
+    ] {
+        let Err(StepOutcome::Failed(reason)) =
+            preflight_target_device_step(step, |name| panic!("unexpected lookup: {name}"))
+        else {
+            panic!("a target-device step without a device target must fail");
+        };
+        assert!(reason.contains(expected), "{reason}");
+    }
 }
 
 #[test]

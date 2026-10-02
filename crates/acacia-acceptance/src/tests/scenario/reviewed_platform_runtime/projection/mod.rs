@@ -1,9 +1,9 @@
-use acacia_validation::EvidenceDigest;
+use acacia_validation::{
+    target_runtime::{PROTOCOL_VERSION, RESULT_SCHEMA},
+    EvidenceDigest,
+};
 
 use super::*;
-use crate::scenario::reviewed_platform_runtime::artifact::{
-    TargetRuntimeRootProjection, PROTOCOL_VERSION, RESULT_SCHEMA,
-};
 
 #[test]
 fn exact_external_result_projects_all_reviewed_observations() {

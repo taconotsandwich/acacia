@@ -6,6 +6,10 @@ fi
 shift 2
 case "$1" in
 install)
+    if [ "$DEVICE_MODE" = install-failure ]; then
+        printf 'adb: failed to install %s: Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]\n' "$4" >&2
+        exit 1
+    fi
     touch "$DEVICE_FIXTURE/installed"
     if [ "$DEVICE_MODE" = android-install ] || [ "$DEVICE_MODE" = cleanup-failure ]; then
         touch "$DEVICE_FIXTURE/trigger"

@@ -40,6 +40,7 @@ mod serve_web;
 #[cfg(test)]
 #[path = "tests/source_text_ratchet/mod.rs"]
 mod source_text_ratchet;
+mod target_device_artifacts;
 mod tasks;
 mod test_artifacts;
 mod toolchain;
@@ -93,6 +94,12 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     args.remove(0);
 
     match command.as_str() {
+        "acceptance-target-device-runner" => {
+            target_device_artifacts::stage_target_device_runner(args)
+        }
+        "acceptance-target-runtime-probe" => {
+            target_device_artifacts::stage_target_runtime_probe(args)
+        }
         "acceptance-test-worker" => acceptance_artifacts::stage_test_worker(args),
         "acceptance-wasm-bindgen" => acceptance_artifacts::stage_wasm_bindgen(args),
         "acceptance-catalog" => acceptance_catalog::qualify(args),

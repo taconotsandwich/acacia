@@ -1,11 +1,14 @@
-use super::{
-    artifact::{
-        expected_world_projection, TargetRuntimeFileIdentity, TargetRuntimeResult,
-        TargetRuntimeWorldProjection,
-    },
-    files::TargetRuntimeArtifacts,
+use acacia_validation::target_runtime::{
+    TargetRuntimeFileIdentity, TargetRuntimeResult, TargetRuntimeRootProjection,
+    TargetRuntimeWorldProjection,
 };
+
+use super::files::TargetRuntimeArtifacts;
 use crate::TargetDeviceConfiguration;
+
+const EXPECTED_WORLD_NAME: &str = "main";
+const EXPECTED_ROOT_NAME: &str = "TargetRuntimeProbe";
+const EXPECTED_SEMANTIC_COUNTER: u64 = 3;
 
 pub(super) const EXPECTED_WORLD_OBSERVATION: &str = "the exact reviewed frame and world projection";
 pub(super) const EXPECTED_PACKAGE_OBSERVATION: &str =
@@ -118,6 +121,17 @@ fn project_device(authority: &TargetRuntimeAuthority, result: &TargetRuntimeResu
 
 fn canonical_world(world: &TargetRuntimeWorldProjection) -> String {
     serde_json::to_string(world).expect("target-runtime world projection is serializable")
+}
+
+pub(super) fn expected_world_projection() -> TargetRuntimeWorldProjection {
+    TargetRuntimeWorldProjection {
+        world_name: EXPECTED_WORLD_NAME.to_owned(),
+        roots: vec![TargetRuntimeRootProjection {
+            name: EXPECTED_ROOT_NAME.to_owned(),
+            enabled: true,
+            semantic_counter: EXPECTED_SEMANTIC_COUNTER,
+        }],
+    }
 }
 
 #[cfg(test)]

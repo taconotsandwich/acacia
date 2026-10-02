@@ -11,6 +11,7 @@ use super::{
     },
     AndroidToolchainOwner, CapabilityProbeFacts, ConcreteProbeResult,
 };
+use crate::executable_artifact::ExecutableFileIdentity;
 
 pub(super) fn android_toolchain_probe() -> ConcreteProbeResult<AndroidToolchainOwner> {
     android_toolchain_probe_with(&HostProbeSystem)
@@ -56,6 +57,19 @@ fn inspect_android_toolchain(
         target: ANDROID_RUST_TARGET.to_owned(),
     };
     Ok((facts, owner))
+}
+
+/// The adb the Android target-device runner reaches through its PATH: the SDK's
+/// own platform-tools copy, with the SDK resolved as the build toolchain does.
+pub(super) fn android_adb(system: &impl ProbeSystem) -> Result<ExecutableFileIdentity, ProbeIssue> {
+    let sdk_root = resolve_android_sdk(system)?;
+    let platform_tools = canonical_directory(
+        system,
+        &sdk_root.join("platform-tools"),
+        "Android SDK platform-tools",
+    )?;
+    let adb = required_binary(system, &platform_tools, "adb", "Android SDK platform-tools")?;
+    observed_executable_identity(system, &adb, "Android SDK adb")
 }
 
 fn resolve_android_sdk(system: &impl ProbeSystem) -> Result<PathBuf, ProbeIssue> {

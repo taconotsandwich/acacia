@@ -4,7 +4,7 @@ use acacia_asset::Sha256Digest;
 
 use super::{CapabilityLeaseOwner, CapabilityProbeFacts, CapabilityProbeLease};
 use crate::{
-    executable_artifact::{ExecutableRole, RequiredExecutableArtifact},
+    executable_artifact::{ExecutableFileIdentity, ExecutableRole, RequiredExecutableArtifact},
     PlatformTarget, ScenarioCapability,
 };
 
@@ -13,6 +13,7 @@ pub(crate) struct TargetDeviceOwner {
     target: PlatformTarget,
     runner: RequiredExecutableArtifact,
     device_id: String,
+    adb: Option<ExecutableFileIdentity>,
 }
 
 impl TargetDeviceOwner {
@@ -20,6 +21,7 @@ impl TargetDeviceOwner {
         target: PlatformTarget,
         runner_path: PathBuf,
         device_id: String,
+        adb: Option<ExecutableFileIdentity>,
     ) -> Result<Self, String> {
         if !matches!(
             target,
@@ -31,6 +33,17 @@ impl TargetDeviceOwner {
         }
         if device_id.trim().is_empty() {
             return Err("target-device owner device ID must not be empty".to_owned());
+        }
+        match (target, &adb) {
+            (PlatformTarget::Android, None) => {
+                return Err("Android target-device owner requires the Android SDK adb".to_owned());
+            }
+            (PlatformTarget::Windows | PlatformTarget::Ios, Some(_)) => {
+                return Err(format!(
+                    "target-device owner for `{target}` cannot retain an Android SDK adb"
+                ));
+            }
+            _ => {}
         }
         let runner =
             RequiredExecutableArtifact::capture(ExecutableRole::TargetDeviceRunner, runner_path)
@@ -45,6 +58,7 @@ impl TargetDeviceOwner {
             target,
             runner,
             device_id,
+            adb,
         })
     }
 
@@ -61,6 +75,14 @@ impl TargetDeviceOwner {
     #[must_use]
     pub(crate) fn device_id(&self) -> &str {
         &self.device_id
+    }
+
+    /// The Android SDK platform-tools directory holding the retained adb.
+    #[must_use]
+    pub(crate) fn adb_directory(&self) -> Option<&Path> {
+        self.adb
+            .as_ref()
+            .and_then(|adb| adb.canonical_path().parent())
     }
 
     #[must_use]
@@ -89,7 +111,12 @@ impl TargetDeviceOwner {
     pub(crate) fn validate_unchanged(&self) -> Result<(), String> {
         self.runner
             .validate_unchanged()
-            .map_err(|error| format!("validate exact target-device runner: {error}"))
+            .map_err(|error| format!("validate exact target-device runner: {error}"))?;
+        if let Some(adb) = &self.adb {
+            adb.validate_unchanged()
+                .map_err(|error| format!("validate retained Android SDK adb: {error}"))?;
+        }
+        Ok(())
     }
 }
 

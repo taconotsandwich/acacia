@@ -1,4 +1,5 @@
 mod case;
+pub use case::run_image_case;
 mod execution;
 
 use crate::{worker::WorkerClient, TestBuildRequest, TestImage};

@@ -16,6 +16,7 @@ mod projection;
 mod provenance;
 mod seed;
 mod specification;
+pub mod target_runtime;
 
 pub use assessment::{AssessmentError, CatalogAssessment, RequirementAssessment};
 pub use catalog::{CatalogIssue, CatalogValidationError, ValidationCatalog};

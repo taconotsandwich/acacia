@@ -1,4 +1,4 @@
-use crate::{worker::WorkerClient, TestImage};
+use crate::{worker::WorkerClient, TestImage, TestTarget};
 use acacia_test::{
     FailureKind, TestDescriptor, TestEvent, TestFailure, TestResult, TestSessionRequest,
     TestSessionResponse, TestStatus,
@@ -11,6 +11,46 @@ use std::{
     },
     time::{Duration, Instant},
 };
+
+/// Runs one case from a packaged Android or iOS simulator image on the named
+/// device. The device lease is taken and released by the case's worker.
+pub fn run_image_case(
+    image: &TestImage,
+    descriptor: &TestDescriptor,
+    device: &str,
+    artifact_root: &Path,
+    canceled: Arc<AtomicBool>,
+) -> TestResult {
+    let mut result = empty_result(descriptor.clone());
+    if !matches!(image.target, TestTarget::Android | TestTarget::IosSimulator) {
+        result.failures.push(TestFailure::new(
+            FailureKind::Capability,
+            "a device selector requires an Android or iOS simulator target",
+        ));
+        return result;
+    }
+    // A packaged image carries its own project; the empty root only satisfies
+    // baseline upload and evidence retention.
+    let project = match tempfile::tempdir() {
+        Ok(project) => project,
+        Err(error) => {
+            result.failures.push(infrastructure(error));
+            return result;
+        }
+    };
+    let mut request = crate::TestRunRequest::new(project.path());
+    request.target = image.target;
+    request.device = Some(device.to_owned());
+    run_case(
+        image,
+        project.path(),
+        descriptor.clone(),
+        artifact_root,
+        canceled,
+        &request,
+        &mut |_| {},
+    )
+}
 
 pub(super) fn run_case(
     image: &TestImage,

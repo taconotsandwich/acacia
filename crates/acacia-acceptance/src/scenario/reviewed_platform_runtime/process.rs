@@ -1,4 +1,8 @@
 use acacia_process_supervisor::{display_output, BoundedPipeCapture};
+use acacia_validation::target_runtime::{
+    TargetRuntimeRequest, TargetRuntimeResult, CONTROLLED_FRAME_COUNT, PROTOCOL_VERSION,
+    REQUEST_LIMIT, REQUEST_SCHEMA, RESULT_LIMIT,
+};
 use std::{
     fs::OpenOptions,
     io::Write as _,
@@ -7,13 +11,7 @@ use std::{
     time::Duration,
 };
 
-use super::{
-    artifact::{
-        TargetRuntimeRequest, TargetRuntimeResult, CONTROLLED_FRAME_COUNT, PROTOCOL_VERSION,
-        REQUEST_SCHEMA,
-    },
-    files::TargetRuntimeArtifacts,
-};
+use super::files::TargetRuntimeArtifacts;
 use crate::{
     bounded_file::read_bounded_nofollow_regular_file,
     scenario::{
@@ -27,8 +25,6 @@ use crate::{
 
 const REQUEST_FILE: &str = "target-runtime-request.json";
 const RESULT_FILE: &str = "target-runtime-result.json";
-const REQUEST_LIMIT: u64 = 64 * 1024;
-const RESULT_LIMIT: u64 = 64 * 1024;
 const RUNNER_TIMEOUT: Duration = Duration::from_secs(3_600);
 
 pub(super) struct TargetRuntimeExecution {

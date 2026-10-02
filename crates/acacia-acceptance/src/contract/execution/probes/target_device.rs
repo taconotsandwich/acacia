@@ -1,24 +1,29 @@
-use std::{ffi::OsString, path::PathBuf};
+use std::path::PathBuf;
 
 use super::{
+    android::android_adb,
+    toolchain::{HostProbeSystem, ProbeIssue, ProbeSystem},
     ConcreteProbeResult, ExecutionTarget, TargetDeviceOwner, ANDROID_TARGET_DEVICE_PROBE_ID,
     IOS_TARGET_DEVICE_PROBE_ID, WINDOWS_TARGET_DEVICE_PROBE_ID,
 };
-use crate::{PlatformTarget, TARGET_DEVICE_ID_ENV, TARGET_DEVICE_RUNNER_PATH_ENV};
+use crate::{
+    PlatformTarget, ANDROID_DEVICE_ID_ENV, IOS_DEVICE_ID_ENV, TARGET_DEVICE_RUNNER_PATH_ENV,
+    WINDOWS_DEVICE_ID_ENV,
+};
 
 pub(super) fn target_device_probe(
     execution_target: ExecutionTarget,
 ) -> Result<(&'static str, ConcreteProbeResult<TargetDeviceOwner>), String> {
-    target_device_probe_with(execution_target, std::env::var_os)
+    target_device_probe_with(execution_target, &HostProbeSystem)
 }
 
 pub(super) fn target_device_probe_with(
     execution_target: ExecutionTarget,
-    mut environment: impl FnMut(&'static str) -> Option<OsString>,
+    system: &impl ProbeSystem,
 ) -> Result<(&'static str, ConcreteProbeResult<TargetDeviceOwner>), String> {
-    let (target, probe_id, target_name) = target_identity(execution_target)?;
-    let runner = environment(TARGET_DEVICE_RUNNER_PATH_ENV);
-    let device_id = environment(TARGET_DEVICE_ID_ENV);
+    let (target, probe_id, target_name, device_id_env) = target_identity(execution_target)?;
+    let runner = system.var_os(TARGET_DEVICE_RUNNER_PATH_ENV);
+    let device_id = system.var_os(device_id_env);
     let (runner, device_id) = match (runner, device_id) {
         (None, None) => {
             return Ok((
@@ -26,7 +31,7 @@ pub(super) fn target_device_probe_with(
                 ConcreteProbeResult::Unavailable {
                     reason: format!(
                         "{target_name} actual-target runner is unavailable; \
-                         {TARGET_DEVICE_RUNNER_PATH_ENV} and {TARGET_DEVICE_ID_ENV} are not \
+                         {TARGET_DEVICE_RUNNER_PATH_ENV} and {device_id_env} are not \
                          configured, and cross-compiling or inspecting a package cannot mark \
                          runtime execution passed"
                     ),
@@ -39,7 +44,7 @@ pub(super) fn target_device_probe_with(
                 ConcreteProbeResult::Failed {
                     reason: format!(
                         "{target_name} target-device configuration provides \
-                         {TARGET_DEVICE_RUNNER_PATH_ENV} without {TARGET_DEVICE_ID_ENV}"
+                         {TARGET_DEVICE_RUNNER_PATH_ENV} without {device_id_env}"
                     ),
                 },
             ));
@@ -50,7 +55,7 @@ pub(super) fn target_device_probe_with(
                 ConcreteProbeResult::Failed {
                     reason: format!(
                         "{target_name} target-device configuration provides \
-                         {TARGET_DEVICE_ID_ENV} without {TARGET_DEVICE_RUNNER_PATH_ENV}"
+                         {device_id_env} without {TARGET_DEVICE_RUNNER_PATH_ENV}"
                     ),
                 },
             ));
@@ -64,8 +69,8 @@ pub(super) fn target_device_probe_with(
                 probe_id,
                 ConcreteProbeResult::Failed {
                     reason: format!(
-                        "{target_name} {TARGET_DEVICE_ID_ENV} must be nonempty and have no \
-                         surrounding whitespace"
+                        "{target_name} {device_id_env} must be nonempty and have no surrounding \
+                         whitespace"
                     ),
                 },
             ));
@@ -74,12 +79,30 @@ pub(super) fn target_device_probe_with(
             return Ok((
                 probe_id,
                 ConcreteProbeResult::Failed {
-                    reason: format!("{target_name} {TARGET_DEVICE_ID_ENV} must be valid UTF-8"),
+                    reason: format!("{target_name} {device_id_env} must be valid UTF-8"),
                 },
             ));
         }
     };
-    let owner = match TargetDeviceOwner::capture(target, PathBuf::from(runner), device_id) {
+    // A configured Android device without the SDK's own adb is a broken
+    // configuration rather than an absent one, so every SDK issue fails.
+    let adb = match target {
+        PlatformTarget::Android => match android_adb(system) {
+            Ok(adb) => Some(adb),
+            Err(ProbeIssue::Unavailable(reason) | ProbeIssue::Failed(reason)) => {
+                return Ok((
+                    probe_id,
+                    ConcreteProbeResult::Failed {
+                        reason: format!(
+                            "{target_name} target-device configuration failed: {reason}"
+                        ),
+                    },
+                ));
+            }
+        },
+        _ => None,
+    };
+    let owner = match TargetDeviceOwner::capture(target, PathBuf::from(runner), device_id, adb) {
         Ok(owner) => owner,
         Err(reason) => {
             return Ok((
@@ -96,18 +119,25 @@ pub(super) fn target_device_probe_with(
 
 fn target_identity(
     execution_target: ExecutionTarget,
-) -> Result<(PlatformTarget, &'static str, &'static str), String> {
+) -> Result<(PlatformTarget, &'static str, &'static str, &'static str), String> {
     match execution_target.platform_target() {
         Some(PlatformTarget::Windows) => Ok((
             PlatformTarget::Windows,
             WINDOWS_TARGET_DEVICE_PROBE_ID,
             "Windows",
+            WINDOWS_DEVICE_ID_ENV,
         )),
-        Some(PlatformTarget::Ios) => Ok((PlatformTarget::Ios, IOS_TARGET_DEVICE_PROBE_ID, "iOS")),
+        Some(PlatformTarget::Ios) => Ok((
+            PlatformTarget::Ios,
+            IOS_TARGET_DEVICE_PROBE_ID,
+            "iOS",
+            IOS_DEVICE_ID_ENV,
+        )),
         Some(PlatformTarget::Android) => Ok((
             PlatformTarget::Android,
             ANDROID_TARGET_DEVICE_PROBE_ID,
             "Android",
+            ANDROID_DEVICE_ID_ENV,
         )),
         Some(PlatformTarget::AndroidArm64) => Err(
             "android-arm64 selects Android build staging, not Android runtime execution".to_owned(),

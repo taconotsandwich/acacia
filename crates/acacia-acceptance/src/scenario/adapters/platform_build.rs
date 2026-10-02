@@ -22,14 +22,13 @@ pub(in crate::scenario) mod environment;
 #[path = "platform_build/target_device.rs"]
 mod target_device;
 
-#[cfg(test)]
-use crate::TARGET_DEVICE_ID_ENV;
 use environment::{prepare_command_environment, set_controlled_command_path};
 use target_device::configuration_from_lease;
 pub use target_device::TargetDeviceConfiguration;
 #[cfg(test)]
 use target_device::{
-    TARGET_DEVICE_PROBE_ENV, TARGET_DEVICE_TARGET_ENV, TARGET_DEVICE_TIMESTEP_BITS_ENV,
+    TARGET_DEVICE_ID_ENV, TARGET_DEVICE_PROBE_ENV, TARGET_DEVICE_TARGET_ENV,
+    TARGET_DEVICE_TIMESTEP_BITS_ENV,
 };
 
 const RESOURCE_NAME: &str = "platform-build";
@@ -293,7 +292,7 @@ impl PlatformBuildAdapter {
                 target_device
                     .as_ref()
                     .expect("target-device configuration must be selected")
-                    .apply_environment(command);
+                    .apply_environment(command)?;
             }
         }
         if matches!(

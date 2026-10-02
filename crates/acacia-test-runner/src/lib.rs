@@ -11,7 +11,7 @@ pub use coverage::{
 };
 mod runner;
 mod worker;
-pub use runner::TestRunner;
+pub use runner::{run_image_case, TestRunner};
 mod report;
 pub use report::{write_json, write_junit, TestRunReport};
 mod request;

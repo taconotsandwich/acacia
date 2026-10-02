@@ -202,3 +202,6 @@ mod execution;
 
 #[cfg(unix)]
 mod build_budget;
+
+#[cfg(unix)]
+mod image_case;

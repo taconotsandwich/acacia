@@ -77,7 +77,7 @@ pub(crate) fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
     validate_wasm_bindgen(&root.join(ACCEPTANCE_WASM_BINDGEN), &version)
 }
 
-fn require_no_args(command: &str, args: &[String]) -> Result<(), String> {
+pub(crate) fn require_no_args(command: &str, args: &[String]) -> Result<(), String> {
     if args.is_empty() {
         Ok(())
     } else {

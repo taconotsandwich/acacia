@@ -89,8 +89,10 @@ static HARDWARE_GPU_DEVICE_PREFLIGHT: OnceLock<Result<GpuDevice, GpuProbeFailure
 static SOFTWARE_GPU_DEVICE_PREFLIGHT: OnceLock<Result<GpuDevice, GpuProbeFailure>> =
     OnceLock::new();
 static LINUX_NETWORK_ISOLATION_PREFLIGHT: OnceLock<Result<(), String>> = OnceLock::new();
-const TARGET_DEVICE_RUNNER_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH";
-const TARGET_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_ID";
+const ACCEPTANCE_TARGET_ENV: &str = "ACACIA_ACCEPTANCE_TARGET";
+const ANDROID_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID";
+const IOS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_IOS_DEVICE_ID";
+const WINDOWS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID";
 const BROWSER_RUNNER_PATH_ENV: &str = "ACACIA_ACCEPTANCE_BROWSER_RUNNER_PATH";
 
 impl CapabilityPreflight {
@@ -187,10 +189,17 @@ impl Step {
             }
         }
         // The verifier claims ACACIA_REQUIRE_TARGET_DEVICE to the acceptance
-        // harness, so it first checks for a host runner; optional peripherals
-        // are unavailable when absent rather than failed.
+        // harness, so it first checks for the target's device; step wiring
+        // supplies the runner, and an absent device is unavailable rather
+        // than failed.
         if self.requires_target_device() {
-            if let Some(outcome) = preflight_target_device(&mut environment).into_outcome() {
+            let target = self
+                .env
+                .iter()
+                .find(|(key, _)| *key == ACCEPTANCE_TARGET_ENV)
+                .map(|(_, value)| *value);
+            if let Some(outcome) = preflight_target_device(target, &mut environment).into_outcome()
+            {
                 return Err(outcome);
             }
         }
@@ -214,24 +223,41 @@ fn preflight_browser_runner(
 }
 
 fn preflight_target_device(
+    target: Option<&str>,
     environment: &mut impl FnMut(&'static str) -> Option<OsString>,
 ) -> CapabilityPreflight {
-    match (
-        environment(TARGET_DEVICE_RUNNER_PATH_ENV),
-        environment(TARGET_DEVICE_ID_ENV),
-    ) {
-        (Some(_), Some(_)) => CapabilityPreflight::Ready,
-        (None, None) => CapabilityPreflight::Unavailable(format!(
-            "required target-device capability is unavailable: {TARGET_DEVICE_RUNNER_PATH_ENV} \
-             and {TARGET_DEVICE_ID_ENV} are not configured"
+    let (variable, setup) = match target {
+        Some("android") => (
+            ANDROID_DEVICE_ID_ENV,
+            "; boot an Android emulator and export its adb serial (on Linux: \
+             containers/android/run up, then run inside containers/fedora/run)",
+        ),
+        Some("ios") => (
+            IOS_DEVICE_ID_ENV,
+            "; boot an iOS simulator and export its UDID",
+        ),
+        Some("windows") => (WINDOWS_DEVICE_ID_ENV, ""),
+        Some(other) => {
+            return CapabilityPreflight::Failed(format!(
+                "target-device capability preflight failed: {ACCEPTANCE_TARGET_ENV} `{other}` \
+                 names no target device"
+            ));
+        }
+        None => {
+            return CapabilityPreflight::Failed(format!(
+                "target-device capability preflight failed: the step sets no \
+                 {ACCEPTANCE_TARGET_ENV}"
+            ));
+        }
+    };
+    match environment(variable) {
+        None => CapabilityPreflight::Unavailable(format!(
+            "required target-device capability is unavailable: {variable} is not set{setup}"
         )),
-        (Some(_), None) => CapabilityPreflight::Failed(format!(
-            "target-device capability preflight failed: {TARGET_DEVICE_ID_ENV} is not configured"
+        Some(value) if value.is_empty() => CapabilityPreflight::Failed(format!(
+            "target-device capability preflight failed: {variable} is empty"
         )),
-        (None, Some(_)) => CapabilityPreflight::Failed(format!(
-            "target-device capability preflight failed: {TARGET_DEVICE_RUNNER_PATH_ENV} is not \
-             configured"
-        )),
+        Some(_) => CapabilityPreflight::Ready,
     }
 }
 

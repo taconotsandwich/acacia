@@ -1,0 +1,11 @@
+[node_file]
+id = "c8778d54-e1c4-4c41-8c87-728901547b3e"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "9a04c12f-1d3f-434e-bae3-8f6cb3f1ab66"
+name = "TargetRuntimeProbe"
+dimension = "general"
+
+[node.scripts."target_runtime_probe::FrameCounter"]

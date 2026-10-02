@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::{
     acceptance_artifacts::{ACCEPTANCE_TEST_WORKER, ACCEPTANCE_WASM_BINDGEN},
     acceptance_catalog::ACCEPTANCE_CATALOG_PATHS,
+    target_device_artifacts::{TargetRuntimeProbe, ACCEPTANCE_TARGET_DEVICE_RUNNER},
 };
 
 const RUNNER_PREFIX: &str = "acceptance.automated-";
@@ -33,7 +34,7 @@ fn capability_environment(step: &Step) -> BTreeSet<&str> {
 #[test]
 fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
     let steps = acceptance_steps();
-    assert_eq!(steps.len(), 17);
+    assert_eq!(steps.len(), 20);
 
     let expected_fixtures = BTreeMap::from([
         ("import.fixture-worker", IMPORT_FIXTURE_WORKER),
@@ -44,6 +45,10 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
         ),
         ("acceptance.fixture-test-worker", ACCEPTANCE_TEST_WORKER),
         ("acceptance.fixture-wasm-bindgen", ACCEPTANCE_WASM_BINDGEN),
+        (
+            "acceptance.fixture-target-device-runner",
+            ACCEPTANCE_TARGET_DEVICE_RUNNER,
+        ),
     ]);
     for (fixture_id, path) in expected_fixtures {
         let fixture = steps
@@ -113,6 +118,75 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
             "acceptance-wasm-bindgen",
         ]
     );
+    let target_device_runner = steps
+        .iter()
+        .find(|step| step.id.as_str() == "acceptance.fixture-target-device-runner")
+        .unwrap();
+    assert_eq!(
+        target_device_runner.args,
+        vec![
+            "run",
+            "-p",
+            "acacia-dev",
+            "--target-dir",
+            "target/acacia-dev/acceptance-producer",
+            "--",
+            "acceptance-target-device-runner",
+        ]
+    );
+    for (fixture_id, probe, host) in [
+        (
+            "acceptance.fixture-target-runtime-ios",
+            TargetRuntimeProbe::Ios,
+            HostPlatform::MacOsAarch64,
+        ),
+        (
+            "acceptance.fixture-target-runtime-android",
+            TargetRuntimeProbe::Android,
+            HostPlatform::UnixDesktop,
+        ),
+    ] {
+        let fixture = steps
+            .iter()
+            .find(|step| step.id.as_str() == fixture_id)
+            .unwrap_or_else(|| panic!("acceptance tier must provision `{fixture_id}`"));
+        assert_eq!(
+            fixture.args,
+            vec![
+                "run",
+                "-p",
+                "acacia-dev",
+                "--target-dir",
+                "target/acacia-dev/acceptance-producer",
+                "--",
+                "acceptance-target-runtime-probe",
+                probe.name(),
+                ACCEPTANCE_ACACIA_CLI,
+                IMPORT_FIXTURE_WORKER,
+            ]
+        );
+        assert_eq!(
+            fixture
+                .produced_artifacts
+                .iter()
+                .map(|artifact| (artifact.path, artifact.kind))
+                .collect::<Vec<_>>(),
+            vec![
+                (probe.package(), crate::verify::ArtifactKind::File),
+                (probe.executable(), crate::verify::ArtifactKind::File),
+            ]
+        );
+        assert_eq!(
+            required_paths(fixture),
+            vec![ACCEPTANCE_ACACIA_CLI, IMPORT_FIXTURE_WORKER]
+        );
+        assert_eq!(fixture.kind, StepKind::HostRequired(host));
+        assert!(
+            fixture.configuration_error().is_none(),
+            "{fixture_id}: {:?}",
+            fixture.configuration_error()
+        );
+    }
 
     let contract = steps
         .iter()
@@ -165,10 +239,15 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
             step.args,
             vec!["test", "-p", "acacia-acceptance", "--test", "acceptance"]
         );
-        assert_eq!(step.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
         let EvidencePolicy::AcceptanceArtifact(artifact) = &step.evidence_policy else {
             unreachable!();
         };
+        let host = if artifact.partition == AcceptancePartition::Ios {
+            HostPlatform::MacOsAarch64
+        } else {
+            HostPlatform::UnixDesktop
+        };
+        assert_eq!(step.kind, StepKind::HostRequired(host));
         assert!(
             paths.insert(artifact.path),
             "duplicate path {}",
@@ -342,7 +421,7 @@ fn acceptance_partitions_bind_only_the_artifacts_and_capabilities_they_consume()
         ),
         (
             AcceptancePartition::Ios,
-            vec![],
+            target_runtime_paths(TargetRuntimeProbe::Ios),
             BTreeSet::from([
                 "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT",
                 "ACACIA_REQUIRE_TARGET_DEVICE",
@@ -350,7 +429,7 @@ fn acceptance_partitions_bind_only_the_artifacts_and_capabilities_they_consume()
         ),
         (
             AcceptancePartition::Android,
-            vec![],
+            target_runtime_paths(TargetRuntimeProbe::Android),
             BTreeSet::from([
                 "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT",
                 "ACACIA_REQUIRE_TARGET_DEVICE",
@@ -367,6 +446,33 @@ fn acceptance_partitions_bind_only_the_artifacts_and_capabilities_they_consume()
             partition.selector()
         );
     }
+    for (partition, probe) in [
+        (AcceptancePartition::Ios, TargetRuntimeProbe::Ios),
+        (AcceptancePartition::Android, TargetRuntimeProbe::Android),
+    ] {
+        let environment = &by_partition[&partition].workspace_env;
+        for binding in [
+            (
+                "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH",
+                ACCEPTANCE_TARGET_DEVICE_RUNNER,
+            ),
+            ("ACACIA_ACCEPTANCE_TARGET_RUNTIME_PACKAGE_PATH", probe.package()),
+            (
+                "ACACIA_ACCEPTANCE_TARGET_RUNTIME_EXECUTABLE_PATH",
+                probe.executable(),
+            ),
+        ] {
+            assert!(environment.contains(&binding), "{}: {binding:?}", partition.selector());
+        }
+    }
+}
+
+fn target_runtime_paths(probe: TargetRuntimeProbe) -> Vec<&'static str> {
+    vec![
+        ACCEPTANCE_TARGET_DEVICE_RUNNER,
+        probe.package(),
+        probe.executable(),
+    ]
 }
 
 #[test]

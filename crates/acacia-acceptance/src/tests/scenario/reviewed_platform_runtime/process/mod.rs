@@ -1,9 +1,10 @@
-use acacia_validation::EvidenceDigest;
+use acacia_validation::{
+    target_runtime::{TargetRuntimeFileIdentity, RESULT_SCHEMA},
+    EvidenceDigest,
+};
 
 use super::*;
-use crate::scenario::reviewed_platform_runtime::artifact::{
-    expected_world_projection, TargetRuntimeFileIdentity, RESULT_SCHEMA,
-};
+use crate::scenario::reviewed_platform_runtime::projection::expected_world_projection;
 
 #[test]
 fn result_reader_rejects_noncanonical_json_without_prequalifying_observations() {
