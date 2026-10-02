@@ -97,12 +97,10 @@ fn runtime_settings_skip_authoring_consumed_files() {
     let staged_project = ctx.build_dir.join("data/settings/project");
     assert!(staged_project.join("input.acaciadata").is_file());
     assert!(staged_project.join("tags.acaciadata").is_file());
-    for consumed in ["terrain.acaciadata"] {
-        assert!(
-            !staged_project.join(consumed).exists(),
-            "authoring-consumed '{consumed}' must not be staged"
-        );
-    }
+    assert!(
+        !staged_project.join("terrain.acaciadata").exists(),
+        "authoring-consumed 'terrain.acaciadata' must not be staged"
+    );
     assert!(!ctx
         .build_dir
         .join("data/settings/player/persistence.acaciadata")
