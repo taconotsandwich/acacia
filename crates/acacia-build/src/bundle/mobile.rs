@@ -23,8 +23,7 @@ pub fn assemble_mobile_application(
     let project = project.canonicalize()?;
     let (mut command, artifact) = match target {
         TargetPlatform::Android => {
-            let gradle = resolve_gradle()?;
-            let mut command = Command::new(gradle);
+            let mut command = Command::new(project.join(super::GRADLE_WRAPPER));
             command.arg("-p").arg(&project).args([
                 "assembleDebug",
                 "--no-daemon",
@@ -105,23 +104,6 @@ pub fn assemble_mobile_application(
         )));
     }
     Ok(artifact)
-}
-
-fn resolve_gradle() -> Result<PathBuf, BuildError> {
-    if let Some(path) = std::env::var_os("ACACIA_GRADLE").map(PathBuf::from) {
-        if path.is_file() {
-            return Ok(path);
-        }
-        return Err(BuildError::Other(format!(
-            "ACACIA_GRADLE does not name a file: {}",
-            path.display()
-        )));
-    }
-    acacia_fs::find_executable("gradle").ok_or_else(|| {
-        BuildError::Other(
-            "could not find `gradle` on PATH; install Gradle or set ACACIA_GRADLE".to_owned(),
-        )
-    })
 }
 
 fn resolve_java_home(

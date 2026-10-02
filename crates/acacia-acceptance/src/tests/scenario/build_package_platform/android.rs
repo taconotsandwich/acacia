@@ -30,6 +30,9 @@ const EXPECTED_LINKED_FILES: [&str; 5] = [
     "libacacia_runtime.so",
 ];
 const NATIVE_ACTIVITY_ENTRY_EXPORT: &str = "ANativeActivity_onCreate";
+/// Gradle's published SHA-256 of the Gradle 8.14.3 wrapper jar.
+const REVIEWED_GRADLE_WRAPPER_JAR_DIGEST: &str =
+    "sha256:7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172";
 
 #[test]
 #[ignore = "requires Android toolchain and complete-descendant-containment capability preflight"]
@@ -280,6 +283,10 @@ fn static_bundle_paths() -> BTreeSet<String> {
         format!("{PROJECT_ROOT}/build.gradle"),
         format!("{PROJECT_ROOT}/app/build.gradle"),
         format!("{PROJECT_ROOT}/local.properties"),
+        format!("{PROJECT_ROOT}/gradlew"),
+        format!("{PROJECT_ROOT}/gradlew.bat"),
+        format!("{PROJECT_ROOT}/gradle/wrapper/gradle-wrapper.jar"),
+        format!("{PROJECT_ROOT}/gradle/wrapper/gradle-wrapper.properties"),
         format!("{MAIN_ROOT}/AndroidManifest.xml"),
         format!("{MAIN_ROOT}/jniLibs/arm64-v8a/libacacia_runtime.so"),
         format!("{MAIN_ROOT}/assets/acacia_asset_manifest.txt"),
@@ -424,6 +431,23 @@ fn validate_generated_project(
         &format!("{MAIN_ROOT}/AndroidManifest.xml"),
         reviewed_android_manifest(),
     )?;
+    assert_exact_text(
+        workspace_root,
+        artifact,
+        &format!("{PROJECT_ROOT}/gradle/wrapper/gradle-wrapper.properties"),
+        reviewed_gradle_wrapper_properties(),
+    )?;
+    let jar = file(
+        &artifact.bundle_files,
+        &format!("{PROJECT_ROOT}/gradle/wrapper/gradle-wrapper.jar"),
+    )?;
+    read_file(workspace_root, jar)?;
+    if jar.digest.as_str() != REVIEWED_GRADLE_WRAPPER_JAR_DIGEST {
+        return Err(format!(
+            "generated Gradle wrapper jar is {}, not the reviewed {REVIEWED_GRADLE_WRAPPER_JAR_DIGEST}",
+            jar.digest
+        ));
+    }
 
     let sdk_root = artifact.android_sdk_root.as_deref().ok_or_else(|| {
         "Android build artifact does not bind the retained Android SDK root".to_owned()
@@ -523,6 +547,18 @@ fn reviewed_root_build_gradle() -> &'static str {
     r#"plugins {
     id "com.android.application" version "8.6.1" apply false
 }
+"#
+}
+
+fn reviewed_gradle_wrapper_properties() -> &'static str {
+    r#"distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+networkTimeout=10000
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
 "#
 }
 

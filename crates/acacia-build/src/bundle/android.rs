@@ -121,6 +121,8 @@ android {{
         ),
     )?;
 
+    write_gradle_wrapper(&project_dir)?;
+
     // Emit a manifest of every bundled asset (paths relative to `assets/`).
     // On Android the runtime cannot recursively enumerate APK asset
     // directories through AAssetManager, so it reads this list to know which
@@ -137,6 +139,50 @@ android {{
         )?;
     }
 
+    Ok(())
+}
+
+/// The Gradle wrapper script, relative to the generated project, that builds
+/// it. The project carries the wrapper so a host needs only a JDK: the
+/// wrapper fetches the Gradle distribution its properties pin, and checks it
+/// against their checksum.
+pub const GRADLE_WRAPPER: &str = if cfg!(windows) {
+    "gradlew.bat"
+} else {
+    "gradlew"
+};
+
+/// The Gradle 8.14.3 wrapper, as Gradle's own `wrapper` task writes it, by
+/// path relative to the generated project.
+const GRADLE_WRAPPER_FILES: [(&str, &[u8]); 4] = [
+    ("gradlew", include_bytes!("android/gradle-wrapper/gradlew")),
+    (
+        "gradlew.bat",
+        include_bytes!("android/gradle-wrapper/gradlew.bat"),
+    ),
+    (
+        "gradle/wrapper/gradle-wrapper.jar",
+        include_bytes!("android/gradle-wrapper/gradle-wrapper.jar"),
+    ),
+    (
+        "gradle/wrapper/gradle-wrapper.properties",
+        include_bytes!("android/gradle-wrapper/gradle-wrapper.properties"),
+    ),
+];
+
+fn write_gradle_wrapper(project_dir: &Path) -> Result<(), std::io::Error> {
+    std::fs::create_dir_all(project_dir.join("gradle/wrapper"))?;
+    for (path, bytes) in GRADLE_WRAPPER_FILES {
+        std::fs::write(project_dir.join(path), bytes)?;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(
+            project_dir.join("gradlew"),
+            std::fs::Permissions::from_mode(0o755),
+        )?;
+    }
     Ok(())
 }
 

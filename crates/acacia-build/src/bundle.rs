@@ -10,7 +10,7 @@ mod desktop;
 mod ios;
 mod mobile;
 
-pub use android::{bundle_android, resolve_android_sdk};
+pub use android::{bundle_android, resolve_android_sdk, GRADLE_WRAPPER};
 pub use bare::bundle_bare;
 pub use desktop::{bundle_linux, bundle_macos, bundle_windows};
 pub use ios::bundle_ios;

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use acacia_build::bundle::{resolve_android_sdk, sanitize_identifier};
+use acacia_build::bundle::{resolve_android_sdk, sanitize_identifier, GRADLE_WRAPPER};
 use acacia_build::cmd_build;
 use acacia_build::{BuildProfile, ImportRole, TargetPlatform};
 use acacia_project::manifest::ProjectManifest;
@@ -43,7 +43,7 @@ pub(super) fn run_android(
         )));
     }
 
-    // 3. Assemble the debug APK. Host Gradle drives the AGP project directly.
+    // 3. Assemble the debug APK. The project's Gradle wrapper drives AGP.
     let apk = assemble_debug_apk(&gradle_project)?;
     eprintln!("assembled APK: {}", apk.display());
 
@@ -65,10 +65,10 @@ pub(super) fn run_android(
     Ok(())
 }
 
-/// Run `gradle assembleDebug` against the emitted project and return the path to
-/// the produced APK.
+/// Run the emitted project's Gradle wrapper with `assembleDebug` and return the
+/// path to the produced APK.
 fn assemble_debug_apk(gradle_project: &Path) -> Result<PathBuf, CliError> {
-    let gradle = resolve_gradle()?;
+    let gradle = gradle_project.join(GRADLE_WRAPPER);
     eprintln!("assembling debug APK with {}...", gradle.display());
 
     let mut cmd = Command::new(&gradle);
@@ -89,7 +89,7 @@ fn assemble_debug_apk(gradle_project: &Path) -> Result<PathBuf, CliError> {
     })?;
     if !status.success() {
         return Err(CliError::Other(format!(
-            "gradle assembleDebug failed with status {status}"
+            "{GRADLE_WRAPPER} assembleDebug failed with status {status}"
         )));
     }
 
@@ -116,24 +116,6 @@ fn find_apk(dir: &Path) -> Option<PathBuf> {
             let path = entry.path();
             (path.extension().and_then(|e| e.to_str()) == Some("apk")).then_some(path)
         })
-}
-
-/// Resolve the Gradle executable: `ACACIA_GRADLE` override, else `gradle` on PATH.
-/// (`bundle_android` emits a plain AGP project that the host Gradle drives, so no
-/// wrapper is generated.)
-fn resolve_gradle() -> Result<PathBuf, CliError> {
-    if let Some(value) = std::env::var_os("ACACIA_GRADLE") {
-        let path = PathBuf::from(value);
-        if path.exists() {
-            return Ok(path);
-        }
-    }
-    if acacia_fs::find_executable("gradle").is_some() {
-        return Ok(PathBuf::from("gradle"));
-    }
-    Err(CliError::Other(
-        "could not find `gradle` on PATH; install Gradle or set ACACIA_GRADLE".to_string(),
-    ))
 }
 
 /// Resolve a JDK home for Gradle. Respects an already-set `JAVA_HOME`, otherwise

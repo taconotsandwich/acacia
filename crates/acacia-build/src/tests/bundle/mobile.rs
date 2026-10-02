@@ -108,3 +108,45 @@ fn canceled_mobile_assembly_does_not_resolve_tools_or_create_a_project() {
     assert!(error.cleanup_complete);
     assert!(!project.exists());
 }
+
+#[test]
+fn android_bundles_rewrite_the_vendored_gradle_wrapper() {
+    let root = tempfile::tempdir().unwrap();
+    let linked = root.path().join("linked");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(linked.join("libacacia_runtime.so"), "native shared library").unwrap();
+    let output = root.path().join("out");
+    let project = output.join("TestGame-android");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join("gradlew"), "stale").unwrap();
+
+    bundle_android(&output, "TestGame", &linked, false).unwrap();
+
+    let vendored =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bundle/android/gradle-wrapper");
+    for (written, name) in [
+        ("gradlew", "gradlew"),
+        ("gradlew.bat", "gradlew.bat"),
+        ("gradle/wrapper/gradle-wrapper.jar", "gradle-wrapper.jar"),
+        (
+            "gradle/wrapper/gradle-wrapper.properties",
+            "gradle-wrapper.properties",
+        ),
+    ] {
+        assert_eq!(
+            std::fs::read(project.join(written)).unwrap(),
+            std::fs::read(vendored.join(name)).unwrap(),
+            "{written}"
+        );
+    }
+    assert!(project.join(crate::bundle::GRADLE_WRAPPER).is_file());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(project.join("gradlew"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o755);
+    }
+}
