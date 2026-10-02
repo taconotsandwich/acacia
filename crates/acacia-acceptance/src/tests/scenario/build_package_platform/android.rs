@@ -568,11 +568,11 @@ fn reviewed_app_build_gradle() -> &'static str {
 }
 
 android {
-    namespace "com.acacia.c11platformprobe"
+    namespace "com.acacia.c11_platform_probe"
     compileSdk 35
 
     defaultConfig {
-        applicationId "com.acacia.c11platformprobe"
+        applicationId "com.acacia.c11_platform_probe"
         minSdk 26
         targetSdk 35
         versionCode 1
