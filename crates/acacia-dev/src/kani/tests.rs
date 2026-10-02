@@ -1,10 +1,12 @@
 use super::qualify;
 use serde_json::{json, Value};
 
+use crate::dev_tools::PINS;
+
 fn passing() -> Value {
     json!({
-        "metadata": {"version": "1.0", "kani_version": crate::kani::VERSION, "target": crate::verify::current_host_triple().unwrap()},
-        "tools": {"kani": crate::kani::VERSION, "rustc": crate::kani::RUSTC_VERSION, "cbmc": "6.11.0 (cbmc-6.11.0)", "goto_cc": "clang", "goto_instrument": "6.11.0 (cbmc-6.11.0)", "solvers": [{"name": "cadical"}]},
+        "metadata": {"version": "1.0", "kani_version": PINS.kani_verifier, "target": crate::verify::current_host_triple().unwrap()},
+        "tools": {"kani": PINS.kani_verifier, "rustc": crate::kani::RUSTC_VERSION, "cbmc": "6.11.0 (cbmc-6.11.0)", "goto_cc": "clang", "goto_instrument": "6.11.0 (cbmc-6.11.0)", "solvers": [{"name": "cadical"}]},
         "harness_metadata": [{"pretty_name": "proof", "source": {"file": "proofs.rs"}, "attributes": {"kind": "Proof", "should_panic": false}, "has_loop_contracts": false, "is_automatically_generated": false}],
         "verification_results": {
             "summary": {"total_harnesses": 1, "executed": 1, "status": "completed", "successful": 1, "failed": 0},
@@ -94,7 +96,7 @@ fn proof_step_is_fresh_artifact_bearing_and_bound_to_exact_command() {
     assert!(!step.cache_eligible());
     assert_eq!(step.evidence_artifacts[0].path, crate::kani::ARTIFACT);
     let mut wrong = step;
-    wrong.args.push("setup");
+    wrong.args.push("unexpected");
     assert!(wrong.configuration_error().is_some());
 }
 

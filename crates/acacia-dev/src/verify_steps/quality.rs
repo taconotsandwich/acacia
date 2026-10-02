@@ -38,7 +38,7 @@ fn soundness_miri_script_rs_step() -> Step {
 fn quality_toolchain_pin_step() -> Step {
     Step::command(
         "quality.toolchain-pins",
-        "active Rust and .NET toolchain pins",
+        "active toolchain and tool pins",
         "cargo",
         vec!["run", "-p", "acacia-dev", "--", "check", "toolchain"],
     )

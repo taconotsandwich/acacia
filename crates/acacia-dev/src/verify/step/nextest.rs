@@ -6,6 +6,7 @@ use std::{
 };
 
 use super::{Step, StepRunConfig};
+use crate::dev_tools::INSTALL_HINT;
 use crate::verify::{
     evidence::nextest::{INVENTORY, JUNIT},
     process::run_captured_command,
@@ -43,14 +44,14 @@ impl NextestRun {
             None,
             config.timeout.saturating_sub(started.elapsed()),
         )
-        .map_err(|error| format!("check nextest version: {error}; run just setup-nextest"))?;
+        .map_err(|error| format!("check nextest version: {error}; {INSTALL_HINT}"))?;
         let observed = String::from_utf8_lossy(&output.stdout);
         if !output.status.success()
             || observed.split_whitespace().take(2).collect::<Vec<_>>()
                 != ["cargo-nextest", version.as_str()]
         {
             return Err(format!(
-                "cargo-nextest {version} is required; run just setup-nextest; observed: {observed}"
+                "cargo-nextest {version} is required; {INSTALL_HINT}; observed: {observed}"
             ));
         }
         let prefix = format!("{}-nextest-", step.id.as_str());

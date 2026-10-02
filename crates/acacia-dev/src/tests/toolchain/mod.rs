@@ -1,4 +1,7 @@
+use std::process::ExitStatus;
+
 use super::*;
+use crate::dev_tools::{DevTools, PINS};
 
 #[test]
 fn version_requires_three_numeric_components() {
@@ -142,5 +145,237 @@ fn command_rejects_arguments_before_probing() {
     assert_eq!(
         check(vec!["unexpected".to_string()]),
         Err("usage: just check toolchain".to_string())
+    );
+}
+
+#[test]
+fn committed_tool_pins_are_non_empty() {
+    let DevTools {
+        cargo_deny,
+        cargo_hack,
+        cargo_llvm_cov,
+        cargo_machete,
+        cargo_mutants,
+        kani_verifier,
+        miri_toolchain,
+    } = &*PINS;
+    for pin in [
+        cargo_deny,
+        cargo_hack,
+        cargo_llvm_cov,
+        cargo_machete,
+        cargo_mutants,
+        kani_verifier,
+        miri_toolchain,
+    ] {
+        assert!(
+            !pin.is_empty(),
+            "every pin in .config/dev-tools.toml must be non-empty"
+        );
+    }
+}
+
+#[test]
+fn cargo_tools_must_name_their_pin_as_a_whole_word() {
+    for (tool, pin, output) in [
+        ("deny", "0.20.2", "cargo-deny 0.20.2\n"),
+        ("machete", "0.9.2", "0.9.2\n"),
+        (
+            "nextest",
+            "0.9.144",
+            "cargo-nextest 0.9.144 (9718c77af 2026-09-10)\n",
+        ),
+    ] {
+        assert_eq!(
+            check_cargo_tool(tool, pin, Ok(output.to_string())),
+            Ok(format!("cargo-{tool} {pin}"))
+        );
+    }
+    assert_eq!(
+        check_cargo_tool("deny", "0.20.2", Ok("cargo-deny 0.20.1\n".to_string())),
+        Err("cargo-deny 0.20.2: found \"cargo-deny 0.20.1\"".to_string())
+    );
+    for output in ["cargo-hack 0.6.450\n", ""] {
+        assert!(check_cargo_tool("hack", "0.6.45", Ok(output.to_string())).is_err());
+    }
+}
+
+#[test]
+fn a_tool_that_cannot_start_is_reported_by_name() {
+    let error = io::Error::from(io::ErrorKind::NotFound);
+    let expected = format!("node: could not run `node --version`: {error}");
+    assert_eq!(
+        check_node(captured_stdout("node --version", Err(error))),
+        Err(expected)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_probe_names_its_exit_status_and_first_error_line() {
+    use std::os::unix::process::ExitStatusExt;
+
+    let output = Output {
+        status: ExitStatus::from_raw(101 << 8),
+        stdout: Vec::new(),
+        stderr: b"\nerror: no such command: `deny`\n\nhelp: view all installed commands\n".to_vec(),
+    };
+    assert_eq!(
+        check_cargo_tool(
+            "deny",
+            "0.20.2",
+            captured_stdout("cargo deny --version", Ok(output))
+        ),
+        Err(
+            "cargo-deny 0.20.2: `cargo deny --version` failed with exit status 101: \
+             error: no such command: `deny`"
+                .to_string()
+        )
+    );
+}
+
+#[test]
+fn a_successful_probe_returns_its_stdout() {
+    let output = Output {
+        status: ExitStatus::default(),
+        stdout: b"v26.10.0\n".to_vec(),
+        stderr: Vec::new(),
+    };
+    assert_eq!(
+        check_node(captured_stdout("node --version", Ok(output))),
+        Ok("node v26.10.0".to_string())
+    );
+}
+
+#[test]
+fn kani_requires_the_pinned_plugin_and_its_cbmc() {
+    let cbmc = crate::kani::CBMC_VERSION;
+    assert_eq!(
+        check_kani(
+            "0.68.0",
+            Ok(format!(
+                "Kani Rust Verifier 0.68.0 (cargo plugin)\nCBMC {cbmc}\n"
+            ))
+        ),
+        Ok("cargo-kani 0.68.0".to_string())
+    );
+    for output in [
+        format!("Kani Rust Verifier 0.67.0 (cargo plugin)\nCBMC {cbmc}\n"),
+        "Kani Rust Verifier 0.68.0 (cargo plugin)\nCBMC 6.10.0\n".to_string(),
+        "Kani Rust Verifier 0.68.0 (cargo plugin)\n".to_string(),
+    ] {
+        assert!(check_kani("0.68.0", Ok(output)).is_err());
+    }
+    let failure = check_kani("0.68.0", Err("no such command: `kani`".to_string())).unwrap_err();
+    assert_eq!(failure, "cargo-kani 0.68.0: no such command: `kani`");
+}
+
+#[test]
+fn miri_needs_its_component_and_rust_src() {
+    let toolchain = "nightly-2026-04-15";
+    let installed = [
+        "cargo-aarch64-apple-darwin",
+        "miri-aarch64-apple-darwin",
+        "rust-src",
+        "rust-std-aarch64-apple-darwin",
+        "rustc-aarch64-apple-darwin",
+    ]
+    .join("\n");
+    assert_eq!(
+        check_miri(toolchain, Ok(installed)),
+        Ok(format!("miri toolchain {toolchain}"))
+    );
+    assert_eq!(
+        check_miri(toolchain, Ok("rustc-aarch64-apple-darwin\n".to_string())),
+        Err(format!(
+            "miri toolchain {toolchain}: missing miri, rust-src"
+        ))
+    );
+    assert_eq!(
+        check_miri(toolchain, Ok("miri-aarch64-apple-darwin\n".to_string())),
+        Err(format!("miri toolchain {toolchain}: missing rust-src"))
+    );
+    assert!(check_miri(toolchain, Err("toolchain is not installed".to_string())).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_missing_miri_toolchain_is_reported_as_not_installed() {
+    use std::os::unix::process::ExitStatusExt;
+
+    let output = Output {
+        status: ExitStatus::from_raw(1 << 8),
+        stdout: Vec::new(),
+        stderr: b"error: toolchain 'nightly-2026-04-15-aarch64-apple-darwin' is not installed\n\
+help: run `rustup toolchain install nightly-2026-04-15-aarch64-apple-darwin` to install it\n"
+            .to_vec(),
+    };
+    let label = "rustup component list --installed --toolchain nightly-2026-04-15";
+    assert_eq!(
+        check_miri("nightly-2026-04-15", captured_stdout(label, Ok(output))),
+        Err(format!(
+            "miri toolchain nightly-2026-04-15: `{label}` failed with exit status 1: \
+             error: toolchain 'nightly-2026-04-15-aarch64-apple-darwin' is not installed"
+        ))
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn probes_never_let_rustup_install_a_toolchain() {
+    assert_eq!(
+        probe(
+            &repo_root(),
+            command("sh", &["-c", "printf %s \"$RUSTUP_AUTO_INSTALL\""])
+        ),
+        Ok("0".to_string())
+    );
+}
+
+#[test]
+fn rustc_and_dotnet_must_match_their_pins() {
+    let rust = Version::parse("1.94.1", "test version").unwrap();
+    assert_eq!(
+        check_rustc(rust, Ok("rustc 1.94.1\n".to_string())),
+        Ok("rustc 1.94.1".to_string())
+    );
+    assert_eq!(
+        check_rustc(rust, Ok("rustc 1.94.0\n".to_string())),
+        Err("rustc 1.94.1 (rust-toolchain.toml): found 1.94.0".to_string())
+    );
+    let dotnet = Version::parse("10.0.400", "test version").unwrap();
+    assert_eq!(
+        check_dotnet(dotnet, Ok("10.0.400\n".to_string())),
+        Ok("dotnet SDK 10.0.400".to_string())
+    );
+    assert_eq!(
+        check_dotnet(dotnet, Ok("10.0.401\n".to_string())),
+        Err("dotnet SDK 10.0.400 (global.json): found 10.0.401".to_string())
+    );
+}
+
+#[test]
+fn every_failure_is_reported_before_the_hint_appears_once() {
+    let failures = [
+        "miri toolchain nightly-2026-04-15: missing miri, rust-src",
+        "dotnet SDK 10.0.400 (global.json): found 10.0.401",
+    ];
+    assert_eq!(
+        report(vec![
+            Ok("cargo-deny 0.20.2".to_string()),
+            Err(failures[0].to_string()),
+            Err(failures[1].to_string()),
+        ]),
+        Err(format!(
+            "2 toolchain pin check(s) failed:\n  {}\n  {}\n{INSTALL_HINT}",
+            failures[0], failures[1]
+        ))
+    );
+    assert_eq!(
+        report(vec![
+            Ok("rustc 1.94.1".to_string()),
+            Ok("node v26.10.0".to_string()),
+        ]),
+        Ok("active toolchains and tools satisfy pins: rustc 1.94.1, node v26.10.0".to_string())
     );
 }

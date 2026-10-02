@@ -2,13 +2,13 @@ use std::{fs, path::Path, process::Command};
 
 use serde::Deserialize;
 
+use crate::dev_tools::{INSTALL_HINT, PINS};
 use crate::{cargo_subcommand_command, exit_status_label, require_tool_in_path, workspace_root};
 
 // Committed whole-percent floor for the pinned mutation-testing scope. This is a
 // ratchet: raise it as the score rises, and never lower it. A run below the floor
 // means a mutation-score regression to fix, not a number to relax.
 const MUTATION_SCORE_FLOOR_PCT: u32 = 76;
-const INSTALL_HINT: &str = "cargo install --locked cargo-mutants@27.1.0";
 
 #[derive(Deserialize)]
 struct MutationOutcomes {
@@ -66,8 +66,12 @@ struct MutationOptions {
 }
 
 fn require_mutants() -> Result<(), String> {
-    require_tool_in_path("cargo-mutants")
-        .map_err(|_| format!("cargo-mutants is not installed; run `{INSTALL_HINT}`"))
+    require_tool_in_path("cargo-mutants").map_err(|_| {
+        format!(
+            "cargo-mutants {} is not installed; {INSTALL_HINT}",
+            PINS.cargo_mutants
+        )
+    })
 }
 
 fn run_diff(root: &Path, base: &str) -> Result<(), String> {

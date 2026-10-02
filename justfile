@@ -9,10 +9,6 @@ default:
     @just --list
     @printf '\nRecipe details: just --show <task>\n'
 
-# Install the test runner version used by the verifier.
-setup-nextest:
-    cargo install --locked cargo-nextest --version '=0.9.144'
-
 # Run fast checks; optionally select a tier or individual check.
 check *args:
     @cargo run --quiet -p acacia-dev -- check "$@"

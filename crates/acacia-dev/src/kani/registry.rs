@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+use crate::dev_tools::PINS;
+
 #[derive(Serialize)]
 pub(super) struct Proof {
     pub name: &'static str,
@@ -49,7 +51,7 @@ pub(super) const GROUPS: &[Group] = &[
 
 pub(crate) fn contract() -> serde_json::Value {
     serde_json::json!({
-        "kani": super::VERSION,
+        "kani": PINS.kani_verifier,
         "cbmc": super::CBMC_VERSION,
         "rustc": super::RUSTC_VERSION,
         "solver": "cadical",

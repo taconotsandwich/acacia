@@ -20,6 +20,7 @@ mod copyleft;
 #[cfg(test)]
 #[path = "tests/dependency_contract/mod.rs"]
 mod dependency_contract;
+mod dev_tools;
 mod engine_packages;
 mod external_texture;
 mod formal;

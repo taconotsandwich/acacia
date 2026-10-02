@@ -4,6 +4,8 @@ use std::{
     process::{Command, Output},
 };
 
+use crate::dev_tools::{INSTALL_HINT, PINS};
+
 #[path = "cargo_hack/matrix.rs"]
 pub(crate) mod matrix;
 
@@ -20,35 +22,33 @@ mod platforms;
 mod snapshot;
 pub(crate) use snapshot::{SourceSnapshot, TARGET_DIR};
 
-pub(crate) const VERSION: &str = "0.6.45";
-const INSTALL_HINT: &str = "cargo install --locked cargo-hack --version '=0.6.45'";
-
 pub(crate) fn require_version(
     root: &Path,
     run: impl FnOnce(&mut Command) -> io::Result<Output>,
 ) -> Result<(), String> {
+    let version = &PINS.cargo_hack;
     let mut command = Command::new("cargo");
     command
         .args(["hack", "--version"])
         .env_remove("CARGO_PKG_NAME")
         .current_dir(root);
     let output = run(&mut command)
-        .map_err(|error| format!("cargo-hack {VERSION} is required: {error}; {INSTALL_HINT}"))?;
+        .map_err(|error| format!("cargo-hack {version} is required: {error}; {INSTALL_HINT}"))?;
     if !output.status.success() {
         return Err(format!(
-            "cargo-hack {VERSION} is required; {INSTALL_HINT}: {}",
+            "cargo-hack {version} is required; {INSTALL_HINT}: {}",
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
-    validate_version(&String::from_utf8_lossy(&output.stdout))
+    validate_version(&String::from_utf8_lossy(&output.stdout), version)
 }
 
-fn validate_version(output: &str) -> Result<(), String> {
-    if output.split_whitespace().collect::<Vec<_>>() == ["cargo-hack", VERSION] {
+fn validate_version(output: &str, version: &str) -> Result<(), String> {
+    if output.split_whitespace().collect::<Vec<_>>() == ["cargo-hack", version] {
         Ok(())
     } else {
         Err(format!(
-            "expected cargo-hack {VERSION}, found {:?}; {INSTALL_HINT}",
+            "expected cargo-hack {version}, found {:?}; {INSTALL_HINT}",
             output.trim()
         ))
     }
@@ -60,14 +60,16 @@ mod tests {
 
     #[test]
     fn version_requires_the_exact_executable_release() {
-        assert!(validate_version("cargo-hack 0.6.45\n").is_ok());
+        assert!(validate_version("cargo-hack 0.6.45\n", "0.6.45").is_ok());
         for output in [
             "cargo-hack 0.6.44",
             "cargo-hack 0.6.450",
             "cargo-hack 0.6.45-dev",
             "",
         ] {
-            assert!(validate_version(output).unwrap_err().contains(INSTALL_HINT));
+            assert!(validate_version(output, "0.6.45")
+                .unwrap_err()
+                .contains(INSTALL_HINT));
         }
         for kind in [io::ErrorKind::TimedOut, io::ErrorKind::Interrupted] {
             let error = require_version(Path::new("."), |command| {
