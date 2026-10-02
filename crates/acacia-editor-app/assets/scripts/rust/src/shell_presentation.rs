@@ -83,6 +83,7 @@ impl EditorShell {
         self.graph.configure_menu(&mut menu_model, session);
         self.tree_input
             .configure_menu(&mut menu_model, &snapshot.snapshot);
+        menus::model::prune(&mut menu_model);
         let native_menus = cx
             .resource::<acacia_window::WindowMenus>()
             .is_some_and(|menus| menus.native());

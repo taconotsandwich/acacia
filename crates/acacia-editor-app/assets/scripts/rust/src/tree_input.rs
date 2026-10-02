@@ -3,9 +3,7 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
-use acacia_ui_api::{
-    UiActionId, UiActionKind, UiActionPayloadData, UiElementId, UiPointerButton, UiPopupCloseReason,
-};
+use acacia_ui_api::{UiActionId, UiActionKind, UiActionPayloadData, UiElementId, UiPointerButton};
 use acacia_window::{WindowId, WindowInputFrames, WindowMenu, WindowMenuEntry};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -16,17 +14,14 @@ enum Tree {
 
 #[derive(Clone, Default)]
 pub struct TreeInput {
-    focus: Option<(Tree, UiElementId, u64)>,
+    /// The focused asset structure row and its window.
+    focus: Option<(UiElementId, u64)>,
     edit_target: Option<(String, String)>,
-    popup_escaped: bool,
 }
 
 impl TreeInput {
     pub fn observe_event(&mut self, event: &UiActionEvent, session: &SessionHandle) -> bool {
         let previous = self.edit_target.clone();
-        if let Some(UiActionPayloadData::PopupClosed(closed)) = event.payload() {
-            self.popup_escaped |= closed.reason == UiPopupCloseReason::Escape;
-        }
         if matches!(
             event.kind(),
             UiActionKind::PointerDown | UiActionKind::Focus
@@ -39,13 +34,9 @@ impl TreeInput {
             || (event.kind() == UiActionKind::PointerDown
                 && matches!(event.authored_id(), "hierarchy-row" | "structure-row"))
         {
-            self.focus = match event.authored_id() {
-                "hierarchy-row" => Some(Tree::Hierarchy),
-                "structure-row" => Some(Tree::Structure),
-                _ => None,
-            }
-            .map(|tree| (tree, event.source(), event.window()));
-            if matches!(self.focus, Some((Tree::Structure, _, _))) {
+            self.focus =
+                (event.authored_id() == "structure-row").then(|| (event.source(), event.window()));
+            if self.focus.is_some() {
                 let snapshot = session.read().snapshot;
                 self.edit_target = Some((
                     snapshot.project_path.clone(),
@@ -55,7 +46,7 @@ impl TreeInput {
         } else if matches!(event.kind(), UiActionKind::Blur | UiActionKind::Unmounted)
             && self
                 .focus
-                .is_some_and(|(_, element, _)| element == event.source())
+                .is_some_and(|(element, _)| element == event.source())
         {
             self.focus = None;
         }
@@ -79,48 +70,16 @@ impl TreeInput {
         Self::edit(tree, "clear-selection", session)
     }
 
+    /// Runs the keys of a focused asset structure row, which the editor's
+    /// shortcut scope left: F2 renames its element, Delete or Backspace
+    /// (Shift allowed) delete it, and Escape clears the structure selection.
     pub fn keyboard(
-        &mut self,
-        frames: &WindowInputFrames,
-        window: Option<WindowId>,
-        text_focused: bool,
-        snapshot: &UiPresentationSnapshot,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
-        let popup_escaped = std::mem::take(&mut self.popup_escaped);
-        // Slint's shortcut scope sees a bare Escape before anything focused
-        // does and clears the world selection, unless a text field holds
-        // focus, the game plays, or the Escape just closed a popup.
-        let escape = window
-            .and_then(|window| frames.get(window))
-            .is_some_and(|frame| {
-                frame.focused()
-                    && !frame.focus_lost()
-                    && frame.key_transitions().iter().any(|key| {
-                        key.pressed
-                            && key.control_path == "Keyboard/Escape"
-                            && !key.modifiers.control
-                            && !key.modifiers.meta
-                            && !key.modifiers.alt
-                            && !key.modifiers.shift
-                    })
-            });
-        if escape && !popup_escaped && !text_focused {
-            let model = session.read().snapshot;
-            if !model.selected_node_ids.is_empty() && !model.play_session_state.is_active() {
-                return Self::edit(Tree::Hierarchy, "clear-selection", session);
-            }
-        }
-        self.focused_row(frames, snapshot, session)
-    }
-
-    fn focused_row(
         &self,
         frames: &WindowInputFrames,
         snapshot: &UiPresentationSnapshot,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
-        let (tree, element, window) = self.focus?;
+        let (element, window) = self.focus?;
         if !snapshot
             .documents()
             .iter()
@@ -132,27 +91,19 @@ impl TreeInput {
         if !frame.focused() || frame.focus_lost() {
             return None;
         }
-        let key = frame.key_transitions().iter().find(|key| {
-            key.pressed
-                && !key.modifiers.control
-                && !key.modifiers.meta
-                && !key.modifiers.alt
-                && (!key.modifiers.shift
-                    || matches!(
-                        key.control_path.as_str(),
-                        "Keyboard/Delete" | "Keyboard/Backspace"
-                    ))
-                && (matches!(
-                    key.control_path.as_str(),
-                    "Keyboard/F2" | "Keyboard/Delete" | "Keyboard/Backspace"
-                ) || (tree == Tree::Structure && key.control_path == "Keyboard/Escape"))
+        let command = frame.key_transitions().iter().find_map(|key| {
+            let modifiers = &key.modifiers;
+            if !key.pressed || modifiers.control || modifiers.meta || modifiers.alt {
+                return None;
+            }
+            match key.control_path.as_str() {
+                "Keyboard/Delete" | "Keyboard/Backspace" => Some("delete"),
+                "Keyboard/F2" if !modifiers.shift => Some("rename"),
+                "Keyboard/Escape" if !modifiers.shift => Some("clear-selection"),
+                _ => None,
+            }
         })?;
-        let command = match key.control_path.as_str() {
-            "Keyboard/F2" => "rename",
-            "Keyboard/Escape" => "clear-selection",
-            _ => "delete",
-        };
-        Self::edit(tree, command, session)
+        Self::edit(Tree::Structure, command, session)
     }
 
     pub fn command(

@@ -53,6 +53,7 @@
 #graph-marquee { position: absolute; background-color: #ffffff18; border-width: 1px; border-color: #eeeeee; pointer-events: none; }
 #graph-guides { pointer-events: none; }
 #graph-menu-anchor { position: absolute; width: 1px; height: 1px; pointer-events: none; }
+.graph-popover { min-width: 230px; max-width: 480px; padding: 4px 0; background-color: #111111; border-width: 1px; border-color: #343434; }
 #graph-create-popup { width: 320px; padding: 8px; gap: 6px; }
 #graph-create-filter { height: 26px; }
 #graph-create-options { max-height: 300px; overflow-y: auto; }
@@ -106,7 +107,14 @@
   <button id="graph-enum-option" class="graph-option" data-action="graph-enum-option" data-item-key="$key" data-bind-class="$item.class" data-bind-text="$item.label" default-focus="true"></button>
 </ui-template>
 <ui-template name="graph-context-row">
-  <button id="graph-context-command" class="graph-option" data-action="graph-context-command" data-item-key="$key" data-bind-text="$item.label" data-bind-enabled="$item.enabled"></button>
+  <div class="menu-row" data-item-key="$key">
+    <div class="menu-separator" data-bind-visible="$item.separator"></div>
+    <button id="graph-context-command" class="menu-command" data-action="graph-context-command" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" pointer-events="box-only" focusable="false">
+      <div class="menu-check"><img class="menu-check-mark" src="project://assets/ui/icons/menu-check.png" data-bind-visible="$item.checked"></div>
+      <label class="menu-label" data-bind-text="$item.label"></label>
+      <label class="menu-shortcut" data-bind-text="$item.shortcut"></label>
+    </button>
+  </div>
 </ui-template>
 <ui-component name="graph-panel">
   <div id="graph-panel" class="panel">
@@ -138,12 +146,12 @@
       </button>
       <div id="graph-marquee" data-bind-visible="graph-marquee"></div>
       <div id="graph-menu-anchor"></div>
-      <context-menu id="graph-create-popup" class="editor-menu" popup-placement="bottom" modal="true">
+      <context-menu id="graph-create-popup" class="graph-popover" popup-placement="bottom" modal="true">
         <input id="graph-create-filter" placeholder="Search nodes…" data-bind-value="graph-create-filter" default-focus="true">
         <div id="graph-create-options" data-items="graph-create-options" data-item-template="graph-create-option-row"></div>
         <label data-bind-visible="graph-create-empty">Enter a node kind and press Enter.</label>
       </context-menu>
-      <context-menu id="graph-enum-popup" class="editor-menu" popup-placement="bottom" modal="true" data-items="graph-enum-options" data-item-template="graph-enum-option-row"></context-menu>
+      <context-menu id="graph-enum-popup" class="graph-popover" popup-placement="bottom" modal="true" data-items="graph-enum-options" data-item-template="graph-enum-option-row"></context-menu>
       <context-menu id="graph-context" class="editor-menu" popup-placement="bottom" modal="true" data-items="graph-context" data-item-template="graph-context-row"></context-menu>
     </div>
     <div class="graph-footer"><label data-bind-text="graph-name"></label><label class="graph-status" data-bind-text="graph-status"></label></div>

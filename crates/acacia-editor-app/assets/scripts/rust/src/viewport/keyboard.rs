@@ -3,12 +3,15 @@ use acacia_editor_host::viewport_input::{active_tool_index, frame_selection, Vie
 use acacia_window::{WindowId, WindowInputFrames, Windows};
 
 impl Viewport {
+    /// Runs the keys of the focused view. `escape_used` says this frame's
+    /// Escape closed a popup or cleared the selection, so it cancels nothing.
     pub fn keyboard(
         &mut self,
         frames: &WindowInputFrames,
         windows: Option<&Windows>,
         snapshot: &UiPresentationSnapshot,
         session: &SessionHandle,
+        escape_used: bool,
     ) {
         if self
             .hovered
@@ -88,6 +91,9 @@ impl Viewport {
                         continue;
                     };
                     if name == "Escape" && key.pressed {
+                        if escape_used {
+                            continue;
+                        }
                         let result = services.viewport_input().borrow_mut().cancel_interaction(
                             &mut services.session().borrow_mut(),
                             services.render(),

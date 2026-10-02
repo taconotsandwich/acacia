@@ -106,7 +106,7 @@ fn a_rebuild_prompt_blocks_an_already_queued_creation() {
 }
 
 #[test]
-fn unavailable_extension_commands_are_disabled_and_removed_commands_cannot_reach_coreclr() {
+fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
     use acacia_editor_host::managed_editor::{
         CommandDeclaration, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations,
         MenuItemDeclaration,
@@ -139,12 +139,26 @@ fn unavailable_extension_commands_are_disabled_and_removed_commands_cannot_reach
         .unwrap();
     app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
     settle(&mut app);
-    assert!(!app.world.resource_mut::<WindowMenus>().activate(
+    // Slint's Managed items have no enabled binding: a command without a
+    // handler stays enabled and reports why it cannot run.
+    assert!(app.world.resource_mut::<WindowMenus>().activate(
         PRIMARY_WINDOW_ID,
         "managed:fixture.command",
         false
     ));
+    settle(&mut app);
     menus::open(&mut app, entity, "menu-managed");
+    // Slint titles the item with its declared path, with no reason appended.
+    assert_eq!(
+        menu_items::row_text(
+            &app,
+            entity,
+            "menu-managed",
+            "managed:fixture.command",
+            "label"
+        ),
+        "Test/Fixture"
+    );
     let point = menus::point(
         &app,
         entity,

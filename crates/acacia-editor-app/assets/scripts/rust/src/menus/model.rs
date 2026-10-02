@@ -1,4 +1,4 @@
-use acacia_editor::state::EditorPanelSnapshot;
+use acacia_editor::{presentation::play::play_chrome_state, state::EditorPanelSnapshot};
 use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem, WindowShortcut};
 
 use crate::{authoring::EditorAuthoring, dock::DockFrame, workflow::EditorWorkflow};
@@ -28,77 +28,44 @@ pub fn build(
         std::path::Path::new(&snapshot.project_path),
     );
     let editing = !snapshot.play_session_state.is_active();
-    let project = !snapshot.project_path.is_empty();
     let (_, world_2d, world_3d) =
         acacia_editor::project_capabilities::render_authoring_capabilities_for_project(
             std::path::Path::new(&snapshot.project_path),
         )
         .unwrap_or_default();
+    // Slint's File items carry no enable rule but these: New World and Open
+    // World… work without a project (`main.slint` 74-189).
     let mut worlds = Vec::new();
     if world_3d {
         worlds.push(item(
             "new-world-3d",
             "3D World",
-            project && editing,
+            true,
             Some(("N", false)),
             true,
         ));
     }
     if world_2d {
-        worlds.push(item(
-            "new-world-2d",
-            "2D World",
-            project && editing,
-            None,
-            true,
-        ));
+        worlds.push(item("new-world-2d", "2D World", true, None, true));
     }
-    worlds.push(item(
-        "new-world",
-        "General World",
-        project && editing,
-        None,
-        true,
-    ));
+    worlds.push(item("new-world", "General World", true, None, true));
+    let world = snapshot.can_save_world && editing;
+    let build = editing && !workflow.is_building;
     let file = WindowMenu::new(
         "menu-file",
         "File",
         vec![
             Entry::Menu(WindowMenu::new("menu-world", "New World", worlds)),
-            item(
-                "open-world",
-                "Open World…",
-                project && editing,
-                Some(("O", false)),
-                true,
-            ),
+            item("open-world", "Open World…", true, Some(("O", false)), true),
             Entry::Separator,
-            item(
-                "save",
-                "Save World",
-                snapshot.can_save_world && editing,
-                Some(("S", false)),
-                true,
-            ),
-            item(
-                "save-as",
-                "Save World As…",
-                snapshot.can_save_world && editing,
-                Some(("S", true)),
-                true,
-            ),
-            item(
-                "close-world",
-                "Close World",
-                snapshot.can_save_world && editing,
-                None,
-                true,
-            ),
+            item("save", "Save World", world, Some(("S", false)), true),
+            item("save-as", "Save World As…", world, Some(("S", true)), true),
+            item("close-world", "Close World", world, None, true),
             Entry::Separator,
             item(
                 "build-scripts",
                 "Build Scripts",
-                project && editing && !workflow.is_building,
+                build,
                 Some(("B", false)),
                 true,
             ),
@@ -109,13 +76,19 @@ pub fn build(
                 } else {
                     "Build… (enable a platform-build package in Project Settings)"
                 },
-                capabilities.can_open_build_window && editing && !workflow.is_building,
+                capabilities.can_open_build_window && build,
                 None,
                 true,
             ),
             Entry::Separator,
             item("new-project", "New Project…", true, None, true),
-            item("open-project", "Open Project…", true, None, true),
+            item(
+                "open-project",
+                "Open Project…",
+                true,
+                Some(("O", true)),
+                true,
+            ),
             recent(snapshot),
             Entry::Separator,
             item("quit", "Exit", true, None, true),
@@ -127,12 +100,19 @@ pub fn build(
         can_redo: snapshot.can_redo,
         undo_name: snapshot.undo_label.clone(),
         redo_name: snapshot.redo_label.clone(),
-        has_selection: !snapshot.selected_node_ids.is_empty(),
-        can_rename: true,
-        selection_count: snapshot.selected_node_ids.len(),
+        has_selection: !snapshot.selected_node_id.is_empty(),
+        // Slint's inspector can rename its node target; its selection count
+        // is zero for any other target (`inspector_state.rs`).
+        can_rename: snapshot
+            .nodes
+            .iter()
+            .any(|node| node.id == snapshot.inspector_target_id),
+        selection_count: snapshot.inspector_selection_count,
         ..Default::default()
     }
     .commands();
+    let mut rename = command("rename", "Rename", edits.rename, None, false);
+    rename.shortcut = Some(WindowShortcut::new("Keyboard/F2", false, false));
     let edit = WindowMenu::new(
         "menu-edit",
         "Edit",
@@ -160,53 +140,33 @@ pub fn build(
                 false,
             ),
             item("delete", "Delete", edits.delete, None, false),
-            item("rename", "Rename", edits.rename, None, false),
+            Entry::Item(rename),
             Entry::Separator,
             item(
                 "project-settings",
                 "Project Settings…",
-                project,
+                true,
                 Some(("Comma", false)),
                 true,
             ),
         ],
     );
-    let mut pause = command(
-        "pause",
-        "Pause",
-        snapshot.play_session_state.is_active(),
-        Some(("P", true)),
-        true,
-    );
-    pause.checked = Some(snapshot.play_session_state.is_paused());
+    let state = play_chrome_state(snapshot.play_session_state);
+    let mut pause = command("pause", "Pause", state.can_pause, Some(("P", true)), true);
+    pause.checked = Some(state.paused);
     let play = WindowMenu::new(
         "menu-play",
         "Play",
         vec![
             item(
-                if snapshot.play_session_state.can_stop() {
-                    "stop"
-                } else {
-                    "play"
-                },
-                if snapshot.play_session_state.can_stop() {
-                    "Stop"
-                } else {
-                    "Play"
-                },
-                snapshot.play_session_state.can_stop()
-                    || (snapshot.play_session_state.can_enter() && !workflow.is_building),
+                if state.can_stop { "stop" } else { "play" },
+                if state.playing { "Stop" } else { "Play" },
+                state.can_stop || (state.can_enter && !workflow.is_building),
                 Some(("P", false)),
                 true,
             ),
             Entry::Item(pause),
-            item(
-                "step",
-                "Step",
-                snapshot.play_session_state.is_paused(),
-                None,
-                true,
-            ),
+            item("step", "Step", state.can_step, None, true),
         ],
     );
     let mut panels: Vec<_> = dock
@@ -221,38 +181,60 @@ pub fn build(
         .collect();
     panels.push(Entry::Separator);
     panels.push(item("reset-layout", "Reset Layout", true, None, true));
-    let mut menus = vec![
+    // Slint always declares Managed, with each command's title and no enable
+    // rule (`main.slint` 514).
+    let managed = authoring
+        .declarations
+        .menus
+        .iter()
+        .map(|entry| {
+            item(
+                &format!("managed:{}", entry.command_id),
+                &entry.title,
+                true,
+                None,
+                true,
+            )
+        })
+        .collect();
+    vec![
         file,
         edit,
         play,
         super::nodes::menu(snapshot, capabilities, authoring),
         super::assets::menu(snapshot, capabilities),
         WindowMenu::new("menu-window", "Window", panels),
-    ];
-    if !authoring.declarations.menus.is_empty() {
-        menus.push(WindowMenu::new(
-            "menu-managed",
-            "Managed",
-            authoring
-                .declarations
-                .menus
-                .iter()
-                .map(|entry| {
-                    item(
-                        &format!("managed:{}", entry.command_id),
-                        &entry.unavailable.as_ref().map_or_else(
-                            || entry.title.clone(),
-                            |reason| format!("{} ({reason})", entry.title),
-                        ),
-                        editing && entry.unavailable.is_none(),
-                        None,
-                        true,
-                    )
-                })
-                .collect(),
-        ));
+        WindowMenu::new("menu-managed", "Managed", managed),
+    ]
+}
+
+/// Slint drops a separator that opens or ends a menu or follows another
+/// separator.
+pub fn prune(menus: &mut [WindowMenu]) {
+    for menu in menus {
+        prune_entries(&mut menu.entries);
     }
-    menus
+}
+
+fn prune_entries(entries: &mut Vec<Entry>) {
+    let mut kept: Vec<Entry> = Vec::with_capacity(entries.len());
+    for mut entry in entries.drain(..) {
+        if let Entry::Menu(menu) = &mut entry {
+            prune_entries(&mut menu.entries);
+        }
+        if matches!(entry, Entry::Separator)
+            && kept
+                .last()
+                .is_none_or(|last| matches!(last, Entry::Separator))
+        {
+            continue;
+        }
+        kept.push(entry);
+    }
+    if matches!(kept.last(), Some(Entry::Separator)) {
+        kept.pop();
+    }
+    *entries = kept;
 }
 
 pub(crate) fn item(

@@ -3,16 +3,33 @@ use acacia_editor::state::EditorTool;
 use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames};
 
 pub(super) fn keys(app: &mut App, edges: &[(&str, bool)]) {
+    keys_in(app, PRIMARY_WINDOW_ID, edges);
+}
+
+/// Send key edges to `window`, routing its menu shortcuts as the host does
+/// before the update that reads them.
+pub(super) fn keys_in(app: &mut App, window: acacia_window::WindowId, edges: &[(&str, bool)]) {
     let frames = app.world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();
     for (key, pressed) in edges {
         frames.ingest(&WindowEvent {
-            id: PRIMARY_WINDOW_ID,
+            id: window,
             kind: WindowEventKind::KeyboardInput {
                 control_path: format!("Keyboard/{key}"),
                 pressed: *pressed,
             },
         });
+    }
+    let input = frames.get(window).cloned();
+    if let Some(input) = input {
+        let text_focused = app
+            .world
+            .resource::<Windows>()
+            .get(window)
+            .is_some_and(|state| state.text_input_enabled);
+        app.world
+            .resource_mut::<acacia_window::WindowMenus>()
+            .route_shortcut(&input, text_focused, false);
     }
     app.update();
     app.world.resource_mut::<WindowInputFrames>().begin_frame();

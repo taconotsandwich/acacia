@@ -1,12 +1,12 @@
 // -----------------------------------------------------------------------
 // What a popup owns while it is up, and what closes it.
 //
-// A menu takes nothing away: the pointer reaches past it, and a press away
-// from it is what makes it go. A modal dialog takes everything away: while it
-// is up nothing behind it is hovered, pressed or focused, and the focus it
-// borrowed goes back where it came from the moment it closes. Both are the
-// same manager told three things, so what is pinned here is the three things
-// rather than two widgets.
+// A menu takes away only the press that closes it: the pointer still hovers
+// past it, and a press away from it makes it go and reaches nothing else. A
+// modal dialog takes everything away: while it is up nothing behind it is
+// hovered, pressed or focused, and the focus it borrowed goes back where it
+// came from the moment it closes. Both are the same manager told three
+// things, so what is pinned here is the three things rather than two widgets.
 // -----------------------------------------------------------------------
 
 use crate::popup::UiPopupBehavior;
@@ -15,6 +15,7 @@ use crate::popup::UiPopupBehavior;
 /// `#dialog` and `#menu` are written parked out of the way, because a closed
 /// popup is an ordinary box: where they sit closed must not be where a test
 /// presses. Opened against their anchors they land at 0,20 and 0,80.
+/// `#context` is the context menu of `#opener`.
 const MODAL_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #opener { position: absolute; left: 0; top: 0; width: 60px; height: 20px; }
@@ -27,6 +28,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
   <div id="field" focusable></div>
   <div id="dialog"><div id="item" focusable></div></div>
   <div id="menu"></div>
+  <context-menu id="context" context-menu-for="opener"></context-menu>
 </body></html>"#;
 
 /// Where each box of [`MODAL_DOC`] is once its popup is up, and one place that
@@ -215,6 +217,83 @@ fn a_press_on_a_popup_is_not_a_press_away_from_it() {
         "choosing something on a menu must not close the menu under the press"
     );
     assert_eq!(closed(&world), Vec::new(), "so nothing has closed at all");
+}
+
+#[test]
+fn a_press_away_from_a_menu_closes_it_and_reaches_nothing_else() {
+    let (mut world, canvas) = navigation_world(MODAL_DOC);
+    let opener = node_index(&world, canvas, "#opener");
+    let menu = raise(
+        &mut world,
+        canvas,
+        "#menu",
+        "#field",
+        UiPopupBehavior::menu(),
+    );
+
+    press_at(&mut world, AT_OPENER);
+    assert!(
+        !up(&world, canvas, menu),
+        "a press away from a menu closes it"
+    );
+    assert_eq!(
+        addressed(&world, UiActionKind::PointerDown),
+        Vec::new(),
+        "and the press that closed it reached nothing under it"
+    );
+    assert_eq!(focused(&world, canvas), None, "nor moved focus there");
+    assert_eq!(
+        over(&world, canvas),
+        Some(opener),
+        "while the pointer stays over what it is over"
+    );
+}
+
+#[test]
+fn a_secondary_press_away_from_a_menu_raises_no_menu_of_its_own() {
+    let (mut world, canvas) = navigation_world(MODAL_DOC);
+    let context = node_index(&world, canvas, "#context");
+    let menu = raise(
+        &mut world,
+        canvas,
+        "#menu",
+        "#field",
+        UiPopupBehavior::menu(),
+    );
+
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, AT_OPENER, &["RightButton"]);
+    assert!(
+        !up(&world, canvas, menu),
+        "a right press away from a menu closes it"
+    );
+    assert!(
+        !up(&world, canvas, context),
+        "and opens nothing, not even the context menu of what it landed on"
+    );
+}
+
+#[test]
+fn a_press_on_what_opened_a_menu_reaches_it_and_keeps_the_menu() {
+    let (mut world, canvas) = navigation_world(MODAL_DOC);
+    let field = node_index(&world, canvas, "#field");
+    let menu = raise(
+        &mut world,
+        canvas,
+        "#menu",
+        "#field",
+        UiPopupBehavior::menu(),
+    );
+
+    press_at(&mut world, AT_FIELD);
+    assert!(
+        up(&world, canvas, menu),
+        "pressing what a menu was opened from is no press away from it"
+    );
+    assert_eq!(
+        addressed(&world, UiActionKind::PointerDown),
+        vec![(canvas, field)],
+        "and what it was opened from still hears the press"
+    );
 }
 
 #[test]

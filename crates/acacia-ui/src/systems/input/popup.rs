@@ -2,8 +2,11 @@
 //!
 //! A popup that is up sits between a person and the document underneath it, and
 //! how much of the document it takes away is the whole of what "modal" means. A
-//! menu takes away nothing: press past it and the press lands where it looks
-//! like it landed, and the menu goes away because it was pressed away from. A
+//! menu takes away the press that closes it: press past it and the menu goes
+//! away because it was pressed away from, and the press reaches nothing else.
+//! What the menu was opened from keeps answering -- a menu bar's title, a
+//! select, the area a context menu belongs to -- the way Slint hands a press
+//! past its menus to the item they were opened from. Hover is never taken. A
 //! modal dialog takes away everything: while it is up nothing behind it can be
 //! pointed at, hovered, dragged or focused, on its own canvas or on any other
 //! canvas the window holds.
@@ -48,6 +51,16 @@ struct PopupFrame {
     node: u32,
     /// What it owns while it is up, and what closes it.
     behavior: UiPopupBehavior,
+    /// The element it was opened against. A press there is the popup's own,
+    /// the way pressing a menu's title or a select's box is.
+    anchor: Option<u32>,
+    /// The element it is the context menu of. A press there reaches what it
+    /// landed on and still closes the menu, unless it raised the menu again.
+    area: Option<u32>,
+    /// Whether it takes the presses that land away from every popup. A
+    /// tooltip explains what is under the pointer rather than standing in
+    /// front of it, so it takes none.
+    takes_presses: bool,
 }
 
 /// Every popup up on one window, from the front backwards.
@@ -74,10 +87,19 @@ pub(super) fn stack(store: &UiDocumentStore, canvases: &[acacia_core::Entity]) -
             if !view.is_displayed(popup.node) {
                 continue;
             }
+            let area = authored::context_target(state, popup.node);
+            let anchor = match popup.anchor {
+                UiPopupAnchor::Element(node) if Some(node) != area => Some(node),
+                _ => None,
+            };
             frames.push(PopupFrame {
                 canvas,
                 node: popup.node,
                 behavior: popup.behavior,
+                anchor,
+                area,
+                takes_presses: popup.behavior.dismiss_on_click_away
+                    && authored::tag(view, popup.node) != Some(UiPopupTag::Tooltip),
             });
         }
     }
@@ -108,6 +130,66 @@ impl PopupStack {
             .then_some(node)
     }
 
+    /// Take the presses a light-dismiss popup takes from what they landed on.
+    ///
+    /// A press away from an open menu closes it and goes nowhere else: nothing
+    /// under it is pressed, focused, dragged or given a context menu of its
+    /// own. A press on a popup, on what one was opened against or in the area
+    /// one is the context menu of keeps its target. Hover is read before this,
+    /// so the pointer stays over what it is over.
+    pub(super) fn take_presses(
+        &self,
+        view: MountedDom<'_>,
+        canvas: acacia_core::Entity,
+        pointers: &[PointerFrame],
+        targets: &mut [Option<u32>],
+    ) {
+        if !self.frames.iter().any(|frame| frame.takes_presses) {
+            return;
+        }
+        for (pointer, target) in pointers.iter().zip(targets.iter_mut()) {
+            if pointer
+                .down
+                .is_none_or(|button| button == UiPointerButton::None)
+            {
+                continue;
+            }
+            let kept = target.is_some_and(|node| {
+                self.on_popup(view, canvas, node) || self.in_area(view, canvas, node)
+            });
+            if !kept {
+                *target = None;
+            }
+        }
+    }
+
+    /// Whether `node` on `canvas` sits on an open popup, on the select one
+    /// belongs to, or on the element a light-dismiss one was opened against: a
+    /// press there is the popup's own, not a press away from it.
+    fn on_popup(&self, view: MountedDom<'_>, canvas: acacia_core::Entity, node: u32) -> bool {
+        self.frames.iter().any(|frame| {
+            frame.canvas == canvas
+                && (focus::contains(view, frame.node, node)
+                    || (frame.takes_presses
+                        && frame
+                            .anchor
+                            .is_some_and(|anchor| focus::contains(view, anchor, node)))
+                    || controls::select::popup_owner(view, frame.node)
+                        .is_some_and(|select| focus::contains(view, select, node)))
+        })
+    }
+
+    /// Whether `node` on `canvas` sits in the area an open context menu is the
+    /// menu of.
+    fn in_area(&self, view: MountedDom<'_>, canvas: acacia_core::Entity, node: u32) -> bool {
+        self.frames.iter().any(|frame| {
+            frame.canvas == canvas
+                && frame
+                    .area
+                    .is_some_and(|area| focus::contains(view, area, node))
+        })
+    }
+
     /// Note what this canvas saw of the frame's presses.
     pub(super) fn note_press(
         &self,
@@ -125,14 +207,7 @@ impl PopupStack {
                 continue;
             }
             witness.pressed = true;
-            witness.on_popup |= target.is_some_and(|node| {
-                self.frames.iter().any(|frame| {
-                    frame.canvas == canvas
-                        && (focus::contains(view, frame.node, node)
-                            || controls::select::popup_owner(view, frame.node)
-                                .is_some_and(|select| focus::contains(view, select, node)))
-                })
-            });
+            witness.on_popup |= target.is_some_and(|node| self.on_popup(view, canvas, node));
         }
     }
 }

@@ -311,8 +311,14 @@ mod browser;
 #[path = "editor/notifications.rs"]
 mod notifications;
 
+#[path = "editor/menu_items.rs"]
+mod menu_items;
+#[path = "editor/menu_keys.rs"]
+mod menu_keys;
 #[path = "editor/menus.rs"]
 mod menus;
+#[path = "editor/shortcut_scope.rs"]
+mod shortcut_scope;
 
 #[path = "editor/projects.rs"]
 mod projects;

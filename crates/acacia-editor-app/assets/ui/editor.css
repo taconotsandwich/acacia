@@ -367,13 +367,21 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .menu-bar { display: flex; flex-direction: row; align-items: flex-start; height: 40px; flex-shrink: 0; padding: 3px 0 2px; background-color: #050505; }
 .menu-bar button { height: 35px; padding: 4px 11px 6px; border-radius: 3px; background-color: transparent; color: #ffffff; font-size: 18.667px; }
 .menu-bar button:hover { background-color: #131313; }
-.editor-menu { min-width: 230px; max-width: 480px; padding: 4px 0; background-color: #111111; border-width: 1px; border-color: #343434; }
-.menu-command { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; padding: 0 8px; gap: 6px; pointer-events: box-only; }
-.menu-command:hover, .menu-command:focus { background-color: #2b2b2b; }
-.menu-check, .menu-arrow { width: 12px; flex-shrink: 0; }
+.menu-bar.open button:hover, .menu-bar.quiet button:hover { background-color: transparent; }
+.editor-menu { min-width: 280px; padding: 4px; border-width: 1px; border-color: #2d2d2d; border-radius: 7px; background-color: #1c1c1c; box-shadow: 0 8px 16px #00000042; font-size: 18.667px; }
+.menu-row { display: flex; flex-direction: column; }
+.menu-command { display: flex; flex-direction: row; align-items: center; height: 30px; margin: 1px; padding: 0 11px; gap: 8px; border-radius: 4px; background-color: transparent; color: #ffffff; pointer-events: box-only; }
+.menu-command:hover { background-color: #292929; }
+.menu-command:disabled { color: #ffffff; background-color: transparent; }
+.menu-command:disabled .menu-label { opacity: 0.5; }
+.bar-menu .menu-command:hover { background-color: transparent; }
+.bar-menu .menu-command.current { background-color: #292929; }
+.menu-check { position: relative; width: 12px; height: 12px; flex-shrink: 0; }
+.menu-check-mark { position: absolute; top: 0; right: 0; width: 16px; height: 12px; }
+.menu-arrow { width: 12px; height: 12px; flex-shrink: 0; }
 .menu-label { flex-grow: 1; min-width: 0; white-space: nowrap; }
-.menu-shortcut { color: #9a9a9a; white-space: nowrap; }
-.menu-separator { height: 1px; margin: 4px 8px; background-color: #343434; }
+.menu-shortcut { min-width: 5px; color: #ffffffc9; white-space: nowrap; }
+.menu-separator { height: 1px; margin: 4px 0; background-color: #2d2d2d; }
 
 .new-project-dialog { width: 560px; gap: 8px; }
 .new-project-location-row, .project-templates { display: flex; flex-direction: row; gap: 8px; }

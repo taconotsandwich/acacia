@@ -63,7 +63,9 @@ pub struct UiPopupBehavior {
     /// Nothing outside a modal popup can be pointed at or focused, on its own
     /// canvas or on any other the window holds.
     pub modal: bool,
-    /// Whether a press that lands away from every open popup closes it.
+    /// Whether a press that lands away from every open popup closes it. That
+    /// press reaches nothing else, unless it lands on what the popup was
+    /// opened from; a tooltip takes no press.
     pub dismiss_on_click_away: bool,
     /// Whether Escape closes it.
     pub dismiss_on_escape: bool,
@@ -71,7 +73,7 @@ pub struct UiPopupBehavior {
 
 impl UiPopupBehavior {
     /// What a menu does: it goes away when it is pressed away from or escaped,
-    /// and it keeps nothing out while it is up.
+    /// and while it is up it takes only the press that closes it.
     pub fn menu() -> Self {
         Self {
             modal: false,

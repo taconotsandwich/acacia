@@ -181,25 +181,25 @@
     <button class="project-template" data-item-key="$key" data-bind-class="$item.class" data-bind-text="$item.label" data-action="new-project-template"></button>
   </ui-template>
   <ui-template name="menu-row">
-    <div class="menu-row" data-item-key="$key">
+    <div id="menu-row" class="menu-row" data-item-key="$key">
       <div class="menu-separator" data-bind-visible="$item.separator"></div>
-      <button id="menu-command" class="menu-command" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" pointer-events="box-only">
-        <label class="menu-check" data-bind-text="$item.check"></label>
+      <button id="menu-command" class="menu-command" data-bind-class="$item.class" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" pointer-events="box-only" focusable="false">
+        <div class="menu-check"><img class="menu-check-mark" src="project://assets/ui/icons/menu-check.png" data-bind-visible="$item.checked"></div>
         <label class="menu-label" data-bind-text="$item.label"></label>
         <label class="menu-shortcut" data-bind-text="$item.shortcut"></label>
-        <label class="menu-arrow" data-bind-text="$item.arrow"></label>
+        <img class="menu-arrow" src="project://assets/ui/icons/menu-arrow.png" data-bind-visible="$item.submenu">
       </button>
     </div>
   </ui-template>
   <div id="editor" data-bind-class="editor-class">
-    <div class="menu-bar" data-bind-visible="authored-menu-bar">
-      <button id="menu-file-open" data-action="menu-file-open" data-bind-text="menu-file"></button>
-      <button id="menu-edit-open" data-action="menu-edit-open" data-bind-text="menu-edit"></button>
-      <button id="menu-play-open" data-action="menu-play-open" data-bind-text="menu-play"></button>
-      <button id="menu-node-open" data-action="menu-node-open" data-bind-text="menu-node"></button>
-      <button id="menu-assets-open" data-action="menu-assets-open" data-bind-text="menu-assets"></button>
-      <button id="menu-window-open" data-action="menu-window-open" data-bind-text="menu-window"></button>
-      <button id="menu-managed-open" data-action="menu-managed-open" data-bind-text="menu-managed" data-bind-visible="managed-menu-visible"></button>
+    <div class="menu-bar" data-bind-class="menu-bar-class" data-bind-visible="authored-menu-bar">
+      <button id="menu-file-open" data-action="menu-file-open" data-bind-text="menu-file" focusable="false"></button>
+      <button id="menu-edit-open" data-action="menu-edit-open" data-bind-text="menu-edit" focusable="false"></button>
+      <button id="menu-play-open" data-action="menu-play-open" data-bind-text="menu-play" focusable="false"></button>
+      <button id="menu-node-open" data-action="menu-node-open" data-bind-text="menu-node" focusable="false"></button>
+      <button id="menu-assets-open" data-action="menu-assets-open" data-bind-text="menu-assets" focusable="false"></button>
+      <button id="menu-window-open" data-action="menu-window-open" data-bind-text="menu-window" focusable="false"></button>
+      <button id="menu-managed-open" data-action="menu-managed-open" data-bind-text="menu-managed" focusable="false"></button>
     </div>
     <div class="toolbar" data-bind-visible="floating-window">
       <button id="dock-redock" data-action="dock-redock">Dock panel</button>
@@ -458,28 +458,28 @@
       </div>
     </div>
   </div>
-  <context-menu id="menu-file" class="editor-menu" popup-placement="bottom" data-items="menu-file" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-world" class="editor-menu" popup-placement="right" data-items="menu-world" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-recent" class="editor-menu" popup-placement="right" data-items="menu-recent" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-edit" class="editor-menu" popup-placement="bottom" data-items="menu-edit" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-play" class="editor-menu" popup-placement="bottom" data-items="menu-play" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-window" class="editor-menu" popup-placement="bottom" data-items="menu-window" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-managed" class="editor-menu" popup-placement="bottom" data-items="menu-managed" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-node" class="editor-menu" popup-placement="bottom" data-items="menu-node" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-node-create" class="editor-menu" popup-placement="right" data-items="menu-node-create" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-assets" class="editor-menu" popup-placement="bottom" data-items="menu-assets" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-asset-create" class="editor-menu" popup-placement="right" data-items="menu-asset-create" data-item-template="menu-row"></context-menu>
-  <context-menu id="menu-data-assets" class="editor-menu" popup-placement="right" data-items="menu-data-assets" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-file" class="editor-menu bar-menu" popup-placement="bottom" popup-offset="2px" data-items="menu-file" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-world" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-world" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-recent" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-recent" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-edit" class="editor-menu bar-menu" popup-placement="bottom" popup-offset="2px" data-items="menu-edit" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-play" class="editor-menu bar-menu" popup-placement="bottom" popup-offset="2px" data-items="menu-play" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-window" class="editor-menu bar-menu" popup-placement="bottom" popup-offset="2px" data-items="menu-window" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-managed" class="editor-menu bar-menu" popup-placement="bottom" popup-offset="2px" data-items="menu-managed" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-node" class="editor-menu bar-menu" popup-placement="bottom" popup-offset="2px" data-items="menu-node" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-node-create" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-node-create" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-assets" class="editor-menu bar-menu" popup-placement="bottom" popup-offset="2px" data-items="menu-assets" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-asset-create" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-asset-create" data-item-template="menu-row"></context-menu>
+  <context-menu id="menu-data-assets" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-data-assets" data-item-template="menu-row"></context-menu>
   <context-menu id="structure-menu" class="editor-menu" context-menu-for="asset-structure" data-items="structure-menu" data-item-template="menu-row"></context-menu>
-  <context-menu id="structure-add-menu" class="editor-menu" popup-placement="right" data-items="structure-add-menu" data-item-template="menu-row"></context-menu>
+  <context-menu id="structure-add-menu" class="editor-menu" popup-placement="right" popup-offset="6px" data-items="structure-add-menu" data-item-template="menu-row"></context-menu>
   <context-menu id="hierarchy-menu" class="editor-menu" context-menu-for="hierarchy" data-items="hierarchy-menu" data-item-template="menu-row"></context-menu>
   <context-menu id="inspector-component-menu" class="editor-menu" data-items="inspector-component-menu" data-item-template="menu-row"></context-menu>
   <context-menu id="inspector-overrides-menu" class="editor-menu" data-items="inspector-overrides-menu" data-item-template="menu-row"></context-menu>
-  <context-menu id="hierarchy-create-menu" class="editor-menu" popup-placement="right" data-items="hierarchy-create-menu" data-item-template="menu-row"></context-menu>
+  <context-menu id="hierarchy-create-menu" class="editor-menu" popup-placement="right" popup-offset="6px" data-items="hierarchy-create-menu" data-item-template="menu-row"></context-menu>
   <context-menu id="asset-context" class="editor-menu" context-menu-for="asset-scroll" data-items="asset-context" data-item-template="menu-row"></context-menu>
-  <context-menu id="asset-context-create" class="editor-menu" popup-placement="right" data-items="asset-context-create" data-item-template="menu-row"></context-menu>
-  <context-menu id="asset-context-data" class="editor-menu" popup-placement="right" data-items="asset-context-data" data-item-template="menu-row"></context-menu>
-  <context-menu id="asset-context-view" class="editor-menu" popup-placement="right" data-items="asset-context-view" data-item-template="menu-row"></context-menu>
+  <context-menu id="asset-context-create" class="editor-menu" popup-placement="right" popup-offset="6px" data-items="asset-context-create" data-item-template="menu-row"></context-menu>
+  <context-menu id="asset-context-data" class="editor-menu" popup-placement="right" popup-offset="6px" data-items="asset-context-data" data-item-template="menu-row"></context-menu>
+  <context-menu id="asset-context-view" class="editor-menu" popup-placement="right" popup-offset="6px" data-items="asset-context-view" data-item-template="menu-row"></context-menu>
   <div id="tree-drop" data-bind-visible="tree-drop-visible"></div>
 </body>
 </html>

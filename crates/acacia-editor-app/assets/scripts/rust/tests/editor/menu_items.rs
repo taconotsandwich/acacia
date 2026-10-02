@@ -1,0 +1,226 @@
+use super::*;
+use acacia_ui_api::UiCollectionFieldId;
+use acacia_window::{WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut};
+
+pub(super) fn item(app: &App, id: &str) -> Option<WindowMenuItem> {
+    app.world
+        .resource::<WindowMenus>()
+        .get(PRIMARY_WINDOW_ID)
+        .iter()
+        .find_map(|menu| menu.item(id))
+        .cloned()
+}
+
+fn menu(app: &App, id: &str) -> Option<WindowMenu> {
+    fn find<'a>(menus: &'a [WindowMenu], id: &str) -> Option<&'a WindowMenu> {
+        menus.iter().find_map(|menu| {
+            (menu.id == id).then_some(menu).or_else(|| {
+                menu.entries.iter().find_map(|entry| match entry {
+                    WindowMenuEntry::Menu(child) => find(std::slice::from_ref(child), id),
+                    _ => None,
+                })
+            })
+        })
+    }
+    find(
+        app.world.resource::<WindowMenus>().get(PRIMARY_WINDOW_ID),
+        id,
+    )
+    .cloned()
+}
+
+fn labels(menu: &WindowMenu) -> Vec<String> {
+    menu.entries
+        .iter()
+        .map(|entry| match entry {
+            WindowMenuEntry::Menu(menu) => format!("{} >", menu.label),
+            WindowMenuEntry::Item(item) => item.label.clone(),
+            WindowMenuEntry::System(_) => "system".into(),
+            WindowMenuEntry::Separator => "-".into(),
+        })
+        .collect()
+}
+
+/// The text a row of `group` shows in `field`.
+pub(super) fn row_text(
+    app: &App,
+    entity: acacia_core::Entity,
+    group: &str,
+    key: &str,
+    field: &str,
+) -> String {
+    let rows = super::activity::rows(app, entity, group);
+    let row = rows
+        .iter()
+        .find(|row| row.key == acacia_ui::UiSelectionKey::Text(key.into()))
+        .unwrap_or_else(|| panic!("{group} has no row {key}"));
+    match row.field(UiCollectionFieldId::from_name(field)) {
+        Some(acacia_ui::UiBindingValue::Text(text)) => text.clone(),
+        other => panic!("{group} row {key} field {field}: {other:?}"),
+    }
+}
+
+/// Slint's File and Edit items: Open Project… is Ctrl+Shift+O, Rename is a
+/// bare F2, Project Settings… is Ctrl+, and always enabled, and New World,
+/// Open World… and Build Scripts need no project (`main.slint` 74-273).
+#[test]
+fn file_and_edit_items_declare_the_slint_shortcuts_and_rules() {
+    let (mut app, thread, entity) = fixture();
+    settle(&mut app);
+    let open_project = item(&app, "open-project").unwrap();
+    assert_eq!(
+        open_project.shortcut,
+        Some(WindowShortcut::new("Keyboard/O", true, true))
+    );
+    assert_eq!(
+        row_text(&app, entity, "menu-file", "open-project", "shortcut"),
+        "Ctrl+Shift+O"
+    );
+    let rename = item(&app, "rename").unwrap();
+    assert_eq!(
+        rename.shortcut,
+        Some(WindowShortcut::new("Keyboard/F2", false, false))
+    );
+    assert_eq!(
+        row_text(&app, entity, "menu-edit", "rename", "shortcut"),
+        "F2"
+    );
+    let settings = item(&app, "project-settings").unwrap();
+    assert!(settings.enabled, "Project Settings… has no enable rule");
+    assert_eq!(
+        row_text(&app, entity, "menu-edit", "project-settings", "shortcut"),
+        "Ctrl+,"
+    );
+    for id in ["new-world", "open-world", "build-scripts"] {
+        assert!(item(&app, id).unwrap().enabled, "{id} is enabled");
+    }
+    for id in ["save", "save-as", "close-world"] {
+        assert!(!item(&app, id).unwrap().enabled, "{id} needs a world");
+    }
+    // Pause keeps its shortcut while it cannot pause; Step has none.
+    let pause = item(&app, "pause").unwrap();
+    assert!(!pause.enabled);
+    assert_eq!(pause.checked, Some(false));
+    assert_eq!(
+        row_text(&app, entity, "menu-play", "pause", "shortcut"),
+        "Ctrl+Shift+P"
+    );
+    let step = item(&app, "step").unwrap();
+    assert!(!step.enabled);
+    assert_eq!(step.shortcut, None);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Slint's `commands.rename` follows the inspector: its target must be a
+/// world node and it must show one node (`commands.rs`
+/// `EditCommandState::commands`).
+#[test]
+fn rename_follows_the_inspector_target_and_its_selection_count() {
+    let (mut app, thread, _entity) = fixture();
+    let (first, second) = thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.new_world(None).is_success());
+            assert!(session.create_node().is_success());
+            let first = session.snapshot().selected_node_id;
+            assert!(session.create_node().is_success());
+            (first, session.snapshot().selected_node_id)
+        })
+        .unwrap();
+    settle(&mut app);
+    assert!(item(&app, "rename").unwrap().enabled);
+    thread
+        .handle()
+        .with_session(move |session| {
+            assert!(session.select_node(&first).is_success());
+            assert!(session.set_inspector_locked(true).is_success());
+            assert!(session.select_nodes(&[first, second]).is_success());
+        })
+        .unwrap();
+    settle(&mut app);
+    assert!(
+        item(&app, "rename").unwrap().enabled,
+        "a locked inspector shows one node"
+    );
+    thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.set_inspector_locked(false).is_success());
+        })
+        .unwrap();
+    settle(&mut app);
+    assert!(!item(&app, "rename").unwrap().enabled, "two nodes shown");
+    thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.select_project_settings().is_success());
+        })
+        .unwrap();
+    settle(&mut app);
+    assert!(!item(&app, "rename").unwrap().enabled, "no node shown");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Copy and Paste exist only in the graph edit context
+/// (`if EditorBridge.graph-edit-context-active`).
+#[test]
+fn copy_and_paste_are_absent_outside_the_graph_edit_context() {
+    let (mut app, thread, _entity) = fixture();
+    thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.new_world(None).is_success());
+            assert!(session.create_node().is_success());
+        })
+        .unwrap();
+    settle(&mut app);
+    assert!(item(&app, "copy").is_none());
+    assert!(item(&app, "paste").is_none());
+    assert_eq!(
+        labels(&menu(&app, "menu-edit").unwrap())[2..],
+        [
+            "-",
+            "Duplicate",
+            "Delete",
+            "Rename",
+            "-",
+            "Project Settings…"
+        ]
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Slint always declares the Managed menu, so its title shows and its popup
+/// opens empty; Node > Create drops the separator it would end on.
+#[test]
+fn managed_menu_shows_without_commands_and_create_ends_on_its_header() {
+    let (mut app, thread, entity) = fixture();
+    settle(&mut app);
+    let managed = menu(&app, "menu-managed").expect("Managed is always declared");
+    assert!(managed.entries.is_empty());
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let title = document.element_handle("menu-managed-open").unwrap();
+        let rect = acacia_ui::presentation_element_rect(&app.world, document, title).unwrap();
+        assert!(rect.width.get() > 0.0, "the Managed title shows");
+    }
+    menus::open(&mut app, entity, "menu-managed");
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let popup = document
+            .resolve(document.element_handle("menu-managed").unwrap())
+            .unwrap();
+        assert!(document.view().is_open_popup(popup));
+    }
+    assert_eq!(
+        labels(&menu(&app, "menu-node-create").unwrap()),
+        ["Top level (no selection)"]
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

@@ -57,6 +57,74 @@ fn file_menu_opens_and_exit_uses_the_native_document_workflow() {
     thread.stop().unwrap();
 }
 
+/// A press and its release that reach one frame together still open the
+/// menu, as a quick click on a busy first frame does.
+#[test]
+fn a_click_inside_one_frame_opens_its_menu() {
+    for leave in [false, true] {
+        quick_click(leave);
+    }
+}
+
+fn quick_click(leave: bool) {
+    let (mut app, thread, entity) = fixture();
+    let title = point(&app, entity, "menu-file-open", None);
+    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(PRIMARY_WINDOW_ID, title, &["LeftButton"]);
+    frames.drive_pointer(PRIMARY_WINDOW_ID, title, &[]);
+    if leave {
+        frames.ingest(&acacia_window::WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: acacia_window::WindowEventKind::PointerLeft {
+                pointer: acacia_window::WindowPointerId::MOUSE,
+                ends_press: false,
+            },
+        });
+    }
+    app.update();
+    app.world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .begin_frame();
+    settle(&mut app);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let popup = document
+        .resolve(document.element_handle("menu-file").unwrap())
+        .unwrap();
+    assert!(document.view().is_open_popup(popup), "leave {leave}");
+    drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Leaving the window after a click keeps the menu up.
+#[test]
+fn leaving_the_window_keeps_the_menu_open() {
+    let (mut app, thread, entity) = fixture();
+    open(&mut app, entity, "menu-file");
+    let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.ingest(&acacia_window::WindowEvent {
+        id: PRIMARY_WINDOW_ID,
+        kind: acacia_window::WindowEventKind::PointerLeft {
+            pointer: acacia_window::WindowPointerId::MOUSE,
+            ends_press: false,
+        },
+    });
+    app.update();
+    settle(&mut app);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let popup = document
+        .resolve(document.element_handle("menu-file").unwrap())
+        .unwrap();
+    assert!(document.view().is_open_popup(popup));
+    drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 #[test]
 fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
     let (mut app, thread, entity) = fixture();
@@ -73,7 +141,8 @@ fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
         let rect = acacia_ui::presentation_element_rect(&app.world, document, popup).unwrap();
         assert!(rect.x > source[0]);
     }
-    click_at(&mut app, [700.0, 400.0]);
+    // Below the File menu and beside its World submenu: away from both.
+    click_at(&mut app, [1100.0, 600.0]);
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -156,22 +225,6 @@ fn opening_a_menu_keeps_text_commands_out_of_document_history() {
     let undo = point(&app, entity, "menu-edit", Some("undo"));
     click_at(&mut app, undo);
     assert_eq!(thread.handle().read().snapshot.nodes.len(), count - 1);
-    app.shutdown().unwrap();
-    thread.stop().unwrap();
-}
-
-#[test]
-fn clicking_the_open_menu_button_dismisses_it() {
-    let (mut app, thread, entity) = fixture();
-    open(&mut app, entity, "menu-file");
-    open(&mut app, entity, "menu-file");
-    let store = app.world.resource::<UiDocumentStore>();
-    let document = store.get(entity).unwrap();
-    let popup = document
-        .resolve(document.element_handle("menu-file").unwrap())
-        .unwrap();
-    assert!(!document.view().is_open_popup(popup));
-    drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

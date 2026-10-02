@@ -127,6 +127,10 @@ pub(super) fn route_step(
                 targets = hit(state, &scrolling);
             }
             popups.note_press(&mut presses, state.view(), entity, pointers.all(), &targets);
+            // Hover is read before a menu takes the press that closes it, so the
+            // pointer stays over what it is over.
+            let hovering = targets.get(pointers.primary_index()).copied().flatten();
+            popups.take_presses(state.view(), entity, pointers.all(), &mut targets);
 
             // What every pointer on this canvas is over, in the shape the
             // readings of pointer travel -- drag routing and gesture
@@ -185,7 +189,7 @@ pub(super) fn route_step(
             // it while a button is down, wherever the pointer has travelled
             // to, and the element it is over once it has let go.
             let bound_node = pressed_node.filter(|_| pointer.any_held).or(hovered_node);
-            if state.hovered_node != hovered_node {
+            if state.hovered_node != hovering {
                 if let Some(previous) = state.hovered_node {
                     push_ui_action(
                         stream.as_deref_mut(),
@@ -201,7 +205,7 @@ pub(super) fn route_step(
                         )),
                     );
                 }
-                if let Some(current) = hovered_node {
+                if let Some(current) = hovering {
                     push_ui_action(
                         stream.as_deref_mut(),
                         entity,
@@ -216,7 +220,7 @@ pub(super) fn route_step(
                         )),
                     );
                 }
-                state.hovered_node = hovered_node;
+                state.hovered_node = hovering;
             }
 
             // What the pointer itself raises: the tooltip of what it is

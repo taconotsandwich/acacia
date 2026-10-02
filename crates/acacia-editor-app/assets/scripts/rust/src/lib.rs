@@ -38,6 +38,7 @@ pub mod profiler;
 mod projects;
 mod rename;
 mod shell_commands;
+mod shell_keys;
 mod shell_presentation;
 mod shell_surfaces;
 mod slider;
@@ -128,6 +129,7 @@ impl Update for EditorShell {
             found.extend(self.timeline.poll(&snapshot));
             found.extend(self.animation.poll(&snapshot));
             found.extend(self.graph.poll(&snapshot));
+            found.extend(self.menus.poll(&snapshot));
         }
         let dock_bounds = cx
             .resource::<UiPresentationSnapshot>()
@@ -262,6 +264,7 @@ impl Update for EditorShell {
                     .map(|mut menus| menus.take_actions(window))
             })
             .unwrap_or_default();
+        let shortcut = !menu_actions.is_empty();
         for action in menu_actions {
             if cx
                 .resource::<EditorPlatform>()
@@ -315,6 +318,7 @@ impl Update for EditorShell {
                 changed = true;
             }
         }
+        let now = cx.elapsed();
         let events: Vec<_> = cx.events::<UiActionEvent>().iter().cloned().collect();
         self.dock.begin_frame();
         for event in &events {
@@ -322,6 +326,11 @@ impl Update for EditorShell {
                 continue;
             }
             self.last_action = event.sequence();
+            changed |= cx
+                .resource_mut::<UiPresentationCommands>()
+                .is_some_and(|mut commands| {
+                    self.menus.observe(event, &self.elements, &mut commands)
+                });
             changed |= self.tree_input.observe_event(event, &session);
             if self.native_context_event(event, cx) {
                 changed = true;
@@ -400,17 +409,9 @@ impl Update for EditorShell {
                 cx.resource_mut::<UiPresentationCommands>()
                     .is_some_and(|mut commands| {
                         self.menus
-                            .handle(event, &self.elements, &mut commands, text_focused)
+                            .handle(event, &self.elements, &mut commands, text_focused, now)
                     });
-            if let Some((action, menu_text_focused)) = self.menus.take_action() {
-                if let Some(mut menus) = cx.resource_mut::<acacia_window::WindowMenus>() {
-                    menus.activate(
-                        acacia_window::WindowId(event.window()),
-                        &action,
-                        menu_text_focused,
-                    );
-                }
-            }
+            self.run_menu_item(cx, acacia_window::WindowId(event.window()));
             if menu_handled {
                 changed = true;
                 continue;
@@ -558,30 +559,7 @@ impl Update for EditorShell {
             changed |= self.assets.cancel(&session);
         } else {
             changed |= self.open_native_context(cx, &session);
-            if let (Some(frames), Some(snapshot)) = (
-                cx.resource::<WindowInputFrames>(),
-                cx.resource::<UiPresentationSnapshot>(),
-            ) {
-                let windows = cx.resource::<Windows>();
-                let windows = windows.as_deref();
-                self.viewport
-                    .keyboard(&frames, windows, &snapshot, &session);
-                if let Some(result) = self.asset_preview.input(&frames, windows, &session) {
-                    self.notifications.report(cx.elapsed(), result);
-                    changed = true;
-                }
-                if let Some(result) =
-                    self.tree_input
-                        .keyboard(&frames, window, text_focused, &snapshot, &session)
-                {
-                    self.notifications.report(cx.elapsed(), result);
-                    changed = true;
-                }
-                if let Some(result) = self.graph.keyboard(&frames, windows, &snapshot, &session) {
-                    self.notifications.report(cx.elapsed(), result);
-                    changed = true;
-                }
-            }
+            changed |= self.keyboard(cx, &session, window, text_focused, shortcut);
         }
         self.publish_shell(
             cx,
@@ -596,11 +574,11 @@ impl Update for EditorShell {
             },
         );
         // Nothing but time dismisses a message or ends a flash, so the frame
-        // that shows it is asked for ahead.
-        let now = cx.elapsed();
+        // that shows it is asked for ahead, as is the one a submenu opens on.
         let expiry = [
             self.notifications.next_expiry(now),
             self.graph.next_expiry(now),
+            self.menus.next_expiry(now),
         ]
         .into_iter()
         .flatten()

@@ -22,7 +22,6 @@ impl Target {
         self.project == snapshot.project_path
             && self.document == snapshot.world_document_path
             && self.selection == snapshot.selected_node_ids
-            && !snapshot.play_session_state.is_active()
     }
 }
 

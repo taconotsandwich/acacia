@@ -19,31 +19,28 @@ impl Graph {
         false
     }
 
+    /// Slint's Edit menu shows Copy and Paste only in the graph edit context,
+    /// where its focused graph also enables Duplicate (`main.slint` 219-252,
+    /// `EditCommandState::commands`). Delete keeps acting on the world.
     pub fn configure_menu(&self, menus: &mut [acacia_window::WindowMenu], session: &SessionHandle) {
         use acacia_window::{WindowMenuEntry, WindowMenuItem, WindowShortcut};
         let Some(menu) = menus.iter_mut().find(|menu| menu.id == "menu-edit") else {
             return;
         };
-        let graph = self.edit_context(session);
+        if !self.edit_context(session) {
+            return;
+        }
         let editable = !session.read().snapshot.play_session_state.is_active();
-        if graph {
-            let selected = session
-                .read()
-                .snapshot
-                .graph_editor
-                .as_ref()
-                .is_some_and(|graph| !graph.view.selection.is_empty());
-            for entry in &mut menu.entries {
-                if let WindowMenuEntry::Item(item) = entry {
-                    if matches!(item.id.as_str(), "duplicate" | "delete") {
-                        item.enabled = editable && selected;
-                    }
+        for entry in &mut menu.entries {
+            if let WindowMenuEntry::Item(item) = entry {
+                if item.id == "duplicate" {
+                    item.enabled = editable;
                 }
             }
         }
         for (offset, id, label, key, enabled) in [
-            (0, "copy", "Copy", "C", graph),
-            (1, "paste", "Paste", "V", graph && self.clipboard),
+            (0, "copy", "Copy", "C", true),
+            (1, "paste", "Paste", "V", self.clipboard),
         ] {
             let mut item = WindowMenuItem::new(id, label, editable && enabled);
             item.shortcut = Some(WindowShortcut::new(format!("Keyboard/{key}"), true, false));
@@ -73,7 +70,7 @@ impl Graph {
         if !self.edit_context(session) {
             return None;
         }
-        let name = ["copy", "paste", "duplicate", "delete"]
+        let name = ["copy", "paste", "duplicate"]
             .into_iter()
             .find(|name| action == UiActionId::from_name(name))?;
         let center = [self.bounds[2] / 2.0, self.bounds[3] / 2.0];
@@ -82,7 +79,6 @@ impl Graph {
             let result = match name {
                 "copy" => session.copy_graph_selection(),
                 "duplicate" => services.graph_surface().duplicate(&mut session),
-                "delete" => session.delete_selected_graph_elements().0,
                 _ => {
                     let view = session.graph_snapshot().ok_or("No graph is selected")?.view;
                     services.graph_surface().paste_at(

@@ -2,16 +2,10 @@ use super::model::item;
 use acacia_editor::{project_capabilities::EditorPackageCapabilities, state::EditorPanelSnapshot};
 use acacia_window::{WindowMenu, WindowMenuEntry as Entry};
 
+/// Slint's Assets menu (`main.slint` 388-494) has no enable rule but the
+/// data asset hint's.
 pub fn menu(snapshot: &EditorPanelSnapshot, capabilities: EditorPackageCapabilities) -> WindowMenu {
-    let editing = !snapshot.play_session_state.is_active();
-    let project = !snapshot.project_path.is_empty();
-    let mut create = vec![item(
-        "asset:folder",
-        "New Folder",
-        project && editing,
-        None,
-        true,
-    )];
+    let mut create = vec![item("asset:folder", "New Folder", true, None, true)];
     for (enabled, key, label) in [
         (capabilities.can_create_material, "material", "New Material"),
         (
@@ -21,13 +15,13 @@ pub fn menu(snapshot: &EditorPanelSnapshot, capabilities: EditorPackageCapabilit
         ),
     ] {
         if enabled {
-            create.push(item(&format!("asset:{key}"), label, editing, None, true));
+            create.push(item(&format!("asset:{key}"), label, true, None, true));
         }
     }
     let mut data: Vec<_> = snapshot
         .data_asset_types
         .iter()
-        .map(|name| item(&format!("asset:data:{name}"), name, editing, None, true))
+        .map(|name| item(&format!("asset:data:{name}"), name, true, None, true))
         .collect();
     if data.is_empty() {
         data.push(item(
@@ -55,10 +49,10 @@ pub fn menu(snapshot: &EditorPanelSnapshot, capabilities: EditorPackageCapabilit
             "ui-document",
             "New UI Document",
         ),
-        (project, "script", "New Script"),
+        (true, "script", "New Script"),
     ] {
         if enabled {
-            create.push(item(&format!("asset:{key}"), label, editing, None, true));
+            create.push(item(&format!("asset:{key}"), label, true, None, true));
         }
     }
     if capabilities.can_create_primitive_mesh {
@@ -72,7 +66,7 @@ pub fn menu(snapshot: &EditorPanelSnapshot, capabilities: EditorPackageCapabilit
             create.push(item(
                 &format!("asset:primitive:{shape}"),
                 label,
-                editing,
+                true,
                 None,
                 true,
             ));
@@ -83,19 +77,13 @@ pub fn menu(snapshot: &EditorPanelSnapshot, capabilities: EditorPackageCapabilit
         "Assets",
         vec![
             Entry::Menu(WindowMenu::new("menu-asset-create", "Create", create)),
-            item(
-                "import-asset",
-                "Import Asset…",
-                project && editing,
-                None,
-                true,
-            ),
+            item("import-asset", "Import Asset…", true, None, true),
             Entry::Separator,
-            item("asset:refresh", "Refresh Database", project, None, true),
+            item("asset:refresh", "Refresh Database", true, None, true),
             item(
                 "asset:reimport-stale",
                 "Reimport Stale Assets",
-                project && editing,
+                true,
                 None,
                 true,
             ),
