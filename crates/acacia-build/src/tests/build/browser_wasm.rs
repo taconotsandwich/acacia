@@ -67,7 +67,9 @@ fn browser_relinked_staging_and_cleanup_follow_the_selected_build_cache() {
 fn browser_test_staging_rejects_missing_or_ambiguous_relinked_output() {
     let directory = tempfile::tempdir().unwrap();
     let context = context(directory.path(), true);
-    let cache = acacia_paths::project_cache_dir(directory.path());
+    // The error names paths under the context's canonical project directory; on
+    // macOS the temporary directory sits behind the /var -> /private/var symlink.
+    let cache = acacia_paths::project_cache_dir(&context.project_dir);
     let suffix = "Debug/net10.0/browser-wasm/wasm/for-publish";
     write_native_assets(&cache.join("scripts/obj/Game").join(suffix), "ordinary");
     let output = directory.path().join("staged");
