@@ -185,4 +185,9 @@ pub fn build_mesh_geometry(
     indices.truncate(indices.len() - indices.len() % 3);
 }
 
-include!("tests/geometry/mod.rs");
+#[cfg(all(test, feature = "particles3d"))]
+#[path = "tests/geometry/mesh_tests/mod.rs"]
+mod mesh_tests;
+#[cfg(test)]
+#[path = "tests/geometry/mod.rs"]
+mod tests;

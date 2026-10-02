@@ -568,4 +568,6 @@ fn model_import_settings(
         .map_err(CliError::from)
 }
 
-include!("tests/import_model/mod.rs");
+#[cfg(test)]
+#[path = "tests/import_model/mod.rs"]
+mod tests;

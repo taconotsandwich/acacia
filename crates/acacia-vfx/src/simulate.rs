@@ -86,4 +86,6 @@ include!("simulate/collision.rs");
 include!("simulate/core.rs");
 include!("simulate/culling.rs");
 include!("simulate/systems.rs");
-include!("tests/simulate/mod.rs");
+#[cfg(test)]
+#[path = "tests/simulate/mod.rs"]
+mod tests;

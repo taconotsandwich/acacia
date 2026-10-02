@@ -411,4 +411,6 @@ fn temp_path_for(path: &Path) -> PathBuf {
 // Tests
 // ---------------------------------------------------------------------------
 
-include!("../tests/authoring/persistence/mod.rs");
+#[cfg(test)]
+#[path = "../tests/authoring/persistence/mod.rs"]
+mod tests;

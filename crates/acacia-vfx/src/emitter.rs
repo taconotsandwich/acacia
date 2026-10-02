@@ -83,4 +83,6 @@ pub enum ParticleBackend {
 include!("emitter/components.rs");
 include!("emitter/sub_emitters.rs");
 include!("emitter/runtime.rs");
-include!("tests/emitter/mod.rs");
+#[cfg(test)]
+#[path = "tests/emitter/mod.rs"]
+mod tests;

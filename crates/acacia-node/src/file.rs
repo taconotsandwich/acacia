@@ -549,4 +549,6 @@ pub fn set_component_field_value(
 
 include!("file/fields.rs");
 include!("file/metadata.rs");
-include!("tests/file/mod.rs");
+#[cfg(all(test, feature = "std"))]
+#[path = "tests/file/mod.rs"]
+mod serialized_reference_tests;

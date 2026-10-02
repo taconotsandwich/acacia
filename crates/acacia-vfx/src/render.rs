@@ -108,5 +108,9 @@ include!("render/textures.rs");
 include!("render/view.rs");
 include!("render/prepare.rs");
 include!("render/feature.rs");
-include!("tests/render/mod.rs");
-include!("tests/render/geometry_tests/mod.rs");
+#[cfg(test)]
+#[path = "tests/render/geometry_tests/mod.rs"]
+mod geometry_tests;
+#[cfg(test)]
+#[path = "tests/render/mod.rs"]
+mod tests;

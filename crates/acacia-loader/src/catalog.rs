@@ -327,4 +327,6 @@ impl ComposableCatalog {
 // Tests
 // ---------------------------------------------------------------------------
 
-include!("tests/catalog/mod.rs");
+#[cfg(test)]
+#[path = "tests/catalog/mod.rs"]
+mod tests;

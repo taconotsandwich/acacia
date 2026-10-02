@@ -63,4 +63,6 @@ include!("tiled/format.rs");
 include!("tiled/mesh.rs");
 include!("tiled/query.rs");
 include!("tiled/path.rs");
-include!("tests/tiled/mod.rs");
+#[cfg(test)]
+#[path = "tests/tiled/mod.rs"]
+mod tests;

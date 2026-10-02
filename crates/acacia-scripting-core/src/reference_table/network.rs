@@ -16,4 +16,6 @@ include!("network/graph.rs");
 include!("network/table.rs");
 include!("network/wire.rs");
 include!("network/errors.rs");
-include!("../tests/reference_table/network/mod.rs");
+#[cfg(test)]
+#[path = "../tests/reference_table/network/mod.rs"]
+mod tests;

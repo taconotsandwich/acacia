@@ -61,4 +61,6 @@ include!("render_gpu/pipelines.rs");
 include!("render_gpu/compute.rs");
 include!("render_gpu/billboard.rs");
 include!("render_gpu/feature.rs");
-include!("tests/render_gpu/mod.rs");
+#[cfg(test)]
+#[path = "tests/render_gpu/mod.rs"]
+mod tests;

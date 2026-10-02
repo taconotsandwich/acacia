@@ -145,4 +145,6 @@ include!("frontend/nodes.rs");
 include!("frontend/animation_build.rs");
 include!("frontend/animation_sampling.rs");
 include!("frontend/helpers.rs");
-include!("tests/frontend/mod.rs");
+#[cfg(test)]
+#[path = "tests/frontend/mod.rs"]
+mod tests;

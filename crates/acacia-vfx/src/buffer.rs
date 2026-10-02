@@ -389,4 +389,6 @@ impl<V: ParticleVec> ParticleBuffer<V> {
     }
 }
 
-include!("tests/buffer/mod.rs");
+#[cfg(test)]
+#[path = "tests/buffer/mod.rs"]
+mod tests;

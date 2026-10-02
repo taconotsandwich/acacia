@@ -25,7 +25,8 @@ include!("binary/write.rs");
 include!("binary/read_layout.rs");
 include!("binary/read.rs");
 #[cfg(all(test, feature = "std"))]
-include!("tests/binary/mod.rs");
+#[path = "tests/binary/mod.rs"]
+mod tests;
 #[cfg(all(test, feature = "std"))]
 include!("binary/tests.rs");
 

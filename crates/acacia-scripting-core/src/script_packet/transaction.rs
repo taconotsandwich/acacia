@@ -488,4 +488,6 @@ impl PreparedReferenceTransaction {
 
 include!("transaction/digests.rs");
 include!("transaction/error.rs");
-include!("../tests/script_packet/transaction/mod.rs");
+#[cfg(test)]
+#[path = "../tests/script_packet/transaction/mod.rs"]
+mod tests;
