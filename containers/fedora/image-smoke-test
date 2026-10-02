@@ -10,7 +10,7 @@ set -uo pipefail
 # fails the run: the software device is not part of the gate, and llvmpipe's
 # JIT may not execute under CPU emulation on the build machine.
 
-export PATH="/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/opt/gradle/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export PATH="/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 export DOTNET_ROOT=/root/.dotnet DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 RUSTC_WRAPPER=
 export JAVA_HOME=/usr/lib/jvm/java ANDROID_HOME=/opt/android-sdk
 
@@ -23,7 +23,7 @@ fi
 : "${ACACIA_IMAGE_CARGO_HACK:=}" "${ACACIA_IMAGE_CARGO_LLVM_COV:=}"
 : "${ACACIA_IMAGE_CARGO_MUTANTS:=}" "${ACACIA_IMAGE_CARGO_NEXTEST:=}"
 : "${ACACIA_IMAGE_KANI:=}" "${ACACIA_IMAGE_MIRI:=}"
-: "${ACACIA_IMAGE_JDK:=}" "${ACACIA_IMAGE_GRADLE:=}"
+: "${ACACIA_IMAGE_JDK:=}"
 : "${ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS:=}" "${ACACIA_IMAGE_ANDROID_PLATFORM_TOOLS:=}"
 : "${ACACIA_IMAGE_ANDROID_PLATFORM:=}" "${ACACIA_IMAGE_ANDROID_BUILD_TOOLS:=}"
 : "${ACACIA_IMAGE_ANDROID_NDK:=}"
@@ -138,7 +138,6 @@ check_file pipewire-alsa /etc/alsa/conf.d/99-pipewire-default.conf
 check jdk "JAVA_VERSION=\"$ACACIA_IMAGE_JDK" cat "$JAVA_HOME/release"
 check javac "javac $ACACIA_IMAGE_JDK" "$JAVA_HOME/bin/javac" -version
 check_file jmods "$JAVA_HOME/jmods/java.base.jmod"
-check gradle "Gradle $ACACIA_IMAGE_GRADLE" gradle --version
 check sdkmanager "$ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
 sdk_installed="$("$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --list_installed 2>&1 || true)"
 check platform "" sdk_package "platforms;$ACACIA_IMAGE_ANDROID_PLATFORM"

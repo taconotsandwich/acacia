@@ -3,9 +3,9 @@
 # the Rust toolchain rust-toolchain.toml pins with every target, the dotnet
 # SDK global.json pins under /root/.dotnet, and every tool .config/nextest.toml
 # and .config/dev-tools.toml pin: the cargo tools, kani with its bundle, the
-# miri nightly, and the Android build SDK (JDK, Gradle, cmdline-tools,
-# platform-tools, the platform, build-tools and the NDK). The emulator has an
-# image of its own, containers/android. The default command is a shell.
+# miri nightly, and the Android build SDK (JDK, cmdline-tools, platform-tools,
+# the platform, build-tools and the NDK). The emulator has an image of its
+# own, containers/android. The default command is a shell.
 #
 # containers/fedora/run builds this image and runs a command in it against the
 # host's session:
@@ -49,7 +49,6 @@ RUN set -eu \
        } >/pins/tools.env \
     && { \
            pin jdk jdk dev-tools.toml; \
-           pin gradle gradle dev-tools.toml; \
            pin cmdline_tools android-cmdline-tools dev-tools.toml; \
            pin cmdline_tools_build android-cmdline-tools-build dev-tools.toml; \
            pin platform_tools android-platform-tools dev-tools.toml; \
@@ -76,7 +75,7 @@ ENV LANG=en_US.UTF-8 \
     RUSTC_WRAPPER= \
     JAVA_HOME=/usr/lib/jvm/java \
     ANDROID_HOME=/opt/android-sdk \
-    PATH=/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/opt/gradle/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    PATH=/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # System packages: what the workspace needs to build and test on Fedora and to
 # reach the host's session, plus what a container needs that a desktop already
@@ -177,10 +176,11 @@ RUN set -eu \
 # The Android build SDK at the .config/dev-tools.toml pins, in a layer of its
 # own so an Android pin change rebuilds only this layer and the smoke test
 # after it: Fedora's JDK with its jmods (AGP links a JDK image for the
-# platform with jlink), Gradle in /opt/gradle, and in ANDROID_HOME the
-# cmdline-tools and platform-tools zips Google names by version, then the
-# platform, build-tools and NDK through sdkmanager, which verifies its own
-# downloads. The emulator and its system image are in containers/android.
+# platform with jlink), and in ANDROID_HOME the cmdline-tools and
+# platform-tools zips Google names by version, then the platform, build-tools
+# and NDK through sdkmanager, which verifies its own downloads. Gradle is not
+# here: each generated Android project carries the Gradle wrapper. The
+# emulator and its system image are in containers/android.
 COPY --from=pins /pins/android.env /tmp/acacia/android.env
 RUN set -eu \
     && . /tmp/acacia/android.env \
@@ -195,10 +195,6 @@ RUN set -eu \
     && dnf clean all \
     && rm -rf /var/cache/dnf /var/cache/libdnf5 \
     && expect "the JDK in $JAVA_HOME" "$(sed -nE 's/^JAVA_VERSION="([0-9]+).*/\1/p' "$JAVA_HOME/release")" "$jdk" \
-    && curl --proto '=https' --tlsv1.2 -fsSL "https://services.gradle.org/distributions/gradle-$gradle-bin.zip" -o /tmp/acacia/gradle.zip \
-    && unzip -q /tmp/acacia/gradle.zip -d /tmp/acacia \
-    && mv "/tmp/acacia/gradle-$gradle" /opt/gradle \
-    && expect "gradle --version" "$(gradle --version | sed -n 's/^Gradle //p')" "$gradle" \
     && curl --proto '=https' --tlsv1.2 -fsSL "$repository/commandlinetools-linux-${cmdline_tools_build}_latest.zip" -o /tmp/acacia/cmdline-tools.zip \
     && unzip -q /tmp/acacia/cmdline-tools.zip -d /tmp/acacia \
     && mkdir -p "$ANDROID_HOME/cmdline-tools" \
@@ -212,7 +208,6 @@ RUN set -eu \
     && "$sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;$platform" "build-tools;$build_tools" "ndk;$ndk" \
     && printf '%s\n' \
         "ACACIA_IMAGE_JDK=$jdk" \
-        "ACACIA_IMAGE_GRADLE=$gradle" \
         "ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS=$cmdline_tools" \
         "ACACIA_IMAGE_ANDROID_PLATFORM_TOOLS=$platform_tools" \
         "ACACIA_IMAGE_ANDROID_PLATFORM=$platform" \

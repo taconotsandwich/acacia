@@ -9,8 +9,8 @@ use serde::Deserialize;
 pub(crate) const INSTALL_HINT: &str =
     "run inside containers/fedora/run, or install the pinned version";
 
-/// The pins acacia-dev reads. Only the images read the Android, JDK and Gradle
-/// keys, so unknown keys are allowed.
+/// The pins acacia-dev reads. Only the images read the Android and JDK keys,
+/// so unknown keys are allowed.
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) struct DevTools {
