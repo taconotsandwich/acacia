@@ -536,7 +536,7 @@ fn plan_rejects_a_different_fixture_selection() {
         .fixture_identity(FixtureSourceKind::Shared, "sample-core")
         .unwrap_err();
 
-    assert!(error.contains("rather than shared fixture `core`"));
+    assert!(error.contains("rather than shared fixture `sample-core`"));
 }
 
 #[test]
