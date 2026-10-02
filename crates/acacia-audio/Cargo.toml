@@ -3,7 +3,6 @@ name    = "acacia-audio"
 version = "0.1.0"
 edition = "2021"
 publish = false
-autotests = false
 
 [features]
 # W7: workspace-wide `server` feature gate. See

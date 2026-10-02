@@ -31,12 +31,11 @@ impl super::MixerEngine {
     }
 }
 
-include!("tests/basic.rs");
-include!("tests/lifecycle.rs");
-include!("tests/streaming.rs");
-include!("tests/fixed_capacity.rs");
-include!("tests/allocation.rs");
+include!("basic.rs");
+include!("lifecycle.rs");
+include!("streaming.rs");
+include!("fixed_capacity.rs");
+include!("allocation.rs");
 
 #[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
-#[path = "tests/realtime.rs"]
 mod realtime;

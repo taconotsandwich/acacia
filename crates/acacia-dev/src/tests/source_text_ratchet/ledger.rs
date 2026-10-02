@@ -260,7 +260,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-shader/tests/graph_feature_boundary.rs", "graph_feature_boundary::graph_authoring_dependency_and_modules_remain_explicitly_gated"),
     ("crates/acacia-ufbx/src/tests/frontend/mod.rs", "frontend::tests::distinct_fbx_specular_sources_report_combined_slot_data_loss"),
     ("crates/acacia-ufbx/src/tests/frontend/mod.rs", "frontend::tests::first_non_base_texture_supplies_shared_uv_transform"),
-    ("crates/acacia-ufbx/src/tests/frontend/tests/uv_coordinates.rs", "tests::frontend::tests::uv_coordinates::ufbx_uvs_are_normalized_to_acacia_texture_row_order"),
+    ("crates/acacia-ufbx/src/tests/frontend/uv_coordinates.rs", "tests::frontend::tests::uv_coordinates::ufbx_uvs_are_normalized_to_acacia_texture_row_order"),
     ("crates/acacia-ui-core/src/tests/boundary_tests/mod.rs", "boundary_tests::manifest_has_no_render_window_input_or_gpu_runtime_dependencies"),
     ("crates/acacia-vfx/src/tests/gpu/mod.rs", "gpu::tests::wgsl_over_lifetime_luts_layout_matches_rust"),
     ("crates/acacia-vfx/src/tests/gpu/mod.rs", "gpu::tests::wgsl_sim_params_layout_matches_rust"),

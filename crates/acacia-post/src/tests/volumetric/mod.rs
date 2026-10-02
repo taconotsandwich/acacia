@@ -5,6 +5,8 @@ use acacia_render::feature::PipelineSlot;
 use acacia_render::RenderGraphError;
 use encase::ShaderSize;
 
+mod uniform_encoding;
+
 #[test]
 fn volumetric_id_and_name() {
     let feature = VolumetricFeature::new();

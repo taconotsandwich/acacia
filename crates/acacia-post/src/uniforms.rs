@@ -240,3 +240,7 @@ impl SsrTemporalParamsGpu {
         bytes
     }
 }
+
+#[cfg(test)]
+#[path = "tests/uniforms/mod.rs"]
+mod tests;

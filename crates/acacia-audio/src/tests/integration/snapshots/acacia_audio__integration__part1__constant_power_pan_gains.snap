@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-audio/tests/integration/part1.rs
+source: crates/acacia-audio/src/tests/integration/part1.rs
 expression: gains
 ---
 [

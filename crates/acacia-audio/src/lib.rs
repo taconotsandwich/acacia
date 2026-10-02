@@ -129,7 +129,7 @@ pub use voice::monitor::{PlaybackState, VoiceMarker, VoiceMonitor, VoiceStatus};
 use voice::fade::FadeState;
 
 #[cfg(test)]
-#[path = "../tests/integration/main.rs"]
+#[path = "tests/integration/mod.rs"]
 mod integration;
 
 #[cfg(feature = "test-support")]

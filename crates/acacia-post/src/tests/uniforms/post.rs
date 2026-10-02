@@ -1,4 +1,4 @@
-use super::uniforms::*;
+use crate::uniforms::*;
 use glam::Vec2;
 
 fn float_bytes(values: &[f32]) -> Vec<u8> {
@@ -73,7 +73,7 @@ fn every_fullscreen_upload_byte_matches_shader_words() {
 #[cfg(feature = "shader-authoring")]
 mod shader_tests {
     use super::*;
-    use crate::layout;
+    use crate::uniform_layout as layout;
     use encase::{ShaderSize, ShaderType};
     fn layouts() -> Vec<layout::Layout> {
         vec![

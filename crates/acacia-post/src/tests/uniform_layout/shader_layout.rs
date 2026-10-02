@@ -13,7 +13,7 @@ fn shader_struct(source: &str, name: &str) -> String {
 }
 
 pub fn registered_struct(variant_name: &str, name: &str) -> String {
-    let set = acacia_post::shader_registry::VARIANT_SETS
+    let set = crate::shader_registry::VARIANT_SETS
         .iter()
         .find(|set| set.name == variant_name)
         .unwrap_or_else(|| panic!("missing registered shader {variant_name}"));

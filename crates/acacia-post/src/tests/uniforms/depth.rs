@@ -1,4 +1,4 @@
-use super::{layout, uniforms::*};
+use crate::{uniform_layout as layout, uniforms::*};
 use encase::ShaderSize;
 use glam::{Mat4, UVec2, Vec2};
 

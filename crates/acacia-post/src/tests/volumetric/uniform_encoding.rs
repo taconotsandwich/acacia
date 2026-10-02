@@ -1,4 +1,4 @@
-use super::{layout, volumetric::*};
+use crate::{uniform_layout as layout, volumetric::uniforms::*};
 use glam::{Mat4, UVec3, Vec2};
 
 fn sample(seed: f32) -> VolumetricParamsGpu {

@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn ufbx_uvs_are_normalized_to_acacia_texture_row_order() {
-    let source = include_str!("../../../../tests/fixtures/textured.fbx").replace(
+    let source = include_str!("../../../tests/fixtures/textured.fbx").replace(
         "a: 0,0, 1,0, 1,1, 0,1, 0,0, 1,0, 1,1, 0,1",
         "a: 0.125,0.25, 1,0, 1,1, 0,1, 0,0, 1,0, 1,1, 0,1",
     );

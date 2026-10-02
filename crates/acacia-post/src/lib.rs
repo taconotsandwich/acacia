@@ -65,3 +65,7 @@ pub use volumetric::VolumetricFeature;
 pub use volumetric_config::VolumetricConfig;
 
 mod uniforms;
+
+#[cfg(all(test, any(feature = "post3d", feature = "shader-authoring")))]
+#[path = "tests/uniform_layout/mod.rs"]
+mod uniform_layout;

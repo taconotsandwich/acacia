@@ -165,4 +165,6 @@ include!("frontend/nodes.rs");
 include!("frontend/animation.rs");
 include!("frontend/mesh_helpers.rs");
 include!("frontend/texture_helpers.rs");
-include!("tests/frontend/mod.rs");
+#[cfg(test)]
+#[path = "tests/frontend/mod.rs"]
+mod tests;
