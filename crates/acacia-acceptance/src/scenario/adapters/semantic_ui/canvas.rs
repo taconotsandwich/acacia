@@ -1,5 +1,4 @@
 use acacia_ecs::World;
-use acacia_input::InputResource;
 use acacia_ui::systems::{
     build_canvas_state_from_doc, hit_test_canvas_at, ui_input_system, ui_layout_system,
     ui_style_resolution_system, UICanvasBuildConfig,
@@ -9,7 +8,10 @@ use acacia_ui::{
     UiActionKind, UiActionRecord, UiActionStream, UiDocumentStore,
 };
 use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
-use acacia_window::{WindowInputFrames, WindowState, PRIMARY_WINDOW_ID};
+use acacia_window::{
+    WindowEvent, WindowEventKind, WindowInputFrames, WindowState, WindowTextEvent,
+    PRIMARY_WINDOW_ID,
+};
 
 /// Compile a scenario's authored markup the way an import does, then project
 /// it into the document a canvas mounts.
@@ -62,7 +64,6 @@ impl HeadlessCanvas {
         });
         world.insert_resource(UiDocumentStore::new());
         world.insert_resource(UiActionStream::new());
-        world.insert_resource(InputResource::new());
         world.insert_resource(WindowInputFrames::default());
         let entity = world.spawn();
         world
@@ -95,16 +96,17 @@ impl HeadlessCanvas {
         self.pointer_frame(position, &[])
     }
 
+    /// Commit `text` to the window in the same frame as a pointer report, the
+    /// way a window backend reports typed text.
     pub fn type_text(&mut self, pointer_position: [f32; 2], text: &str) -> Result<(), String> {
         self.drive_pointer(pointer_position, &[])?;
-        {
-            let input = self
-                .world
-                .get_resource_mut::<InputResource>()
-                .ok_or_else(|| "headless UI input resource is absent".to_owned())?;
-            input.raw_state.keyboard.begin_frame();
-            input.raw_state.keyboard.push_text(text);
-        }
+        self.world
+            .get_resource_mut::<WindowInputFrames>()
+            .ok_or_else(|| "headless UI window frames are absent".to_owned())?
+            .ingest(&WindowEvent {
+                id: PRIMARY_WINDOW_ID,
+                kind: WindowEventKind::Text(WindowTextEvent::Committed(text.to_owned())),
+            });
         ui_input_system(&mut self.world);
         Ok(())
     }
@@ -140,11 +142,6 @@ impl HeadlessCanvas {
 
     fn pointer_frame(&mut self, position: [f32; 2], buttons: &[&str]) -> Result<(), String> {
         self.drive_pointer(position, buttons)?;
-        let input = self
-            .world
-            .get_resource_mut::<InputResource>()
-            .ok_or_else(|| "headless UI input resource is absent".to_owned())?;
-        input.raw_state.keyboard.begin_frame();
         ui_input_system(&mut self.world);
         Ok(())
     }
