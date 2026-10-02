@@ -347,6 +347,7 @@ impl AcaciaApp {
                 }
                 Err(err) => {
                     eprintln!("failed to acquire surface frame for window {}: {err}", id.0);
+                    self.recover_surface(id, &err);
                     continue;
                 }
             };
@@ -396,6 +397,38 @@ impl AcaciaApp {
             });
         }
         frames
+    }
+
+    /// Brings back a window surface that gave no frame, as wgpu documents for
+    /// each acquire error, and keeps the window's demand for one more frame
+    /// so it presents without waiting for input.
+    fn recover_surface(&mut self, id: AcaciaWindowId, err: &acacia_gpu::GpuError) {
+        let recovery = SurfaceRecovery::for_issue(err.surface_issue());
+        match recovery {
+            SurfaceRecovery::Reconfigure => {
+                let size = self.frame_target_size(id);
+                if let (Some(gpu), Some(surface)) = (
+                    self.app.world.get_resource::<GpuDevice>(),
+                    self.surfaces.get_mut(&id),
+                ) {
+                    surface.resize(&gpu, size.width, size.height);
+                }
+            }
+            SurfaceRecovery::Recreate => {
+                self.surfaces.remove(&id);
+                self.ensure_surface_for(id);
+            }
+            SurfaceRecovery::Retry => {}
+        }
+        let has_surface = self.surfaces.contains_key(&id);
+        let work = self.surface_work.entry(id).or_default();
+        if has_surface {
+            work.acquire_failed();
+        } else {
+            work.surface_gone();
+        }
+        tracing::trace!(target: "acacia_winit::frame", window = id.0, ?recovery,
+            retry = work.runnable(), "surface recovered after a failed acquire");
     }
 
     /// Draws each acquired window frame. The first runs the frame's render

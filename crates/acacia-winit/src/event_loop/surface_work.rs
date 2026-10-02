@@ -1,5 +1,6 @@
 /// Render demand survives a consumed global frame request until this window
-/// actually renders. Availability never discards that demand.
+/// actually renders. Availability never discards that demand; a surface that
+/// keeps failing to give a frame does (see [`SurfaceWork::acquire_failed`]).
 #[derive(Debug, Default)]
 pub(super) struct SurfaceWork {
     pub requested: bool,
@@ -7,10 +8,35 @@ pub(super) struct SurfaceWork {
     pub occluded: bool,
     pub minimized: bool,
     pub suspended: bool,
+    /// The current demand is the one retry a failed acquire asked for.
+    retrying: bool,
     #[cfg(not(target_arch = "wasm32"))]
     requested_at: Option<std::time::Instant>,
     #[cfg(target_arch = "wasm32")]
     requested_at: Option<f64>,
+}
+
+/// How a window's surface is brought back after it gave no frame, after
+/// wgpu's handling of each acquire result.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SurfaceRecovery {
+    /// Out of date: configure the surface again for the window's size.
+    Reconfigure,
+    /// Lost: create the surface again from its window, then configure it.
+    Recreate,
+    /// Timed out, occluded or failed otherwise: keep the surface and try
+    /// again on a later frame.
+    Retry,
+}
+
+impl SurfaceRecovery {
+    pub fn for_issue(issue: Option<acacia_gpu::SurfaceIssue>) -> Self {
+        match issue {
+            Some(acacia_gpu::SurfaceIssue::Outdated) => Self::Reconfigure,
+            Some(acacia_gpu::SurfaceIssue::Lost) => Self::Recreate,
+            _ => Self::Retry,
+        }
+    }
 }
 
 impl SurfaceWork {
@@ -27,8 +53,31 @@ impl SurfaceWork {
     }
 
     pub fn presented(&mut self) {
+        self.drop_demand();
+    }
+
+    /// The window's surface gave no frame. The demand stays for one more
+    /// frame, which draws once the surface is recovered; if that retry fails
+    /// too, the demand is dropped, so an error that persists waits for new
+    /// work instead of keeping the loop drawing.
+    pub fn acquire_failed(&mut self) {
+        if self.retrying {
+            self.drop_demand();
+        } else {
+            self.retrying = true;
+        }
+    }
+
+    /// The window's surface was lost and could not be created again, so
+    /// nothing can draw: the demand waits for new work.
+    pub fn surface_gone(&mut self) {
+        self.drop_demand();
+    }
+
+    fn drop_demand(&mut self) {
         self.requested = false;
         self.requested_at = None;
+        self.retrying = false;
     }
 
     pub fn wait_seconds(&self) -> f64 {

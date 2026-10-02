@@ -34,6 +34,18 @@ pub enum GpuError {
     AdapterPolicy(String),
 }
 
+impl GpuError {
+    /// What a surface reported when an operation on it failed, such as a
+    /// frame that could not be acquired.
+    #[must_use]
+    pub fn surface_issue(&self) -> Option<acacia_rhi::SurfaceIssue> {
+        match self {
+            Self::Rhi(acacia_rhi::RhiError::Surface(issue)) => Some(*issue),
+            _ => None,
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/error/mod.rs"]
 mod tests;

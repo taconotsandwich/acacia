@@ -101,7 +101,7 @@ impl From<AccessKitEvent> for AcaciaEvent {
 
 mod frame_timing;
 mod surface_work;
-use surface_work::SurfaceWork;
+use surface_work::{SurfaceRecovery, SurfaceWork};
 mod clipboard;
 mod input;
 #[cfg(any(target_os = "ios", test))]
