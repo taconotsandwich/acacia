@@ -1,35 +1,72 @@
-# A Fedora build environment for the acacia workspace, for building and
-# testing the Linux side locally in a container: the package list next to
-# this file, the Rust toolchain rust-toolchain.toml pins with every target,
-# the dotnet SDK global.json pins under /root/.dotnet, and the cargo tools
-# acacia-dev pins. Nothing else runs in it; the default command is a shell.
+# The acacia development image: Fedora 43 on x86_64, where the workspace's
+# Linux side builds and tests. It holds the package list next to this file,
+# the Rust toolchain rust-toolchain.toml pins with every target, the dotnet
+# SDK global.json pins under /root/.dotnet, and every tool .config/nextest.toml
+# and .config/dev-tools.toml pin: the cargo tools, kani with its bundle, the
+# miri nightly, and the Android build SDK (JDK, Gradle, cmdline-tools,
+# platform-tools, the platform, build-tools and the NDK). The emulator has an
+# image of its own, containers/android. The default command is a shell.
 #
-# Build from the repository root, which is the context (the .dockerignore
-# there keeps it to the two toolchain pins and containers/). docker, podman
-# and Apple's container all take the same line, natively for the host's
-# architecture; cross builds add --platform linux/amd64 (docker, podman) or
-# --arch amd64 (container):
+# containers/fedora/run builds this image and runs a command in it against the
+# host's session:
 #
-#   docker build -f containers/fedora/Containerfile -t acacia-fedora:43 .
-#   docker run --rm -it --security-opt seccomp=unconfined -v "$PWD":/src acacia-fedora:43
+#   containers/fedora/run just check linux
+#
+# The build context is the repository root; the .dockerignore there lets in
+# only the files the Containerfiles under containers/ copy. The image is
+# x86_64 only, and the first tool layer stops on any other architecture.
 #
 # Network-impairment tests need unshare, which the default OCI seccomp profile
-# blocks. Fedora 43 on linux/aarch64 was verified under Colima with Docker
-# 29.2.1 on 2026-08-27: without the security option unshare fails with
-# "Operation not permitted"; with it all three namespace checks pass, including
-# a live sch_netem qdisc with 1ms delay. It adds no container capabilities;
-# the user namespace supplies CAP_NET_ADMIN inside. It is preferred over
-# --cap-add=SYS_ADMIN, and --privileged is never needed.
+# blocks: without --security-opt seccomp=unconfined, unshare fails with
+# "Operation not permitted". containers/fedora/run passes that option. It adds
+# no container capabilities; the user namespace supplies CAP_NET_ADMIN inside.
+# It is preferred over --cap-add=SYS_ADMIN, and --privileged is never needed.
 #
 # `image-smoke-test` inside the image checks every tool again later.
+
+# The pins, read in a stage of their own. A missing one fails here, before
+# anything is installed. The tool layers copy only the tool pins and the
+# Android layer only the Android pins, so an Android pin change leaves the
+# tool layers cached.
+FROM docker.io/library/fedora:43 AS pins
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+COPY .config/dev-tools.toml .config/nextest.toml /pins/
+RUN set -eu \
+    && pin() { \
+           value="$(sed -nE "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*\"([^\"]*)\".*/\1/p" "/pins/$3")"; \
+           if [ -z "$value" ]; then echo "no $2 in .config/$3" >&2; exit 1; fi; \
+           printf "%s='%s'\n" "$1" "$value"; \
+       } \
+    && { \
+           pin nextest nextest-version nextest.toml; \
+           pin deny cargo-deny dev-tools.toml; \
+           pin hack cargo-hack dev-tools.toml; \
+           pin llvm_cov cargo-llvm-cov dev-tools.toml; \
+           pin machete cargo-machete dev-tools.toml; \
+           pin mutants cargo-mutants dev-tools.toml; \
+           pin kani kani-verifier dev-tools.toml; \
+           pin miri miri-toolchain dev-tools.toml; \
+       } >/pins/tools.env \
+    && { \
+           pin jdk jdk dev-tools.toml; \
+           pin gradle gradle dev-tools.toml; \
+           pin cmdline_tools android-cmdline-tools dev-tools.toml; \
+           pin cmdline_tools_build android-cmdline-tools-build dev-tools.toml; \
+           pin platform_tools android-platform-tools dev-tools.toml; \
+           pin platform android-platform dev-tools.toml; \
+           pin build_tools android-build-tools dev-tools.toml; \
+           pin ndk android-ndk dev-tools.toml; \
+       } >/pins/android.env
 
 FROM docker.io/library/fedora:43
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # RUSTC_WRAPPER is empty so a wrapper inherited from the build environment
-# cannot name a binary this image does not ship.
-ENV LANG=C.UTF-8 \
+# cannot name a binary this image does not ship. LANG names the English
+# locale glibc-langpack-en installs below. JAVA_HOME is the alternatives link
+# to the one JDK the Android layer installs.
+ENV LANG=en_US.UTF-8 \
     HOME=/root \
     RUSTUP_HOME=/root/.rustup \
     CARGO_HOME=/root/.cargo \
@@ -37,12 +74,14 @@ ENV LANG=C.UTF-8 \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1 \
     RUSTC_WRAPPER= \
-    PATH=/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    JAVA_HOME=/usr/lib/jvm/java \
+    ANDROID_HOME=/opt/android-sdk \
+    PATH=/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/opt/gradle/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-# System packages: what the workspace needs to build and test on Fedora, plus
-# what a container needs that a desktop already has: process and file tools,
-# jq for reading global.json, ICU and Kerberos for dotnet, an English
-# langpack, and just from the Fedora repos.
+# System packages: what the workspace needs to build and test on Fedora and to
+# reach the host's session, plus what a container needs that a desktop already
+# has: process and file tools, jq for reading global.json, ICU and Kerberos for
+# dotnet, the English langpack, and just and node from the Fedora repos.
 #
 # mesa-vulkan-drivers also installs ICD manifests for SoC hardware no x86_64 box
 # can have. Those are not inert: the Vulkan loader opens every manifest it finds,
@@ -54,7 +93,7 @@ RUN set -eu \
     && dnf -y install --setopt=install_weak_deps=False \
         $(grep -vE '^[[:space:]]*(#|$)' /tmp/acacia/packages.txt) \
         procps-ng findutils which ca-certificates tar gzip zstd curl jq \
-        libicu krb5-libs glibc-langpack-en just \
+        libicu krb5-libs glibc-langpack-en just nodejs \
     && for icd in asahi broadcom freedreno panfrost powervr_mesa; do \
            rm -f "/usr/share/vulkan/icd.d/${icd}_icd."*.json; \
        done \
@@ -84,36 +123,102 @@ RUN set -eu \
     && printf 'ACACIA_IMAGE_DOTNET=%s\n' "$sdk" >>/etc/acacia-image.env \
     && rm -f /tmp/acacia/dotnet-install.sh
 
-# cargo tools at the versions acacia-dev pins, from the prebuilt release
-# tarballs for the image's architecture (compiling them would take longer
-# than the rest of the build).
-ARG CARGO_DENY_VERSION=0.20.2
-ARG CARGO_MACHETE_VERSION=0.9.2
-ARG CARGO_HACK_VERSION=0.6.45
-ARG CARGO_NEXTEST_VERSION=0.9.144
+# The cargo tools, kani and the miri nightly, at the versions
+# .config/dev-tools.toml and .config/nextest.toml pin.
+COPY --from=pins /pins/tools.env /tmp/acacia/tools.env
+
+# deny, hack, llvm-cov, machete and nextest from their prebuilt x86_64 musl
+# release tarballs (compiling them would take longer than the rest of the
+# build).
 RUN set -eu \
-    && case "$(uname -m)" in \
-        x86_64) deny_triple=x86_64-unknown-linux-musl; machete_triple=x86_64-unknown-linux-musl ;; \
-        aarch64) deny_triple=aarch64-unknown-linux-musl; machete_triple=aarch64-unknown-linux-gnu ;; \
-        *) echo "no prebuilt cargo tools for $(uname -m)" >&2; exit 1 ;; \
-    esac \
-    && mkdir -p /tmp/acacia/tools \
-    && curl -fsSL "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/cargo-deny-${CARGO_DENY_VERSION}-${deny_triple}.tar.gz" \
-        | tar -xz -C /tmp/acacia/tools \
-    && install -m 0755 "$(find /tmp/acacia/tools -type f -name cargo-deny | head -n 1)" /root/.cargo/bin/cargo-deny \
-    && curl -fsSL "https://github.com/bnjbvr/cargo-machete/releases/download/v${CARGO_MACHETE_VERSION}/cargo-machete-v${CARGO_MACHETE_VERSION}-${machete_triple}.tar.gz" \
-        | tar -xz -C /tmp/acacia/tools \
-    && install -m 0755 "$(find /tmp/acacia/tools -type f -name cargo-machete | head -n 1)" /root/.cargo/bin/cargo-machete \
-    && curl -fsSL "https://github.com/taiki-e/cargo-hack/releases/download/v${CARGO_HACK_VERSION}/cargo-hack-${deny_triple}.tar.gz" \
-        | tar -xz -C /tmp/acacia/tools \
-    && install -m 0755 /tmp/acacia/tools/cargo-hack /root/.cargo/bin/cargo-hack \
-    && test "$(cargo hack --version)" = "cargo-hack ${CARGO_HACK_VERSION}" \
-    && curl -fsSL "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${CARGO_NEXTEST_VERSION}/cargo-nextest-${CARGO_NEXTEST_VERSION}-${deny_triple}.tar.gz" \
-        | tar -xz -C /tmp/acacia/tools \
-    && install -m 0755 /tmp/acacia/tools/cargo-nextest /root/.cargo/bin/cargo-nextest \
-    && printf 'ACACIA_IMAGE_CARGO_NEXTEST=%s\n' "$CARGO_NEXTEST_VERSION" >>/etc/acacia-image.env \
-    && printf 'ACACIA_IMAGE_CARGO_HACK=%s\n' "$CARGO_HACK_VERSION" >>/etc/acacia-image.env \
-    && printf 'ACACIA_IMAGE_CARGO_DENY=%s\nACACIA_IMAGE_CARGO_MACHETE=%s\n' "$CARGO_DENY_VERSION" "$CARGO_MACHETE_VERSION" >>/etc/acacia-image.env \
+    && . /tmp/acacia/tools.env \
+    && if [ "$(uname -m)" != x86_64 ]; then echo "this image is x86_64 only, not $(uname -m)" >&2; exit 1; fi \
+    && triple=x86_64-unknown-linux-musl \
+    && fetch() { \
+           mkdir -p "/tmp/acacia/$1" \
+           && curl --proto '=https' --tlsv1.2 -fsSL "$2" | tar -xz -C "/tmp/acacia/$1" \
+           && install -m 0755 "$(find "/tmp/acacia/$1" -type f -name "$1")" "/root/.cargo/bin/$1"; \
+       } \
+    && fetch cargo-deny "https://github.com/EmbarkStudios/cargo-deny/releases/download/$deny/cargo-deny-$deny-$triple.tar.gz" \
+    && fetch cargo-hack "https://github.com/taiki-e/cargo-hack/releases/download/v$hack/cargo-hack-$triple.tar.gz" \
+    && fetch cargo-llvm-cov "https://github.com/taiki-e/cargo-llvm-cov/releases/download/v$llvm_cov/cargo-llvm-cov-$triple.tar.gz" \
+    && fetch cargo-machete "https://github.com/bnjbvr/cargo-machete/releases/download/v$machete/cargo-machete-v$machete-$triple.tar.gz" \
+    && fetch cargo-nextest "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-$nextest/cargo-nextest-$nextest-$triple.tar.gz" \
+    && test "$(cargo hack --version)" = "cargo-hack $hack" \
+    && printf '%s\n' \
+        "ACACIA_IMAGE_CARGO_DENY=$deny" \
+        "ACACIA_IMAGE_CARGO_HACK=$hack" \
+        "ACACIA_IMAGE_CARGO_LLVM_COV=$llvm_cov" \
+        "ACACIA_IMAGE_CARGO_MACHETE=$machete" \
+        "ACACIA_IMAGE_CARGO_NEXTEST=$nextest" \
+        >>/etc/acacia-image.env \
+    && rm -rf /tmp/acacia/cargo-*
+
+# cargo-mutants and kani-verifier, compiled by cargo install. `cargo kani
+# setup` then unpacks kani's bundle into /root/.kani and installs the nightly
+# toolchain the bundle names.
+RUN set -eu \
+    && . /tmp/acacia/tools.env \
+    && cargo install --locked --version "$mutants" cargo-mutants \
+    && cargo install --locked --version "$kani" kani-verifier \
+    && cargo kani setup \
+    && printf '%s\n' "ACACIA_IMAGE_CARGO_MUTANTS=$mutants" "ACACIA_IMAGE_KANI=$kani" >>/etc/acacia-image.env \
+    && rm -rf /root/.cargo/registry /root/.cargo/git /root/.rustup/downloads /root/.rustup/tmp
+
+# The miri nightly with miri and rust-src, and the sysroot `cargo miri setup`
+# builds for it into /root/.cache/miri.
+RUN set -eu \
+    && . /tmp/acacia/tools.env \
+    && rustup toolchain install "$miri" --profile minimal --component miri --component rust-src \
+    && cargo +"$miri" miri setup \
+    && printf 'ACACIA_IMAGE_MIRI=%s\n' "$miri" >>/etc/acacia-image.env \
+    && rm -rf /tmp/acacia /root/.cargo/registry /root/.cargo/git /root/.rustup/downloads /root/.rustup/tmp
+
+# The Android build SDK at the .config/dev-tools.toml pins, in a layer of its
+# own so an Android pin change rebuilds only this layer and the smoke test
+# after it: Fedora's JDK with its jmods (AGP links a JDK image for the
+# platform with jlink), Gradle in /opt/gradle, and in ANDROID_HOME the
+# cmdline-tools and platform-tools zips Google names by version, then the
+# platform, build-tools and NDK through sdkmanager, which verifies its own
+# downloads. The emulator and its system image are in containers/android.
+COPY --from=pins /pins/android.env /tmp/acacia/android.env
+RUN set -eu \
+    && . /tmp/acacia/android.env \
+    && expect() { \
+           if [ "$2" != "$3" ]; then echo "$1 is ${2:-missing}, not $3" >&2; exit 1; fi; \
+       } \
+    && revision() { \
+           sed -nE 's/^[[:space:]]*Pkg\.Revision[[:space:]]*=[[:space:]]*([^[:space:]]*)[[:space:]]*$/\1/p' "$1/source.properties"; \
+       } \
+    && repository=https://dl.google.com/android/repository \
+    && dnf -y install --setopt=install_weak_deps=False "java-$jdk-openjdk-devel" "java-$jdk-openjdk-jmods" \
+    && dnf clean all \
+    && rm -rf /var/cache/dnf /var/cache/libdnf5 \
+    && expect "the JDK in $JAVA_HOME" "$(sed -nE 's/^JAVA_VERSION="([0-9]+).*/\1/p' "$JAVA_HOME/release")" "$jdk" \
+    && curl --proto '=https' --tlsv1.2 -fsSL "https://services.gradle.org/distributions/gradle-$gradle-bin.zip" -o /tmp/acacia/gradle.zip \
+    && unzip -q /tmp/acacia/gradle.zip -d /tmp/acacia \
+    && mv "/tmp/acacia/gradle-$gradle" /opt/gradle \
+    && expect "gradle --version" "$(gradle --version | sed -n 's/^Gradle //p')" "$gradle" \
+    && curl --proto '=https' --tlsv1.2 -fsSL "$repository/commandlinetools-linux-${cmdline_tools_build}_latest.zip" -o /tmp/acacia/cmdline-tools.zip \
+    && unzip -q /tmp/acacia/cmdline-tools.zip -d /tmp/acacia \
+    && mkdir -p "$ANDROID_HOME/cmdline-tools" \
+    && mv /tmp/acacia/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest" \
+    && expect "cmdline-tools $cmdline_tools_build" "$(revision "$ANDROID_HOME/cmdline-tools/latest")" "$cmdline_tools" \
+    && curl --proto '=https' --tlsv1.2 -fsSL "$repository/platform-tools_r$platform_tools-linux.zip" -o /tmp/acacia/platform-tools.zip \
+    && unzip -q /tmp/acacia/platform-tools.zip -d "$ANDROID_HOME" \
+    && expect platform-tools "$(revision "$ANDROID_HOME/platform-tools")" "$platform_tools" \
+    && sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+    && { yes || true; } | "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null \
+    && "$sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;$platform" "build-tools;$build_tools" "ndk;$ndk" \
+    && printf '%s\n' \
+        "ACACIA_IMAGE_JDK=$jdk" \
+        "ACACIA_IMAGE_GRADLE=$gradle" \
+        "ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS=$cmdline_tools" \
+        "ACACIA_IMAGE_ANDROID_PLATFORM_TOOLS=$platform_tools" \
+        "ACACIA_IMAGE_ANDROID_PLATFORM=$platform" \
+        "ACACIA_IMAGE_ANDROID_BUILD_TOOLS=$build_tools" \
+        "ACACIA_IMAGE_ANDROID_NDK=$ndk" \
+        >>/etc/acacia-image.env \
     && rm -rf /tmp/acacia
 
 # The smoke test, which also runs here so a broken image never finishes

@@ -1,0 +1,123 @@
+# The acacia Android device image: the emulator, platform-tools and the x86_64
+# google_apis system image at the .config/dev-tools.toml pins, under
+# /opt/android-sdk on Fedora 43, with the AVD `acacia`. Its command, `device`,
+# starts the adb server and then the emulator, headless.
+#
+# containers/android/run builds this image and starts or stops the device:
+#
+#   containers/android/run up
+#   containers/android/run down
+#
+# The build context is the repository root, as for containers/fedora. The
+# emulator needs /dev/kvm, which run passes in, and renders with swiftshader,
+# so the container needs no GPU. There is no JDK and no avdmanager: the AVD is
+# the two ini files avdmanager would write.
+
+# The pins, read in a stage of their own. A missing one fails here, before
+# anything is downloaded.
+FROM docker.io/library/fedora:43 AS pins
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+COPY .config/dev-tools.toml /pins/
+RUN set -eu \
+    && pin() { \
+           value="$(sed -nE "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*\"([^\"]*)\".*/\1/p" /pins/dev-tools.toml)"; \
+           if [ -z "$value" ]; then echo "no $2 in .config/dev-tools.toml" >&2; exit 1; fi; \
+           printf "%s='%s'\n" "$1" "$value"; \
+       } \
+    && { \
+           pin platform_tools android-platform-tools; \
+           pin emulator_build android-emulator-build; \
+           pin system_image android-system-image; \
+       } >/pins/device.env
+
+FROM docker.io/library/fedora:43
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+ENV ANDROID_HOME=/opt/android-sdk \
+    PATH=/opt/android-sdk/platform-tools:/opt/android-sdk/emulator:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# The zips Google names by version: platform-tools, the emulator and the
+# system image, each checked against its pins once unpacked, and then the AVD
+# `acacia` on that image. This layer comes before the libraries below, so a
+# change to that list never downloads these again. platforms/ stays empty: the
+# emulator takes a directory as an SDK only when it holds both platforms/ and
+# platform-tools/.
+COPY --from=pins /pins/device.env /tmp/acacia/device.env
+RUN set -eu \
+    && . /tmp/acacia/device.env \
+    && api="${system_image%%_r*}" \
+    && image="$ANDROID_HOME/system-images/android-$api/google_apis/x86_64" \
+    && property() { \
+           sed -nE "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*([^[:space:]]*)[[:space:]]*\$/\1/p" "$1/source.properties"; \
+       } \
+    && expect() { \
+           if [ "$2" != "$3" ]; then echo "$1 is ${2:-missing}, not $3" >&2; exit 1; fi; \
+       } \
+    && fetch() { \
+           curl --proto '=https' --tlsv1.2 -fsSL "https://dl.google.com/android/repository/$1" -o /tmp/acacia/package.zip \
+           && unzip -q /tmp/acacia/package.zip -d "$2" \
+           && rm /tmp/acacia/package.zip; \
+       } \
+    && dnf -y install --setopt=install_weak_deps=False curl unzip \
+    && dnf clean all \
+    && rm -rf /var/cache/dnf /var/cache/libdnf5 \
+    && mkdir -p "$ANDROID_HOME/platforms" "$(dirname "$image")" \
+    && fetch "platform-tools_r$platform_tools-linux.zip" "$ANDROID_HOME" \
+    && fetch "emulator-linux_x64-$emulator_build.zip" "$ANDROID_HOME" \
+    && fetch "sys-img/google_apis/x86_64-$system_image.zip" "$(dirname "$image")" \
+    && expect platform-tools "$(property "$ANDROID_HOME/platform-tools" 'Pkg\.Revision')" "$platform_tools" \
+    && expect "emulator build" "$(property "$ANDROID_HOME/emulator" 'Pkg\.BuildId')" "$emulator_build" \
+    && expect "system image revision" "$(property "$image" 'Pkg\.Revision')" "$((10#${system_image##*_r}))" \
+    && expect "system image API level" "$(property "$image" 'AndroidVersion\.ApiLevel')" "$api" \
+    && expect "system image ABI" "$(property "$image" 'SystemImage\.Abi')" x86_64 \
+    && mkdir -p /root/.android/avd/acacia.avd \
+    && printf '%s\n' \
+        avd.ini.encoding=UTF-8 \
+        path=/root/.android/avd/acacia.avd \
+        path.rel=avd/acacia.avd \
+        "target=android-$api" \
+        >/root/.android/avd/acacia.ini \
+    && printf '%s\n' \
+        PlayStore.enabled=false \
+        abi.type=x86_64 \
+        avd.ini.encoding=UTF-8 \
+        disk.dataPartition.size=6G \
+        hw.cpu.arch=x86_64 \
+        hw.cpu.ncore=4 \
+        hw.gpu.enabled=yes \
+        hw.gpu.mode=swiftshader_indirect \
+        hw.lcd.density=420 \
+        hw.lcd.height=2400 \
+        hw.lcd.width=1080 \
+        hw.ramSize=3072 \
+        "image.sysdir.1=system-images/android-$api/google_apis/x86_64/" \
+        "tag.display=Google APIs" \
+        tag.id=google_apis \
+        "target=android-$api" \
+        >/root/.android/avd/acacia.avd/config.ini \
+    && rm -rf /tmp/acacia
+
+# The emulator's runtime libraries from Fedora. Then ldd checks the emulator,
+# its headless qemu and swiftshader against its own bundled libraries and these,
+# and fails the build naming each file and each library still not found.
+RUN set -eu \
+    && dnf -y install --setopt=install_weak_deps=False \
+        dbus-libs fontconfig libX11 libXcomposite libXcursor libXdamage libXext \
+        libXfixes libXi libglvnd-glx libxcb ncurses-compat-libs nss pulseaudio-libs \
+        zlib-ng-compat \
+    && dnf clean all \
+    && rm -rf /var/cache/dnf /var/cache/libdnf5 \
+    && cd "$ANDROID_HOME/emulator" \
+    && missing="" \
+    && for file in emulator qemu/linux-x86_64/qemu-system-x86_64-headless lib64/gles_swiftshader/*.so; do \
+           if [ ! -f "$file" ]; then missing="$missing $file (no such file);"; continue; fi; \
+           libs="$(LD_LIBRARY_PATH="$PWD/lib64:$PWD/lib64/qt/lib:$PWD/lib64/gles_swiftshader" ldd "$file" 2>&1 \
+               | sed -nE 's/^[[:space:]]*([^[:space:]]+) => not found.*/\1/p' | tr '\n' ' ')"; \
+           if [ -n "$libs" ]; then missing="$missing $file: $libs;"; fi; \
+       done \
+    && if [ -n "$missing" ]; then echo "libraries not found:$missing" >&2; exit 1; fi
+
+COPY containers/android/device /usr/local/bin/device
+RUN chmod 0755 /usr/local/bin/device
+CMD ["/usr/local/bin/device"]

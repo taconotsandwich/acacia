@@ -1,4 +1,5 @@
 .cargo/config.toml
+.config/dev-tools.toml
 .config/just/coverage.just
 .config/just/maintenance.just
 .config/nextest.toml
@@ -323,6 +324,7 @@ crates/acacia-dev/src/cargo_hack/platforms.rs
 crates/acacia-dev/src/cargo_hack/selections.rs
 crates/acacia-dev/src/cargo_hack/snapshot.rs
 crates/acacia-dev/src/complexity.rs
+crates/acacia-dev/src/dev_tools.rs
 crates/acacia-dev/src/engine_packages.rs
 crates/acacia-dev/src/formal.rs
 crates/acacia-dev/src/formal/artifacts.rs

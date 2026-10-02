@@ -1,11 +1,13 @@
 use std::{
     ffi::{OsStr, OsString},
-    fmt,
+    fmt, io,
     path::Path,
     process::{Command, Output},
 };
 
 use serde::Deserialize;
+
+use crate::dev_tools::{INSTALL_HINT, PINS};
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct Version {
@@ -101,10 +103,17 @@ struct WorkspacePackage {
     rust_version: String,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Debug, Deserialize)]
+struct NextestConfig {
+    #[serde(rename = "nextest-version")]
+    nextest_version: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 struct ToolchainPins {
     rust: Version,
     dotnet: Version,
+    nextest: String,
 }
 
 impl ToolchainPins {
@@ -163,40 +172,63 @@ impl ToolchainPins {
         }
         let dotnet = Version::parse(&dotnet_config.sdk.version, "global.json SDK version")?;
 
-        Ok(Self { rust, dotnet })
+        let nextest_path = root.join(".config/nextest.toml");
+        let nextest_file = read_text(&nextest_path)?;
+        let nextest_config: NextestConfig = toml::from_str(&nextest_file)
+            .map_err(|error| format!("parse {}: {error}", nextest_path.display()))?;
+
+        Ok(Self {
+            rust,
+            dotnet,
+            nextest: nextest_config.nextest_version,
+        })
     }
 }
 
+/// Probes every pinned toolchain and tool, then reports every mismatch at once.
 pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
         return Err("usage: just check toolchain".to_string());
     }
     let root = super::workspace_root()?;
     let pins = ToolchainPins::load(&root)?;
-    crate::cargo_hack::require_version(&root, |command| {
-        crate::verify::run_captured_command(command, None, crate::verify::VERIFIER_HELPER_TIMEOUT)
-    })?;
-
     let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"));
-    let rustc_output = command_output(&root, &rustc, &["--version"])?;
-    let active_rust = parse_rustc_output(&rustc_output)?;
-    if active_rust != pins.rust {
-        return Err(format!(
-            "active rustc {active_rust} does not match rust-toolchain.toml pin {}",
-            pins.rust
+    let mut checks = vec![
+        check_rustc(pins.rust, probe(&root, command(rustc, &["--version"]))),
+        check_dotnet(pins.dotnet, probe(&root, command("dotnet", &["--version"]))),
+    ];
+    for (tool, pin) in [
+        ("deny", &PINS.cargo_deny),
+        ("hack", &PINS.cargo_hack),
+        ("llvm-cov", &PINS.cargo_llvm_cov),
+        ("machete", &PINS.cargo_machete),
+        ("mutants", &PINS.cargo_mutants),
+        ("nextest", &pins.nextest),
+    ] {
+        checks.push(check_cargo_tool(
+            tool,
+            pin,
+            probe(&root, cargo_version(tool)),
         ));
     }
-
-    let dotnet_output = command_output(&root, OsStr::new("dotnet"), &["--version"])?;
-    let active_dotnet = Version::parse(dotnet_output.trim(), "active dotnet SDK version")?;
-    if active_dotnet != pins.dotnet {
-        return Err(format!(
-            "active dotnet SDK {active_dotnet} does not match global.json exact pin {}",
-            pins.dotnet
-        ));
-    }
-
-    println!("active toolchains satisfy pins: rustc {active_rust}, dotnet SDK {active_dotnet}");
+    checks.push(check_kani(
+        &PINS.kani_verifier,
+        crate::kani::require_setup(&root, &PINS.kani_verifier)
+            .and_then(|()| probe(&root, cargo_version("kani"))),
+    ));
+    let miri = PINS.miri_toolchain.as_str();
+    checks.push(check_miri(
+        miri,
+        probe(
+            &root,
+            command(
+                "rustup",
+                &["component", "list", "--installed", "--toolchain", miri],
+            ),
+        ),
+    ));
+    checks.push(check_node(probe(&root, command("node", &["--version"]))));
+    println!("{}", report(checks)?);
     println!(
         "rust-toolchain.toml pins all {} required targets and {} required components",
         REQUIRED_RUST_TARGETS.len(),
@@ -231,28 +263,6 @@ fn read_text(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|error| format!("read {}: {error}", path.display()))
 }
 
-fn command_output(root: &Path, program: &OsStr, args: &[&str]) -> Result<String, String> {
-    let output = Command::new(program)
-        .current_dir(root)
-        .args(args)
-        .output()
-        .map_err(|error| format!("failed to start {program:?}: {error}"))?;
-    successful_stdout(program, output)
-}
-
-fn successful_stdout(program: &OsStr, output: Output) -> Result<String, String> {
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!(
-            "{program:?} version check failed with {}: {}",
-            output.status,
-            stderr.trim()
-        ));
-    }
-    String::from_utf8(output.stdout)
-        .map_err(|error| format!("{program:?} version output was not UTF-8: {error}"))
-}
-
 fn parse_rustc_output(output: &str) -> Result<Version, String> {
     let mut words = output.split_whitespace();
     if words.next() != Some("rustc") {
@@ -268,6 +278,153 @@ fn parse_rustc_output(output: &str) -> Result<Version, String> {
         )
     })?;
     Version::parse(version, "active rustc version")
+}
+
+fn command(program: impl AsRef<OsStr>, args: &[&str]) -> Command {
+    let mut command = Command::new(program);
+    command.args(args);
+    command
+}
+
+fn cargo_version(tool: &str) -> Command {
+    let mut command = crate::cargo_subcommand_command(tool);
+    command.arg("--version");
+    command
+}
+
+/// Runs a version probe from the workspace root and returns its stdout. rustup
+/// installs a missing toolchain to answer a probe unless auto-install is off,
+/// and the check must never install.
+fn probe(root: &Path, mut command: Command) -> Result<String, String> {
+    let label = std::iter::once(command.get_program())
+        .chain(command.get_args())
+        .map(|part| part.to_string_lossy())
+        .collect::<Vec<_>>()
+        .join(" ");
+    command.current_dir(root).env("RUSTUP_AUTO_INSTALL", "0");
+    captured_stdout(
+        &label,
+        crate::verify::run_captured_command(
+            &mut command,
+            None,
+            crate::verify::VERIFIER_HELPER_TIMEOUT,
+        ),
+    )
+}
+
+/// The stdout of a finished probe, or why there is none.
+fn captured_stdout(command: &str, output: io::Result<Output>) -> Result<String, String> {
+    let output = output.map_err(|error| format!("could not run `{command}`: {error}"))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let reason = stderr
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .unwrap_or("no output");
+        return Err(format!(
+            "`{command}` failed with {}: {reason}",
+            crate::exit_status_label(output.status)
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+// Each check below turns one probe into a summary when the pin holds, or into
+// the failure line `report` lists.
+
+fn check_rustc(pin: Version, output: Result<String, String>) -> Result<String, String> {
+    match output.and_then(|output| parse_rustc_output(&output)) {
+        Ok(active) if active == pin => Ok(format!("rustc {active}")),
+        Ok(active) => Err(format!("rustc {pin} (rust-toolchain.toml): found {active}")),
+        Err(error) => Err(format!("rustc {pin} (rust-toolchain.toml): {error}")),
+    }
+}
+
+fn check_dotnet(pin: Version, output: Result<String, String>) -> Result<String, String> {
+    match output.and_then(|output| Version::parse(output.trim(), "active dotnet SDK version")) {
+        Ok(active) if active == pin => Ok(format!("dotnet SDK {active}")),
+        Ok(active) => Err(format!("dotnet SDK {pin} (global.json): found {active}")),
+        Err(error) => Err(format!("dotnet SDK {pin} (global.json): {error}")),
+    }
+}
+
+/// The first line of `cargo <tool> --version` must hold the pin as a whole word:
+/// cargo-machete prints only the version, and cargo-nextest appends its commit.
+fn check_cargo_tool(
+    tool: &str,
+    pin: &str,
+    output: Result<String, String>,
+) -> Result<String, String> {
+    let output = output.map_err(|error| format!("cargo-{tool} {pin}: {error}"))?;
+    let first = output.lines().next().unwrap_or_default().trim();
+    if first.split_whitespace().any(|word| word == pin) {
+        Ok(format!("cargo-{tool} {pin}"))
+    } else {
+        Err(format!("cargo-{tool} {pin}: found {first:?}"))
+    }
+}
+
+fn check_kani(pin: &str, output: Result<String, String>) -> Result<String, String> {
+    let output = output.map_err(|error| format!("cargo-kani {pin}: {error}"))?;
+    crate::kani::validate_version(&output, pin)?;
+    Ok(format!("cargo-kani {pin}"))
+}
+
+/// The pinned nightly needs `rust-src` and miri, which rustup lists as
+/// `miri-<host>`.
+fn check_miri(toolchain: &str, output: Result<String, String>) -> Result<String, String> {
+    let output = output.map_err(|error| format!("miri toolchain {toolchain}: {error}"))?;
+    let components = output.lines().map(str::trim).collect::<Vec<_>>();
+    let mut missing = Vec::new();
+    if !components
+        .iter()
+        .any(|component| *component == "miri" || component.starts_with("miri-"))
+    {
+        missing.push("miri");
+    }
+    if !components.contains(&"rust-src") {
+        missing.push("rust-src");
+    }
+    if missing.is_empty() {
+        Ok(format!("miri toolchain {toolchain}"))
+    } else {
+        Err(format!(
+            "miri toolchain {toolchain}: missing {}",
+            missing.join(", ")
+        ))
+    }
+}
+
+/// node is not pinned; it only has to run.
+fn check_node(output: Result<String, String>) -> Result<String, String> {
+    output
+        .map(|version| format!("node {}", version.trim()))
+        .map_err(|error| format!("node: {error}"))
+}
+
+/// Names every satisfied pin, or lists every failure followed by the install hint
+/// once.
+fn report(checks: Vec<Result<String, String>>) -> Result<String, String> {
+    let mut satisfied = Vec::new();
+    let mut failures = Vec::new();
+    for check in checks {
+        match check {
+            Ok(summary) => satisfied.push(summary),
+            Err(failure) => failures.push(failure),
+        }
+    }
+    if failures.is_empty() {
+        return Ok(format!(
+            "active toolchains and tools satisfy pins: {}",
+            satisfied.join(", ")
+        ));
+    }
+    Err(format!(
+        "{} toolchain pin check(s) failed:\n  {}\n{INSTALL_HINT}",
+        failures.len(),
+        failures.join("\n  ")
+    ))
 }
 
 #[cfg(test)]

@@ -44,7 +44,7 @@ fn gate_description(command: &str) -> Option<&'static str> {
         "complexity" => Some("Check function complexity against the workspace ceiling."),
         "line-cap" => Some("Check the 640-line source limit and recorded exceptions."),
         "nativeaot" => Some("Compile and link the managed engine through NativeAOT."),
-        "toolchain" => Some("Verify active Rust and .NET toolchains match repository pins."),
+        "toolchain" => Some("Verify active toolchains and tools match repository pins."),
         _ => None,
     }
 }

@@ -1,6 +1,8 @@
 use serde::Deserialize;
 use std::collections::BTreeSet;
 
+use crate::dev_tools::PINS;
+
 #[derive(Deserialize)]
 struct Export {
     metadata: Metadata,
@@ -86,8 +88,8 @@ pub(super) fn qualify(bytes: &[u8], expected: &[&str]) -> Result<(), String> {
     let export: Export =
         serde_json::from_slice(bytes).map_err(|error| format!("invalid Kani export: {error}"))?;
     if export.metadata.version != "1.0"
-        || export.metadata.kani_version != super::VERSION
-        || export.tools.kani != super::VERSION
+        || export.metadata.kani_version != PINS.kani_verifier
+        || export.tools.kani != PINS.kani_verifier
         || Some(export.metadata.target.as_str()) != crate::verify::current_host_triple()
         || export.tools.rustc != super::RUSTC_VERSION
         || export.tools.cbmc != format!("{} (cbmc-{})", super::CBMC_VERSION, super::CBMC_VERSION)

@@ -183,7 +183,7 @@ fn ensure_csproj_noop_when_exists() {
 fn exact_dotnet_global_json_is_accepted_without_replacement() {
     for expected in [
         include_bytes!("../../../../../global.json").as_slice(),
-        b"{\r\n  \"sdk\" : {\r\n    \"allowPrerelease\" : false,\r\n    \"rollForward\" : \"disable\",\r\n    \"version\" : \"10.0.400\"\r\n  }\r\n}\r\n".as_slice(),
+        b"{\r\n  \"sdk\" : {\r\n    \"allowPrerelease\" : false,\r\n    \"rollForward\" : \"disable\",\r\n    \"version\" : \"10.0.401\"\r\n  }\r\n}\r\n".as_slice(),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("global.json");
@@ -208,19 +208,19 @@ fn mismatched_dotnet_global_json_is_rejected_and_preserved() {
         ),
         (
             "conflicting roll-forward policy",
-            r#"{"sdk":{"version":"10.0.400","rollForward":"latestPatch","allowPrerelease":false}}"#,
+            r#"{"sdk":{"version":"10.0.401","rollForward":"latestPatch","allowPrerelease":false}}"#,
         ),
         (
             "conflicting prerelease policy",
-            r#"{"sdk":{"version":"10.0.400","rollForward":"disable","allowPrerelease":true}}"#,
+            r#"{"sdk":{"version":"10.0.401","rollForward":"disable","allowPrerelease":true}}"#,
         ),
         (
             "extra SDK policy",
-            r#"{"sdk":{"version":"10.0.400","rollForward":"disable","allowPrerelease":false,"paths":[]}}"#,
+            r#"{"sdk":{"version":"10.0.401","rollForward":"disable","allowPrerelease":false,"paths":[]}}"#,
         ),
         (
             "extra root policy",
-            r#"{"sdk":{"version":"10.0.400","rollForward":"disable","allowPrerelease":false},"msbuild-sdks":{}}"#,
+            r#"{"sdk":{"version":"10.0.401","rollForward":"disable","allowPrerelease":false},"msbuild-sdks":{}}"#,
         ),
     ];
 
@@ -233,7 +233,7 @@ fn mismatched_dotnet_global_json_is_rejected_and_preserved() {
 
         assert_eq!(std::fs::read_to_string(&path).unwrap(), custom, "{case}");
         let message = error.to_string();
-        assert!(message.contains("10.0.400"), "{case}");
+        assert!(message.contains("10.0.401"), "{case}");
         assert!(message.contains("\"rollForward\": \"disable\""), "{case}");
     }
 }

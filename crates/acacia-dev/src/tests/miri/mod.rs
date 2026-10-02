@@ -1,3 +1,5 @@
+use std::ffi::OsStr;
+
 use super::*;
 
 #[test]
@@ -37,4 +39,12 @@ fn a_missing_toolchain_reports_how_to_complete_validation() {
     let error = report(Err("toolchain unavailable".to_owned())).unwrap_err();
     assert!(error.contains("not run"));
     assert!(error.contains(INSTALL_HINT));
+}
+
+#[test]
+fn rustup_may_not_install_the_pinned_nightly() {
+    let command = cargo_command(Path::new("/workspace"), &probe_args());
+    let envs = command.get_envs().collect::<Vec<_>>();
+    assert!(envs.contains(&(OsStr::new("RUSTUP_AUTO_INSTALL"), Some(OsStr::new("0")))));
+    assert!(envs.contains(&(OsStr::new("RUSTUP_TOOLCHAIN"), None)));
 }

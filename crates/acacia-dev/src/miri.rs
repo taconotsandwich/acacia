@@ -9,13 +9,7 @@ use std::{
     process::{Command, Output},
 };
 
-/// The toolchain every command names. See the module note on why it is spelled
-/// rather than inherited.
-const TOOLCHAIN: &str = "+nightly-2026-04-15";
-
-/// What to install on a host that cannot run the pass.
-const INSTALL_HINT: &str =
-    "rustup toolchain install nightly-2026-04-15 --component miri --component rust-src";
+use crate::dev_tools::{INSTALL_HINT, PINS};
 
 /// The crate under interpretation.
 const PACKAGE: &str = "acacia-script-rs";
@@ -72,8 +66,7 @@ pub(super) fn miri(args: Vec<String>) -> Result<(), String> {
 }
 
 fn report(run: Result<Report, String>) -> Result<(), String> {
-    let report =
-        run.map_err(|reason| format!("miri: not run ({reason}); install with `{INSTALL_HINT}`"))?;
+    let report = run.map_err(|reason| format!("miri: not run ({reason}); {INSTALL_HINT}"))?;
     print!("{}", report.output);
     if report.findings != 0 {
         return Err(format!(
@@ -99,7 +92,8 @@ fn interpret(root: &Path) -> Result<Report, String> {
         cargo(root, &probe_args()).map_err(|error| format!("miri is unavailable: {error}"))?;
     if !probe.status.success() {
         return Err(format!(
-            "cargo {TOOLCHAIN} miri --version failed: {}",
+            "cargo {} miri --version failed: {}",
+            toolchain(),
             first_line(&combined(&probe))
         ));
     }
@@ -129,31 +123,46 @@ fn read(output: &str, success: bool) -> Report {
 }
 
 fn cargo(root: &Path, args: &[String]) -> Result<Output, String> {
-    Command::new("cargo")
+    cargo_command(root, args)
+        .output()
+        .map_err(|error| format!("failed to start cargo: {error}"))
+}
+
+fn cargo_command(root: &Path, args: &[String]) -> Command {
+    let mut command = Command::new("cargo");
+    command
         .current_dir(root)
         .args(args)
         .env("MIRIFLAGS", MIRIFLAGS)
         // One interpreted test at a time keeps the run bounded and its report
         // in suite order.
         .env("RUST_TEST_THREADS", "1")
-        .env_remove("RUSTUP_TOOLCHAIN")
-        .output()
-        .map_err(|error| format!("failed to start cargo: {error}"))
+        // rustup installs a missing `+<pin>` toolchain unless auto-install is
+        // off; a missing nightly must be reported instead.
+        .env("RUSTUP_AUTO_INSTALL", "0")
+        .env_remove("RUSTUP_TOOLCHAIN");
+    command
+}
+
+/// The toolchain every command names. See the module note on why it is spelled
+/// rather than inherited.
+fn toolchain() -> String {
+    format!("+{}", PINS.miri_toolchain)
 }
 
 fn probe_args() -> Vec<String> {
-    [TOOLCHAIN, "miri", "--version"]
-        .into_iter()
-        .map(str::to_owned)
-        .collect()
+    vec![toolchain(), "miri".to_owned(), "--version".to_owned()]
 }
 
 fn test_args() -> Vec<String> {
-    [TOOLCHAIN, "miri", "test", "-p", PACKAGE, "--lib", "--"]
-        .into_iter()
-        .chain(SUITES.iter().copied())
-        .map(str::to_owned)
-        .collect()
+    let mut args = vec![toolchain()];
+    args.extend(
+        ["miri", "test", "-p", PACKAGE, "--lib", "--"]
+            .into_iter()
+            .chain(SUITES.iter().copied())
+            .map(str::to_owned),
+    );
+    args
 }
 
 fn combined(output: &Output) -> String {

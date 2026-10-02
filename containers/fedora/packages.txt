@@ -1,11 +1,14 @@
-# Fedora packages a Linux build host needs to build and test the acacia
-# workspace, one per line. The Containerfile next to this file installs them;
-# a bare-metal Fedora host needs the same list.
+# Fedora packages the acacia development image installs, one per line: what
+# the workspace needs to build and test, and what it needs to reach the host's
+# session (PipeWire's ALSA plugin and the six helpers the UI preflight
+# requires). The Containerfile next to this file installs them.
+ImageMagick
 alsa-lib-devel
 clang
 clang-devel
 clang-libs
 cmake
+dbus-daemon
 dbus-devel
 dbus-x11
 ffmpeg-free-devel
@@ -14,6 +17,7 @@ freetype-devel
 gcc
 gcc-c++
 git
+glib2
 iproute
 iproute-tc
 libX11-devel
@@ -31,9 +35,12 @@ mold
 nasm
 ninja-build
 openssl-devel
+pipewire-alsa
 pkgconf-pkg-config
 python3
 rsync
+spectacle
+systemd
 systemd-devel
 unzip
 util-linux
@@ -41,6 +48,7 @@ vulkan-headers
 vulkan-loader-devel
 vulkan-tools
 wayland-devel
+xdotool
 xorg-x11-server-Xvfb
 xorg-x11-xauth
 xz
