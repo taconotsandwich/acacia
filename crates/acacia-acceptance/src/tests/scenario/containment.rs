@@ -11,7 +11,9 @@ use crate::{
 
 #[test]
 fn post_reap_containment_drift_is_a_teardown_failure() {
-    let mut metadata = metadata();
+    // Declare no runtime play: together with containment it selects the
+    // native worker fixture, which this teardown check never uses.
+    let mut metadata = metadata_with(BTreeSet::new(), ClockControl::None, RandomnessControl::None);
     metadata
         .capabilities
         .insert(ScenarioCapability::CompleteDescendantContainment);
