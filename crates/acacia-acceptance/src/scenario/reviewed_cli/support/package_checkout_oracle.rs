@@ -41,6 +41,19 @@ pub(in crate::scenario) fn inspect_exact_checkout_files(
     })
 }
 
+/// Require one acacia-pkg advisory lock: an empty regular file that stays in
+/// place after the lock is released.
+pub(in crate::scenario) fn require_package_lock_file(
+    path: &Path,
+    label: &str,
+) -> Result<(), String> {
+    if read_regular_file(path, label)?.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{label} {} is not empty", path.display()))
+    }
+}
+
 fn read_regular_file(path: &Path, label: &str) -> Result<Vec<u8>, String> {
     let metadata =
         fs::symlink_metadata(path).map_err(|error| format!("inspect {label}: {error}"))?;

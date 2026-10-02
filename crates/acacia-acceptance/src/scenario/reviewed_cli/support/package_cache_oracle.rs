@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     git_process::{run_git_line, run_git_output, run_git_text},
     local_registry::registry_git_config,
+    package_checkout_oracle::require_package_lock_file,
     packages::ResolvedProjection,
 };
 
@@ -67,13 +68,20 @@ pub(in crate::scenario) fn inspect_cache_repositories_at_boundary(
         ));
     }
     let reviewed = reviewed_cache_repositories(&repository_root, reviewed_graph)?;
-    let mut entries = read_bounded_cache_entries(&root, reviewed.len())?;
+    // acacia-pkg serializes each repository through a `<directory>.lock` file
+    // beside it and keeps that file after the lock is released.
+    let mut entries = read_bounded_cache_entries(&root, 2 * reviewed.len())?;
     entries.sort_by_key(fs::DirEntry::file_name);
-    let expected_directories = reviewed
+    let expected_locks = reviewed
+        .iter()
+        .map(|entry| format!("{}.lock", entry.directory))
+        .collect::<BTreeSet<_>>();
+    let expected_entries = reviewed
         .iter()
         .map(|entry| entry.directory.clone())
+        .chain(expected_locks.iter().cloned())
         .collect::<BTreeSet<_>>();
-    let observed_directories = entries
+    let observed_entries = entries
         .iter()
         .map(|entry| {
             entry
@@ -82,10 +90,10 @@ pub(in crate::scenario) fn inspect_cache_repositories_at_boundary(
                 .map_err(|_| "scenario-owned package cache name is not UTF-8".to_owned())
         })
         .collect::<Result<BTreeSet<_>, _>>()?;
-    if observed_directories != expected_directories {
+    if observed_entries != expected_entries {
         return Err(format!(
-            "package cache directories differ: expected {expected_directories:?}, observed \
-             {observed_directories:?}"
+            "package cache entries differ: expected {expected_entries:?}, observed \
+             {observed_entries:?}"
         ));
     }
     let registry_repository = repository_root.join(".c11-local-registry").join(
@@ -98,6 +106,14 @@ pub(in crate::scenario) fn inspect_cache_repositories_at_boundary(
     let git_config = registry_git_config(&registry_repository)?;
     let mut observed = Vec::new();
     for entry in &entries {
+        let directory = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| "scenario-owned package cache name is not UTF-8".to_owned())?;
+        if expected_locks.contains(&directory) {
+            require_package_lock_file(&entry.path(), "scenario-owned package cache lock")?;
+            continue;
+        }
         let metadata = fs::symlink_metadata(entry.path())
             .map_err(|error| format!("inspect scenario-owned package cache entry: {error}"))?;
         if metadata.file_type().is_symlink() || !metadata.is_dir() {
@@ -106,10 +122,6 @@ pub(in crate::scenario) fn inspect_cache_repositories_at_boundary(
                 entry.path().display()
             ));
         }
-        let directory = entry
-            .file_name()
-            .into_string()
-            .map_err(|_| "scenario-owned package cache name is not UTF-8".to_owned())?;
         let expected = reviewed
             .iter()
             .find(|expected| expected.directory == directory)

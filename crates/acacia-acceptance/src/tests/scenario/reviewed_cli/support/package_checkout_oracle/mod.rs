@@ -1,4 +1,6 @@
-use super::require_exact_bytes;
+use std::fs;
+
+use super::{require_exact_bytes, require_package_lock_file};
 
 #[test]
 fn semantically_equivalent_manifest_rewrite_is_rejected() {
@@ -21,4 +23,21 @@ fn commit_marker_requires_exact_bytes_without_whitespace_normalization() {
     .expect_err("newline-normalized commit marker must not qualify");
 
     assert!(error.contains(".acacia-commit"), "{error}");
+}
+
+#[test]
+fn package_lock_must_be_one_empty_regular_file() {
+    let root = tempfile::tempdir().unwrap();
+    let lock = root.path().join("alpha.lock");
+    fs::write(&lock, b"").unwrap();
+    require_package_lock_file(&lock, "package lock").unwrap();
+
+    fs::write(&lock, b"held").unwrap();
+    let error = require_package_lock_file(&lock, "package lock").unwrap_err();
+    assert!(error.contains("is not empty"), "{error}");
+
+    let directory = root.path().join("beta.lock");
+    fs::create_dir(&directory).unwrap();
+    let error = require_package_lock_file(&directory, "package lock").unwrap_err();
+    assert!(error.contains("is not one regular file"), "{error}");
 }

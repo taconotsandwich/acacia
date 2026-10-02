@@ -458,9 +458,12 @@ fn reviewed_checkout_files(graph: &[ResolvedProjection]) -> BTreeSet<String> {
         .iter()
         .flat_map(|entry| {
             let packages_root = packages_root.clone();
+            // acacia-pkg keeps the lock file that serialized the checkout.
+            let lock = format!("{packages_root}/.locks/{}.lock", entry.name);
             [".acacia-commit", "package-release.txt", "package.toml"]
                 .into_iter()
                 .map(move |file| format!("{packages_root}/{}/{file}", entry.name))
+                .chain([lock])
         })
         .collect()
 }

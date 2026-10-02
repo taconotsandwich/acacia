@@ -6,7 +6,11 @@ use std::{
 
 use acacia_pkg::{dependency::PackageDependency, lockfile::Lockfile, manifest::PackageManifest};
 
-use super::package_checkout_oracle::inspect_exact_checkout_files;
+use super::package_checkout_oracle::{inspect_exact_checkout_files, require_package_lock_file};
+
+/// acacia-pkg serializes every checkout through `.locks/<name>.lock` inside
+/// the checkout root and keeps the lock file after the checkout completes.
+const CHECKOUT_LOCKS_DIRECTORY: &str = ".locks";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::scenario) struct CheckoutIdentity {
@@ -43,8 +47,22 @@ pub(in crate::scenario) fn inspect_checkouts(
         ));
     }
 
-    let mut entries = read_bounded_directory(&packages_root, reviewed.len(), "CLI checkout root")?;
+    let lock_directories = usize::from(!reviewed.is_empty());
+    let mut entries = read_bounded_directory(
+        &packages_root,
+        reviewed.len() + lock_directories,
+        "CLI checkout root",
+    )?;
     entries.sort_by_key(fs::DirEntry::file_name);
+    if !reviewed.is_empty() {
+        let locks = entries
+            .iter()
+            .position(|entry| entry.file_name() == CHECKOUT_LOCKS_DIRECTORY)
+            .ok_or_else(|| {
+                format!("CLI checkout root has no `{CHECKOUT_LOCKS_DIRECTORY}` directory")
+            })?;
+        require_exact_checkout_locks(&entries.remove(locks).path(), reviewed.keys().copied())?;
+    }
     let mut checkouts = BTreeMap::new();
     for entry in entries {
         let checkout = entry.path();
@@ -198,6 +216,39 @@ fn require_exact_checkout_inventory(checkout: &Path) -> Result<(), String> {
     if observed != expected {
         return Err(format!(
             "CLI checkout inventory differs: expected {expected:?}, observed {observed:?}"
+        ));
+    }
+    Ok(())
+}
+
+fn require_exact_checkout_locks<'a>(
+    locks: &Path,
+    packages: impl Iterator<Item = &'a str>,
+) -> Result<(), String> {
+    let metadata = fs::symlink_metadata(locks)
+        .map_err(|error| format!("inspect CLI checkout locks: {error}"))?;
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return Err(format!(
+            "CLI checkout locks {} is not one real directory",
+            locks.display()
+        ));
+    }
+    let expected = packages
+        .map(|name| format!("{name}.lock"))
+        .collect::<BTreeSet<_>>();
+    let mut observed = BTreeSet::new();
+    for entry in read_bounded_directory(locks, expected.len(), "CLI checkout locks")? {
+        require_package_lock_file(&entry.path(), "CLI checkout lock")?;
+        observed.insert(
+            entry
+                .file_name()
+                .into_string()
+                .map_err(|_| "CLI checkout lock name is not UTF-8".to_owned())?,
+        );
+    }
+    if observed != expected {
+        return Err(format!(
+            "CLI checkout locks differ: expected {expected:?}, observed {observed:?}"
         ));
     }
     Ok(())

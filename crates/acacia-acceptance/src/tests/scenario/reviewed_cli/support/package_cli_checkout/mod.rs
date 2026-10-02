@@ -29,3 +29,37 @@ fn checkout_directory_collection_stops_at_expected_count_plus_one() {
     let error = read_bounded_directory(root.path(), 2, "checkout control").unwrap_err();
     assert!(error.contains("more than the exact 2-entry bound"));
 }
+
+#[test]
+fn checkout_locks_are_exactly_one_empty_file_per_reviewed_package() {
+    let locks = tempfile::tempdir().unwrap();
+    fs::write(locks.path().join("alpha.lock"), b"").unwrap();
+    require_exact_checkout_locks(locks.path(), ["alpha"].into_iter()).unwrap();
+
+    let error = require_exact_checkout_locks(locks.path(), ["alpha", "beta"].into_iter())
+        .expect_err("a missing reviewed checkout lock must fail");
+    assert!(error.contains("CLI checkout locks differ"), "{error}");
+
+    fs::write(locks.path().join("alpha.lock"), b"held").unwrap();
+    let error = require_exact_checkout_locks(locks.path(), ["alpha"].into_iter())
+        .expect_err("a checkout lock with content must fail");
+    assert!(error.contains("is not empty"), "{error}");
+}
+
+#[test]
+fn reviewed_checkout_root_requires_the_lock_directory() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(acacia_paths::project_packages_dir(root.path()).join("alpha")).unwrap();
+    let mut lockfile = Lockfile::new();
+    lockfile.packages.push(acacia_pkg::lockfile::LockfileEntry {
+        name: "alpha".to_owned(),
+        version: "1.0.0".to_owned(),
+        source: String::new(),
+        commit: "a".repeat(40),
+        dependencies: Vec::new(),
+    });
+
+    let error = inspect_checkouts(root.path(), &lockfile)
+        .expect_err("a reviewed checkout root without its locks must fail");
+    assert!(error.contains("has no `.locks` directory"), "{error}");
+}
