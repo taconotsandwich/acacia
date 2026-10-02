@@ -38,7 +38,6 @@ pub(crate) fn macro_diagnostics_steps() -> Vec<Step> {
             )],
         )
         .requiring_host(HostPlatform::UnixDesktop)
-        .with_env("RUSTUP_TOOLCHAIN", "1.94.1")
         .with_env("CARGO_INCREMENTAL", "0")
         .with_env("CARGO_BUILD_JOBS", "2")
         .without_env("TRYBUILD")
