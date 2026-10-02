@@ -301,6 +301,7 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/process_helpers.rs",
         "crates/acacia-dev-bundle/Cargo.toml",
         "crates/acacia-process-supervisor/Cargo.toml",
+        "crates/acacia-dev/src/target_device_artifacts.rs",
         "crates/acacia-dev/src/test_artifacts.rs",
         "crates/acacia-dev/src/tests/complexity/mod.rs",
         "crates/acacia-dev/src/ui_session.rs",

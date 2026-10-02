@@ -1,6 +1,7 @@
 use std::{cell::Cell, path::Path, path::PathBuf, rc::Rc};
 
 use super::*;
+use crate::executable_artifact::ExecutableFileIdentity;
 
 fn target_device_lease(
     target: PlatformTarget,
@@ -8,7 +9,12 @@ fn target_device_lease(
     runner: &Path,
     device_id: &str,
 ) -> CapabilityProbeLease {
-    let owner = TargetDeviceOwner::capture(target, runner.to_path_buf(), device_id.to_owned())
+    let adb = (target == PlatformTarget::Android).then(|| {
+        let adb = test_adb(runner);
+        executable(&adb);
+        ExecutableFileIdentity::capture(adb.canonicalize().unwrap()).unwrap()
+    });
+    let owner = TargetDeviceOwner::capture(target, runner.to_path_buf(), device_id.to_owned(), adb)
         .expect("target-device owner must capture the exact test runner");
     let facts = owner.facts();
     CapabilityProbeLease::from_target_device_probe(probe_id, facts, owner)
@@ -52,6 +58,10 @@ fn target_runner(fixture: &TestRoot) -> PathBuf {
         .join(crate::executable_artifact::ExecutableRole::TargetDeviceRunner.file_name());
     executable(&path);
     path.canonicalize().unwrap()
+}
+
+fn test_adb(runner: &Path) -> PathBuf {
+    runner.parent().unwrap().join("platform-tools/adb")
 }
 
 fn fixed_clock() -> ClockControl {
@@ -134,6 +144,22 @@ fn windows_ios_and_android_install_with_exact_target_device_configuration() {
             ))
         );
         assert!(!environment.contains_key(OsStr::new(PLATFORM_EXECUTABLE_IDENTITY_ENV)));
+        let path = environment
+            .get(OsStr::new("PATH"))
+            .and_then(Option::as_ref)
+            .map(|path| std::env::split_paths(path).collect::<Vec<_>>());
+        let expected_path = match target {
+            PlatformTarget::Android => Some(
+                [
+                    vec![test_adb(&runner).parent().unwrap().to_path_buf()],
+                    expected_system_command_directories(),
+                ]
+                .concat(),
+            ),
+            PlatformTarget::Ios => Some(expected_system_command_directories()),
+            _ => None,
+        };
+        assert_eq!(path, expected_path);
 
         assert!(resources.close_all().failures.is_empty());
         let error = adapter.target_device_configuration().unwrap_err();
@@ -335,6 +361,31 @@ fn target_device_close_revalidates_the_exact_runner() {
     );
     assert!(
         report.failures[0].message.contains("changed"),
+        "{report:#?}"
+    );
+}
+
+#[test]
+fn android_target_device_close_revalidates_the_retained_adb() {
+    let fixture = TestRoot::new("adb-drift");
+    let runner = target_runner(&fixture);
+    let decision = target_device_decision(PlatformTarget::Android, &runner, "emulator-5554");
+    let mut resources = ScenarioAdapterResources::default();
+    let _adapter = PlatformBuildAdapter::install(
+        PlatformTarget::Android,
+        fixed_clock(),
+        &decision,
+        fixture.path(),
+        &mut resources,
+    )
+    .unwrap();
+
+    fs::write(test_adb(&runner), b"changed adb").unwrap();
+    let report = resources.close_all();
+
+    assert_eq!(report.failures.len(), 1);
+    assert!(
+        report.failures[0].message.contains("Android SDK adb"),
         "{report:#?}"
     );
 }

@@ -1,6 +1,7 @@
 use crate::{
     acceptance_artifacts::{ACCEPTANCE_TEST_WORKER, ACCEPTANCE_WASM_BINDGEN},
     acceptance_catalog::ACCEPTANCE_CATALOG_PATHS,
+    target_device_artifacts::{TargetRuntimeProbe, ACCEPTANCE_TARGET_DEVICE_RUNNER},
 };
 
 #[cfg(windows)]
@@ -28,6 +29,9 @@ const ANDROID_TOOLCHAIN_ENV: &str = "ACACIA_REQUIRE_ANDROID_TOOLCHAIN";
 const BARE_TOOLCHAIN_ENV: &str = "ACACIA_REQUIRE_BARE_TOOLCHAIN";
 const WEB_TOOLCHAIN_ENV: &str = "ACACIA_REQUIRE_WEB_TOOLCHAIN";
 const TARGET_DEVICE_ENV: &str = "ACACIA_REQUIRE_TARGET_DEVICE";
+const TARGET_DEVICE_RUNNER_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH";
+const TARGET_RUNTIME_PACKAGE_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_RUNTIME_PACKAGE_PATH";
+const TARGET_RUNTIME_EXECUTABLE_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_RUNTIME_EXECUTABLE_PATH";
 // Fixture executables are captured under the acceptance size cap, which measures
 // a shipped-shaped binary; the dev profile's debuginfo is not part of that shape.
 pub(crate) const FIXTURE_DEBUGINFO_ENV: &str = "CARGO_PROFILE_DEV_DEBUG";
@@ -124,6 +128,68 @@ fn acceptance_wasm_bindgen_step() -> Step {
     .with_timeout(Duration::from_secs(1_200))
 }
 
+fn acceptance_target_device_runner_step() -> Step {
+    Step::command(
+        "acceptance.fixture-target-device-runner",
+        "acceptance target-device runner fixture",
+        "cargo",
+        vec![
+            "run",
+            "-p",
+            "acacia-dev",
+            "--target-dir",
+            ACCEPTANCE_PRODUCER_TARGET,
+            "--",
+            "acceptance-target-device-runner",
+        ],
+    )
+    .with_artifact_evidence()
+    .producing_workspace_executable(ACCEPTANCE_TARGET_DEVICE_RUNNER)
+    .requiring_host(HostPlatform::UnixDesktop)
+    .with_timeout(Duration::from_secs(600))
+}
+
+fn acceptance_target_runtime_step(probe: TargetRuntimeProbe) -> Step {
+    // Only a macOS host can package the iOS simulator build.
+    let (id, name, host) = match probe {
+        TargetRuntimeProbe::Android => (
+            "acceptance.fixture-target-runtime-android",
+            "acceptance Android target-runtime probe fixture",
+            HostPlatform::UnixDesktop,
+        ),
+        TargetRuntimeProbe::Ios => (
+            "acceptance.fixture-target-runtime-ios",
+            "acceptance iOS target-runtime probe fixture",
+            HostPlatform::MacOsAarch64,
+        ),
+    };
+    Step::command(
+        id,
+        name,
+        "cargo",
+        vec![
+            "run",
+            "-p",
+            "acacia-dev",
+            "--target-dir",
+            ACCEPTANCE_PRODUCER_TARGET,
+            "--",
+            "acceptance-target-runtime-probe",
+            probe.name(),
+            ACCEPTANCE_ACACIA_CLI,
+            IMPORT_FIXTURE_WORKER,
+        ],
+    )
+    .with_artifact_evidence()
+    .requiring_workspace_executable(ACCEPTANCE_ACACIA_CLI)
+    .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
+    .producing_workspace_artifact(probe.package())
+    .producing_workspace_artifact(probe.executable())
+    .requiring_host(host)
+    // Each run packages a fresh copy of the probe, cross-building its runtime.
+    .with_timeout(Duration::from_secs(3_600))
+}
+
 fn acceptance_feature_contract_step() -> Step {
     nextest_step(
         "acceptance.feature-contract",
@@ -181,6 +247,21 @@ fn with_capabilities(mut step: Step, capabilities: &[&'static str]) -> Step {
 fn with_executable(step: Step, environment_variable: &'static str, artifact: &'static str) -> Step {
     step.with_workspace_env(environment_variable, artifact)
         .requiring_workspace_executable(artifact)
+}
+
+fn with_artifact(step: Step, environment_variable: &'static str, artifact: &'static str) -> Step {
+    step.with_workspace_env(environment_variable, artifact)
+        .requiring_workspace_artifact(artifact)
+}
+
+fn with_target_runtime(step: Step, probe: TargetRuntimeProbe) -> Step {
+    let step = with_executable(
+        step,
+        TARGET_DEVICE_RUNNER_PATH_ENV,
+        ACCEPTANCE_TARGET_DEVICE_RUNNER,
+    );
+    let step = with_artifact(step, TARGET_RUNTIME_PACKAGE_PATH_ENV, probe.package());
+    with_artifact(step, TARGET_RUNTIME_EXECUTABLE_PATH_ENV, probe.executable())
 }
 
 fn with_acceptance_executables(step: Step) -> Step {
@@ -341,6 +422,10 @@ fn acceptance_partition_steps(partitions: &[AcceptancePartition]) -> Vec<Step> {
         Duration::from_secs(3_600),
     );
     let ios = with_capabilities(ios, &[TARGET_DEVICE_ENV, CONTAINMENT_ENV]);
+    // Its package is built only on macOS, so elsewhere the row is unavailable
+    // instead of failing on a missing input.
+    let ios =
+        with_target_runtime(ios, TargetRuntimeProbe::Ios).requiring_host(HostPlatform::MacOsAarch64);
 
     let android = acceptance_runner_step(
         "acceptance.automated-platform-android-scenarios",
@@ -350,6 +435,7 @@ fn acceptance_partition_steps(partitions: &[AcceptancePartition]) -> Vec<Step> {
         Duration::from_secs(3_600),
     );
     let android = with_capabilities(android, &[TARGET_DEVICE_ENV, CONTAINMENT_ENV]);
+    let android = with_target_runtime(android, TargetRuntimeProbe::Android);
 
     [
         (AcceptancePartition::Headless, headless),
@@ -410,15 +496,36 @@ pub(crate) fn headless_acceptance_steps() -> Vec<Step> {
     steps
 }
 
+/// The runner and the packaged probes the mobile target-device rows launch.
+fn target_runtime_producer_steps(partitions: &[AcceptancePartition]) -> Vec<Step> {
+    let probes = [
+        (AcceptancePartition::Ios, TargetRuntimeProbe::Ios),
+        (AcceptancePartition::Android, TargetRuntimeProbe::Android),
+    ]
+    .into_iter()
+    .filter(|(partition, _)| partitions.contains(partition))
+    .map(|(_, probe)| acceptance_target_runtime_step(probe))
+    .collect::<Vec<_>>();
+    if probes.is_empty() {
+        return probes;
+    }
+    let mut steps = vec![acceptance_target_device_runner_step()];
+    steps.extend(probes);
+    steps
+}
+
 pub(crate) fn target_device_acceptance_steps(partitions: &[AcceptancePartition]) -> Vec<Step> {
-    let steps = acceptance_partition_steps(partitions);
-    debug_assert_eq!(steps.len(), partitions.len());
-    debug_assert!(steps.iter().all(Step::requires_target_device));
+    let rows = acceptance_partition_steps(partitions);
+    debug_assert_eq!(rows.len(), partitions.len());
+    debug_assert!(rows.iter().all(Step::requires_target_device));
+    let mut steps = target_runtime_producer_steps(partitions);
+    steps.extend(rows);
     steps
 }
 
 pub(crate) fn acceptance_steps() -> Vec<Step> {
     let mut steps = acceptance_setup_steps();
+    steps.extend(target_runtime_producer_steps(&AcceptancePartition::ALL));
     let partitions = acceptance_partition_steps(&AcceptancePartition::ALL);
     debug_assert_eq!(partitions.len(), AcceptancePartition::ALL.len());
     steps.extend(partitions);

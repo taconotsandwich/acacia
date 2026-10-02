@@ -348,6 +348,7 @@ crates/acacia-dev/src/managed_artifacts.rs
 crates/acacia-dev/src/managed_contract.rs
 crates/acacia-dev/src/nostd_host_probe.rs
 crates/acacia-dev/src/process_helpers.rs
+crates/acacia-dev/src/target_device_artifacts.rs
 crates/acacia-dev/src/tasks.rs
 crates/acacia-dev/src/test_artifacts.rs
 crates/acacia-dev/src/tests/complexity/mod.rs

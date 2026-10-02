@@ -160,6 +160,9 @@ fn platform_tiers_map_acceptance_target_device_scopes() {
     const IOS: &str = "acceptance.automated-platform-ios-scenarios";
     const ANDROID: &str = "acceptance.automated-platform-android-scenarios";
     const CATALOG: &str = "acceptance.complete-catalog";
+    const RUNNER: &str = "acceptance.fixture-target-device-runner";
+    const IOS_PROBE: &str = "acceptance.fixture-target-runtime-ios";
+    const ANDROID_PROBE: &str = "acceptance.fixture-target-runtime-android";
 
     assert_eq!(
         VerifyTier::Windows
@@ -173,19 +176,29 @@ fn platform_tiers_map_acceptance_target_device_scopes() {
     assert!(VerifyTier::Windows.host_requirement_error().is_none());
 
     let mac = VerifyTier::Mac.steps();
-    assert!(mac.iter().any(|step| step.id.as_str() == IOS));
-    assert!(mac.iter().any(|step| step.id.as_str() == ANDROID));
+    for expected in [RUNNER, IOS_PROBE, ANDROID_PROBE, IOS, ANDROID] {
+        assert!(
+            mac.iter().any(|step| step.id.as_str() == expected),
+            "mac tier is missing {expected}"
+        );
+    }
     assert!(!mac.iter().any(|step| step.id.as_str() == WINDOWS));
     assert!(!mac.iter().any(|step| step.id.as_str() == CATALOG));
 
     let linux = VerifyTier::Linux.steps();
-    assert!(linux.iter().any(|step| step.id.as_str() == ANDROID));
+    for expected in [RUNNER, ANDROID_PROBE, ANDROID] {
+        assert!(
+            linux.iter().any(|step| step.id.as_str() == expected),
+            "linux tier is missing {expected}"
+        );
+    }
+    assert!(!linux.iter().any(|step| step.id.as_str() == IOS_PROBE));
     assert!(!linux.iter().any(|step| step.id.as_str() == IOS));
     assert!(!linux.iter().any(|step| step.id.as_str() == WINDOWS));
     assert!(!linux.iter().any(|step| step.id.as_str() == CATALOG));
 
     let all = VerifyTier::AllAvailable.steps();
-    for expected in [WINDOWS, IOS, ANDROID, CATALOG] {
+    for expected in [WINDOWS, RUNNER, IOS_PROBE, ANDROID_PROBE, IOS, ANDROID, CATALOG] {
         assert!(
             all.iter().any(|step| step.id.as_str() == expected),
             "all tier is missing {expected}"

@@ -1,5 +1,6 @@
 use std::{collections::BTreeSet, ffi::OsString};
 
+use super::toolchain::test_support::TestProbeSystem;
 use super::*;
 use crate::contract::{
     execution::{
@@ -78,8 +79,11 @@ fn tier_two_runtime_targets_have_distinct_unavailable_launch_outcomes() {
 
     for (target, expected_probe_id, expected_target_name) in cases {
         let execution_target = ExecutionTarget::for_platform(AutomationMode::Automated, target);
-        let (probe_id, result) =
-            super::target_device::target_device_probe_with(execution_target, |_| None).unwrap();
+        let (probe_id, result) = super::target_device::target_device_probe_with(
+            execution_target,
+            &TestProbeSystem::new("target-device-unavailable"),
+        )
+        .unwrap();
         assert_eq!(probe_id, expected_probe_id);
         let mut registry = CapabilityProbeRegistry::default();
         register_target_device_probe(&mut registry, probe_id, result).unwrap();

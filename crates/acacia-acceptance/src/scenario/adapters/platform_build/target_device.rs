@@ -2,8 +2,12 @@ use std::{ffi::OsStr, path::Path, path::PathBuf, process::Command};
 
 use acacia_asset::Sha256Digest;
 
-use crate::{CapabilityProbeLease, PlatformTarget, ScenarioCapability, TARGET_DEVICE_ID_ENV};
+use super::environment::set_controlled_command_path;
+use crate::{CapabilityProbeLease, PlatformTarget, ScenarioCapability};
 
+/// The device the runner child targets. The process-level device variables are
+/// per target; the runner child only ever sees the one its probe retained.
+pub(super) const TARGET_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_ID";
 pub(super) const TARGET_DEVICE_PROBE_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_PROBE_ID";
 pub(super) const TARGET_DEVICE_TARGET_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_TARGET";
 pub(super) const TARGET_DEVICE_TIMESTEP_BITS_ENV: &str =
@@ -24,6 +28,7 @@ pub struct TargetDeviceConfiguration {
     runner_byte_length: u64,
     runner_digest: Sha256Digest,
     device_id: String,
+    adb_directory: Option<PathBuf>,
     timestep_seconds_bits: u32,
 }
 
@@ -80,7 +85,7 @@ impl TargetDeviceConfiguration {
         }
     }
 
-    pub(super) fn apply_environment(&self, command: &mut Command) {
+    pub(super) fn apply_environment(&self, command: &mut Command) -> Result<(), String> {
         command
             .env(TARGET_DEVICE_TARGET_ENV, self.target.as_str())
             .env(TARGET_DEVICE_PROBE_ENV, &self.probe_id)
@@ -89,6 +94,18 @@ impl TargetDeviceConfiguration {
                 TARGET_DEVICE_TIMESTEP_BITS_ENV,
                 format!("{:#010x}", self.timestep_seconds_bits),
             );
+        // The runner reaches adb and xcrun through PATH: the Android SDK's own
+        // platform-tools for Android, the system directories alone for iOS.
+        match self.target {
+            PlatformTarget::Android => {
+                let adb_directory = self.adb_directory.as_ref().ok_or_else(|| {
+                    "Android target-device configuration retained no Android SDK adb".to_owned()
+                })?;
+                set_controlled_command_path(command, std::slice::from_ref(adb_directory))
+            }
+            PlatformTarget::Ios => set_controlled_command_path(command, &[]),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -118,6 +135,7 @@ pub(super) fn configuration_from_lease(
         runner_byte_length: owner.runner_byte_length(),
         runner_digest: owner.runner_digest().clone(),
         device_id: owner.device_id().to_owned(),
+        adb_directory: owner.adb_directory().map(Path::to_path_buf),
         timestep_seconds_bits,
     })
 }
