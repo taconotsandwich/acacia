@@ -3,9 +3,7 @@ use std::{collections::BTreeMap, path::Path};
 use serde::Serialize;
 
 use crate::{
-    cargo_inventory::CargoInventory,
-    cargo_target::CargoTestTarget,
-    verify::{step_placements, StepPlacement},
+    cargo_inventory::CargoInventory, cargo_target::CargoTestTarget,
     workspace_artifacts::resolve_workspace_path,
 };
 
@@ -40,6 +38,9 @@ pub(crate) struct Row {
     pub(crate) workspace_env: Vec<(&'static str, &'static str)>,
     pub(crate) executables: Vec<&'static str>,
     pub(crate) after: Vec<&'static str>,
+    /// The steps the step runner finishes first: the producers of
+    /// `executables`, and `after`.
+    pub(crate) waits: &'static [&'static str],
     pub(crate) kind: RowKind,
 }
 
@@ -71,8 +72,43 @@ pub(crate) struct Suite {
     pub(crate) lib_runner: Option<&'static str>,
 }
 
+/// A family of generated rows. The verify recipe with `rows=<family>`
+/// metadata expands to them, and its groups are `tiers`.
+pub(crate) struct Family {
+    pub(crate) name: &'static str,
+    pub(crate) tiers: &'static [&'static str],
+    generate: fn(&Path, &CargoInventory) -> Result<Vec<Row>, String>,
+}
+
+static FAMILIES: [Family; 2] = [
+    Family {
+        name: "breadth",
+        tiers: &["mac", "all"],
+        generate: breadth_rows,
+    },
+    Family {
+        name: "feature-coverage",
+        tiers: &["all"],
+        generate: feature_rows,
+    },
+];
+
+pub(crate) fn family(name: &str) -> Option<&'static Family> {
+    FAMILIES.iter().find(|family| family.name == name)
+}
+
+impl Family {
+    pub(crate) fn rows(&self, root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, String> {
+        (self.generate)(root, inventory)
+    }
+}
+
+fn feature_rows(_root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, String> {
+    feature_coverage_rows(inventory)
+}
+
 impl Host {
-    const fn name(self) -> &'static str {
+    pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::LinuxX86_64 => "linux-x86_64",
             Self::MacOsAarch64 => "macos-aarch64",
@@ -81,13 +117,40 @@ impl Host {
 }
 
 impl Row {
-    fn command(&self) -> Vec<&'static str> {
+    pub(crate) fn command(&self) -> Vec<&'static str> {
         let mut command = vec!["cargo"];
         if self.kind == RowKind::FeatureCheck {
             command.extend(["run", "-p", "acacia-dev", "--", "feature-check", "cargo"]);
         }
         command.extend(&self.args);
         command
+    }
+
+    /// Host tests share the host artifact tree, as `Step::with_evidence`
+    /// arranges for the old engine.
+    pub(crate) fn unset(&self) -> &'static [&'static str] {
+        match self.kind {
+            RowKind::Libtest(_) => &["CARGO_BUILD_TARGET"],
+            RowKind::FeatureCheck => &[],
+        }
+    }
+
+    pub(crate) fn probe(&self) -> Option<&'static str> {
+        match &self.kind {
+            RowKind::Libtest(libtest) => libtest.capability.probe(),
+            RowKind::FeatureCheck => None,
+        }
+    }
+
+    /// The step runner's runner kind; a row without tests has none, so the
+    /// zero-test guard does not judge it.
+    pub(crate) fn runner_kind(&self) -> Option<&'static str> {
+        match self.kind {
+            RowKind::Libtest(_) => {
+                (!breadth::ROWS_WITHOUT_TESTS.contains(&self.id)).then_some("libtest")
+            }
+            RowKind::FeatureCheck => None,
+        }
     }
 }
 
@@ -100,7 +163,7 @@ struct RowLine<'a> {
     timeout: u64,
     tiers: &'a [&'static str],
     env: BTreeMap<&'a str, String>,
-    unset: Vec<&'a str>,
+    unset: &'a [&'static str],
     host: Vec<&'a str>,
     probe: Vec<&'a str>,
     kind: Option<&'a str>,
@@ -109,24 +172,18 @@ struct RowLine<'a> {
 }
 
 pub(crate) fn rows(args: Vec<String>) -> Result<(), String> {
-    let generate: fn(&Path, &CargoInventory) -> Result<Vec<Row>, String> = match args.as_slice() {
-        [family] if family == "breadth" => breadth_rows,
-        [family] if family == "feature-coverage" => |_, inventory| feature_coverage_rows(inventory),
-        _ => return Err(USAGE.to_owned()),
+    let [name] = args.as_slice() else {
+        return Err(USAGE.to_owned());
     };
+    let family = family(name).ok_or_else(|| USAGE.to_owned())?;
     let root = crate::workspace_root()?;
-    let rows = generate(&root, &CargoInventory::workspace(&root)?)?;
-    let placements = step_placements();
-    for row in &rows {
-        let placement = placements
-            .get(row.id)
-            .ok_or_else(|| format!("generated step `{}` is in no verifier tier", row.id))?;
-        println!("{}", json_line(&root, row, placement)?);
+    for row in family.rows(&root, &CargoInventory::workspace(&root)?)? {
+        println!("{}", json_line(&root, &row, family.tiers)?);
     }
     Ok(())
 }
 
-fn json_line(root: &Path, row: &Row, placement: &StepPlacement) -> Result<String, String> {
+fn json_line(root: &Path, row: &Row, tiers: &[&'static str]) -> Result<String, String> {
     let mut env = row
         .env
         .iter()
@@ -139,30 +196,20 @@ fn json_line(root: &Path, row: &Row, placement: &StepPlacement) -> Result<String
             .ok_or_else(|| format!("{key} path is not UTF-8: {}", path.display()))?;
         env.insert(key, path.to_owned());
     }
-    let (unset, probe, kind) = match &row.kind {
-        // Host tests share the host artifact tree, as `Step::with_evidence`
-        // arranges for the old engine.
-        RowKind::Libtest(libtest) => (
-            vec!["CARGO_BUILD_TARGET"],
-            libtest.capability.probe().into_iter().collect(),
-            (!breadth::ROWS_WITHOUT_TESTS.contains(&row.id)).then_some("libtest"),
-        ),
-        RowKind::FeatureCheck => (Vec::new(), Vec::new(), None),
-    };
     let line = RowLine {
         id: row.id,
         name: row.name,
         command: row.command(),
         timeout: row.timeout,
-        tiers: &placement.tiers,
+        tiers,
         env,
-        unset,
+        unset: row.unset(),
         host: row.host.map(Host::name).into_iter().collect(),
-        probe,
-        kind,
+        probe: row.probe().into_iter().collect(),
+        kind: row.runner_kind(),
         // Only target-device steps are optional, and no generated row needs one.
         optional: false,
-        after: &placement.after,
+        after: row.waits,
     };
     serde_json::to_string(&line).map_err(|error| format!("serialize step `{}`: {error}", row.id))
 }

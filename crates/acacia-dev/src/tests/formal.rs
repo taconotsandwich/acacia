@@ -1,17 +1,14 @@
 #[test]
 fn live_formal_projection_maps_every_and_only_test_bearing_step() {
-    let steps = all_steps();
+    let steps = crate::step_catalog::live_catalog_steps();
     let test_bearing_steps = steps
         .iter()
-        .filter(|step| formal::is_test_bearing(&step.evidence_policy))
+        .filter(|step| step.is_test_bearing())
         .collect::<Vec<_>>();
     let catalog_records = formal::catalog_evidence_records(&steps).unwrap();
     assert_eq!(catalog_records.len(), test_bearing_steps.len());
     for (step, evidence) in test_bearing_steps.iter().zip(&catalog_records) {
-        assert_eq!(
-            evidence.id.as_str(),
-            format!("formal.{}", step.id.as_str())
-        );
+        assert_eq!(evidence.id.as_str(), format!("formal.{}", step.id));
         assert_eq!(evidence.environment, step.required_environment());
     }
 
@@ -106,8 +103,8 @@ fn formal_projection_rejects_step_policy_configuration_errors() {
     };
     policy.packages = vec!["acacia-dev"];
 
-    let error = formal::build_projection(
-        &formal::live_catalog().unwrap(),
+    let error = formal::build_step_projection(
+        &formal::live_step_catalog(&steps).unwrap(),
         &steps,
         formal::action_binding_records().unwrap(),
     )
@@ -131,7 +128,7 @@ fn formal_projection_rejects_catalog_environment_relabeling() {
 
     let error = formal::build_projection(
         &catalog,
-        &all_steps(),
+        &crate::step_catalog::live_catalog_steps(),
         formal::action_binding_records().unwrap(),
     )
     .unwrap_err();
@@ -160,7 +157,7 @@ fn formal_action_registry_rejects_pairwise_stable_id_substitution() {
 
     let error = formal::build_projection(
         &formal::live_catalog().unwrap(),
-        &all_steps(),
+        &crate::step_catalog::live_catalog_steps(),
         actions,
     )
     .unwrap_err();
@@ -171,10 +168,47 @@ fn formal_action_registry_rejects_pairwise_stable_id_substitution() {
 }
 
 #[test]
-fn formal_catalog_oracle_and_step_policy_changes_invalidate_projected_cache_identity() {
+fn formal_catalog_oracle_and_producer_changes_invalidate_projected_cache_identity() {
+    const CONSUMER: &str = "acceptance.automated-gpu-scenarios";
+    const PRODUCER: &str = "acceptance.fixture-test-worker";
     let catalog = formal::live_catalog().unwrap();
+    let steps = crate::step_catalog::live_catalog_steps();
+    let fingerprint = |catalog: &acacia_validation::ValidationCatalog,
+                       steps: &[crate::step_catalog::CatalogStep]| {
+        formal::build_projection(catalog, steps, formal::action_binding_records().unwrap())
+            .unwrap()
+            .verifier_step(CONSUMER)
+            .unwrap()
+            .cache_fingerprint
+            .clone()
+    };
+    let baseline = fingerprint(&catalog, &steps);
+
+    let mut changed_oracle = catalog.clone();
+    changed_oracle.requirements[0].oracles[0]
+        .description
+        .push_str(" changed");
+    assert_ne!(fingerprint(&changed_oracle, &steps), baseline);
+
+    let mut changed_steps = steps.clone();
+    let consumer = changed_steps
+        .iter()
+        .find(|step| step.id == CONSUMER)
+        .unwrap();
+    assert_eq!(consumer.dependencies, [PRODUCER]);
+    let producer = changed_steps
+        .iter_mut()
+        .find(|step| step.id == PRODUCER)
+        .unwrap();
+    producer.command.push("--release".to_owned());
+    assert_ne!(fingerprint(&catalog, &changed_steps), baseline);
+}
+
+#[test]
+fn formal_step_policy_changes_invalidate_projected_cache_identity() {
     let steps = all_steps();
-    let baseline = formal::build_projection(
+    let catalog = formal::live_step_catalog(&steps).unwrap();
+    let baseline = formal::build_step_projection(
         &catalog,
         &steps,
         formal::action_binding_records().unwrap(),
@@ -186,24 +220,6 @@ fn formal_catalog_oracle_and_step_policy_changes_invalidate_projected_cache_iden
         .cache_fingerprint
         .clone();
 
-    let mut changed_oracle = catalog.clone();
-    changed_oracle.requirements[0].oracles[0]
-        .description
-        .push_str(" changed");
-    let oracle_projection = formal::build_projection(
-        &changed_oracle,
-        &steps,
-        formal::action_binding_records().unwrap(),
-    )
-    .unwrap();
-    assert_ne!(
-        oracle_projection
-            .verifier_step("fast.dev-tests")
-            .unwrap()
-            .cache_fingerprint,
-        baseline_fingerprint
-    );
-
     let mut changed_steps = steps.clone();
     let dev_tests = changed_steps
         .iter_mut()
@@ -213,7 +229,7 @@ fn formal_catalog_oracle_and_step_policy_changes_invalidate_projected_cache_iden
         panic!("fast.dev-tests must retain a typed libtest policy");
     };
     policy.required_suites.swap(0, 1);
-    let policy_projection = formal::build_projection(
+    let policy_projection = formal::build_step_projection(
         &catalog,
         &changed_steps,
         formal::action_binding_records().unwrap(),
@@ -235,8 +251,8 @@ fn formal_oracle_mutation_changes_runner_cache_salt() {
         .iter()
         .find(|step| step.id.as_str() == "fast.dev-tests")
         .expect("fast.dev-tests step");
-    let mut catalog = formal::live_catalog().expect("live formal catalog");
-    let baseline_projection = formal::build_projection(
+    let mut catalog = formal::live_step_catalog(&steps).expect("live formal catalog");
+    let baseline_projection = formal::build_step_projection(
         &catalog,
         &steps,
         formal::action_binding_records().expect("formal action bindings"),
@@ -255,7 +271,7 @@ fn formal_oracle_mutation_changes_runner_cache_salt() {
     requirement.oracles[0]
         .description
         .push_str(" cache identity mutation");
-    let changed_projection = formal::build_projection(
+    let changed_projection = formal::build_step_projection(
         &catalog,
         &steps,
         formal::action_binding_records().expect("formal action bindings"),
@@ -292,21 +308,20 @@ fn formal_oracle_mutation_changes_runner_cache_salt() {
 
 #[test]
 fn formal_projection_rejects_synthetic_duplicate_live_executions() {
-    let mut steps = all_steps();
+    let mut steps = crate::step_catalog::live_catalog_steps();
     let original = steps
         .iter()
-        .find(|step| step.id.as_str() == "fast.dev-tests")
+        .find(|step| step.id == "fast.dev-tests")
         .unwrap();
     let duplicate_execution = original.clone();
     let duplicate = steps
         .iter_mut()
-        .find(|step| step.id.as_str() == "fast.editor-tests")
+        .find(|step| step.id == "fast.editor-tests")
         .unwrap();
-    let duplicate_id = duplicate.id;
-    let duplicate_name = duplicate.name;
-    *duplicate = duplicate_execution;
-    duplicate.id = duplicate_id;
-    duplicate.name = duplicate_name;
+    *duplicate = crate::step_catalog::CatalogStep {
+        id: duplicate.id.clone(),
+        ..duplicate_execution
+    };
 
     let error = formal::build_projection(
         &formal::live_catalog().unwrap(),

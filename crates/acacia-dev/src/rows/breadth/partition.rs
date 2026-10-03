@@ -2,6 +2,8 @@ use std::collections::BTreeSet;
 
 use crate::cargo_inventory::CargoInventory;
 
+use super::policy::valid_package;
+
 /// Packages whose test coverage comes from named steps instead of breadth steps.
 ///
 /// Every entry must be executed by at least one named non-breadth `cargo test`
@@ -118,17 +120,6 @@ fn validate_claims_live(
         ));
     }
     Ok(())
-}
-
-fn valid_package(package: &str) -> bool {
-    let canonical_prefix = package == "acacia"
-        || package
-            .strip_prefix("acacia-")
-            .is_some_and(|suffix| !suffix.is_empty());
-    canonical_prefix
-        && package
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
 #[cfg(test)]

@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "live_source_cfg.rs"]
+mod live_source_cfg;
+
 #[test]
 fn manifest_bench_settings_apply_exact_defaults_and_overrides() {
     let settings = ManifestTargetSettings::parse(

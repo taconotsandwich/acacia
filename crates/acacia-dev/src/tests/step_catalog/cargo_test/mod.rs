@@ -1,0 +1,237 @@
+use super::*;
+use crate::cargo_inventory::InventoryKind;
+use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_target, fixture_test};
+
+/// Package `fixture`: a library, an example, and a custom-harness test gated
+/// on feature `gated`.
+fn inventory() -> CargoInventory {
+    fixture_inventory(vec![
+        fixture_target("fixture", "lib", InventoryKind::Library),
+        fixture_target("demo", "example", InventoryKind::Example),
+        fixture_test("acceptance", true),
+    ])
+}
+
+fn classified(kind: Option<&str>, command: &[&str]) -> Option<Result<CargoTest, Vec<String>>> {
+    cargo_test(&inventory(), &catalog_step("fixture.step", kind, command))
+}
+
+fn error(kind: Option<&str>, command: &[&str]) -> String {
+    classified(kind, command)
+        .expect("a cargo test step")
+        .expect_err("a rejected cargo test step")
+        .join("\n")
+}
+
+fn runs(custom: bool, targets: &[ExecutingTarget]) -> Option<Result<CargoTest, Vec<String>>> {
+    Some(Ok(CargoTest {
+        package: "fixture".to_owned(),
+        custom,
+        targets: targets.iter().cloned().collect(),
+    }))
+}
+
+#[test]
+fn a_cargo_test_step_runs_one_exact_package() {
+    for command in [
+        &["cargo", "test", "-p", "fixture", "--lib"][..],
+        &["cargo", "nextest", "run", "--package=fixture", "--lib"],
+        // Harness arguments after `--` name tests, not packages.
+        &[
+            "cargo", "test", "-p", "fixture", "--lib", "--", "--exact", "other",
+        ],
+    ] {
+        assert_eq!(
+            classified(None, command),
+            runs(false, &[ExecutingTarget::Library]),
+            "{command:?}"
+        );
+    }
+
+    for command in [
+        &["cargo", "build", "-p", "fixture"][..],
+        &["cargo", "run", "-p", "fixture"],
+        &["dotnet", "test", "fixture.csproj"],
+        &["test", "-p", "fixture"],
+    ] {
+        assert_eq!(classified(None, command), None, "{command:?}");
+    }
+
+    for (command, expected) in [
+        (
+            &["cargo", "test", "-p", "fixture", "-p", "other"][..],
+            "requires one exact package, found {\"fixture\", \"other\"}",
+        ),
+        (
+            &["cargo", "test", "--lib"],
+            "requires one exact package, found {}",
+        ),
+        (&["cargo", "test", "--workspace"], "workspace or exclusion"),
+        (&["cargo", "test", "--all"], "workspace or exclusion"),
+        (
+            &["cargo", "test", "--workspace", "--exclude", "other"],
+            "workspace or exclusion",
+        ),
+        (
+            &["cargo", "test", "-p", "fixture", "--exclude", "other"],
+            "workspace or exclusion",
+        ),
+        (
+            &[
+                "cargo",
+                "test",
+                "-p",
+                "fixture",
+                "--manifest-path",
+                "other/Cargo.toml",
+            ],
+            "source or lockfile overrides",
+        ),
+        (
+            &["cargo", "test", "-p", "fixture", "--config", "build.jobs=1"],
+            "source or lockfile overrides",
+        ),
+        (
+            &[
+                "cargo",
+                "test",
+                "-p",
+                "fixture",
+                "--lockfile-path",
+                "other.lock",
+            ],
+            "source or lockfile overrides",
+        ),
+        (
+            &["cargo", "test", "-p", "fixture", "-Zunstable-options"],
+            "source or lockfile overrides",
+        ),
+        (
+            &["cargo", "test", "-p", "missing"],
+            "no workspace package `missing`",
+        ),
+        (
+            &["cargo", "test", "-p", "fixture", "--future-option"],
+            "unparsed Cargo option",
+        ),
+        (
+            &["cargo", "test", "-p", "fixture", "--", "-p", "other"],
+            "unknown or unmodeled harness option `-p`",
+        ),
+    ] {
+        let error = error(None, command);
+        assert!(
+            error.starts_with("fixture.step: ") && error.contains(expected),
+            "{command:?}: {error}"
+        );
+    }
+}
+
+#[test]
+fn a_libtest_step_runs_only_libtest_suites() {
+    assert_eq!(
+        classified(None, &["cargo", "test", "-p", "fixture"]),
+        runs(false, &[ExecutingTarget::Library])
+    );
+    assert_eq!(
+        error(
+            None,
+            &["cargo", "test", "-p", "fixture", "--features", "gated"]
+        ),
+        "fixture.step: Cargo target `custom-test:acceptance` uses a custom harness, not libtest"
+    );
+    assert_eq!(
+        error(
+            None,
+            &["cargo", "test", "-p", "fixture", "--example", "demo"]
+        ),
+        "fixture.step: Cargo target `example:demo` is not a libtest suite"
+    );
+
+    // A step that only builds its targets runs no suite.
+    assert_eq!(
+        classified(
+            None,
+            &[
+                "cargo",
+                "test",
+                "-p",
+                "fixture",
+                "--example",
+                "demo",
+                "--no-run"
+            ]
+        ),
+        runs(false, &[ExecutingTarget::Example("demo".to_owned())])
+    );
+}
+
+#[test]
+fn a_custom_harness_step_runs_its_one_target() {
+    let command = [
+        "cargo",
+        "test",
+        "-p",
+        "fixture",
+        "--test",
+        "acceptance",
+        "--features",
+        "gated",
+        "--",
+        "--tags",
+        "smoke",
+    ];
+    let acceptance = [ExecutingTarget::CustomHarness("acceptance".to_owned())];
+    assert_eq!(classified(None, &command), runs(true, &acceptance));
+    for kind in ["libtest", "nextest"] {
+        assert_eq!(
+            error(Some(kind), &command),
+            format!(
+                "fixture.step: Cargo target `test:acceptance` uses a custom harness, not {kind}"
+            )
+        );
+    }
+
+    for (command, selected) in [
+        (
+            &["cargo", "test", "-p", "fixture", "--test", "acceptance"][..],
+            "[]",
+        ),
+        (
+            &[
+                "cargo",
+                "test",
+                "-p",
+                "fixture",
+                "--test",
+                "acceptance",
+                "--lib",
+                "--features",
+                "gated",
+            ],
+            "[Library, CustomHarness(\"acceptance\")]",
+        ),
+    ] {
+        assert_eq!(
+            error(None, command),
+            format!(
+                "fixture.step: a custom-harness step must select exactly one Cargo custom-harness target, selected {selected}"
+            )
+        );
+    }
+}
+
+#[test]
+fn named_selectors_must_reach_a_target() {
+    assert_eq!(
+        error(None, &["cargo", "test", "-p", "fixture", "--benches"]),
+        "fixture.step: Cargo target selectors match no reachable metadata target"
+    );
+    assert_eq!(
+        error(
+            None,
+            &["cargo", "test", "-p", "fixture", "--bin", "tool", "--lib"]
+        ),
+        "fixture.step: Cargo metadata has no target matching bin:tool"
+    );
+}

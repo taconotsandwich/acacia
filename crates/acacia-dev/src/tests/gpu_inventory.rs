@@ -177,31 +177,60 @@ fn every_discovered_gpu_source_has_one_required_step() {
         "every discovered GPU source needs exactly one required mac-gate step"
     );
 
-    let steps = gpu_steps();
+    // The GPU gates: the libtest steps that pin a GPU adapter.
+    let steps = crate::step_catalog::live_catalog_steps()
+        .into_iter()
+        .filter(|step| {
+            step.probe
+                .as_deref()
+                .is_some_and(|probe| probe.starts_with("gpu-adapter-"))
+                && step.kind.as_deref() == Some("libtest")
+        })
+        .collect::<Vec<_>>();
+    let inventory = crate::cargo_inventory::CargoInventory::workspace(&gpu_workspace_root())
+        .expect("workspace Cargo target inventory");
+    let tests =
+        crate::step_catalog::cargo_tests(&inventory, &steps).expect("the GPU cargo test steps");
     for (source, id) in MAC_GPU_SOURCE_BINDINGS {
         let step = steps
             .iter()
-            .find(|step| step.id.as_str() == *id)
+            .find(|step| step.id == *id)
             .unwrap_or_else(|| panic!("{source} maps to missing GPU step {id}"));
-        let target = required_gpu_target(step);
         let package = source
             .split('/')
             .nth(1)
             .expect("GPU source paths begin with crates/<package>");
-        let suite = target
-            .required_suites
-            .iter()
-            .find(|suite| suite.package == package)
+        let test = tests
+            .get(id)
+            .filter(|test| test.package == package)
             .unwrap_or_else(|| {
                 panic!("{source} maps to {id}, but that step does not execute {package}")
             });
-        assert_ne!(
-            suite.target,
-            CargoTestTarget::Default,
+        // The parse the classification used: a step that names no target runs
+        // whatever its package's defaults are, which is inexact.
+        let args = step.args();
+        let selection = if test.custom {
+            crate::cargo_selection::custom_harness_command_selection(&args)
+        } else {
+            crate::cargo_selection::command_selection(&args)
+        }
+        .expect("a classified cargo test command parses");
+        assert!(
+            !selection.cargo.targets.is_empty(),
             "{source} maps to an inexact Cargo target in {id}"
         );
-        assert!(suite.applies_to_current_host(), "{source} maps to {id}");
-        assert!(step.no_cache, "{source} maps to cached evidence in {id}");
+        assert!(gpu_host_gate_holds(step), "{source} maps to {id}");
+    }
+}
+
+/// Whether a step's host gate admits the current host.
+fn gpu_host_gate_holds(step: &crate::step_catalog::CatalogStep) -> bool {
+    match step.host.as_deref() {
+        None => true,
+        Some("unix-desktop") => cfg!(any(target_os = "macos", target_os = "linux")),
+        Some("macos-aarch64") => cfg!(all(target_os = "macos", target_arch = "aarch64")),
+        Some("linux-x86_64") => cfg!(all(target_os = "linux", target_arch = "x86_64")),
+        Some(host) => panic!("{} names unknown host `{host}`", step.id),
     }
 }
 

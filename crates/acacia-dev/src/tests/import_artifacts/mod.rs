@@ -1,7 +1,5 @@
 use super::*;
 
-use crate::verify::{coreclr_steps, dogfood_runtime_steps};
-
 fn staged_source(directory: &Path) -> PathBuf {
     let source = directory.join("acacia-import-worker");
     fs::write(&source, b"import worker").unwrap();
@@ -140,20 +138,25 @@ fn build_fixture_command_requires_its_exact_source() {
 
 #[test]
 fn every_staged_host_is_a_libtest_host_of_the_coreclr_tiers() {
+    let steps = crate::step_catalog::live_catalog_steps();
     let mut hosts = BTreeSet::new();
-    for step in coreclr_steps().into_iter().chain(dogfood_runtime_steps()) {
-        if !["acacia-editor-runtime", "acacia-play-child"]
+    for step in &steps {
+        let args = step.args();
+        if !step
+            .tiers
             .iter()
-            .any(|package| step.args.starts_with(&["test", "-p", package]))
+            .any(|tier| tier == "coreclr" || tier == "dogfood-runtime")
+            || !["acacia-editor-runtime", "acacia-play-child"]
+                .iter()
+                .any(|package| args.starts_with(&["test", "-p", package]))
         {
             continue;
         }
-        let index = step
-            .args
+        let index = args
             .iter()
             .position(|arg| *arg == "--test")
-            .unwrap_or_else(|| panic!("{} names no cargo test target", step.id.as_str()));
-        hosts.insert(step.args[index + 1]);
+            .unwrap_or_else(|| panic!("{} names no cargo test target", step.id));
+        hosts.insert(args[index + 1]);
     }
     assert_eq!(
         hosts,

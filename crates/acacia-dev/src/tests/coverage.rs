@@ -175,7 +175,7 @@ fn action_binding_parser_rejects_unknown_duplicate_and_substituted_bindings() {
     substituted.action = "substituted render frame";
     let error = formal::build_projection(
         &formal::live_catalog().unwrap(),
-        &all_steps(),
+        &crate::step_catalog::live_catalog_steps(),
         records,
     )
     .unwrap_err();

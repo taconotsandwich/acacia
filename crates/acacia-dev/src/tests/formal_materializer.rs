@@ -237,39 +237,18 @@ fn real_plan_selector_accepts_the_complete_formal_structure_pair() {
 fn formal_maintenance_steps_are_absent_from_test_bearing_projection() {
     let projection = formal::live_projection().unwrap();
 
-    let mut step_ids = formal::formal_reachability_steps()
+    let step_ids = crate::step_catalog::live_catalog_steps()
         .into_iter()
-        .map(|step| step.id.as_str().to_owned())
+        .map(|step| step.id)
+        .filter(|id| id.starts_with("formal."))
         .collect::<Vec<_>>();
-    step_ids
-        .extend(["formal.materialize-structure", "formal.structure-gate"].map(str::to_owned));
+    assert!(step_ids.iter().any(|id| id == "formal.structure-gate"));
     for step_id in step_ids {
         assert!(
             projection.verifier_step(&step_id).is_none(),
             "{step_id} is maintenance, not test evidence"
         );
     }
-}
-
-#[test]
-fn formal_inventory_rejects_multi_package_and_workspace_attribution() {
-    assert_eq!(
-        formal::exact_cargo_package(&["test", "-p", "acacia-core"]).unwrap(),
-        Some("acacia-core".to_owned())
-    );
-    assert!(
-        formal::exact_cargo_package(&["test", "-p", "acacia-core", "-p", "acacia-rhi"]).is_err()
-    );
-    assert!(formal::exact_cargo_package(&["test", "--workspace"]).is_err());
-    assert!(formal::exact_cargo_package(&[
-        "test",
-        "-p",
-        "acacia-core",
-        "--",
-        "-p",
-        "harness-value",
-    ])
-    .is_ok_and(|package| package.as_deref() == Some("acacia-core")));
 }
 
 #[test]

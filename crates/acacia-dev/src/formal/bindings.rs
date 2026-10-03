@@ -2,9 +2,7 @@ use std::collections::BTreeSet;
 
 use acacia_validation::{ActionBinding, ActionDisposition, EvidenceDefinitionId};
 
-use crate::verify::Step;
-
-use super::projection::is_test_bearing;
+use crate::step_catalog::CatalogStep;
 
 const ACTION_BINDINGS: &str = include_str!("registry/action_bindings.tsv");
 
@@ -22,11 +20,11 @@ pub(crate) struct ActionBindingRecord {
 }
 
 /// One catalog evidence definition per test-bearing verifier step, in
-/// `all_steps()` order: the evidence ID is `formal.<step id>` and the
-/// environment is the step's required environment. Derived from the live
-/// steps, so the catalog cannot drift from the verifier.
+/// catalog order: the evidence ID is `formal.<step id>` and the environment
+/// is the step's required environment. Derived from the live steps, so the
+/// catalog cannot drift from the verifier.
 pub(crate) fn catalog_evidence_records(
-    steps: &[Step],
+    steps: &[CatalogStep],
 ) -> Result<Vec<CatalogEvidenceRecord>, String> {
     let mut live_ids = BTreeSet::new();
     let mut records = Vec::new();
@@ -35,7 +33,7 @@ pub(crate) fn catalog_evidence_records(
         if !live_ids.insert(step_id) {
             return Err(format!("duplicate live verifier step ID `{step_id}`"));
         }
-        if !is_test_bearing(&step.evidence_policy) {
+        if !step.is_test_bearing() {
             continue;
         }
         records.push(CatalogEvidenceRecord {
@@ -59,9 +57,12 @@ pub(crate) fn action_binding_records() -> Result<Vec<ActionBindingRecord>, Strin
     parse_action_bindings(ACTION_BINDINGS)
 }
 
+/// The domain of a formal evidence ID. The software-adapter GPU runs join the
+/// GPU domain.
 pub(super) fn formal_evidence_domain(id: &str) -> Result<&str, String> {
     let mut segments = id.split('.');
     match (segments.next(), segments.next(), segments.next()) {
+        (Some("formal"), Some("gpu-software"), Some(_)) => Ok("gpu"),
         (Some("formal"), Some(domain), Some(_)) if !domain.is_empty() => Ok(domain),
         _ => Err(format!(
             "catalog evidence ID `{id}` must have exact `formal.<domain>.<identity>` form"

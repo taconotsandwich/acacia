@@ -184,7 +184,6 @@ fn project_testing_registered_tier_is_in_complete_validation() {
             member.id.as_str()
         );
     }
-    assert!(!VerifyTier::TestFramework.is_aggregate());
 }
 
 #[test]

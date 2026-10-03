@@ -27,13 +27,12 @@ pub(super) use self::{
     options::{filter_steps, verify_plan_json, VerifyOptions, VerifyTier},
     report::{StepOutcome, StepReport, VerifySummary},
     runner::{check, plan, tiers},
-    schedule::{step_placements, StepPlacement},
     step::{HostPlatform, Step, StepKind, StepResource, StepRunConfig, UiPlatform},
     verify_steps::*,
 };
 
 #[cfg(test)]
-pub(super) use self::evidence::{cargo_command, no_op_mode_error};
+pub(super) use self::evidence::no_op_mode_error;
 #[cfg(test)]
 pub(super) use self::{
     artifact::{read_output_artifact, RetainedFile, WorkspaceArtifact},

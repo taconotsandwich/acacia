@@ -3,7 +3,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use crate::{
-    formal::live_projection, kani::whole_tree_source_identity, process::process_capacity,
+    formal::live_step_projection, kani::whole_tree_source_identity, process::process_capacity,
     workspace_root,
 };
 
@@ -66,7 +66,7 @@ pub(crate) fn tiers(args: Vec<String>) -> Result<(), String> {
     }
     let all_steps = VerifyTier::AllAvailable.steps();
     validate_cargo_test_catalog(&root, &all_steps)?;
-    live_projection()?;
+    live_step_projection()?;
     print!("{}", format_tier_catalog());
     Ok(())
 }
@@ -198,7 +198,7 @@ fn run_with_output(
         }
         Ok(())
     };
-    let projection = match live_projection() {
+    let projection = match live_step_projection() {
         Ok(projection) => projection,
         Err(reason) => {
             return report_initialization_failure(

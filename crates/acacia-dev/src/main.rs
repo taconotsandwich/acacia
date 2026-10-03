@@ -49,6 +49,7 @@ mod serve_web;
 #[cfg(test)]
 #[path = "tests/source_text_ratchet/mod.rs"]
 mod source_text_ratchet;
+mod step_catalog;
 mod target_device_artifacts;
 mod tasks;
 mod test_artifacts;

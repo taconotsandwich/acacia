@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
+use crate::cargo_inventory::InventoryPackage;
+use crate::step_catalog::tests::catalog_step;
 
 fn target(kind: InventoryKind) -> InventoryTarget {
     let uses_libtest_harness = !matches!(
@@ -46,6 +48,24 @@ fn package(target: InventoryTarget) -> InventoryPackage {
         )]),
         targets: vec![target],
     }
+}
+
+/// The workspace of the one package `fixture`.
+fn workspace(package: InventoryPackage) -> CargoInventory {
+    CargoInventory {
+        packages: BTreeMap::from([("fixture".to_owned(), package)]),
+    }
+}
+
+/// Whether a step running `command` reaches `target` of `package_name`.
+fn step_reaches_target(
+    command: &[&str],
+    inventory: &CargoInventory,
+    package_name: &str,
+    target: &InventoryTarget,
+) -> bool {
+    let step = catalog_step("fixture.step", None, command);
+    step_reach(&step, inventory).is_some_and(|reach| reach.reaches(package_name, target))
 }
 
 #[test]
@@ -146,74 +166,104 @@ fn doctest_selection_requires_live_doctest_metadata() {
 }
 
 #[test]
-fn exact_package_rejects_manifest_and_configuration_overrides() {
-    assert!(exact_cargo_package(&[
-        "check",
-        "-p",
+fn source_overrides_cannot_claim_feature_reachability() {
+    let target = target(InventoryKind::Binary);
+    let inventory = workspace(package(target.clone()));
+    assert!(step_reaches_target(
+        &["cargo", "check", "-p", "fixture"],
+        &inventory,
         "fixture",
-        "--manifest-path",
-        "other/Cargo.toml"
-    ])
-    .is_err());
-    assert!(exact_cargo_package(&["check", "-p", "fixture", "--config", "build.jobs=1"]).is_err());
+        &target
+    ));
+    for command in [
+        &[
+            "cargo",
+            "check",
+            "-p",
+            "fixture",
+            "--manifest-path",
+            "other/Cargo.toml",
+        ][..],
+        &[
+            "cargo",
+            "check",
+            "-p",
+            "fixture",
+            "--config",
+            "build.jobs=1",
+        ],
+    ] {
+        assert!(
+            !step_reaches_target(command, &inventory, "fixture", &target),
+            "{command:?}"
+        );
+    }
 }
 
 #[test]
 fn command_specific_grammar_rejects_wrong_and_unknown_options() {
     let target = target(InventoryKind::Binary);
-    let package = package(target.clone());
-    for (id, args) in [
-        (
-            "fixture.invalid-option",
-            vec![
-                "check",
-                "-p",
-                "fixture",
-                "--features",
-                "gated",
-                "--not-a-cargo-option",
-            ],
-        ),
-        (
-            "fixture.test-only-build-option",
-            vec!["build", "-p", "fixture", "--features", "gated", "--no-run"],
-        ),
+    let inventory = workspace(package(target.clone()));
+    for command in [
+        &[
+            "cargo",
+            "check",
+            "-p",
+            "fixture",
+            "--features",
+            "gated",
+            "--not-a-cargo-option",
+        ][..],
+        &[
+            "cargo",
+            "build",
+            "-p",
+            "fixture",
+            "--features",
+            "gated",
+            "--no-run",
+        ],
     ] {
-        let step = Step::command(id, "fixture invalid command", "cargo", args);
-        assert!(!step_reaches_target(&step, "fixture", &package, &target));
+        assert!(!step_reaches_target(
+            command, &inventory, "fixture", &target
+        ));
     }
 
-    let clippy = Step::command(
-        "fixture.clippy",
-        "fixture clippy",
-        "cargo",
-        vec!["clippy", "--no-deps", "-p", "fixture", "--all-targets"],
-    );
-    assert!(step_reaches_target(&clippy, "fixture", &package, &target));
+    assert!(step_reaches_target(
+        &[
+            "cargo",
+            "clippy",
+            "--no-deps",
+            "-p",
+            "fixture",
+            "--all-targets"
+        ],
+        &inventory,
+        "fixture",
+        &target
+    ));
 }
 
 #[test]
 fn malformed_harness_arguments_cannot_claim_feature_reachability() {
     let target = target(InventoryKind::IntegrationTest);
-    let package = package(target.clone());
-    let step = Step::command(
-        "fixture.invalid-harness",
-        "fixture invalid harness",
+    let inventory = workspace(package(target.clone()));
+    let command = [
         "cargo",
-        vec![
-            "test",
-            "-p",
-            "fixture",
-            "--features",
-            "gated",
-            "--test",
-            "fixture-target",
-            "--",
-            "--not-a-libtest-option",
-        ],
-    );
+        "test",
+        "-p",
+        "fixture",
+        "--features",
+        "gated",
+        "--test",
+        "fixture-target",
+        "--",
+        "--not-a-libtest-option",
+    ];
 
-    assert!(!step_reaches_target(&step, "fixture", &package, &target));
+    assert!(!step_reaches_target(
+        &command, &inventory, "fixture", &target
+    ));
 }
 
 #[test]
@@ -272,17 +322,14 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
 fn live_inverse_source_gate_controls_formal_reachability() {
     let inventory =
         CargoInventory::workspace(&crate::workspace_root().unwrap()).expect("live inventory");
-    let package = &inventory.packages["acacia-tilemap"];
-    let target = package
+    let target = inventory.packages["acacia-tilemap"]
         .targets
         .iter()
         .find(|target| target.name == "headless_asset_server")
         .expect("headless tilemap suite");
-    let reachable = Step::command(
-        "fixture.tilemap-headless",
-        "tilemap headless inverse",
-        "cargo",
-        vec![
+    assert!(step_reaches_target(
+        &[
+            "cargo",
             "test",
             "-p",
             "acacia-tilemap",
@@ -292,19 +339,14 @@ fn live_inverse_source_gate_controls_formal_reachability() {
             "--features",
             "physics-2d",
         ],
-    );
-    assert!(step_reaches_target(
-        &reachable,
+        &inventory,
         "acacia-tilemap",
-        package,
         target
     ));
 
-    let default_render = Step::command(
-        "fixture.tilemap-default-render",
-        "tilemap default render",
-        "cargo",
-        vec![
+    assert!(!step_reaches_target(
+        &[
+            "cargo",
             "test",
             "-p",
             "acacia-tilemap",
@@ -313,11 +355,8 @@ fn live_inverse_source_gate_controls_formal_reachability() {
             "--features",
             "physics-2d",
         ],
-    );
-    assert!(!step_reaches_target(
-        &default_render,
+        &inventory,
         "acacia-tilemap",
-        package,
         target
     ));
 }

@@ -51,6 +51,7 @@ pub(crate) fn feature_row(package: &str, check: Check) -> Row {
         workspace_env: Vec::new(),
         executables: Vec::new(),
         after: Vec::new(),
+        waits: &[],
         kind: RowKind::FeatureCheck,
     }
 }

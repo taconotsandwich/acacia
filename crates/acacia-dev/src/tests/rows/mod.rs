@@ -6,13 +6,6 @@ use crate::{
     import_artifacts::IMPORT_FIXTURE_WORKER,
 };
 
-fn placement(tiers: &[&'static str], after: &[&'static str]) -> StepPlacement {
-    StepPlacement {
-        tiers: tiers.to_vec(),
-        after: after.to_vec(),
-    }
-}
-
 fn workspace_rows() -> (Vec<Row>, Vec<Row>) {
     let root = crate::workspace_root().unwrap();
     let inventory = CargoInventory::workspace(&root).unwrap();
@@ -35,6 +28,7 @@ fn libtest_rows_print_the_runner_keys_in_order() {
         workspace_env: vec![("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)],
         executables: vec![IMPORT_FIXTURE_WORKER],
         after: Vec::new(),
+        waits: &["import.fixture-worker"],
         kind: RowKind::Libtest(Libtest {
             package_wide: true,
             suites: vec![Suite {
@@ -58,12 +52,7 @@ fn libtest_rows_print_the_runner_keys_in_order() {
         "<worker>",
         &serde_json::to_string(worker.to_str().unwrap()).unwrap(),
     );
-    let line = json_line(
-        root.path(),
-        &row,
-        &placement(&["mac", "all"], &["import.fixture-worker"]),
-    )
-    .unwrap();
+    let line = json_line(root.path(), &row, &["mac", "all"]).unwrap();
     assert_eq!(line, expected);
 }
 
@@ -90,7 +79,7 @@ fn feature_rows_print_the_snapshot_command_without_a_runner_kind() {
             mode: "each",
         },
     );
-    let line = json_line(root.path(), &row, &placement(&["all"], &[])).unwrap();
+    let line = json_line(root.path(), &row, &["all"]).unwrap();
     assert_eq!(
         line,
         concat!(
@@ -113,7 +102,7 @@ fn the_native_script_probe_row_prints_no_runner_kind() {
         .iter()
         .find(|row| row.id == "breadth.acacia-acceptance-native-script-probe")
         .unwrap();
-    let line = json_line(&root, row, &placement(&["all"], &[])).unwrap();
+    let line = json_line(&root, row, &["all"]).unwrap();
     let line: serde_json::Value = serde_json::from_str(&line).unwrap();
     assert_eq!(line["kind"], serde_json::Value::Null);
     assert_eq!(line["unset"], serde_json::json!(["CARGO_BUILD_TARGET"]));
@@ -132,23 +121,19 @@ fn generated_rows_have_unique_ids_and_run_cargo() {
 }
 
 #[test]
-fn generated_rows_keep_their_tiers_and_waits() {
+fn generated_rows_keep_their_waits() {
     let (breadth, features) = workspace_rows();
-    let placements = step_placements();
     let nativeaot = breadth
         .iter()
         .find(|row| row.id == "breadth.acacia-build.nativeaot")
         .unwrap();
     assert_eq!(nativeaot.after, [BUILD_IMPORT_WORKER_FIXTURE]);
-    let placement = &placements[nativeaot.id];
-    assert_eq!(placement.tiers, ["mac", "all"]);
-    // Its tiers also order it behind other .NET steps, which share an output
-    // tree rather than produce anything it reads.
+    // It waits for the producer of the worker it runs, then for its `after`.
     assert_eq!(
-        placement.after,
+        nativeaot.waits,
         ["import.fixture-worker", BUILD_IMPORT_WORKER_FIXTURE]
     );
-    assert_eq!(placements[features[0].id].tiers, ["all"]);
+    assert!(features[0].waits.is_empty());
 }
 
 #[test]

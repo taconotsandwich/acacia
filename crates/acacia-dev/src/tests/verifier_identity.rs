@@ -74,7 +74,7 @@ fn verifier_identity_rejects_changed_and_missing_runtime_sources() {
     write_compiled_verifier_tree(changed_deferrals.path());
     std::fs::write(
         changed_deferrals.path().join(
-            "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/deferred_targets.tsv",
+            "crates/acacia-dev/src/step_catalog/deferred_targets.tsv",
         ),
         b"changed deferred target ledger\n",
     )
@@ -213,6 +213,11 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         &root.join("crates/acacia-dev/src/rows"),
         &mut expected,
     );
+    collect_runtime_rust_sources(
+        &root,
+        &root.join("crates/acacia-dev/src/step_catalog"),
+        &mut expected,
+    );
     collect_production_rust_sources(
         &root,
         &root.join("crates/acacia-engine-identity/src"),
@@ -295,6 +300,7 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/formal/artifacts.rs",
         "crates/acacia-dev/src/formal/bindings.rs",
         "crates/acacia-dev/src/formal/catalog.rs",
+        "crates/acacia-dev/src/formal/engine.rs",
         "crates/acacia-dev/src/formal/inventory.rs",
         "crates/acacia-dev/src/formal/inventory/coverage.rs",
         "crates/acacia-dev/src/formal/inventory/evidence.rs",
@@ -326,7 +332,8 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/test_artifacts.rs",
         "crates/acacia-dev/src/tests/complexity/mod.rs",
         "crates/acacia-dev/src/ui_session.rs",
-        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/deferred_targets.tsv",
+        "crates/acacia-dev/src/step_catalog.rs",
+        "crates/acacia-dev/src/step_catalog/deferred_targets.tsv",
         "crates/acacia-dev/src/verify/identity/verifier_sources.txt",
         "crates/acacia-dev/src/verify.rs",
         "crates/acacia-dev/src/verify_steps.rs",

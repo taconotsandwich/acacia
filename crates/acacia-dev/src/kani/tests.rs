@@ -88,16 +88,13 @@ fn rejects_missing_and_mismatched_toolchain_provenance() {
 
 #[test]
 fn proof_step_is_fresh_artifact_bearing_and_bound_to_exact_command() {
-    let step = crate::verify::all_steps()
-        .into_iter()
-        .find(|step| step.id.as_str() == "kani.classification")
-        .unwrap();
-    assert!(step.configuration_error().is_none());
-    assert!(!step.cache_eligible());
-    assert_eq!(step.evidence_artifacts[0].path, crate::kani::ARTIFACT);
-    let mut wrong = step;
-    wrong.args.push("unexpected");
-    assert!(wrong.configuration_error().is_some());
+    assert_eq!(
+        crate::step_catalog::recipe_lines("kani.classification"),
+        [
+            format!("rm -f {}", crate::kani::ARTIFACT),
+            "cargo run -p acacia-dev -- kani".to_owned(),
+        ]
+    );
 }
 
 #[test]

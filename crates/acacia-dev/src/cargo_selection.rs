@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use crate::cargo_inventory::{InventoryKind, InventoryPackage, InventoryTarget};
+use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryPackage, InventoryTarget};
 
 #[path = "cargo_selection/command.rs"]
 mod command;
@@ -265,3 +265,32 @@ pub(crate) fn target_identity(target: &InventoryTarget) -> Option<ExecutingTarge
         ResolvedTargetSelection::NotSelected => None,
     }
 }
+
+/// Whether a `cargo test` command's `--test` selectors name a custom-harness
+/// target of its one package, whose harness reads the arguments after `--`
+/// itself.
+pub(crate) fn selects_custom_harness(inventory: &CargoInventory, args: &[&str]) -> bool {
+    let end = args
+        .iter()
+        .position(|arg| *arg == "--")
+        .unwrap_or(args.len());
+    let Ok(selection) = cargo_command_selection(CargoSelectionCommand::Test, &args[..end]) else {
+        return false;
+    };
+    let [package] = selection.cargo.packages.as_slice() else {
+        return false;
+    };
+    let Some(package) = inventory.packages.get(*package) else {
+        return false;
+    };
+    selection.cargo.targets.iter().any(|selector| {
+        matches!(selector, CargoTargetSelector::IntegrationTest(name)
+        if package.targets.iter().any(|target| {
+            target.kind == InventoryKind::CustomHarness && target.name == *name
+        }))
+    })
+}
+
+#[cfg(test)]
+#[path = "tests/cargo_selection/mod.rs"]
+mod tests;

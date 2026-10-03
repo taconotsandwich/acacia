@@ -300,7 +300,7 @@ fn parse_capability(line_number: usize, value: &str) -> Result<Capability, Strin
     }
 }
 
-fn valid_package(value: &str) -> bool {
+pub(super) fn valid_package(value: &str) -> bool {
     (value == "acacia"
         || value
             .strip_prefix("acacia-")

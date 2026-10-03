@@ -4,6 +4,7 @@ use super::super::{is_custom_harness, libtest_target};
 use crate::cargo_inventory::CargoInventory;
 use crate::cargo_selection::{command_selection, custom_harness_command_selection};
 use crate::rows::{coverage_partition, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES};
+use crate::step_catalog::validate_named_step_execution;
 use crate::verify::Step;
 
 pub(super) fn validate(
@@ -11,19 +12,8 @@ pub(super) fn validate(
     steps: &[Step],
 ) -> Result<BTreeSet<String>, String> {
     let (breadth, named) = coverage_partition(inventory, NAMED_STEP_PACKAGES, EXCLUDED_PACKAGES)?;
-    validate_named_step_execution(&named, steps)?;
+    validate_named_step_execution(&named, &executing_named_step_packages(steps))?;
     Ok(breadth)
-}
-
-fn validate_named_step_execution(named: &BTreeSet<String>, steps: &[Step]) -> Result<(), String> {
-    let executed = executing_named_step_packages(steps);
-    let unproven = named.difference(&executed).cloned().collect::<Vec<_>>();
-    if !unproven.is_empty() {
-        return Err(format!(
-            "named-step coverage list claims packages that no named non-breadth cargo test step executes: {unproven:?}"
-        ));
-    }
-    Ok(())
 }
 
 fn executing_named_step_packages(steps: &[Step]) -> BTreeSet<String> {
@@ -60,7 +50,3 @@ fn executing_named_step_packages(steps: &[Step]) -> BTreeSet<String> {
     }
     executed
 }
-
-#[cfg(test)]
-#[path = "../../../../../../tests/verify/evidence/configuration/selection/target_inventory/package_coverage/partition/mod.rs"]
-mod tests;

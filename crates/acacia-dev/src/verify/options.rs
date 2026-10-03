@@ -156,13 +156,6 @@ impl VerifyTier {
         }
     }
 
-    pub(crate) fn is_aggregate(self) -> bool {
-        matches!(
-            self,
-            Self::Mac | Self::Linux | Self::Windows | Self::AllAvailable
-        )
-    }
-
     pub(super) fn description(self) -> &'static str {
         match self {
             Self::Fast => "Baseline formatting, lint, unit, and binding checks",

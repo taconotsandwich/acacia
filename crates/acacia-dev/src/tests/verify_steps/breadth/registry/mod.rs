@@ -20,6 +20,7 @@ fn libtest_row(capability: Capability, target: CargoTestTarget) -> Row {
         workspace_env: Vec::new(),
         executables: Vec::new(),
         after: Vec::new(),
+        waits: &[],
         kind: RowKind::Libtest(Libtest {
             package_wide: false,
             suites: vec![Suite {

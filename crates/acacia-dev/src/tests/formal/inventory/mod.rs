@@ -1,9 +1,7 @@
 use acacia_validation::{CompletenessFinding, CompletenessRatchet, CompletenessSubject};
 
 use super::*;
-use crate::cargo_inventory::InventoryPackage;
-use crate::cargo_target::CargoTestTarget;
-use crate::verify::{EvidencePolicy, LibtestSelection, LibtestSuite};
+use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_test};
 
 fn live_catalog_digest() -> EvidenceDigest {
     crate::formal::live_catalog().unwrap().digest().unwrap()
@@ -67,110 +65,17 @@ fn live_inventory_contains_exact_custom_and_standard_harness_classes() {
 
 #[test]
 fn standalone_inventory_rejects_a_gated_suite_without_its_required_feature() {
-    let targets = CargoInventory {
-        packages: std::collections::BTreeMap::from([(
-            "fixture".to_owned(),
-            InventoryPackage {
-                features: std::collections::BTreeMap::from([("gated".to_owned(), Vec::new())]),
-                dependency_features: std::collections::BTreeMap::new(),
-                dependency_available_features: std::collections::BTreeMap::new(),
-                targets: vec![InventoryTarget {
-                    name: "gated_test".to_owned(),
-                    target_kind: "test".to_owned(),
-                    kind: InventoryKind::IntegrationTest,
-                    required_features: BTreeSet::from(["gated".to_owned()]),
-                    source_feature_gate: None,
-                    tested_by_default: true,
-                    benched_by_default: false,
-                    uses_libtest_harness: true,
-                    doctest: false,
-                }],
-            },
-        )]),
-    };
-    let step = Step::command(
+    let targets = fixture_inventory(vec![fixture_test("gated_test", false)]);
+    let step = catalog_step(
         "fixture.gated",
-        "fixture gated target",
-        "cargo",
-        vec!["test", "-p", "fixture", "--test", "gated_test"],
-    )
-    .with_evidence(EvidencePolicy::libtest(
-        LibtestSelection::new(None, false, false),
-        vec![LibtestSuite::new(
-            "fixture",
-            CargoTestTarget::IntegrationTest("gated_test"),
-        )],
-    ));
+        Some("libtest"),
+        &["cargo", "test", "-p", "fixture", "--test", "gated_test"],
+    );
 
     let projection = crate::formal::live_projection().unwrap();
     let error =
         build_inventory(&targets, &projection, &live_catalog_digest(), &[step]).unwrap_err();
     assert!(error.contains("requires features"), "{error}");
-
-    let maintenance = Step::command(
-        "fixture.invalid-maintenance",
-        "fixture invalid maintenance coverage",
-        "cargo",
-        vec![
-            "check",
-            "-p",
-            "fixture",
-            "--features",
-            "gated",
-            "--test",
-            "gated_test",
-        ],
-    );
-    let error = build_inventory(
-        &targets,
-        &projection,
-        &live_catalog_digest(),
-        &[maintenance],
-    )
-    .unwrap_err();
-    assert!(error.contains("invalid configuration"), "{error}");
-    assert!(error.contains("explicit evidence policy"), "{error}");
-}
-
-#[test]
-fn standalone_inventory_rejects_nonexecuting_test_evidence() {
-    let targets = CargoInventory {
-        packages: std::collections::BTreeMap::from([(
-            "fixture".to_owned(),
-            InventoryPackage {
-                features: std::collections::BTreeMap::new(),
-                dependency_features: std::collections::BTreeMap::new(),
-                dependency_available_features: std::collections::BTreeMap::new(),
-                targets: vec![InventoryTarget {
-                    name: "fixture".to_owned(),
-                    target_kind: "lib".to_owned(),
-                    kind: InventoryKind::Library,
-                    required_features: BTreeSet::new(),
-                    source_feature_gate: None,
-                    tested_by_default: true,
-                    benched_by_default: true,
-                    uses_libtest_harness: true,
-                    doctest: true,
-                }],
-            },
-        )]),
-    };
-    let step = Step::command(
-        "fixture.no-run",
-        "fixture compile-only test",
-        "cargo",
-        vec!["test", "-p", "fixture", "--lib", "--no-run"],
-    )
-    .with_evidence(EvidencePolicy::libtest(
-        LibtestSelection::new(None, false, false),
-        vec![LibtestSuite::new("fixture", CargoTestTarget::Lib)],
-    ));
-
-    let projection = crate::formal::live_projection().unwrap();
-    let error =
-        build_inventory(&targets, &projection, &live_catalog_digest(), &[step]).unwrap_err();
-    assert!(error.contains("invalid configuration"), "{error}");
-    assert!(error.contains("compile-only"), "{error}");
 }
 
 #[test]

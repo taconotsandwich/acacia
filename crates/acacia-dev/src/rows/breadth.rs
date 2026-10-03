@@ -23,6 +23,7 @@ pub(super) use policy::ROWS_WITHOUT_TESTS;
 use policy::{Catalog, DefaultPolicy, Fixture, StepPolicy, Target};
 
 pub(crate) const BUILD_IMPORT_WORKER_FIXTURE: &str = "import.build-libtest-worker";
+const IMPORT_WORKER_FIXTURE: &str = "import.fixture-worker";
 
 const IMPORT_WORKER_OWNERS: &[&str] = &[
     "acacia-build",
@@ -41,6 +42,22 @@ impl Capability {
             Self::AudioOutputDevice => Some("audio-output-device"),
             // The verifier's preflight passes a Metal toolchain on every host.
             Self::None | Self::DotnetToolchain | Self::MetalToolchain => None,
+        }
+    }
+}
+
+impl Fixture {
+    /// The fixture steps a row waits for, in the step runner's order.
+    const fn waits(self) -> &'static [&'static str] {
+        match self {
+            Self::None => &[],
+            Self::ImportWorker => &[IMPORT_WORKER_FIXTURE],
+            Self::SiblingImportWorker => &[IMPORT_WORKER_FIXTURE, BUILD_IMPORT_WORKER_FIXTURE],
+            Self::AcceptanceExecutables => &[
+                IMPORT_WORKER_FIXTURE,
+                "acceptance.fixture-acacia-cli",
+                "acceptance.fixture-editor-ui-driver",
+            ],
         }
     }
 }
@@ -499,6 +516,7 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
         workspace_env: Vec::new(),
         executables: Vec::new(),
         after: Vec::new(),
+        waits: first.fixture.waits(),
         kind: RowKind::Libtest(Libtest {
             package_wide: first.package_wide,
             suites,

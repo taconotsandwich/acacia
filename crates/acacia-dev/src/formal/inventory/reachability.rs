@@ -1,24 +1,30 @@
+use std::collections::BTreeSet;
+
 use acacia_validation::{ConfigurationIdentity, ConfigurationReachability};
 
-use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryPackage, InventoryTarget};
+use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget};
 use crate::cargo_selection::{
     cargo_command_selection, custom_harness_command_selection, enabled_features,
-    target_selected_by, CargoSelectionCommand, CommandSelection,
+    selects_custom_harness, target_selected_by, CargoSelectionCommand, CommandSelection,
 };
-use crate::verify::{EvidencePolicy, Step};
+use crate::step_catalog::CatalogStep;
 
 use super::target_class;
 
 pub(super) fn feature_configurations(
-    steps: &[Step],
+    steps: &[CatalogStep],
     targets: &CargoInventory,
 ) -> Result<Vec<ConfigurationReachability>, String> {
+    let reaches = steps
+        .iter()
+        .filter_map(|step| step_reach(step, targets))
+        .collect::<Vec<_>>();
     let mut configurations = Vec::new();
     for (package_name, package) in &targets.packages {
         for target in &package.targets {
-            let reachable = steps
+            let reachable = reaches
                 .iter()
-                .any(|step| step_reaches_target(step, package_name, package, target));
+                .any(|reach| reach.reaches(package_name, target));
             if !target.required_features.is_empty() {
                 let required = target
                     .required_features
@@ -68,76 +74,55 @@ fn configuration(
     Ok(ConfigurationReachability::new(identity, reachable))
 }
 
-fn step_reaches_target(
-    step: &Step,
-    package_name: &str,
-    package: &InventoryPackage,
-    target: &InventoryTarget,
-) -> bool {
-    if step.program != "cargo" {
-        return false;
-    }
-    let args = step.args.as_slice();
-    let Some(command) = args.first().and_then(|command| selection_command(command)) else {
-        return false;
-    };
-    if has_source_override(args) {
-        return false;
-    }
-    let selection = if command == CargoSelectionCommand::Test
-        && policy_uses_custom_harness(&step.evidence_policy)
-    {
-        custom_harness_command_selection(args)
-    } else {
-        cargo_command_selection(command, args)
-    };
-    let Ok(selection) = selection else {
-        return false;
-    };
-    exact_package(&selection).is_some_and(|selected| selected == package_name)
-        && selection_reaches_target(command, &selection, target)
-        && enabled_features(package_name, package, &selection.cargo)
-            .is_ok_and(|active| target.feature_configuration_matches(&active))
+/// What a cargo step builds or tests: one exact package, the targets it
+/// selects and the features it enables.
+struct StepReach<'a> {
+    package: &'a str,
+    command: CargoSelectionCommand,
+    selection: CommandSelection<'a>,
+    enabled: BTreeSet<String>,
 }
 
-fn policy_uses_custom_harness(policy: &EvidencePolicy) -> bool {
-    match policy {
-        EvidencePolicy::AcceptanceArtifact(_) => true,
-        EvidencePolicy::RequiredCapability(required) => {
-            policy_uses_custom_harness(&required.oracle)
+impl StepReach<'_> {
+    fn reaches(&self, package_name: &str, target: &InventoryTarget) -> bool {
+        self.package == package_name
+            && selection_reaches_target(self.command, &self.selection, target)
+            && target.feature_configuration_matches(&self.enabled)
+    }
+}
+
+/// What `step` reaches, unless it is not a cargo command on one exact
+/// workspace package of its own sources.
+fn step_reach<'a>(step: &'a CatalogStep, targets: &CargoInventory) -> Option<StepReach<'a>> {
+    if step.program() != "cargo" {
+        return None;
+    }
+    let args = step.args();
+    let command = args
+        .first()
+        .and_then(|command| selection_command(command))?;
+    if has_source_override(&args) {
+        return None;
+    }
+    let selection =
+        if command == CargoSelectionCommand::Test && selects_custom_harness(targets, &args) {
+            custom_harness_command_selection(&args)
+        } else {
+            cargo_command_selection(command, &args)
         }
-        EvidencePolicy::KaniProof
-        | EvidencePolicy::MaintenanceCommand
-        | EvidencePolicy::CompileOnly
-        | EvidencePolicy::LibtestTarget(_)
-        | EvidencePolicy::DotnetTestTarget(_)
-        | EvidencePolicy::AcceptanceCatalog(_)
-        | EvidencePolicy::ArtifactInspection(_) => false,
-    }
-}
-
-pub(crate) fn exact_cargo_package(args: &[&str]) -> Result<Option<String>, String> {
-    let args = cargo_args(args);
-    if has_inexact_package_scope(args) {
-        return Err(
-            "Cargo coverage attribution rejects workspace or exclusion selection".to_owned(),
-        );
-    }
-    if has_source_override(args) {
-        return Err("Cargo coverage attribution rejects source or lockfile overrides".to_owned());
-    }
-    let Some(command) = args.first().and_then(|command| selection_command(command)) else {
-        return Err("Cargo coverage attribution requires a modeled subcommand".to_owned());
+        .ok()?;
+    let [package] = selection.cargo.packages.as_slice() else {
+        return None;
     };
-    let selection = cargo_command_selection(command, args)?;
-    match exact_package(&selection) {
-        Some(package) => Ok(Some(package.to_owned())),
-        None if selection.cargo.packages.is_empty() => Ok(None),
-        None => Err(format!(
-            "Cargo coverage attribution requires one exact package, found {:?}",
-            selection.cargo.packages
-        )),
-    }
+    let package = *package;
+    let enabled =
+        enabled_features(package, targets.packages.get(package)?, &selection.cargo).ok()?;
+    Some(StepReach {
+        package,
+        command,
+        selection,
+        enabled,
+    })
 }
 
 fn selection_command(command: &str) -> Option<CargoSelectionCommand> {
@@ -148,13 +133,6 @@ fn selection_command(command: &str) -> Option<CargoSelectionCommand> {
         "clippy" => Some(CargoSelectionCommand::Clippy),
         _ => None,
     }
-}
-
-fn exact_package<'a>(selection: &'a CommandSelection<'a>) -> Option<&'a str> {
-    let [package] = selection.cargo.packages.as_slice() else {
-        return None;
-    };
-    Some(package)
 }
 
 fn selection_reaches_target(
@@ -186,17 +164,6 @@ fn cargo_selectable(target: &InventoryTarget) -> bool {
     )
 }
 
-fn has_inexact_package_scope(args: &[&str]) -> bool {
-    args.iter().any(|argument| {
-        ["--workspace", "--all", "--exclude"].iter().any(|option| {
-            *argument == *option
-                || argument
-                    .strip_prefix(option)
-                    .is_some_and(|tail| tail.starts_with('='))
-        })
-    })
-}
-
 fn has_source_override(args: &[&str]) -> bool {
     args.iter().any(|argument| {
         ["--manifest-path", "--config", "--lockfile-path"]
@@ -210,14 +177,6 @@ fn has_source_override(args: &[&str]) -> bool {
             || *argument == "-Z"
             || (argument.starts_with("-Z") && argument.len() > 2)
     })
-}
-
-pub(super) fn cargo_args<'a>(args: &'a [&'a str]) -> &'a [&'a str] {
-    let end = args
-        .iter()
-        .position(|arg| *arg == "--")
-        .unwrap_or(args.len());
-    &args[..end]
 }
 
 #[cfg(test)]

@@ -4,26 +4,28 @@ use std::{
 };
 
 use acacia_validation::{
-    CatalogProjection, ProjectionInput, ProjectionInputKind, ValidationCatalog, VerifierCommand,
-    VerifierStepBinding,
+    CatalogProjection, EvidenceDefinitionId, ProjectionInput, ProjectionInputKind,
+    ValidationCatalog, VerifierCommand, VerifierStepBinding,
 };
 use sha2::{Digest, Sha256};
 
 use crate::{
     actions::ACTIONS,
-    verify::{all_steps, EvidencePolicy, Step},
+    step_catalog::{catalog_steps, CatalogStep, EnvValue},
 };
 
 use super::{
-    bindings::{action_binding_records, formal_evidence_id, ActionBindingRecord},
+    bindings::{
+        action_binding_records, catalog_evidence_records, formal_evidence_id, ActionBindingRecord,
+    },
     catalog::live_catalog_at_root,
 };
 
 pub(crate) fn live_projection() -> Result<CatalogProjection, String> {
     let root = crate::workspace_root()?;
-    let steps = all_steps();
+    let steps = catalog_steps(&root)?;
     build_projection(
-        &live_catalog_at_root(&root, &steps)?,
+        &live_catalog_at_root(&root, catalog_evidence_records(&steps)?)?,
         &steps,
         action_binding_records()?,
     )
@@ -31,16 +33,12 @@ pub(crate) fn live_projection() -> Result<CatalogProjection, String> {
 
 pub(crate) fn build_projection(
     catalog: &ValidationCatalog,
-    steps: &[Step],
+    steps: &[CatalogStep],
     action_records: Vec<ActionBindingRecord>,
 ) -> Result<CatalogProjection, String> {
-    catalog
-        .validate()
-        .map_err(|error| format!("live formal catalog is invalid: {error}"))?;
+    validate_catalog(catalog)?;
     let step_bindings = exact_step_bindings(catalog, steps)?;
-    let action_bindings = exact_action_bindings(action_records)?;
-    CatalogProjection::build(catalog, step_bindings, action_bindings)
-        .map_err(|error| format!("build live formal projection: {error}"))
+    finish_projection(catalog, step_bindings, action_records)
 }
 
 pub(crate) fn projection_fingerprint_for_step(
@@ -55,79 +53,96 @@ pub(crate) fn projection_fingerprint_for_step(
         })
 }
 
+pub(super) fn validate_catalog(catalog: &ValidationCatalog) -> Result<(), String> {
+    catalog
+        .validate()
+        .map_err(|error| format!("live formal catalog is invalid: {error}"))
+}
+
+/// The projection of `catalog` with these step bindings and the action
+/// registry.
+pub(super) fn finish_projection(
+    catalog: &ValidationCatalog,
+    step_bindings: Vec<VerifierStepBinding>,
+    action_records: Vec<ActionBindingRecord>,
+) -> Result<CatalogProjection, String> {
+    let action_bindings = exact_action_bindings(action_records)?;
+    CatalogProjection::build(catalog, step_bindings, action_bindings)
+        .map_err(|error| format!("build live formal projection: {error}"))
+}
+
 fn exact_step_bindings(
     catalog: &ValidationCatalog,
-    steps: &[Step],
+    steps: &[CatalogStep],
 ) -> Result<Vec<VerifierStepBinding>, String> {
-    let mut live_ids = BTreeSet::new();
+    let mut by_id = BTreeMap::new();
     for step in steps {
-        if !live_ids.insert(step.id.as_str()) {
-            return Err(format!(
-                "duplicate live verifier step ID `{}`",
-                step.id.as_str()
-            ));
-        }
-        if let Some(reason) = step.configuration_error() {
-            return Err(format!(
-                "live verifier step `{}` has invalid configuration: {reason}",
-                step.id.as_str()
-            ));
+        if by_id.insert(step.id.as_str(), step).is_some() {
+            return Err(format!("duplicate live verifier step ID `{}`", step.id));
         }
     }
 
+    let environments = evidence_environments(catalog);
     let mut bindings = Vec::new();
     let mut catalog_issues = Vec::new();
-    let evidence_environments = catalog
+    for step in steps.iter().filter(|step| step.is_test_bearing()) {
+        let evidence_id = formal_evidence_id(&step.id)?;
+        if let Some(issue) = evidence_issue(
+            &environments,
+            &step.id,
+            step.required_environment(),
+            &evidence_id,
+        ) {
+            catalog_issues.push(issue);
+            continue;
+        }
+        bindings.push(VerifierStepBinding {
+            step_id: step.id.clone(),
+            command: verifier_command(step),
+            evidence_ids: vec![evidence_id],
+            inputs: producer_inputs(step, &by_id)?,
+        });
+    }
+    checked_bindings(bindings, catalog_issues)
+}
+
+/// The environment each catalog evidence definition declares.
+pub(super) fn evidence_environments(
+    catalog: &ValidationCatalog,
+) -> BTreeMap<&EvidenceDefinitionId, &str> {
+    catalog
         .requirements
         .iter()
         .flat_map(|requirement| &requirement.evidence)
         .map(|evidence| (&evidence.id, evidence.environment.as_str()))
-        .collect::<BTreeMap<_, _>>();
+        .collect()
+}
 
-    for (index, step) in steps.iter().enumerate() {
-        if !is_test_bearing(&step.evidence_policy) {
-            continue;
-        }
-        let evidence_id = formal_evidence_id(step.id.as_str())?;
-        let Some(evidence_environment) = evidence_environments.get(&evidence_id) else {
-            catalog_issues.push(format!(
-                "test-bearing verifier step `{}` references unknown evidence `{}`",
-                step.id.as_str(),
-                evidence_id
-            ));
-            continue;
-        };
-        if *evidence_environment != step.required_environment() {
-            catalog_issues.push(format!(
-                "test-bearing verifier step `{}` requires environment `{}`, but evidence `{}` declares `{evidence_environment}`",
-                step.id.as_str(),
-                step.required_environment(),
-                evidence_id
-            ));
-            continue;
-        }
-        bindings.push(VerifierStepBinding {
-            step_id: step.id.as_str().to_owned(),
-            command: verifier_command(step),
-            evidence_ids: vec![evidence_id],
-            inputs: {
-                let mut inputs = vec![
-                    projection_input(
-                        ProjectionInputKind::Policy,
-                        "evidence-policy",
-                        step.evidence_policy.descriptor().as_bytes(),
-                    ),
-                    projection_input(
-                        ProjectionInputKind::Policy,
-                        "artifact-contract",
-                        artifact_contract(step).as_bytes(),
-                    ),
-                ];
-                inputs.extend(required_artifact_inputs(index, step, steps)?);
-                inputs
-            },
-        });
-    }
+/// How a test-bearing step's evidence differs from the catalog, if it does.
+pub(super) fn evidence_issue(
+    environments: &BTreeMap<&EvidenceDefinitionId, &str>,
+    step_id: &str,
+    environment: &str,
+    evidence_id: &EvidenceDefinitionId,
+) -> Option<String> {
+    let Some(evidence_environment) = environments.get(evidence_id) else {
+        return Some(format!(
+            "test-bearing verifier step `{step_id}` references unknown evidence `{evidence_id}`"
+        ));
+    };
+    (*evidence_environment != environment).then(|| {
+        format!(
+            "test-bearing verifier step `{step_id}` requires environment `{environment}`, but evidence `{evidence_id}` declares `{evidence_environment}`"
+        )
+    })
+}
+
+/// The bindings, unless the catalog differs from the steps or two steps bind
+/// one execution.
+pub(super) fn checked_bindings(
+    bindings: Vec<VerifierStepBinding>,
+    catalog_issues: Vec<String>,
+) -> Result<Vec<VerifierStepBinding>, String> {
     if !catalog_issues.is_empty() {
         return Err(format!(
             "formal catalog differs from the live verifier steps:\n- {}",
@@ -194,30 +209,62 @@ fn exact_action_bindings(
     Ok(bindings)
 }
 
-fn verifier_command(step: &Step) -> VerifierCommand {
+fn verifier_command(step: &CatalogStep) -> VerifierCommand {
     let mut environment = step
         .env
         .iter()
-        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .map(|(key, value)| {
+            let value = match value {
+                EnvValue::Literal(value) => value.clone(),
+                EnvValue::Workspace(path) => format!("<workspace>/{path}"),
+            };
+            (key.clone(), value)
+        })
         .collect::<BTreeMap<_, _>>();
-    environment.extend(
-        step.workspace_env
-            .iter()
-            .map(|(key, path)| ((*key).to_owned(), format!("<workspace>/{path}"))),
-    );
     environment.insert(
         "ACACIA_VERIFIER_REQUIRED_ENVIRONMENT".to_owned(),
         step.required_environment().to_owned(),
     );
     VerifierCommand {
-        program: step.program.to_owned(),
-        args: step.args.iter().map(|arg| (*arg).to_owned()).collect(),
+        program: step.program().to_owned(),
+        args: step.command[1..].to_vec(),
         environment,
         working_directory: "<workspace>".to_owned(),
     }
 }
 
-fn projection_input(kind: ProjectionInputKind, name: &str, value: &[u8]) -> ProjectionInput {
+/// One execution input per step that `step` waits for: the producer's
+/// command words and the environment it needs.
+fn producer_inputs(
+    step: &CatalogStep,
+    by_id: &BTreeMap<&str, &CatalogStep>,
+) -> Result<Vec<ProjectionInput>, String> {
+    let producers = step.dependencies.iter().collect::<BTreeSet<_>>();
+    producers
+        .into_iter()
+        .map(|id| {
+            let producer = by_id.get(id.as_str()).ok_or_else(|| {
+                format!(
+                    "test-bearing verifier step `{}` waits for `{id}`, which is not a step",
+                    step.id
+                )
+            })?;
+            let mut execution = producer.command_words();
+            execution.push(format!("environment={}", producer.required_environment()));
+            Ok(projection_input(
+                ProjectionInputKind::Execution,
+                &format!("producer:{id}"),
+                execution.join("\n").as_bytes(),
+            ))
+        })
+        .collect()
+}
+
+pub(super) fn projection_input(
+    kind: ProjectionInputKind,
+    name: &str,
+    value: &[u8],
+) -> ProjectionInput {
     let mut digest = "sha256:".to_owned();
     for byte in Sha256::digest(value) {
         write!(&mut digest, "{byte:02x}").expect("writing to a string cannot fail");
@@ -226,94 +273,5 @@ fn projection_input(kind: ProjectionInputKind, name: &str, value: &[u8]) -> Proj
         kind,
         name: name.to_owned(),
         digest,
-    }
-}
-
-fn required_artifact_inputs(
-    step_index: usize,
-    step: &Step,
-    steps: &[Step],
-) -> Result<Vec<ProjectionInput>, String> {
-    let mut inputs = Vec::new();
-    for (artifact_index, required) in step.required_artifacts.iter().enumerate() {
-        let producer = steps[..step_index].iter().rev().find(|candidate| {
-            candidate
-                .produced_artifacts
-                .iter()
-                .chain(&candidate.evidence_artifacts)
-                .any(|produced| produced.path == required.path && produced.kind == required.kind)
-        });
-        let producer = producer.ok_or_else(|| {
-            format!(
-                "test-bearing verifier step `{}` requires {:?} artifact `{}` without an earlier exact producer",
-                step.id.as_str(),
-                required.kind,
-                required.path
-            )
-        })?;
-        let execution_identity = format!(
-            "required-kind={:?}\nrequired-path={}\nproducer-execution={}",
-            required.kind,
-            required.path,
-            producer_execution_contract(producer)
-        );
-        inputs.push(projection_input(
-            ProjectionInputKind::Execution,
-            &format!("required-artifact-{artifact_index}"),
-            execution_identity.as_bytes(),
-        ));
-        let policy_identity = format!(
-            "producer-step={}\nproducer-evidence={}\nproducer-no-cache={}",
-            producer.id.as_str(),
-            producer.evidence_policy.descriptor(),
-            producer.no_cache
-        );
-        inputs.push(projection_input(
-            ProjectionInputKind::Policy,
-            &format!("required-artifact-{artifact_index}-producer-policy"),
-            policy_identity.as_bytes(),
-        ));
-    }
-    Ok(inputs)
-}
-
-fn artifact_contract(step: &Step) -> String {
-    let mut fields = step
-        .produced_artifacts
-        .iter()
-        .map(|artifact| format!("produces:{:?}:{}", artifact.kind, artifact.path))
-        .chain(
-            step.evidence_artifacts
-                .iter()
-                .map(|artifact| format!("evidence:{:?}:{}", artifact.kind, artifact.path)),
-        )
-        .chain(
-            step.required_artifacts
-                .iter()
-                .map(|artifact| format!("requires:{:?}:{}", artifact.kind, artifact.path)),
-        )
-        .collect::<Vec<_>>();
-    fields.sort();
-    fields.join("\n")
-}
-
-fn producer_execution_contract(step: &Step) -> String {
-    let mut fields = step.command_words();
-    fields.push(format!("artifacts={}", artifact_contract(step)));
-    fields.push(format!("environment={}", step.required_environment()));
-    fields.join("\n")
-}
-
-pub(crate) fn is_test_bearing(policy: &EvidencePolicy) -> bool {
-    match policy {
-        EvidencePolicy::KaniProof
-        | EvidencePolicy::LibtestTarget(_)
-        | EvidencePolicy::DotnetTestTarget(_)
-        | EvidencePolicy::AcceptanceArtifact(_)
-        | EvidencePolicy::AcceptanceCatalog(_) => true,
-        EvidencePolicy::RequiredCapability(required) => is_test_bearing(&required.oracle),
-        EvidencePolicy::MaintenanceCommand
-        | EvidencePolicy::CompileOnly
-        | EvidencePolicy::ArtifactInspection(_) => false,
     }
 }

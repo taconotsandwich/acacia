@@ -60,7 +60,6 @@ fn packed_player_tier_selects_the_claimed_host_capability() {
     assert!(step.env.contains(&("RUST_TEST_THREADS", "1")));
     assert!(step.no_cache);
     assert_eq!(step.timeout, Duration::from_secs(3_600));
-    assert!(!VerifyTier::PackedPlayer.is_aggregate());
     assert!(VerifyTier::PackedPlayer.host_requirement_error().is_none());
 }
 

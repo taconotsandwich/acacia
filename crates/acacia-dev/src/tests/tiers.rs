@@ -172,7 +172,6 @@ fn platform_tiers_map_acceptance_target_device_scopes() {
             .collect::<Vec<_>>(),
         [WINDOWS]
     );
-    assert!(VerifyTier::Windows.is_aggregate());
     assert!(VerifyTier::Windows.host_requirement_error().is_none());
 
     let mac = VerifyTier::Mac.steps();

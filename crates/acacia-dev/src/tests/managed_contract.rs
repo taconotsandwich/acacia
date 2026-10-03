@@ -2,26 +2,30 @@ use super::*;
 
 #[test]
 fn default_check_requires_the_general_managed_contract() {
-    use crate::verify::{HostPlatform, StepKind, VerifyOptions};
-    let options = VerifyOptions::parse(Vec::new()).unwrap();
-    let steps = options.tier.steps();
+    let steps = crate::step_catalog::live_catalog_steps();
     let contract = steps
         .iter()
         .find(|step| {
-            step.args
-                .windows(2)
-                .any(|args| args == ["packages", "managed"])
+            step.tiers.iter().any(|tier| tier == "fast")
+                && step
+                    .command
+                    .windows(2)
+                    .any(|words| words == ["packages", "managed"])
         })
         .expect("default check must enforce the general managed package contract");
     assert_eq!(
-        contract.args,
-        ["run", "-p", "acacia-dev", "--", "packages", "managed"]
+        contract.command,
+        [
+            "cargo",
+            "run",
+            "-p",
+            "acacia-dev",
+            "--",
+            "packages",
+            "managed"
+        ]
     );
-    assert!(contract.no_cache);
-    assert_eq!(
-        contract.kind,
-        StepKind::HostRequired(HostPlatform::UnixDesktop)
-    );
+    assert_eq!(contract.host.as_deref(), Some("unix-desktop"));
 }
 
 #[test]

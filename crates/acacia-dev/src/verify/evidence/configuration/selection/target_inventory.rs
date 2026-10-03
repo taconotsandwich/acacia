@@ -2,21 +2,14 @@
 mod catalog;
 use catalog::{validate_catalog, validate_handwritten_catalog};
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
-};
+use std::{collections::BTreeSet, path::Path};
 
-use crate::cargo_inventory::{
-    CargoInventory, FeaturePredicate, InventoryKind, InventoryPackage, InventoryTarget,
-};
+use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryPackage, InventoryTarget};
 use crate::cargo_selection::{
     command_selection, custom_harness_command_selection, default_executing_targets,
-    enabled_features, explicitly_selected_targets, resolved_target, target_identity,
-    CargoCommandSelection, CommandSelection, ExecutingTarget, ResolvedTargetSelection,
+    enabled_features, explicitly_selected_targets, resolved_target, CargoCommandSelection,
+    CommandSelection, ExecutingTarget, ResolvedTargetSelection,
 };
-#[cfg(test)]
-use crate::cargo_selection::{target_selected_by, CargoTargetSelector};
 use crate::cargo_target::CargoTestTarget;
 use crate::verify::verify_steps::all_steps;
 use crate::verify::{
@@ -267,26 +260,6 @@ fn validate_named_selectors(
             "{}: Cargo target selectors match no reachable metadata target",
             step.id.as_str()
         ));
-    }
-}
-
-#[cfg(test)]
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum TargetSelectionStatus {
-    NotSelected,
-    Selected,
-    Unsupported,
-}
-
-#[cfg(test)]
-fn target_selection_status(
-    selector: &CargoTargetSelector<'_>,
-    target: &InventoryTarget,
-) -> TargetSelectionStatus {
-    match resolved_target(selector, target) {
-        ResolvedTargetSelection::NotSelected => TargetSelectionStatus::NotSelected,
-        ResolvedTargetSelection::Selected(_) => TargetSelectionStatus::Selected,
-        ResolvedTargetSelection::Unsupported(_) => TargetSelectionStatus::Unsupported,
     }
 }
 

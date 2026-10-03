@@ -1,0 +1,347 @@
+use super::*;
+use crate::cargo_inventory::{FeaturePredicate, InventoryKind, InventoryPackage};
+use crate::step_catalog::live_catalog_steps;
+use crate::step_catalog::omissions::target_omissions;
+use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_target, fixture_test};
+
+fn live_inventory() -> CargoInventory {
+    CargoInventory::workspace(&crate::workspace_root().expect("workspace root"))
+        .expect("workspace Cargo target inventory")
+}
+
+fn guard_error(inventory: &CargoInventory, command: &[&str]) -> String {
+    validate(
+        inventory,
+        &[catalog_step("fixture.step", Some("libtest"), command)],
+    )
+    .expect_err("the guard rejects the step")
+}
+
+/// Packages with no features, each with one target named after it.
+fn one_target_packages(
+    packages: &[&str],
+    target_kind: &str,
+    kind: InventoryKind,
+) -> CargoInventory {
+    CargoInventory {
+        packages: packages
+            .iter()
+            .map(|name| {
+                let package = InventoryPackage {
+                    features: BTreeMap::new(),
+                    dependency_features: BTreeMap::new(),
+                    dependency_available_features: BTreeMap::new(),
+                    targets: vec![fixture_target(name, target_kind, kind.clone())],
+                };
+                ((*name).to_owned(), package)
+            })
+            .collect(),
+    }
+}
+
+#[test]
+fn verifier_cargo_targets_match_workspace_metadata() {
+    let inventory = live_inventory();
+    let steps = live_catalog_steps();
+    let tests = cargo_tests(&inventory, &steps).expect("the live cargo test steps");
+    let omissions = target_omissions(&inventory, &covered_targets(&inventory, &tests));
+    assert!(
+        omissions.windows(2).all(|pair| pair[0] < pair[1]),
+        "global Cargo target omissions must be sorted and unique: {omissions:?}"
+    );
+    let deferral_errors =
+        validate_deferred_target_ledger(&inventory, &covered_targets(&inventory, &tests));
+    assert!(
+        deferral_errors.is_empty(),
+        "deferred Cargo target ledger mismatches:\n{}",
+        deferral_errors.join("\n")
+    );
+    validate(&inventory, &steps).expect("the live catalog passes the Cargo test target guard");
+}
+
+#[test]
+fn inventory_rejects_missing_required_features() {
+    let inventory = fixture_inventory(vec![fixture_test("gated_test", false)]);
+    let error = guard_error(
+        &inventory,
+        &["cargo", "test", "-p", "fixture", "--test", "gated_test"],
+    );
+    assert!(error.contains("requires features"), "{error}");
+}
+
+#[test]
+fn live_inverse_source_feature_gates_require_the_exact_enabled_set() {
+    let inventory = live_inventory();
+    for (package, target, expected_gate, valid_args, invalid_args) in [
+        (
+            "acacia-tilemap",
+            "headless_asset_server",
+            "all(+physics-2d,-render)",
+            &[
+                "--test",
+                "headless_asset_server",
+                "--no-default-features",
+                "--features",
+                "physics-2d",
+            ][..],
+            &[
+                "--test",
+                "headless_asset_server",
+                "--features",
+                "physics-2d",
+            ][..],
+        ),
+        (
+            "acacia-model-import",
+            "static_emit",
+            "all(+mesh,-animation)",
+            &[
+                "--test",
+                "static_emit",
+                "--no-default-features",
+                "--features",
+                "mesh",
+            ][..],
+            &["--test", "static_emit", "--features", "mesh,animation"][..],
+        ),
+    ] {
+        let metadata_target = inventory.packages[package]
+            .targets
+            .iter()
+            .find(|candidate| candidate.name == target)
+            .expect("live source-gated target");
+        assert_eq!(
+            metadata_target
+                .source_feature_gate
+                .as_ref()
+                .map(FeaturePredicate::canonical)
+                .as_deref(),
+            Some(expected_gate)
+        );
+
+        let step = |id: &str, args: &[&str]| {
+            let mut command = vec!["cargo", "test", "-p", package];
+            command.extend_from_slice(args);
+            catalog_step(id, Some("libtest"), &command)
+        };
+        assert!(
+            cargo_tests(&inventory, &[step("fixture.source-valid", valid_args)]).is_ok(),
+            "{package}/{target} exact inverse configuration must be reachable"
+        );
+        let errors = cargo_tests(&inventory, &[step("fixture.source-disabled", invalid_args)])
+            .expect_err("a cfg-disabled suite is rejected");
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.contains("disabled by source feature cfg")),
+            "no step can run cfg-disabled {package}/{target}: {errors:?}"
+        );
+    }
+}
+
+#[test]
+fn inventory_rejects_nonexistent_suite_targets() {
+    let inventory = fixture_inventory(vec![fixture_test("real_test", false)]);
+    let error = guard_error(
+        &inventory,
+        &[
+            "cargo",
+            "test",
+            "-p",
+            "fixture",
+            "--test",
+            "missing_test",
+            "--features",
+            "gated",
+        ],
+    );
+    assert!(
+        error.contains("no target matching test:missing_test"),
+        "{error}"
+    );
+}
+
+#[test]
+fn inventory_rejects_custom_harness_mislabeled_as_libtest() {
+    let inventory = fixture_inventory(vec![fixture_test("acceptance", true)]);
+    let error = guard_error(
+        &inventory,
+        &[
+            "cargo",
+            "test",
+            "-p",
+            "fixture",
+            "--test",
+            "acceptance",
+            "--features",
+            "gated",
+        ],
+    );
+    assert!(error.contains("custom harness"), "{error}");
+}
+
+#[test]
+fn unsupported_broad_selection_fails_the_guard() {
+    let mut unsupported = fixture_test("selected", false);
+    unsupported.kind = InventoryKind::Unsupported("future-target".to_owned());
+    unsupported.target_kind = "future-target".to_owned();
+    unsupported.required_features.clear();
+    let inventory = fixture_inventory(vec![unsupported]);
+    let error = guard_error(
+        &inventory,
+        &["cargo", "test", "-p", "fixture", "--all-targets"],
+    );
+    assert!(error.contains("unsupported metadata target"), "{error}");
+}
+
+#[test]
+fn native_window_coverage_preserves_libtest_targets_and_accounts_for_manual_harness() {
+    let inventory = live_inventory();
+    let steps = live_catalog_steps();
+    let tests = cargo_tests(&inventory, &steps).expect("the live cargo test steps");
+    assert!(!crate::rows::breadth_packages(&inventory)
+        .unwrap()
+        .contains("acacia-winit"));
+    let window_omissions = target_omissions(&inventory, &covered_targets(&inventory, &tests))
+        .into_iter()
+        .filter(|target| target.starts_with("acacia-winit:"))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        window_omissions,
+        [
+            "acacia-winit:custom-test:native_lifecycle",
+            "acacia-winit:example:ios_scene_lifecycle",
+            "acacia-winit:example:multi_window",
+        ]
+    );
+
+    let mut without_docs = tests.clone();
+    without_docs.remove("fast.window-docs");
+    let errors =
+        validate_deferred_target_ledger(&inventory, &covered_targets(&inventory, &without_docs));
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("acacia-winit:doc:acacia_winit")),
+        "removing documentation coverage must fail: {errors:?}"
+    );
+
+    let mut broadened = steps
+        .iter()
+        .find(|step| step.id == "fast.window-library")
+        .unwrap()
+        .clone();
+    broadened.command.retain(|word| word != "--lib");
+    let errors = cargo_tests(&inventory, &[broadened]).expect_err("the broadened step is rejected");
+    assert!(
+        errors.iter().any(|error| error.contains("custom harness")),
+        "a package-wide command cannot run the opt-in custom harness as library evidence: {errors:?}"
+    );
+}
+
+#[test]
+fn named_step_coverage_requires_an_executing_cargo_test_step() {
+    // `acacia-editor-mcp` has only a binary target.
+    let inventory = one_target_packages(&["acacia-editor-mcp"], "bin", InventoryKind::Binary);
+    let named = BTreeSet::from(["acacia-editor-mcp".to_owned()]);
+    let executed = |steps: &[CatalogStep]| {
+        named_step_packages(&cargo_tests(&inventory, steps).expect("cargo test steps"))
+    };
+
+    let error = validate_named_step_execution(&named, &executed(&[])).unwrap_err();
+    assert!(error.contains("acacia-editor-mcp"), "{error}");
+
+    let breadth = catalog_step(
+        "breadth.acacia-editor-mcp",
+        Some("libtest"),
+        &["cargo", "test", "-p", "acacia-editor-mcp"],
+    );
+    let error = validate_named_step_execution(&named, &executed(&[breadth])).unwrap_err();
+    assert!(
+        error.contains("no named non-breadth cargo test step executes"),
+        "{error}"
+    );
+
+    let compile_only = catalog_step(
+        "fast.editor-mcp-check",
+        None,
+        &["cargo", "test", "-p", "acacia-editor-mcp", "--no-run"],
+    );
+    let error = validate_named_step_execution(&named, &executed(&[compile_only])).unwrap_err();
+    assert!(error.contains("acacia-editor-mcp"), "{error}");
+
+    let executing = catalog_step(
+        "fast.editor-mcp-tests",
+        Some("libtest"),
+        &["cargo", "test", "-p", "acacia-editor-mcp"],
+    );
+    validate_named_step_execution(&named, &executed(&[executing])).unwrap();
+}
+
+fn breadth_step(id: &str, package: &str) -> CatalogStep {
+    CatalogStep {
+        host: Some("macos-aarch64".to_owned()),
+        ..catalog_step(
+            id,
+            Some("libtest"),
+            &["cargo", "test", "-p", package, "--lib"],
+        )
+    }
+}
+
+/// What the breadth check reads of `steps`, whose packages each have only a
+/// library.
+fn breadth_check<R>(steps: &[CatalogStep], check: impl FnOnce(&[BreadthStep<'_>]) -> R) -> R {
+    let inventory = one_target_packages(
+        &["acacia-core", "acacia-pkg", "acacia-render"],
+        "lib",
+        InventoryKind::Library,
+    );
+    let tests = cargo_tests(&inventory, steps).expect("cargo test steps");
+    check(&breadth_steps(steps, &tests))
+}
+
+#[test]
+fn breadth_steps_are_mac_scoped_and_package_bound() {
+    let packages = BTreeSet::from(["acacia-core".to_owned(), "acacia-render".to_owned()]);
+    let active = |steps: &[CatalogStep]| {
+        breadth_check(steps, |steps| active_breadth_packages(&packages, steps))
+    };
+    let valid = breadth_step("breadth.acacia-core", "acacia-core");
+    assert_eq!(
+        active(&[valid]).unwrap(),
+        BTreeSet::from(["acacia-core".to_owned()])
+    );
+
+    let mismatched = breadth_step("breadth.acacia-render", "acacia-core");
+    let error = active(&[mismatched]).unwrap_err();
+    assert!(error.contains("breadth.acacia-core"), "{error}");
+
+    let non_breadth = breadth_step("breadth.acacia-pkg", "acacia-pkg");
+    let error = active(&[non_breadth]).unwrap_err();
+    assert!(error.contains("not a breadth package"), "{error}");
+
+    let wrong_host = CatalogStep {
+        host: None,
+        ..breadth_step("breadth.acacia-core", "acacia-core")
+    };
+    let error = active(&[wrong_host]).unwrap_err();
+    assert!(error.contains("Apple Silicon macOS"), "{error}");
+}
+
+#[test]
+fn every_breadth_package_must_be_executed() {
+    let packages = BTreeSet::from(["acacia-core".to_owned(), "acacia-pkg".to_owned()]);
+    let check = |steps: &[CatalogStep]| {
+        breadth_check(steps, |steps| validate_breadth_steps(&packages, steps))
+    };
+    let partial = breadth_step("breadth.acacia-core", "acacia-core");
+    let error = check(&[partial]).unwrap_err();
+    assert!(error.contains("missing=[\"acacia-pkg\"]"), "{error}");
+
+    let complete = [
+        breadth_step("breadth.acacia-core", "acacia-core"),
+        breadth_step("breadth.acacia-pkg.full", "acacia-pkg"),
+    ];
+    check(&complete).unwrap();
+}

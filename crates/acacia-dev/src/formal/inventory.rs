@@ -5,10 +5,12 @@ use acacia_validation::{
 };
 
 use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget};
-use crate::verify::{all_steps, Step};
+use crate::step_catalog::{cargo_tests, catalog_steps, validate_cargo_test_targets, CatalogStep};
 
 use super::{
-    bindings::action_binding_records, catalog::live_catalog_at_root, projection::build_projection,
+    bindings::{action_binding_records, catalog_evidence_records},
+    catalog::live_catalog_at_root,
+    projection::build_projection,
 };
 
 #[path = "inventory/coverage.rs"]
@@ -21,9 +23,6 @@ mod exclusions;
 mod reachability;
 
 #[cfg(test)]
-pub(crate) use reachability::exact_cargo_package;
-
-#[cfg(test)]
 pub(crate) fn live_completeness_inventory() -> Result<CompletenessInventory, String> {
     let root = crate::workspace_root()?;
     live_completeness_inventory_at_root(&root)
@@ -33,8 +32,8 @@ pub(super) fn live_completeness_inventory_at_root(
     root: &std::path::Path,
 ) -> Result<CompletenessInventory, String> {
     let inventory = CargoInventory::workspace(root)?;
-    let steps = all_steps();
-    let catalog = live_catalog_at_root(root, &steps)?;
+    let steps = catalog_steps(root)?;
+    let catalog = live_catalog_at_root(root, catalog_evidence_records(&steps)?)?;
     let catalog_digest = catalog
         .digest()
         .map_err(|error| format!("digest live formal catalog: {error}"))?;
@@ -46,23 +45,16 @@ fn build_inventory(
     targets: &CargoInventory,
     projection: &CatalogProjection,
     catalog_digest: &EvidenceDigest,
-    steps: &[Step],
+    steps: &[CatalogStep],
 ) -> Result<CompletenessInventory, String> {
-    for step in steps {
-        if let Some(reason) = step.configuration_error() {
-            return Err(format!(
-                "completeness inventory step `{}` has invalid configuration: {reason}",
-                step.id.as_str()
-            ));
-        }
-    }
-    targets.validate_test_catalog(steps)?;
+    validate_cargo_test_targets(targets, steps)?;
+    let tests = cargo_tests(targets, steps).map_err(|errors| errors.join("\n"))?;
     let subjects = workspace_subjects(targets)?;
 
     let inventory = CompletenessInventory::new(
         catalog_digest.clone(),
         subjects,
-        coverage::coverage_mappings(projection, steps, targets)?,
+        coverage::coverage_mappings(projection, &tests, targets)?,
         reachability::feature_configurations(steps, targets)?,
         evidence::bound_evidence_registrations(projection)?,
         exclusions::completeness_exclusions(targets)?,

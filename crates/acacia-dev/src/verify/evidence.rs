@@ -16,8 +16,6 @@ mod step_id;
 
 use self::acceptance::qualify_acceptance_artifact;
 use self::acceptance_catalog::qualify_acceptance_catalog;
-#[cfg(test)]
-pub(crate) use self::configuration::cargo_command;
 pub(crate) use self::configuration::is_test_command;
 pub(crate) use self::configuration::no_op_mode_error;
 pub(crate) use self::configuration::validate_cargo_test_catalog;

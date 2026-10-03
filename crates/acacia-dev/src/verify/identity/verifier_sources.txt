@@ -338,6 +338,7 @@ crates/acacia-dev/src/formal.rs
 crates/acacia-dev/src/formal/artifacts.rs
 crates/acacia-dev/src/formal/bindings.rs
 crates/acacia-dev/src/formal/catalog.rs
+crates/acacia-dev/src/formal/engine.rs
 crates/acacia-dev/src/formal/inventory.rs
 crates/acacia-dev/src/formal/inventory/coverage.rs
 crates/acacia-dev/src/formal/inventory/evidence.rs
@@ -368,6 +369,13 @@ crates/acacia-dev/src/rows/breadth/partition.rs
 crates/acacia-dev/src/rows/breadth/policy.rs
 crates/acacia-dev/src/rows/breadth/policy.tsv
 crates/acacia-dev/src/rows/feature_coverage.rs
+crates/acacia-dev/src/step_catalog.rs
+crates/acacia-dev/src/step_catalog/body.rs
+crates/acacia-dev/src/step_catalog/cargo_test.rs
+crates/acacia-dev/src/step_catalog/deferred_targets.tsv
+crates/acacia-dev/src/step_catalog/dump.rs
+crates/acacia-dev/src/step_catalog/guard.rs
+crates/acacia-dev/src/step_catalog/omissions.rs
 crates/acacia-dev/src/target_device_artifacts.rs
 crates/acacia-dev/src/tasks.rs
 crates/acacia-dev/src/test_artifacts.rs
@@ -386,7 +394,6 @@ crates/acacia-dev/src/verify/evidence/configuration.rs
 crates/acacia-dev/src/verify/evidence/configuration/selection.rs
 crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory.rs
 crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/catalog.rs
-crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/deferred_targets.tsv
 crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/generated_catalog.rs
 crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/omissions.rs
 crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/package_coverage.rs

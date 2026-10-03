@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_validation::{ActionDisposition, CatalogProjection};
 use serde_json::{json, Value};
 
-use crate::{formal::live_projection, verify::VerifyTier};
+use crate::{formal::live_projection, step_catalog::catalog_steps};
 
 #[path = "actions/catalog.rs"]
 mod catalog;
@@ -73,6 +73,9 @@ pub(crate) const ACTIONS: ActionCatalog = ActionCatalog::new(catalog::GROUPS);
 
 const COVERED_MEANING: &str = "reviewed evidence binding; not scenario-level semantic proof";
 
+/// The tiers that gather other tiers' steps.
+const AGGREGATE_TIERS: &[&str] = &["mac", "linux", "windows", "all"];
+
 const fn action(
     id: &'static str,
     category: &'static str,
@@ -96,7 +99,7 @@ impl CoverageContext {
     fn load() -> Result<Self, String> {
         Ok(Self {
             projection: live_projection()?,
-            tiers_by_step: tiers_by_step(),
+            tiers_by_step: tiers_by_step()?,
         })
     }
 
@@ -240,21 +243,20 @@ fn disposition_label(disposition: ActionDisposition) -> &'static str {
     }
 }
 
-fn tiers_by_step() -> BTreeMap<String, BTreeSet<String>> {
-    let mut tiers = BTreeMap::<String, BTreeSet<String>>::new();
-    for tier in VerifyTier::ALL
-        .iter()
-        .copied()
-        .filter(|tier| !tier.is_aggregate())
-    {
-        for step in tier.steps() {
-            tiers
-                .entry(step.id.as_str().to_owned())
-                .or_default()
-                .insert(tier.name().to_owned());
-        }
-    }
-    tiers
+/// Each step's tiers, apart from the aggregate ones.
+fn tiers_by_step() -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+    let steps = catalog_steps(&crate::workspace_root()?)?;
+    Ok(steps
+        .into_iter()
+        .map(|step| {
+            let tiers = step
+                .tiers
+                .into_iter()
+                .filter(|tier| !AGGREGATE_TIERS.contains(&tier.as_str()))
+                .collect();
+            (step.id, tiers)
+        })
+        .collect())
 }
 
 fn list(values: &[String]) -> String {

@@ -11,7 +11,7 @@ use acacia_validation::{
     VerificationBoundary,
 };
 
-use crate::verify::{all_steps, Step};
+use crate::step_catalog::catalog_steps;
 
 use super::bindings::{catalog_evidence_records, formal_evidence_domain, CatalogEvidenceRecord};
 
@@ -119,14 +119,16 @@ const DOMAINS: &[DomainDefinition] = &[
 
 pub(crate) fn live_catalog() -> Result<ValidationCatalog, String> {
     let root = crate::workspace_root()?;
-    live_catalog_at_root(&root, &all_steps())
+    live_catalog_at_root(&root, catalog_evidence_records(&catalog_steps(&root)?)?)
 }
 
+/// The formal catalog of these evidence records, with the reviewed
+/// acceptance corpus under `root` folded into its acceptance requirement.
 pub(super) fn live_catalog_at_root(
     root: &Path,
-    steps: &[Step],
+    records: Vec<CatalogEvidenceRecord>,
 ) -> Result<ValidationCatalog, String> {
-    let mut verifier = catalog_from_records(catalog_evidence_records(steps)?)?;
+    let mut verifier = catalog_from_records(records)?;
     let feature_path = root.join("crates/acacia-acceptance/tests/features");
     let snapshot = FeatureCorpusSnapshot::capture(feature_path)
         .map_err(|error| format!("capture reviewed feature corpus for formal catalog: {error}"))?;
