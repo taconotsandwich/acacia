@@ -12,6 +12,10 @@ use crate::{process_helpers::exit_status_label, workspace_root};
 const PROJECT_DIR: &str = "project";
 const STAGED_DIR: &str = "staged";
 const RECEIPT: &str = "receipt.txt";
+// Both probes share this CLI build, outside the output folders that their
+// reset steps delete. It stays out of the fixtures folder because its `acacia`
+// and `acacia-import-worker` use other features under the same names.
+pub(super) const CLI_TARGET: &str = "target/acacia-dev/nostd-host/cli-target";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
 enum ProbeHost {
@@ -56,7 +60,7 @@ fn run_probe(host: ProbeHost, out: &Path) -> Result<(), String> {
     reset_probe_outputs(&project, &staged, &out.join(RECEIPT))?;
     fs::create_dir_all(&out).map_err(|error| format!("create {}: {error}", out.display()))?;
 
-    let cli = build_cli(&root, &out)?;
+    let cli = build_cli(&root)?;
     run_checked(
         Command::new(&cli)
             .current_dir(&out)
@@ -120,8 +124,8 @@ fn reset_probe_outputs(project: &Path, staged: &Path, receipt: &Path) -> Result<
     Ok(())
 }
 
-fn build_cli(root: &Path, out: &Path) -> Result<PathBuf, String> {
-    let target_dir = out.join("cli-target");
+fn build_cli(root: &Path) -> Result<PathBuf, String> {
+    let target_dir = root.join(CLI_TARGET);
     run_checked(
         Command::new("cargo")
             .current_dir(root)

@@ -30,7 +30,7 @@ fn feature_isolation_proves_both_nostd_host_outputs() {
             "isolation.nostd-host-bare-tripwire",
         ]
     );
-    for step in nostd {
+    for step in &nostd {
         assert_eq!(
             step.kind,
             StepKind::HostRequired(HostPlatform::UnixDesktop)
@@ -39,6 +39,15 @@ fn feature_isolation_proves_both_nostd_host_outputs() {
         assert!(step
             .scheduling_resources()
             .contains(&StepResource::NoStdHost));
+    }
+
+    for reset in nostd.iter().filter(|step| step.program == "rm") {
+        let removed = reset.args.last().copied().unwrap();
+        assert!(
+            !std::path::Path::new(crate::nostd_host_probe::CLI_TARGET).starts_with(removed),
+            "{} deletes the probes' shared CLI build",
+            reset.id.as_str()
+        );
     }
 
     let desktop_build = steps
