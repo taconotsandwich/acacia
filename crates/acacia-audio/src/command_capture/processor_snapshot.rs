@@ -25,6 +25,7 @@ pub(crate) struct BorrowedSnapshot<'a> {
 enum Source<'a> {
     Empty,
     Effect(&'a dyn DspEffect),
+    Analyzer(&'a dyn crate::mixer::analysis::AudioAnalyzer),
     TimeStretch(&'a PreparedTimeStretch),
     Spatializer(&'a dyn crate::HrtfSpatializer),
     Oscillator(&'a crate::voice::oscillator::Oscillator),
@@ -43,6 +44,7 @@ impl<'a> BorrowedSnapshot<'a> {
         match &self.source {
             Source::Empty => Ok(0),
             Source::Effect(effect) => effect.write_snapshot(output),
+            Source::Analyzer(analyzer) => analyzer.write_snapshot(output),
             Source::TimeStretch(processor) => processor.write_snapshot(output),
             Source::Spatializer(processor) => processor.write_snapshot(output),
             Source::Oscillator(processor) => processor.write_snapshot(output),
@@ -58,6 +60,15 @@ impl<'a> BorrowedSnapshot<'a> {
             source: Source::Empty,
             size: 0,
         }
+    }
+
+    pub(crate) fn analyzer(
+        analyzer: &'a dyn crate::mixer::analysis::AudioAnalyzer,
+    ) -> Result<Self, DspSnapshotError> {
+        Ok(Self {
+            source: Source::Analyzer(analyzer),
+            size: analyzer.snapshot_size()?,
+        })
     }
 
     pub(crate) fn graph(

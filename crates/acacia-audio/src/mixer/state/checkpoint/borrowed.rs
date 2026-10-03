@@ -8,19 +8,8 @@ impl<'a> BorrowedMixerState<'a> {
         mixer: &'a MixerEngine,
         samples: &crate::command_capture::checkpoint::Samples,
     ) -> Option<Self> {
-        if mixer
-            .graph
-            .buses
-            .iter()
-            .any(|bus| bus.analyzers.iter().any(Option::is_some))
-        {
-            return None;
-        }
         BorrowedBusGraph::capture(&mixer.graph)?;
         for voice in mixer.checkpoint_voices() {
-            if voice.pcm.iter().any(Option::is_some) {
-                return None;
-            }
             BorrowedPreparedVoice::capture(voice)?;
             if !samples.capture(voice) {
                 return None;
@@ -42,7 +31,9 @@ impl Serialize for BorrowedMixerState<'_> {
             position: mixer
                 .command_position
                 .current(mixer.clock.current_samples()),
-            graph: BorrowedBusGraph::capture(&mixer.graph).expect("validated graph"),
+            graph: BorrowedBusGraph::capture(&mixer.graph)
+                .expect("validated graph")
+                .without_checkpoint_payloads(),
             active: Voices(mixer, false),
             scheduled: Voices(mixer, true),
             spatial: Spatial(mixer),
@@ -105,7 +96,7 @@ impl Serialize for Voices<'_> {
                                 .ok_or_else(|| {
                                     serde::ser::Error::custom("voice state cannot be captured")
                                 })?
-                                .without_pcm(),
+                                .without_checkpoint_payloads(),
                         })
                     })
                     .transpose()?,

@@ -39,6 +39,7 @@ impl AudioCommandReplay {
         let analyzers = super::analyzers::AnalyzerReplayRegistry::new(
             &log.commands,
             std::mem::take(&mut log.analyzer_observations),
+            Some(&initial),
         )?;
         let streams = super::stream::StreamReplayRegistry::new(
             &log.commands,

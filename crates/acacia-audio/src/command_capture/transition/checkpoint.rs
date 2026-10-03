@@ -75,7 +75,7 @@ impl Serialize for Voices<'_> {
         for voice in self.0.voices.iter().flatten() {
             let voice = BorrowedPreparedVoice::capture(voice)
                 .ok_or_else(|| serde::ser::Error::custom("transition voice cannot be captured"))?;
-            sequence.serialize_element(&voice.without_pcm())?;
+            sequence.serialize_element(&voice.without_checkpoint_payloads())?;
         }
         sequence.end()
     }

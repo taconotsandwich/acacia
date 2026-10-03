@@ -8,6 +8,9 @@ mod analyzers;
 mod bus_graph_state;
 #[path = "checkpoint.rs"]
 mod checkpoint;
+#[cfg(feature = "analysis")]
+#[path = "checkpoint_analyzers.rs"]
+mod checkpoint_analyzers;
 #[path = "checkpoint_compensation.rs"]
 mod checkpoint_compensation;
 #[path = "checkpoint_graph_controls.rs"]

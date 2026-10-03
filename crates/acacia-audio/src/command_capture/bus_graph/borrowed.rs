@@ -1,24 +1,30 @@
 use super::*;
-use crate::command_capture::{RecordedAnalyzerDefinition, effects::BorrowedEffectChain};
+use crate::command_capture::{
+    analyzers::BorrowedAnalyzer, effects::BorrowedEffectChain, processor_snapshot::BorrowedSnapshot,
+};
 use crate::mixer::{analysis::MAX_BUS_ANALYZERS, bus::Bus, snapshot_ramp::SnapshotMix};
 use serde::{Serializer, ser::SerializeSeq};
 
-pub(crate) struct BorrowedBusGraph<'a>(&'a BusGraph);
+pub(crate) struct BorrowedBusGraph<'a>(&'a BusGraph, bool);
 
 type BorrowedBus<'a> = RecordedBus<
     BorrowedEffectChain<'a>,
     &'a [AutomationPoint],
-    [Option<RecordedAnalyzer<&'a RecordedAnalyzerDefinition>>; MAX_BUS_ANALYZERS],
+    [Option<BorrowedAnalyzer<'a>>; MAX_BUS_ANALYZERS],
     &'a SnapshotMix,
     &'a [f32],
 >;
 
 impl<'a> BorrowedBus<'a> {
-    fn capture(bus: &'a Bus) -> Option<Self> {
+    fn capture(bus: &'a Bus, checkpoint: bool) -> Option<Self> {
         let mut analyzers = std::array::from_fn(|_| None);
         for (slot, analyzer) in analyzers.iter_mut().zip(&bus.analyzers) {
             if let Some(analyzer) = analyzer {
-                *slot = Some(RecordedAnalyzer::borrowed(analyzer.as_ref())?);
+                let mut saved = RecordedAnalyzer::borrowed(analyzer.as_ref())?;
+                if checkpoint {
+                    saved.history = Some(BorrowedSnapshot::empty());
+                }
+                *slot = Some(saved);
             }
         }
         Some(Self {
@@ -73,7 +79,7 @@ impl<'a> BorrowedBusGraph<'a> {
             {
                 return None;
             }
-            BorrowedBus::capture(bus)?;
+            BorrowedBus::capture(bus, false)?;
         }
         for (vca, config) in graph.vcas.iter().zip(&config.vcas) {
             if vca.name != config.name {
@@ -81,7 +87,12 @@ impl<'a> BorrowedBusGraph<'a> {
             }
             RecordedFade::capture(&vca.fade)?;
         }
-        Some(Self(graph))
+        Some(Self(graph, false))
+    }
+
+    pub(crate) fn without_checkpoint_payloads(mut self) -> Self {
+        self.1 = true;
+        self
     }
 }
 
@@ -90,7 +101,7 @@ impl Serialize for BorrowedBusGraph<'_> {
         RecordedBusGraph {
             config: self.0.recording_config(),
             limits: self.0.limits,
-            buses: Buses(self.0),
+            buses: Buses(self.0, self.1),
             vcas: Vcas(self.0),
             sends: &self.0.layout.sends,
             sidechains: Sidechains(self.0),
@@ -100,7 +111,7 @@ impl Serialize for BorrowedBusGraph<'_> {
     }
 }
 
-struct Buses<'a>(&'a BusGraph);
+struct Buses<'a>(&'a BusGraph, bool);
 struct Vcas<'a>(&'a BusGraph);
 struct Sidechains<'a>(&'a BusGraph);
 struct SendAutomation<'a>(&'a BusGraph);
@@ -109,7 +120,7 @@ impl Serialize for Buses<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut sequence = serializer.serialize_seq(Some(self.0.buses.len()))?;
         for bus in &self.0.buses {
-            let recorded = BorrowedBus::capture(bus)
+            let recorded = BorrowedBus::capture(bus, self.1)
                 .ok_or_else(|| serde::ser::Error::custom("bus state cannot be captured"))?;
             sequence.serialize_element(&recorded)?;
         }

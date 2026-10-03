@@ -9,6 +9,7 @@ use std::{
     },
 };
 
+mod analyzers;
 mod graphs;
 pub(crate) mod groups;
 mod samples;
@@ -34,9 +35,11 @@ pub(crate) struct Checkpoint {
     length: AtomicUsize,
     compensation_length: AtomicUsize,
     graphs_length: AtomicUsize,
+    analyzers_length: AtomicUsize,
     retained_bytes: AtomicUsize,
     samples: Samples,
     streams: streams::Streams,
+    analyzers: analyzers::Analyzers,
     groups: groups::Groups,
     transitions: transitions::Transitions,
     state: AtomicU8,
@@ -53,9 +56,11 @@ impl Checkpoint {
             length: AtomicUsize::new(0),
             compensation_length: AtomicUsize::new(0),
             graphs_length: AtomicUsize::new(0),
+            analyzers_length: AtomicUsize::new(0),
             retained_bytes: AtomicUsize::new(0),
             samples: Samples::new(),
-            streams: streams::Streams::new(inputs),
+            streams: streams::Streams::new(Arc::clone(&inputs)),
+            analyzers: analyzers::Analyzers::new(inputs),
             groups: groups::Groups::new(),
             transitions: transitions::Transitions::new(),
             state: AtomicU8::new(0),
@@ -95,12 +100,24 @@ impl Checkpoint {
                 return;
             }
         };
-        if compensation_length.saturating_add(graphs_length) > available {
+        let analyzers_length = match analyzers::size(mixer) {
+            Ok(length) => length,
+            Err(_) => {
+                self.state.store(2, Ordering::Release);
+                return;
+            }
+        };
+        if compensation_length
+            .saturating_add(graphs_length)
+            .saturating_add(analyzers_length)
+            > available
+        {
             self.length.store(available, Ordering::Relaxed);
             self.state.store(3, Ordering::Release);
             return;
         }
         if !self.streams.attach(mixer)
+            || !self.analyzers.attach(mixer)
             || !self.groups.capture(mixer)
             || !self.transitions.capture(mixer)
         {
@@ -116,6 +133,7 @@ impl Checkpoint {
                 .write_snapshot(&mut writer)
                 .is_ok_and(|written| written == compensation_length)
         }) && graphs::write(mixer, &mut writer).is_ok()
+            && analyzers::write(mixer, &mut writer).is_ok()
             && mixer.write_checkpoint(&mut writer, &self.samples);
         let state = if !supported {
             2
@@ -129,6 +147,8 @@ impl Checkpoint {
         self.compensation_length
             .store(compensation_length, Ordering::Relaxed);
         self.graphs_length.store(graphs_length, Ordering::Relaxed);
+        self.analyzers_length
+            .store(analyzers_length, Ordering::Relaxed);
         self.state.store(state, Ordering::Release);
     }
 
@@ -160,7 +180,8 @@ impl Checkpoint {
             .map(|byte| byte.load(Ordering::Relaxed))
             .collect();
         let compensation_length = self.compensation_length.load(Ordering::Relaxed);
-        let state_start = compensation_length + self.graphs_length.load(Ordering::Relaxed);
+        let analyzers_start = compensation_length + self.graphs_length.load(Ordering::Relaxed);
+        let state_start = analyzers_start + self.analyzers_length.load(Ordering::Relaxed);
         match serde_json::from_slice::<RecordedMixerState>(&bytes[state_start..]) {
             Ok(mut saved) => {
                 if saved.compensation.is_some() != (compensation_length > 0) {
@@ -169,7 +190,8 @@ impl Checkpoint {
                 if let Some(history) = &mut saved.compensation {
                     history.extend_from_slice(&bytes[..compensation_length]);
                 }
-                if graphs::restore(&mut saved, &bytes[compensation_length..state_start])
+                if graphs::restore(&mut saved, &bytes[compensation_length..analyzers_start])
+                    && analyzers::restore(&mut saved, &bytes[analyzers_start..state_start])
                     && self.samples.restore(&mut saved)
                     && self.groups.restore(&mut saved)
                     && self.transitions.restore(&mut saved)

@@ -20,7 +20,7 @@ pub(super) fn context(run: &Run) -> ReplayContext {
     capture.stop();
     let log = capture.snapshot();
     ReplayContext {
-        analyzers: AnalyzerReplayRegistry::new(&[], vec![]).unwrap(),
+        analyzers: AnalyzerReplayRegistry::new(&[], vec![], None).unwrap(),
         streams: StreamReplayRegistry::new(&[], vec![], None).unwrap(),
         graphs: GraphReplayRegistry::new(&log).unwrap(),
         schedule: crate::clock::deadline::ReplaySchedule::new(run.audio.clock_handle()),

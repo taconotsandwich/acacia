@@ -13,6 +13,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
+mod analyzers;
 mod borrowed;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

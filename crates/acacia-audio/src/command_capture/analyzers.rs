@@ -1,4 +1,6 @@
-use super::{observations::InputCaptureBuffer, replay::invalid};
+use super::{
+    observations::InputCaptureBuffer, processor_snapshot::BorrowedSnapshot, replay::invalid,
+};
 use crate::{AudioCommand, AudioError, EffectTarget, mixer::analysis::AudioAnalyzer};
 use serde::{Deserialize, Serialize};
 use std::sync::{
@@ -18,10 +20,14 @@ pub use event::{
 mod pcm;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct RecordedAnalyzer<D = RecordedAnalyzerDefinition> {
+pub struct RecordedAnalyzer<D = RecordedAnalyzerDefinition, H = Vec<u8>> {
     pub id: u64,
     pub definition: D,
+    pub history: Option<H>,
 }
+
+pub(crate) type BorrowedAnalyzer<'a> =
+    RecordedAnalyzer<&'a RecordedAnalyzerDefinition, BorrowedSnapshot<'a>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecordedAnalyzerObservation {
@@ -44,10 +50,21 @@ struct AnalyzerReplay {
 }
 
 #[derive(Debug)]
-struct AnalyzerTrace {
+pub(super) struct AnalyzerTrace {
     id: u64,
     capture: Option<Arc<InputCaptureBuffer>>,
     replay: Option<Arc<AnalyzerReplay>>,
+}
+
+impl AnalyzerTrace {
+    pub(super) fn capture(buffer: &Arc<InputCaptureBuffer>) -> Self {
+        static NEXT_ANALYZER: AtomicU64 = AtomicU64::new(1);
+        Self {
+            id: NEXT_ANALYZER.fetch_add(1, Ordering::Relaxed),
+            capture: Some(Arc::clone(buffer)),
+            replay: None,
+        }
+    }
 }
 
 /// Capture support retained beside a built-in analyzer's processing state.
@@ -161,14 +178,12 @@ impl AnalyzerRecording {
         self.processed = true;
     }
 
-    fn capture(&self) -> Option<RecordedAnalyzer<&RecordedAnalyzerDefinition>> {
-        if self.processed {
-            return None;
-        }
-        Some(RecordedAnalyzer {
-            id: self.trace.as_ref()?.id,
-            definition: &self.definition,
-        })
+    pub(super) fn replace_trace(&mut self, trace: AnalyzerTrace) -> Option<AnalyzerTrace> {
+        self.trace.replace(trace)
+    }
+
+    pub(super) fn identity(&self) -> Option<u64> {
+        self.trace.as_ref().map(|trace| trace.id)
     }
 }
 
@@ -178,13 +193,30 @@ impl RecordedAnalyzer {
         Some(Self {
             id: borrowed.id,
             definition: borrowed.definition.clone(),
+            history: match borrowed.history {
+                Some(history) => {
+                    let mut bytes = Vec::with_capacity(history.byte_len());
+                    if history.write(&mut bytes).ok()? != history.byte_len() {
+                        return None;
+                    }
+                    Some(bytes)
+                }
+                None => None,
+            },
         })
     }
 
-    pub(super) fn borrowed(
-        analyzer: &dyn AudioAnalyzer,
-    ) -> Option<RecordedAnalyzer<&RecordedAnalyzerDefinition>> {
-        analyzer.recording()?.capture()
+    pub(super) fn borrowed(analyzer: &dyn AudioAnalyzer) -> Option<BorrowedAnalyzer<'_>> {
+        let recording = analyzer.recording()?;
+        Some(RecordedAnalyzer {
+            id: recording.identity()?,
+            definition: &recording.definition,
+            history: if recording.processed {
+                Some(BorrowedSnapshot::analyzer(analyzer).ok()?)
+            } else {
+                None
+            },
+        })
     }
 
     pub(super) fn validate(&self) -> Result<(), AudioError> {
@@ -264,12 +296,7 @@ pub(super) fn attach(command: &mut AudioCommand, buffer: Option<&Arc<InputCaptur
             .as_mut()
             .and_then(|analyzer| analyzer.recording_mut())
         {
-            static NEXT_ANALYZER: AtomicU64 = AtomicU64::new(1);
-            recording.trace = buffer.map(|buffer| AnalyzerTrace {
-                id: NEXT_ANALYZER.fetch_add(1, Ordering::Relaxed),
-                capture: Some(Arc::clone(buffer)),
-                replay: None,
-            });
+            recording.trace = buffer.map(AnalyzerTrace::capture);
         }
     };
     match command {

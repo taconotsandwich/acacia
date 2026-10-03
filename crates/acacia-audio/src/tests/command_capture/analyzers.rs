@@ -8,7 +8,7 @@ fn block(observation: &mut RecordedAnalyzerObservation) -> &mut RecordedAnalyzer
     block
 }
 
-fn replay_finished(log: AudioCommandCaptureLog, expected: &[f32]) -> AudioCommandReplay {
+pub(super) fn replay_finished(log: AudioCommandCaptureLog, expected: &[f32]) -> AudioCommandReplay {
     let serialized = serde_json::to_vec(&log).unwrap();
     let mut replay = AudioCommandReplay::new(serde_json::from_slice(&serialized).unwrap()).unwrap();
     let mut actual = Vec::new();
@@ -319,11 +319,12 @@ fn command_capture_bounds_analyzer_observations_without_interrupting_analysis() 
 }
 
 #[test]
-fn command_capture_reports_processed_analyzers_without_restarting_their_history() {
+fn command_capture_restores_prepared_analyzers_without_restarting_their_history() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let mut analyzer = EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 48000).unwrap();
     analyzer.analyze(&[1.0; 512], 2, 48000, 0);
+    let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
             bus: BusId(0),
@@ -331,12 +332,13 @@ fn command_capture_reports_processed_analyzers_without_restarting_their_history(
             analyzer: Some(Box::new(analyzer)),
         })
         .unwrap();
-    run.render(17);
+    run.render(517);
     capture.stop();
     let log = capture.snapshot();
-    assert_eq!(log.status.unavailable, 1);
-    assert!(log.analyzer_observations.is_empty());
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert_eq!(log.status.unavailable, 0);
+    let id = ids(&log)[0];
+    let replay = replay_finished(log, &run.samples);
+    assert_eq!(replay.envelope(id), shared.read());
 }
 
 #[test]

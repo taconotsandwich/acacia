@@ -48,7 +48,7 @@ pub(crate) type BorrowedPreparedVoice<'a> = RecordedPreparedVoice<
     BorrowedPlayback<'a>,
     &'a [AutomationPoint],
     super::processor_snapshot::BorrowedSampleBits<'a>,
-    super::RecordedAnalyzer<&'a super::RecordedAnalyzerDefinition>,
+    super::analyzers::BorrowedAnalyzer<'a>,
     super::processor_snapshot::BorrowedSnapshot<'a>,
 >;
 
@@ -60,7 +60,10 @@ pub use streams::RecordedStreamRoute;
 pub use transport::{RecordedPendingStop, RecordedReverbSends, RecordedVoiceTransport};
 
 impl<'a> BorrowedPreparedVoice<'a> {
-    pub(crate) fn without_pcm(mut self) -> Self {
+    pub(crate) fn without_checkpoint_payloads(mut self) -> Self {
+        for analyzer in self.analyzers.iter_mut().flatten() {
+            analyzer.history = Some(super::processor_snapshot::BorrowedSnapshot::empty());
+        }
         match &mut self.playback.source {
             BorrowedSource::Buffer { samples, .. } | BorrowedSource::Granular { samples, .. } => {
                 *samples = &[];

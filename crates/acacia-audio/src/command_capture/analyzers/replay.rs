@@ -24,6 +24,7 @@ impl AnalyzerReplayRegistry {
     pub(in crate::command_capture) fn new(
         commands: &[AudioCommandRecord],
         observations: Vec<RecordedAnalyzerObservation>,
+        initial: Option<&crate::RecordedMixerState>,
     ) -> Result<Self, AudioError> {
         let mut definitions = BTreeMap::new();
         let mut register = |recorded: &RecordedAnalyzer| -> Result<(), AudioError> {
@@ -36,6 +37,14 @@ impl AnalyzerReplayRegistry {
             }
             Ok(())
         };
+        if let Some(initial) = initial {
+            for analyzer in initial.analyzers() {
+                if analyzer.history.is_none() {
+                    return Err(invalid("initial analyzer requires its processing state"));
+                }
+                register(analyzer)?;
+            }
+        }
         for record in commands
             .iter()
             .filter(|record| record.disposition == AudioCommandDisposition::Dispatched)
@@ -171,6 +180,11 @@ impl AnalyzerReplayRegistry {
             }
         }
         let (mut analyzer, reader) = definition.build(Some(capacity))?;
+        if let Some(history) = recorded.history {
+            analyzer
+                .restore_snapshot(&history)
+                .map_err(|_| invalid("invalid analyzer processing state"))?;
+        }
         analyzer.recording_mut().expect("built-in analyzer").trace = Some(AnalyzerTrace {
             id: recorded.id,
             capture: None,
