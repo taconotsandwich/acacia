@@ -4,8 +4,17 @@ pub const MAX_MIDI_MESSAGE_BYTES: usize = 1_048_576;
 
 /// One complete MIDI 1.0 message, including its status byte. SysEx includes
 /// F0/F7; interleaved real-time messages are delivered separately by the decoder.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(transparent)]
 pub struct MidiMessage(Box<[u8]>);
+
+impl<'de> serde::Deserialize<'de> for MidiMessage {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let bytes = <Box<[u8]> as serde::Deserialize<'de>>::deserialize(deserializer)?;
+        validate(&bytes).map_err(serde::de::Error::custom)?;
+        Ok(Self(bytes))
+    }
+}
 
 impl MidiMessage {
     pub fn new(bytes: &[u8]) -> Result<Self, AudioError> {

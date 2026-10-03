@@ -13,6 +13,7 @@ impl PreparedVoice {
             AudioCommand::PlayVoice { start, .. }
             | AudioCommand::PlayStream { start, .. }
             | AudioCommand::PlayGranular { start, .. }
+            | AudioCommand::PlayMidi { start, .. }
             | AudioCommand::PlaySourceGraph { start, .. }
             | AudioCommand::PlayOscillator { start, .. } => start.ducking = ducking,
             _ => unreachable!("prepared source command"),
@@ -203,6 +204,7 @@ impl AudioState {
         )?;
         match source {
             StartSource::Clip(clip) | StartSource::Granular(clip, _) => self.banks.admit([clip])?,
+            StartSource::Midi(bank, ..) => self.banks.admit(bank.samples())?,
             _ => {}
         }
         let Some(allocation) = self.voice_pool.allocate_reversible(voice) else {
@@ -249,6 +251,7 @@ impl AudioState {
             transpose_automation: Default::default(),
             graph: None,
             granular: None,
+            midi: None,
             tape_speed: 1.0,
             modulators: preset
                 .modulators
@@ -312,6 +315,20 @@ impl AudioState {
                 options: granular.options(),
                 monitor: granular.monitor(),
                 duration: granular.duration(),
+            });
+        }
+        if let AudioCommand::PlayMidi { sampler, .. } = &command {
+            tracked.midi = Some(super::super::midi::TrackedMidi {
+                options: sampler.options(),
+                monitor: sampler.monitor(),
+                bank: match source {
+                    StartSource::Midi(bank, ..) => bank.clone(),
+                    _ => unreachable!(),
+                },
+                timeline: match source {
+                    StartSource::Midi(_, timeline, _) => timeline.cloned(),
+                    _ => unreachable!(),
+                },
             });
         }
         Ok(PreparedVoice {

@@ -1,6 +1,7 @@
 mod filter;
 mod history;
 mod rates;
+pub(crate) use filter::BufferedLoop;
 pub(crate) use filter::Scratch as ResampleScratch;
 pub use history::PreparedResampleHistory;
 pub(crate) use history::ResampleHistory;
@@ -9,6 +10,26 @@ pub(crate) const MAX_FILTER_LOOKAHEAD: usize = filter::HALF;
 
 pub(crate) fn prepare_resampling() {
     filter::prepare();
+}
+
+/// Random-access mono/stereo sampling through the same prepared filter used by
+/// regular voices. The caller keeps position inside the validated PCM or loop.
+pub(crate) fn buffered_frame(
+    input: &[f32],
+    channels: usize,
+    position: f64,
+    ratio: f64,
+    loop_region: Option<BufferedLoop>,
+    scratch: &mut ResampleScratch,
+) -> [f32; 2] {
+    if ratio == 1.0 && position.fract() == 0.0 {
+        let start = position as usize * channels;
+        return [input[start], input[start + channels - 1]];
+    }
+    let mut filter =
+        filter::Filter::new(input, &[], channels, ratio, scratch).with_loop(loop_region);
+    let frame = filter.frame(position);
+    [frame[0], frame[channels - 1]]
 }
 
 pub(crate) fn filter_lookahead(source_rate: f64, output_rate: u32, phase: f64) -> usize {

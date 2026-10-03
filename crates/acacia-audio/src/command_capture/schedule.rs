@@ -80,7 +80,16 @@ impl RecordedSnapshotMix {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
-pub enum RecordedTimedCommand<M = RecordedSnapshotMix, U = Vec<RecordedDeadlineUpdate>> {
+pub enum RecordedTimedCommand<
+    M = RecordedSnapshotMix,
+    U = Vec<RecordedDeadlineUpdate>,
+    P = crate::MidiMessage,
+> {
+    SendMidi {
+        voice_id: VoiceId,
+        message: P,
+        at: RecordedScheduledTime,
+    },
     StopVoiceAt {
         voice_id: VoiceId,
         at: RecordedScheduledTime,
@@ -95,11 +104,21 @@ pub enum RecordedTimedCommand<M = RecordedSnapshotMix, U = Vec<RecordedDeadlineU
     },
 }
 
-pub(super) type BorrowedTimed<'a> = RecordedTimedCommand<&'a SnapshotMix, &'a DeadlineUpdate>;
+pub(super) type BorrowedTimed<'a> =
+    RecordedTimedCommand<&'a SnapshotMix, &'a DeadlineUpdate, &'a crate::MidiMessage>;
 
 impl<'a> BorrowedTimed<'a> {
     pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
         Some(match command {
+            AudioCommand::SendMidi {
+                voice_id,
+                message,
+                at,
+            } => Self::SendMidi {
+                voice_id: *voice_id,
+                message,
+                at: at.into(),
+            },
             AudioCommand::StopVoiceAt { voice_id, at, fade } => Self::StopVoiceAt {
                 voice_id: *voice_id,
                 at: at.into(),
@@ -117,6 +136,7 @@ impl<'a> BorrowedTimed<'a> {
 impl RecordedTimedCommand {
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         match self {
+            Self::SendMidi { at, .. } => at.validate()?,
             Self::StopVoiceAt { at, fade, .. } => {
                 at.validate()?;
                 if !fade.seconds.is_finite() || fade.seconds < 0.0 {
@@ -139,6 +159,15 @@ impl RecordedTimedCommand {
     pub(super) fn prepare(self, schedule: &mut ReplaySchedule) -> Result<AudioCommand, AudioError> {
         self.validate()?;
         Ok(match self {
+            Self::SendMidi {
+                voice_id,
+                message,
+                at,
+            } => AudioCommand::SendMidi {
+                voice_id,
+                message,
+                at: schedule.time(at)?,
+            },
             Self::StopVoiceAt { voice_id, at, fade } => AudioCommand::StopVoiceAt {
                 voice_id,
                 at: schedule.time(at)?,

@@ -142,6 +142,19 @@ impl ActiveVoice {
                 rate,
                 4.0,
             ),
+            AudioCommand::PlayMidi {
+                voice_id,
+                sampler,
+                start,
+            } => Self::new(
+                voice_id,
+                VoiceSampleSource::Midi(sampler),
+                rate,
+                1,
+                start,
+                rate,
+                4.0,
+            ),
             AudioCommand::PlayGranular {
                 voice_id,
                 granular,

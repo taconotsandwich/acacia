@@ -6,6 +6,11 @@ use crate::{
 #[derive(Clone, Copy)]
 pub(crate) enum StartSource<'a> {
     Clip(&'a AudioClip),
+    Midi(
+        &'a crate::MidiSampleBank,
+        Option<&'a crate::MidiFileTimeline>,
+        crate::MidiSamplerOptions,
+    ),
     Graph(&'a crate::SourceGraph),
     Oscillator(OscillatorOptions),
     Granular(&'a AudioClip, crate::GranularOptions),
@@ -15,7 +20,7 @@ impl<'a> StartSource<'a> {
     pub(super) fn mix_channels(self) -> u16 {
         match self {
             Self::Clip(clip) => clip.channels,
-            Self::Granular(..) => 2,
+            Self::Granular(..) | Self::Midi(..) => 2,
             Self::Oscillator(_) => 1,
             Self::Graph(graph) => graph
                 .layout()
@@ -35,6 +40,17 @@ impl<'a> StartSource<'a> {
     ) -> Result<(), AudioError> {
         match self {
             Self::Clip(clip) => super::play::validate_clip(clip, output_rate),
+            Self::Midi(_, timeline, sampler) => {
+                sampler.validate_timeline(timeline, output_rate)?;
+                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()
+                {
+                    return Err(AudioError::InvalidParameter {
+                        name: "MIDI sampler",
+                        reason: "use MIDI timeline controls for seek and looping",
+                    });
+                }
+                Ok(())
+            }
             Self::Graph(graph) => {
                 if graph.sample_rate() != output_rate
                     || options.start_seconds != 0.0
@@ -82,7 +98,9 @@ impl<'a> StartSource<'a> {
                     AudioClipData::Streaming { .. } => clip.frames,
                 },
             ),
-            Self::Oscillator(_) | Self::Granular(..) | Self::Graph(_) => (output_rate, 0),
+            Self::Oscillator(_) | Self::Granular(..) | Self::Graph(_) | Self::Midi(..) => {
+                (output_rate, 0)
+            }
         }
     }
     pub(super) fn clip(self) -> Option<&'a AudioClip> {

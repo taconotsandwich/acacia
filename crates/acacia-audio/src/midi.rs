@@ -6,6 +6,7 @@ mod input;
 mod message;
 mod output;
 mod runtime;
+pub(crate) mod sampler;
 mod schedule;
 
 pub use bank::{
@@ -21,6 +22,7 @@ pub use file::{
 pub use input::{MidiInput, MidiInputEvent, MidiInputEventInfo, MidiInputOptions, MidiInputStatus};
 pub use message::{MAX_MIDI_MESSAGE_BYTES, MidiMessage};
 pub use output::{MidiOutput, MidiOutputStatus};
+pub use sampler::{MidiSamplerMonitor, MidiSamplerOptions, MidiSamplerStatus};
 pub use schedule::{
     MidiDispatch, MidiQueueOptions, MidiQueueStatus, MidiScheduleId, MidiScheduler,
 };

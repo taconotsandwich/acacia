@@ -32,10 +32,14 @@ fn fill_kernel(kernel: &mut [f32], ratio: f64, phase: usize) {
             0.0
         } else {
             let x = std::f64::consts::PI * distance;
-            let sinc = if x == 0.0 {
-                cutoff
+            // The common cutoff factor cancels during normalization. Remove
+            // it before converting to f32 so large sample-bank pitch ratios
+            // cannot underflow every weight and divide by a zero sum.
+            let argument = x * cutoff;
+            let sinc = if argument == 0.0 {
+                1.0
             } else {
-                (x * cutoff).sin() / x
+                argument.sin() / argument
             };
             let angle = x / half as f64;
             (sinc * (0.42 + 0.5 * angle.cos() + 0.08 * (2.0 * angle).cos())) as f32
@@ -107,8 +111,8 @@ impl Scratch {
         self.ratio = ratio;
         self.ready.fill(false);
         if ratio > 16.0 {
-            // Only worker/import conversions exceed the callback's admitted
-            // 4x source rate and 4x playback rate. Use the same kernel at their cutoff.
+            // Import conversions and MIDI sample tuning can exceed the
+            // precomputed bank. Generate the same kernel at their cutoff.
             self.half = HALF;
             return;
         }

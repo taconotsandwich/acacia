@@ -156,6 +156,7 @@ impl AudioCommand {
         if let Self::PlayVoice { start, .. }
         | Self::PlayStream { start, .. }
         | Self::PlayGranular { start, .. }
+        | Self::PlayMidi { start, .. }
         | Self::PlaySourceGraph { start, .. }
         | Self::PlayOscillator { start, .. } = self
             && let Some(monitor) = &mut start.monitor
@@ -185,6 +186,7 @@ impl AudioCommand {
         if let Self::PlayVoice { start, .. }
         | Self::PlayStream { start, .. }
         | Self::PlayGranular { start, .. }
+        | Self::PlayMidi { start, .. }
         | Self::PlaySourceGraph { start, .. }
         | Self::PlayOscillator { start, .. } = self
             && let Some(monitor) = &start.monitor
@@ -223,6 +225,27 @@ pub enum AudioCommand {
     ReplaceSourceGraph {
         voice_id: VoiceId,
         replacement: Box<crate::source_graph::runtime::replacement::GraphReplacement>,
+    },
+    PlayMidi {
+        voice_id: VoiceId,
+        sampler: Box<crate::midi::sampler::Sampler>,
+        start: VoiceStart,
+    },
+    ReplaceMidi {
+        voice_id: VoiceId,
+        sampler: Box<crate::midi::sampler::Sampler>,
+    },
+    SendMidi {
+        voice_id: VoiceId,
+        message: crate::MidiMessage,
+        at: crate::ScheduledTime,
+    },
+    ClearMidiMessages {
+        voice_id: VoiceId,
+    },
+    SetMidiLooping {
+        voice_id: VoiceId,
+        looping: bool,
     },
     PlayGranular {
         voice_id: VoiceId,

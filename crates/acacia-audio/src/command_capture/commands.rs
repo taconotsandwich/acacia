@@ -99,6 +99,8 @@ macro_rules! value_commands {
 }
 
 value_commands! {
+    ClearMidiMessages { voice_id: VoiceId },
+    SetMidiLooping { voice_id: VoiceId, looping: bool },
     SetAmbisonicRotation { voice_id: VoiceId, rotation: glam::Quat },
     SetVoiceMixMatrix { voice_id: VoiceId, matrix: Option<crate::ChannelMixMatrix> },
     SetGranular { voice_id: VoiceId, options: crate::GranularOptions },
@@ -157,6 +159,9 @@ fn unavailable_kind(command: &AudioCommand) -> &'static str {
         AudioCommand::PlaySourceGraph { .. } => "play_source_graph",
         AudioCommand::ReplaceSourceGraph { .. } => "replace_source_graph",
         AudioCommand::PlayGranular { .. } => "play_granular",
+        AudioCommand::PlayMidi { .. } => "play_midi",
+        AudioCommand::ReplaceMidi { .. } => "replace_midi",
+        AudioCommand::SendMidi { .. } => "send_midi",
         AudioCommand::PlayOscillator { .. } => "play_oscillator",
         AudioCommand::SetLatencyCompensation { .. } => "set_latency_compensation",
         AudioCommand::SetBusGraph { .. } => "set_bus_graph",

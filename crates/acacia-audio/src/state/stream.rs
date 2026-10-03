@@ -201,6 +201,7 @@ impl AudioState {
                 oscillator: None,
                 graph: None,
                 granular: None,
+                midi: None,
                 tape_speed: 1.0,
                 automation: Default::default(),
                 pcm: std::array::from_fn(|_| None),

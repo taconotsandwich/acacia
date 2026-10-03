@@ -1,5 +1,53 @@
 use super::*;
 
+#[test]
+fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
+    let run = Run::new();
+    let mut beats = BeatClock::new(run.audio.clock_handle());
+    let at = beats.schedule_beat(&run.audio, 1.0).unwrap();
+    let mut schedule = crate::clock::deadline::ReplaySchedule::new(run.audio.clock_handle());
+    let mut recorded = Vec::new();
+    for bytes in [&[0x90, 60, 127][..], &[0xf0, 0x7f, 127, 4, 1, 0, 64, 0xf7]] {
+        let command = AudioCommand::SendMidi {
+            voice_id: VoiceId(3),
+            message: crate::MidiMessage::new(bytes).unwrap(),
+            at: at.clone(),
+        };
+        let (encoded, _) = super::super::commands::encode(&command, 4096).unwrap();
+        let RecordedAudioCommand::Timed { command } = encoded else {
+            panic!("timed MIDI command")
+        };
+        let AudioCommand::SendMidi {
+            voice_id,
+            message,
+            at,
+        } = command.prepare(&mut schedule).unwrap()
+        else {
+            panic!("MIDI command")
+        };
+        assert_eq!(voice_id, VoiceId(3));
+        assert_eq!(message.as_bytes(), bytes);
+        assert_eq!(at.dsp_sample(), 24000);
+        recorded.push(at);
+    }
+    beats.set_bpm(60.0).unwrap();
+    let update = run.rx.recv().unwrap();
+    let (encoded, _) = super::super::commands::encode(&update, 4096).unwrap();
+    let RecordedAudioCommand::Timed { command } = encoded else {
+        panic!("timed update")
+    };
+    let AudioCommand::UpdateMusicalDeadlines(update) = command.prepare(&mut schedule).unwrap()
+    else {
+        panic!("deadline update")
+    };
+    let memory = crate::test_allocation::measure_memory_operations(|| update.apply());
+    assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+    assert!(recorded.iter().all(|at| at.dsp_sample() == 48000));
+    for invalid in ["[]", "[144,60]", "[144,128,1]", "[240,1,2]"] {
+        assert!(serde_json::from_str::<crate::MidiMessage>(invalid).is_err());
+    }
+}
+
 fn play_at(run: &mut Run, at: ScheduledTime, volume: f32) -> VoiceId {
     run.audio
         .play(

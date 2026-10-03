@@ -26,6 +26,7 @@ pub(crate) struct StreamReplacement {
 )]
 pub(crate) enum SeekTarget {
     Frame(u64),
+    Midi(Box<crate::midi::sampler::Sampler>),
     Stream(StreamReplacement),
 }
 
@@ -42,15 +43,62 @@ pub(super) fn seek_ramp_frames(sample_rate: u32) -> u32 {
 }
 
 fn discard_target(target: SeekTarget, reclaimer: &mut Reclaimer) {
-    if let SeekTarget::Stream(replacement) = target {
-        reclaimer.defer(Reclaim::StreamSource(replacement.stream));
-        if let Some(release) = replacement.release {
-            reclaimer.defer(Reclaim::StreamSource(release));
+    match target {
+        SeekTarget::Midi(sampler) => reclaimer.defer(Reclaim::Midi(sampler)),
+        SeekTarget::Stream(replacement) => {
+            reclaimer.defer(Reclaim::StreamSource(replacement.stream));
+            if let Some(release) = replacement.release {
+                reclaimer.defer(Reclaim::StreamSource(release));
+            }
         }
+        SeekTarget::Frame(_) => {}
     }
 }
 
 impl ActiveVoice {
+    pub(super) fn midi_source_mut(&mut self) -> Option<&mut crate::midi::sampler::Sampler> {
+        if let Some(PendingSeek {
+            target: SeekTarget::Midi(sampler),
+            ..
+        }) = &mut self.pending_seek
+        {
+            return Some(sampler);
+        }
+        match &mut self.sample_source {
+            VoiceSampleSource::Midi(sampler) => Some(sampler),
+            _ => None,
+        }
+    }
+
+    fn replace_midi(
+        &mut self,
+        mut sampler: Box<crate::midi::sampler::Sampler>,
+        reclaimer: &mut Reclaimer,
+    ) {
+        if let VoiceSampleSource::Midi(current) = &mut self.sample_source {
+            if self.key_off {
+                sampler.key_off();
+            }
+            self.playback_position = sampler.elapsed();
+            std::mem::swap(current, &mut sampler);
+            current.publish();
+            self.resample_phase = 0.0;
+            self.resample_history.clear();
+            self.effects.reset();
+            for tap in self.pcm.iter_mut().flatten() {
+                tap.reset();
+            }
+            self.tail_remaining = None;
+            self.routing_epoch = self.routing_epoch.wrapping_add(1);
+            if let Some(monitor) = &self.monitor {
+                monitor.rebase(
+                    self.playback_position as f64 / f64::from(self.clip_sample_rate),
+                    0.0,
+                );
+            }
+        }
+        reclaimer.defer(Reclaim::Midi(sampler));
+    }
     pub(super) fn install_time_stretch(
         &mut self,
         prepared: &mut Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
@@ -156,6 +204,7 @@ impl ActiveVoice {
     fn apply_seek_target(&mut self, target: SeekTarget, reclaimer: &mut Reclaimer) {
         match target {
             SeekTarget::Frame(frame) => self.seek_to(frame),
+            SeekTarget::Midi(sampler) => self.replace_midi(sampler, reclaimer),
             SeekTarget::Stream(replacement) => self.replace_stream(replacement, reclaimer),
         }
     }
@@ -187,6 +236,7 @@ impl ActiveVoice {
         match &self.sample_source {
             VoiceSampleSource::Oscillator(_)
             | VoiceSampleSource::Granular(_)
+            | VoiceSampleSource::Midi(_)
             | VoiceSampleSource::Graph(_) => {}
             VoiceSampleSource::Buffer(clip_data) => {
                 let total_frames = (clip_data.len() / channels) as u64;
@@ -236,6 +286,9 @@ impl ActiveVoice {
     /// Stop looping now and on any stream about to take over.
     pub(super) fn key_off(&mut self) {
         self.key_off = true;
+        if let VoiceSampleSource::Midi(source) = &mut self.sample_source {
+            source.key_off();
+        }
         if let VoiceSampleSource::Granular(source) = &mut self.sample_source {
             source.key_off();
         }
@@ -263,6 +316,20 @@ impl ActiveVoice {
 }
 
 impl MixerEngine {
+    pub(super) fn queue_midi_replacement(
+        &mut self,
+        voice_id: VoiceId,
+        sampler: Box<crate::midi::sampler::Sampler>,
+    ) {
+        if self
+            .voice_mut(&voice_id)
+            .is_some_and(|voice| matches!(voice.sample_source, VoiceSampleSource::Midi(_)))
+        {
+            self.queue_transport(voice_id, SeekTarget::Midi(sampler));
+        } else {
+            self.reclaimer.defer(Reclaim::Midi(sampler));
+        }
+    }
     /// Seek a buffered voice. Streams move through `queue_stream_replacement`.
     pub(super) fn queue_seek(&mut self, voice_id: VoiceId, frame: u64) {
         if self

@@ -135,6 +135,7 @@ impl AudioState {
             | AudioCommand::PlayStream { start, .. }
             | AudioCommand::PlayOscillator { start, .. }
             | AudioCommand::PlayGranular { start, .. }
+            | AudioCommand::PlayMidi { start, .. }
             | AudioCommand::PlaySourceGraph { start, .. } => start,
             _ => unreachable!("prepared voice start"),
         };

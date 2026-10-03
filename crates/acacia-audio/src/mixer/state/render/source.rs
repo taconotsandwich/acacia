@@ -82,6 +82,35 @@ pub(super) fn render_source(
     scratch.clear();
 
     let (source_finished, underrun_frames) = match &mut voice.sample_source {
+        VoiceSampleSource::Midi(sampler) => {
+            effective_src_rate = f64::from(shape.sample_rate);
+            for frame in 0..source_frames {
+                if sampler.finished() {
+                    break;
+                }
+                let playback_rate = rates.map_or(playback_rate, |rates| {
+                    (rates[frame] / f64::from(voice.clip_sample_rate)) as f32
+                });
+                let stereo =
+                    sampler.sample(shape.dsp_sample.saturating_add(frame as u64), playback_rate);
+                mix_generated_frame(
+                    &stereo,
+                    shape.channels,
+                    voice
+                        .ambisonic
+                        .as_ref()
+                        .map(|value| value.matrix())
+                        .or(voice.mix_matrix.as_ref())
+                        .or(voice.default_mix_matrix.as_ref()),
+                    &mut scratch.channel_matched,
+                );
+            }
+            voice.playback_position = voice
+                .playback_position
+                .saturating_add((scratch.channel_matched.len() / shape.channels) as u64);
+            sampler.publish();
+            (sampler.finished(), 0)
+        }
         VoiceSampleSource::Graph(graph) => {
             effective_src_rate = f64::from(shape.sample_rate);
             let mut finished = false;

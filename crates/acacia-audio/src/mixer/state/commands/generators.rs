@@ -3,6 +3,71 @@ use super::*;
 impl MixerEngine {
     pub(super) fn apply_generator_command(&mut self, command: AudioCommand) {
         match command {
+            AudioCommand::ReplaceMidi { voice_id, sampler } => {
+                self.queue_midi_replacement(voice_id, sampler)
+            }
+            AudioCommand::PlayMidi {
+                voice_id,
+                mut sampler,
+                start,
+            } => {
+                if start.key_off {
+                    sampler.key_off();
+                }
+                let voice = self.new_active_voice(
+                    voice_id,
+                    VoiceSampleSource::Midi(sampler),
+                    self.output_sample_rate,
+                    1,
+                    start,
+                );
+                self.start_voice(voice);
+            }
+            AudioCommand::SendMidi {
+                voice_id,
+                message,
+                at,
+            } => {
+                let packet = crate::midi::sampler::queue::Packet { message, at };
+                let retired = match self
+                    .voice_mut(&voice_id)
+                    .and_then(ActiveVoice::midi_source_mut)
+                {
+                    Some(sampler) => {
+                        let retired = match sampler.enqueue(packet) {
+                            Ok(retired) => retired,
+                            Err(packet) => Some(packet),
+                        };
+                        sampler.publish();
+                        retired
+                    }
+                    _ => Some(packet),
+                };
+                if let Some(packet) = retired {
+                    self.reclaimer
+                        .defer(Reclaim::Command(AudioCommand::SendMidi {
+                            voice_id,
+                            message: packet.message,
+                            at: packet.at,
+                        }));
+                }
+            }
+            AudioCommand::ClearMidiMessages { voice_id } => {
+                if let Some(voice) = self.voice_mut(&voice_id)
+                    && let Some(sampler) = voice.midi_source_mut()
+                {
+                    sampler.clear_messages();
+                    sampler.publish();
+                }
+            }
+            AudioCommand::SetMidiLooping { voice_id, looping } => {
+                if let Some(voice) = self.voice_mut(&voice_id)
+                    && let Some(sampler) = voice.midi_source_mut()
+                    && sampler.set_looping(looping).is_err()
+                {
+                    self.diagnostics.reject_voice();
+                }
+            }
             AudioCommand::ReplaceSourceGraph {
                 voice_id,
                 mut replacement,

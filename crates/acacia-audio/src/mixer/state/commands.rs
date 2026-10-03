@@ -95,6 +95,7 @@ impl MixerEngine {
                         AudioCommand::PlayVoice { voice_id, .. }
                         | AudioCommand::PlayStream { voice_id, .. }
                         | AudioCommand::PlayGranular { voice_id, .. }
+                        | AudioCommand::PlayMidi { voice_id, .. }
                         | AudioCommand::PlaySourceGraph { voice_id, .. }
                         | AudioCommand::PlayOscillator { voice_id, .. } => *voice_id,
                         _ => unreachable!("validated group contains only starts"),
@@ -117,6 +118,11 @@ impl MixerEngine {
             | AudioCommand::SetOscillator { .. }
             | AudioCommand::ResetOscillatorPhase { .. }
             | AudioCommand::PlayGranular { .. }
+            | AudioCommand::PlayMidi { .. }
+            | AudioCommand::ReplaceMidi { .. }
+            | AudioCommand::SendMidi { .. }
+            | AudioCommand::ClearMidiMessages { .. }
+            | AudioCommand::SetMidiLooping { .. }
             | AudioCommand::SetGranular { .. }
             | AudioCommand::SeekGranular { .. }) => self.apply_generator_command(command),
             AudioCommand::SetLatencyCompensation { compensation } => {

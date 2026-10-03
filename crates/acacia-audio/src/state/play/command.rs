@@ -10,6 +10,18 @@ impl AudioState {
         mut start: VoiceStart,
         replacement: bool,
     ) -> Result<AudioCommand, AudioError> {
+        if let StartSource::Midi(bank, timeline, options) = source {
+            return Ok(AudioCommand::PlayMidi {
+                voice_id,
+                sampler: Box::new(crate::midi::sampler::Sampler::new(
+                    bank.clone(),
+                    timeline.cloned(),
+                    self.clock.sample_rate(),
+                    options,
+                )?),
+                start,
+            });
+        }
         if let StartSource::Graph(graph) = source {
             let renderer = self.prepare_graph(graph)?;
             return Ok(AudioCommand::PlaySourceGraph {

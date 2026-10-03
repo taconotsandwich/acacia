@@ -341,6 +341,7 @@ impl RecordedPreparedVoice {
             | crate::AudioCommand::PlayStream { start, .. }
             | crate::AudioCommand::PlayOscillator { start, .. }
             | crate::AudioCommand::PlayGranular { start, .. }
+            | crate::AudioCommand::PlayMidi { start, .. }
             | crate::AudioCommand::PlaySourceGraph { start, .. } => start.time_stretch.take(),
             _ => unreachable!("validated source"),
         };

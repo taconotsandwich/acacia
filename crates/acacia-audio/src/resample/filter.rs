@@ -6,6 +6,13 @@ mod x86;
 pub(crate) use bank::{HALF, Scratch, prepare};
 use bank::{PHASES, TAPS};
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct BufferedLoop {
+    pub start: usize,
+    pub end: usize,
+    pub wrapped: bool,
+}
+
 pub(super) struct Filter<'a> {
     input: &'a [f32],
     history: &'a [f32],
@@ -17,6 +24,7 @@ pub(super) struct Filter<'a> {
     cached_weights: [f32; TAPS],
     simd: bool,
     ratio: f64,
+    loop_region: Option<BufferedLoop>,
 }
 
 impl<'a> Filter<'a> {
@@ -41,7 +49,13 @@ impl<'a> Filter<'a> {
             cached_weights: [0.0; TAPS],
             simd,
             ratio,
+            loop_region: None,
         }
+    }
+
+    pub(super) fn with_loop(mut self, loop_region: Option<BufferedLoop>) -> Self {
+        self.loop_region = loop_region;
+        self
     }
 
     pub(super) fn set_rate(&mut self, ratio: f64) {
@@ -91,6 +105,7 @@ impl<'a> Filter<'a> {
             first: position.floor() as isize - self.half as isize + 1,
             kernels,
             blend,
+            loop_region: self.loop_region,
             #[cfg(any(
                 target_arch = "x86_64",
                 all(target_arch = "aarch64", target_feature = "neon")
@@ -107,6 +122,7 @@ struct Window<'a> {
     first: isize,
     kernels: [&'a [f32]; 2],
     blend: f32,
+    loop_region: Option<BufferedLoop>,
     #[cfg(any(
         target_arch = "x86_64",
         all(target_arch = "aarch64", target_feature = "neon")
@@ -121,7 +137,13 @@ impl Window<'_> {
         let blend = self.blend;
         let count = kernels[0].len();
         let frames = self.input.len() / self.channels;
-        if first < 0 || first + count as isize > frames as isize {
+        if first < 0
+            || first + count as isize > frames as isize
+            || self.loop_region.is_some_and(|region| {
+                first + count as isize > region.end as isize
+                    || (region.wrapped && first < region.start as isize)
+            })
+        {
             return self.short_frame(first, kernels, blend);
         }
         let samples = &self.input[first as usize * self.channels..];
@@ -152,17 +174,9 @@ impl Window<'_> {
 
     fn wide(&self, output: &mut [f32]) {
         let mut sums = [[0.0; crate::MAX_AUDIO_CHANNELS]; 8];
-        let frames = self.input.len() / self.channels;
-        let history_frames = self.history.len() / self.channels;
         for (tap, (&lower, &upper)) in self.kernels[0].iter().zip(self.kernels[1]).enumerate() {
             let position = self.first + tap as isize;
-            let source = if position < 0 && history_frames > 0 {
-                let index = (history_frames as isize + position).max(0) as usize;
-                &self.history[index * self.channels..][..self.channels]
-            } else {
-                let index = (position.max(0) as usize).min(frames - 1);
-                &self.input[index * self.channels..][..self.channels]
-            };
+            let source = self.source(position);
             let weight = lower + self.blend * (upper - lower);
             for (sum, sample) in sums[tap % 8].iter_mut().zip(source) {
                 *sum += sample * weight;
@@ -170,6 +184,26 @@ impl Window<'_> {
         }
         for (channel, destination) in output.iter_mut().enumerate() {
             *destination = sums.iter().map(|lane| lane[channel]).sum();
+        }
+    }
+
+    fn source(&self, mut position: isize) -> &[f32] {
+        if let Some(region) = self.loop_region
+            && (position >= region.end as isize
+                || (region.wrapped && position < region.start as isize))
+        {
+            position = region.start as isize
+                + (position - region.start as isize)
+                    .rem_euclid((region.end - region.start) as isize);
+        }
+        let frames = self.input.len() / self.channels;
+        let history_frames = self.history.len() / self.channels;
+        if position < 0 && history_frames > 0 {
+            let index = (history_frames as isize + position).max(0) as usize;
+            &self.history[index * self.channels..][..self.channels]
+        } else {
+            let index = (position.max(0) as usize).min(frames - 1);
+            &self.input[index * self.channels..][..self.channels]
         }
     }
 
@@ -196,17 +230,9 @@ impl Window<'_> {
         // Only materialize the window being sampled. Rebuilding both padded
         // clip edges for every changing playback rate value dominates callback cost.
         let mut window = [[0.0; CHANNELS]; TAPS];
-        let frames = self.input.len() / CHANNELS;
-        let history_frames = self.history.len() / CHANNELS;
         for (tap, frame) in window[..kernels[0].len()].iter_mut().enumerate() {
             let position = first + tap as isize;
-            let source = if position < 0 && history_frames > 0 {
-                let index = (history_frames as isize + position).max(0) as usize;
-                &self.history[index * CHANNELS..][..CHANNELS]
-            } else {
-                let index = (position.max(0) as usize).min(frames - 1);
-                &self.input[index * CHANNELS..][..CHANNELS]
-            };
+            let source = self.source(position);
             frame.copy_from_slice(source);
         }
         #[cfg(target_arch = "x86_64")]

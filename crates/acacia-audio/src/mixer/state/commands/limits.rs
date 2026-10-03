@@ -98,6 +98,7 @@ impl MixerEngine {
                         command @ (AudioCommand::PlayVoice { .. }
                         | AudioCommand::PlayStream { .. }
                         | AudioCommand::PlayGranular { .. }
+                        | AudioCommand::PlayMidi { .. }
                         | AudioCommand::PlaySourceGraph { .. }
                         | AudioCommand::PlayOscillator { .. }),
                     ) => self.command_exceeds_render_limits(command),
@@ -108,6 +109,7 @@ impl MixerEngine {
             AudioCommand::PlayVoice { start, .. }
             | AudioCommand::PlayStream { start, .. }
             | AudioCommand::PlayGranular { start, .. }
+            | AudioCommand::PlayMidi { start, .. }
             | AudioCommand::PlaySourceGraph { start, .. }
             | AudioCommand::PlayOscillator { start, .. } => Some(&start.modulators),
             AudioCommand::SetVoicePreset { modulators, .. } => Some(modulators),
@@ -118,6 +120,11 @@ impl MixerEngine {
         }
         if let AudioCommand::SetVoiceTapeSpeed { speed, ramp, .. } = command {
             return !speed.is_finite() || !(0.0..=1.0).contains(speed) || ramp.validate().is_err();
+        }
+        if let AudioCommand::PlayMidi { sampler, .. } | AudioCommand::ReplaceMidi { sampler, .. } =
+            command
+        {
+            return sampler.sample_rate() != self.output_sample_rate;
         }
         if let AudioCommand::PlaySourceGraph { graph, .. } = command {
             return graph.sample_rate() != self.output_sample_rate || graph.control.is_some();
@@ -410,6 +417,7 @@ impl MixerEngine {
                     })
             }
             AudioCommand::PlayGranular { start, .. }
+            | AudioCommand::PlayMidi { start, .. }
             | AudioCommand::PlaySourceGraph { start, .. }
             | AudioCommand::PlayOscillator { start, .. } => {
                 start.time_stretch.is_some()
@@ -432,7 +440,9 @@ impl MixerEngine {
                 Some((start, usize::from(stream.monitor().channels())))
             }
             AudioCommand::PlaySourceGraph { start, graph, .. } => Some((start, graph.channels())),
-            AudioCommand::PlayGranular { start, .. } => Some((start, 2)),
+            AudioCommand::PlayGranular { start, .. } | AudioCommand::PlayMidi { start, .. } => {
+                Some((start, 2))
+            }
             AudioCommand::PlayOscillator { start, .. } => Some((start, 1)),
             _ => None,
         };
@@ -481,10 +491,12 @@ impl MixerEngine {
                 [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
                 1,
             )),
-            AudioCommand::PlayGranular { start, .. } => Some((
-                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
-                2,
-            )),
+            AudioCommand::PlayGranular { start, .. } | AudioCommand::PlayMidi { start, .. } => {
+                Some((
+                    [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
+                    2,
+                ))
+            }
             AudioCommand::PlaySourceGraph { start, graph, .. } => Some((
                 [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
                 graph.channels(),

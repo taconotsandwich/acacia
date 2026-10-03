@@ -59,6 +59,7 @@ pub(crate) struct TrackedVoice {
     pub(crate) oscillator: Option<crate::OscillatorOptions>,
     pub(crate) graph: Option<crate::source_graph::runtime::replacement_control::VoiceGraphControl>,
     pub(crate) granular: Option<granular::TrackedGranular>,
+    pub(crate) midi: Option<midi::TrackedMidi>,
     pub(crate) tape_speed: f32,
     pub(crate) automation:
         [crate::clock::automation::AutomationTrack; 2 + crate::voice::routing::MAX_VOICE_SENDS],
@@ -480,6 +481,7 @@ pub(crate) mod geometry;
 mod granular;
 mod inspection;
 mod listeners;
+mod midi;
 mod modulation;
 mod options;
 pub(crate) mod oscillator;

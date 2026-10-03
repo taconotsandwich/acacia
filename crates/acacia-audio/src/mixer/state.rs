@@ -90,7 +90,10 @@ pub struct ActiveVoice {
 
 impl ActiveVoice {
     pub(crate) fn mix_input_channels(&self) -> usize {
-        if matches!(self.sample_source, VoiceSampleSource::Granular(_)) {
+        if matches!(
+            self.sample_source,
+            VoiceSampleSource::Granular(_) | VoiceSampleSource::Midi(_)
+        ) {
             2
         } else {
             usize::from(self.clip_channels)
@@ -117,6 +120,7 @@ impl ActiveVoice {
 
 #[derive(Debug)]
 pub enum VoiceSampleSource {
+    Midi(Box<crate::midi::sampler::Sampler>),
     Oscillator(crate::voice::oscillator::Oscillator),
     Graph(Box<crate::source_graph::runtime::replacement::GraphVoice>),
     Granular(Box<crate::voice::granular::Granulator>),

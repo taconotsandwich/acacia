@@ -27,6 +27,7 @@ pub enum RecordedPendingSeek<S = Vec<u8>> {
 impl<'a> RecordedPendingSeek<BorrowedSnapshot<'a>> {
     pub(super) fn capture(pending: &'a PendingSeek) -> Option<Self> {
         Some(match &pending.target {
+            SeekTarget::Midi(_) => return None,
             SeekTarget::Frame(frame) => Self::Frame {
                 frame: *frame,
                 at: pending.at,
