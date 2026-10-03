@@ -231,8 +231,8 @@ pub use node_descriptors::{
     register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
 };
 pub use output::{
-    AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioOutputFormat, AudioOutputStream, audio_has_error,
-    probe_default_audio_output_device,
+    AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioOutputFormat, AudioOutputMode, AudioOutputStream,
+    audio_has_error, probe_default_audio_output_device,
 };
 pub use pcm::push::{AudioPcmStream, AudioPcmStreamOptions, AudioPcmStreamStatus};
 pub use pcm::recording::{
@@ -240,8 +240,8 @@ pub use pcm::recording::{
 };
 pub use pcm::{AudioPcmFormat, AudioPcmOptions, AudioPcmStatus, AudioPcmSubscription};
 pub use plugin::{
-    AudioNoOutputSink, AudioPlugin, refresh_audio_mixer_state, stop_active_audio_voices,
-    switch_audio_output_device,
+    AudioPlugin, refresh_audio_mixer_state, stop_active_audio_voices, switch_audio_output_device,
+    switch_audio_output_mode,
 };
 pub use resample::PreparedResampleHistory;
 pub use session::{

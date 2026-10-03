@@ -67,7 +67,9 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
                 effective_config.output_device = None;
             }
             effective_config.sample_rate = resources.clock.sample_rate();
-            effective_config.output_backend = Some(resources.format.backend);
+            if let Some(format) = &resources.format {
+                effective_config.output_backend = Some(format.backend);
+            }
             let runtime = AudioRuntimeHandles {
                 command_tx: resources.commands,
                 clock: resources.clock,
@@ -76,7 +78,7 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
                 runtime_control,
                 generation,
                 effective_config,
-                output: Some(resources.format),
+                output: resources.format,
                 output_error,
             };
             *process = Some(ProcessRuntime {
@@ -165,6 +167,7 @@ pub(super) fn reopen_output(
             runtime.handles.output_error = Some(error.clone());
         })?;
         runtime.handles.output_error = None;
+        runtime.handles.effective_config.output_mode = crate::AudioOutputMode::Realtime;
         runtime.handles.effective_config.output_backend = Some(format.backend);
         runtime.handles.output = Some(format);
         runtime.handles.effective_config.output_device = config.output_device.clone();
@@ -180,7 +183,9 @@ pub(super) fn reopen_output(
         open_process_output(config, &diagnostics, &runtime_control, Some(clock))?;
     let mut effective_config = config.clone();
     effective_config.sample_rate = resources.clock.sample_rate();
-    effective_config.output_backend = Some(resources.format.backend);
+    if let Some(format) = &resources.format {
+        effective_config.output_backend = Some(format.backend);
+    }
     let handles = AudioRuntimeHandles {
         command_tx: resources.commands,
         clock: resources.clock,
@@ -189,7 +194,7 @@ pub(super) fn reopen_output(
         runtime_control,
         generation,
         effective_config,
-        output: Some(resources.format),
+        output: resources.format,
         output_error: None,
     };
     *process = Some(ProcessRuntime {
@@ -296,6 +301,31 @@ pub(super) fn current_output(
 fn owns(runtime: &ProcessRuntime, control: &AudioRuntimeControl, generation: u64) -> bool {
     runtime.handles.generation == generation
         && runtime.handles.runtime_control.is_same_runtime(control)
+}
+
+pub(super) fn set_output_mode(
+    control: &AudioRuntimeControl,
+    generation: u64,
+    mode: crate::AudioOutputMode,
+    config: &AudioConfig,
+) -> Result<Option<crate::output::OutputModeChange>, String> {
+    let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
+    let runtime = process
+        .as_mut()
+        .filter(|runtime| owns(runtime, control, generation))
+        .ok_or_else(|| "audio has no current output runtime".to_owned())?;
+    let change = runtime.output.set_mode(mode, config)?;
+    if let Some(change) = &change {
+        runtime.handles.output = change.format.clone();
+        runtime.handles.output_error = None;
+        runtime.handles.effective_config.output_mode = mode;
+        if let Some(format) = &change.format {
+            runtime.handles.effective_config.output_backend = Some(format.backend);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        runtime.recovery.reset();
+    }
+    Ok(change)
 }
 
 /// Stop the output thread and the streams that fed it.

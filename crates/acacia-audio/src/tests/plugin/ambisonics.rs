@@ -30,7 +30,7 @@ fn scene() -> (App, Entity, AudioClip) {
 }
 
 fn assert_samples(app: &mut App, expected: [f32; 2]) {
-    let output = app.world.resource_mut::<AudioNoOutputSink>().render(16);
+    let output = app.world.resource::<AudioState>().render(16).unwrap();
     for frame in output.as_chunks::<2>().0 {
         for (value, expected) in frame.iter().zip(expected) {
             assert!((value - expected).abs() < 1e-5, "{frame:?} != {expected}");

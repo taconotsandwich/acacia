@@ -2,8 +2,7 @@ use std::ptr::null;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioCommand, AudioConfig, AudioNoOutputSink, AudioPlugin, AudioState, MidiSamplerOptions,
-    VoiceId, ffi::*,
+    AudioCommand, AudioConfig, AudioPlugin, AudioState, MidiSamplerOptions, VoiceId, ffi::*,
 };
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::{
@@ -244,7 +243,7 @@ fn send(voice: u32, kind: u8, time: u64, bytes: &[u8]) -> StatusCode {
 }
 
 fn render(scope: &mut WorldScope, frames: usize) -> Vec<f32> {
-    scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(frames))
+    scope.with_mut(|world| world.resource::<AudioState>().render(frames).unwrap())
 }
 
 #[test]

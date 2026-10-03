@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioConfig, AudioNoOutputSink, AudioPlugin, AudioState, ffi::*};
+use acacia_audio::{AudioClock, AudioConfig, AudioPlugin, AudioState, ffi::*};
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::{
     FfiMidiDecodeResult, FfiMidiDecoderStatus, FfiMidiDispatchInfo, FfiMidiQueueStatus, StatusCode,
@@ -263,11 +263,11 @@ fn midi_musical_schedules_retain_tempo_and_reject_retired_runtime() {
         assert_eq!(schedule_kept(id, 1, beat, &[0xf8]).0, StatusCode::Ok);
         assert_eq!(acacia_audio_schedule_release(beat), StatusCode::Ok);
         assert_eq!(acacia_audio_clock_set_bpm(60.0), StatusCode::Ok);
-        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(240));
+        scope.with_mut(|world| world.resource::<AudioState>().render(240).unwrap());
         let mut info = NO_DISPATCH;
         let mut out = [0; 1];
         assert_eq!(read_due(id, &mut out, &mut info), 0);
-        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(240));
+        scope.with_mut(|world| world.resource::<AudioState>().render(240).unwrap());
         assert_eq!(read_due(id, &mut out, &mut info), 1);
         assert_eq!((info.scheduled_sample, info.actual_sample), (480, 480));
         assert!(scope.with_mut(|world| world.resource::<AudioState>().request_stop_all()));

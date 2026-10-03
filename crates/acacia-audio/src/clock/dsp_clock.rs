@@ -8,6 +8,7 @@ pub struct DspClock {
     samples: AtomicU64,
     sample_rate: u32,
     paused: Arc<AtomicBool>,
+    manual_output: Arc<AtomicBool>,
     pub(crate) session: Arc<crate::session::Session>,
     /// Frames between a render and the speaker, as the output stream sees it.
     output_latency: AtomicU64,
@@ -30,6 +31,7 @@ impl DspClock {
             samples: AtomicU64::new(0),
             sample_rate,
             paused: Arc::new(AtomicBool::new(false)),
+            manual_output: Arc::new(AtomicBool::new(false)),
             session: Arc::default(),
             output_latency: AtomicU64::new(0),
         }
@@ -44,6 +46,7 @@ impl DspClock {
             samples: AtomicU64::new(self.current_samples()),
             sample_rate: self.sample_rate,
             paused: Arc::clone(&self.paused),
+            manual_output: Arc::clone(&self.manual_output),
             session: Arc::clone(&self.session),
             output_latency: AtomicU64::new(0),
         }
@@ -81,7 +84,15 @@ impl DspClock {
     }
 
     pub fn is_paused(&self) -> bool {
-        self.manually_paused() || self.session.suspended()
+        self.manually_paused() || (!self.manual_output() && self.session.suspended())
+    }
+
+    pub(crate) fn manual_output(&self) -> bool {
+        self.manual_output.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn set_manual_output(&self, manual: bool) {
+        self.manual_output.store(manual, Ordering::Release);
     }
 
     pub(crate) fn manually_paused(&self) -> bool {

@@ -105,6 +105,7 @@ pub struct AudioState {
     /// A device asked for and not yet applied: `Some(None)` is the host
     /// default.
     pending_output_device: Option<output::OutputRequest>,
+    pending_output_mode: Option<crate::AudioOutputMode>,
     output_error: Option<String>,
 }
 
@@ -127,6 +128,7 @@ pub(crate) struct AudioRuntimeControl {
     pub(crate) output_selection_supported: Arc<AtomicBool>,
     generation: Arc<AtomicU64>,
     render: Arc<std::sync::Mutex<Option<crate::mixer::control::RenderResources>>>,
+    output: Arc<std::sync::Mutex<std::sync::Weak<crate::output::OutputAccess>>>,
     #[cfg(not(target_arch = "wasm32"))]
     streams: Arc<std::sync::Mutex<Option<Arc<crate::stream::worker::StreamDriver>>>>,
 }
@@ -139,6 +141,7 @@ impl AudioRuntimeControl {
             output_selection_supported: Arc::new(AtomicBool::new(false)),
             generation: Arc::new(AtomicU64::new(0)),
             render: Arc::new(std::sync::Mutex::new(None)),
+            output: Arc::default(),
             #[cfg(not(target_arch = "wasm32"))]
             streams: Arc::new(std::sync::Mutex::new(None)),
         }
@@ -169,6 +172,14 @@ impl AudioRuntimeControl {
 
     pub(crate) fn render_resources(&self) -> Option<crate::mixer::control::RenderResources> {
         self.render.lock().expect("audio render resources").clone()
+    }
+
+    pub(crate) fn output_access(&self) -> Option<Arc<crate::output::OutputAccess>> {
+        self.output.lock().expect("audio output access").upgrade()
+    }
+
+    pub(crate) fn set_output_access(&self, output: &Arc<crate::output::OutputAccess>) {
+        *self.output.lock().expect("audio output access") = Arc::downgrade(output);
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -299,6 +310,7 @@ impl AudioState {
             streams: None,
             output: None,
             pending_output_device: None,
+            pending_output_mode: None,
             output_error: None,
         }
     }
@@ -347,6 +359,8 @@ impl AudioState {
         self.runtime_generation = runtime_generation;
         self.runtime_config = config.clone();
         self.runtime_config_frozen = runtime_config_frozen;
+        self.pending_output_device = None;
+        self.pending_output_mode = None;
     }
 
     // A refused command goes back to the caller with its payload intact.

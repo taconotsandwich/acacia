@@ -12,6 +12,84 @@ pub(crate) struct OutputRequest {
 }
 
 impl AudioState {
+    /// The active renderer's mode, or `None` when no renderer is installed.
+    pub fn output_mode(&self) -> Option<crate::AudioOutputMode> {
+        let output = self.output_access().ok()?;
+        Some(output.mode())
+    }
+
+    /// Request a mode change before the next frame. Browser worker handoff
+    /// can take additional frames. The active mode changes only on completion.
+    pub fn set_output_mode(&mut self, mode: crate::AudioOutputMode) -> Result<(), AudioError> {
+        self.output_access()?;
+        self.pending_output_mode = Some(mode);
+        self.pending_output_device = None;
+        self.output_error = None;
+        Ok(())
+    }
+
+    pub fn output_mode_pending(&self) -> bool {
+        self.pending_output_mode.is_some()
+    }
+
+    /// Fill whole interleaved frames at `mix_format`. The clock advances by
+    /// exactly those frames; user pause fills silence without advancing it.
+    /// Realtime output and an in-flight mode switch reject manual rendering.
+    pub fn render_into(&self, output: &mut [f32]) -> Result<(), AudioError> {
+        if self.output_mode_pending() {
+            return Err(AudioError::Device(
+                "audio output mode change is pending".into(),
+            ));
+        }
+        self.output_access()?.render_into(output)
+    }
+
+    /// Allocate and render `frames` at the fixed mixer format.
+    pub fn render(&self, frames: usize) -> Result<Vec<f32>, AudioError> {
+        let format = self
+            .mix_format()
+            .ok_or_else(|| AudioError::Device("audio has no renderer".into()))?;
+        let count = frames.checked_mul(usize::from(format.channels)).ok_or(
+            AudioError::InvalidParameter {
+                name: "frames",
+                reason: "manual render size overflow",
+            },
+        )?;
+        let mut output = Vec::new();
+        output
+            .try_reserve_exact(count)
+            .map_err(|_| AudioError::InvalidParameter {
+                name: "frames",
+                reason: "manual render buffer cannot be allocated",
+            })?;
+        output.resize(count, 0.0);
+        self.render_into(&mut output)?;
+        Ok(output)
+    }
+
+    pub(crate) fn output_access(
+        &self,
+    ) -> Result<std::sync::Arc<crate::output::OutputAccess>, AudioError> {
+        self.runtime_control
+            .as_ref()
+            .filter(|control| control.current_generation() == self.runtime_generation)
+            .and_then(|control| control.output_access())
+            .ok_or_else(|| AudioError::Device("audio renderer is unavailable or retired".into()))
+    }
+
+    pub(crate) fn requested_output_mode(&self) -> Option<crate::AudioOutputMode> {
+        self.pending_output_mode
+    }
+
+    pub(crate) fn finish_output_mode(&mut self, mode: crate::AudioOutputMode, succeeded: bool) {
+        if self.pending_output_mode == Some(mode) {
+            self.pending_output_mode = None;
+        }
+        if succeeded {
+            self.runtime_config.output_mode = mode;
+        }
+    }
+
     pub fn mix_layout(&self) -> Option<crate::SpeakerLayout> {
         self.render_resources()
             .map(|resources| resources.mix_layout.as_ref().clone())
@@ -41,6 +119,7 @@ impl AudioState {
     pub(crate) fn set_output_device(&mut self, device: Option<String>, backend: AudioBackend) {
         self.runtime_config.output_device = device;
         self.runtime_config.output_backend = Some(backend);
+        self.runtime_config.output_mode = crate::AudioOutputMode::Realtime;
     }
 
     /// Ask for the output to move to `device`, an `AudioDeviceInfo::id`, or

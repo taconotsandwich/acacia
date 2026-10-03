@@ -16,7 +16,6 @@ use std::sync::{
 const BLOCKS: usize = 2;
 
 mod manual;
-pub(crate) use manual::ManualRenderer;
 
 struct Block {
     samples: Box<[f32]>,
@@ -287,6 +286,10 @@ impl Drop for RenderProducer {
 }
 
 impl PreparedConsumer {
+    pub(super) fn clock(&self) -> Arc<DspClock> {
+        Arc::clone(&self.clock)
+    }
+
     /// Retire blocks outside the active timeline without consuming silence.
     fn select_block(&mut self, sample: u64) -> bool {
         loop {

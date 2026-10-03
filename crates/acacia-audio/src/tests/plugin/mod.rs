@@ -107,7 +107,7 @@ fn plugin_without_output_drains_its_bounded_command_queue() {
             start: crate::VoiceStart::default(),
         })
         .unwrap();
-    let output = app.world.resource_mut::<AudioNoOutputSink>().render(4);
+    let output = app.world.resource::<AudioState>().render(4).unwrap();
     assert!(output.iter().any(|sample| sample.abs() > 0.0));
     assert!(
         app.world
@@ -115,7 +115,7 @@ fn plugin_without_output_drains_its_bounded_command_queue() {
             .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
             .is_ok()
     );
-    let louder = app.world.resource_mut::<AudioNoOutputSink>().render(4);
+    let louder = app.world.resource::<AudioState>().render(4).unwrap();
     for (before, after) in output.iter().zip(louder) {
         assert!((after - 2.0 * before).abs() < 1e-7);
     }

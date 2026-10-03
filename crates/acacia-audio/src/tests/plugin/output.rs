@@ -90,13 +90,11 @@ fn switching_needs_an_installed_output() {
     let mut offline = offline_app();
     assert!(matches!(
         switch_audio_output_device(&mut offline.world, Some("any"), None),
-        Err(AudioError::Device(message)) if message == "audio output is disabled"
+        Err(AudioError::Device(message)) if message.contains("any")
     ));
     let state = offline.world.resource::<AudioState>();
-    assert_eq!(
-        state.output_error(),
-        Some("audio device error: audio output is disabled")
-    );
+    assert!(state.output_error().unwrap().contains("any"));
+    assert_eq!(state.output_mode(), Some(crate::AudioOutputMode::Manual));
     assert!(state.output_format().is_none());
     drop(state);
 
@@ -134,9 +132,12 @@ fn a_queued_request_fails_between_frames_with_a_notice() {
         .expect("the request queues");
     app.update();
     assert_eq!(failed_notices(&mut app), 1);
-    assert_eq!(
-        app.world.resource::<AudioState>().output_error(),
-        Some("audio device error: audio output is disabled")
+    assert!(
+        app.world
+            .resource::<AudioState>()
+            .output_error()
+            .unwrap()
+            .contains("any")
     );
 
     // The request was consumed: a quiet frame follows.

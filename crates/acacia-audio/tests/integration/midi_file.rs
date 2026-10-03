@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioConfig, AudioNoOutputSink, AudioPlugin, AudioState, ffi::*};
+use acacia_audio::{AudioClock, AudioConfig, AudioPlugin, AudioState, ffi::*};
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::{
     FfiMidiFileDispatchInfo, FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFilePlaybackStatus,
@@ -367,10 +367,10 @@ fn midi_file_musical_deadlines_follow_tempo_and_retire_with_runtime() {
         let player = playback(&timeline, 1, beat);
         assert_eq!(acacia_audio_schedule_release(beat), StatusCode::Ok);
         assert_eq!(acacia_audio_clock_set_bpm(60.0), StatusCode::Ok);
-        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(240));
+        scope.with_mut(|world| world.resource::<AudioState>().render(240).unwrap());
         let mut info = NO_DISPATCH;
         assert_eq!(peek(&player, &mut info), 0);
-        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(240));
+        scope.with_mut(|world| world.resource::<AudioState>().render(240).unwrap());
         assert_eq!(peek(&player, &mut info), 1);
         assert_eq!((info.scheduled_sample, info.actual_sample), (480, 480));
         assert!(scope.with_mut(|world| world.resource::<AudioState>().request_stop_all()));

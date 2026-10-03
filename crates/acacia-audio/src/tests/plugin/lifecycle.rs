@@ -1,4 +1,6 @@
 use super::*;
+use crate::mixer::reclaim::reclaim_channel;
+use crate::transport::runtime_channel;
 
 #[test]
 fn old_runtime_guard_cannot_retire_a_new_generation() {

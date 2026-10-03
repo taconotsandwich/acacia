@@ -16,14 +16,17 @@ pub(super) fn has_error() -> bool {
 }
 
 /// Serializes ownership between device callbacks during replacement. The
-/// callback only tries the lock; neither the renderer nor the game holds it.
+/// callback only tries the lock. Manual rendering holds it after callbacks
+/// have been suspended; the producer takes it when resizing callback storage.
 /// Activation takes it briefly on the device owner thread to retire the old
 /// callback before the replacement may advance the playback clock.
 pub(super) struct DeviceConsumer {
     consumer: Mutex<Playback>,
     active: AtomicU64,
+    manual_suspended: AtomicBool,
     device_epoch: AtomicU64,
     session: Arc<crate::session::Session>,
+    clock: Arc<DspClock>,
     pub(super) format: crate::AudioPcmFormat,
     mix_layout: Arc<crate::SpeakerLayout>,
     diagnostics: AudioDiagnostics,
@@ -37,8 +40,9 @@ struct Playback {
 impl DeviceConsumer {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn has_error(&self) -> bool {
-        self.active.load(Ordering::Acquire) & 1 != 0
-            || self.device_epoch.load(Ordering::Acquire) != self.session.device_epoch()
+        !self.clock.manual_output()
+            && (self.active.load(Ordering::Acquire) & 1 != 0
+                || self.device_epoch.load(Ordering::Acquire) != self.session.device_epoch())
     }
 
     #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -53,12 +57,14 @@ impl DeviceConsumer {
         session: Arc<crate::session::Session>,
     ) -> Arc<Self> {
         Arc::new(Self {
+            clock: consumer.clock(),
             mix_layout: Arc::clone(&consumer.mix_layout),
             consumer: Mutex::new(Playback {
                 consumer,
                 cursor: convert::OutputCursor::new(format.channels),
             }),
             active: AtomicU64::new(0),
+            manual_suspended: AtomicBool::new(false),
             device_epoch: AtomicU64::new(session.device_epoch()),
             session,
             format,
@@ -86,7 +92,9 @@ impl DeviceConsumer {
     }
 
     fn current(&self, port: u64) -> bool {
-        self.active.load(Ordering::Acquire) == port << 1
+        !self.clock.manual_output()
+            && !self.manual_suspended.load(Ordering::Acquire)
+            && self.active.load(Ordering::Acquire) == port << 1
             && self.device_epoch.load(Ordering::Acquire) == self.session.device_epoch()
     }
 
@@ -100,6 +108,47 @@ impl DeviceConsumer {
     fn suspend(&self) -> u64 {
         let _consumer = self.consumer.lock().unwrap_or_else(PoisonError::into_inner);
         self.active.swap(0, Ordering::AcqRel)
+    }
+
+    pub(super) fn begin_suspend(&self) {
+        self.manual_suspended.store(true, Ordering::Release);
+        let previous = self.active.load(Ordering::Acquire);
+        let _ = ACTIVE_OUTPUT.compare_exchange(previous, 0, Ordering::AcqRel, Ordering::Acquire);
+    }
+
+    pub(super) fn resume_manual_suspend(&self) {
+        ACTIVE_OUTPUT.store(self.active.load(Ordering::Acquire), Ordering::Release);
+        self.manual_suspended.store(false, Ordering::Release);
+    }
+
+    pub(super) fn finish_suspend(&self) -> Result<bool, String> {
+        match self.consumer.try_lock() {
+            Ok(_) => Ok(true),
+            Err(TryLockError::WouldBlock) => Ok(false),
+            Err(TryLockError::Poisoned(_)) => Err("audio output consumer failed".into()),
+        }
+    }
+
+    pub(super) fn render_manual(
+        &self,
+        producer: &mut prepared::RenderProducer,
+        output: &mut [f32],
+    ) -> Result<(), String> {
+        let mut playback = self
+            .consumer
+            .try_lock()
+            .map_err(|_| "audio output consumer is busy or failed".to_owned())?;
+        let Playback { consumer, cursor } = &mut *playback;
+        let start = self.clock.current_samples();
+        producer.render_manual(consumer, output);
+        let frames = self.clock.current_samples().saturating_sub(start) as usize;
+        cursor.advance_manual(
+            output,
+            frames,
+            usize::from(self.format.channels),
+            consumer.generation(),
+        );
+        Ok(())
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -213,7 +262,7 @@ impl DeviceStream {
 #[cfg(target_arch = "wasm32")]
 impl AudioOutputStream {
     pub(super) fn reopen_web(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
-        if self.renderer.has_failed() {
+        if self.renderer.as_ref().is_some_and(RenderWorker::has_failed) {
             return Err("browser audio renderer stopped; restart the audio runtime".into());
         }
         let spec = DeviceSpec::select(config, Some(self.consumer.format))?;
@@ -231,8 +280,12 @@ impl AudioOutputStream {
         )
         .map_err(|error| format!("failed to reopen browser output: {error}"))?;
         stream.start(&self.consumer)?;
+        if self.renderer.is_none() {
+            self.renderer =
+                Some(RenderWorker::start(self.access.clone()).map_err(|error| error.to_string())?);
+        }
         self.web_autoplay_resumed.store(false, Ordering::Release);
-        self._stream = stream;
+        self._stream = Some(stream);
         let mut format = spec.format;
         format.device_id.clear();
         format.device_name = "Default audio output".into();
@@ -424,9 +477,36 @@ impl AudioOutputStream {
             |config, _| build_stream(&spec.device, config, self.consumer.clone()),
         )
         .map_err(|error| format!("failed to build replacement audio output: {error}"))?;
+        if self.access.clock.manual_output() {
+            stream.start(&self.consumer)?;
+            {
+                let mut producer = self
+                    .access
+                    .producer
+                    .lock()
+                    .map_err(|_| "audio renderer failed".to_owned())?;
+                self.consumer
+                    .prepare_callback(&mut producer, stream.source_frames);
+            }
+            if self.renderer.is_none() {
+                self.renderer = Some(
+                    RenderWorker::start(self.access.clone()).map_err(|error| error.to_string())?,
+                );
+            }
+            self._stream = Some(stream);
+            self.access.leave_manual();
+            self.web_autoplay_resumed.store(true, Ordering::Release);
+            return Ok(AudioOutputFormat {
+                sample_rate: selected.sample_rate(),
+                channels: selected.channels(),
+                ..spec.format
+            });
+        }
         let previous = self.consumer.suspend();
         let prepared = self
             .renderer
+            .as_ref()
+            .ok_or_else(|| "audio render worker is unavailable".to_owned())?
             .prepare_callback(self.consumer.clone(), stream.source_frames)
             .and_then(|()| stream.start(&self.consumer));
         if let Err(error) = prepared {
@@ -435,15 +515,19 @@ impl AudioOutputStream {
                 .consumer
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            let previous = previous | u64::from(self._stream.failed.load(Ordering::Acquire));
+            let current = self
+                ._stream
+                .as_ref()
+                .expect("realtime output owns a device");
+            let previous = previous | u64::from(current.failed.load(Ordering::Acquire));
             self.consumer
                 .device_epoch
-                .store(self._stream.epoch, Ordering::Release);
+                .store(current.epoch, Ordering::Release);
             self.consumer.active.store(previous, Ordering::Release);
             ACTIVE_OUTPUT.store(previous, Ordering::Release);
             return Err(error);
         }
-        self._stream = stream;
+        self._stream = Some(stream);
         Ok(AudioOutputFormat {
             sample_rate: selected.sample_rate(),
             channels: selected.channels(),

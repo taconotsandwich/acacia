@@ -12,8 +12,12 @@ use cpal::traits::HostTrait;
 use cpal::traits::StreamTrait;
 mod convert;
 mod device;
+mod mode;
+mod runtime;
+pub use mode::AudioOutputMode;
+pub(crate) use mode::OutputAccess;
+pub(crate) use mode::OutputModeChange;
 mod prepared;
-pub(crate) use prepared::ManualRenderer;
 mod selection;
 mod worker;
 use worker::RenderWorker;
@@ -64,7 +68,7 @@ pub(crate) struct OutputResources {
     pub(crate) clock: std::sync::Arc<crate::DspClock>,
     pub(crate) commands: RuntimeSender,
     pub(crate) reclaims: ReclaimReceiver,
-    pub(crate) format: AudioOutputFormat,
+    pub(crate) format: Option<AudioOutputFormat>,
 }
 
 const MAX_COMMANDS_PER_PUMP: usize = 256;
@@ -107,9 +111,10 @@ pub(crate) fn open_output(
 /// `OutputLifetime` owns stream control on its creation thread. On iOS,
 /// registrations share one native I/O unit on a dedicated owner thread.
 pub struct AudioOutputStream {
-    _stream: device::DeviceStream,
+    _stream: Option<device::DeviceStream>,
     consumer: Arc<device::DeviceConsumer>,
-    renderer: RenderWorker,
+    access: Arc<OutputAccess>,
+    renderer: Option<RenderWorker>,
     web_autoplay_resumed: std::sync::Arc<AtomicBool>,
 }
 
@@ -225,6 +230,7 @@ struct BuiltOutput {
     resources: OutputResources,
     renderer: RenderWorker,
     consumer: Arc<device::DeviceConsumer>,
+    access: Arc<OutputAccess>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -238,70 +244,47 @@ fn build_output_attempt(
     clock: Option<Arc<DspClock>>,
     format: &AudioOutputFormat,
 ) -> Result<BuiltOutput, cpal::Error> {
-    let (command_tx, command_rx) = runtime_channel(config.command_queue_capacity);
-    let (reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
     let sample_rate = clock
         .as_ref()
         .map_or(config.sample_rate, |clock| clock.sample_rate());
-    let channels = config
-        .resolved_mix_layout(stream_config.channels as usize)
-        .channels();
-    let mut mixer_config = config.clone();
-    mixer_config.sample_rate = sample_rate;
-    mixer_config.validate().map_err(|error| {
-        cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error.to_string())
-    })?;
-    let mut mixer = MixerEngine::new_realtime(&mixer_config, diagnostics.clone(), reclaim_tx);
-    if let Some(clock) = clock {
-        // The stream keeps counting where the output it replaces stopped.
-        mixer.clock = clock;
-    }
     let max_callback_frames = crate::resample::streaming_input_frames(
         max_callback_frames,
         1.0,
         f64::from(sample_rate),
         stream_config.sample_rate,
     );
-    let (producer, consumer, clock) = prepared::RenderProducer::new(
-        mixer,
-        command_rx,
-        reclaim_rx.clone(),
-        runtime_control,
-        &mixer_config,
+    let prepared = runtime::prepare(
+        config,
         max_callback_frames,
-        channels,
-    );
-
-    let consumer = device::DeviceConsumer::new(
-        consumer,
-        crate::AudioPcmFormat {
-            sample_rate,
-            channels: channels as u16,
-        },
+        stream_config.channels as usize,
         diagnostics,
-        clock.session.clone(),
-    );
+        runtime_control,
+        clock,
+    )
+    .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error))?;
+    let access = prepared.access;
+    let consumer = access.consumer.clone();
+    access.leave_manual();
     let stream = device::build_stream(device, stream_config, consumer.clone())?;
     #[cfg(not(target_arch = "wasm32"))]
-    let renderer = {
-        let mut producer = producer;
-        if sample_rate != stream_config.sample_rate {
-            consumer.prepare_callback(&mut producer, stream.source_frames);
-        }
-        RenderWorker::start(producer, consumer.clone())?
-    };
-    #[cfg(target_arch = "wasm32")]
-    let renderer = RenderWorker::start(producer)?;
+    if sample_rate != stream_config.sample_rate {
+        consumer.prepare_callback(
+            &mut access.producer.lock().expect("new output renderer"),
+            stream.source_frames,
+        );
+    }
+    let renderer = RenderWorker::start(access.clone())?;
     Ok(BuiltOutput {
         stream,
         resources: OutputResources {
-            clock,
-            commands: command_tx,
-            reclaims: reclaim_rx,
-            format: format.clone(),
+            clock: access.clock.clone(),
+            commands: prepared.commands,
+            reclaims: prepared.reclaims,
+            format: Some(format.clone()),
         },
         renderer,
         consumer,
+        access,
     })
 }
 
@@ -372,12 +355,40 @@ impl AudioOutputStream {
         clock: Option<Arc<DspClock>>,
     ) -> Result<(Self, OutputResources), String> {
         let web_autoplay_resumed = std::sync::Arc::clone(&runtime_control.autoplay_resumed);
+        if config.output_mode == AudioOutputMode::Manual {
+            let prepared = runtime::prepare(
+                config,
+                config.buffer_size as usize,
+                2,
+                diagnostics,
+                runtime_control,
+                clock,
+            )?;
+            let access = prepared.access;
+            let resources = OutputResources {
+                clock: access.clock.clone(),
+                commands: prepared.commands,
+                reclaims: prepared.reclaims,
+                format: None,
+            };
+            return Ok((
+                Self {
+                    _stream: None,
+                    consumer: access.consumer.clone(),
+                    access,
+                    renderer: None,
+                    web_autoplay_resumed,
+                },
+                resources,
+            ));
+        }
         let spec = device::DeviceSpec::select(config, None)?;
         let BuiltOutput {
             stream,
             resources,
             renderer,
             consumer,
+            access,
         } = selection::build_selected(
             spec.selected,
             config.buffer_size,
@@ -406,9 +417,10 @@ impl AudioOutputStream {
         web_autoplay_resumed.store(autoplay_resumed_at_open(), Ordering::Release);
         Ok((
             Self {
-                _stream: stream,
+                _stream: Some(stream),
                 consumer,
-                renderer,
+                access,
+                renderer: Some(renderer),
                 web_autoplay_resumed,
             },
             resources,
@@ -477,8 +489,13 @@ pub fn probe_default_audio_output_device() -> Result<(), String> {
 
 impl Drop for AudioOutputStream {
     fn drop(&mut self) {
-        self._stream.pause();
-        self.renderer.shutdown();
+        self.consumer.begin_suspend();
+        if let Some(stream) = &self._stream {
+            stream.pause();
+        }
+        if let Some(renderer) = &mut self.renderer {
+            renderer.shutdown();
+        }
     }
 }
 

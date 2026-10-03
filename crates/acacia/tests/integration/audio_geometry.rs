@@ -187,8 +187,9 @@ impl Scene {
         let samples = self
             .app
             .world
-            .resource_mut::<AudioNoOutputSink>()
-            .render(1024);
+            .resource::<AudioState>()
+            .render(1024)
+            .unwrap();
         [samples[samples.len() - 2], samples[samples.len() - 1]]
     }
     fn state(&self) -> GeometryOcclusionState {

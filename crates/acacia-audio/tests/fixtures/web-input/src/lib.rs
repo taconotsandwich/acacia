@@ -12,6 +12,7 @@ use acacia_loader::plugin::AssetLoaderPlugin;
 use wasm_bindgen::prelude::*;
 
 mod midi;
+mod output_mode;
 
 /// One page session: the app and what the page has read from the microphone.
 struct Session {
@@ -35,7 +36,7 @@ thread_local! {
 }
 
 #[wasm_bindgen]
-pub fn boot(output_device: Option<String>) -> Result<(), JsValue> {
+pub fn boot(output_device: Option<String>, manual: bool) -> Result<(), JsValue> {
     std::panic::set_hook(Box::new(|panic| {
         web_sys::console::error_1(&JsValue::from_str(&panic.to_string()));
     }));
@@ -48,7 +49,12 @@ pub fn boot(output_device: Option<String>) -> Result<(), JsValue> {
             output_device,
             ..Default::default()
         });
-        app.add_plugin(AssetLoaderPlugin).add_plugin(AudioPlugin);
+        app.add_plugin(AssetLoaderPlugin);
+        if manual {
+            app.add_plugin(AudioPlugin::without_output());
+        } else {
+            app.add_plugin(AudioPlugin);
+        }
         *slot = Some(Session {
             app,
             input: None,

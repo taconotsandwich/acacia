@@ -37,9 +37,6 @@ fn switch_output(
     let state = world
         .get_resource::<AudioState>()
         .ok_or_else(|| AudioError::Device("audio is not installed".into()))?;
-    if world.get_resource::<AudioOutputDisabled>().is_some() {
-        return Err(AudioError::Device("audio output is disabled".into()));
-    }
     let (control, generation) = state
         .runtime_lifecycle()
         .ok_or_else(|| AudioError::Device("audio has no output runtime".into()))?;
@@ -54,8 +51,17 @@ fn switch_output(
         })
         .map(|entry| entry.name)
         .unwrap_or_else(|| device.unwrap_or("Default audio output").to_owned());
-    process::select_web_output(&control, generation, device.map(str::to_owned), name)
-        .map_err(AudioError::Device)
+    if let Some(runtime) = world.get_resource::<ApplicationAudioRuntime>() {
+        runtime
+            .output
+            .as_ref()
+            .ok_or_else(|| AudioError::Device("audio output owner stopped".into()))?
+            .select_device(generation, device.map(str::to_owned), name)
+            .map_err(AudioError::Device)
+    } else {
+        process::select_web_output(&control, generation, device.map(str::to_owned), name)
+            .map_err(AudioError::Device)
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -69,9 +75,6 @@ fn switch_output(
         let Some(state) = world.get_resource::<AudioState>() else {
             return Err(AudioError::Device("audio is not installed".into()));
         };
-        if world.get_resource::<AudioOutputDisabled>().is_some() {
-            return Err(AudioError::Device("audio output is disabled".into()));
-        }
         let Some((control, generation)) = state.runtime_lifecycle() else {
             return Err(AudioError::Device("audio has no output runtime".into()));
         };
@@ -85,9 +88,36 @@ fn switch_output(
         let config = state.runtime_config().clone();
         (control, generation, config, state.clock_handle(), previous)
     };
+    config.output_device = device.map(str::to_owned);
+    config.output_backend = backend;
+    let application_result = world
+        .get_resource::<ApplicationAudioRuntime>()
+        .map(|runtime| {
+            runtime
+                .output
+                .as_ref()
+                .ok_or_else(|| AudioError::Device("audio output owner stopped".into()))?
+                .switch_device(&config)
+                .map_err(AudioError::Device)
+        });
+    if let Some(result) = application_result {
+        let format = result?;
+        world
+            .resource_mut::<ApplicationAudioRuntime>()
+            .recovery
+            .get_mut()
+            .expect("audio recovery")
+            .reset();
+        let state = world.resource_mut::<AudioState>();
+        state.set_output_device(config.output_device, format.backend);
+        state.set_output_format(Some(format));
+        state.finish_output_mode(crate::AudioOutputMode::Realtime, true);
+        return Ok(());
+    }
     let existing = process::has_runtime(&control, generation);
     config.output_device = device.map(str::to_owned);
     config.output_backend = backend;
+    config.output_mode = crate::AudioOutputMode::Realtime;
     let opened = process::reopen_output(&control, generation, &config, Arc::clone(&clock));
     let (handles, requested_error) = match opened {
         Ok(handles) => (handles, None),
@@ -197,7 +227,9 @@ pub(crate) fn audio_output_switch(
     if let Some(mut state) = state {
         #[cfg(target_arch = "wasm32")]
         commands.add(PollWebSelection);
-        if let Some(request) = state.take_output_request() {
+        if let Some(mode) = state.requested_output_mode() {
+            commands.add(super::output_mode::SwitchOutputMode(mode));
+        } else if let Some(request) = state.take_output_request() {
             commands.add(SwitchOutputDevice(request));
         } else {
             #[cfg(not(target_arch = "wasm32"))]
@@ -228,15 +260,24 @@ struct PollWebSelection;
 #[cfg(target_arch = "wasm32")]
 impl Command for PollWebSelection {
     fn apply(self: Box<Self>, world: &mut World) {
-        let Some(state) = world.get_resource_mut::<AudioState>() else {
+        let Some((control, generation)) = world
+            .get_resource::<AudioState>()
+            .and_then(|state| state.runtime_lifecycle())
+        else {
             return;
         };
-        let Some((control, generation)) = state.runtime_lifecycle() else {
+        let completion = if let Some(runtime) = world.get_resource::<ApplicationAudioRuntime>() {
+            runtime
+                .output
+                .as_ref()
+                .and_then(OutputLifetime::take_selection)
+        } else {
+            process::poll_web_selection(&control, generation)
+        };
+        let Some(completion) = completion else {
             return;
         };
-        let Some(completion) = process::poll_web_selection(&control, generation) else {
-            return;
-        };
+        let state = world.resource_mut::<AudioState>();
         state.set_output_format(completion.format);
         state.set_output_device(completion.device, AudioBackend::WebAudio);
         if completion.generation == generation {

@@ -1,6 +1,11 @@
 use super::*;
 
 enum SwitchRequest {
+    Mode {
+        mode: AudioOutputMode,
+        config: AudioConfig,
+        reply: std::sync::mpsc::SyncSender<Result<Option<OutputModeChange>, String>>,
+    },
     Switch {
         config: AudioConfig,
         reply: std::sync::mpsc::SyncSender<Result<AudioOutputFormat, String>>,
@@ -34,14 +39,16 @@ impl NativeOutput {
     fn apply_session(&mut self) {
         let epoch = self.session.device_epoch();
         if self.device_epoch != epoch {
-            self.stream._stream.retire(&self.stream.consumer);
+            if let Some(stream) = &mut self.stream._stream {
+                stream.retire(&self.stream.consumer);
+            }
             self.device_epoch = epoch;
         }
         let suspended = self.session.suspended();
         if self.suspended != suspended {
-            self.stream
-                ._stream
-                .set_suspended(suspended, &self.stream.consumer);
+            if let Some(stream) = &self.stream._stream {
+                stream.set_suspended(suspended, &self.stream.consumer);
+            }
             self.suspended = suspended;
         }
     }
@@ -62,12 +69,17 @@ impl OutputLifetime {
                 let consumer = output.consumer.clone();
                 let session = resources.clock.session.clone();
                 let watch = session.watch();
-                session
-                    .ensure_platform()
-                    .map_err(|error| error.to_string())?;
+                if config.output_mode == AudioOutputMode::Realtime {
+                    session
+                        .ensure_platform()
+                        .map_err(|error| error.to_string())?;
+                }
                 let events = watch.events.clone();
                 let mut output = NativeOutput {
-                    device_epoch: output._stream.epoch,
+                    device_epoch: output
+                        ._stream
+                        .as_ref()
+                        .map_or_else(|| session.device_epoch(), |stream| stream.epoch),
                     // AudioOutputStream::open already started the device. AAudio
                     // rejects a second start unless it has first been paused.
                     suspended: false,
@@ -81,12 +93,39 @@ impl OutputLifetime {
             |output: &mut NativeOutput, request: SwitchRequest| {
                 output.apply_session();
                 match request {
-                    SwitchRequest::Switch { config, reply } => {
-                        let result = if output.session.suspended() {
-                            Err("cannot switch output while the audio session is suspended".into())
-                        } else {
-                            output.stream.switch_device(&config)
+                    SwitchRequest::Mode {
+                        mode,
+                        config,
+                        reply,
+                    } => {
+                        let result = match mode {
+                            AudioOutputMode::Manual => output.stream.enter_manual()
+                                .map(|ready| ready.then_some(OutputModeChange { format: None })),
+                            AudioOutputMode::Realtime => output.session.ensure_platform()
+                                .map_err(|error| error.to_string())
+                                .and_then(|()| {
+                                    if output.session.suspended() {
+                                        return Err("cannot open realtime output while the audio session is suspended".into());
+                                    }
+                                    output.stream.switch_device(&config)
+                                        .map(|format| Some(OutputModeChange { format: Some(format) }))
+                                }),
                         };
+                        let _ = reply.send(result);
+                    }
+                    SwitchRequest::Switch { config, reply } => {
+                        let result = output
+                            .session
+                            .ensure_platform()
+                            .map_err(|error| error.to_string())
+                            .and_then(|()| {
+                                if output.session.suspended() {
+                                    Err("cannot switch output while the audio session is suspended"
+                                        .into())
+                                } else {
+                                    output.stream.switch_device(&config)
+                                }
+                            });
                         let _ = reply.send(result);
                     }
                     SwitchRequest::Recover { config, reply } => {
@@ -123,6 +162,24 @@ impl OutputLifetime {
         response
             .recv()
             .map_err(|_| "audio output owner stopped during device switch".to_owned())?
+    }
+
+    pub(crate) fn set_mode(
+        &self,
+        mode: AudioOutputMode,
+        config: &AudioConfig,
+    ) -> Result<Option<OutputModeChange>, String> {
+        let (reply, response) = std::sync::mpsc::sync_channel(1);
+        self.requests
+            .send(SwitchRequest::Mode {
+                mode,
+                config: config.clone(),
+                reply,
+            })
+            .map_err(|_| "audio output owner stopped".to_owned())?;
+        response
+            .recv()
+            .map_err(|_| "audio output owner stopped during mode change".to_owned())?
     }
 
     pub(crate) fn has_error(&self) -> bool {

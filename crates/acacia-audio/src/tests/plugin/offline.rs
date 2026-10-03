@@ -2,10 +2,7 @@ use acacia_app::App;
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::state::AudioClock;
-use crate::{
-    AudioCommand, AudioConfig, AudioNoOutputSink, AudioPlugin, AudioState, VoiceId, VoiceSource,
-    VoiceStart,
-};
+use crate::{AudioCommand, AudioConfig, AudioPlugin, AudioState, VoiceId, VoiceSource, VoiceStart};
 
 fn offline_app() -> App {
     let mut app = App::new();
@@ -36,16 +33,16 @@ fn play_ramp(app: &App) {
 
 #[test]
 fn an_offline_render_mixes_the_queued_voices_and_moves_the_clock() {
-    let mut app = offline_app();
+    let app = offline_app();
     play_ramp(&app);
 
-    let output = app.world.resource_mut::<AudioNoOutputSink>().render(1000);
+    let output = app.world.resource::<AudioState>().render(1000).unwrap();
     assert_eq!(output.len(), 2000, "interleaved stereo");
     assert!(output.iter().any(|&sample| sample != 0.0));
     assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 1000);
 
     app.world.resource::<AudioClock>().0.set_paused(true);
-    let silence = app.world.resource_mut::<AudioNoOutputSink>().render(1000);
+    let silence = app.world.resource::<AudioState>().render(1000).unwrap();
     assert_eq!(silence.len(), 2000);
     assert!(silence.iter().all(|&sample| sample == 0.0));
     assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 1000);
@@ -53,22 +50,22 @@ fn an_offline_render_mixes_the_queued_voices_and_moves_the_clock() {
 
 #[test]
 fn pausing_before_the_first_manual_render_does_not_start_playback() {
-    let mut app = offline_app();
+    let app = offline_app();
     play_ramp(&app);
     app.world.resource::<AudioClock>().0.set_paused(true);
-    let output = app.world.resource_mut::<AudioNoOutputSink>().render(17);
+    let output = app.world.resource::<AudioState>().render(17).unwrap();
     assert_eq!(output, [0.0; 34]);
     assert!(app.world.resource::<AudioClock>().0.is_paused());
     assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 0);
     app.world.resource::<AudioClock>().0.set_paused(false);
-    let output = app.world.resource_mut::<AudioNoOutputSink>().render(17);
+    let output = app.world.resource::<AudioState>().render(17).unwrap();
     assert!(output.iter().any(|sample| sample.abs() > 0.0));
     assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 17);
 }
 
 #[test]
 fn manual_render_applies_more_than_one_realtime_command_batch_before_mixing() {
-    let mut app = offline_app();
+    let app = offline_app();
     play_ramp(&app);
     let state = app.world.resource::<AudioState>();
     for _ in 0..300 {
@@ -80,7 +77,7 @@ fn manual_render_applies_more_than_one_realtime_command_batch_before_mixing() {
         .try_send(AudioCommand::SetMasterVolume { volume: 0.0 })
         .unwrap();
     drop(state);
-    let output = app.world.resource_mut::<AudioNoOutputSink>().render(17);
+    let output = app.world.resource::<AudioState>().render(17).unwrap();
     assert_eq!(output, [0.0; 34]);
     assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 17);
 }
@@ -104,7 +101,7 @@ fn an_offline_render_is_captured_to_a_file() {
 
     let mut expected = Vec::new();
     for _ in 0..3 {
-        expected.extend(app.world.resource_mut::<AudioNoOutputSink>().render(1000));
+        expected.extend(app.world.resource::<AudioState>().render(1000).unwrap());
     }
     let status = app
         .world

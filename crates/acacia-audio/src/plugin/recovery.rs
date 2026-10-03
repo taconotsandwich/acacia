@@ -75,16 +75,31 @@ pub(super) struct PollOutputRecovery;
 
 impl acacia_ecs::Command for PollOutputRecovery {
     fn apply(self: Box<Self>, world: &mut acacia_ecs::World) {
-        if world.get_resource::<super::AudioOutputDisabled>().is_some() {
-            return;
-        }
-        let Some((control, generation)) = world
+        let Some((control, generation, config)) = world
             .get_resource::<crate::AudioState>()
-            .and_then(|state| state.runtime_lifecycle())
+            .filter(|state| state.output_mode() != Some(crate::AudioOutputMode::Manual))
+            .filter(|state| !state.clock_handle().session.suspended())
+            .and_then(|state| {
+                let (control, generation) = state.runtime_lifecycle()?;
+                Some((control, generation, state.runtime_config().clone()))
+            })
         else {
             return;
         };
-        let Some(event) = super::process::poll_output_recovery(&control, generation) else {
+        let event =
+            if let Some(runtime) = world.get_resource_mut::<super::ApplicationAudioRuntime>() {
+                let Some(output) = &runtime.output else {
+                    return;
+                };
+                runtime.recovery.get_mut().expect("audio recovery").poll(
+                    Instant::now(),
+                    output.has_error(),
+                    || output.begin_recovery(&config),
+                )
+            } else {
+                super::process::poll_output_recovery(&control, generation)
+            };
+        let Some(event) = event else {
             return;
         };
         apply_event(world, event);

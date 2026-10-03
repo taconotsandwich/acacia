@@ -1,4 +1,4 @@
-use super::RenderProducer;
+use super::OutputAccess;
 use crossbeam_utils::atomic::AtomicCell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -33,6 +33,12 @@ unsafe extern "C" {
     ) -> Result<AudioProducer, JsValue>;
 }
 
+/// What a render worker pumps until its owner stops it.
+struct ProducerState {
+    output: Arc<OutputAccess>,
+    stopped: Arc<AtomicBool>,
+}
+
 /// Render workers that may still enter WASM, at most one per slot.
 const PRODUCER_SLOTS: usize = 4;
 
@@ -40,10 +46,10 @@ const PRODUCER_SLOTS: usize = 4;
 /// wait, so neither the worker nor the owner ever locks the slot.
 struct ProducerSlot {
     claimed: AtomicBool,
-    producer: AtomicCell<Option<Box<RenderProducer>>>,
+    producer: AtomicCell<Option<Box<ProducerState>>>,
 }
 
-const _: () = assert!(AtomicCell::<Option<Box<RenderProducer>>>::is_lock_free());
+const _: () = assert!(AtomicCell::<Option<Box<ProducerState>>>::is_lock_free());
 
 static PRODUCERS: [ProducerSlot; PRODUCER_SLOTS] = [const {
     ProducerSlot {
@@ -65,8 +71,8 @@ pub(crate) struct RenderWorker {
 }
 
 impl RenderWorker {
-    pub(in crate::output) fn start(mut producer: RenderProducer) -> Result<Self, cpal::Error> {
-        producer.pump();
+    pub(in crate::output) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
+        output.pump();
         let Some(slot) = PRODUCERS.iter().position(|slot| {
             slot.claimed
                 .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
@@ -79,8 +85,11 @@ impl RenderWorker {
                 ),
             ));
         };
-        PRODUCERS[slot].producer.store(Some(Box::new(producer)));
         let stopped = Arc::new(AtomicBool::new(false));
+        PRODUCERS[slot].producer.store(Some(Box::new(ProducerState {
+            output,
+            stopped: Arc::clone(&stopped),
+        })));
         let worker = match run_audio_producer(
             &IMPORT_META.with(ImportMeta::url),
             wasm_bindgen::module(),
@@ -140,12 +149,17 @@ impl RenderWorker {
 /// The worker holds the producer only while it pumps, so the owner finds it
 /// back in the slot once the worker can no longer enter WASM.
 #[wasm_bindgen]
-pub fn pump_audio_producer(slot: usize) {
+pub fn pump_audio_producer(slot: usize) -> bool {
     let Some(slot) = PRODUCERS.get(slot) else {
-        return;
+        return false;
     };
-    if let Some(mut producer) = slot.producer.take() {
-        producer.pump();
-        slot.producer.store(Some(producer));
+    let Some(state) = slot.producer.take() else {
+        return false;
+    };
+    let running = !state.stopped.load(Ordering::Acquire);
+    if running {
+        state.output.pump();
     }
+    slot.producer.store(Some(state));
+    running
 }

@@ -7,7 +7,7 @@ mod media_services;
 mod notices;
 #[path = "session/routes.rs"]
 mod routes;
-use crate::{AudioConfig, AudioNoOutputSink, AudioPlugin, DspClock};
+use crate::{AudioConfig, AudioPlugin, AudioState, DspClock};
 
 fn resume(session: &Session) {
     let revision = session.begin_resume().unwrap().unwrap();
@@ -304,7 +304,7 @@ fn app() -> acacia_app::App {
 }
 
 #[test]
-fn interrupted_render_keeps_pcm_and_voice_position_for_the_next_active_block() {
+fn manual_render_continues_through_a_physical_output_interruption() {
     let mut control = app();
     let mut interrupted = app();
     for app in [&mut control, &mut interrupted] {
@@ -321,38 +321,38 @@ fn interrupted_render_keeps_pcm_and_voice_position_for_the_next_active_block() {
             .unwrap();
     }
     assert_eq!(
-        control
-            .world
-            .resource_mut::<AudioNoOutputSink>()
-            .render(100),
+        control.world.resource::<AudioState>().render(100).unwrap(),
         interrupted
             .world
-            .resource_mut::<AudioNoOutputSink>()
-            .render(100),
+            .resource::<AudioState>()
+            .render(100)
+            .unwrap(),
     );
     let clock = interrupted.world.resource::<AudioClock>().0.clone();
     clock
         .session
         .interrupted(crate::AudioSessionReason::Interruption);
-    let silence = interrupted
+    let rendered = interrupted
         .world
-        .resource_mut::<AudioNoOutputSink>()
-        .render(200);
-    assert!(silence.iter().all(|sample| *sample == 0.0));
-    assert_eq!(clock.current_samples(), 100);
+        .resource::<AudioState>()
+        .render(200)
+        .unwrap();
+    assert_eq!(
+        rendered,
+        control.world.resource::<AudioState>().render(200).unwrap()
+    );
+    assert_eq!(clock.current_samples(), 300);
     assert!(clock.session.interruption_ended(false).is_none());
     resume(&clock.session);
     assert_eq!(
-        control
-            .world
-            .resource_mut::<AudioNoOutputSink>()
-            .render(100),
+        control.world.resource::<AudioState>().render(100).unwrap(),
         interrupted
             .world
-            .resource_mut::<AudioNoOutputSink>()
-            .render(100),
+            .resource::<AudioState>()
+            .render(100)
+            .unwrap(),
     );
-    assert_eq!(clock.current_samples(), 200);
+    assert_eq!(clock.current_samples(), 400);
 }
 
 #[cfg(feature = "ffi")]

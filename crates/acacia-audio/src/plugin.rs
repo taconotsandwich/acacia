@@ -16,10 +16,10 @@ use crate::components::{AudioListener2D, AudioSource2D};
 use crate::components::{AudioListener3D, AudioSource3D};
 use crate::config::AudioConfig;
 use crate::event::{AudioEventLoader, AudioSnapshotLoader};
+use crate::mixer::AudioMixer;
 use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::mixer::reclaim::drain_reclaims;
 use crate::mixer::reclaim::{ReclaimReceiver, reclaim_channel};
-use crate::mixer::{AudioMixer, MixerEngine};
 #[cfg(feature = "dimension-2d")]
 use crate::node_descriptors::{
     register_audio_listener2d_descriptor, register_audio_source2d_descriptor,
@@ -56,6 +56,8 @@ use spatial_systems::{
 };
 
 pub(crate) mod output;
+mod output_mode;
+pub use output_mode::switch_audio_output_mode;
 mod process;
 #[cfg(not(target_arch = "wasm32"))]
 mod recovery;
@@ -69,9 +71,9 @@ pub struct AudioPlugin;
 pub struct AudioPluginWithoutOutput;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum AudioOutputMode {
+enum RuntimeOwnership {
     ProcessLifetime,
-    Disabled,
+    Application,
 }
 
 struct AudioAssetLoadersRegistered;
@@ -91,16 +93,23 @@ impl Drop for ProcessAudioRuntimeLifecycle {
     }
 }
 
-/// The engine of a runtime built without a device (`AudioPlugin::without_output`).
-/// Commands drain into it every frame, and [`AudioNoOutputSink::render`]
-/// mixes on demand, so a game can render faster than real time.
-pub struct AudioNoOutputSink {
-    renderer: Mutex<crate::output::ManualRenderer>,
+/// An application-owned runtime, initially in manual mode.
+struct ApplicationAudioRuntime {
+    output: Option<OutputLifetime>,
+    #[cfg(not(target_arch = "wasm32"))]
+    control: AudioRuntimeControl,
+    #[cfg(not(target_arch = "wasm32"))]
+    recovery: Mutex<recovery::Recovery>,
 }
-impl acacia_ecs::Resource for AudioNoOutputSink {}
+impl acacia_ecs::Resource for ApplicationAudioRuntime {}
 
-struct AudioOutputDisabled;
-impl acacia_ecs::Resource for AudioOutputDisabled {}
+impl Drop for ApplicationAudioRuntime {
+    fn drop(&mut self) {
+        self.output.take();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.control.shutdown_streams();
+    }
+}
 
 #[derive(Clone)]
 struct AudioRuntimeHandles {
@@ -123,17 +132,17 @@ impl AudioPlugin {
 
 impl Plugin for AudioPlugin {
     fn build(&self, app: &mut App) {
-        build_audio_plugin(app, AudioOutputMode::ProcessLifetime);
+        build_audio_plugin(app, RuntimeOwnership::ProcessLifetime);
     }
 }
 
 impl Plugin for AudioPluginWithoutOutput {
     fn build(&self, app: &mut App) {
-        build_audio_plugin(app, AudioOutputMode::Disabled);
+        build_audio_plugin(app, RuntimeOwnership::Application);
     }
 }
 
-fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
+fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     #[cfg(feature = "dimension-3d")]
     app.world
         .register_component::<AudioSource3D>("AudioSource3D");
@@ -200,7 +209,7 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
     if app.world.get_resource::<AudioState>().is_none() {
         let runtime = audio_runtime(app, &config, output_mode);
         effective_config = runtime.effective_config;
-        if output_mode == AudioOutputMode::ProcessLifetime {
+        if output_mode == RuntimeOwnership::ProcessLifetime {
             process_lifecycle = Some((runtime.runtime_control.clone(), runtime.generation));
         }
         app.add_resource(AudioState::from_runtime(
@@ -210,7 +219,7 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
             runtime.reclaim_rx,
             runtime.runtime_control,
             runtime.generation,
-            output_mode == AudioOutputMode::ProcessLifetime,
+            output_mode == RuntimeOwnership::ProcessLifetime,
             &effective_config,
         ));
         app.add_resource(AudioClock(runtime.clock));
@@ -220,8 +229,11 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
         app.world
             .resource_mut::<AudioState>()
             .set_output_error(runtime.output_error);
-    } else if output_mode == AudioOutputMode::ProcessLifetime
-        && app.world.get_resource::<AudioOutputDisabled>().is_some()
+    } else if output_mode == RuntimeOwnership::ProcessLifetime
+        && app
+            .world
+            .get_resource::<ApplicationAudioRuntime>()
+            .is_some()
     {
         let runtime = audio_runtime(app, &config, output_mode);
         effective_config = runtime.effective_config;
@@ -255,9 +267,8 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
                 cache.voice_updates.clear();
             }
         }
-        app.world.remove_resource::<AudioOutputDisabled>();
-        app.world.remove_resource::<AudioNoOutputSink>();
-    } else if output_mode == AudioOutputMode::ProcessLifetime {
+        app.world.remove_resource::<ApplicationAudioRuntime>();
+    } else if output_mode == RuntimeOwnership::ProcessLifetime {
         process_lifecycle = app.world.resource::<AudioState>().runtime_lifecycle();
     }
 
@@ -430,36 +441,42 @@ fn register_audio_node_components(app: &mut App) {
 fn audio_runtime(
     app: &mut App,
     config: &AudioConfig,
-    output_mode: AudioOutputMode,
+    output_mode: RuntimeOwnership,
 ) -> AudioRuntimeHandles {
     match output_mode {
-        AudioOutputMode::ProcessLifetime => process_lifetime_audio_runtime(config),
-        AudioOutputMode::Disabled => {
+        RuntimeOwnership::ProcessLifetime => process_lifetime_audio_runtime(config),
+        RuntimeOwnership::Application => {
+            let mut config = config.clone();
+            config.output_mode = crate::AudioOutputMode::Manual;
             let runtime_control = AudioRuntimeControl::new();
+            #[cfg(not(target_arch = "wasm32"))]
+            runtime_control
+                .output_selection_supported
+                .store(true, std::sync::atomic::Ordering::Release);
             let generation = runtime_control.begin_generation();
-            let (command_tx, command_rx) = runtime_channel(config.command_queue_capacity);
             let diagnostics = AudioDiagnostics::default();
-            let (reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
-            let engine = MixerEngine::new_realtime(config, diagnostics.clone(), reclaim_tx);
-            let clock = engine.clock_handle();
-            app.add_resource(AudioNoOutputSink {
-                renderer: Mutex::new(crate::output::ManualRenderer::new(
-                    engine,
-                    command_rx,
-                    reclaim_rx.clone(),
-                    runtime_control.clone(),
-                    config,
-                )),
+            let (output, resources) = crate::output::open_output(
+                &config,
+                diagnostics.clone(),
+                runtime_control.clone(),
+                None,
+            )
+            .expect("validated manual audio runtime");
+            app.add_resource(ApplicationAudioRuntime {
+                output: Some(output),
+                #[cfg(not(target_arch = "wasm32"))]
+                control: runtime_control.clone(),
+                #[cfg(not(target_arch = "wasm32"))]
+                recovery: Default::default(),
             });
-            app.add_resource(AudioOutputDisabled);
             AudioRuntimeHandles {
-                command_tx,
-                clock,
+                command_tx: resources.commands,
+                clock: resources.clock,
                 diagnostics,
-                reclaim_rx,
+                reclaim_rx: resources.reclaims,
                 runtime_control,
                 generation,
-                effective_config: config.clone(),
+                effective_config: config,
                 output: None,
                 output_error: None,
             }

@@ -287,6 +287,46 @@ fn device_changes_retain_fractional_phase_history_and_paused_position() {
 }
 
 #[test]
+fn manual_frames_preserve_fractional_device_phase_and_advance_filter_history() {
+    let (mut producer, mut consumer, clock, _, _) = bridge(48_000, 1, 1000.0);
+    let source = AudioPcmFormat {
+        sample_rate: 48_000,
+        channels: 1,
+    };
+    let mut adapter = FormatAdapter::new(
+        source,
+        AudioPcmFormat {
+            sample_rate: 44_100,
+            channels: 1,
+        },
+        &crate::SpeakerLayout::mono(),
+    )
+    .unwrap();
+    let mut cursor = OutputCursor::new(1);
+    adapter.render(&mut consumer, &mut cursor, &mut [0.0; 137]);
+    let phase = cursor.phase;
+    assert!(phase > 0.01 && phase < 0.99);
+    let mut manual = [0.0; 79];
+    let before = clock.current_samples();
+    producer.render_manual(&mut consumer, &mut manual);
+    cursor.advance_manual(&manual, manual.len(), 1, consumer.generation());
+    assert_eq!(clock.current_samples(), before + 79);
+    assert_eq!(cursor.phase, phase);
+    let resumed_at = clock.current_samples() as f64 + phase;
+    producer.pump();
+    let mut resumed = [0.0; 137];
+    assert_eq!(adapter.render(&mut consumer, &mut cursor, &mut resumed), 0);
+    for (frame, sample) in resumed.iter().enumerate() {
+        let position = resumed_at + frame as f64 * 48_000.0 / 44_100.0;
+        let expected = (std::f64::consts::TAU * 1000.0 * position / 48_000.0).sin();
+        assert!(
+            (*sample as f64 - expected).abs() < 0.005,
+            "frame {frame}: {sample} != {expected}"
+        );
+    }
+}
+
+#[test]
 fn downsampling_filters_aliases_and_handles_more_than_eight_mixer_channels() {
     let (mut producer, mut consumer, _, _, _) = bridge(48_000, 12, 12_000.0);
     let mut cursor = OutputCursor::new(12);

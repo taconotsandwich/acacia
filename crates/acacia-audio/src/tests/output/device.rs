@@ -6,6 +6,9 @@ use crate::{
     VoiceSource, VoiceStart,
 };
 
+#[path = "mode.rs"]
+mod mode;
+
 #[test]
 fn recoverable_notifications_do_not_kill_a_running_output() {
     for kind in [

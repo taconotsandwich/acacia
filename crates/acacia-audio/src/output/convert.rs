@@ -35,6 +35,23 @@ impl OutputCursor {
             );
         }
     }
+
+    pub(super) fn advance_manual(
+        &mut self,
+        input: &[f32],
+        frames: usize,
+        channels: usize,
+        generation: u64,
+    ) {
+        if self.generation != generation {
+            self.phase = 0.0;
+            for history in &mut self.history {
+                history.clear();
+            }
+            self.generation = generation;
+        }
+        self.advance(input, frames, channels);
+    }
 }
 
 /// All conversion storage and filter coefficients are prepared before a stream

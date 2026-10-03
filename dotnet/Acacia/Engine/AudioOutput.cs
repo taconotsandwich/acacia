@@ -64,7 +64,7 @@ public static unsafe partial class Audio
     public static IDisposable OnOutputDeviceChanged(Action callback) => AudioEventDispatcher.OnOutputDeviceChanged(callback);
     public static IDisposable OnOutputDeviceFailed(Action callback) => AudioEventDispatcher.OnOutputDeviceFailed(callback);
 
-    /// <summary>Whether this runtime supports explicit output-device selection. This reports API support, not permission or availability of a particular device. False for offline output or a browser without AudioContext.setSinkId.</summary>
+    /// <summary>Whether this runtime supports explicit output-device selection. This reports API support, not permission or availability of a particular device. Browsers require a realtime context supporting AudioContext.setSinkId.</summary>
     public static bool OutputDeviceSelectionSupported => AudioInterop.ReadBool(
         NativeMethods.acacia_audio_output_device_selection_supported(), "Audio output selection capability read failed");
 

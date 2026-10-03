@@ -4,7 +4,7 @@
 use core::mem::MaybeUninit;
 
 use acacia_scripting_core::abi::{self, ArgError, Out};
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_resource;
 use acacia_scripting_core::{
     FfiAudioOutputFormat, FfiAudioPcmFormat, FfiAudioSpeakerLayout, StatusCode,
@@ -45,6 +45,54 @@ pub extern "C" fn acacia_audio_resume_session() -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_output_device_selection_supported() -> u8 {
     status::read(|state| u8::from(state.output_device_selection_supported())).unwrap_or(255)
+}
+
+/// 0 realtime, 1 manual, 255 without a renderer, or -1 without readable state.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_get_output_mode() -> i32 {
+    status::read(|state| state.output_mode().map_or(255, |mode| mode as i32)).unwrap_or(-1)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_set_output_mode(mode: u8) -> StatusCode {
+    let mode = match crate::AudioOutputMode::try_from(mode) {
+        Ok(mode) => mode,
+        Err(error) => return status_from_audio_error(error),
+    };
+    match write_resource::<AudioState, _>(|state| state.set_output_mode(mode)) {
+        Ok(Ok(())) => StatusCode::Ok,
+        Ok(Err(error)) => status_from_audio_error(error),
+        Err(_) => {
+            set_last_error("AudioState resource or world not found");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// 0 or 1, or 255 without readable state.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_output_mode_pending() -> u8 {
+    status::read(|state| u8::from(state.output_mode_pending())).unwrap_or(255)
+}
+
+/// Fill whole interleaved frames at the fixed mixer format in manual mode.
+/// Explicit pause fills silence without advancing the clock.
+///
+/// # Safety
+/// `samples` must hold `sample_count` writable floats; null is allowed for zero.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_render(samples: *mut f32, sample_count: u32) -> StatusCode {
+    // SAFETY: the caller passes `samples` as writable for `sample_count`
+    // floats, as this export's contract states.
+    let output = match unsafe { abi::slice_mut(samples, sample_count) } {
+        Ok(output) => output,
+        Err(err) => return report("samples", err),
+    };
+    match status::read(|state| state.render_into(output)) {
+        Ok(Ok(())) => StatusCode::Ok,
+        Ok(Err(error)) => status_from_audio_error(error),
+        Err(status) => status,
+    }
 }
 
 /// Copy a text of the state out; -1 when the state cannot be read.

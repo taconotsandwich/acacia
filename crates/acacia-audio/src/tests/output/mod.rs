@@ -560,7 +560,8 @@ fn a_reopened_output_keeps_counting_on_the_inherited_clock() {
 
     let config = AudioConfig {
         sample_rate: clock.sample_rate(),
-        output_device: Some(resources.format.device_id.clone()).filter(|id| !id.is_empty()),
+        output_device: Some(resources.format.as_ref().unwrap().device_id.clone())
+            .filter(|id| !id.is_empty()),
         ..config
     };
     let control = AudioRuntimeControl::new();
@@ -573,8 +574,10 @@ fn a_reopened_output_keeps_counting_on_the_inherited_clock() {
     )
     .expect("reopen the device on the inherited clock");
     assert!(std::sync::Arc::ptr_eq(&reopened.clock, &clock));
-    assert_eq!(reopened.format.sample_rate, resources.format.sample_rate);
-    assert_eq!(reopened.format.device_id, resources.format.device_id);
+    let reopened_format = reopened.format.as_ref().unwrap();
+    let previous_format = resources.format.as_ref().unwrap();
+    assert_eq!(reopened_format.sample_rate, previous_format.sample_rate);
+    assert_eq!(reopened_format.device_id, previous_format.device_id);
     std::thread::sleep(Duration::from_millis(150));
     let after = clock.current_samples();
     assert!(

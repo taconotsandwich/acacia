@@ -18,13 +18,128 @@ use crate::output::AudioOutputFormat;
 use crate::plugin::output::audio_output_switch;
 use crate::plugin::output::tests::{app_with_dead_runtime, offline_app};
 use crate::{
-    AudioClip, AudioConfig, AudioNoOutputSink, AudioNotice, AudioPlugin, AudioState,
-    ChannelMixMatrix, PlayOptions, SpeakerLayout,
+    AudioClip, AudioConfig, AudioNotice, AudioPlugin, AudioState, ChannelMixMatrix, PlayOptions,
+    SpeakerLayout,
 };
 
 /// Runs `f` with `world` bound as the script world.
 fn bound<R>(world: &mut World, f: impl FnOnce() -> R) -> R {
     enter_world(world, |_| f()).expect("no world is bound")
+}
+
+#[test]
+fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
+    use crate::ffi::{
+        acacia_audio_get_output_mode, acacia_audio_output_mode_pending, acacia_audio_render,
+        acacia_audio_set_output_mode,
+    };
+    let mut app = offline_app();
+    app.world
+        .resource::<AudioState>()
+        .try_send(crate::AudioCommand::PlayVoice {
+            voice_id: crate::VoiceId(1),
+            source: crate::VoiceSource::Buffer,
+            clip_data: vec![0.5; 512].into(),
+            clip_sample_rate: 48_000,
+            clip_channels: 1,
+            start: crate::VoiceStart::default(),
+        })
+        .unwrap();
+    bound(&mut app.world, || {
+        assert_eq!(acacia_audio_get_output_mode(), 1);
+        assert_eq!(acacia_audio_output_mode_pending(), 0);
+        assert_eq!(
+            acacia_audio_set_output_mode(255),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            // SAFETY: a null destination with a nonzero count is refused unread.
+            unsafe { acacia_audio_render(null_mut(), 2) },
+            StatusCode::InvalidArgument
+        );
+        let mut odd = [7.0; 3];
+        assert_eq!(
+            // SAFETY: `odd` holds the 3 writable floats passed with it.
+            unsafe { acacia_audio_render(odd.as_mut_ptr(), 3) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(odd, [7.0; 3]);
+    });
+    assert_eq!(
+        app.world
+            .resource::<AudioState>()
+            .clock_handle()
+            .current_samples(),
+        0
+    );
+    let mut output = [0.0; 34];
+    bound(&mut app.world, || {
+        assert_eq!(
+            // SAFETY: `output` holds the 34 writable floats passed with it.
+            unsafe { acacia_audio_render(output.as_mut_ptr(), 34) },
+            StatusCode::Ok
+        );
+    });
+    assert!(output.iter().all(|sample| *sample > 0.0));
+    assert_eq!(
+        app.world
+            .resource::<AudioState>()
+            .clock_handle()
+            .current_samples(),
+        17
+    );
+    assert_eq!(
+        app.world.resource::<AudioState>().render(17).unwrap(),
+        output
+    );
+    let previous = output;
+    bound(&mut app.world, || {
+        assert_eq!(acacia_audio_set_output_mode(1), StatusCode::Ok);
+        assert_eq!(acacia_audio_output_mode_pending(), 1);
+        assert_ne!(
+            // SAFETY: `output` holds the 34 writable floats passed with it.
+            unsafe { acacia_audio_render(output.as_mut_ptr(), 34) },
+            StatusCode::Ok
+        );
+    });
+    assert_eq!(output, previous);
+    app.update();
+    bound(&mut app.world, || {
+        assert_eq!(acacia_audio_output_mode_pending(), 0);
+    });
+    app.world
+        .resource::<AudioState>()
+        .clock_handle()
+        .set_paused(true);
+    bound(&mut app.world, || {
+        assert_eq!(
+            // SAFETY: `output` holds the 34 writable floats passed with it.
+            unsafe { acacia_audio_render(output.as_mut_ptr(), 34) },
+            StatusCode::Ok
+        );
+    });
+    assert_eq!(output, [0.0; 34]);
+    assert_eq!(
+        app.world
+            .resource::<AudioState>()
+            .clock_handle()
+            .current_samples(),
+        34
+    );
+    bound(&mut app.world, || {
+        assert_eq!(
+            // SAFETY: a zero count reads and writes nothing.
+            unsafe { acacia_audio_render(null_mut(), 0) },
+            StatusCode::Ok
+        );
+    });
+    assert_eq!(acacia_audio_get_output_mode(), -1);
+    assert_eq!(acacia_audio_output_mode_pending(), 255);
+    assert_ne!(
+        // SAFETY: `output` holds the 34 writable floats passed with it.
+        unsafe { acacia_audio_render(output.as_mut_ptr(), 34) },
+        StatusCode::Ok
+    );
 }
 
 #[test]
@@ -133,7 +248,7 @@ fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
             )
             .unwrap();
         app.update();
-        let output = app.world.resource_mut::<AudioNoOutputSink>().render(32);
+        let output = app.world.resource::<AudioState>().render(32).unwrap();
         assert_eq!(output.len(), 32 * layout.channels());
         for frame in output.chunks_exact(layout.channels()) {
             assert!(frame[..frame.len() - 1].iter().all(|sample| *sample == 0.0));
@@ -195,35 +310,28 @@ fn managed_kinds() -> Vec<u32> {
 }
 
 #[test]
-fn a_disabled_output_reports_nothing_open_and_fails_the_default_request() {
+fn a_manual_output_reports_no_device_and_preserves_rendering_after_a_failed_switch() {
     let mut app = offline_app();
     bound(&mut app.world, || {
         assert_eq!(format(), Ok(None));
-        assert_eq!(acacia_audio_output_device_selection_supported(), 0);
+        assert_eq!(acacia_audio_output_device_selection_supported(), 1);
         assert_eq!(text(acacia_audio_get_output_device_id), "");
         assert_eq!(text(acacia_audio_get_output_device_name), "");
         assert_eq!(text(acacia_audio_get_output_error), "");
         assert_eq!(acacia_audio_get_output_format(Out::null()), -1);
 
-        // An empty id names the host default; the plugin refuses it between
-        // frames and the failure reaches managed scripts the frame after.
-        assert_eq!(
-            // SAFETY: a null id with length 0 reads nothing.
-            unsafe { acacia_audio_switch_output_device(null(), 0, 255) },
-            StatusCode::Ok
-        );
+        // The unavailable device is refused between frames, then reaches scripts.
+        assert_eq!(switch("acacia-test:no-such-device"), StatusCode::Ok);
     });
     app.update();
     assert!(bound(&mut app.world, managed_kinds).is_empty());
     app.update();
     bound(&mut app.world, || {
         assert_eq!(managed_kinds(), [10]);
-        assert_eq!(
-            text(acacia_audio_get_output_error),
-            "audio device error: audio output is disabled"
-        );
+        assert!(text(acacia_audio_get_output_error).contains("acacia-test:no-such-device"));
         assert_eq!(format(), Ok(None));
     });
+    assert!(app.world.resource::<AudioState>().render(17).is_ok());
 }
 
 #[test]

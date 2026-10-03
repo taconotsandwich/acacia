@@ -25,6 +25,11 @@ public class AudioOutputTests
     [Fact]
     public void WithoutAWorld_EveryCallThrows()
     {
+        Assert.Throws<InvalidOperationException>(() => Audio.OutputMode);
+        Assert.Throws<InvalidOperationException>(() => Audio.OutputModePending);
+        Assert.Throws<InvalidOperationException>(() => Audio.SetOutputMode(AudioOutputMode.Manual));
+        Assert.Throws<InvalidOperationException>(() => Audio.Render(new float[34].AsSpan()));
+        Assert.Throws<InvalidOperationException>(() => Audio.Render(17));
         Assert.Throws<InvalidOperationException>(() => Audio.OutputFormat);
         Assert.Throws<InvalidOperationException>(() => Audio.OutputDeviceSelectionSupported);
         Assert.Throws<InvalidOperationException>(() => Audio.MixFormat);
@@ -35,5 +40,12 @@ public class AudioOutputTests
         Assert.Throws<InvalidOperationException>(() => Audio.OutputError);
         Assert.Throws<InvalidOperationException>(() => Audio.SwitchOutputDevice(null));
         Assert.Throws<InvalidOperationException>(() => Audio.SwitchOutputDevice("core:speakers"));
+    }
+
+    [Fact]
+    public void ManualRenderingRejectsInvalidModeAndNegativeFrameCount()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.SetOutputMode((AudioOutputMode)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Render(-1));
     }
 }

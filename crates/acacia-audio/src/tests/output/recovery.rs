@@ -152,7 +152,10 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
     );
     assert_eq!(Some(recovered.format.backend), config.output_backend);
     assert_eq!(recovered.device, None);
-    assert_eq!(recovered.format.device_id, resources.format.device_id);
+    assert_eq!(
+        recovered.format.device_id,
+        resources.format.as_ref().unwrap().device_id
+    );
     assert!(!owner.has_error());
     let deadline = Instant::now() + Duration::from_secs(2);
     while resources.clock.current_samples() <= before || monitor.played_seconds() <= played {

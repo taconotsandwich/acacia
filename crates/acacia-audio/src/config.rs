@@ -53,6 +53,8 @@ pub struct AudioConfig {
     /// Explicit output host. Otherwise inferred from the device id or platform default.
     #[serde(default)]
     pub output_backend: Option<crate::AudioBackend>,
+    #[serde(default)]
+    pub output_mode: crate::AudioOutputMode,
 }
 
 impl Default for AudioConfig {
@@ -74,6 +76,7 @@ impl Default for AudioConfig {
             vcas: Vec::new(),
             output_device: None,
             output_backend: None,
+            output_mode: crate::AudioOutputMode::Realtime,
             buses: vec![
                 BusConfig {
                     name: "Music".into(),
@@ -123,6 +126,7 @@ struct AudioConfigTable {
     #[serde(deserialize_with = "deserialize_device_id")]
     output_device: Option<String>,
     output_backend: Option<crate::AudioBackend>,
+    output_mode: crate::AudioOutputMode,
 }
 
 impl Default for AudioConfigTable {
@@ -146,6 +150,7 @@ impl Default for AudioConfigTable {
             vcas: config.vcas,
             output_device: config.output_device,
             output_backend: config.output_backend,
+            output_mode: config.output_mode,
         }
     }
 }
@@ -170,6 +175,7 @@ impl From<AudioConfigTable> for AudioConfig {
             vcas: table.vcas,
             output_device: table.output_device,
             output_backend: table.output_backend,
+            output_mode: table.output_mode,
         }
     }
 }
@@ -194,6 +200,7 @@ impl From<&AudioConfig> for AudioConfigTable {
             vcas: config.vcas.clone(),
             output_device: config.output_device.clone(),
             output_backend: config.output_backend,
+            output_mode: config.output_mode,
         }
     }
 }
@@ -463,6 +470,14 @@ impl AuthoringSettingsProvider for AudioConfig {
                             tooltip: Some("Output host; absent selects the device backend or platform default".into()),
                             range: None,
                             variants: Some(crate::AudioBackend::ALL.iter().map(|backend| backend.id().into()).collect()),
+                        },
+                        SettingsFieldDef {
+                            key: "output_mode".into(),
+                            label: "Output Mode".into(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some("Realtime device playback or application-driven manual rendering".into()),
+                            range: None,
+                            variants: Some(vec!["realtime".into(), "manual".into()]),
                         },
                     ],
                 },

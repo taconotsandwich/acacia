@@ -1,7 +1,6 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioConfig, AudioEventDefinition, AudioNoOutputSink, AudioPlugin, AudioState, PlaybackState,
-    VoiceId, ffi::*,
+    AudioConfig, AudioEventDefinition, AudioPlugin, AudioState, PlaybackState, VoiceId, ffi::*,
 };
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoaderPlugin, Handle, UntypedHandle};
@@ -84,11 +83,11 @@ fn retained_schedule_handles_drive_play_and_stop_after_release() {
         assert_eq!(sample(start), 24);
         assert_eq!(acacia_audio_schedule_release(start), StatusCode::Ok);
         assert_eq!(acacia_audio_schedule_release(stop), StatusCode::Ok);
-        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(48));
+        scope.with_mut(|world| world.resource::<AudioState>().render(48).unwrap());
         assert_eq!(monitor.read().state, PlaybackState::Scheduled);
-        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(1));
+        scope.with_mut(|world| world.resource::<AudioState>().render(1).unwrap());
         assert_eq!(monitor.read().state, PlaybackState::Playing);
-        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(48));
+        scope.with_mut(|world| world.resource::<AudioState>().render(48).unwrap());
         assert_eq!(monitor.read().state, PlaybackState::Stopped);
         assert_eq!(monitor.read().dsp_sample, 96);
         assert_eq!(
@@ -152,7 +151,7 @@ fn schedule_rejects_invalid_input_and_cross_world_handles() {
 #[test]
 fn quantized_schedule_drives_playback_after_handle_release_and_tempo_edit() {
     let mut app = app();
-    app.world.resource_mut::<AudioNoOutputSink>().render(1);
+    app.world.resource::<AudioState>().render(1).unwrap();
     enter_world(&mut app.world, |scope| {
         for (kind, multiple) in [(0, 1), (255, 1), (4, 0), (24, 0)] {
             assert_eq!(
@@ -183,9 +182,9 @@ fn quantized_schedule_drives_playback_after_handle_release_and_tempo_edit() {
         });
         assert_eq!(acacia_audio_schedule_release(handle), StatusCode::Ok);
         assert_eq!(acacia_audio_clock_set_bpm(240.0), StatusCode::Ok);
-        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(11_999));
+        scope.with_mut(|world| world.resource::<AudioState>().render(11_999).unwrap());
         assert_eq!(monitor.read().state, PlaybackState::Scheduled);
-        scope.with_mut(|world| world.resource_mut::<AudioNoOutputSink>().render(1));
+        scope.with_mut(|world| world.resource::<AudioState>().render(1).unwrap());
         assert_eq!(monitor.read().state, PlaybackState::Playing);
     })
     .expect("no world is bound");
@@ -194,7 +193,7 @@ fn quantized_schedule_drives_playback_after_handle_release_and_tempo_edit() {
 #[test]
 fn quantized_programmer_event_follows_tempo_through_the_runtime_and_existing_abi() {
     let mut app = app();
-    app.world.resource_mut::<AudioNoOutputSink>().render(1);
+    app.world.resource::<AudioState>().render(1).unwrap();
     let definition: AudioEventDefinition = toml::from_str(
         r#"
 name = "quantized"
@@ -230,13 +229,13 @@ name = "speech"
         assert_eq!(acacia_audio_clock_set_bpm(240.0), StatusCode::Ok);
     })
     .expect("no world is bound");
-    app.world.resource_mut::<AudioNoOutputSink>().render(24);
+    app.world.resource::<AudioState>().render(24).unwrap();
     app.update();
     enter_world(&mut app.world, |_| {
         assert_eq!(acacia_audio_event_get_timeline_position(event), 0.0);
     })
     .expect("no world is bound");
-    app.world.resource_mut::<AudioNoOutputSink>().render(1);
+    app.world.resource::<AudioState>().render(1).unwrap();
     app.update();
     enter_world(&mut app.world, |_| {
         assert!((acacia_audio_event_get_timeline_position(event) - 1.0 / 48_000.0).abs() < 1e-9);

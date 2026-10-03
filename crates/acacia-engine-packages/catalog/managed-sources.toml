@@ -387,6 +387,7 @@ files = [
   "AudioNativeMethods.cs",
   "AudioOcclusion.cs",
   "AudioOutput.cs",
+  "AudioRendering.cs",
   "AudioSidechain.cs",
   "AudioSnapshotAsset.cs",
   "AudioSnapshots.cs",
