@@ -80,6 +80,18 @@ impl GraphReplayRegistry {
             }
             Ok(())
         };
+        if let Some(checkpoint) = &log.checkpoint {
+            for voice in checkpoint
+                .active
+                .iter()
+                .chain(&checkpoint.scheduled)
+                .flatten()
+            {
+                if let RecordedSource::Graph { graph } = &voice.voice.playback.source {
+                    register(graph)?;
+                }
+            }
+        }
         for record in &log.commands {
             if record.disposition != AudioCommandDisposition::Dispatched {
                 continue;
@@ -96,6 +108,13 @@ impl GraphReplayRegistry {
                 RecordedAudioCommand::Group { group } => {
                     for voice in &group.voices {
                         if let RecordedSource::Graph { graph } = &voice.source {
+                            register(graph)?;
+                        }
+                    }
+                }
+                RecordedAudioCommand::Transition { transition } => {
+                    for voice in &transition.voices {
+                        if let RecordedSource::Graph { graph } = &voice.playback.source {
                             register(graph)?;
                         }
                     }

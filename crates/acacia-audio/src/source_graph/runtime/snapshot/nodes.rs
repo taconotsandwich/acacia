@@ -2,45 +2,45 @@ use super::*;
 use crate::command_capture::processor_snapshot::{BorrowedSampleBits, BorrowedSnapshot};
 
 #[derive(Serialize, Deserialize)]
-pub(super) enum SavedNode<P = Vec<u8>, A = Vec<u32>> {
+pub(super) enum SavedNode<A = Vec<u32>> {
     Stateless,
     Oscillator {
         options: crate::OscillatorOptions,
-        history: P,
+        history: usize,
     },
     Granular {
         options: crate::GranularOptions,
         playing: bool,
-        history: P,
+        history: usize,
     },
     Effect {
         bypass: bool,
-        history: P,
+        history: usize,
     },
-    Clip(P),
+    Clip(usize),
     Delay(super::super::delay::RecordedHistory<A>),
     OnStart(bool),
     Interval(f64),
     SampleHold(values::SavedSample<A>),
 }
 
-impl<'a> SavedNode<BorrowedSnapshot<'a>, BorrowedSampleBits<'a>> {
+impl<'a> SavedNode<BorrowedSampleBits<'a>> {
     fn capture(node: &'a NodeState) -> Result<Self, DspSnapshotError> {
         Ok(match node {
             NodeState::Oscillator { source, .. } => Self::Oscillator {
                 options: source.options(),
-                history: BorrowedSnapshot::oscillator(source)?,
+                history: BorrowedSnapshot::oscillator(source)?.byte_len(),
             },
             NodeState::Granular { source, playing } => Self::Granular {
                 options: source.options(),
                 playing: *playing,
-                history: BorrowedSnapshot::granular(source)?,
+                history: BorrowedSnapshot::granular(source)?.byte_len(),
             },
             NodeState::Effect { effect, bypass, .. } => Self::Effect {
                 bypass: *bypass,
-                history: BorrowedSnapshot::new(effect.as_ref())?,
+                history: BorrowedSnapshot::new(effect.as_ref())?.byte_len(),
             },
-            NodeState::Clip(clip) => Self::Clip(BorrowedSnapshot::graph_clip(clip)?),
+            NodeState::Clip(clip) => Self::Clip(BorrowedSnapshot::graph_clip(clip)?.byte_len()),
             // Delay history already contains sample bits; its borrowed view
             // serializes those words directly through the node wrapper below.
             NodeState::Delay(_) => return Err(DspSnapshotError::Unsupported),
@@ -59,7 +59,7 @@ impl Serialize for Nodes<'_> {
         let mut sequence = serializer.serialize_seq(Some(self.0.len()))?;
         for node in self.0 {
             if let NodeState::Delay(history) = &node.state {
-                let value: SavedNode<(), &[u32]> = SavedNode::Delay(history.recorded());
+                let value: SavedNode<&[u32]> = SavedNode::Delay(history.recorded());
                 sequence.serialize_element(&value)?;
             } else {
                 sequence.serialize_element(
@@ -72,7 +72,11 @@ impl Serialize for Nodes<'_> {
 }
 
 impl SavedNode {
-    pub(super) fn restore(self, node: &mut NodeState) -> Result<(), DspSnapshotError> {
+    pub(super) fn restore(
+        self,
+        node: &mut NodeState,
+        bytes: &mut &[u8],
+    ) -> Result<(), DspSnapshotError> {
         match (self, node) {
             (
                 Self::Oscillator { options, history },
@@ -89,7 +93,7 @@ impl SavedNode {
                     return Err(DspSnapshotError::InvalidState);
                 }
                 source.set_options(options);
-                source.load_snapshot(&history)?;
+                source.load_snapshot(take(bytes, history)?)?;
             }
             (
                 Self::Granular {
@@ -109,7 +113,7 @@ impl SavedNode {
                     return Err(DspSnapshotError::InvalidState);
                 }
                 source.set_options(options);
-                source.load_snapshot(&history)?;
+                source.load_snapshot(take(bytes, history)?)?;
                 *target = playing;
             }
             (
@@ -120,10 +124,12 @@ impl SavedNode {
                     ..
                 },
             ) => {
-                effect.restore_snapshot(&history)?;
+                effect.restore_snapshot(take(bytes, history)?)?;
                 *target = bypass;
             }
-            (Self::Clip(history), NodeState::Clip(clip)) => clip.load_snapshot(&history)?,
+            (Self::Clip(history), NodeState::Clip(clip)) => {
+                clip.load_snapshot(take(bytes, history)?)?
+            }
             (Self::Delay(history), NodeState::Delay(delay)) => delay.restore_recorded(history)?,
             (Self::OnStart(value), NodeState::OnStart(target)) => *target = value,
             (
@@ -152,4 +158,22 @@ impl SavedNode {
         }
         Ok(())
     }
+}
+
+pub(super) fn history(node: &NodeState) -> Result<Option<BorrowedSnapshot<'_>>, DspSnapshotError> {
+    match node {
+        NodeState::Oscillator { source, .. } => BorrowedSnapshot::oscillator(source).map(Some),
+        NodeState::Granular { source, .. } => BorrowedSnapshot::granular(source).map(Some),
+        NodeState::Effect { effect, .. } => BorrowedSnapshot::new(effect.as_ref()).map(Some),
+        NodeState::Clip(clip) => BorrowedSnapshot::graph_clip(clip).map(Some),
+        _ => Ok(None),
+    }
+}
+
+fn take<'a>(bytes: &mut &'a [u8], length: usize) -> Result<&'a [u8], DspSnapshotError> {
+    let (state, remaining) = bytes
+        .split_at_checked(length)
+        .ok_or(DspSnapshotError::InvalidState)?;
+    *bytes = remaining;
+    Ok(state)
 }

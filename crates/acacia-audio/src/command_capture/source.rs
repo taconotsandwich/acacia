@@ -263,7 +263,7 @@ pub(super) enum BorrowedSource<'a> {
         release: Option<super::RecordedStream>,
     },
     Graph {
-        graph: Box<super::graph::BorrowedGraph<'a>>,
+        graph: super::graph::BorrowedGraph<'a>,
     },
     Buffer {
         source: crate::voice::source::VoiceSource,
@@ -309,9 +309,7 @@ impl<'a> BorrowedPlayback<'a> {
                 *voice_id,
                 start,
                 BorrowedSource::Graph {
-                    graph: Box::new(super::graph::BorrowedGraph::capture(
-                        graph.recording_renderer()?,
-                    )?),
+                    graph: super::graph::BorrowedGraph::capture(graph.recording_renderer()?)?,
                 },
             ),
             AudioCommand::PlayVoice {

@@ -3,7 +3,13 @@ use crate::mixer::state::{ActiveVoice, VoiceSampleSource};
 use crate::{RecordedSource, VoiceId};
 use std::sync::OnceLock;
 
-type Captured = (VoiceId, Arc<[f32]>);
+#[derive(Debug)]
+enum Data {
+    Pcm(Arc<[f32]>),
+    Graph(Arc<crate::source_graph::runtime::GraphAssets>),
+}
+
+type Captured = (VoiceId, Data);
 
 #[derive(Debug)]
 pub(crate) struct Samples {
@@ -38,8 +44,16 @@ impl Samples {
                     .map(|value| &value.voice),
             )
             .try_fold(0usize, |bytes, voice| {
-                let length = Self::pcm(voice).map_or(0, |samples| samples.len());
-                bytes.checked_add(length.checked_mul(std::mem::size_of::<f32>())?)
+                let retained = if let VoiceSampleSource::Graph(graph) = &voice.sample_source {
+                    graph
+                        .recording_renderer()
+                        .map_or(Some(0), |renderer| renderer.recording_assets.sample_bytes)?
+                } else {
+                    Self::pcm(voice)
+                        .map_or(0, |samples| samples.len())
+                        .checked_mul(std::mem::size_of::<f32>())?
+                };
+                bytes.checked_add(retained)
             })
     }
 
@@ -52,11 +66,17 @@ impl Samples {
     }
 
     pub(crate) fn capture(&self, voice: &ActiveVoice) -> bool {
-        Self::pcm(voice).is_none_or(|samples| {
-            self.sender
-                .try_send((voice.id, Arc::clone(samples)))
-                .is_ok()
-        })
+        let data = if let VoiceSampleSource::Graph(graph) = &voice.sample_source {
+            let Some(renderer) = graph.recording_renderer() else {
+                return false;
+            };
+            Data::Graph(Arc::clone(&renderer.recording_assets))
+        } else if let Some(samples) = Self::pcm(voice) {
+            Data::Pcm(Arc::clone(samples))
+        } else {
+            return true;
+        };
+        self.sender.try_send((voice.id, data)).is_ok()
     }
 
     pub(super) fn restore(&self, state: &mut RecordedMixerState) -> bool {
@@ -70,19 +90,70 @@ impl Samples {
             .chain(&mut state.scheduled)
             .flatten()
         {
-            let destination = match &mut saved.voice.playback.source {
-                RecordedSource::Buffer { samples, .. }
-                | RecordedSource::Granular { samples, .. } => samples,
+            match &saved.voice.playback.source {
+                RecordedSource::Buffer { .. }
+                | RecordedSource::Granular { .. }
+                | RecordedSource::Graph { .. } => {}
                 _ => continue,
-            };
+            }
             let Some((id, data)) = samples.next() else {
                 return false;
             };
-            if *id != saved.voice.playback.voice_id || !destination.is_empty() {
+            if *id != saved.voice.playback.voice_id {
                 return false;
             }
-            *destination = data.to_vec();
+            match (&mut saved.voice.playback.source, data) {
+                (
+                    RecordedSource::Buffer { samples, .. }
+                    | RecordedSource::Granular { samples, .. },
+                    Data::Pcm(data),
+                ) if samples.is_empty() => *samples = data.to_vec(),
+                (RecordedSource::Graph { graph }, Data::Graph(assets)) => {
+                    if !restore_graph(graph, assets) {
+                        return false;
+                    }
+                }
+                _ => return false,
+            }
         }
         samples.next().is_none()
     }
+}
+
+fn restore_graph(
+    graph: &mut crate::RecordedGraph,
+    assets: &crate::source_graph::runtime::GraphAssets,
+) -> bool {
+    use crate::{AudioClipData, RecordedGraphAsset, RecordedGraphClipSource};
+    if graph.clips.len() != assets.program.clips.len() {
+        return false;
+    }
+    for (name, clip) in &mut graph.clips {
+        let Some(asset) = assets.program.clips.get(name) else {
+            return false;
+        };
+        match (&mut clip.data, &asset.data) {
+            (RecordedGraphAsset::Buffer { samples }, AudioClipData::Buffer(data))
+                if samples.is_empty() =>
+            {
+                *samples = data.to_vec()
+            }
+            (RecordedGraphAsset::Streaming { .. }, AudioClipData::Streaming { .. }) => {}
+            _ => return false,
+        }
+    }
+    let mut copied = 0;
+    for (id, source) in &mut graph.clip_nodes {
+        if let RecordedGraphClipSource::Buffer { samples } = source {
+            let Some(data) = assets.buffers.get(id) else {
+                return false;
+            };
+            if !samples.is_empty() {
+                return false;
+            }
+            *samples = data.to_vec();
+            copied += 1;
+        }
+    }
+    copied == assets.buffers.len()
 }

@@ -9,6 +9,7 @@ use std::{
     },
 };
 
+mod graphs;
 mod samples;
 mod streams;
 pub(crate) use samples::Samples;
@@ -29,6 +30,7 @@ pub(crate) struct Checkpoint {
     bytes: Box<[AtomicU8]>,
     length: AtomicUsize,
     compensation_length: AtomicUsize,
+    graphs_length: AtomicUsize,
     sample_bytes: AtomicUsize,
     samples: Samples,
     streams: streams::Streams,
@@ -45,6 +47,7 @@ impl Checkpoint {
             bytes: (0..capacity).map(|_| AtomicU8::new(0)).collect(),
             length: AtomicUsize::new(0),
             compensation_length: AtomicUsize::new(0),
+            graphs_length: AtomicUsize::new(0),
             sample_bytes: AtomicUsize::new(0),
             samples: Samples::new(),
             streams: streams::Streams::new(inputs),
@@ -73,7 +76,14 @@ impl Checkpoint {
                 return;
             }
         };
-        if compensation_length > available {
+        let graphs_length = match graphs::size(mixer) {
+            Ok(length) => length,
+            Err(_) => {
+                self.state.store(2, Ordering::Release);
+                return;
+            }
+        };
+        if compensation_length.saturating_add(graphs_length) > available {
             self.length.store(available, Ordering::Relaxed);
             self.state.store(3, Ordering::Release);
             return;
@@ -90,7 +100,8 @@ impl Checkpoint {
             value
                 .write_snapshot(&mut writer)
                 .is_ok_and(|written| written == compensation_length)
-        }) && mixer.write_checkpoint(&mut writer, &self.samples);
+        }) && graphs::write(mixer, &mut writer).is_ok()
+            && mixer.write_checkpoint(&mut writer, &self.samples);
         let state = if !supported {
             2
         } else if writer.length > available {
@@ -102,6 +113,7 @@ impl Checkpoint {
             .store(writer.length.min(available), Ordering::Relaxed);
         self.compensation_length
             .store(compensation_length, Ordering::Relaxed);
+        self.graphs_length.store(graphs_length, Ordering::Relaxed);
         self.state.store(state, Ordering::Release);
     }
 
@@ -133,7 +145,8 @@ impl Checkpoint {
             .map(|byte| byte.load(Ordering::Relaxed))
             .collect();
         let compensation_length = self.compensation_length.load(Ordering::Relaxed);
-        match serde_json::from_slice::<RecordedMixerState>(&bytes[compensation_length..]) {
+        let state_start = compensation_length + self.graphs_length.load(Ordering::Relaxed);
+        match serde_json::from_slice::<RecordedMixerState>(&bytes[state_start..]) {
             Ok(mut saved) => {
                 if saved.compensation.is_some() != (compensation_length > 0) {
                     return (Unavailable, retained, None);
@@ -141,7 +154,9 @@ impl Checkpoint {
                 if let Some(history) = &mut saved.compensation {
                     history.extend_from_slice(&bytes[..compensation_length]);
                 }
-                if self.samples.restore(&mut saved) {
+                if graphs::restore(&mut saved, &bytes[compensation_length..state_start])
+                    && self.samples.restore(&mut saved)
+                {
                     (Ready, retained, Some(saved))
                 } else {
                     (Unavailable, retained, None)

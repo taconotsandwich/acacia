@@ -7,6 +7,7 @@ pub(crate) mod controls;
 mod delay;
 pub(crate) mod prepare;
 mod recording;
+pub(crate) use recording::GraphAssets;
 mod render;
 pub mod replacement;
 pub(crate) mod replacement_control;
@@ -119,6 +120,7 @@ enum NodeState {
 #[derive(Debug)]
 pub struct GraphRenderer {
     pub(crate) program: Arc<prepare::Program>,
+    pub(crate) recording_assets: Arc<GraphAssets>,
     pub(crate) id: u64,
     nodes: Box<[Node]>,
     order: Box<[usize]>,

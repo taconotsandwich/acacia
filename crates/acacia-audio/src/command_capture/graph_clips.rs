@@ -3,6 +3,9 @@ use crate::{AudioClip, AudioClipData, AudioClipMetadata, AudioCodec, AudioError}
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
+mod borrowed;
+pub(super) use borrowed::{BorrowedClipNodes, BorrowedClips};
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RecordedGraphAsset<S = Vec<f32>> {
@@ -77,51 +80,6 @@ impl RecordedGraphClip {
         clip.metadata = Arc::new(self.metadata);
         clip
     }
-}
-
-type BorrowedGraphClipNodes<'a> = Vec<(u32, RecordedGraphClipSource<&'a [f32]>)>;
-
-pub(super) fn capture_nodes(
-    renderer: &crate::source_graph::runtime::GraphRenderer,
-    history: bool,
-) -> Option<BorrowedGraphClipNodes<'_>> {
-    let mut nodes = Vec::new();
-    for (id, clip) in renderer.recording_clips() {
-        let definition = renderer
-            .program
-            .definition
-            .nodes
-            .iter()
-            .find(|node| node.id == id)?;
-        let crate::SourceGraphNodeKind::Clip { clip: name, .. } = &definition.kind else {
-            return None;
-        };
-        if !matches!(
-            renderer.program.clips[name].data,
-            AudioClipData::Streaming { .. }
-        ) {
-            continue;
-        }
-        let source = match clip.recording_source() {
-            crate::mixer::state::VoiceSampleSource::Buffer(samples) => {
-                RecordedGraphClipSource::Buffer {
-                    samples: samples.as_ref(),
-                }
-            }
-            crate::mixer::state::VoiceSampleSource::Stream(stream) => {
-                RecordedGraphClipSource::Stream {
-                    stream: if history {
-                        stream.recorded_stream()?
-                    } else {
-                        stream.recorded_initial_stream()?
-                    },
-                }
-            }
-            _ => return None,
-        };
-        nodes.push((id, source));
-    }
-    Some(nodes)
 }
 
 pub(super) fn validate_nodes(graph: &super::RecordedGraph) -> Result<(), AudioError> {

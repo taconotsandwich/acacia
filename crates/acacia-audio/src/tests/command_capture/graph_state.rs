@@ -81,7 +81,9 @@ fn round_trip(source: &SourceGraph, mut original: GraphRenderer) {
         );
         assert_eq!((actual.1, actual.2), (expected.1, expected.2));
     }
-    for invalid in [&bytes[..bytes.len() - 1], &[]] {
+    let mut trailing = bytes.clone();
+    trailing.push(0);
+    for invalid in [&bytes[..bytes.len() - 1], &[], &trailing] {
         assert!(
             source
                 .0

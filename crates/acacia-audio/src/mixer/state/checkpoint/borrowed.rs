@@ -31,9 +31,7 @@ impl<'a> BorrowedMixerState<'a> {
             if voice.group_start.is_some() {
                 return None;
             }
-            if matches!(voice.sample_source, VoiceSampleSource::Graph(_))
-                || voice.pcm.iter().any(Option::is_some)
-            {
+            if voice.pcm.iter().any(Option::is_some) {
                 return None;
             }
             BorrowedPreparedVoice::capture(voice)?;
@@ -93,14 +91,20 @@ impl Serialize for Voices<'_> {
             self.0.active_voices.slots().len()
         }))?;
         let mut voice = |value: Option<&ActiveVoice>| {
-            sequence.serialize_element(&value.map(|voice| {
-                RecordedMixerVoice {
-                    physical_slot: voice.physical_slot,
-                    voice: BorrowedPreparedVoice::capture(voice)
-                        .expect("validated voice")
-                        .without_pcm(),
-                }
-            }))
+            sequence.serialize_element(
+                &value
+                    .map(|voice| {
+                        Ok::<_, S::Error>(RecordedMixerVoice {
+                            physical_slot: voice.physical_slot,
+                            voice: BorrowedPreparedVoice::capture(voice)
+                                .ok_or_else(|| {
+                                    serde::ser::Error::custom("voice state cannot be captured")
+                                })?
+                                .without_pcm(),
+                        })
+                    })
+                    .transpose()?,
+            )
         };
         if self.1 {
             for value in self.0.scheduled_voices.slots() {

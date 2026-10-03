@@ -23,6 +23,7 @@ pub(crate) struct BorrowedSnapshot<'a> {
 }
 
 enum Source<'a> {
+    Empty,
     Effect(&'a dyn DspEffect),
     TimeStretch(&'a PreparedTimeStretch),
     Spatializer(&'a dyn crate::HrtfSpatializer),
@@ -34,6 +35,31 @@ enum Source<'a> {
 }
 
 impl<'a> BorrowedSnapshot<'a> {
+    pub(crate) fn byte_len(&self) -> usize {
+        self.size
+    }
+
+    pub(crate) fn write(&self, output: &mut dyn Write) -> Result<usize, DspSnapshotError> {
+        match &self.source {
+            Source::Empty => Ok(0),
+            Source::Effect(effect) => effect.write_snapshot(output),
+            Source::TimeStretch(processor) => processor.write_snapshot(output),
+            Source::Spatializer(processor) => processor.write_snapshot(output),
+            Source::Oscillator(processor) => processor.write_snapshot(output),
+            Source::Granular(processor) => processor.write_snapshot(output),
+            Source::Stream(state) => state.write(output),
+            Source::Graph(processor) => processor.write_snapshot(output),
+            Source::GraphClip(processor) => processor.write_snapshot(output),
+        }
+    }
+
+    pub(super) fn empty() -> Self {
+        Self {
+            source: Source::Empty,
+            size: 0,
+        }
+    }
+
     pub(crate) fn graph(
         processor: &'a crate::source_graph::runtime::GraphRenderer,
     ) -> Result<Self, DspSnapshotError> {
@@ -115,16 +141,7 @@ impl Serialize for BorrowedSnapshot<'_> {
             remaining: self.size,
             error: None,
         };
-        let result = match &self.source {
-            Source::Effect(effect) => effect.write_snapshot(&mut writer),
-            Source::TimeStretch(processor) => processor.write_snapshot(&mut writer),
-            Source::Spatializer(processor) => processor.write_snapshot(&mut writer),
-            Source::Oscillator(processor) => processor.write_snapshot(&mut writer),
-            Source::Granular(processor) => processor.write_snapshot(&mut writer),
-            Source::Stream(state) => state.write(&mut writer),
-            Source::Graph(processor) => processor.write_snapshot(&mut writer),
-            Source::GraphClip(processor) => processor.write_snapshot(&mut writer),
-        };
+        let result = self.write(&mut writer);
         if let Some(error) = writer.error {
             return Err(error);
         }

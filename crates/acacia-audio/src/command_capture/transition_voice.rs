@@ -65,6 +65,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
             BorrowedSource::Buffer { samples, .. } | BorrowedSource::Granular { samples, .. } => {
                 *samples = &[];
             }
+            BorrowedSource::Graph { graph } => graph.without_pcm(),
             _ => {}
         }
         self
@@ -99,6 +100,11 @@ impl<'a> BorrowedPreparedVoice<'a> {
                     sample_rate,
                     channels,
                     options: granular.options(),
+                }
+            }
+            VoiceSampleSource::Graph(graph) if voice.release_source.is_none() => {
+                BorrowedSource::Graph {
+                    graph: super::graph::BorrowedGraph::checkpoint(graph.recording_renderer()?)?,
                 }
             }
             _ => return None,
@@ -224,7 +230,11 @@ impl RecordedPreparedVoice {
             super::RecordedSource::Oscillator { .. } | super::RecordedSource::Granular { .. } => {
                 self.source_snapshot.is_some() && self.release_snapshot.is_none()
             }
-            _ => false,
+            super::RecordedSource::Graph { graph } => {
+                graph.history.is_some()
+                    && self.source_snapshot.is_none()
+                    && self.release_snapshot.is_none()
+            }
         };
         if !prepared {
             return Err(super::replay::invalid(
@@ -237,7 +247,7 @@ impl RecordedPreparedVoice {
             super::RecordedSource::Buffer { channels, .. } => *channels,
             super::RecordedSource::Stream { stream, .. } => stream.channels,
             super::RecordedSource::Oscillator { .. } | super::RecordedSource::Granular { .. } => 1,
-            _ => unreachable!("validated source"),
+            super::RecordedSource::Graph { graph } => graph.channels()?,
         };
         if let Some(RecordedPendingSeek::Stream { stream, .. }) = &self.transport.seek
             && (stream.channels != channels
@@ -318,7 +328,8 @@ impl RecordedPreparedVoice {
             crate::AudioCommand::PlayVoice { start, .. }
             | crate::AudioCommand::PlayStream { start, .. }
             | crate::AudioCommand::PlayOscillator { start, .. }
-            | crate::AudioCommand::PlayGranular { start, .. } => start.time_stretch.take(),
+            | crate::AudioCommand::PlayGranular { start, .. }
+            | crate::AudioCommand::PlaySourceGraph { start, .. } => start.time_stretch.take(),
             _ => unreachable!("validated source"),
         };
         let mut voice = ActiveVoice::from_prepared(command, rate)?;

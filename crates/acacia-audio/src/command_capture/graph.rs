@@ -1,8 +1,8 @@
 use super::{RecordedGraphClip, RecordedGraphClipSource};
 use crate::source_graph::runtime::{GraphRenderer, replacement::GraphReplacement};
 use crate::{
-    AudioClipData, AudioClipMetadata, AudioCommand, AudioError, Fade, SourceGraphDefinition,
-    SourceGraphOptions, VoiceId,
+    AudioClipData, AudioCommand, AudioError, Fade, SourceGraphDefinition, SourceGraphOptions,
+    VoiceId,
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::Arc};
@@ -10,52 +10,81 @@ use std::{collections::BTreeMap, sync::Arc};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedGraph<
     D = SourceGraphDefinition,
-    C = RecordedGraphClip,
-    N = RecordedGraphClipSource,
+    C = BTreeMap<String, RecordedGraphClip>,
+    N = Vec<(u32, RecordedGraphClipSource)>,
     S = Vec<u8>,
 > {
     pub id: u64,
     pub definition: D,
     pub options: SourceGraphOptions,
     pub sample_rate: u32,
-    pub clips: BTreeMap<String, C>,
-    pub clip_nodes: Vec<(u32, N)>,
+    pub clips: C,
+    pub clip_nodes: N,
     pub history: Option<S>,
 }
 
 pub(super) type BorrowedGraph<'a> = RecordedGraph<
     &'a SourceGraphDefinition,
-    RecordedGraphClip<&'a AudioClipMetadata, &'a [f32]>,
-    RecordedGraphClipSource<&'a [f32]>,
+    super::graph_clips::BorrowedClips<'a>,
+    super::graph_clips::BorrowedClipNodes<'a>,
     super::processor_snapshot::BorrowedSnapshot<'a>,
 >;
 
 impl<'a> BorrowedGraph<'a> {
     pub(super) fn capture(renderer: &'a GraphRenderer) -> Option<Self> {
-        let history = if renderer.is_pristine() {
-            None
-        } else {
+        Self::capture_state(renderer, !renderer.is_pristine())
+    }
+
+    pub(super) fn checkpoint(renderer: &'a GraphRenderer) -> Option<Self> {
+        Self::capture_state(renderer, true)
+    }
+
+    pub(super) fn without_pcm(&mut self) {
+        self.clips.include_pcm = false;
+        self.clip_nodes.include_pcm = false;
+        // Checkpoint history precedes the JSON as binary; assets are retained
+        // separately. Both are reconstructed when the control thread exports.
+        if self.history.is_some() {
+            self.history = Some(super::processor_snapshot::BorrowedSnapshot::empty());
+        }
+    }
+
+    fn capture_state(renderer: &'a GraphRenderer, processed: bool) -> Option<Self> {
+        let history = if processed {
             Some(super::processor_snapshot::BorrowedSnapshot::graph(renderer).ok()?)
+        } else {
+            None
         };
         let program = &renderer.program;
-        let clips = program
-            .clips
-            .iter()
-            .map(|(name, clip)| (name.clone(), RecordedGraphClip::capture(clip)))
-            .collect();
         Some(Self {
             id: renderer.id,
             definition: &program.definition,
             options: program.options,
             sample_rate: program.rate,
-            clips,
-            clip_nodes: super::graph_clips::capture_nodes(renderer, history.is_some())?,
+            clips: super::graph_clips::BorrowedClips::new(&program.clips),
+            clip_nodes: super::graph_clips::BorrowedClipNodes::new(renderer, processed)?,
             history,
         })
     }
 }
 
 impl RecordedGraph {
+    pub(super) fn channels(&self) -> Result<u16, AudioError> {
+        let layout = self
+            .definition
+            .validate()
+            .map_err(AudioError::InvalidGraph)?;
+        match layout
+            .outputs
+            .iter()
+            .find(|pin| pin.name == "audio")
+            .map(|pin| pin.signal)
+        {
+            Some(crate::GraphSignal::Audio { channels }) => Ok(channels),
+            _ => Err(super::replay::invalid("recorded graph has no audio output")),
+        }
+    }
+
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
         if self.id == 0 || self.sample_rate != rate {
             return Err(super::replay::invalid(

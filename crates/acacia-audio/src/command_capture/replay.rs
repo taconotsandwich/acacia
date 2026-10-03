@@ -33,9 +33,9 @@ pub struct AudioCommandReplay {
 impl AudioCommandReplay {
     pub fn new(mut log: AudioCommandCaptureLog) -> Result<Self, AudioError> {
         let (channels, total_frames, max_frames) = validation::log(&log)?;
+        let graphs = super::graph_replay::GraphReplayRegistry::new(&log)?;
         let initial = log.checkpoint.take().expect("validated checkpoint");
         let base = initial.position;
-        let graphs = super::graph_replay::GraphReplayRegistry::new(&log)?;
         let analyzers = super::analyzers::AnalyzerReplayRegistry::new(
             &log.commands,
             std::mem::take(&mut log.analyzer_observations),

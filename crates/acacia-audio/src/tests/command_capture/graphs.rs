@@ -411,19 +411,31 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
             }))
         })
         .unwrap();
-    let mut run = Run::new();
-    let capture = run.audio.capture_commands(Default::default()).unwrap();
-    run.audio.play(&graph, &PlayOptions::default()).unwrap();
-    run.render(511);
-    run.render(2031);
-    capture.stop();
-    let log = capture.snapshot();
-    assert_eq!(log.status.unavailable, 0);
-    assert!(run.samples.iter().any(|sample| sample.abs() > 0.0001));
-    let expected = std::mem::take(&mut run.samples);
-    drop(run);
+    let mut recordings = Vec::new();
+    for warmup in [0, 733] {
+        let mut run = Run::new();
+        if warmup != 0 {
+            run.audio.play(&graph, &PlayOptions::default()).unwrap();
+            run.render(warmup);
+            run.samples.clear();
+        }
+        let capture = run.audio.capture_commands(Default::default()).unwrap();
+        if warmup == 0 {
+            run.audio.play(&graph, &PlayOptions::default()).unwrap();
+        }
+        run.render(511);
+        run.render(2031);
+        capture.stop();
+        let log = capture.snapshot();
+        assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
+        assert_eq!(log.status.unavailable, 0);
+        assert!(run.samples.iter().any(|sample| sample.abs() > 0.0001));
+        recordings.push((log, std::mem::take(&mut run.samples)));
+    }
     drop(graph);
-    assert_eq!(replay(log, &[3, 117, 2048]), expected);
+    for (log, expected) in recordings {
+        assert_eq!(replay(log, &[3, 117, 2048]), expected);
+    }
 }
 
 #[test]

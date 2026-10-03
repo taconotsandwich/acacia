@@ -155,6 +155,23 @@ impl ActiveVoice {
                 rate,
                 4.0,
             ),
+            AudioCommand::PlaySourceGraph {
+                voice_id,
+                graph,
+                start,
+            } => {
+                let channels = graph.channels() as u16;
+                let sample_rate = graph.sample_rate();
+                Self::new(
+                    voice_id,
+                    VoiceSampleSource::Graph(graph),
+                    sample_rate,
+                    channels,
+                    start,
+                    rate,
+                    4.0,
+                )
+            }
             _ => {
                 return Err(crate::AudioError::InvalidEvent(
                     "replacement must be a prepared voice".into(),

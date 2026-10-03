@@ -227,6 +227,18 @@ pub(super) fn visit_voice_streams(
     {
         return false;
     }
+    if let VoiceSampleSource::Graph(graph) = &mut voice.sample_source {
+        let Some(renderer) = graph.recording_renderer_mut() else {
+            return false;
+        };
+        for (_, clip) in renderer.recording_clips_mut() {
+            if let VoiceSampleSource::Stream(stream) = clip.recording_source_mut()
+                && !visit(stream)
+            {
+                return false;
+            }
+        }
+    }
     if let Some(stream) = &mut voice.release_source
         && !visit(stream)
     {
