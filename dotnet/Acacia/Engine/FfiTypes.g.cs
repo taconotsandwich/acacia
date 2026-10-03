@@ -815,6 +815,26 @@ internal struct FfiAudioAmbisonicOptions
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioCommandCaptureOptions
+{
+    public uint MaxCheckpointBytes;
+    public uint MaxInputBytes;
+    public uint MaxCommands;
+    public uint MaxPayloadBytes;
+    public uint MaxRenderBlocks;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioCommandReplayProgress
+{
+    public ulong PositionFrames;
+    public ulong TotalFrames;
+    public uint SampleRate;
+    public ushort Channels;
+    public byte Finished;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioProcessorFormat
 {
     public uint MaxFrames;

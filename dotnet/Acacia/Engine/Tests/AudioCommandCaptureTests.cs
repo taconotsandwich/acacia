@@ -1,0 +1,101 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public sealed class AudioCommandCaptureTests
+{
+    private static (AudioCommandCaptureLog Log, float[] Samples) Fixture()
+    {
+        using var fixture = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,
+            "Fixtures", "audio-command-replay.json")));
+        var log = AudioCommandCaptureLog.FromJson(Encoding.UTF8.GetBytes(fixture.RootElement.GetProperty("log").GetRawText()));
+        var samples = fixture.RootElement.GetProperty("samples").EnumerateArray().Select(value => value.GetSingle()).ToArray();
+        return (log, samples);
+    }
+
+    [Fact]
+    public async Task SavedRustCaptureReplaysOnWorkerWithIndependentStorageAndCallerChunkSizes()
+    {
+        if (Environment.GetEnvironmentVariable("ACACIA_COMMAND_REPLAY_REQUIRE_NO_REFLECTION") == "1")
+            Assert.False(JsonSerializer.IsReflectionEnabledByDefault);
+        var (log, expected) = Fixture();
+        Assert.Equal(ulong.MaxValue - 1024, log.StartDspSample);
+        Assert.Equal(48000u, log.SampleRate);
+        Assert.Equal(AudioCheckpointStatus.Ready, log.Status.Checkpoint);
+        Assert.False(log.Status.Recording);
+        Assert.Equal(2ul, log.Status.AcceptedCommands);
+        Assert.Equal(2ul, log.Status.Dispatched);
+        Assert.Equal(2, log.Commands.GetArrayLength());
+        Assert.Equal(log.StartDspSample, log.Commands[0].GetProperty("application").GetProperty("dsp_sample").GetUInt64());
+        Assert.Equal(2, log.RenderBlocks.GetArrayLength());
+        Assert.Equal(JsonValueKind.Object, log.Checkpoint.ValueKind);
+        Assert.Equal(JsonValueKind.Object, log.Config.ValueKind);
+        Assert.Equal(0, log.GraphInputs.GetArrayLength());
+        Assert.Equal(0, log.AnalyzerObservations.GetArrayLength());
+        Assert.Equal(0, log.StreamObservations.GetArrayLength());
+        byte[] saved = log.ToJson();
+        var restored = AudioCommandCaptureLog.FromJson(saved);
+        saved[0] = 0;
+        Assert.Equal(log.ToJson(), restored.ToJson());
+        using var replay = AudioCommandReplay.Create(restored);
+        Assert.Equal(48000u, replay.SampleRate);
+        Assert.Equal(2, replay.Channels);
+        Assert.Equal(12ul, replay.TotalFrames);
+        Assert.Equal(0ul, replay.PositionFrames);
+        Assert.False(replay.IsFinished);
+        float[] invalid = [7, 7, 7];
+        Assert.Throws<InvalidOperationException>(() => replay.Render(invalid));
+        Assert.Equal(new float[] { 7, 7, 7 }, invalid);
+        Assert.Equal(0ul, replay.PositionFrames);
+        var samples = await Task.Run(() =>
+        {
+            List<float> samples = [];
+            float[] buffer = new float[10];
+            while (!replay.IsFinished)
+            {
+                Array.Fill(buffer, 99);
+                int frames = replay.Render(buffer);
+                samples.AddRange(buffer.AsSpan(0, frames * 2).ToArray());
+                Assert.All(buffer.Skip(frames * 2), value => Assert.Equal(0, value));
+            }
+            return samples.ToArray();
+        });
+        Assert.Equal(expected, samples);
+        Assert.Contains(samples, sample => sample != 0);
+        Assert.Equal(12ul, replay.Progress.PositionFrames);
+        Assert.Equal(0, replay.Render(new float[4]));
+        replay.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => replay.Progress);
+        Assert.Throws<ObjectDisposedException>(() => replay.Render(new float[2]));
+        using var again = AudioCommandReplay.Create(log);
+        float[] whole = new float[expected.Length];
+        Assert.Equal(12, again.Render(whole));
+        Assert.Equal(expected, whole);
+    }
+
+    [Fact]
+    public void IncompleteAndMalformedCapturesFailWithoutCreatingReplay()
+    {
+        Assert.Throws<InvalidOperationException>(() => Audio.CaptureCommands());
+        Assert.ThrowsAny<JsonException>(() => AudioCommandCaptureLog.FromJson("not json"u8));
+        Assert.Throws<KeyNotFoundException>(() => AudioCommandCaptureLog.FromJson("{}"u8));
+        Assert.Throws<ArgumentNullException>(() => AudioCommandReplay.Create(null!));
+        var (log, _) = Fixture();
+        JsonNode incomplete = JsonNode.Parse(log.ToJson())!;
+        incomplete["status"]!["recording"] = true;
+        var active = AudioCommandCaptureLog.FromJson(Encoding.UTF8.GetBytes(incomplete.ToJsonString()));
+        Assert.True(active.Status.Recording);
+        Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(active));
+        incomplete["status"]!["recording"] = false;
+        incomplete["status"]!["missed_commands"] = 1;
+        Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(
+            AudioCommandCaptureLog.FromJson(Encoding.UTF8.GetBytes(incomplete.ToJsonString()))));
+        incomplete["status"]!["missed_commands"] = 0;
+        incomplete["checkpoint"] = null;
+        Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(
+            AudioCommandCaptureLog.FromJson(Encoding.UTF8.GetBytes(incomplete.ToJsonString()))));
+    }
+}

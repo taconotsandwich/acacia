@@ -795,6 +795,26 @@ pub struct FfiAudioAmbisonicOptions {
     pub rotation_w: f32,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioCommandCaptureOptions {
+    pub max_checkpoint_bytes: u32,
+    pub max_input_bytes: u32,
+    pub max_commands: u32,
+    pub max_payload_bytes: u32,
+    pub max_render_blocks: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioCommandReplayProgress {
+    pub position_frames: u64,
+    pub total_frames: u64,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub finished: u8,
+}
+
 pub use acacia_audio_plugin_api::FfiAudioProcessorFormat;
 
 pub use acacia_audio_plugin_api::FfiAudioProcessorValue;

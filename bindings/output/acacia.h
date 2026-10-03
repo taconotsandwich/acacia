@@ -85,6 +85,8 @@ typedef struct acacia_audio_modulator_handle acacia_audio_modulator_handle;
 typedef struct acacia_audio_graph_clip acacia_audio_graph_clip;
 typedef struct acacia_audio_dsp_param acacia_audio_dsp_param;
 typedef struct acacia_audio_ambisonic_options acacia_audio_ambisonic_options;
+typedef struct acacia_audio_command_capture_options acacia_audio_command_capture_options;
+typedef struct acacia_audio_command_replay_progress acacia_audio_command_replay_progress;
 typedef struct acacia_audio_processor_format acacia_audio_processor_format;
 typedef struct acacia_audio_processor_value acacia_audio_processor_value;
 typedef struct acacia_audio_processor_parameter acacia_audio_processor_parameter;
@@ -719,6 +721,14 @@ struct acacia_audio_clip_analysis_options {
     uint32_t onset_event_capacity;
 };
 
+struct acacia_audio_command_capture_options {
+    uint32_t max_checkpoint_bytes;
+    uint32_t max_input_bytes;
+    uint32_t max_commands;
+    uint32_t max_payload_bytes;
+    uint32_t max_render_blocks;
+};
+
 struct acacia_audio_processor_format {
     uint32_t max_frames;
     uint32_t channels;
@@ -1189,6 +1199,14 @@ struct acacia_audio_graph_clip {
     const uint8_t* key;
     uint32_t key_length;
     uint64_t handle;
+};
+
+struct acacia_audio_command_replay_progress {
+    uint64_t position_frames;
+    uint64_t total_frames;
+    uint32_t sample_rate;
+    uint16_t channels;
+    uint8_t finished;
 };
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_processor_frames)(uint8_t* instance, uint64_t* frames);
@@ -2783,6 +2801,18 @@ acacia_status_code acacia_audio_clip_get_ambisonic_format(uint64_t handle, uint8
 acacia_status_code acacia_audio_clip_with_ambisonic_format(uint64_t handle, int32_t format, uint8_t* out_id, uint64_t* out_handle);
 acacia_status_code acacia_audio_voice_get_ambisonic_options(uint32_t voice, acacia_audio_ambisonic_options* options, uint8_t* present);
 acacia_status_code acacia_audio_voice_set_ambisonic_rotation(uint32_t voice, float x, float y, float z, float w);
+acacia_status_code acacia_audio_command_capture_start(const acacia_audio_command_capture_options* options, uint64_t* out);
+acacia_status_code acacia_audio_command_capture_stop(uint64_t handle);
+acacia_status_code acacia_audio_command_capture_snapshot(uint64_t handle, uint64_t* out);
+acacia_status_code acacia_audio_command_capture_release(uint64_t handle);
+acacia_status_code acacia_audio_command_log_import(const uint8_t* data, uint64_t length, uint64_t* out);
+acacia_status_code acacia_audio_command_log_size(uint64_t handle, uint64_t* out);
+acacia_status_code acacia_audio_command_log_read(uint64_t handle, uint64_t offset, uint8_t* out, uint32_t capacity, uint32_t* read);
+acacia_status_code acacia_audio_command_log_release(uint64_t handle);
+acacia_status_code acacia_audio_command_replay_create(uint64_t log, uint64_t* out);
+acacia_status_code acacia_audio_command_replay_get_progress(uint64_t handle, acacia_audio_command_replay_progress* out);
+acacia_status_code acacia_audio_command_replay_render(uint64_t handle, float* samples, uint32_t sample_count, uint32_t* frames);
+acacia_status_code acacia_audio_command_replay_release(uint64_t handle);
 acacia_status_code acacia_audio_processor_register_dsp(const uint8_t* name, int32_t name_len, const acacia_audio_dsp_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_register_spatializer(const uint8_t* name, int32_t name_len, const acacia_audio_spatializer_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_unregister(uint64_t id);

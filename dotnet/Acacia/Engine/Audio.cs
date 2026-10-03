@@ -5,6 +5,9 @@ namespace Acacia.Engine;
 /// <summary>Typed entry point for one-shot and spawned audio playback.</summary>
 public static partial class Audio
 {
+    public static AudioCommandCapture CaptureCommands(AudioCommandCaptureOptions? options = null) =>
+        AudioCommandCapture.Start(options);
+
     /// <summary>Fixed sidechain key delay in DSP samples, independent of callback length.</summary>
     public static int ModulationLatencyFrames
     {

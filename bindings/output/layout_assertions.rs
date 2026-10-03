@@ -478,6 +478,18 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioAmbisonicOptions, rotation_y) == 8);
     assert!(std::mem::offset_of!(FfiAudioAmbisonicOptions, rotation_z) == 12);
     assert!(std::mem::offset_of!(FfiAudioAmbisonicOptions, rotation_w) == 16);
+    assert!(std::mem::size_of::<FfiAudioCommandCaptureOptions>() == 20);
+    assert!(std::mem::offset_of!(FfiAudioCommandCaptureOptions, max_checkpoint_bytes) == 0);
+    assert!(std::mem::offset_of!(FfiAudioCommandCaptureOptions, max_input_bytes) == 4);
+    assert!(std::mem::offset_of!(FfiAudioCommandCaptureOptions, max_commands) == 8);
+    assert!(std::mem::offset_of!(FfiAudioCommandCaptureOptions, max_payload_bytes) == 12);
+    assert!(std::mem::offset_of!(FfiAudioCommandCaptureOptions, max_render_blocks) == 16);
+    assert!(std::mem::size_of::<FfiAudioCommandReplayProgress>() == 24);
+    assert!(std::mem::offset_of!(FfiAudioCommandReplayProgress, position_frames) == 0);
+    assert!(std::mem::offset_of!(FfiAudioCommandReplayProgress, total_frames) == 8);
+    assert!(std::mem::offset_of!(FfiAudioCommandReplayProgress, sample_rate) == 16);
+    assert!(std::mem::offset_of!(FfiAudioCommandReplayProgress, channels) == 20);
+    assert!(std::mem::offset_of!(FfiAudioCommandReplayProgress, finished) == 22);
     assert!(std::mem::size_of::<FfiAudioProcessorFormat>() == 12);
     assert!(std::mem::offset_of!(FfiAudioProcessorFormat, max_frames) == 0);
     assert!(std::mem::offset_of!(FfiAudioProcessorFormat, channels) == 4);

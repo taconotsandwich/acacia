@@ -3,6 +3,18 @@ use super::*;
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_command_capture_start,
+        acacia_audio_command_capture_stop,
+        acacia_audio_command_capture_snapshot,
+        acacia_audio_command_capture_release,
+        acacia_audio_command_log_import,
+        acacia_audio_command_log_size,
+        acacia_audio_command_log_read,
+        acacia_audio_command_log_release,
+        acacia_audio_command_replay_create,
+        acacia_audio_command_replay_get_progress,
+        acacia_audio_command_replay_render,
+        acacia_audio_command_replay_release,
         acacia_audio_voice_get_ambisonic_options,
         acacia_audio_voice_set_ambisonic_rotation,
         acacia_audio_ambisonic_encoding_matrix,

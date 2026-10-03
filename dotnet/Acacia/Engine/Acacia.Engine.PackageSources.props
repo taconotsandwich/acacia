@@ -273,6 +273,9 @@
     <Compile Include="AudioCaptureTypes.cs" />
     <Compile Include="AudioClipAsset.cs" />
     <Compile Include="AudioClipAnalysis.cs" />
+    <Compile Include="AudioCommandCapture.cs" />
+    <Compile Include="AudioCommandCaptureLog.cs" />
+    <Compile Include="AudioCommandReplay.cs" />
     <Compile Include="AudioAutomation.cs" />
     <Compile Include="AudioClock.cs" />
     <Compile Include="AudioSchedule.cs" />
