@@ -5,7 +5,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-fn oscillator(id: u32, pan: f32) -> AudioCommand {
+pub(super) fn oscillator(id: u32, pan: f32) -> AudioCommand {
     AudioCommand::PlayOscillator {
         voice_id: VoiceId(id),
         oscillator: OscillatorOptions::default(),
@@ -17,7 +17,7 @@ fn oscillator(id: u32, pan: f32) -> AudioCommand {
     }
 }
 
-fn group(run: &Run) -> (Arc<GroupStart>, Arc<AtomicBool>) {
+pub(super) fn group(run: &Run) -> (Arc<GroupStart>, Arc<AtomicBool>) {
     let ready = Arc::new(AtomicBool::new(false));
     let gate = Arc::new(GroupStart::new(vec![Arc::clone(&ready)]));
     run.audio

@@ -7,7 +7,7 @@ const WAITING: u64 = u64::MAX;
 const CANCELLED: u64 = u64::MAX - 1;
 const REJECTED: u64 = u64::MAX - 2;
 
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum RecordedGroupGate {
     Waiting,
@@ -27,6 +27,7 @@ pub(crate) enum GroupStartState {
 /// primed. Only the render thread opens it, before rendering any group member.
 #[derive(Debug)]
 pub(crate) struct GroupStart {
+    pub(crate) id: u64,
     pub(crate) readiness: crate::command_capture::decision::DecisionTrace,
     producers: Box<[Arc<AtomicBool>]>,
     sample: AtomicU64,
@@ -37,7 +38,9 @@ pub(crate) struct GroupStart {
 
 impl GroupStart {
     pub(crate) fn new(producers: Vec<Arc<AtomicBool>>) -> Self {
+        static NEXT_ID: AtomicU64 = AtomicU64::new(1);
         Self {
+            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             readiness: Default::default(),
             producers: producers.into_boxed_slice(),
             sample: AtomicU64::new(WAITING),
@@ -179,3 +182,5 @@ impl GroupStart {
         )
     }
 }
+
+mod checkpoint;

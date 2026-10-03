@@ -12,7 +12,7 @@ pub use crate::spatial::{
     occlusion::RecordedOcclusionFilter,
     voice::{RecordedSpatialListener, RecordedSpatialVoice},
 };
-pub use checkpoint::AudioCheckpointStatus;
+pub use checkpoint::{AudioCheckpointStatus, RecordedGroupCheckpoint};
 pub(crate) mod stream;
 pub use analyzers::{
     AnalyzerRecording, RecordedAnalyzer, RecordedAnalyzerBlock, RecordedAnalyzerCommand,

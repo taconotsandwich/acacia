@@ -10,8 +10,10 @@ use std::{
 };
 
 mod graphs;
+pub(crate) mod groups;
 mod samples;
 mod streams;
+pub use groups::RecordedGroupCheckpoint;
 pub(crate) use samples::Samples;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,9 +33,10 @@ pub(crate) struct Checkpoint {
     length: AtomicUsize,
     compensation_length: AtomicUsize,
     graphs_length: AtomicUsize,
-    sample_bytes: AtomicUsize,
+    retained_bytes: AtomicUsize,
     samples: Samples,
     streams: streams::Streams,
+    groups: groups::Groups,
     state: AtomicU8,
     pub(crate) receipt: Arc<Receipt>,
 }
@@ -48,23 +51,27 @@ impl Checkpoint {
             length: AtomicUsize::new(0),
             compensation_length: AtomicUsize::new(0),
             graphs_length: AtomicUsize::new(0),
-            sample_bytes: AtomicUsize::new(0),
+            retained_bytes: AtomicUsize::new(0),
             samples: Samples::new(),
             streams: streams::Streams::new(inputs),
+            groups: groups::Groups::new(),
             state: AtomicU8::new(0),
             receipt: Arc::default(),
         }
     }
 
     pub(crate) fn capture(&self, mixer: &mut MixerEngine) {
-        let sample_bytes = Samples::bytes(mixer).unwrap_or(usize::MAX);
-        if sample_bytes > self.bytes.len() {
-            self.sample_bytes.store(self.bytes.len(), Ordering::Relaxed);
+        let retained = Samples::bytes(mixer)
+            .and_then(|bytes| bytes.checked_add(groups::Groups::bytes(mixer)))
+            .unwrap_or(usize::MAX);
+        if retained > self.bytes.len() {
+            self.retained_bytes
+                .store(self.bytes.len(), Ordering::Relaxed);
             self.state.store(3, Ordering::Release);
             return;
         }
-        self.sample_bytes.store(sample_bytes, Ordering::Relaxed);
-        let available = self.bytes.len() - sample_bytes;
+        self.retained_bytes.store(retained, Ordering::Relaxed);
+        let available = self.bytes.len() - retained;
         let compensation_length = match mixer
             .checkpoint_compensation()
             .map(|value| value.snapshot_size())
@@ -89,7 +96,7 @@ impl Checkpoint {
             self.state.store(3, Ordering::Release);
             return;
         }
-        if !self.streams.attach(mixer) {
+        if !self.streams.attach(mixer) || !self.groups.capture(mixer) {
             self.state.store(2, Ordering::Release);
             return;
         }
@@ -129,7 +136,7 @@ impl Checkpoint {
         }
         let state = self.state.load(Ordering::Acquire);
         let length = self.length.load(Ordering::Relaxed);
-        let retained = length + self.sample_bytes.load(Ordering::Relaxed);
+        let retained = length + self.retained_bytes.load(Ordering::Relaxed);
         if state != 1 {
             return (
                 if state == 3 {
@@ -157,6 +164,7 @@ impl Checkpoint {
                 }
                 if graphs::restore(&mut saved, &bytes[compensation_length..state_start])
                     && self.samples.restore(&mut saved)
+                    && self.groups.restore(&mut saved)
                 {
                     (Ready, retained, Some(saved))
                 } else {

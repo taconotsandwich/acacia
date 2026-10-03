@@ -19,6 +19,7 @@ mod borrowed;
 pub struct RecordedMixerVoice<P = RecordedPreparedVoice> {
     pub voice: P,
     pub physical_slot: Option<usize>,
+    pub group_start: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,6 +30,7 @@ pub struct RecordedMixerState<
     R = RecordedReverbZones,
     L = SpeakerLayout,
     C = Vec<u8>,
+    Q = Vec<crate::RecordedGroupCheckpoint>,
 > {
     pub position: AudioCommandApplication,
     pub graph: G,
@@ -37,6 +39,7 @@ pub struct RecordedMixerState<
     pub spatial: S,
     pub reverb: R,
     pub compensation: Option<C>,
+    pub groups: Q,
     pub limits: RenderLimits,
     pub layout: L,
     pub sample_rate: u32,
@@ -124,6 +127,11 @@ impl MixerEngine {
                 return Err(invalid());
             }
         }
+        let groups = crate::command_capture::checkpoint::groups::prepare(
+            &state.groups,
+            state.position.render_frame,
+        )?;
+        let mut used_groups = std::collections::BTreeSet::new();
         let graph = state
             .graph
             .prepare(&mut context.analyzers, &mut context.schedule)?;
@@ -146,6 +154,11 @@ impl MixerEngine {
                                 .voice
                                 .prepare(&state.layout, state.sample_rate, context)?;
                         voice.physical_slot = saved.physical_slot;
+                        if let Some(id) = saved.group_start {
+                            let gate = groups.get(&id).ok_or_else(invalid)?;
+                            used_groups.insert(id);
+                            voice.group_start = Some(Arc::clone(gate));
+                        }
                         Ok(voice)
                     })
                     .transpose()
@@ -164,6 +177,9 @@ impl MixerEngine {
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
+        if used_groups.len() != groups.len() {
+            return Err(invalid());
+        }
         let spatial = state
             .spatial
             .into_iter()

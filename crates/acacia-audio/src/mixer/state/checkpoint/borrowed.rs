@@ -28,9 +28,6 @@ impl<'a> BorrowedMixerState<'a> {
                 .flatten()
                 .map(|scheduled| &scheduled.voice),
         ) {
-            if voice.group_start.is_some() {
-                return None;
-            }
             if voice.pcm.iter().any(Option::is_some) {
                 return None;
             }
@@ -67,6 +64,7 @@ impl Serialize for BorrowedMixerState<'_> {
             // Binary history precedes this JSON in the checkpoint buffer and
             // is filled into the exported recording on the control thread.
             compensation: mixer.compensation.as_ref().map(|_| &[] as &[u8]),
+            groups: &[] as &[crate::RecordedGroupCheckpoint],
             limits: mixer.render_limits,
             layout: mixer.mix_layout.as_ref(),
             sample_rate: mixer.output_sample_rate,
@@ -96,6 +94,7 @@ impl Serialize for Voices<'_> {
                     .map(|voice| {
                         Ok::<_, S::Error>(RecordedMixerVoice {
                             physical_slot: voice.physical_slot,
+                            group_start: voice.group_start.as_ref().map(|gate| gate.id),
                             voice: BorrowedPreparedVoice::capture(voice)
                                 .ok_or_else(|| {
                                     serde::ser::Error::custom("voice state cannot be captured")

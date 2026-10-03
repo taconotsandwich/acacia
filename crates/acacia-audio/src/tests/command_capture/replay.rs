@@ -19,6 +19,8 @@ mod checkpoint_graph_replacement_streams;
 mod checkpoint_graph_replacements;
 #[path = "checkpoint_graphs.rs"]
 mod checkpoint_graphs;
+#[path = "checkpoint_groups.rs"]
+mod checkpoint_groups;
 #[path = "checkpoint_samples.rs"]
 mod checkpoint_samples;
 #[path = "checkpoint_seeks.rs"]
