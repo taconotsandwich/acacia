@@ -22,6 +22,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         "acacia-dev:backend_conformance:none",
         "acacia-dev:mutants:none",
         "acacia-dev:net_impairment:none",
+        "acacia-dev:run_steps:none",
         "acacia-editor-runtime:video_presentation:all(+editor-package-acacia-rendering,+editor-package-acacia-video)",
         "acacia-http:ffi:+ffi",
         "acacia-import:graph_pipeline:all(+acacia-graph,+acacia-rendering,+import-worker-fixtures)",

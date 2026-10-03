@@ -1,0 +1,568 @@
+#!/usr/bin/env bash
+# Runs the verifier steps a justfile declares, one at a time:
+#
+#   run-steps <justfile> check <tier> [--only <text>]... [--keep-going] [--log-dir <dir>]
+#   run-steps <justfile> plan <tier> [--only <text>]... [--json]
+#   run-steps <justfile> tiers
+#
+# A step is a public recipe with [metadata("id=<id>", "timeout=<seconds>")].
+# Its [group("<tier>")] attributes are its tiers and its doc comment is its
+# name. More metadata keys:
+#   host=<gate>[,<gate>]   every gate must hold: unix-desktop, macos-aarch64,
+#                          macos, linux-x86_64 or linux
+#   probe=<kind>[,<kind>]  recipe probe::<kind> exits 0 when the step can run
+#                          here and 77 when it cannot
+#   kind=<runner>          libtest, nextest or dotnet: passing without running
+#                          a test fails
+#   optional=true          the step being unavailable never fails its tier
+# A step depends only on steps, all listed before `&&`. They are its producers:
+# they run first, at most once, and the step runs only when they passed. A
+# public recipe with [metadata("rows=<family>")] prints more steps as JSON
+# lines, each run in the justfile's folder:
+#   {"id", "name", "command": [...], "timeout", "tiers": [...], "env": {},
+#    "unset": [], "host": [], "probe": [], "kind", "optional", "after": [ids]}
+#
+# Each step runs in a process group of its own with ACACIA_VERIFY_PROCESS_TOKEN
+# set, exits 0 to pass and 77 when it cannot run here, and is stopped at its
+# timeout: TERM, then KILL 10 s later. Unavailable fails the tier except in
+# tier `all` or for an optional step. The exit status is 0 when no step failed
+# the tier, 1 when one did, 2 for a usage or catalog error, and 128 plus the
+# signal number when INT or TERM stopped the run.
+
+set -uo pipefail
+
+IFS= read -r -d '' jq_defs <<'JQ' || true
+def gates: ["unix-desktop", "macos-aarch64", "macos", "linux-x86_64", "linux"];
+def kinds: ["libtest", "nextest", "dotnet"];
+def step_keys: ["id", "timeout", "host", "probe", "kind", "optional"];
+def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "probe", "kind", "optional", "after"];
+def text_list: type == "array" and all(.[]; type == "string");
+def variable: test("^[A-Za-z_][A-Za-z0-9_]*$");
+
+# The recipe at a namepath such as nested::build, or null.
+def recipe_at($namepath):
+  ($namepath | split("::")) as $path
+  | reduce $path[:-1][] as $module (.; .modules[$module]?) | .recipes[$path[-1]]?;
+def all_recipes: .recipes[]?, (.modules[]? | all_recipes);
+def metadata: [.attributes[]? | objects | .metadata[]?];
+def groups: [.attributes[]? | objects | .group // empty] | unique;
+def marked($key): metadata | any(startswith("\($key)="));
+# Dependencies name recipes of their own module.
+def resolve($namepath): . as $name | $namepath | split("::")[:-1] + [$name] | join("::");
+def list: if . == null or . == "" then [] else split(",") end;
+
+def fields($what):
+  reduce metadata[] as $entry ({fields: {}, errors: []};
+    ($entry | split("=")) as $parts
+    | if ($parts | length) < 2 then .errors += ["\($what): metadata `\($entry)` is not key=value"]
+      elif .fields | has($parts[0]) then .errors += ["\($what): metadata key `\($parts[0])` is given twice"]
+      else .fields[$parts[0]] = ($parts[1:] | join("=")) end);
+
+def recipe_step($steps):
+  .namepath as $namepath | "recipe `\($namepath)`" as $what
+  | fields($what) as $meta | $meta.fields as $m
+  | [.dependencies[].recipe | resolve($namepath)] as $deps
+  | {
+      id: $m.id, name: (.doc // $namepath), recipe: $namepath, command: null, family: null,
+      timeout: (($m.timeout // "") | if test("^[1-9][0-9]*$") then tonumber else null end),
+      tiers: groups, env: {}, unset: [], host: ($m.host | list), probe: ($m.probe | list),
+      kind: $m.kind, optional: ($m.optional == "true"), after: [$deps[] | $steps[.] // empty],
+      errors: [
+        $meta.errors[],
+        (($m | keys) - step_keys | .[] | "\($what): unknown metadata key `\(.)`"),
+        (if ($m.timeout // "") | test("^[1-9][0-9]*$") then empty
+         else "\($what): timeout must be a whole number of seconds" end),
+        (if $m.optional == null or ($m.optional | IN("true", "false")) then empty
+         else "\($what): optional must be true or false" end),
+        ($deps[] | select($steps[.] == null)
+         | "\($what): dependency `\(.)` is not a step; a step depends only on steps"),
+        (if ($deps | length) <= .priors then empty
+         else "\($what): dependencies after `&&` are not supported" end)
+      ]
+    };
+
+def row_step($where; $family; $groups):
+  . as $row
+  | {
+      id, name: (.name // .id), recipe: null, command, family: $family, timeout,
+      tiers: (.tiers | if text_list then unique else . end), env: (.env // {}),
+      unset: (.unset // []), host: (.host // []), probe: (.probe // []), kind,
+      optional: (.optional // false), after: (.after // []),
+      errors: [
+        ((keys - row_keys)[] | "\($where): unknown key `\(.)`"),
+        (if .id | type == "string" then empty else "\($where): id must be a string" end),
+        (if .name == null or (.name | type == "string") then empty else "\($where): name must be a string" end),
+        (if (.command | text_list) and (.command | length) > 0 then empty
+         else "\($where): command must be a non-empty array of strings" end),
+        (if .timeout | type == "number" and . > 0 and . == floor then empty
+         else "\($where): timeout must be a whole number of seconds" end),
+        (if .tiers | text_list then (.tiers - $groups)[] | "\($where): tier `\(.)` is not a group of its rows recipe"
+         else "\($where): tiers must be an array of strings" end),
+        (if .env // {} | type == "object" and all(.[]; type == "string")
+         then (.env // {} | keys[] | select(variable | not) | "\($where): `\(.)` is not a variable name")
+         else "\($where): env must map variable names to strings" end),
+        (if .unset // [] | text_list then (.unset // [] | .[] | select(variable | not) | "\($where): `\(.)` is not a variable name")
+         else "\($where): unset must be an array of strings" end),
+        ("host", "probe", "after" | select($row[.] != null and ($row[.] | text_list | not))
+         | "\($where): \(.) must be an array of strings"),
+        (if .kind == null or (.kind | type == "string") then empty else "\($where): kind must be a string" end),
+        (if .optional == null or (.optional | type == "boolean") then empty
+         else "\($where): optional must be true or false" end)
+      ]
+    };
+
+def family_steps($rows):
+  .namepath as $namepath | "recipe `\($namepath)`" as $what
+  | fields($what) as $meta | groups as $groups
+  | {errors: [$meta.errors[], (($meta.fields | keys) - ["rows"] | .[] | "\($what): unknown metadata key `\(.)`")]},
+    ($rows[] | select(.recipe == $namepath and (.line | test("^\\s*$") | not))
+     | "rows family `\($meta.fields.rows)` line \(.n)" as $where
+     | (.line | try fromjson catch null) as $row
+     | if $row | type == "object" then $row | row_step($where; $meta.fields.rows; $groups)
+       else {errors: ["\($where): not a JSON object"]} end);
+
+def families($dump; $summary):
+  $summary | splits("\\s+") | select(. != "") | select(. as $namepath | $dump | recipe_at($namepath) | marked("rows"));
+
+def catalog($dump; $summary; $rows):
+  [$summary | splits("\\s+") | select(. != "")] as $order
+  | ($order | map({key: ., value: true}) | from_entries) as $public
+  | [$dump | all_recipes | select(marked("id") or marked("rows"))] as $marked
+  | ([$marked[] | select(marked("id"))
+      | {key: .namepath, value: (metadata | map(select(startswith("id=")) | .[3:]) | first)}]
+     | from_entries) as $steps
+  | [($marked[] | select($public[.namepath] | not)
+      | {errors: ["recipe `\(.namepath)` is private; steps and rows recipes must be public"]}),
+     ($order[] as $namepath | $dump | recipe_at($namepath) | select(. != null)
+      | if marked("id") then recipe_step($steps) elif marked("rows") then family_steps($rows) else empty end)
+    ] as $entries
+  | [$entries[] | select(has("id"))] as $all
+  | [$all[] | select(.errors == [])] as $valid
+  | ($valid | map({key: .id, value: true}) | from_entries) as $known
+  | [$valid[] | "step `\(.id)`" as $what
+     | (if .id | test("^[a-z0-9][a-z0-9._-]*$") then empty
+        else "\($what): ids take lowercase letters, digits, `.`, `_` and `-`" end),
+       (.host[] | select(IN(gates[]) | not) | "\($what): unknown host gate `\(.)`"),
+       (.probe[] | select(. as $kind | $dump | recipe_at("probe::\($kind)") == null)
+        | "\($what): probe `\(.)` has no recipe probe::\(.)"),
+       (if .kind == null or (.kind | IN(kinds[])) then empty else "\($what): unknown kind `\(.kind)`" end),
+       (.after[] | select($known[.] | not) | "\($what): after names unknown step `\(.)`")] as $checks
+  | [$all[] | .id | strings] as $ids
+  | ($valid | map({key: .id, value: [.after[] | select($known[.])]}) | from_entries
+     | until(all(.[]; . != []);
+         [to_entries[] | select(.value == []) | .key] as $free
+         | with_entries(select(.value != []) | .value -= $free))
+     | keys) as $cycle
+  | {errors: [
+      $entries[].errors[], $checks[],
+      ($ids | group_by(.)[] | select(length > 1) | "step `\(.[0])` is declared \(length) times"),
+      (if $cycle == [] then empty else "steps wait for each other in a cycle: \($cycle | join(", "))" end)],
+     steps: [$all[] | del(.errors)]};
+
+# Producers first, each step once, otherwise in catalog order.
+def order($steps; $ids):
+  ($steps | map({key: .id, value: .}) | from_entries) as $by_id
+  | def visit($id):
+      if .seen[$id] then .
+      else .seen[$id] = true | reduce $by_id[$id].after[] as $producer (.; visit($producer)) | .order += [$id] end;
+    reduce $ids[] as $id ({seen: {}, order: []}; visit($id)) | [.order[] | $by_id[.]];
+
+def selection($steps; $tier; $only):
+  ([$steps[].tiers[]] | unique) as $tiers
+  | if any($tiers[]; . == $tier) | not then {error: "unknown tier `\($tier)`; known tiers: \($tiers | join(", "))"}
+    else [$steps[] | select(any(.tiers[]; . == $tier))] as $base
+      | [$only[] | select(ascii_downcase as $filter | any($base[]; .id | contains($filter)) | not) | "`--only=\(.)`"]
+        as $unmatched
+      | if $unmatched != [] then
+          {error: "step filters did not match any verifier step in the catalog: \($unmatched | join(", "))"}
+        else ($only | map(ascii_downcase)) as $filters
+          | [$base[] | select($filters == [] or (.id as $id | any($filters[]; . as $filter | $id | contains($filter))))]
+            as $chosen
+          | if $chosen == [] then {error: "step filters selected no steps"} else {steps: order($steps; [$chosen[].id])} end
+        end
+    end;
+
+def plan_text($tier):
+  "tier \($tier): \(length) step\(if length == 1 then "" else "s" end)",
+  (.[] | "\(.id)  \(.name)  (\([
+      "timeout \(.timeout)s",
+      (.host | select(. != []) | "host \(join(","))"),
+      (.probe | select(. != []) | "probe \(join(","))"),
+      (.kind // empty | "kind \(.)"),
+      (select(.optional) | "optional"),
+      (.after | select(. != []) | "after \(join(","))")
+    ] | join("; ")))");
+
+def tier_counts: [.[].tiers[]] | group_by(.)[] | "\(.[0]) \(length)";
+
+def script($justfile; $root):
+  if .recipe != null then [["just", "--no-deps", "--justfile", $justfile, .recipe]]
+  else
+    [["cd", $root], (.unset | select(. != []) | ["unset", "-v"] + .),
+     (.env | to_entries[] | ["export", "\(.key)=\(.value)"]), ["exec"] + .command]
+  end
+  | map(@sh) | join(" && ");
+
+def bash_arrays($justfile; $root):
+  ([.[].id] | to_entries | map({key: .value, value: .key}) | from_entries) as $index
+  | def array($name; f): "\($name)=(\(map(f | tostring | @sh) | join(" ")))";
+    array("ids"; .id), array("timeouts"; .timeout), array("hosts"; .host | join(" ")),
+    array("probes"; .probe | join(" ")), array("kinds"; .kind // ""), array("optionals"; .optional),
+    array("producers"; [.after[] | $index[.] | tostring] | join(" ")), array("scripts"; script($justfile; $root));
+JQ
+
+usage() {
+    printf '%s\n' \
+        'usage: run-steps <justfile> check <tier> [--only <text>]... [--keep-going] [--log-dir <dir>]' \
+        '       run-steps <justfile> plan <tier> [--only <text>]... [--json]' \
+        '       run-steps <justfile> tiers' >&2
+    exit 2
+}
+
+die() {
+    printf 'run-steps: %s\n' "$1" >&2
+    exit 2
+}
+
+[ $# -ge 2 ] || usage
+justfile=$1
+mode=$2
+shift 2
+tier=
+case "$mode" in
+check | plan)
+    [ $# -ge 1 ] || usage
+    tier=$1
+    shift
+    ;;
+tiers) ;;
+*) usage ;;
+esac
+
+only='[]'
+keep_going=0
+json=0
+log_dir=
+add_filter() {
+    only=$(jq -c --arg filter "$1" '. + [$filter]' <<<"$only") || die "cannot read the step filters"
+}
+while [ $# -gt 0 ]; do
+    case "$mode $1" in
+    "check --only" | "plan --only")
+        [ $# -ge 2 ] || usage
+        add_filter "$2"
+        shift
+        ;;
+    "check --only="* | "plan --only="*) add_filter "${1#--only=}" ;;
+    "check --keep-going") keep_going=1 ;;
+    "check --log-dir")
+        [ $# -ge 2 ] || usage
+        log_dir=$2
+        shift
+        ;;
+    "check --log-dir="*) log_dir=${1#--log-dir=} ;;
+    "plan --json") json=1 ;;
+    *) usage ;;
+    esac
+    shift
+done
+
+command -v jq >/dev/null || die "jq is not on PATH"
+command -v just >/dev/null || die "just is not on PATH"
+[ -f "$justfile" ] || die "no justfile at $justfile"
+root=$(cd "$(dirname "$justfile")" && pwd -P) || die "cannot enter the folder of $justfile"
+justfile=$root/$(basename "$justfile")
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/run-steps.XXXXXX") || die "cannot create a temporary folder"
+job=
+dog=
+cleanup() {
+    [ -z "$job" ] || stop_group "$job"
+    [ -z "$dog" ] || kill -TERM -- -"$dog" 2>/dev/null
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+
+# The catalog: the justfile's steps in --summary order, with each rows
+# recipe's steps in its place.
+just --justfile "$justfile" --dump --dump-format json >"$tmp/dump.json" || die "cannot read $justfile"
+just --justfile "$justfile" --summary --unsorted >"$tmp/summary.txt" || die "cannot list the recipes of $justfile"
+families=$(jq -r --rawfile summary "$tmp/summary.txt" "$jq_defs"' . as $dump | families($dump; $summary)' \
+    "$tmp/dump.json") || die "cannot read the rows recipes of $justfile"
+: >"$tmp/rows.jsonl"
+for family in $families; do
+    just --justfile "$justfile" "$family" >"$tmp/family.txt" || die "rows recipe \`$family\` failed"
+    jq -R -c --arg recipe "$family" '{recipe: $recipe, n: input_line_number, line: .}' "$tmp/family.txt" \
+        >>"$tmp/rows.jsonl" || die "cannot read the output of rows recipe \`$family\`"
+done
+jq -n --slurpfile dump "$tmp/dump.json" --rawfile summary "$tmp/summary.txt" --slurpfile rows "$tmp/rows.jsonl" \
+    "$jq_defs"' catalog($dump[0]; $summary; $rows)' >"$tmp/catalog.json" || die "cannot build the step catalog"
+if ! jq -e '.errors == []' "$tmp/catalog.json" >/dev/null; then
+    jq -r '.errors[] | "run-steps: \(.)"' "$tmp/catalog.json" >&2
+    exit 2
+fi
+
+if [ "$mode" = tiers ]; then
+    jq -r "$jq_defs"' .steps | tier_counts' "$tmp/catalog.json"
+    exit 0
+fi
+
+jq -n --slurpfile catalog "$tmp/catalog.json" --arg tier "$tier" --argjson only "$only" \
+    "$jq_defs"' selection($catalog[0].steps; $tier; $only)' >"$tmp/selection.json" || die "cannot select steps"
+error=$(jq -r '.error // empty' "$tmp/selection.json")
+[ -z "$error" ] || die "$error"
+
+if [ "$mode" = plan ]; then
+    if [ "$json" = 1 ]; then
+        jq --arg tier "$tier" --argjson only "$only" '{tier: $tier, only: $only, steps}' "$tmp/selection.json"
+    else
+        jq -r --arg tier "$tier" "$jq_defs"' .steps | plan_text($tier)' "$tmp/selection.json"
+    fi
+    exit 0
+fi
+
+jq -r --arg justfile "$justfile" --arg root "$root" "$jq_defs"' .steps | bash_arrays($justfile; $root)' \
+    "$tmp/selection.json" >"$tmp/steps.sh" || die "cannot read the selected steps"
+. "$tmp/steps.sh"
+
+if [ -z "$log_dir" ]; then
+    log_dir=$root/target/acacia-dev/run-steps/$(date +%Y%m%d-%H%M%S)-$$
+fi
+mkdir -p "$log_dir" || die "cannot create $log_dir"
+log_dir=$(cd "$log_dir" && pwd -P) || die "cannot enter $log_dir"
+
+host_os=$(uname -s)
+host_arch=$(uname -m)
+gate_holds() {
+    case "$1" in
+    macos) [ "$host_os" = Darwin ] ;;
+    macos-aarch64) [ "$host_os" = Darwin ] && [ "$host_arch" = arm64 ] ;;
+    linux) [ "$host_os" = Linux ] ;;
+    linux-x86_64) [ "$host_os" = Linux ] && [ "$host_arch" = x86_64 ] ;;
+    unix-desktop) gate_holds macos-aarch64 || gate_holds linux-x86_64 ;;
+    *) return 1 ;;
+    esac
+}
+
+size() {
+    wc -c <"$log" | tr -d ' '
+}
+
+# The last line printed after the offset, without just's own report of the
+# recipe's exit status.
+last_line() {
+    tail -c +"$(($1 + 1))" "$log" | awk '/^error: recipe `[^`]*` failed/ { next } NF { line = $0 } END { print line }'
+}
+
+# How many tests the output after the offset reports running.
+tests_run() {
+    tail -c +"$(($2 + 1))" "$log" | awk -v kind="$1" '
+        { gsub(/\033\[[0-9;]*[A-Za-z]/, "") }
+        kind == "libtest" && /^test result: / {
+            for (i = 2; i <= NF; i++) if ($i == "passed;" || $i == "failed;") total += $(i - 1)
+        }
+        kind == "nextest" && /^ *Summary \[/ { summary = $0 }
+        kind == "dotnet" && /^ *Total tests: [0-9]+/ { total += $3 }
+        kind == "dotnet" && /^(Passed|Failed)! / && match($0, /Total: *[0-9]+/) {
+            count = substr($0, RSTART, RLENGTH)
+            sub(/^Total: */, "", count)
+            total += count
+        }
+        END {
+            if (kind == "nextest" && match(summary, /[0-9]+(\/[0-9]+)? tests? run:/)) {
+                total = substr(summary, RSTART, RLENGTH) + 0
+            }
+            print total + 0
+        }'
+}
+
+# Stops what is left of a process group: TERM, then KILL 10 s later.
+stop_group() {
+    local tries=0
+    kill -TERM -- -"$1" 2>/dev/null || return 0
+    while kill -0 -- -"$1" 2>/dev/null; do
+        if [ "$tries" -eq 100 ]; then
+            kill -KILL -- -"$1" 2>/dev/null
+        elif [ "$tries" -eq 200 ]; then
+            printf 'run-steps: process group %s outlived KILL\n' "$1" >&2
+            return
+        fi
+        tries=$((tries + 1))
+        sleep 0.1
+    done
+}
+
+# After the delay, marks the job as timed out and stops its group.
+watch() {
+    set -m
+    (
+        sleep "$1"
+        : >"$tmp/timed-out"
+        kill -TERM -- -"$job"
+        sleep 10
+        kill -KILL -- -"$job"
+    ) </dev/null >/dev/null 2>&1 &
+    dog=$!
+    set +m
+}
+
+unwatch() {
+    kill -TERM -- -"$dog" 2>/dev/null
+    wait "$dog" 2>/dev/null
+    dog=
+}
+
+# Waits for the job's leader to exit, through any further signals.
+reap() {
+    local seen
+    while :; do
+        seen=$signals
+        wait "$job" 2>/dev/null
+        [ "$signals" != "$seen" ] || return 0
+    done
+}
+
+# Runs a script in a process group of its own with its output appended to the
+# step's log. Leaves the exit status in $status and how the script ended in
+# $ended: exited, timed-out or interrupted.
+run_group() {
+    local remaining=$((deadline - SECONDS))
+    status=
+    if [ -n "$interrupted" ]; then
+        ended=interrupted
+        return
+    elif [ "$remaining" -le 0 ]; then
+        ended=timed-out
+        return
+    fi
+    sequence=$((sequence + 1))
+    rm -f "$tmp/timed-out"
+    set -m
+    (
+        export ACACIA_VERIFY_PROCESS_TOKEN="acacia-verify-$$-$sequence-$run_id"
+        eval "$1"
+    ) </dev/null >>"$log" 2>&1 &
+    job=$!
+    set +m
+    watch "$remaining"
+    [ -n "$interrupted" ] || wait "$job" 2>/dev/null
+    status=$?
+    if [ -n "$interrupted" ]; then
+        ended=interrupted
+        unwatch
+        watch 0
+        reap
+    elif [ -e "$tmp/timed-out" ]; then
+        ended=timed-out
+    else
+        ended=exited
+    fi
+    unwatch
+    stop_group "$job"
+    job=
+}
+
+finish() {
+    outcome=$1
+    reason=$2
+}
+
+run_step() {
+    local gate producer kind offset message
+    for gate in ${hosts[$1]}; do
+        gate_holds "$gate" || {
+            finish unavailable "host gate \`$gate\` does not hold on $host_os $host_arch"
+            return
+        }
+    done
+    for producer in ${producers[$1]}; do
+        [ "${results[producer]}" = passed ] || {
+            finish failed "producer \`${ids[producer]}\` did not pass"
+            return
+        }
+    done
+    for kind in ${probes[$1]}; do
+        printf 'run-steps: probe::%s\n' "$kind" >>"$log"
+        offset=$(size)
+        run_group "just --justfile $(printf %q "$justfile") $(printf %q "probe::$kind")"
+        message=$(last_line "$offset")
+        case "$ended:$status" in
+        exited:0) continue ;;
+        exited:77) finish unavailable "probe \`$kind\`: ${message:-exit 77}" ;;
+        exited:*) finish failed "probe \`$kind\` failed with exit $status${message:+: $message}" ;;
+        timed-out:*) finish timed-out "probe \`$kind\` outlived the ${timeouts[$1]}s timeout" ;;
+        *) finish failed interrupted ;;
+        esac
+        return
+    done
+    offset=$(size)
+    run_group "${scripts[$1]}"
+    case "$ended:$status" in
+    exited:0)
+        if [ -n "${kinds[$1]}" ] && [ "$(tests_run "${kinds[$1]}" "$offset")" = 0 ]; then
+            finish failed "ran 0 tests"
+        else
+            finish passed ""
+        fi
+        ;;
+    exited:77)
+        message=$(last_line "$offset")
+        finish unavailable "${message:-exit 77}"
+        ;;
+    exited:*) finish failed "exit $status" ;;
+    timed-out:*) finish timed-out "outlived the ${timeouts[$1]}s timeout" ;;
+    *) finish failed interrupted ;;
+    esac
+}
+
+fails_tier() {
+    case "$outcome" in
+    passed) return 1 ;;
+    unavailable) [ "$tier" != all ] && [ "${optionals[$1]}" != true ] ;;
+    *) return 0 ;;
+    esac
+}
+
+run_id=$(date +%s)$(printf '%05d' "$RANDOM")
+sequence=0
+interrupted=
+signals=0
+trap 'interrupted=130 signals=$((signals + 1))' INT
+trap 'interrupted=143 signals=$((signals + 1))' TERM
+
+count=${#ids[@]}
+results=()
+passed=0 failed=0 timed_out=0 unavailable=0 failing=0
+steps=steps
+[ "$count" != 1 ] || steps=step
+printf 'run-steps: tier %s, %s %s, logs in %s\n' "$tier" "$count" "$steps" "$log_dir"
+i=0
+while [ "$i" -lt "$count" ] && [ -z "$interrupted" ]; do
+    id=${ids[i]}
+    log=$log_dir/$id.log
+    : >"$log"
+    started=$SECONDS
+    deadline=$((SECONDS + timeouts[i]))
+    run_step "$i"
+    results[i]=$outcome
+    case "$outcome" in
+    passed) passed=$((passed + 1)) ;;
+    failed) failed=$((failed + 1)) ;;
+    timed-out) timed_out=$((timed_out + 1)) ;;
+    unavailable) unavailable=$((unavailable + 1)) ;;
+    esac
+    line=$(printf '%-11s %s %ss' "$outcome" "$id" "$((SECONDS - started))")
+    [ "$outcome" = passed ] || line="$line $log"
+    [ -z "$reason" ] || line="$line ($reason)"
+    printf '%s\n' "$line"
+    printf 'run-steps: %s%s\n' "$outcome" "${reason:+ ($reason)}" >>"$log"
+    i=$((i + 1))
+    if fails_tier "$((i - 1))"; then
+        failing=1
+        [ "$keep_going" = 1 ] || break
+    fi
+done
+printf 'run-steps: %s passed, %s failed, %s timed out, %s unavailable, %s not run\n' \
+    "$passed" "$failed" "$timed_out" "$unavailable" "$((count - i))"
+[ -z "$interrupted" ] || exit "$interrupted"
+exit "$failing"

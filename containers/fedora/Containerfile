@@ -80,8 +80,9 @@ ENV LANG=en_US.UTF-8 \
 
 # System packages: what the workspace needs to build and test on Fedora and to
 # reach the host's session, plus what a container needs that a desktop already
-# has: process and file tools, jq for reading global.json, ICU and Kerberos for
-# dotnet, the English langpack, and node from the Fedora repos.
+# has: process and file tools, jq for reading global.json and running the step
+# runner, ICU and Kerberos for dotnet, the English langpack, and node from the
+# Fedora repos.
 #
 # mesa-vulkan-drivers also installs ICD manifests for SoC hardware no x86_64 box
 # can have. Those are not inert: the Vulkan loader opens every manifest it finds,

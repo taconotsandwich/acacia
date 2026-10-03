@@ -99,6 +99,7 @@ fi
 check dotnet "$ACACIA_IMAGE_DOTNET" dotnet --version
 check just "just $ACACIA_IMAGE_JUST" just --version
 check node "" node --version
+check jq "" jq --version
 check cargo-deny "$ACACIA_IMAGE_CARGO_DENY" cargo deny --version
 check cargo-machete "$ACACIA_IMAGE_CARGO_MACHETE" cargo machete --version
 check cargo-hack "" bash -c 'test "$(cargo hack --version)" = "cargo-hack $1"' -- "$ACACIA_IMAGE_CARGO_HACK"
