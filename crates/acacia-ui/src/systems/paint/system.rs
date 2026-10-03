@@ -66,6 +66,7 @@ pub fn ui_paint_system(world: &mut World) {
         // preedit are drawn from; no other field has any of the three on
         // screen.
         let focused_field = focused_node.and_then(|node| state.text_fields.get(&node));
+        let caret_shown = focused_node.is_none_or(|node| state.caret_blink.shown(node));
         paint_node_cached(
             MountedDom {
                 dom: &state.dom,
@@ -82,6 +83,7 @@ pub fn ui_paint_system(world: &mut World) {
             &state.compositor_opacity,
             focused_node,
             focused_field,
+            caret_shown,
             &state.generated,
             root,
             ChildSpace::root(),
@@ -113,6 +115,7 @@ pub fn ui_paint_system(world: &mut World) {
                 &state.compositor_opacity,
                 focused_node,
                 focused_field,
+                caret_shown,
                 &state.generated,
                 popup.node,
                 ChildSpace::root(),

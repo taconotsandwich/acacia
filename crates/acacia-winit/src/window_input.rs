@@ -57,9 +57,18 @@ pub(crate) fn adapt_gameplay_input(frame: &WindowInputFrame, mut emit: impl FnMu
 
 /// Replay one window frame's text facts as gameplay text input, in the order
 /// the platform reported them, so a commit that ends a composition stays after
-/// the preedit it replaces.
-pub(crate) fn adapt_gameplay_text(frame: &WindowInputFrame, mut emit: impl FnMut(TextInputEvent)) {
+/// the preedit it replaces. A window that asked for no text input
+/// (`text_input_enabled` false) gives gameplay no committed text, although its
+/// frame keeps it for the UI.
+pub(crate) fn adapt_gameplay_text(
+    frame: &WindowInputFrame,
+    text_input_enabled: bool,
+    mut emit: impl FnMut(TextInputEvent),
+) {
     for event in frame.text_events() {
+        if !text_input_enabled && matches!(event, WindowTextEvent::Committed(_)) {
+            continue;
+        }
         emit(match event {
             WindowTextEvent::CompositionStarted => TextInputEvent::CompositionEnabled,
             WindowTextEvent::CompositionUpdated { text, selection } => TextInputEvent::Preedit {

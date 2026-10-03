@@ -18,6 +18,7 @@ include!("interaction_policy.rs");
 include!("window_partition.rs");
 include!("window_views.rs");
 include!("window_routing.rs");
+mod caret_blink;
 mod pointer_hover;
 mod press_focus;
 mod wheel_motion;

@@ -12,6 +12,7 @@ use crate::mounted::MountedDom;
 mod accessibility;
 pub(crate) mod animation;
 mod canvas_sync;
+pub(crate) mod caret;
 pub(crate) mod controls;
 pub(crate) mod coordinates;
 pub(crate) mod inline_layout;

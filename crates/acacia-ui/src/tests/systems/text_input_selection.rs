@@ -55,8 +55,8 @@ fn tap_keys(world: &mut World, held: &[&str], keys: &[&str]) {
     key_frame(world, IN_FIELD, held);
 }
 
-/// The rectangles a control paints on top of its box: the selection highlight
-/// first, then the caret.
+/// The rectangles a control paints on top of its box: the selection highlight,
+/// or the caret when nothing is selected.
 fn control_rects(
     world: &World,
     entity: acacia_core::Entity,
@@ -233,7 +233,7 @@ fn a_shifted_press_extends_from_the_caret_the_field_already_had() {
 }
 
 #[test]
-fn a_selected_range_paints_a_translucent_highlight_under_the_caret() {
+fn a_selected_range_paints_a_translucent_highlight_and_no_caret() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
     let start = caret_x_at(&mut world, entity, input, 1);
     let end = caret_x_at(&mut world, entity, input, 5);
@@ -250,11 +250,10 @@ fn a_selected_range_paints_a_translucent_highlight_under_the_caret() {
     let rects = control_rects(&world, entity, input);
     assert_eq!(
         rects.len(),
-        2,
-        "a selected range paints one highlight plus the caret"
+        1,
+        "a selected range paints its highlight and no caret over it"
     );
     let highlight = rects[0];
-    let caret = rects[1];
     assert!(
         (highlight.position[0] - start).abs() < 0.5,
         "the highlight starts at the anchor's caret position"
@@ -267,7 +266,13 @@ fn a_selected_range_paints_a_translucent_highlight_under_the_caret() {
         highlight.color[3] > 0.0 && highlight.color[3] < 1.0,
         "the glyphs have to read through the highlight"
     );
-    assert!((caret.position[0] - end).abs() < 0.5);
+
+    pointer_frame(&mut world, [end, 14.0], &[]);
+    tap_keys(&mut world, &[], &["End"]);
+    placeholder_frame(&mut world);
+    let rects = control_rects(&world, entity, input);
+    assert_eq!(rects.len(), 1, "a collapsed selection paints its caret again");
+    let caret = rects[0];
     assert_eq!(
         highlight.position[1], caret.position[1],
         "highlight and caret stand in one line box"

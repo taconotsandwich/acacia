@@ -69,7 +69,12 @@ input { appearance: none; width: 150px; height: 24px; }
     assert!(!control_rects(&world, entity, input).is_empty());
     key_frame(&mut world, [10.0, 10.0], &["LeftShift", "Home"]);
     ui_paint_system(&mut world);
-    assert!(control_rects(&world, entity, input).len() > 1);
+    let rects = control_rects(&world, entity, input);
+    assert_eq!(rects.len(), 1, "a selection paints its highlight alone");
+    assert!(
+        rects[0].size[0] > 1.5,
+        "the highlight spans the text, not a caret's width"
+    );
 }
 
 #[test]

@@ -217,6 +217,7 @@ pub(super) fn paint_node_cached(
     compositor_opacity: &HashMap<u32, f32>,
     focused_node: Option<u32>,
     focused_field: Option<&TextFieldState>,
+    caret_shown: bool,
     generated: &GeneratedBoxes,
     idx: u32,
     space: ChildSpace,
@@ -307,6 +308,7 @@ pub(super) fn paint_node_cached(
         text: control_text,
         focused: focused_node == Some(idx),
         caret: control_caret,
+        caret_shown,
         selection: control_selection,
         composition_range,
     };
@@ -501,6 +503,7 @@ pub(super) fn paint_node_cached(
             compositor_opacity,
             focused_node,
             focused_field,
+            caret_shown,
             generated,
             child_idx,
             ChildSpace::from(coordinates),

@@ -303,6 +303,8 @@ pub struct MountedUiInstance {
     /// the canvas the pointer is over rather than about the tooltip, which is
     /// not open yet and has nowhere to keep it.
     pub(crate) tooltip_hover: Option<TooltipHover>,
+    /// Where the focused field's caret is in its blink.
+    pub(crate) caret_blink: crate::systems::caret::CaretBlink,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
     pub compositor_opacity: HashMap<u32, f32>,
     /// What each of the document's binding slots last committed, in slot order.
@@ -401,6 +403,7 @@ impl MountedUiInstance {
             split_grabs: Vec::new(),
             wheel_boxes: BTreeMap::new(),
             tooltip_hover: None,
+            caret_blink: Default::default(),
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),
         };

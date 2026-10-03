@@ -57,6 +57,8 @@ pub(super) struct TextInputPaintState<'a> {
     pub(super) text: &'a str,
     pub(super) focused: bool,
     pub(super) caret: usize,
+    /// Whether the caret is in the shown half of its blink.
+    pub(super) caret_shown: bool,
     /// Selected bytes of the displayed text, empty for a plain caret.
     pub(super) selection: std::ops::Range<usize>,
     pub(super) composition_range: Option<std::ops::Range<usize>>,
@@ -414,6 +416,11 @@ pub(super) fn append_control_parts(
                     ));
                 }
             }
+            // Slint draws no caret over selected text, and a caret between
+            // blinks is not drawn either. A preedit keeps its caret, which
+            // marks where the input method is composing.
+            let selecting =
+                text_input.composition_range.is_none() && !text_input.selection.is_empty();
             // Uncommitted text is underlined for its whole length, which is how
             // a preedit reads as text the input method still holds.
             if let Some(range) = text_input.composition_range {
@@ -429,14 +436,16 @@ pub(super) fn append_control_parts(
                     }
                 }
             }
-            let caret = text_input_caret(&line, shaped, text_input.text, text_input.caret);
-            geo.control_rects.push(fill_rect(
-                caret.x,
-                caret.y,
-                caret.width,
-                caret.height,
-                paint_color([color.r, color.g, color.b, alpha], opacity),
-            ));
+            if text_input.caret_shown && !selecting {
+                let caret = text_input_caret(&line, shaped, text_input.text, text_input.caret);
+                geo.control_rects.push(fill_rect(
+                    caret.x,
+                    caret.y,
+                    caret.width,
+                    caret.height,
+                    paint_color([color.r, color.g, color.b, alpha], opacity),
+                ));
+            }
         }
         // A progress bar is no control kind -- nothing presses one -- so its
         // parts are appended beside the kinds rather than among them.

@@ -82,9 +82,18 @@ fn frames_with(events: &[WindowEvent]) -> WindowInputFrames {
 /// Fold backend events into per-window frames, then adapt one window's text the
 /// way the frame boundary does for the primary window.
 fn adapt_text(window: WindowId, events: &[WindowEvent]) -> Vec<TextInputEvent> {
+    adapt_text_requested(window, true, events)
+}
+
+/// [`adapt_text`] for a window whose text-input request is `text_input_enabled`.
+fn adapt_text_requested(
+    window: WindowId,
+    text_input_enabled: bool,
+    events: &[WindowEvent],
+) -> Vec<TextInputEvent> {
     let mut adapted = Vec::new();
     if let Some(frame) = frames_with(events).get(window) {
-        adapt_gameplay_text(frame, |event| adapted.push(event));
+        adapt_gameplay_text(frame, text_input_enabled, |event| adapted.push(event));
     }
     adapted
 }
@@ -309,6 +318,35 @@ fn text_reported_for_another_window_never_reaches_gameplay() {
     );
 
     assert!(adapted.is_empty());
+}
+
+#[test]
+fn text_committed_before_the_window_asks_for_text_stays_in_its_frame_but_not_gameplay() {
+    // A press focuses a field, and the window asks for text only from the next
+    // frame; the keys typed in between are still the window's text.
+    let events = [
+        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
+        text(
+            PRIMARY_WINDOW_ID,
+            WindowTextEvent::Committed("7".to_owned()),
+        ),
+    ];
+    let frames = frames_with(&events);
+    assert_eq!(
+        frames
+            .get(PRIMARY_WINDOW_ID)
+            .map(|frame| frame.committed_text()),
+        Some("7"),
+        "the UI reads the text after the press that focused its field"
+    );
+    assert!(
+        adapt_text_requested(PRIMARY_WINDOW_ID, false, &events).is_empty(),
+        "gameplay hears no text while the window asks for none"
+    );
+    assert_eq!(
+        adapt_text_requested(PRIMARY_WINDOW_ID, true, &events),
+        vec![TextInputEvent::Commit("7".to_owned())]
+    );
 }
 
 #[test]

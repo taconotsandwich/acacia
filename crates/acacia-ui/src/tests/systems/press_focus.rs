@@ -156,3 +156,47 @@ fn a_press_on_an_open_menu_focuses_nothing_it_was_written_inside() {
         "a menu is over the document it was written in, so a press on it focuses nothing there"
     );
 }
+
+#[test]
+fn text_typed_with_the_press_that_focuses_a_field_lands_in_that_field() {
+    let (mut world, canvas) = navigation_world(PRESS_DOC);
+    let field = node_index(&world, canvas, "#field");
+
+    // A slow frame leaves the press and the keys typed after it to arrive
+    // together, before any frame has told the platform the window takes text.
+    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(PRIMARY_WINDOW_ID, ON_FIELD, &["LeftButton"]);
+    window_text(
+        &mut world,
+        PRIMARY_WINDOW_ID,
+        acacia_window::WindowTextEvent::Committed("12".to_owned()),
+    );
+    route_frame(&mut world);
+    assert_eq!(focused(&world, canvas), Some(field));
+    assert_eq!(
+        canvas_text(&world, canvas, field).as_deref(),
+        Some("12"),
+        "the press focuses the field before the keys typed after it are read"
+    );
+
+    // The keys typed while the focusing frame ran arrive with the release.
+    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(PRIMARY_WINDOW_ID, ON_FIELD, &[]);
+    window_text(
+        &mut world,
+        PRIMARY_WINDOW_ID,
+        acacia_window::WindowTextEvent::Committed("3".to_owned()),
+    );
+    route_frame(&mut world);
+    assert_eq!(canvas_text(&world, canvas, field).as_deref(), Some("123"));
+}
+
+/// The text `node` on `canvas` holds.
+fn canvas_text(world: &World, canvas: acacia_core::Entity, node: u32) -> Option<String> {
+    world
+        .resource::<UiDocumentStore>()
+        .get(canvas)
+        .and_then(|state| state.direct_text_content(node))
+}
