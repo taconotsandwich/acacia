@@ -96,21 +96,29 @@ fn plugin_without_output_drains_its_bounded_command_queue() {
 
     app.update();
 
-    assert_eq!(
-        app.world
-            .resource::<AudioNoOutputSink>()
-            .engine
-            .lock()
-            .unwrap()
-            .master_volume,
-        0.25
-    );
+    app.world
+        .resource::<AudioState>()
+        .try_send(AudioCommand::PlayVoice {
+            voice_id: VoiceId(1),
+            source: crate::VoiceSource::Buffer,
+            clip_data: vec![1.0; 16].into(),
+            clip_sample_rate: 48_000,
+            clip_channels: 2,
+            start: crate::VoiceStart::default(),
+        })
+        .unwrap();
+    let output = app.world.resource_mut::<AudioNoOutputSink>().render(4);
+    assert!(output.iter().any(|sample| sample.abs() > 0.0));
     assert!(
         app.world
             .resource::<AudioState>()
             .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
             .is_ok()
     );
+    let louder = app.world.resource_mut::<AudioNoOutputSink>().render(4);
+    for (before, after) in output.iter().zip(louder) {
+        assert!((after - 2.0 * before).abs() < 1e-7);
+    }
 }
 
 #[test]

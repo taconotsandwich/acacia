@@ -51,6 +51,40 @@ fn an_offline_render_mixes_the_queued_voices_and_moves_the_clock() {
     assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 1000);
 }
 
+#[test]
+fn pausing_before_the_first_manual_render_does_not_start_playback() {
+    let mut app = offline_app();
+    play_ramp(&app);
+    app.world.resource::<AudioClock>().0.set_paused(true);
+    let output = app.world.resource_mut::<AudioNoOutputSink>().render(17);
+    assert_eq!(output, [0.0; 34]);
+    assert!(app.world.resource::<AudioClock>().0.is_paused());
+    assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 0);
+    app.world.resource::<AudioClock>().0.set_paused(false);
+    let output = app.world.resource_mut::<AudioNoOutputSink>().render(17);
+    assert!(output.iter().any(|sample| sample.abs() > 0.0));
+    assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 17);
+}
+
+#[test]
+fn manual_render_applies_more_than_one_realtime_command_batch_before_mixing() {
+    let mut app = offline_app();
+    play_ramp(&app);
+    let state = app.world.resource::<AudioState>();
+    for _ in 0..300 {
+        state
+            .try_send(AudioCommand::SetMasterVolume { volume: 1.0 })
+            .unwrap();
+    }
+    state
+        .try_send(AudioCommand::SetMasterVolume { volume: 0.0 })
+        .unwrap();
+    drop(state);
+    let output = app.world.resource_mut::<AudioNoOutputSink>().render(17);
+    assert_eq!(output, [0.0; 34]);
+    assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 17);
+}
+
 #[cfg(feature = "wav")]
 #[test]
 fn an_offline_render_is_captured_to_a_file() {

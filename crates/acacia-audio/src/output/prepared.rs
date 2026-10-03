@@ -15,6 +15,9 @@ use std::sync::{
 
 const BLOCKS: usize = 2;
 
+mod manual;
+pub(crate) use manual::ManualRenderer;
+
 struct Block {
     samples: Box<[f32]>,
     playback: crate::voice::monitor::delivery::PlaybackBatch,
@@ -99,12 +102,13 @@ impl RenderProducer {
             channels,
             min_frames: config.buffer_size.max(1) as usize,
         };
+        let generation = control.current_generation();
         let producer = Self {
             mixer,
             commands,
             reclaims,
             control,
-            generation: 0,
+            generation,
             pending_command: None,
             ready,
             recycled,
@@ -129,7 +133,7 @@ impl RenderProducer {
         (producer, consumer, clock)
     }
 
-    pub(super) fn pump(&mut self) {
+    fn drain(&mut self) -> usize {
         let consumed = self.clock.current_samples();
         if self.generation != self.control.current_generation() {
             self.delivery.retire(consumed);
@@ -137,7 +141,7 @@ impl RenderProducer {
         }
         self.delivery.set_consumed(consumed);
         drain_reclaims(&self.reclaims);
-        super::drain_runtime_commands(
+        let applied = super::drain_runtime_commands(
             &mut self.mixer,
             &mut self.commands,
             &self.control,
@@ -149,6 +153,43 @@ impl RenderProducer {
             block.playback.finish();
             self.free.push(block);
         }
+        applied
+    }
+
+    fn render_block(&mut self, frames: usize) -> bool {
+        let Some(mut block) = self.free.pop() else {
+            return false;
+        };
+        if self.ready.is_full() {
+            self.free.push(block);
+            return false;
+        }
+        // An underrun advances device time without moving the source playhead.
+        let now = self.clock.current_samples();
+        let rendered = self.mixer.clock.current_samples();
+        if now > rendered {
+            self.mixer.advance_clock(now - rendered);
+        }
+        block.start = self.mixer.clock.current_samples();
+        block.frames = frames;
+        block.generation = self.generation;
+        self.mixer.render(
+            &mut block.samples[..frames * self.channels],
+            frames,
+            self.channels,
+            self.clock.sample_rate(),
+        );
+        self.mixer.clock.advance_rendered(frames as u64);
+        self.delivery.take(&mut block.playback);
+        if let Err(rtrb::PushError::Full(block)) = self.ready.push(block) {
+            self.free.push(block);
+            return false;
+        }
+        true
+    }
+
+    pub(super) fn pump(&mut self) {
+        self.drain();
         let callback_frames = self.requested_frames.load(Ordering::Relaxed);
         let block_frames = callback_frames.clamp(1, self.max_frames);
         let target_blocks = callback_frames
@@ -163,36 +204,11 @@ impl RenderProducer {
             if self.ready.buffer().capacity() - self.ready.slots() >= target_blocks {
                 break;
             }
-            let Some(mut block) = self.free.pop() else {
-                break;
-            };
-            if self.ready.is_full() {
-                self.free.push(block);
-                break;
-            }
-            // If the producer missed a device deadline, keep scheduling on the
-            // device timeline. Source playheads still advance only when rendered.
-            let now = self.clock.current_samples();
-            let rendered = self.mixer.clock.current_samples();
-            if now > rendered {
-                self.mixer.advance_clock(now - rendered);
-            }
-            block.start = self.mixer.clock.current_samples();
-            block.frames = self
+            let frames = self
                 .requested_frames
                 .load(Ordering::Relaxed)
                 .clamp(1, self.max_frames);
-            block.generation = self.generation;
-            self.mixer.render(
-                &mut block.samples[..block.frames * self.channels],
-                block.frames,
-                self.channels,
-                self.clock.sample_rate(),
-            );
-            self.mixer.clock.advance_rendered(block.frames as u64);
-            self.delivery.take(&mut block.playback);
-            if let Err(rtrb::PushError::Full(block)) = self.ready.push(block) {
-                self.free.push(block);
+            if !self.render_block(frames) {
                 break;
             }
         }
@@ -271,6 +287,31 @@ impl Drop for RenderProducer {
 }
 
 impl PreparedConsumer {
+    /// Retire blocks outside the active timeline without consuming silence.
+    fn select_block(&mut self, sample: u64) -> bool {
+        loop {
+            if self.current.is_none() {
+                self.current = self.ready.pop().ok();
+            }
+            let Some(block) = &self.current else {
+                return false;
+            };
+            if block.generation == self.control.current_generation()
+                && sample < block.start.saturating_add(block.frames as u64)
+            {
+                return true;
+            }
+            if self.recycled.is_abandoned() {
+                return false;
+            }
+            let block = self.current.take().expect("current prepared block");
+            if let Err(rtrb::PushError::Full(block)) = self.recycled.push(block) {
+                self.current = Some(block);
+                return false;
+            }
+        }
+    }
+
     pub(super) fn is_paused(&self) -> bool {
         self.clock.is_paused()
     }
@@ -344,30 +385,12 @@ impl PreparedConsumer {
         let mut written = 0;
         let mut missing = 0;
         while written < frames {
-            if self.current.is_none() {
-                self.current = self.ready.pop().ok();
-            }
-            let Some(block) = &mut self.current else {
+            let sample = start.saturating_add(written as u64);
+            if !self.select_block(sample) {
                 missing += frames - written;
                 break;
-            };
-            let sample = start.saturating_add(written as u64);
-            if block.generation != self.control.current_generation()
-                || sample >= block.start.saturating_add(block.frames as u64)
-            {
-                let block = self.current.take().expect("current prepared block");
-                if self.recycled.is_abandoned() {
-                    self.current = Some(block);
-                    missing += frames - written;
-                    break;
-                }
-                if let Err(rtrb::PushError::Full(block)) = self.recycled.push(block) {
-                    self.current = Some(block);
-                    missing += frames - written;
-                    break;
-                }
-                continue;
             }
+            let block = self.current.as_mut().expect("selected prepared block");
             if sample < block.start {
                 let gap = (block.start - sample).min((frames - written) as u64) as usize;
                 written += gap;

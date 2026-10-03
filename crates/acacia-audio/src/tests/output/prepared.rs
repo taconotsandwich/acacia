@@ -5,7 +5,7 @@ use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::transport::{RuntimeSender, runtime_channel};
 use crate::{AudioCommand, PlaybackState, VoiceId, VoiceMonitor, VoiceSource, VoiceStart};
 
-fn bridge(
+pub(super) fn bridge(
     frames: usize,
 ) -> (
     RenderProducer,
@@ -76,7 +76,7 @@ fn small_device_quanta_report_their_actual_duration_in_the_latency_estimate() {
     assert_eq!(consumer.clock.output_latency_frames(), 896 + 128);
 }
 
-fn play(
+pub(super) fn play(
     sender: &RuntimeSender,
     control: &AudioRuntimeControl,
     samples: Vec<f32>,

@@ -158,56 +158,6 @@ fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
 }
 
 #[test]
-fn no_output_drain_resets_generation_and_reclaims_stale_commands() {
-    let config = AudioConfig::default();
-    let control = AudioRuntimeControl::new();
-    let old_generation = control.begin_generation();
-    let (command_tx, command_rx) = runtime_channel(2);
-    let clip_data: Arc<[f32]> = Arc::from([0.25]);
-    command_tx
-        .try_send(RuntimeAudioCommand {
-            generation: old_generation,
-            command: AudioCommand::PlayVoice {
-                voice_id: VoiceId(41),
-                source: crate::voice::source::VoiceSource::Buffer,
-                clip_data: Arc::clone(&clip_data),
-                clip_sample_rate: config.sample_rate,
-                clip_channels: 1,
-                start: crate::VoiceStart::default(),
-            },
-        })
-        .unwrap();
-
-    let new_generation = control.begin_generation();
-    command_tx
-        .try_send(RuntimeAudioCommand {
-            generation: new_generation,
-            command: AudioCommand::SetSpeedOfSound { speed: 123.0 },
-        })
-        .unwrap();
-
-    let mut mixer = MixerEngine::new_from_config(&config);
-    mixer.master_volume = 0.25;
-    let mut app = App::new();
-    app.add_resource(AudioNoOutputSink {
-        engine: Mutex::new(mixer),
-        command_rx: Mutex::new(command_rx),
-        runtime_control: control,
-        active_generation: old_generation,
-    });
-    app.add_system(Phase::LateUpdate, drain_no_output_audio_commands);
-
-    app.update();
-
-    let sink = app.world.resource::<AudioNoOutputSink>();
-    let mixer = sink.engine.lock().unwrap();
-    assert_eq!(mixer.master_volume, 1.0);
-    assert_eq!(mixer.speed_of_sound, 123.0);
-    assert!(mixer.active_voices.is_empty());
-    assert_eq!(Arc::strong_count(&clip_data), 1);
-}
-
-#[test]
 fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
     let mut app = App::new();
     app.world

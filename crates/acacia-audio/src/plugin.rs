@@ -29,8 +29,6 @@ use crate::node_descriptors::{
     register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
 };
 use crate::output::OutputLifetime;
-#[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::state::RuntimeAudioCommand;
 use crate::state::{AudioClock, AudioRuntimeControl, AudioState};
 #[cfg(feature = "opus")]
 use crate::stream::opus::OpusLoader;
@@ -42,7 +40,7 @@ use crate::stream::symphonia::SymphoniaLoader;
 use crate::stream::vorbis::VorbisLoader;
 #[cfg(feature = "wav")]
 use crate::stream::wav::WavLoader;
-use crate::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
+use crate::transport::{RuntimeSender, runtime_channel};
 
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 mod geometry;
@@ -97,10 +95,7 @@ impl Drop for ProcessAudioRuntimeLifecycle {
 /// Commands drain into it every frame, and [`AudioNoOutputSink::render`]
 /// mixes on demand, so a game can render faster than real time.
 pub struct AudioNoOutputSink {
-    engine: Mutex<MixerEngine>,
-    command_rx: Mutex<RuntimeReceiver>,
-    runtime_control: AudioRuntimeControl,
-    active_generation: u64,
+    renderer: Mutex<crate::output::ManualRenderer>,
 }
 impl acacia_ecs::Resource for AudioNoOutputSink {}
 
@@ -444,17 +439,19 @@ fn audio_runtime(
             let generation = runtime_control.begin_generation();
             let (command_tx, command_rx) = runtime_channel(config.command_queue_capacity);
             let diagnostics = AudioDiagnostics::default();
-            let engine = MixerEngine::new_with_diagnostics(config, diagnostics.clone());
-            runtime_control.set_render_resources(&engine);
+            let (reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
+            let engine = MixerEngine::new_realtime(config, diagnostics.clone(), reclaim_tx);
             let clock = engine.clock_handle();
             app.add_resource(AudioNoOutputSink {
-                engine: Mutex::new(engine),
-                command_rx: Mutex::new(command_rx),
-                runtime_control: runtime_control.clone(),
-                active_generation: generation,
+                renderer: Mutex::new(crate::output::ManualRenderer::new(
+                    engine,
+                    command_rx,
+                    reclaim_rx.clone(),
+                    runtime_control.clone(),
+                    config,
+                )),
             });
             app.add_resource(AudioOutputDisabled);
-            let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
             AudioRuntimeHandles {
                 command_tx,
                 clock,

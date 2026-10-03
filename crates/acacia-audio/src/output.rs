@@ -13,6 +13,7 @@ use cpal::traits::StreamTrait;
 mod convert;
 mod device;
 mod prepared;
+pub(crate) use prepared::ManualRenderer;
 mod selection;
 mod worker;
 use worker::RenderWorker;
@@ -323,7 +324,8 @@ fn drain_runtime_commands(
     runtime_control: &AudioRuntimeControl,
     active_generation: &mut u64,
     pending_command: &mut Option<RuntimeAudioCommand>,
-) {
+) -> usize {
+    let mut applied = 0;
     synchronize_runtime_generation(mixer, runtime_control, active_generation);
     for _ in 0..MAX_COMMANDS_PER_PUMP {
         if !mixer.can_accept_command() {
@@ -331,6 +333,7 @@ fn drain_runtime_commands(
         }
         if let Some(update) = runtime_control.updates.take() {
             mixer.apply_runtime_update(command_rx, update, runtime_control.current_generation());
+            applied += 1;
             continue;
         }
         let Some(queued) = pending_command.take().or_else(|| command_rx.pop().ok()) else {
@@ -349,8 +352,10 @@ fn drain_runtime_commands(
             });
             break;
         }
+        applied += 1;
     }
     synchronize_runtime_generation(mixer, runtime_control, active_generation);
+    applied
 }
 
 impl AudioOutputStream {
