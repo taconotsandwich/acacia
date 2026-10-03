@@ -11,21 +11,20 @@ mod breadth;
 mod feature_coverage;
 
 #[cfg(test)]
-pub(crate) use self::breadth::breadth_packages;
+pub(crate) use self::breadth::{breadth_packages, BUILD_IMPORT_WORKER_FIXTURE};
 #[cfg(test)]
 pub(crate) use self::feature_coverage::feature_row;
 pub(crate) use self::{
     breadth::{
-        breadth_rows, coverage_partition, Capability, BUILD_IMPORT_WORKER_FIXTURE,
-        EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES,
+        breadth_rows, coverage_partition, Capability, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES,
     },
     feature_coverage::feature_coverage_rows,
 };
 
 const USAGE: &str = "usage: acacia-dev rows <breadth|feature-coverage>";
 
-/// One generated verifier step. The old engine turns it into a `Step`, and
-/// `acacia-dev rows` prints it as the line the step runner expands.
+/// One generated verifier step, which `acacia-dev rows` prints as the line the
+/// step runner expands.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Row {
     pub(crate) id: &'static str,
@@ -36,10 +35,7 @@ pub(crate) struct Row {
     pub(crate) host: Option<Host>,
     pub(crate) env: Vec<(&'static str, &'static str)>,
     pub(crate) workspace_env: Vec<(&'static str, &'static str)>,
-    pub(crate) executables: Vec<&'static str>,
-    pub(crate) after: Vec<&'static str>,
-    /// The steps the step runner finishes first: the producers of
-    /// `executables`, and `after`.
+    /// The steps the step runner finishes first, from the row's fixture kind.
     pub(crate) waits: &'static [&'static str],
     pub(crate) kind: RowKind,
 }
@@ -126,8 +122,8 @@ impl Row {
         command
     }
 
-    /// Host tests share the host artifact tree, as `Step::with_evidence`
-    /// arranges for the old engine.
+    /// Host tests share the host artifact tree, as the verify recipes' test
+    /// steps do with `env -u CARGO_BUILD_TARGET`.
     pub(crate) fn unset(&self) -> &'static [&'static str] {
         match self.kind {
             RowKind::Libtest(_) => &["CARGO_BUILD_TARGET"],
@@ -214,8 +210,8 @@ fn json_line(root: &Path, row: &Row, tiers: &[&'static str]) -> Result<String, S
     serde_json::to_string(&line).map_err(|error| format!("serialize step `{}`: {error}", row.id))
 }
 
-/// The same rule as `StepId::is_valid`, for text read at runtime that has no
-/// static lifetime to become a `StepId` with.
+/// Whether `value` is a step id: a lowercase ASCII letter, then lowercase
+/// letters, digits, `.`, `-` and `_`.
 pub(crate) fn valid_step_id(value: &str) -> bool {
     !value.is_empty()
         && value.bytes().all(|byte| {

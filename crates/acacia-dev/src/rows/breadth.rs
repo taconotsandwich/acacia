@@ -514,8 +514,6 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
         host: Some(Host::MacOsAarch64),
         env,
         workspace_env: Vec::new(),
-        executables: Vec::new(),
-        after: Vec::new(),
         waits: first.fixture.waits(),
         kind: RowKind::Libtest(Libtest {
             package_wide: first.package_wide,
@@ -524,17 +522,13 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
         }),
     };
     match first.fixture {
-        Fixture::None => {}
+        Fixture::None | Fixture::SiblingImportWorker => {}
         Fixture::ImportWorker => {
             with_executable(
                 &mut row,
                 "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
                 IMPORT_FIXTURE_WORKER,
             );
-        }
-        Fixture::SiblingImportWorker => {
-            row.executables.push(IMPORT_FIXTURE_WORKER);
-            row.after.push(BUILD_IMPORT_WORKER_FIXTURE);
         }
         Fixture::AcceptanceExecutables => {
             with_executable(
@@ -559,7 +553,6 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
 
 fn with_executable(row: &mut Row, variable: &'static str, path: &'static str) {
     row.workspace_env.push((variable, path));
-    row.executables.push(path);
 }
 
 fn leak(value: String) -> &'static str {

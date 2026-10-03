@@ -41,19 +41,7 @@ pub(crate) fn build_projection(
     finish_projection(catalog, step_bindings, action_records)
 }
 
-pub(crate) fn projection_fingerprint_for_step(
-    projection: &CatalogProjection,
-    step_id: &str,
-) -> Result<String, String> {
-    projection
-        .verifier_step(step_id)
-        .map(|step| step.cache_fingerprint.clone())
-        .ok_or_else(|| {
-            format!("test-bearing verifier step `{step_id}` is absent from formal projection")
-        })
-}
-
-pub(super) fn validate_catalog(catalog: &ValidationCatalog) -> Result<(), String> {
+fn validate_catalog(catalog: &ValidationCatalog) -> Result<(), String> {
     catalog
         .validate()
         .map_err(|error| format!("live formal catalog is invalid: {error}"))
@@ -61,7 +49,7 @@ pub(super) fn validate_catalog(catalog: &ValidationCatalog) -> Result<(), String
 
 /// The projection of `catalog` with these step bindings and the action
 /// registry.
-pub(super) fn finish_projection(
+fn finish_projection(
     catalog: &ValidationCatalog,
     step_bindings: Vec<VerifierStepBinding>,
     action_records: Vec<ActionBindingRecord>,
@@ -107,9 +95,7 @@ fn exact_step_bindings(
 }
 
 /// The environment each catalog evidence definition declares.
-pub(super) fn evidence_environments(
-    catalog: &ValidationCatalog,
-) -> BTreeMap<&EvidenceDefinitionId, &str> {
+fn evidence_environments(catalog: &ValidationCatalog) -> BTreeMap<&EvidenceDefinitionId, &str> {
     catalog
         .requirements
         .iter()
@@ -119,7 +105,7 @@ pub(super) fn evidence_environments(
 }
 
 /// How a test-bearing step's evidence differs from the catalog, if it does.
-pub(super) fn evidence_issue(
+fn evidence_issue(
     environments: &BTreeMap<&EvidenceDefinitionId, &str>,
     step_id: &str,
     environment: &str,
@@ -139,7 +125,7 @@ pub(super) fn evidence_issue(
 
 /// The bindings, unless the catalog differs from the steps or two steps bind
 /// one execution.
-pub(super) fn checked_bindings(
+fn checked_bindings(
     bindings: Vec<VerifierStepBinding>,
     catalog_issues: Vec<String>,
 ) -> Result<Vec<VerifierStepBinding>, String> {
@@ -260,11 +246,7 @@ fn producer_inputs(
         .collect()
 }
 
-pub(super) fn projection_input(
-    kind: ProjectionInputKind,
-    name: &str,
-    value: &[u8],
-) -> ProjectionInput {
+fn projection_input(kind: ProjectionInputKind, name: &str, value: &[u8]) -> ProjectionInput {
     let mut digest = "sha256:".to_owned();
     for byte in Sha256::digest(value) {
         write!(&mut digest, "{byte:02x}").expect("writing to a string cannot fail");

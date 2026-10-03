@@ -5,14 +5,11 @@ fn command_help_works_without_a_workspace_or_external_tools() {
     let directory = tempfile::tempdir().unwrap();
     for arguments in [
         vec!["check", "actions"],
-        vec!["check"],
-        vec!["check", "tiers"],
         vec!["check", "bindgen"],
         vec!["check", "complexity"],
         vec!["check", "line-cap"],
         vec!["check", "nativeaot"],
         vec!["check", "toolchain"],
-        vec!["plan"],
         vec!["inspect"],
         vec!["inspect", "core"],
         vec!["bench"],
@@ -93,6 +90,27 @@ fn individual_checks_reject_extra_arguments_before_starting_tools() {
         assert!(!output.status.success(), "{arguments:?} succeeded");
         assert!(
             stderr.contains("unexpected argument"),
+            "{arguments:?}: {stderr}"
+        );
+    }
+}
+
+#[test]
+fn check_names_its_tasks_when_given_none_of_them() {
+    let directory = tempfile::tempdir().unwrap();
+    for arguments in [vec!["check"], vec!["check", "fast"], vec!["check", "tiers"]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_acacia-dev"))
+            .current_dir(directory.path())
+            .env("PATH", directory.path())
+            .args(&arguments)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{arguments:?} succeeded");
+        assert!(
+            stderr.contains(
+                "check requires one of <actions|bindgen|complexity|line-cap|nativeaot|toolchain>"
+            ),
             "{arguments:?}: {stderr}"
         );
     }

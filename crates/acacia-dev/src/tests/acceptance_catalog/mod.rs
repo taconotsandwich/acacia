@@ -1,4 +1,7 @@
+use std::collections::BTreeSet;
+
 use super::{require_exact_paths, ACCEPTANCE_CATALOG_PATHS};
+use crate::step_catalog::{live_catalog_steps, EnvValue};
 
 #[test]
 fn complete_catalog_command_requires_every_exact_path_once_and_in_order() {
@@ -28,4 +31,30 @@ fn complete_catalog_step_runs_the_command_on_every_exact_path() {
             ACCEPTANCE_CATALOG_PATHS.join(" ")
         )]
     );
+}
+
+#[test]
+fn automated_acceptance_steps_write_the_complete_catalog_inputs() {
+    let steps = live_catalog_steps();
+    let written = steps
+        .iter()
+        .filter(|step| step.id.starts_with("acceptance.automated-"))
+        .map(|step| match step.env.get("ACACIA_ACCEPTANCE_EVIDENCE") {
+            Some(EnvValue::Workspace(path)) => path.as_str(),
+            value => panic!("{} writes its evidence to {value:?}", step.id),
+        })
+        .collect::<Vec<_>>();
+    let catalog = steps
+        .iter()
+        .find(|step| step.id == "acceptance.complete-catalog")
+        .unwrap();
+    let read = catalog
+        .args()
+        .into_iter()
+        .skip_while(|word| *word != "acceptance-catalog")
+        .skip(1)
+        .collect::<BTreeSet<_>>();
+    assert_eq!(written.len(), 10);
+    assert_eq!(read.len(), 10);
+    assert_eq!(written.into_iter().collect::<BTreeSet<_>>(), read);
 }

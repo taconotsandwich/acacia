@@ -9,7 +9,7 @@ const DEFERRED_TARGET_LEDGER: &str = include_str!("deferred_targets.tsv");
 
 /// A Cargo target, with the features that gate it.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) struct CoverageTarget {
+pub(super) struct CoverageTarget {
     package: String,
     target: ExecutingTarget,
     required_features: BTreeSet<String>,
@@ -18,7 +18,7 @@ pub(crate) struct CoverageTarget {
 
 impl CoverageTarget {
     /// `target` of `package`, gated as its metadata target is.
-    pub(crate) fn executed(
+    pub(super) fn executed(
         package_name: &str,
         package: &InventoryPackage,
         target: ExecutingTarget,
@@ -40,7 +40,7 @@ impl CoverageTarget {
 }
 
 /// Checks the targets no step runs against the deferred-target ledger.
-pub(crate) fn validate_deferred_target_ledger(
+pub(super) fn validate_deferred_target_ledger(
     inventory: &CargoInventory,
     covered: &BTreeSet<CoverageTarget>,
 ) -> Vec<String> {

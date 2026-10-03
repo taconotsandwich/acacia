@@ -19,7 +19,6 @@ acacia-shader = { path = "../acacia-shader", default-features = false }
 acacia-validation = { path = "../acacia-validation" }
 cargo_metadata = { workspace = true }
 clap = { workspace = true }
-fs4 = "=1.1.0"
 roxmltree = "=0.21.1"
 serde.workspace = true
 serde_json.workspace = true

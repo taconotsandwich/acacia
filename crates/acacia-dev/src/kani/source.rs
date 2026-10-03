@@ -8,7 +8,7 @@ pub(crate) fn whole_tree_source_identity(root: &Path) -> Result<String, String> 
     source_identity(root, &[String::from(".")])
 }
 
-pub(crate) fn source_identity(root: &Path, pathspecs: &[String]) -> Result<String, String> {
+fn source_identity(root: &Path, pathspecs: &[String]) -> Result<String, String> {
     let paths = crate::git_source_files::enumerate(
         root,
         std::iter::once("--").chain(pathspecs.iter().map(String::as_str)),

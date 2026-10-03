@@ -13,7 +13,6 @@ mod supervisor;
 #[cfg(unix)]
 #[path = "process_unix.rs"]
 mod unix;
-pub(crate) use supervisor::process_capacity;
 use supervisor::{acquire_process_slot, ProcessSlot};
 
 const PROCESS_WAIT_POLL_INTERVAL: Duration = Duration::from_millis(20);

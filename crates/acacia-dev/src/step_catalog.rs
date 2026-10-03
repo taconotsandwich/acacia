@@ -27,11 +27,8 @@ mod omissions;
 pub(crate) use cargo_test::{cargo_tests, CargoTest};
 #[cfg(test)]
 pub(crate) use dump::recipe_lines;
-pub(crate) use guard::{
-    validate as validate_cargo_test_targets, validate_breadth_steps, validate_named_step_execution,
-    BreadthStep,
-};
-pub(crate) use omissions::{target_matches, validate_deferred_target_ledger, CoverageTarget};
+pub(crate) use guard::validate as validate_cargo_test_targets;
+pub(crate) use omissions::target_matches;
 
 /// One verifier step.
 #[derive(Clone, Debug, Eq, PartialEq)]

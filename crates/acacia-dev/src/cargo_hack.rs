@@ -20,7 +20,7 @@ mod platforms;
 
 #[path = "cargo_hack/snapshot.rs"]
 mod snapshot;
-pub(crate) use snapshot::{SourceSnapshot, TARGET_DIR};
+pub(crate) use snapshot::SourceSnapshot;
 
 pub(crate) fn require_version(
     root: &Path,

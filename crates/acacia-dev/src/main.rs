@@ -56,7 +56,6 @@ mod test_artifacts;
 mod toolchain;
 mod ui_session;
 mod unsafe_budget;
-mod verify;
 #[cfg(test)]
 #[path = "tests/warnings/mod.rs"]
 mod warnings;
@@ -65,27 +64,17 @@ mod workspace_artifacts;
 #[cfg(test)]
 use self::actions::{action_coverage, ActionSpec, CaseKind, ACTIONS};
 use self::actions::{actions_json, print_actions};
-#[cfg(test)]
-use self::cargo_target::{current_host_triple, CargoTestTarget};
 use self::engine_packages::{editor_build_plan, engine_package_report, engine_package_sync};
 #[cfg(test)]
 use self::engine_packages::{
     EditorBuildPlanFormat, EditorBuildPlanOptions, EnginePackageSyncOptions,
 };
-#[cfg(test)]
-use self::fixtures::{ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER};
-#[cfg(test)]
-use self::kani::whole_tree_source_identity;
 use self::process_helpers::exit_status_label;
 #[cfg(test)]
 use self::ui_session::{
     linux_kde_session_unavailable, linux_kde_session_unavailable_from,
     macos_gui_session_unavailable, macos_gui_session_unavailable_from,
 };
-#[cfg(test)]
-use self::verify::*;
-#[cfg(test)]
-use self::workspace_artifacts::ArtifactKind;
 #[cfg(test)]
 use acacia_engine_packages::{
     editor_build_profile_root, editor_cargo_features_for_packages, BundleArtifact,
@@ -171,7 +160,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "miri" => miri::miri(args),
         "mutants" => mutants::mutants(args),
         "nostd-host-probe" => nostd_host_probe::nostd_host_probe(args),
-        "plan" => verify::plan(args),
         "produced-artifacts" => workspace_artifacts::produced_artifacts(args),
         "rows" => rows::rows(args),
         "serve-web" => serve_web::serve_web(args),

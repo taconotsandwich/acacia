@@ -99,7 +99,7 @@ pub(super) fn named_step_packages(tests: &BTreeMap<&str, CargoTest>) -> BTreeSet
         .collect()
 }
 
-pub(crate) fn validate_named_step_execution(
+fn validate_named_step_execution(
     named: &BTreeSet<String>,
     executed: &BTreeSet<String>,
 ) -> Result<(), String> {
@@ -113,19 +113,19 @@ pub(crate) fn validate_named_step_execution(
 }
 
 /// What the breadth check reads of a `breadth.` step.
-pub(crate) struct BreadthStep<'a> {
-    pub(crate) id: &'a str,
+pub(super) struct BreadthStep<'a> {
+    id: &'a str,
     /// Whether it runs only on Apple Silicon macOS.
-    pub(crate) mac_scoped: bool,
+    mac_scoped: bool,
     /// Whether it runs libtest suites.
-    pub(crate) libtest: bool,
+    libtest: bool,
     /// The packages its Cargo selection names, or why it cannot be parsed.
-    pub(crate) packages: Result<Vec<String>, String>,
+    packages: Result<Vec<String>, String>,
 }
 
 /// Every breadth step runs one breadth package's libtest suites on Apple
 /// Silicon macOS, and every breadth package has one.
-pub(crate) fn validate_breadth_steps(
+fn validate_breadth_steps(
     breadth_packages: &BTreeSet<String>,
     steps: &[BreadthStep<'_>],
 ) -> Result<(), String> {

@@ -91,22 +91,3 @@ fn artifact_reset_steps_never_reuse_passes() {
         ])
     );
 }
-
-#[test]
-fn fixture_steps_reuse_passes_and_stage_every_row() {
-    let mut staged = std::collections::BTreeSet::new();
-    for tier in VerifyTier::ALL {
-        for step in tier.steps() {
-            if let Some(fixture) = crate::fixtures::Fixture::staged_by(&step.args) {
-                assert!(step.cache_eligible(), "{} must reuse passes", step.id.as_str());
-                staged.insert(fixture.name);
-            }
-        }
-    }
-    assert!(
-        crate::fixtures::FIXTURES
-            .iter()
-            .all(|fixture| staged.contains(fixture.name)),
-        "every fixture row needs a step: {staged:?}"
-    );
-}

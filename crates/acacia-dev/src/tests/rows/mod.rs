@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use super::*;
 use crate::{
-    cargo_hack::matrix::{Check, Target},
+    cargo_hack::matrix::{package_checks, Check, Package, Target},
     import_artifacts::IMPORT_FIXTURE_WORKER,
 };
 
@@ -26,8 +26,6 @@ fn libtest_rows_print_the_runner_keys_in_order() {
         host: Some(Host::MacOsAarch64),
         env: vec![("CARGO_BUILD_JOBS", "4"), ("ACACIA_REQUIRE_GPU", "1")],
         workspace_env: vec![("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)],
-        executables: vec![IMPORT_FIXTURE_WORKER],
-        after: Vec::new(),
         waits: &["import.fixture-worker"],
         kind: RowKind::Libtest(Libtest {
             package_wide: true,
@@ -95,6 +93,23 @@ fn feature_rows_print_the_snapshot_command_without_a_runner_kind() {
 }
 
 #[test]
+fn editor_packages_have_only_the_two_supported_native_host_checks() {
+    let features = std::collections::BTreeMap::new();
+    let package = Package {
+        name: "acacia-editor",
+        features: &features,
+        library: true,
+    };
+    let hosts = package_checks(&package)
+        .unwrap()
+        .into_iter()
+        .filter(|check| check.mode == "each")
+        .map(|check| feature_row(package.name, check).host)
+        .collect::<Vec<_>>();
+    assert_eq!(hosts, [Some(Host::LinuxX86_64), Some(Host::MacOsAarch64)]);
+}
+
+#[test]
 fn the_native_script_probe_row_prints_no_runner_kind() {
     let root = crate::workspace_root().unwrap();
     let (breadth, _) = workspace_rows();
@@ -127,8 +142,8 @@ fn generated_rows_keep_their_waits() {
         .iter()
         .find(|row| row.id == "breadth.acacia-build.nativeaot")
         .unwrap();
-    assert_eq!(nativeaot.after, [BUILD_IMPORT_WORKER_FIXTURE]);
-    // It waits for the producer of the worker it runs, then for its `after`.
+    // It waits for the producer of the worker it runs, then for the step that
+    // stages that worker beside acacia-build's libtest hosts.
     assert_eq!(
         nativeaot.waits,
         ["import.fixture-worker", BUILD_IMPORT_WORKER_FIXTURE]

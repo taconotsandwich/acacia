@@ -322,8 +322,10 @@ fn rows_carry_fixture_and_capability_wiring() {
         Capability::DotnetToolchain,
     )])
     .unwrap();
-    assert_eq!(sibling[0].executables, vec![IMPORT_FIXTURE_WORKER]);
-    assert_eq!(sibling[0].after, vec![BUILD_IMPORT_WORKER_FIXTURE]);
+    assert_eq!(
+        sibling[0].waits,
+        [IMPORT_WORKER_FIXTURE, BUILD_IMPORT_WORKER_FIXTURE]
+    );
     assert!(sibling[0].workspace_env.is_empty());
     assert_eq!(sibling[0].host, Some(Host::MacOsAarch64));
 
@@ -344,11 +346,11 @@ fn rows_carry_fixture_and_capability_wiring() {
         ]
     );
     assert_eq!(
-        acceptance[0].executables,
-        vec![
-            ACCEPTANCE_ACACIA_CLI,
-            IMPORT_FIXTURE_WORKER,
-            ACCEPTANCE_EDITOR_UI_DRIVER
+        acceptance[0].waits,
+        [
+            IMPORT_WORKER_FIXTURE,
+            "acceptance.fixture-acacia-cli",
+            "acceptance.fixture-editor-ui-driver"
         ]
     );
 

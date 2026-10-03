@@ -1,20 +1,14 @@
-use crate::{bench, verify};
+use crate::bench;
+
+/// The tasks `check` runs. The justfile sends tiers, `check tiers` and a bare
+/// `check` to the step runner.
+const CHECK_TASKS: &str = "actions|bindgen|complexity|line-cap|nativeaot|toolchain";
 
 pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
     trim_separator(&mut args);
-    let Some(command) = args.first().cloned() else {
-        return verify::check(args);
-    };
+    let command = args.first().cloned().unwrap_or_default();
     let run: fn(Vec<String>) -> Result<(), String> = match command.as_str() {
         "actions" => crate::actions,
-        "tiers" => |args| {
-            simple(
-                "check tiers",
-                "List check tiers and step counts.",
-                args,
-                || verify::tiers(Vec::new()),
-            )
-        },
         "bindgen" => |args| {
             simple(
                 "check bindgen",
@@ -27,7 +21,11 @@ pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
         "line-cap" => crate::line_cap::line_cap,
         "nativeaot" => crate::nativeaot_link::nativeaot_link,
         "toolchain" => crate::toolchain::check,
-        _ => return verify::check(args),
+        _ => {
+            return Err(format!(
+                "check requires one of <{CHECK_TASKS}>; received {args:?}"
+            ))
+        }
     };
     args.remove(0);
     if let Some(description) = gate_description(&command) {

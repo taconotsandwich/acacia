@@ -12,8 +12,7 @@ mod registry;
 mod report;
 mod source;
 pub(crate) use registry::contract;
-pub(crate) use report::qualify;
-pub(crate) use source::{source_identity, whole_tree_source_identity};
+use source::whole_tree_source_identity;
 
 pub(crate) const ARTIFACT: &str = "target/verification/kani/classification.json";
 pub(crate) const RUSTC_VERSION: &str = "rustc 1.100.0-nightly (8925ea358 2026-08-20)";

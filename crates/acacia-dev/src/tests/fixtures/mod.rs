@@ -32,27 +32,6 @@ fn fixture_rows_build_distinct_executables_into_one_folder() {
 }
 
 #[test]
-fn fixture_steps_name_their_row() {
-    for fixture in FIXTURES {
-        let staged = Fixture::staged_by(&fixture.step_args()).map(|row| row.name);
-        assert_eq!(staged, Some(fixture.name));
-    }
-    for args in [
-        &["run", "-p", "acacia-dev", "--", "fixture", "unknown"][..],
-        &["run", "-p", "acacia-dev", "--", "acceptance-wasm-bindgen"],
-        &[
-            "build",
-            "-p",
-            "acacia-play-child",
-            "--bin",
-            "acacia-play-child",
-        ],
-    ] {
-        assert!(Fixture::staged_by(args).is_none(), "{args:?}");
-    }
-}
-
-#[test]
 fn fixture_command_requires_one_known_row() {
     for args in [vec![], vec!["unknown"], vec!["play-child", "extra"]] {
         let args = args.into_iter().map(str::to_owned).collect();

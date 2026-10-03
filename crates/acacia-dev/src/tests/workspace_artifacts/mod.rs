@@ -49,6 +49,34 @@ fn a_produced_executable_is_executable_and_not_a_symlink() {
     assert!(error.contains("symbolic link"), "{error}");
 }
 
+#[cfg(unix)]
+#[test]
+fn workspace_artifact_paths_cannot_escape_through_symlinks() {
+    let directory = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink(outside.path(), directory.path().join("linked")).unwrap();
+    let error = require_produced(directory.path(), "linked/tool", ArtifactKind::File).unwrap_err();
+    assert!(error.contains("escapes through a symlink"), "{error}");
+}
+
+#[test]
+fn artifact_declarations_require_canonical_workspace_relative_paths() {
+    for (path, expected) in [
+        ("", "nonempty"),
+        (".", "canonical"),
+        ("./target/output.bin", "canonical"),
+        ("target/./output.bin", "canonical"),
+        ("target//output.bin", "canonical"),
+        ("target/output.bin/", "canonical"),
+        ("target\\output.bin", "canonical"),
+        ("../target/output.bin", "must stay beneath the workspace"),
+        ("/target/output.bin", "must stay beneath the workspace"),
+    ] {
+        let error = validate_workspace_relative_path(path).unwrap_err();
+        assert!(error.contains(expected), "{path:?}: {error}");
+    }
+}
+
 #[test]
 fn produced_artifacts_checks_every_named_path() {
     assert_eq!(produced_artifacts(Vec::new()).unwrap_err(), USAGE);

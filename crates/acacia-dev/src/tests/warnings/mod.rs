@@ -1,12 +1,11 @@
 use std::{
     collections::{BTreeSet, HashMap},
     process::Command,
-    sync::OnceLock,
 };
 
 use crate::workspace_root;
 
-pub(crate) fn arguments(recipe: &str) -> Vec<String> {
+fn arguments(recipe: &str) -> Vec<String> {
     let output = Command::new("just")
         .current_dir(workspace_root().unwrap())
         .args(["--dry-run", recipe])
@@ -32,11 +31,6 @@ fn values(arguments: &[String], flag: &str) -> BTreeSet<String> {
         .filter(|pair| pair[0] == flag)
         .map(|pair| pair[1].clone())
         .collect()
-}
-
-pub(crate) fn editor_packages() -> &'static BTreeSet<String> {
-    static PACKAGES: OnceLock<BTreeSet<String>> = OnceLock::new();
-    PACKAGES.get_or_init(|| values(&arguments("warnings-editor"), "-p"))
 }
 
 #[test]

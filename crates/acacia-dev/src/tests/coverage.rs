@@ -92,6 +92,10 @@ fn high_risk_action_bindings_retain_reviewed_semantic_owners() {
 
 #[test]
 fn every_action_has_explicit_coverage_and_known_tiers() {
+    let tiers = crate::step_catalog::live_catalog_steps()
+        .into_iter()
+        .flat_map(|step| step.tiers)
+        .collect::<std::collections::BTreeSet<_>>();
     for spec in ACTIONS {
         let coverage = action_coverage(spec).unwrap();
         assert!(coverage.action_id.starts_with("action."));
@@ -101,13 +105,29 @@ fn every_action_has_explicit_coverage_and_known_tiers() {
             ActionDisposition::NotImplemented => assert!(coverage.evidence_ids.is_empty()),
         }
         for tier in &coverage.tiers {
-            VerifyTier::parse(tier).unwrap_or_else(|err| {
-                panic!(
-                    "{} / {} references unknown verifier tier {tier}: {err}",
-                    spec.category, spec.action
-                )
-            });
+            assert!(
+                tiers.contains(tier),
+                "{} / {} references unknown verifier tier {tier}",
+                spec.category,
+                spec.action
+            );
         }
+    }
+}
+
+#[test]
+fn every_action_has_non_happy_path_coverage() {
+    assert!(
+        ACTIONS.len() >= 110,
+        "action inventory should stay explicit"
+    );
+    for spec in ACTIONS {
+        assert!(
+            spec.cases.iter().any(|case| case.is_non_happy_path()),
+            "{} / {} only covers the happy path",
+            spec.category,
+            spec.action
+        );
     }
 }
 

@@ -1,14 +1,5 @@
 use std::{env, ffi::OsStr};
 
-use super::verify::UiPlatform;
-
-pub(super) fn ui_session_unavailable(platform: UiPlatform) -> Option<String> {
-    match platform {
-        UiPlatform::LinuxKde => linux_kde_session_unavailable(),
-        UiPlatform::MacOs => macos_gui_session_unavailable(),
-    }
-}
-
 pub(super) fn linux_kde_session_unavailable() -> Option<String> {
     if !cfg!(all(
         target_os = "linux",

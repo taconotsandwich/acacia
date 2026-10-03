@@ -32,8 +32,7 @@ pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
 pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
     "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-shell";
 
-pub(crate) const PLAY_CHILD_FIXTURE: &str =
-    "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
+const PLAY_CHILD_FIXTURE: &str = "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
 
 /// One fixture executable: the cargo build that makes it in [`FIXTURE_TARGET`],
 /// and the path its consumers read, where its step copies it.
@@ -141,22 +140,8 @@ impl Fixture {
         FIXTURES.into_iter().find(|fixture| fixture.name == name)
     }
 
-    /// The row a verify step stages, when the step is a fixture step.
-    pub(crate) fn staged_by(args: &[&str]) -> Option<&'static Self> {
-        match args {
-            ["run", "-p", "acacia-dev", "--", command, name] if *command == FIXTURE_COMMAND => {
-                Self::named(name)
-            }
-            _ => None,
-        }
-    }
-
-    pub(crate) fn step_args(&self) -> Vec<&'static str> {
-        vec!["run", "-p", "acacia-dev", "--", FIXTURE_COMMAND, self.name]
-    }
-
-    /// The build its step runs, and the prewarm before it.
-    pub(crate) fn build_args(&self) -> Vec<&'static str> {
+    /// The build its step runs.
+    fn build_args(&self) -> Vec<&'static str> {
         let mut args = self.args.to_vec();
         args.extend(["--target-dir", FIXTURE_TARGET]);
         args

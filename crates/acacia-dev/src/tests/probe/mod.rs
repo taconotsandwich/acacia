@@ -172,3 +172,130 @@ fn packed_player_unclaimed_triple_still_names_the_running_host() {
     assert!(reason.contains(std::env::consts::OS));
     assert!(reason.contains(std::env::consts::ARCH));
 }
+
+#[test]
+fn successful_gpu_probe_runs_the_child_test() {
+    assert_eq!(classify_gpu_adapter(Ok(())), CapabilityPreflight::Ready);
+}
+
+#[test]
+fn audio_output_probe_controls_capability_availability() {
+    assert_eq!(
+        classify_audio_output_device(Ok(())),
+        CapabilityPreflight::Ready
+    );
+
+    let CapabilityPreflight::Unavailable(reason) =
+        classify_audio_output_device(Err("injected missing output device".to_owned()))
+    else {
+        panic!("audio output probe failure must make the capability unavailable");
+    };
+    assert!(reason.contains("audio-output-device"));
+    assert!(reason.contains("injected missing output device"));
+}
+
+#[test]
+fn network_isolation_probe_failure_is_unavailable() {
+    let CapabilityPreflight::Unavailable(reason) =
+        classify_network_isolation(Err("injected netem denial".to_owned()))
+    else {
+        panic!("network isolation probe failure must be unavailable");
+    };
+    assert!(reason.contains("injected netem denial"));
+}
+
+#[test]
+fn av1_video_decode_queue_capability_is_ready_when_the_selected_adapter_reports_it() {
+    assert_eq!(
+        classify_av1_video_decode_queue(Ok(Some(true))),
+        CapabilityPreflight::Ready
+    );
+}
+
+#[test]
+fn av1_video_decode_queue_capability_is_unavailable_when_absent_or_unsurfaced() {
+    for support in [Some(false), None] {
+        let CapabilityPreflight::Unavailable(reason) = classify_av1_video_decode_queue(Ok(support))
+        else {
+            panic!("an absent AV1 video decode queue must be unavailable");
+        };
+
+        assert!(reason.contains("av1-video-decode-queue"));
+        assert!(reason.contains(if support.is_some() {
+            "exposes no AV1"
+        } else {
+            "does not surface video decode profiles"
+        }));
+    }
+}
+
+#[test]
+fn apple_hardware_av1_decoder_capability_is_ready_when_videotoolbox_reports_it() {
+    assert_eq!(
+        classify_apple_av1_hardware_decoder(Some(true)),
+        CapabilityPreflight::Ready
+    );
+}
+
+#[test]
+fn apple_hardware_av1_decoder_capability_is_unavailable_without_decoder_or_apple_host() {
+    for support in [Some(false), None] {
+        let CapabilityPreflight::Unavailable(reason) = classify_apple_av1_hardware_decoder(support)
+        else {
+            panic!("an absent Apple hardware AV1 decoder must be unavailable");
+        };
+
+        assert!(reason.contains("apple-hardware-av1-decoder"));
+        assert!(reason.contains(if support.is_some() {
+            "VideoToolbox reports no hardware AV1 decoder"
+        } else {
+            "not an Apple host"
+        }));
+    }
+}
+
+#[test]
+fn unset_target_device_is_unavailable_with_one_fixed_hint_per_target() {
+    for (target, expected) in [
+        (
+            "android",
+            "required target-device capability is unavailable: \
+             ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID is not set; boot an Android emulator and export \
+             its adb serial (on Linux: containers/android/run up, then run inside \
+             containers/fedora/run)",
+        ),
+        (
+            "ios",
+            "required target-device capability is unavailable: ACACIA_ACCEPTANCE_IOS_DEVICE_ID \
+             is not set; boot an iOS simulator and export its UDID",
+        ),
+        (
+            "windows",
+            "required target-device capability is unavailable: \
+             ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID is not set",
+        ),
+    ] {
+        let CapabilityPreflight::Unavailable(reason) =
+            preflight_target_device(Some(target), &mut |_| None)
+        else {
+            panic!("an unset {target} device must be unavailable");
+        };
+        assert_eq!(reason, expected);
+        assert!(!reason.contains("containers/macos"), "{reason}");
+    }
+}
+
+#[test]
+fn target_device_step_without_a_device_target_fails_preflight() {
+    for (target, expected) in [
+        (None, "ACACIA_ACCEPTANCE_TARGET"),
+        (Some("web-wasm32"), "web-wasm32"),
+    ] {
+        let CapabilityPreflight::Failed(reason) =
+            preflight_target_device(target, &mut |name| panic!("unexpected lookup: {name}"))
+        else {
+            panic!("a target-device preflight without a device target must fail");
+        };
+        assert!(reason.contains(expected), "{reason}");
+    }
+}
