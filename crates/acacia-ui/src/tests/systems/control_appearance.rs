@@ -19,6 +19,9 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
         canvas(&world, entity).style(mark).appearance,
         acacia_ui_style::Appearance::Auto
     );
+    // A press takes no focus to a toggle, as in Slint, so Tab brings it there
+    // for Space to flip it back.
+    key_frame(&mut world, [10.0, 10.0], &["Tab"]);
     key_frame(&mut world, [10.0, 10.0], &["Space"]);
     assert!(!canvas(&world, entity).is_checked(custom));
 }

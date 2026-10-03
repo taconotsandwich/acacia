@@ -10,12 +10,13 @@ use acacia_window::{WindowKeyTransition, WindowMenu, WindowMenuEntry};
 use crate::{collection_elements::CollectionElements, elements::Elements, presentation};
 
 pub(crate) mod assets;
+mod context;
+mod keys;
 pub mod model;
 pub(crate) mod nodes;
 mod rows;
 
-pub(crate) use rows::row;
-use rows::{entry_key, row_with, step};
+use rows::entry_key;
 
 /// How long a row stays highlighted before its submenu opens, or before the
 /// submenu open beside it closes: Slint's `open-sub-menu-after-timeout`.
@@ -30,14 +31,18 @@ struct Level {
     /// When the submenu timer started. It runs until it fires, a row is
     /// chosen or a key is pressed, and highlighting a row does not restart it.
     since: Option<f64>,
+    /// When it opened, which a release over an item pressed elsewhere waits
+    /// on.
+    opened: f64,
 }
 
 impl Level {
-    fn new(group: &'static str) -> Self {
+    fn new(group: &'static str, opened: f64) -> Self {
         Self {
             group,
             current: None,
             since: None,
+            opened,
         }
     }
 }
@@ -83,18 +88,33 @@ pub struct Menus {
     popups: Vec<UiElementId>,
     /// A popup closed on this frame's Escape.
     escaped: bool,
+    now: f64,
+    /// The context menus, as built for what each was raised on.
+    context: Vec<WindowMenu>,
+    /// The context menu item chosen, by its menu.
+    chosen: Option<(&'static str, String)>,
+    /// The row under the pointer, which a move highlights.
+    hovered: Option<(&'static str, usize)>,
+    /// A context menu opened whose submenu rows are not asked for yet.
+    anchors_due: bool,
 }
 
 impl Menus {
-    /// Follows the popups the engine opens and closes. A menu closed by
-    /// Escape or a press away gives focus back, and any popup that is up
-    /// keeps the editor's shortcut scope out, as Slint's popups do.
+    /// Follows the popups the engine opens and closes and the releases over
+    /// menu items. A menu closed by Escape or a press away gives focus back,
+    /// and any popup that is up keeps the editor's shortcut scope out, as
+    /// Slint's popups do.
     pub fn observe(
         &mut self,
         event: &UiActionEvent,
         elements: &Elements,
         commands: &mut UiPresentationCommands,
+        now: f64,
     ) -> bool {
+        self.now = now;
+        if self.raised(event, elements, commands) || self.released(event, elements, commands) {
+            return true;
+        }
         match event.payload() {
             Some(UiActionPayloadData::PopupOpened(opened)) => {
                 if !matches!(
@@ -121,6 +141,7 @@ impl Menus {
                 } else {
                     self.levels.truncate(level);
                     self.focus = self.focus.min(level - 1);
+                    self.forget_hover();
                 }
                 true
             }
@@ -137,6 +158,7 @@ impl Menus {
         text_focused: bool,
         now: f64,
     ) -> bool {
+        self.now = now;
         let kind = event.kind();
         if kind == UiActionKind::PointerDown {
             self.pressed = None;
@@ -152,11 +174,12 @@ impl Menus {
                     self.pressed = Some(group);
                     true
                 }
-                // Moving along the bar while a menu is up shows the menu
+                // Moving along the bar while a bar menu is up shows the menu
                 // under the pointer instead.
-                UiActionKind::PointerEnter => {
-                    self.levels.first().is_some_and(|open| open.group != group)
-                }
+                UiActionKind::PointerEnter => self
+                    .levels
+                    .first()
+                    .is_some_and(|open| open.group != group && context::root(open.group).is_none()),
                 UiActionKind::Command => self.pressed.take() != Some(group),
                 _ => false,
             };
@@ -172,26 +195,19 @@ impl Menus {
             }
             return show || kind == UiActionKind::Command;
         }
-        if event.authored_id() != "menu-command" {
-            return false;
-        }
-        let Some(level) = event.action.collection_view.get().and_then(|view| {
-            self.levels
-                .iter()
-                .position(|open| elements.get(open.group) == Some(view))
-        }) else {
+        let Some((level, index)) = self.row_of(event, elements) else {
             return false;
         };
         let group = self.levels[level].group;
-        let Some(index) = event.item_text_key().and_then(|key| {
-            find(&self.model, group)?
-                .entries
-                .iter()
-                .enumerate()
-                .position(|(index, entry)| entry_key(index, entry) == key)
-        }) else {
-            return false;
-        };
+        match kind {
+            UiActionKind::PointerEnter | UiActionKind::PointerMove => {
+                self.hovered = Some((group, index));
+            }
+            UiActionKind::PointerExit if self.hovered == Some((group, index)) => {
+                self.hovered = None;
+            }
+            _ => {}
+        }
         let row = self.enabled_row(group, index);
         match kind {
             // A row the pointer moves on becomes current and starts the
@@ -248,9 +264,24 @@ impl Menus {
             self.quiet = false;
             changed = true;
         }
+        self.now = frame.now;
         if self.levels.is_empty() {
             self.focused = frame.focused;
             return changed;
+        }
+        // Any move gives the highlight back to the row under the pointer,
+        // whatever a key moved it to: `MenuItemBase` sets it on every move.
+        if let Some((group, index)) = self.hovered.filter(|_| frame.moved) {
+            let level = self.levels.iter().position(|open| open.group == group);
+            if let Some(level) = level.filter(|_| self.enabled_row(group, index).is_some()) {
+                let open = &mut self.levels[level];
+                if open.current != Some(index) {
+                    open.current = Some(index);
+                    open.since.get_or_insert(frame.now);
+                    self.focus = level;
+                    changed = true;
+                }
+            }
         }
         changed |= self.keys(frame.presses, elements, commands);
         while let Some(level) = self.levels.iter().position(|open| {
@@ -268,55 +299,6 @@ impl Menus {
                 Some(_) => self.close_from(level + 1, elements, commands),
                 None => {}
             }
-        }
-        changed
-    }
-
-    /// The keys of `PopupMenuImpl`, which the popup holding focus takes. Any
-    /// key stops its submenu timer, and Escape is the engine's to handle.
-    fn keys(
-        &mut self,
-        presses: &[WindowKeyTransition],
-        elements: &Elements,
-        commands: &mut UiPresentationCommands,
-    ) -> bool {
-        let mut changed = false;
-        for key in presses {
-            let level = self.focus;
-            let Some(open) = self.levels.get_mut(level) else {
-                break;
-            };
-            open.since = None;
-            let (group, current) = (open.group, open.current);
-            let chosen = current.and_then(|index| self.enabled_row(group, index));
-            match key.control_path.as_str() {
-                path @ ("Keyboard/ArrowUp" | "Keyboard/ArrowDown") => {
-                    let entries = find(&self.model, group).map_or(&[][..], |menu| &menu.entries);
-                    if entries.is_empty() {
-                        continue;
-                    }
-                    self.levels[level].current =
-                        Some(step(entries, current, path == "Keyboard/ArrowUp"));
-                }
-                "Keyboard/Enter" => {
-                    let Some(row) = chosen else {
-                        continue;
-                    };
-                    self.activate(level, row, None, elements, commands);
-                }
-                "Keyboard/ArrowRight" => {
-                    let Some(Row::Menu(child)) = chosen else {
-                        continue;
-                    };
-                    self.submenu(level, child, None, elements, commands);
-                }
-                // Left closes a submenu. Slint's closes a bar menu too, which
-                // `menus.slint` marks as a TODO: "should close only if this
-                // menu is a sub menu".
-                "Keyboard/ArrowLeft" if level > 0 => self.close_from(level, elements, commands),
-                _ => continue,
-            }
-            changed = true;
         }
         changed
     }
@@ -342,7 +324,7 @@ impl Menus {
         if self.levels.first().is_some_and(|open| open.group == group) {
             // Shown again, the open menu starts afresh.
             self.close_from(1, elements, commands);
-            self.levels[0] = Level::new(group);
+            self.levels[0] = Level::new(group, self.now);
             self.focus = 0;
             return;
         }
@@ -360,7 +342,7 @@ impl Menus {
         commands: &mut UiPresentationCommands,
     ) {
         self.close_from(level, elements, commands);
-        self.levels.push(Level::new(group));
+        self.levels.push(Level::new(group, self.now));
         self.focus = level;
         let Some(popup) = elements.get(group) else {
             return;
@@ -369,7 +351,19 @@ impl Menus {
             commands.declare_access(anchor);
         }
         commands.open_popup(popup, anchor);
-        let entries = find(&self.model, group).map_or(&[][..], |menu| &menu.entries);
+        self.request_anchors(commands, popup, group);
+    }
+
+    /// Asks for the rows of `group`'s submenus, which a submenu opened from
+    /// the keyboard opens against.
+    fn request_anchors(
+        &mut self,
+        commands: &mut UiPresentationCommands,
+        popup: UiElementId,
+        group: &'static str,
+    ) {
+        let entries =
+            lookup(&self.model, &self.context, group).map_or(&[][..], |menu| &menu.entries);
         for entry in entries {
             if let WindowMenuEntry::Menu(child) = entry {
                 self.anchors.request(
@@ -411,7 +405,7 @@ impl Menus {
     }
 
     /// Chooses a row at `level`: a submenu opens, and an item runs and closes
-    /// the whole menu.
+    /// the whole menu. A context menu's item is its owner's to run.
     fn activate(
         &mut self,
         level: usize,
@@ -424,7 +418,10 @@ impl Menus {
         match row {
             Row::Menu(child) => self.submenu(level, child, anchor, elements, commands),
             Row::Item(id) => {
-                self.activated = Some((id, self.text_owner));
+                match context::root(self.levels[0].group) {
+                    Some(root) => self.chosen = Some((root, id)),
+                    None => self.activated = Some((id, self.text_owner)),
+                }
                 self.close_from(0, elements, commands);
                 self.finish(commands);
             }
@@ -447,6 +444,17 @@ impl Menus {
         }
         self.levels.truncate(level);
         self.focus = self.focus.min(level.saturating_sub(1));
+        self.forget_hover();
+    }
+
+    /// Forgets the row under the pointer once its menu is gone.
+    fn forget_hover(&mut self) {
+        if self
+            .hovered
+            .is_some_and(|(group, _)| !self.levels.iter().any(|open| open.group == group))
+        {
+            self.hovered = None;
+        }
     }
 
     /// Forgets the closed menu and gives focus back, as Slint's
@@ -455,23 +463,50 @@ impl Menus {
         self.levels.clear();
         self.focus = 0;
         self.quiet = true;
+        self.hovered = None;
         if let Some(element) = self.restore.take() {
             commands.focus(element);
         }
     }
 
     fn enabled_row(&self, group: &str, index: usize) -> Option<Row> {
-        match find(&self.model, group)?.entries.get(index)? {
+        match lookup(&self.model, &self.context, group)?
+            .entries
+            .get(index)?
+        {
             WindowMenuEntry::Item(item) if item.enabled_for(self.text_owner) => {
                 Some(Row::Item(item.id.clone()))
             }
-            WindowMenuEntry::Menu(menu) if menu.enabled => model::GROUPS
-                .iter()
-                .map(|(_, group)| *group)
-                .find(|group| *group == menu.id)
-                .map(Row::Menu),
+            WindowMenuEntry::Menu(menu) if menu.enabled => context::group(&menu.id).map(Row::Menu),
             _ => None,
         }
+    }
+
+    /// The open level and the row a menu item's event comes from.
+    fn row_of(&self, event: &UiActionEvent, elements: &Elements) -> Option<(usize, usize)> {
+        if event.authored_id() != "menu-command" {
+            return None;
+        }
+        let view = event.action.collection_view.get()?;
+        let level = self
+            .levels
+            .iter()
+            .position(|open| elements.get(open.group) == Some(view))?;
+        let key = event.item_text_key()?;
+        let index = lookup(&self.model, &self.context, self.levels[level].group)?
+            .entries
+            .iter()
+            .enumerate()
+            .position(|(index, entry)| entry_key(index, entry) == key)?;
+        Some((level, index))
+    }
+
+    /// The highlighted row of `group`, while it is open.
+    fn current(&self, group: &str) -> Option<usize> {
+        self.levels
+            .iter()
+            .find(|open| open.group == group)
+            .and_then(|open| open.current)
     }
 
     pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
@@ -503,6 +538,11 @@ impl Menus {
 
     pub fn take_action(&mut self) -> Option<(String, bool)> {
         self.activated.take()
+    }
+
+    /// The context menu item chosen, with the context menu it is from.
+    pub fn take_chosen(&mut self) -> Option<(&'static str, String)> {
+        self.chosen.take()
     }
 
     pub fn text_focused(&self, current: bool) -> bool {
@@ -539,34 +579,22 @@ impl Menus {
         let text_focused = self.text_focused(text_focused);
         for (title, group) in model::GROUPS {
             presentation::text(commands, document, group, title);
-            let current = self
-                .levels
-                .iter()
-                .find(|open| open.group == group)
-                .and_then(|open| open.current);
-            let records = find(menus, group)
-                .map(|menu| {
-                    menu.entries
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, entry)| !matches!(entry, WindowMenuEntry::System(_)))
-                        .map(|(index, entry)| {
-                            let class = if current == Some(index) {
-                                "current"
-                            } else {
-                                ""
-                            };
-                            row_with(index, entry, text_focused, class)
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
+            let records = rows::records(find(menus, group), self.current(group), text_focused);
             rows.publish(commands, document, group, records);
         }
     }
 }
 
-pub(crate) fn find<'a>(menus: &'a [WindowMenu], id: &str) -> Option<&'a WindowMenu> {
+/// The menu `id`, from the bar's menus or else the context menus.
+fn lookup<'a>(
+    model: &'a [WindowMenu],
+    context: &'a [WindowMenu],
+    id: &str,
+) -> Option<&'a WindowMenu> {
+    find(model, id).or_else(|| find(context, id))
+}
+
+fn find<'a>(menus: &'a [WindowMenu], id: &str) -> Option<&'a WindowMenu> {
     for menu in menus {
         if menu.id == id {
             return Some(menu);

@@ -88,6 +88,20 @@ fn item(
         .unwrap()
 }
 
+/// Presses an empty spot of the canvas, which takes focus as Slint's canvas
+/// scope does, and returns the canvas.
+fn focus_canvas(app: &mut App, entity: acacia_core::Entity) -> acacia_ui_api::UiElementId {
+    let (canvas, point) = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let canvas = document.element_handle("graph-canvas").unwrap();
+        let rect = acacia_ui::presentation_element_rect(&app.world, document, canvas).unwrap();
+        (canvas, [rect.x + rect.width.get() - 30.0, rect.y + 35.0])
+    };
+    click_at(app, point);
+    canvas
+}
+
 #[test]
 fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
     let (_temp, mut app, thread, entity, source) = project_fixture();

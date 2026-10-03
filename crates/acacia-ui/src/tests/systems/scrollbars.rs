@@ -212,6 +212,53 @@ fn a_hidden_scrollbar_cannot_capture_a_pointer() {
 }
 
 #[test]
+fn a_bar_behind_a_modal_popup_is_out_of_reach_like_everything_behind_it() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#viewport { position: absolute; left: 0; top: 0; width: 100px; height: 50px; overflow: scroll; }
+#content { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
+#anchor { position: absolute; left: 120px; top: 0; width: 60px; height: 20px; }
+#dialog { position: absolute; left: 120px; top: 100px; width: 60px; height: 30px; }
+</style></head><body><div id="viewport"><div id="content"></div></div><div id="anchor"></div><div id="dialog"></div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let dialog = node_index(&world, entity, "#dialog");
+    let anchor = node_index(&world, entity, "#anchor");
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .expect("the canvas is mounted")
+        .open_popup(
+            dialog,
+            UiPopupAnchor::Element(anchor),
+            BELOW,
+            crate::popup::UiPopupBehavior::modal(),
+        );
+    settle_documents(&mut world);
+    ui_popup_placement_system(&mut world);
+
+    // The thumb, taken hold of and dragged.
+    pointer_at(&mut world, [94.0, 12.0], &["LeftButton"]);
+    pointer_at(&mut world, [94.0, 17.0], &["LeftButton"]);
+    assert!(
+        canvas(&world, entity).scrollbar_grab.is_none(),
+        "a modal popup keeps the pointer off every bar behind it"
+    );
+    pointer_at(&mut world, [94.0, 17.0], &[]);
+
+    // The track, pressed.
+    pointer_at(&mut world, [94.0, 40.0], &["LeftButton"]);
+    pointer_at(&mut world, [94.0, 40.0], &[]);
+
+    // The wheel, turned over the bar.
+    wheel_at(&mut world, [94.0, 12.0], [0.0, -10.0]);
+    assert_eq!(
+        offset_of(&world, entity, "#viewport"),
+        [0.0, 0.0],
+        "a bar behind a modal popup is pressed, dragged and wheeled by nothing"
+    );
+}
+
+#[test]
 fn pressing_the_track_pages_toward_the_press() {
     let (mut world, entity) = bar_canvas("", HALF_ON_SCREEN);
     let viewport = node_index(&world, entity, "#viewport");
@@ -239,7 +286,7 @@ fn pressing_the_track_pages_toward_the_press() {
 
 #[test]
 fn a_pointer_on_a_bar_reaches_nothing_the_bar_is_drawn_over() {
-    let under = r#"<button id="under" style="top: 0; width: 100px; height: 100px;"></button>"#;
+    let under = r#"<div id="under" tab-index="0" style="top: 0; width: 100px; height: 100px;"></div>"#;
     let (mut world, entity) = bar_canvas("", under);
     let under = node_index(&world, entity, "#under");
 
@@ -260,7 +307,7 @@ fn a_pointer_on_a_bar_reaches_nothing_the_bar_is_drawn_over() {
         "a bar is no element, so nothing was pressed"
     );
 
-    // The same button, pressed beside the bar rather than under it. The
+    // The same element, pressed beside the bar rather than under it. The
     // pointer lets go first, because a press is the button going down.
     pointer_at(&mut world, [40.0, 40.0], &[]);
     pointer_at(&mut world, [40.0, 40.0], &["LeftButton"]);
@@ -273,13 +320,13 @@ fn a_pointer_on_a_bar_reaches_nothing_the_bar_is_drawn_over() {
 
 #[test]
 fn a_page_key_scrolls_the_box_the_focus_sits_in() {
-    let button = r#"<button id="under" style="top: 0; width: 60px; height: 100px;"></button>"#;
-    let (mut world, entity) = bar_canvas("", button);
+    let focusable = r#"<div id="under" tab-index="0" style="top: 0; width: 60px; height: 100px;"></div>"#;
+    let (mut world, entity) = bar_canvas("", focusable);
 
     pointer_at(&mut world, [30.0, 20.0], &["LeftButton"]);
     assert!(
         canvas(&world, entity).focused_node.is_some(),
-        "the press should have focused the button inside the box"
+        "the press should have focused the element inside the box"
     );
 
     key_frame(&mut world, [30.0, 20.0], &["PageDown"]);
@@ -326,8 +373,8 @@ fn a_thumb_is_let_go_of_where_the_pointer_let_go_of_it() {
 
 #[test]
 fn arrows_are_left_to_what_moves_the_focus() {
-    let button = r#"<button id="under" style="top: 0; width: 60px; height: 100px;"></button>"#;
-    let (mut world, entity) = bar_canvas("", button);
+    let focusable = r#"<div id="under" tab-index="0" style="top: 0; width: 60px; height: 100px;"></div>"#;
+    let (mut world, entity) = bar_canvas("", focusable);
 
     pointer_at(&mut world, [30.0, 20.0], &["LeftButton"]);
     key_frame(&mut world, [30.0, 20.0], &["ArrowDown"]);

@@ -95,6 +95,18 @@ fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
     let (mut world, primary, secondary) = two_window_input_world(doc, doc);
     click_on(&mut world, PRIMARY_WINDOW_ID, ON_FIELD);
     click_on(&mut world, SECOND_WINDOW, ON_FIELD);
+    // A press takes no focus to a button, as in Slint, so Tab seats it on the
+    // first button of each window.
+    for keys in [&["Tab"][..], &[]] {
+        begin(&mut world);
+        window_keys(&mut world, PRIMARY_WINDOW_ID, keys);
+        window_keys(&mut world, SECOND_WINDOW, keys);
+        ui_input_system(&mut world);
+    }
+    assert_eq!(
+        focused(&world, primary),
+        Some(node_index(&world, primary, "#a"))
+    );
     begin(&mut world);
     window_keys(&mut world, PRIMARY_WINDOW_ID, &["LeftShift", "Tab"]);
     window_keys(&mut world, SECOND_WINDOW, &["Tab"]);

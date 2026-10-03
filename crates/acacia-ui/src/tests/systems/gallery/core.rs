@@ -75,7 +75,7 @@ pub(super) fn controls() {
     native_disabled_toggle_ignores_click();
     native_slider_click_on_track_sets_value();
     native_slider_keys_step_the_value();
-    native_text_input_focus_type_edit_and_blur();
+    native_text_input_focus_type_and_edit();
     numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface();
     password_concealment_keeps_source_caret_and_semantic_value_separate();
     search_clears_by_escape_or_its_derived_button_and_undo_restores_text();
@@ -110,7 +110,8 @@ pub(super) fn focus() {
             r##"<html><head><style>html, body {{ margin: 0; }} button {{ width: 80px; height: 24px; }}</style></head><body><button id="a" navigation-{direction}="#b"></button><button id="b"></button></body></html>"##
         );
         let (mut world, entity) = navigation_world(&markup);
-        click_at(&mut world, [10.0, 10.0]);
+        // A press takes no focus to a button, as in Slint; Tab brings it to #a.
+        tab_key(&mut world);
         tap_key(&mut world, &[], key);
         assert_eq!(
             focused(&world, entity),

@@ -191,7 +191,7 @@
       </button>
     </div>
   </ui-template>
-  <div id="editor" data-bind-class="editor-class">
+  <div id="editor" data-bind-class="editor-class" tab-index="-1">
     <div class="menu-bar" data-bind-class="menu-bar-class" data-bind-visible="authored-menu-bar">
       <button id="menu-file-open" data-action="menu-file-open" data-bind-text="menu-file" focusable="false"></button>
       <button id="menu-edit-open" data-action="menu-edit-open" data-bind-text="menu-edit" focusable="false"></button>
@@ -223,7 +223,7 @@
             <toggle id="viewport-navigation" data-bind-checked="viewport-navigation">Navigation</toggle>
             <button id="viewport-frame" data-action="frame-selected" title="Frame selected (F)">Frame</button>
           </div>
-          <div id="world-input" class="viewport" tabindex="0" accessibility-label="World viewport" data-drop="asset">
+          <div id="world-input" class="viewport" tab-index="0" accessibility-label="World viewport" data-drop="asset">
             <img id="world-surface">
             <img id="world-overlay">
             <ui-use component="transport-pill" id="world-transport"></ui-use>
@@ -237,7 +237,7 @@
               <option value="4">Android Portrait</option><option value="5">Android Landscape</option><option value="6">iOS Portrait</option><option value="7">iOS Landscape</option>
             </select>
           </div>
-          <div id="game-input" class="viewport" tabindex="0" accessibility-label="Game View"><img id="game-surface"><ui-use component="transport-pill" id="game-transport"></ui-use></div>
+          <div id="game-input" class="viewport" tab-index="0" accessibility-label="Game View"><img id="game-surface"><ui-use component="transport-pill" id="game-transport"></ui-use></div>
         </div>
         <div id="assets-panel" class="panel">
           <label class="panel-title">Assets</label>
@@ -471,15 +471,15 @@
   <context-menu id="menu-asset-create" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-asset-create" data-item-template="menu-row"></context-menu>
   <context-menu id="menu-data-assets" class="editor-menu bar-menu" popup-placement="right" popup-offset="5px" data-items="menu-data-assets" data-item-template="menu-row"></context-menu>
   <context-menu id="structure-menu" class="editor-menu" context-menu-for="asset-structure" data-items="structure-menu" data-item-template="menu-row"></context-menu>
-  <context-menu id="structure-add-menu" class="editor-menu" popup-placement="right" popup-offset="6px" data-items="structure-add-menu" data-item-template="menu-row"></context-menu>
+  <context-menu id="structure-add-menu" class="editor-menu" popup-placement="right" popup-offset="5px" data-items="structure-add-menu" data-item-template="menu-row"></context-menu>
   <context-menu id="hierarchy-menu" class="editor-menu" context-menu-for="hierarchy" data-items="hierarchy-menu" data-item-template="menu-row"></context-menu>
   <context-menu id="inspector-component-menu" class="editor-menu" data-items="inspector-component-menu" data-item-template="menu-row"></context-menu>
   <context-menu id="inspector-overrides-menu" class="editor-menu" data-items="inspector-overrides-menu" data-item-template="menu-row"></context-menu>
-  <context-menu id="hierarchy-create-menu" class="editor-menu" popup-placement="right" popup-offset="6px" data-items="hierarchy-create-menu" data-item-template="menu-row"></context-menu>
+  <context-menu id="hierarchy-create-menu" class="editor-menu" popup-placement="right" popup-offset="5px" data-items="hierarchy-create-menu" data-item-template="menu-row"></context-menu>
   <context-menu id="asset-context" class="editor-menu" context-menu-for="asset-scroll" data-items="asset-context" data-item-template="menu-row"></context-menu>
-  <context-menu id="asset-context-create" class="editor-menu" popup-placement="right" popup-offset="6px" data-items="asset-context-create" data-item-template="menu-row"></context-menu>
-  <context-menu id="asset-context-data" class="editor-menu" popup-placement="right" popup-offset="6px" data-items="asset-context-data" data-item-template="menu-row"></context-menu>
-  <context-menu id="asset-context-view" class="editor-menu" popup-placement="right" popup-offset="6px" data-items="asset-context-view" data-item-template="menu-row"></context-menu>
+  <context-menu id="asset-context-create" class="editor-menu" popup-placement="right" popup-offset="5px" data-items="asset-context-create" data-item-template="menu-row"></context-menu>
+  <context-menu id="asset-context-data" class="editor-menu" popup-placement="right" popup-offset="5px" data-items="asset-context-data" data-item-template="menu-row"></context-menu>
+  <context-menu id="asset-context-view" class="editor-menu" popup-placement="right" popup-offset="5px" data-items="asset-context-view" data-item-template="menu-row"></context-menu>
   <div id="tree-drop" data-bind-visible="tree-drop-visible"></div>
 </body>
 </html>

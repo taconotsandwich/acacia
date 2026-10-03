@@ -19,11 +19,11 @@ fn world_with_node(app: &mut App, thread: &SessionThread) -> String {
     node
 }
 
-fn node_count(thread: &SessionThread) -> usize {
+pub(super) fn node_count(thread: &SessionThread) -> usize {
     thread.handle().read().snapshot.nodes.len()
 }
 
-fn renaming(thread: &SessionThread) -> Option<String> {
+pub(super) fn renaming(thread: &SessionThread) -> Option<String> {
     thread
         .handle()
         .read()

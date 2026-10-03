@@ -100,8 +100,8 @@ pub(super) fn route_step(
             // bar is drawn over the box's content and is no part of the
             // document, so its pointer presses nothing, focuses nothing,
             // clicks nothing and drags nothing.
-            let mut scrolling = Scrolling::read(state, &canvas_positions, now);
-            let hit = |state: &MountedUiInstance, scrolling: &Scrolling| -> Vec<Option<u32>> {
+            let mut scrolling = Scrolling::read(state, &canvas_positions, &popups, entity, now);
+            let hit = |state: &MountedUiInstance, scrolling: &Scrolling<'_>| -> Vec<Option<u32>> {
                 canvas_positions
                     .iter()
                     .zip(pointers.all())
@@ -278,32 +278,30 @@ pub(super) fn route_step(
                 }
             }
 
-            // Native control focus: a pointer press focuses the nearest element
-            // able to hold focus, and a press anywhere else blurs. Focus is
+            // Native control focus: a pointer press focuses what takes focus
+            // from a press, and leaves focus where it was otherwise. Focus is
             // mirrored onto `PseudoState::FOCUS` in the pseudo pass below so
             // `:focus` keeps resolving, and the window it is on takes it from
             // its other canvases once the frame is routed.
             if pointer.down.is_some() && !disabled_target {
                 let target =
-                    hovered_node.and_then(|hovered| reduce::focus_target(state.view(), hovered));
+                    hovered_node.and_then(|hovered| reduce::press_target(state.view(), hovered));
                 // A modal scope keeps focus, so a press that lands outside one
-                // moves focus nowhere -- not even to nothing.
-                if focus::may_take(state.view(), target) {
+                // moves focus nowhere.
+                if let Some(target) =
+                    target.filter(|&node| focus::may_take(state.view(), Some(node)))
+                {
                     if let Some(previous) =
-                        reduce::seat_focus(state, target, focus::UiFocusModality::Pointer)
+                        reduce::seat_focus(state, Some(target), focus::UiFocusModality::Pointer)
                     {
-                        // Only a canvas that took focus keeps it: one that
-                        // pressed on nothing gave focus up rather than won it.
-                        if target.is_some() {
-                            focus_holder = Some(entity);
-                        }
+                        focus_holder = Some(entity);
                         push_focus_change(
                             stream.as_deref_mut(),
                             entity,
                             window,
                             modifiers,
                             previous.map(|node| UiActionSource::new(state, node)),
-                            target.map(|node| UiActionSource::new(state, node)),
+                            Some(UiActionSource::new(state, target)),
                         );
                     }
                 }

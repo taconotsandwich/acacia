@@ -155,33 +155,7 @@ impl crate::EditorShell {
                 result.result
             };
             let outcome = match result {
-                Ok(Some(command)) => match active.popup {
-                    "hierarchy-menu" => self
-                        .hierarchy
-                        .choose(&command, session)
-                        .unwrap_or_else(|| Err("The hierarchy menu has no target.".into())),
-                    "structure-menu" => self
-                        .structure_authoring
-                        .choose(&command, session)
-                        .unwrap_or_else(|| Err("Unknown asset structure command.".into())),
-                    "inspector-component-menu" | "inspector-overrides-menu" => {
-                        self.inspector.menus.choose(&command, session)
-                    }
-                    "asset-context" => {
-                        self.asset_actions.choose(&command, session).map(|request| {
-                            if let Some(request) = request {
-                                if let Some(mut platform) =
-                                    cx.resource_mut::<crate::platform::EditorPlatform>()
-                                {
-                                    platform.requests.push(request);
-                                }
-                            }
-                        })
-                    }
-                    _ => self
-                        .graph
-                        .native_menu_action(active.popup, &command, session),
-                },
+                Ok(Some(command)) => self.choose_context(cx, session, active.popup, &command),
                 result => {
                     match active.popup {
                         "hierarchy-menu" => self.hierarchy.cancel(),
@@ -202,5 +176,38 @@ impl crate::EditorShell {
             changed = true;
         }
         changed
+    }
+
+    /// Runs `command` from the context menu `popup`, shown by the platform
+    /// or by the editor.
+    pub(super) fn choose_context(
+        &mut self,
+        cx: &mut ScriptCtx,
+        session: &SessionHandle,
+        popup: &str,
+        command: &str,
+    ) -> Result<(), String> {
+        match popup {
+            "hierarchy-menu" => self
+                .hierarchy
+                .choose(command, session)
+                .unwrap_or_else(|| Err("The hierarchy menu has no target.".into())),
+            "structure-menu" => self
+                .structure_authoring
+                .choose(command, session)
+                .unwrap_or_else(|| Err("Unknown asset structure command.".into())),
+            "inspector-component-menu" | "inspector-overrides-menu" => {
+                self.inspector.menus.choose(command, session)
+            }
+            "asset-context" => self.asset_actions.choose(command, session).map(|request| {
+                if let Some(request) = request {
+                    if let Some(mut platform) = cx.resource_mut::<crate::platform::EditorPlatform>()
+                    {
+                        platform.requests.push(request);
+                    }
+                }
+            }),
+            _ => self.graph.native_menu_action(popup, command, session),
+        }
     }
 }

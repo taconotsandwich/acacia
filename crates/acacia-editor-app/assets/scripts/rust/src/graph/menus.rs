@@ -208,7 +208,6 @@ impl Menus {
                 self.current = Some("graph-enum-popup");
                 Some(Ok(()))
             }
-            "graph-context-command" => self.choose_context(event.item_text_key()?, session, bounds),
             _ => None,
         }
     }
@@ -352,7 +351,6 @@ impl Menus {
         document: UiDocumentInstanceId,
         elements: &Elements,
         collections: &mut UiCollectionRows,
-        clipboard: bool,
     ) {
         if (self.current == Some("graph-create-popup") && !self.view.create_open)
             || (self.current == Some("graph-enum-popup") && !self.view.enum_open)
@@ -417,17 +415,6 @@ impl Menus {
                 commands.try_focus_collection_item(popup, key, "graph-enum-option");
             }
         }
-        collections.publish(
-            commands,
-            document,
-            "graph-context",
-            self.context_menu(clipboard)
-                .entries
-                .iter()
-                .enumerate()
-                .map(|(index, entry)| crate::menus::row(index, entry, false))
-                .collect(),
-        );
         if self.shown != self.current {
             if let Some(old) = self.shown.and_then(|id| elements.get(id)) {
                 commands.close_popup(old);
@@ -442,7 +429,7 @@ impl Menus {
                             x: self.point[0],
                             y: self.point[1],
                             width: 1.0,
-                            height: 1.0,
+                            height: 0.0,
                         },
                     );
                 }

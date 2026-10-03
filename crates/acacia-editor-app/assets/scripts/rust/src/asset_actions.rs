@@ -1,17 +1,10 @@
 use acacia_editor::{presentation::assets::selected_asset, state::EditorPanelSnapshot};
 use acacia_editor_host::{file_selection::FileSelection, session_thread::SessionHandle};
-use acacia_ui::script::{UiActionEvent, UiCollectionRows, UiPresentationCommands};
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiPointerButton};
+use acacia_ui::script::UiActionEvent;
+use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiPointerButton};
 use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem};
 
 use crate::{actions, authoring, elements::Elements, menus, platform::PlatformRequest};
-
-const POPUPS: [&str; 4] = [
-    "asset-context",
-    "asset-context-create",
-    "asset-context-data",
-    "asset-context-view",
-];
 
 #[derive(Clone)]
 struct Target {
@@ -40,13 +33,14 @@ pub struct AssetActions {
 }
 
 impl AssetActions {
+    /// Captures the asset or folder a context menu is raised on; the menu
+    /// itself runs as the editor's menus do.
     pub fn handle(
         &mut self,
         event: &UiActionEvent,
         session: &SessionHandle,
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
-    ) -> Option<Result<Option<PlatformRequest>, String>> {
+    ) -> Option<Result<(), String>> {
         let in_browser = event.authored_id() == "asset-scroll"
             || event.authored_id() == "assets"
             || event
@@ -79,38 +73,9 @@ impl AssetActions {
                 asset: asset
                     .and_then(|id| selected_asset(&snapshot).map(|asset| (id, asset.path.clone()))),
             });
-            return Some(Ok(None));
+            return Some(Ok(()));
         }
-        if event.authored_id() != "menu-command"
-            || !event
-                .action
-                .collection_view
-                .get()
-                .is_some_and(|view| POPUPS.iter().any(|name| elements.get(name) == Some(view)))
-        {
-            return None;
-        }
-        let key = event.item_text_key()?;
-        if let Some(popup) = key.strip_prefix("submenu:") {
-            if matches!(
-                event.kind(),
-                UiActionKind::PointerEnter | UiActionKind::Command
-            ) {
-                if let Some(popup) = elements.get(popup) {
-                    commands.declare_access(event.source());
-                    commands.open_popup(popup, Some(event.source()));
-                }
-                return Some(Ok(None));
-            }
-            return None;
-        }
-        if event.kind() != UiActionKind::Command {
-            return None;
-        }
-        if let Some(popup) = elements.get("asset-context") {
-            commands.close_popup(popup);
-        }
-        Some(self.choose(key, session))
+        None
     }
 
     pub(crate) fn cancel(&mut self) {
@@ -136,28 +101,6 @@ impl AssetActions {
             return Err("The asset context changed; the menu action was discarded.".into());
         }
         execute(key, session)
-    }
-
-    pub fn publish(
-        &self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
-        snapshot: &EditorPanelSnapshot,
-        rows: &mut UiCollectionRows,
-    ) {
-        let root = self.menu(snapshot);
-        for popup in POPUPS {
-            let records = menus::find(std::slice::from_ref(&root), popup)
-                .map(|menu| {
-                    menu.entries
-                        .iter()
-                        .enumerate()
-                        .map(|(index, entry)| menus::row(index, entry, false))
-                        .collect()
-                })
-                .unwrap_or_default();
-            rows.publish(commands, document, popup, records);
-        }
     }
 
     pub(crate) fn menu(&self, snapshot: &EditorPanelSnapshot) -> WindowMenu {
@@ -284,28 +227,5 @@ fn execute(key: &str, session: &SessionHandle) -> Result<Option<PlatformRequest>
         _ => authoring::execute(key, session)
             .unwrap_or_else(|| Err("Unknown asset action.".into()))
             .map(|()| None),
-    }
-}
-
-impl crate::EditorShell {
-    pub(super) fn asset_context_event(
-        &mut self,
-        event: &UiActionEvent,
-        cx: &mut acacia_script_rs::ScriptCtx,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
-        let result = cx
-            .resource_mut::<UiPresentationCommands>()
-            .and_then(|mut commands| {
-                self.asset_actions
-                    .handle(event, session, &self.elements, &mut commands)
-            })?;
-        Some(result.map(|request| {
-            if let Some(request) = request {
-                if let Some(mut platform) = cx.resource_mut::<crate::platform::EditorPlatform>() {
-                    platform.requests.push(request);
-                }
-            }
-        }))
     }
 }

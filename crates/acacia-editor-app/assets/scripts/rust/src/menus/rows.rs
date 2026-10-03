@@ -2,7 +2,7 @@
 //! step over them.
 
 use acacia_ui::script::UiCollectionRow;
-use acacia_window::WindowMenuEntry;
+use acacia_window::{WindowMenu, WindowMenuEntry};
 
 /// The row Slint's arrow keys move to from `current`: they wrap, and step
 /// over a separator.
@@ -41,11 +41,31 @@ pub(super) fn entry_key(index: usize, entry: &WindowMenuEntry) -> String {
     }
 }
 
-pub(crate) fn row(index: usize, entry: &WindowMenuEntry, text_focused: bool) -> UiCollectionRow {
-    row_with(index, entry, text_focused, "")
+/// The rows of `menu`, the one at `current` highlighted.
+pub(super) fn records(
+    menu: Option<&WindowMenu>,
+    current: Option<usize>,
+    text_focused: bool,
+) -> Vec<UiCollectionRow> {
+    let Some(menu) = menu else {
+        return Vec::new();
+    };
+    menu.entries
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| !matches!(entry, WindowMenuEntry::System(_)))
+        .map(|(index, entry)| {
+            let class = if current == Some(index) {
+                "current"
+            } else {
+                ""
+            };
+            row_with(index, entry, text_focused, class)
+        })
+        .collect()
 }
 
-pub(super) fn row_with(
+fn row_with(
     index: usize,
     entry: &WindowMenuEntry,
     text_focused: bool,

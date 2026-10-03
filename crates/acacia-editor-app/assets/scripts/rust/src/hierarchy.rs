@@ -1,13 +1,12 @@
 use acacia_editor::{session::AssetCreation, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiCollectionRows, UiPresentationCommands};
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiPointerButton};
+use acacia_ui::script::UiActionEvent;
+use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiPointerButton};
 
 use crate::{
     actions,
     authoring::{self, EditorAuthoring},
     elements::Elements,
-    menus,
 };
 
 #[derive(Clone)]
@@ -36,12 +35,13 @@ impl Hierarchy {
         std::mem::take(&mut self.component_picker)
     }
 
+    /// Captures the rows a context menu is raised on; the menu itself runs
+    /// as the editor's menus do.
     pub fn handle(
         &mut self,
         event: &UiActionEvent,
         session: &SessionHandle,
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
     ) -> Option<Result<(), String>> {
         let id = event.authored_id();
         let in_tree = id == "hierarchy"
@@ -69,35 +69,7 @@ impl Hierarchy {
             }
             return Some(actions::result(result));
         }
-        let in_menu = event.action.collection_view.get().is_some_and(|view| {
-            ["hierarchy-menu", "hierarchy-create-menu"]
-                .iter()
-                .any(|id| elements.get(id) == Some(view))
-        });
-        if !in_menu || id != "menu-command" {
-            return None;
-        }
-        let key = event.item_text_key()?;
-        if let Some(popup) = key.strip_prefix("submenu:") {
-            if matches!(
-                event.kind(),
-                UiActionKind::PointerEnter | UiActionKind::Command
-            ) {
-                if let Some(popup) = elements.get(popup) {
-                    commands.declare_access(event.source());
-                    commands.open_popup(popup, Some(event.source()));
-                }
-                return Some(Ok(()));
-            }
-            return None;
-        }
-        if event.kind() != UiActionKind::Command {
-            return None;
-        }
-        if let Some(menu) = elements.get("hierarchy-menu") {
-            commands.close_popup(menu);
-        }
-        self.choose(key, session)
+        None
     }
 
     pub(crate) fn cancel(&mut self) {
@@ -255,28 +227,5 @@ impl Hierarchy {
                 item("hierarchy-delete", "Delete", valid, None, true),
             ],
         )
-    }
-
-    pub fn publish(
-        &self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
-        snapshot: &EditorPanelSnapshot,
-        authoring: &EditorAuthoring,
-        rows: &mut UiCollectionRows,
-    ) {
-        let root = self.menu(snapshot, authoring);
-        for popup in ["hierarchy-menu", "hierarchy-create-menu"] {
-            let entries = menus::find(std::slice::from_ref(&root), popup)
-                .map(|menu| {
-                    menu.entries
-                        .iter()
-                        .enumerate()
-                        .map(|(index, entry)| menus::row(index, entry, false))
-                        .collect()
-                })
-                .unwrap_or_default();
-            rows.publish(commands, document, popup, entries);
-        }
     }
 }

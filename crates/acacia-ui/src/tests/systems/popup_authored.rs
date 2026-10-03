@@ -229,7 +229,17 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
         let opener = node_index(&world, canvas, "#a");
         let dialog = node_index(&world, canvas, "#dialog");
         let accept = node_index(&world, canvas, "#accept");
-        click_on(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0]);
+        // A press takes no focus to a button, as in Slint; Tab brings it to
+        // the opener.
+        tab_key(&mut world);
+        assert_eq!(
+            world
+                .resource::<UiDocumentStore>()
+                .get(canvas)
+                .unwrap()
+                .focused_node,
+            Some(opener)
+        );
         world
             .resource_mut::<UiDocumentStore>()
             .get_mut(canvas)
@@ -265,7 +275,17 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
         let opener = node_index(&world, canvas, "#a");
         let dialog = node_index(&world, canvas, "#dialog");
         let cancel = node_index(&world, canvas, "#cancel");
-        click_on(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0]);
+        // A press takes no focus to a button, as in Slint; Tab brings it to
+        // the opener.
+        tab_key(&mut world);
+        assert_eq!(
+            world
+                .resource::<UiDocumentStore>()
+                .get(canvas)
+                .unwrap()
+                .focused_node,
+            Some(opener)
+        );
         world
             .resource_mut::<UiDocumentStore>()
             .get_mut(canvas)

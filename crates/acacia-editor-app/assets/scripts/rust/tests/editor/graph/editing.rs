@@ -184,8 +184,9 @@ fn graph_property_drafts_commit_on_enter_or_blur_and_reject_invalid_values() {
     );
     drop(store);
     type_property(&mut app, entity, "0.25");
-    let point = menus::point(&app, entity, "graph-frame", None);
-    click_at(&mut app, point);
+    // A toolbar button takes no focus from a press, as Slint's does not, so
+    // the press that blurs the field is one on the canvas.
+    focus_canvas(&mut app, entity);
     let changed = std::fs::read(&source).unwrap();
     assert_ne!(changed, after);
     thread.handle().command(|session| session.undo()).unwrap();

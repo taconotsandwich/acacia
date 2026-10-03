@@ -1,7 +1,7 @@
 use super::*;
 use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
 
-fn is_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
+pub(super) fn is_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     document.view().is_open_popup(
@@ -11,7 +11,7 @@ fn is_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
     )
 }
 
-fn hover(app: &mut App, point: [f32; 2]) {
+pub(super) fn hover(app: &mut App, point: [f32; 2]) {
     pointer_frame(app, point, false);
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
@@ -19,12 +19,12 @@ fn hover(app: &mut App, point: [f32; 2]) {
     settle(app);
 }
 
-fn key(app: &mut App, name: &str) {
+pub(super) fn key(app: &mut App, name: &str) {
     viewport::keys(app, &[(name, true), (name, false)]);
 }
 
 /// Let `seconds` of script time pass, as a host does between frames.
-fn wait(app: &mut App, seconds: f64) {
+pub(super) fn wait(app: &mut App, seconds: f64) {
     app.world
         .resource_mut::<acacia_scripting_core::time::TimeResource>()
         .elapsed += seconds;
@@ -34,11 +34,11 @@ fn wait(app: &mut App, seconds: f64) {
     settle(app);
 }
 
-fn current(app: &App, entity: acacia_core::Entity, group: &str, key: &str) -> bool {
+pub(super) fn current(app: &App, entity: acacia_core::Entity, group: &str, key: &str) -> bool {
     menu_items::row_text(app, entity, group, key, "class") == "current"
 }
 
-fn quit_requested(app: &App) -> bool {
+pub(super) fn quit_requested(app: &App) -> bool {
     app.world
         .resource::<EditorPlatform>()
         .requests
@@ -53,7 +53,7 @@ fn quit_requested(app: &App) -> bool {
         })
 }
 
-fn focused(app: &App, entity: acacia_core::Entity) -> Option<u32> {
+pub(super) fn focused(app: &App, entity: acacia_core::Entity) -> Option<u32> {
     app.world
         .resource::<UiDocumentStore>()
         .get(entity)

@@ -311,6 +311,8 @@ mod browser;
 #[path = "editor/notifications.rs"]
 mod notifications;
 
+#[path = "editor/context_keys.rs"]
+mod context_keys;
 #[path = "editor/menu_items.rs"]
 mod menu_items;
 #[path = "editor/menu_keys.rs"]

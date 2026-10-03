@@ -142,6 +142,25 @@ impl EditorShell {
             text_focused,
             &mut self.collections,
         );
+        let context = [
+            Some(self.hierarchy.menu(&snapshot.snapshot, &self.authoring)),
+            Some(self.structure_authoring.menu(&snapshot.snapshot)),
+            Some(self.asset_actions.menu(&snapshot.snapshot)),
+            self.inspector
+                .menus
+                .menu(&snapshot.snapshot, "inspector-component-menu"),
+            self.inspector
+                .menus
+                .menu(&snapshot.snapshot, "inspector-overrides-menu"),
+            self.graph.native_menu("graph-context"),
+        ];
+        self.menus.publish_context(
+            &mut commands,
+            document,
+            context.into_iter().flatten().collect(),
+            &mut self.collections,
+            &self.elements,
+        );
         self.notifications
             .publish(&mut commands, document, &mut self.collections);
         browser::publish(
@@ -166,28 +185,9 @@ impl EditorShell {
             &self.elements,
             &mut self.collections,
         );
-        self.structure_authoring.publish(
-            &mut commands,
-            document,
-            &snapshot.snapshot,
-            &mut self.collections,
-        );
-        self.asset_actions.publish(
-            &mut commands,
-            document,
-            &snapshot.snapshot,
-            &mut self.collections,
-        );
         self.asset_drag.publish(&mut commands);
         self.rename
             .publish(&mut commands, &snapshot.snapshot, &self.elements);
-        self.hierarchy.publish(
-            &mut commands,
-            document,
-            &snapshot.snapshot,
-            &self.authoring,
-            &mut self.collections,
-        );
         self.tree_drag
             .publish(&mut commands, document, &self.elements);
         self.asset_preview

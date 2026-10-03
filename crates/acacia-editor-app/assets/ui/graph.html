@@ -52,7 +52,7 @@
 #graph-minimap-viewport { position: absolute; background-color: #ffffff08; border-width: 1px; border-color: #eeeeee; pointer-events: none; }
 #graph-marquee { position: absolute; background-color: #ffffff18; border-width: 1px; border-color: #eeeeee; pointer-events: none; }
 #graph-guides { pointer-events: none; }
-#graph-menu-anchor { position: absolute; width: 1px; height: 1px; pointer-events: none; }
+#graph-menu-anchor { position: absolute; width: 1px; height: 0; pointer-events: none; }
 .graph-popover { min-width: 230px; max-width: 480px; padding: 4px 0; background-color: #111111; border-width: 1px; border-color: #343434; }
 #graph-create-popup { width: 320px; padding: 8px; gap: 6px; }
 #graph-create-filter { height: 26px; }
@@ -107,9 +107,9 @@
   <button id="graph-enum-option" class="graph-option" data-action="graph-enum-option" data-item-key="$key" data-bind-class="$item.class" data-bind-text="$item.label" default-focus="true"></button>
 </ui-template>
 <ui-template name="graph-context-row">
-  <div class="menu-row" data-item-key="$key">
+  <div id="menu-row" class="menu-row" data-item-key="$key">
     <div class="menu-separator" data-bind-visible="$item.separator"></div>
-    <button id="graph-context-command" class="menu-command" data-action="graph-context-command" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" pointer-events="box-only" focusable="false">
+    <button id="menu-command" class="menu-command" data-bind-class="$item.class" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" pointer-events="box-only" focusable="false">
       <div class="menu-check"><img class="menu-check-mark" src="project://assets/ui/icons/menu-check.png" data-bind-visible="$item.checked"></div>
       <label class="menu-label" data-bind-text="$item.label"></label>
       <label class="menu-shortcut" data-bind-text="$item.shortcut"></label>

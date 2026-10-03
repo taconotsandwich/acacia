@@ -64,7 +64,7 @@ impl EditorShell {
                     )
                 });
         if let Some(window) = window {
-            self.run_menu_item(cx, window);
+            self.run_menu_item(cx, session, window);
         }
         // An open popup takes the keys, and the Escape that closed one is
         // spent, as Slint hands keys to the popup before the window.
@@ -118,9 +118,22 @@ impl EditorShell {
         changed
     }
 
-    /// Hands the menu item chosen this frame to the window's menus, which run
-    /// it on the next update, and asks for that update.
-    pub(super) fn run_menu_item(&mut self, cx: &mut ScriptCtx, window: WindowId) {
+    /// Runs the context menu item chosen this frame, and hands the bar menu
+    /// item chosen to the window's menus, which run it on the next update,
+    /// and asks for that update.
+    pub(super) fn run_menu_item(
+        &mut self,
+        cx: &mut ScriptCtx,
+        session: &SessionHandle,
+        window: WindowId,
+    ) {
+        if let Some((popup, command)) = self.menus.take_chosen() {
+            let outcome = self.choose_context(cx, session, popup, &command);
+            if self.hierarchy.take_component_picker() {
+                self.inspector.open_components();
+            }
+            self.notifications.report(cx.elapsed(), outcome);
+        }
         let Some((action, text_focused)) = self.menus.take_action() else {
             return;
         };

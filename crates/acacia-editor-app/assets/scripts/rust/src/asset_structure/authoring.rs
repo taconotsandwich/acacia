@@ -2,8 +2,8 @@ use acacia_editor::{
     presentation::asset_structure::AssetStructurePanel, state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiPointerButton};
+use acacia_ui::script::UiActionEvent;
+use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiPointerButton};
 
 use crate::{actions, elements::Elements};
 
@@ -20,15 +20,15 @@ pub struct Authoring {
 }
 
 impl Authoring {
+    /// Captures the element a context menu is raised on; the menu itself
+    /// runs as the editor's menus do.
     pub fn handle(
         &mut self,
         event: &UiActionEvent,
         session: &SessionHandle,
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
     ) -> Option<Result<(), String>> {
-        let id = event.authored_id();
-        if (id == "asset-structure"
+        if (event.authored_id() == "asset-structure"
             || event
                 .action
                 .collection_view
@@ -57,35 +57,7 @@ impl Authoring {
             }
             return Some(actions::result(result));
         }
-        let in_menu = event.action.collection_view.get().is_some_and(|view| {
-            ["structure-menu", "structure-add-menu"]
-                .iter()
-                .any(|id| elements.get(id) == Some(view))
-        });
-        if !in_menu || id != "menu-command" {
-            return None;
-        }
-        let key = event.item_text_key()?;
-        if let Some(popup) = key.strip_prefix("submenu:") {
-            if matches!(
-                event.kind(),
-                UiActionKind::PointerEnter | UiActionKind::Command
-            ) {
-                if let Some(popup) = elements.get(popup) {
-                    commands.declare_access(event.source());
-                    commands.open_popup(popup, Some(event.source()));
-                }
-                return Some(Ok(()));
-            }
-            return None;
-        }
-        if event.kind() != UiActionKind::Command {
-            return None;
-        }
-        if let Some(popup) = elements.get("structure-menu") {
-            commands.close_popup(popup);
-        }
-        self.choose(key, session)
+        None
     }
 
     pub(crate) fn cancel(&mut self) {
@@ -195,27 +167,5 @@ impl Authoring {
                 item("structure-delete", "Delete", editable, None, true),
             ],
         )
-    }
-
-    pub fn publish(
-        &self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
-        snapshot: &EditorPanelSnapshot,
-        rows: &mut acacia_ui::script::UiCollectionRows,
-    ) {
-        let root = self.menu(snapshot);
-        for popup in ["structure-menu", "structure-add-menu"] {
-            let entries = crate::menus::find(std::slice::from_ref(&root), popup)
-                .map(|menu| {
-                    menu.entries
-                        .iter()
-                        .enumerate()
-                        .map(|(index, entry)| crate::menus::row(index, entry, false))
-                        .collect()
-                })
-                .unwrap_or_default();
-            rows.publish(commands, document, popup, entries);
-        }
     }
 }

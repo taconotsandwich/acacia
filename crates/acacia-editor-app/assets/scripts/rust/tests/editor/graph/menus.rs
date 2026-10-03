@@ -27,7 +27,7 @@ fn open_context(app: &mut App, point: [f32; 2]) {
 }
 
 fn context_command(app: &mut App, entity: acacia_core::Entity, key: &str) {
-    let command = item(app, entity, "graph-context", key, "graph-context-command");
+    let command = item(app, entity, "graph-context", key, "menu-command");
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
         let rect =
@@ -211,6 +211,38 @@ fn graph_context_commands_use_the_captured_node_and_reject_a_changed_revision() 
     thread.stop().unwrap();
 }
 
+/// The graph's context menu is a Slint menu like any other: Down moves its
+/// highlight and Return runs the highlighted item.
+#[test]
+fn graph_context_menu_takes_the_menu_keys() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    let point = node_point(&app, entity);
+    open_context(&mut app, point);
+    for _ in 0..2 {
+        viewport::keys(&mut app, &[("ArrowDown", true), ("ArrowDown", false)]);
+    }
+    assert_eq!(
+        super::super::menu_items::row_text(&app, entity, "graph-context", "duplicate", "class"),
+        "current"
+    );
+    viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
+    assert_eq!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .graph_editor
+            .as_ref()
+            .unwrap()
+            .document
+            .nodes
+            .len(),
+        3
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 #[test]
 fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focus() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
@@ -293,6 +325,9 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
             rect.y + rect.height.get() / 2.0,
         ]
     };
+    // The field is a button, which takes no focus from a press, so the menu
+    // gives focus back to the canvas that held it.
+    let canvas = focus_canvas(&mut app, entity);
     click_at(&mut app, point);
     let enum_view = thread
         .handle()
@@ -366,8 +401,8 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     assert_eq!(
         focused(&app),
-        Some(field),
-        "enum dismissal restores its property field"
+        Some(canvas),
+        "enum dismissal gives focus back to the canvas it took it from"
     );
     thread.handle().command(|session| session.undo()).unwrap();
     settle(&mut app);
@@ -402,6 +437,9 @@ fn native_graph_enum_checks_the_current_value_and_restores_focus_on_dismissal() 
             rect.y + rect.height.get() / 2.0,
         ]
     };
+    // The field is a button, which takes no focus from a press, so the menu
+    // gives focus back to the canvas that held it.
+    let canvas = focus_canvas(&mut app, entity);
     for choose in [true, false] {
         click_at(&mut app, point);
         let request = app
@@ -428,7 +466,7 @@ fn native_graph_enum_checks_the_current_value_and_restores_focus_on_dismissal() 
                 .unwrap()
                 .focused
                 .get(),
-            Some(field)
+            Some(canvas)
         );
         let state = thread.handle().read();
         let node = state

@@ -4,8 +4,8 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiCollectionRows, UiPresentationCommands};
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiPointerButton};
+use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiPointerButton};
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
 use crate::{actions, elements::Elements, menus::model::item};
@@ -47,23 +47,6 @@ impl Menus {
         if event.kind() == UiActionKind::PopupClosed && matches!(id, COMPONENT | OVERRIDES) {
             self.cancel();
             return Some(Ok(()));
-        }
-        if event.kind() == UiActionKind::Command
-            && id == "menu-command"
-            && event.action.collection_view.get().is_some_and(|view| {
-                [COMPONENT, OVERRIDES]
-                    .iter()
-                    .any(|name| elements.get(name) == Some(view))
-            })
-        {
-            let result = self.choose(event.item_text_key()?, session);
-            for popup in [COMPONENT, OVERRIDES]
-                .into_iter()
-                .filter_map(|name| elements.get(name))
-            {
-                commands.close_popup(popup);
-            }
-            return Some(result);
         }
         let snapshot = session.read().snapshot;
         if panel.target.target_type != "node"
@@ -228,27 +211,5 @@ impl Menus {
             })
             .map(actions::result)
             .unwrap_or_else(|| Err("Editor session has stopped.".into()))
-    }
-
-    pub fn publish(
-        &self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
-        snapshot: &EditorPanelSnapshot,
-        rows: &mut UiCollectionRows,
-    ) {
-        for popup in [COMPONENT, OVERRIDES] {
-            let entries = self
-                .menu(snapshot, popup)
-                .map(|menu| {
-                    menu.entries
-                        .iter()
-                        .enumerate()
-                        .map(|(index, entry)| crate::menus::row(index, entry, false))
-                        .collect()
-                })
-                .unwrap_or_default();
-            rows.publish(commands, document, popup, entries);
-        }
     }
 }

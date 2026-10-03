@@ -111,7 +111,6 @@ input.slider-input { position: absolute; left: 0; top: 0; width: 100%; height: 1
 .viewport-toolbar button.selected { background-color: #404040; }
 .viewport-toolbar select { min-width: 52px; height: 22px; }
 #game-profile { min-width: 160px; font-size: 11px; }
-.viewport:focus { border-width: 1px; border-color: #707070; }
 #world-overlay { pointer-events: none; }
 
 .asset-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; }
@@ -381,14 +380,14 @@ input { height: 22px; background-color: #111111; color: #eeeeee; border-width: 1
 .menu-bar button { height: 35px; padding: 4px 11px 6px; border-radius: 3px; background-color: transparent; color: #ffffff; font-size: 18.667px; }
 .menu-bar button:hover { background-color: #131313; }
 .menu-bar.open button:hover, .menu-bar.quiet button:hover { background-color: transparent; }
-.editor-menu { min-width: 280px; padding: 4px; border-width: 1px; border-color: #2d2d2d; border-radius: 7px; background-color: #1c1c1c; box-shadow: 0 8px 16px #00000042; font-size: 18.667px; }
+.editor-menu { min-width: 280px; padding: 4px; border-width: 1px; border-color: #2d2d2d; border-radius: 7px; background-color: #1c1c1c; font-size: 18.667px; }
 .menu-row { display: flex; flex-direction: column; }
 .menu-command { display: flex; flex-direction: row; align-items: center; height: 30px; margin: 1px; padding: 0 11px; gap: 8px; border-radius: 4px; background-color: transparent; color: #ffffff; pointer-events: box-only; }
-.menu-command:hover { background-color: #292929; }
+.menu-command:hover { background-color: transparent; }
 .menu-command:disabled { color: #ffffff; background-color: transparent; }
 .menu-command:disabled .menu-label { opacity: 0.5; }
-.bar-menu .menu-command:hover { background-color: transparent; }
-.bar-menu .menu-command.current { background-color: #292929; }
+.editor-menu .menu-command.current { background-color: #292929; }
+.editor-menu .menu-command.current .menu-label { opacity: 1; }
 .menu-check { position: relative; width: 12px; height: 12px; flex-shrink: 0; }
 .menu-check-mark { position: absolute; top: 0; right: 0; width: 16px; height: 12px; }
 .menu-arrow { width: 12px; height: 12px; flex-shrink: 0; }

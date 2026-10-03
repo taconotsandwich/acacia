@@ -326,13 +326,18 @@ impl Update for EditorShell {
                 continue;
             }
             self.last_action = event.sequence();
-            changed |= cx
-                .resource_mut::<UiPresentationCommands>()
-                .is_some_and(|mut commands| {
-                    self.menus.observe(event, &self.elements, &mut commands)
-                });
+            // A context menu the platform shows instead is not the editor's
+            // menu to run.
+            let native = self.native_context_event(event, cx);
+            changed |= !native
+                && cx
+                    .resource_mut::<UiPresentationCommands>()
+                    .is_some_and(|mut commands| {
+                        self.menus
+                            .observe(event, &self.elements, &mut commands, now)
+                    });
             changed |= self.tree_input.observe_event(event, &session);
-            if self.native_context_event(event, cx) {
+            if native {
                 changed = true;
                 continue;
             }
@@ -400,7 +405,7 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some(result) = self.asset_context_event(event, cx, &session) {
+            if let Some(result) = self.asset_actions.handle(event, &session, &self.elements) {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
@@ -411,7 +416,7 @@ impl Update for EditorShell {
                         self.menus
                             .handle(event, &self.elements, &mut commands, text_focused, now)
                     });
-            self.run_menu_item(cx, acacia_window::WindowId(event.window()));
+            self.run_menu_item(cx, &session, acacia_window::WindowId(event.window()));
             if menu_handled {
                 changed = true;
                 continue;
@@ -434,16 +439,7 @@ impl Update for EditorShell {
                     continue;
                 }
             }
-            if let Some(result) =
-                cx.resource_mut::<UiPresentationCommands>()
-                    .and_then(|mut commands| {
-                        self.hierarchy
-                            .handle(event, &session, &self.elements, &mut commands)
-                    })
-            {
-                if self.hierarchy.take_component_picker() {
-                    self.inspector.open_components();
-                }
+            if let Some(result) = self.hierarchy.handle(event, &session, &self.elements) {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
@@ -463,16 +459,9 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some(result) =
-                cx.resource_mut::<UiPresentationCommands>()
-                    .and_then(|mut commands| {
-                        self.structure_authoring.handle(
-                            event,
-                            &session,
-                            &self.elements,
-                            &mut commands,
-                        )
-                    })
+            if let Some(result) = self
+                .structure_authoring
+                .handle(event, &session, &self.elements)
             {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;

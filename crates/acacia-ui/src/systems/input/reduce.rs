@@ -26,6 +26,40 @@ pub(crate) fn focus_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
     None
 }
 
+/// The element a press at `from` focuses, if the press moves focus at all.
+///
+/// Slint's focus rules: a press focuses what takes focus on a click -- a text
+/// field, a slider, a select, an element written to hold focus -- and nothing
+/// else. Its buttons, toggles, radios and tabs keep their focus scope out of
+/// the press, so a press on one moves focus nowhere, and a press on an open
+/// popup moves it to nothing the popup was written inside. Where nothing takes
+/// focus, it stays where it was: a press never clears it.
+pub(crate) fn press_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
+    let mut current = Some(from);
+    while let Some(node) = current {
+        if matches!(
+            control_kind(view, node),
+            Some(
+                ControlKind::Button
+                    | ControlKind::Toggle
+                    | ControlKind::Radio
+                    | ControlKind::Tab
+                    | ControlKind::FoldoutHeader
+            )
+        ) {
+            return None;
+        }
+        if focus::is_focusable(view, node) {
+            return Some(node);
+        }
+        if view.is_open_popup(node) {
+            return None;
+        }
+        current = view.parent(node);
+    }
+    None
+}
+
 /// Seat keyboard focus on `target`, or clear it with `None`.
 ///
 /// Reports the focus it replaced when focus actually moved, so a caller

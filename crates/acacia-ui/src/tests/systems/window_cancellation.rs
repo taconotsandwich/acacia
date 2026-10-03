@@ -145,7 +145,11 @@ fn a_press_held_through_focus_loss_completes_on_its_release() {
                 pseudo.contains(PseudoState::ACTIVE),
                 "{case}: the element stays pressed"
             );
-            assert_eq!(focused(&world, entity), Some(target), "{case}");
+            assert_eq!(
+                focused(&world, entity),
+                None,
+                "{case}: a button takes no focus from a press, as in Slint"
+            );
 
             begin(&mut world);
             pointer(&mut world, PRIMARY_WINDOW_ID, kind, false);

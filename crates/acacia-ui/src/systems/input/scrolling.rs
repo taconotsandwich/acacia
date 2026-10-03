@@ -25,13 +25,18 @@ use crate::action_stream::UiActionStream;
 use crate::mounted::MountedUiInstance;
 
 use super::frame::{PointerFrame, PointerFrames};
+use super::popup::PopupStack;
 use super::publish::push_scroll;
 use super::scroll;
 use super::scroll::wheel::Over;
 use super::{control_kind, ControlKind, UiActionSource};
 
 /// What one canvas's frame does to the boxes on it that scroll.
-pub(super) struct Scrolling {
+pub(super) struct Scrolling<'a> {
+    /// The window's popups, and the canvas this is: a bar is drawn by its box,
+    /// so a modal popup keeps a pointer off the bar exactly as off the box.
+    popups: &'a PopupStack,
+    canvas: acacia_core::Entity,
     /// What each pointer, in the order the frame reports them, is over on a
     /// scrollbar.
     bars: Vec<Option<scroll::bar::BarHit>>,
@@ -41,21 +46,50 @@ pub(super) struct Scrolling {
     seen: usize,
 }
 
-impl Scrolling {
+impl<'a> Scrolling<'a> {
     /// Carry every box the wheel set moving to where it has reached at `now`,
-    /// then read what every pointer on the canvas is over on a bar, from where
-    /// each pointer is in canvas space.
+    /// then read what every pointer on `canvas` is over on a bar it can reach
+    /// past `popups`, from where each pointer is in canvas space.
     pub(super) fn read(
         state: &mut MountedUiInstance,
         positions: &[Option<[f32; 2]>],
+        popups: &'a PopupStack,
+        canvas: acacia_core::Entity,
         now: f64,
     ) -> Self {
         let moved = scroll::wheel::tick(state, now);
-        Self {
-            bars: bars(state, positions),
+        let mut scrolling = Self {
+            popups,
+            canvas,
+            bars: Vec::new(),
             seen: moved.len(),
             moved,
-        }
+        };
+        scrolling.bars = scrolling.bars(state, positions);
+        scrolling
+    }
+
+    /// What every pointer, at its position in canvas space, is over on a bar
+    /// it can reach.
+    fn bars(
+        &self,
+        state: &MountedUiInstance,
+        positions: &[Option<[f32; 2]>],
+    ) -> Vec<Option<scroll::bar::BarHit>> {
+        positions
+            .iter()
+            .map(|position| {
+                position
+                    .and_then(|position| {
+                        scroll::bar::hit(state.scroll_view(), state.root(), position)
+                    })
+                    .filter(|hit| {
+                        self.popups
+                            .reached(state.view(), self.canvas, Some(hit.node))
+                            .is_some()
+                    })
+            })
+            .collect()
     }
 
     /// Whether the pointer at `index` belongs to a bar rather than to the
@@ -114,7 +148,7 @@ impl Scrolling {
         if self.moved.len() == before {
             return false;
         }
-        self.bars = bars(state, positions);
+        self.bars = self.bars(state, positions);
         self.seen = self.moved.len();
         true
     }
@@ -261,20 +295,6 @@ impl Scrolling {
         }
         stale
     }
-}
-
-/// What every pointer, at its position in canvas space, is over on a bar.
-fn bars(
-    state: &MountedUiInstance,
-    positions: &[Option<[f32; 2]>],
-) -> Vec<Option<scroll::bar::BarHit>> {
-    positions
-        .iter()
-        .map(|position| {
-            position
-                .and_then(|position| scroll::bar::hit(state.scroll_view(), state.root(), position))
-        })
-        .collect()
 }
 
 /// The wheel as a box reads it. Shift turns a vertical wheel horizontal and a

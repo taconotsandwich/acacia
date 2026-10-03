@@ -1,7 +1,7 @@
 use super::*;
 use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
 
-fn context(app: &mut App, entity: acacia_core::Entity, asset: Option<&str>) {
+pub(super) fn context(app: &mut App, entity: acacia_core::Entity, asset: Option<&str>) {
     let key = asset.map(|id| format!("asset:{id}"));
     let rect = asset_browser::rect(
         app,

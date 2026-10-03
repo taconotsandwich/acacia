@@ -51,7 +51,7 @@ impl Graph {
         }
         self.editing.publish(commands);
         self.menus
-            .publish(commands, document, elements, collections, self.clipboard);
+            .publish(commands, document, elements, collections);
         for (element, captured) in self.input.access.drain(..) {
             if captured {
                 commands.declare_access(element);

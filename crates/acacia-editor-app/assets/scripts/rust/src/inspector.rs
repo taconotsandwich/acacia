@@ -213,8 +213,6 @@ impl Inspector {
             snapshot,
             collections,
         );
-        self.menus
-            .publish(commands, document, snapshot, collections);
         if let Some(picker) = &self.picker {
             if let Some(popup) = elements.get("field-picker-popup") {
                 if self.reset_picker || self.picker_popup != Some(popup) {

@@ -1,6 +1,6 @@
 use super::*;
 
-fn roots(thread: &SessionThread) -> (String, String) {
+pub(super) fn roots(thread: &SessionThread) -> (String, String) {
     thread
         .handle()
         .with_session(|session| {
@@ -14,7 +14,7 @@ fn roots(thread: &SessionThread) -> (String, String) {
         .unwrap()
 }
 
-fn source(
+pub(super) fn source(
     app: &App,
     entity: acacia_core::Entity,
     key: &str,
@@ -32,7 +32,11 @@ fn source(
     acacia_ui::UiActionSource::new(document, document.resolve(element).unwrap())
 }
 
-fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 2] {
+pub(super) fn center(
+    app: &App,
+    entity: acacia_core::Entity,
+    element: acacia_ui_api::UiElementId,
+) -> [f32; 2] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
@@ -51,13 +55,13 @@ fn secondary(app: &mut App, point: [f32; 2]) {
     settle(app);
 }
 
-fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
+pub(super) fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
     let source = source(app, entity, key, "hierarchy-row");
     let point = center(app, entity, source.element);
     secondary(app, point);
 }
 
-fn menu_open(app: &App, entity: acacia_core::Entity) -> bool {
+pub(super) fn menu_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     document.view().is_open_popup(
