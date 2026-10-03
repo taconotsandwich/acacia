@@ -2,7 +2,7 @@ namespace Acacia.Engine;
 
 public sealed unsafe class MidiFileTimeline : IDisposable
 {
-    private readonly MidiFileHandle _handle;
+    private readonly MidiHandle _handle;
     internal MidiFileTimeline(ulong id) => _handle = new(id);
 
     public MidiFileTimelineInfo Info

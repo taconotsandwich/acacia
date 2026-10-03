@@ -95,6 +95,13 @@ typedef struct acacia_midi_access_status acacia_midi_access_status;
 typedef struct acacia_midi_input_info acacia_midi_input_info;
 typedef struct acacia_midi_input_status acacia_midi_input_status;
 typedef struct acacia_midi_output_status acacia_midi_output_status;
+typedef struct acacia_midi_bank_options acacia_midi_bank_options;
+typedef struct acacia_midi_bank_info acacia_midi_bank_info;
+typedef struct acacia_midi_envelope acacia_midi_envelope;
+typedef struct acacia_midi_articulation acacia_midi_articulation;
+typedef struct acacia_midi_sample_options acacia_midi_sample_options;
+typedef struct acacia_midi_region acacia_midi_region;
+typedef struct acacia_midi_instrument acacia_midi_instrument;
 typedef struct acacia_midi_file_info acacia_midi_file_info;
 typedef struct acacia_midi_file_track_info acacia_midi_file_track_info;
 typedef struct acacia_midi_file_event_info acacia_midi_file_event_info;
@@ -365,6 +372,15 @@ struct acacia_audio_cone {
     float forward_z;
 };
 
+struct acacia_midi_envelope {
+    float attack_seconds;
+    float decay_seconds;
+    float sustain;
+    float release_seconds;
+    float velocity_attack_cents;
+    float key_decay_cents;
+};
+
 struct acacia_cloth_skinning_coefficient {
     float max_distance;
     float collision_sphere_distance;
@@ -463,6 +479,20 @@ struct acacia_audio_ambisonic_options {
 struct acacia_midi_access_status {
     uint8_t state;
     uint8_t sysex_enabled;
+};
+
+struct acacia_midi_articulation {
+    acacia_midi_envelope amplitude;
+    acacia_midi_envelope pitch;
+    float pitch_envelope_cents;
+    float pan;
+    float lfo_hz;
+    float lfo_delay_seconds;
+    float lfo_pitch_cents;
+    float lfo_gain_db;
+    float mod_wheel_pitch_cents;
+    float mod_wheel_gain_db;
+    uint8_t key_tracking;
 };
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_processor_create)(uint8_t* context, const acacia_audio_processor_format* format, uint8_t** instance);
@@ -759,6 +789,25 @@ struct acacia_audio_command_capture_options {
 struct acacia_midi_decode_result {
     uint32_t consumed;
     uint32_t byte_count;
+};
+
+struct acacia_midi_bank_options {
+    uint32_t max_file_bytes;
+    uint32_t max_decoded_bytes;
+    uint32_t max_samples;
+    uint32_t max_instruments;
+    uint32_t max_regions;
+};
+
+struct acacia_midi_instrument {
+    acacia_midi_articulation articulation;
+    uint32_t first_region;
+    uint32_t region_count;
+    uint32_t name_offset;
+    uint32_t name_length;
+    uint16_t bank;
+    uint8_t program;
+    uint8_t drums;
 };
 
 struct acacia_audio_processor_format {
@@ -1286,6 +1335,34 @@ struct acacia_midi_output_status {
     uint64_t sent;
     uint64_t failed;
     uint8_t flags;
+};
+
+struct acacia_midi_bank_info {
+    uint64_t decoded_bytes;
+    uint32_t samples;
+    uint32_t instruments;
+};
+
+struct acacia_midi_sample_options {
+    uint64_t loop_start;
+    uint64_t loop_length;
+    float fine_tune_cents;
+    float gain_db;
+    uint8_t root_key;
+    uint8_t looping;
+};
+
+struct acacia_midi_region {
+    acacia_midi_sample_options sample_options;
+    acacia_midi_articulation articulation;
+    uint32_t sample;
+    uint16_t key_group;
+    uint8_t key_low;
+    uint8_t key_high;
+    uint8_t velocity_low;
+    uint8_t velocity_high;
+    uint8_t self_non_exclusive;
+    uint8_t has_articulation;
 };
 
 struct acacia_midi_file_track_info {
@@ -2975,6 +3052,15 @@ acacia_status_code acacia_audio_midi_output_schedule(uint64_t id, uint8_t time_k
 acacia_status_code acacia_audio_midi_output_send(uint64_t id, const uint8_t* data, int32_t length, uint64_t* out);
 uint8_t acacia_audio_midi_output_cancel(uint64_t id, uint64_t schedule);
 int32_t acacia_audio_midi_output_clear(uint64_t id);
+acacia_status_code acacia_audio_midi_bank_from_dls(const uint8_t* data, uint32_t length, const acacia_midi_bank_options* limits, uint64_t* out);
+acacia_status_code acacia_audio_midi_bank_create(const uint64_t* samples, uint32_t sample_count, const acacia_midi_instrument* instruments, uint32_t instrument_count, const acacia_midi_region* regions, uint32_t region_count, const uint8_t* names, uint32_t name_bytes, const acacia_midi_bank_options* limits, uint64_t* out);
+acacia_status_code acacia_audio_midi_bank_info(uint64_t id, acacia_midi_bank_info* out);
+acacia_status_code acacia_audio_midi_bank_sample(uint64_t id, uint32_t index, uint8_t* out_id, uint64_t* out_handle);
+acacia_status_code acacia_audio_midi_bank_instrument(uint64_t id, uint32_t index, acacia_midi_instrument* out);
+acacia_status_code acacia_audio_midi_bank_find(uint64_t id, uint16_t bank_number, uint8_t program, uint8_t drums, int32_t* out);
+int32_t acacia_audio_midi_bank_instrument_name(uint64_t id, uint32_t index, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_midi_bank_region(uint64_t id, uint32_t instrument, uint32_t index, acacia_midi_region* out);
+acacia_status_code acacia_audio_midi_articulation_validate(const acacia_midi_articulation* value);
 acacia_status_code acacia_audio_midi_file_parse(const uint8_t* data, int32_t length, uint32_t max_bytes, uint32_t max_events, uint16_t max_tracks, uint64_t* out);
 acacia_status_code acacia_audio_midi_file_info(uint64_t id, acacia_midi_file_info* out);
 acacia_status_code acacia_audio_midi_file_track_info(uint64_t id, uint16_t track, acacia_midi_file_track_info* out);

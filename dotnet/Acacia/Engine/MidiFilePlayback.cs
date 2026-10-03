@@ -4,7 +4,7 @@ namespace Acacia.Engine;
 /// is reported; dispatch does not send device I/O or synthesize sound.</summary>
 public sealed unsafe class MidiFilePlayback : IDisposable
 {
-    private readonly MidiFileHandle _handle;
+    private readonly MidiHandle _handle;
     internal MidiFilePlayback(ulong id) => _handle = new(id);
 
     public MidiFilePlaybackStatus Status

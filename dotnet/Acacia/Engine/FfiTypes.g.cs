@@ -908,6 +908,90 @@ internal struct FfiMidiOutputStatus
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiBankOptions
+{
+    public uint MaxFileBytes;
+    public uint MaxDecodedBytes;
+    public uint MaxSamples;
+    public uint MaxInstruments;
+    public uint MaxRegions;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiBankInfo
+{
+    public ulong DecodedBytes;
+    public uint Samples;
+    public uint Instruments;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiEnvelope
+{
+    public float AttackSeconds;
+    public float DecaySeconds;
+    public float Sustain;
+    public float ReleaseSeconds;
+    public float VelocityAttackCents;
+    public float KeyDecayCents;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiArticulation
+{
+    public FfiMidiEnvelope Amplitude;
+    public FfiMidiEnvelope Pitch;
+    public float PitchEnvelopeCents;
+    public float Pan;
+    public float LfoHz;
+    public float LfoDelaySeconds;
+    public float LfoPitchCents;
+    public float LfoGainDb;
+    public float ModWheelPitchCents;
+    public float ModWheelGainDb;
+    public byte KeyTracking;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiSampleOptions
+{
+    public ulong LoopStart;
+    public ulong LoopLength;
+    public float FineTuneCents;
+    public float GainDb;
+    public byte RootKey;
+    public byte Looping;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiRegion
+{
+    public FfiMidiSampleOptions SampleOptions;
+    public FfiMidiArticulation Articulation;
+    public uint Sample;
+    public ushort KeyGroup;
+    public byte KeyLow;
+    public byte KeyHigh;
+    public byte VelocityLow;
+    public byte VelocityHigh;
+    public byte SelfNonExclusive;
+    public byte HasArticulation;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiInstrument
+{
+    public FfiMidiArticulation Articulation;
+    public uint FirstRegion;
+    public uint RegionCount;
+    public uint NameOffset;
+    public uint NameLength;
+    public ushort Bank;
+    public byte Program;
+    public byte Drums;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiMidiFileInfo
 {
     public ushort Division;

@@ -890,6 +890,90 @@ pub struct FfiMidiOutputStatus {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiBankOptions {
+    pub max_file_bytes: u32,
+    pub max_decoded_bytes: u32,
+    pub max_samples: u32,
+    pub max_instruments: u32,
+    pub max_regions: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiBankInfo {
+    pub decoded_bytes: u64,
+    pub samples: u32,
+    pub instruments: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiEnvelope {
+    pub attack_seconds: f32,
+    pub decay_seconds: f32,
+    pub sustain: f32,
+    pub release_seconds: f32,
+    pub velocity_attack_cents: f32,
+    pub key_decay_cents: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiArticulation {
+    pub amplitude: FfiMidiEnvelope,
+    pub pitch: FfiMidiEnvelope,
+    pub pitch_envelope_cents: f32,
+    pub pan: f32,
+    pub lfo_hz: f32,
+    pub lfo_delay_seconds: f32,
+    pub lfo_pitch_cents: f32,
+    pub lfo_gain_db: f32,
+    pub mod_wheel_pitch_cents: f32,
+    pub mod_wheel_gain_db: f32,
+    pub key_tracking: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiSampleOptions {
+    pub loop_start: u64,
+    pub loop_length: u64,
+    pub fine_tune_cents: f32,
+    pub gain_db: f32,
+    pub root_key: u8,
+    pub looping: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiRegion {
+    pub sample_options: FfiMidiSampleOptions,
+    pub articulation: FfiMidiArticulation,
+    pub sample: u32,
+    pub key_group: u16,
+    pub key_low: u8,
+    pub key_high: u8,
+    pub velocity_low: u8,
+    pub velocity_high: u8,
+    pub self_non_exclusive: u8,
+    pub has_articulation: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiInstrument {
+    pub articulation: FfiMidiArticulation,
+    pub first_region: u32,
+    pub region_count: u32,
+    pub name_offset: u32,
+    pub name_length: u32,
+    pub bank: u16,
+    pub program: u8,
+    pub drums: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiMidiFileInfo {
     pub division: u16,
     pub tracks: u16,

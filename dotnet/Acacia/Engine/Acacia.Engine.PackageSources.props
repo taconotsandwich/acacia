@@ -320,6 +320,9 @@
     <Compile Include="MidiFile.cs" />
     <Compile Include="MidiFileTimeline.cs" />
     <Compile Include="MidiFilePlayback.cs" />
+    <Compile Include="MidiBankTypes.cs" />
+    <Compile Include="MidiArticulation.cs" />
+    <Compile Include="MidiSampleBank.cs" />
     <Compile Include="MidiDevices.cs" />
     <Compile Include="MidiNative.cs" />
     <Compile Include="MidiInput.cs" />

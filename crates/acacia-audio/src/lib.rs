@@ -75,13 +75,14 @@ pub use command_capture::{
 pub mod midi;
 pub mod mixer;
 pub use midi::{
-    MAX_MIDI_MESSAGE_BYTES, MidiAccessState, MidiAccessStatus, MidiDecoder, MidiDecoderStatus,
-    MidiDevices, MidiDirection, MidiDispatch, MidiFile, MidiFileDispatch, MidiFileDivision,
-    MidiFileEvent, MidiFileEventKind, MidiFileFormat, MidiFileOptions, MidiFilePlayback,
-    MidiFilePlaybackStatus, MidiFileTimedEvent, MidiFileTimeline, MidiFileTrack, MidiFrameRate,
-    MidiInput, MidiInputEvent, MidiInputEventInfo, MidiInputOptions, MidiInputStatus, MidiMessage,
-    MidiOutput, MidiOutputStatus, MidiPortInfo, MidiQueueOptions, MidiQueueStatus, MidiScheduleId,
-    MidiScheduler,
+    MAX_MIDI_MESSAGE_BYTES, MidiAccessState, MidiAccessStatus, MidiArticulation, MidiBankOptions,
+    MidiDecoder, MidiDecoderStatus, MidiDevices, MidiDirection, MidiDispatch, MidiEnvelope,
+    MidiFile, MidiFileDispatch, MidiFileDivision, MidiFileEvent, MidiFileEventKind, MidiFileFormat,
+    MidiFileOptions, MidiFilePlayback, MidiFilePlaybackStatus, MidiFileTimedEvent,
+    MidiFileTimeline, MidiFileTrack, MidiFrameRate, MidiInput, MidiInputEvent, MidiInputEventInfo,
+    MidiInputOptions, MidiInputStatus, MidiInstrument, MidiKeyRange, MidiMessage, MidiOutput,
+    MidiOutputStatus, MidiPortInfo, MidiQueueOptions, MidiQueueStatus, MidiRegion, MidiSampleBank,
+    MidiSampleLoop, MidiSampleOptions, MidiScheduleId, MidiScheduler,
 };
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod node_descriptors;

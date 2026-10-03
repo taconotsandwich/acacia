@@ -1,0 +1,104 @@
+namespace = "Acacia.Engine"
+
+[[types]]
+name = "MidiBankOptions"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiBankOptions"
+fields = [{ name = "max_file_bytes", type = "u32" }, { name = "max_decoded_bytes", type = "u32" }, { name = "max_samples", type = "u32" }, { name = "max_instruments", type = "u32" }, { name = "max_regions", type = "u32" }]
+
+[[types]]
+name = "MidiBankInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiBankInfo"
+fields = [{ name = "decoded_bytes", type = "u64" }, { name = "samples", type = "u32" }, { name = "instruments", type = "u32" }]
+
+[[types]]
+name = "MidiEnvelope"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiEnvelope"
+fields = [{ name = "attack_seconds", type = "f32" }, { name = "decay_seconds", type = "f32" }, { name = "sustain", type = "f32" }, { name = "release_seconds", type = "f32" }, { name = "velocity_attack_cents", type = "f32" }, { name = "key_decay_cents", type = "f32" }]
+
+[[types]]
+name = "MidiArticulation"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiArticulation"
+fields = [{ name = "amplitude", type = "MidiEnvelope" }, { name = "pitch", type = "MidiEnvelope" }, { name = "pitch_envelope_cents", type = "f32" }, { name = "pan", type = "f32" }, { name = "lfo_hz", type = "f32" }, { name = "lfo_delay_seconds", type = "f32" }, { name = "lfo_pitch_cents", type = "f32" }, { name = "lfo_gain_db", type = "f32" }, { name = "mod_wheel_pitch_cents", type = "f32" }, { name = "mod_wheel_gain_db", type = "f32" }, { name = "key_tracking", type = "u8" }]
+
+[[types]]
+name = "MidiSampleOptions"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiSampleOptions"
+fields = [{ name = "loop_start", type = "u64" }, { name = "loop_length", type = "u64" }, { name = "fine_tune_cents", type = "f32" }, { name = "gain_db", type = "f32" }, { name = "root_key", type = "u8" }, { name = "looping", type = "u8" }]
+
+[[types]]
+name = "MidiRegion"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiRegion"
+fields = [{ name = "sample_options", type = "MidiSampleOptions" }, { name = "articulation", type = "MidiArticulation" }, { name = "sample", type = "u32" }, { name = "key_group", type = "u16" }, { name = "key_low", type = "u8" }, { name = "key_high", type = "u8" }, { name = "velocity_low", type = "u8" }, { name = "velocity_high", type = "u8" }, { name = "self_non_exclusive", type = "u8" }, { name = "has_articulation", type = "u8" }]
+
+[[types]]
+name = "MidiInstrument"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiInstrument"
+fields = [{ name = "articulation", type = "MidiArticulation" }, { name = "first_region", type = "u32" }, { name = "region_count", type = "u32" }, { name = "name_offset", type = "u32" }, { name = "name_length", type = "u32" }, { name = "bank", type = "u16" }, { name = "program", type = "u8" }, { name = "drums", type = "u8" }]
+
+[[functions]]
+name = "acacia_audio_midi_bank_from_dls"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "data", type = "*const u8" }, { name = "length", type = "u32" }, { name = "limits", type = "*const MidiBankOptions" }, { name = "out", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_bank_create"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "samples", type = "*const u64" }, { name = "sample_count", type = "u32" }, { name = "instruments", type = "*const MidiInstrument" }, { name = "instrument_count", type = "u32" }, { name = "regions", type = "*const MidiRegion" }, { name = "region_count", type = "u32" }, { name = "names", type = "*const u8", web_length = "name_bytes" }, { name = "name_bytes", type = "u32" }, { name = "limits", type = "*const MidiBankOptions" }, { name = "out", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_bank_info"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut MidiBankInfo" }]
+
+[[functions]]
+name = "acacia_audio_midi_bank_sample"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "index", type = "u32" }, { name = "out_id", type = "*mut u8" }, { name = "out_handle", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_bank_instrument"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "index", type = "u32" }, { name = "out", type = "*mut MidiInstrument" }]
+
+[[functions]]
+name = "acacia_audio_midi_bank_find"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "bank_number", type = "u16" }, { name = "program", type = "u8" }, { name = "drums", type = "u8" }, { name = "out", type = "*mut i32" }]
+
+[[functions]]
+name = "acacia_audio_midi_bank_instrument_name"
+ffi_group = "Audio"
+returns = "i32"
+params = [{ name = "id", type = "u64" }, { name = "index", type = "u32" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+
+[[functions]]
+name = "acacia_audio_midi_bank_region"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "instrument", type = "u32" }, { name = "index", type = "u32" }, { name = "out", type = "*mut MidiRegion" }]
+
+[[functions]]
+name = "acacia_audio_midi_articulation_validate"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [{ name = "value", type = "*const MidiArticulation" }]

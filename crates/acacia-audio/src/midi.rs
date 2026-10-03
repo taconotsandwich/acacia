@@ -1,4 +1,5 @@
 mod backend;
+mod bank;
 mod decoder;
 mod file;
 mod input;
@@ -7,6 +8,10 @@ mod output;
 mod runtime;
 mod schedule;
 
+pub use bank::{
+    MidiArticulation, MidiBankOptions, MidiEnvelope, MidiInstrument, MidiKeyRange, MidiRegion,
+    MidiSampleBank, MidiSampleLoop, MidiSampleOptions,
+};
 pub use decoder::{MidiDecoder, MidiDecoderStatus};
 pub use file::{
     MidiFile, MidiFileDispatch, MidiFileDivision, MidiFileEvent, MidiFileEventKind, MidiFileFormat,

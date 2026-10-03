@@ -85,11 +85,11 @@ public readonly record struct MidiFilePlaybackStatus(ulong PositionFrame, ulong 
             (value.Flags & 8) != 0, (value.Flags & 16) != 0);
 }
 
-internal sealed class MidiFileHandle : IDisposable
+internal sealed class MidiHandle : IDisposable
 {
     internal object Gate { get; } = new();
     private ulong _id;
-    internal MidiFileHandle(ulong id) => _id = id;
+    internal MidiHandle(ulong id) => _id = id;
     internal ulong Id
     {
         get { ObjectDisposedException.ThrowIf(_id == 0, this); return _id; }
@@ -101,7 +101,7 @@ internal sealed class MidiFileHandle : IDisposable
             if (_id == 0) return;
             ulong id = _id;
             _id = 0;
-            AudioInterop.Check(NativeMethods.acacia_audio_midi_release(id), "MIDI file handle release failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_midi_release(id), "MIDI handle release failed");
         }
     }
 }

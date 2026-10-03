@@ -2,7 +2,7 @@ namespace Acacia.Engine;
 
 public sealed unsafe class MidiFile : IDisposable
 {
-    private readonly MidiFileHandle _handle;
+    private readonly MidiHandle _handle;
     private MidiFile(ulong id) => _handle = new(id);
 
     public static MidiFile Parse(ReadOnlySpan<byte> bytes, MidiFileOptions? options = null)

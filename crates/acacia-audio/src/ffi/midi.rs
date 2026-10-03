@@ -8,10 +8,12 @@ use acacia_scripting_core::{StatusCode, handle_ids::alloc_handle};
 use super::{status_from_audio_error, value};
 use crate::{MidiDecoder, MidiMessage, MidiScheduler};
 
+mod bank;
 mod decoder;
 mod devices;
 mod file;
 mod scheduler;
+pub use bank::*;
 pub use decoder::*;
 pub use devices::*;
 pub use file::*;
@@ -24,6 +26,7 @@ enum Entry {
     File(crate::MidiFile),
     Timeline(crate::MidiFileTimeline),
     Playback(crate::MidiFilePlayback),
+    Bank(crate::MidiSampleBank),
 }
 
 static HANDLES: OnceLock<Mutex<BTreeMap<u64, Entry>>> = OnceLock::new();
