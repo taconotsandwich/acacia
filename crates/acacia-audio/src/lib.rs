@@ -72,7 +72,12 @@ pub use command_capture::{
     RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,
     RecordedStreamReplacement,
 };
+pub mod midi;
 pub mod mixer;
+pub use midi::{
+    MAX_MIDI_MESSAGE_BYTES, MidiDecoder, MidiDecoderStatus, MidiDispatch, MidiMessage,
+    MidiQueueOptions, MidiQueueStatus, MidiScheduleId, MidiScheduler,
+};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod node_descriptors;
 pub mod output;

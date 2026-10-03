@@ -37,9 +37,16 @@ impl ScheduledTime {
     }
 
     pub(crate) fn validate(&self, state: &AudioState) -> Result<(), AudioError> {
+        self.validate_clock(&state.clock_handle(), state.schedule_generation())
+    }
+
+    pub(crate) fn validate_clock(
+        &self,
+        clock: &Arc<DspClock>,
+        generation: u64,
+    ) -> Result<(), AudioError> {
         if let Self::Musical(time) = self
-            && (!Arc::ptr_eq(&time.point.clock, &state.clock_handle())
-                || time.point.generation != state.schedule_generation())
+            && (!Arc::ptr_eq(&time.point.clock, clock) || time.point.generation != generation)
         {
             return Err(invalid("belongs to another audio runtime"));
         }
