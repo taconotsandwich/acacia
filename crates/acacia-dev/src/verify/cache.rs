@@ -234,7 +234,9 @@ pub(crate) fn changed_source_paths(root: &Path) -> Vec<String> {
     let mut command = Command::new("git");
     command
         .current_dir(root)
-        .args(["status", "--porcelain", "--untracked-files=all"]);
+        .args(["status", "--porcelain", "--untracked-files=all"])
+        // A refreshed index would rerun acacia-engine-identity's build script.
+        .env("GIT_OPTIONAL_LOCKS", "0");
     let Ok(output) = run_captured_command(&mut command, None, VERIFIER_HELPER_TIMEOUT) else {
         return Vec::new();
     };

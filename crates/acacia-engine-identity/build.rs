@@ -15,14 +15,16 @@ fn main() {
     let identity: EngineBuildIdentity = match std::env::var(ENGINE_IDENTITY_ENV) {
         Ok(encoded) => serde_json::from_str(&encoded).expect("invalid supplied engine identity"),
         Err(std::env::VarError::NotPresent) => {
-            // Source builds must recheck HEAD and dirty state even if only a new
-            // untracked source appeared. No wall-clock value enters the stamp.
-            let refresh = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap())
-                .join("refresh-engine-identity");
-            println!("cargo:rerun-if-changed={}", refresh.display());
+            // Source builds rerun only when HEAD, a ref or the index changes,
+            // so the dirty flag refreshes only then: an unstaged edit or a new
+            // untracked file shows after the next index write, such as a
+            // commit, add or checkout. No wall-clock value enters the stamp.
             let manifest_dir =
                 std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
             let root = manifest_dir.parent().unwrap().parent().unwrap();
+            for input in capture::rerun_inputs(root).expect("resolve engine identity inputs") {
+                println!("cargo:rerun-if-changed={}", input.display());
+            }
             capture::from_source(root).expect("resolve engine source identity")
         }
         Err(error) => panic!("invalid {ENGINE_IDENTITY_ENV}: {error}"),

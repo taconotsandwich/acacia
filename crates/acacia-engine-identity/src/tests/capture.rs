@@ -1,4 +1,12 @@
-use std::{fs, path::Path, process::Command, string::String};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    string::String,
+    time::{Duration, SystemTime},
+    vec,
+    vec::Vec,
+};
 
 use crate::{capture, EngineBuildIdentity, ENGINE_IDENTITY_FILE};
 
@@ -22,10 +30,11 @@ fn git(root: &Path, args: &[&str]) -> String {
 fn repository() -> tempfile::TempDir {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    git(root, &["init"]);
+    git(root, &["init", "--ref-format=files"]);
     git(root, &["config", "user.name", "Engine identity test"]);
     git(root, &["config", "user.email", "identity@example.invalid"]);
     git(root, &["config", "commit.gpgsign", "false"]);
+    git(root, &["config", "core.logAllRefUpdates", "true"]);
     fs::create_dir_all(root.join("crates/acacia-engine-identity")).unwrap();
     fs::write(
         root.join("crates/acacia-engine-identity/Cargo.toml"),
@@ -36,6 +45,16 @@ fn repository() -> tempfile::TempDir {
     git(root, &["add", "."]);
     git(root, &["commit", "-m", "engine"]);
     temp
+}
+
+/// Git prints resolved paths, and a temporary folder may sit behind a symlink.
+fn git_dir(root: &Path) -> PathBuf {
+    root.canonicalize().unwrap().join(".git")
+}
+
+fn sorted(mut paths: Vec<PathBuf>) -> Vec<PathBuf> {
+    paths.sort();
+    paths
 }
 
 #[test]
@@ -135,4 +154,120 @@ fn command_input_is_stable_only_until_the_next_source_invocation() {
     assert_ne!(committed.commit(), clean.commit());
     assert!(!committed.is_dirty());
     assert!(capture::require_unchanged(root, &dirty).is_err());
+}
+
+#[test]
+fn rerun_inputs_are_head_the_index_its_reflog_and_the_branch_ref() {
+    let repository = repository();
+    let root = repository.path();
+    let dir = git_dir(root);
+    let branch = dir.join(git(root, &["symbolic-ref", "HEAD"]));
+    let inputs = capture::rerun_inputs(root).unwrap();
+    assert_eq!(
+        inputs,
+        sorted(vec![
+            dir.join("HEAD"),
+            dir.join("index"),
+            dir.join("logs/HEAD"),
+            branch,
+        ])
+    );
+    assert!(inputs.iter().all(|input| input.exists()));
+}
+
+#[test]
+fn rerun_inputs_follow_a_branch_ref_into_packed_refs() {
+    let repository = repository();
+    let root = repository.path();
+    let dir = git_dir(root);
+    let branch = dir.join(git(root, &["symbolic-ref", "HEAD"]));
+    git(root, &["pack-refs", "--all"]);
+    assert!(!branch.exists());
+    assert_eq!(
+        capture::rerun_inputs(root).unwrap(),
+        sorted(vec![
+            dir.join("HEAD"),
+            dir.join("index"),
+            dir.join("logs/HEAD"),
+            dir.join("packed-refs"),
+        ])
+    );
+}
+
+#[test]
+fn detached_head_watches_no_branch_ref() {
+    let repository = repository();
+    let root = repository.path();
+    let dir = git_dir(root);
+    let branch = dir.join(git(root, &["symbolic-ref", "HEAD"]));
+    git(root, &["checkout", "--detach"]);
+    assert!(branch.exists());
+    assert_eq!(
+        capture::rerun_inputs(root).unwrap(),
+        sorted(vec![
+            dir.join("HEAD"),
+            dir.join("index"),
+            dir.join("logs/HEAD")
+        ])
+    );
+}
+
+#[test]
+fn worktree_watches_its_own_head_and_index_and_the_shared_branch_ref() {
+    let repo = repository();
+    let parent = tempfile::tempdir().unwrap();
+    let tree = parent.path().join("engine");
+    git(
+        repo.path(),
+        &[
+            "worktree",
+            "add",
+            "-b",
+            "engine-test",
+            tree.to_str().unwrap(),
+        ],
+    );
+    git(&tree, &["commit", "--allow-empty", "-m", "worktree"]);
+    let common = git_dir(repo.path());
+    let own = common.join("worktrees/engine");
+    assert_eq!(
+        capture::rerun_inputs(&tree).unwrap(),
+        sorted(vec![
+            own.join("HEAD"),
+            own.join("index"),
+            own.join("logs/HEAD"),
+            common.join("refs/heads/engine-test"),
+        ])
+    );
+}
+
+#[test]
+fn exported_source_reruns_only_for_its_stamp() {
+    let export = tempfile::tempdir().unwrap();
+    assert_eq!(
+        capture::rerun_inputs(export.path()).unwrap(),
+        vec![export.path().join(ENGINE_IDENTITY_FILE)]
+    );
+}
+
+#[test]
+fn source_capture_leaves_the_index_untouched() {
+    let repository = repository();
+    let root = repository.path();
+    let index = root.join(".git/index");
+    let before = fs::read(&index).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(root.join(".gitignore"))
+        .unwrap()
+        .set_modified(SystemTime::now() - Duration::from_secs(24 * 60 * 60))
+        .unwrap();
+    assert!(!capture::from_source(root).unwrap().is_dirty());
+    assert!(
+        fs::read(&index).unwrap() == before,
+        "capture rewrote the index"
+    );
+    // A plain status refreshes the stale entry, so the check above can fail.
+    git(root, &["status"]);
+    assert!(fs::read(&index).unwrap() != before, "status kept the index");
 }

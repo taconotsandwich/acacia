@@ -1,8 +1,9 @@
 use std::{
     format, fs, io,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Output},
     string::{String, ToString},
+    vec::Vec,
 };
 
 use crate::{EngineBuildIdentity, ENGINE_IDENTITY_ENV, ENGINE_IDENTITY_FILE};
@@ -44,6 +45,40 @@ pub fn from_source_with(
         .ok_or("engine identity package must declare its release version")?;
     EngineBuildIdentity::new(version.into(), commit.trim().into(), !status.is_empty())
         .map_err(String::from)
+}
+
+/// Files whose change can move HEAD or the dirty flag: HEAD, the index, HEAD's
+/// reflog, the packed refs and HEAD's branch ref. A linked worktree's HEAD and
+/// index are its own; its refs are shared. Only existing paths are returned,
+/// because Cargo reruns a build script on every build while a watched path is
+/// missing. Exported sources change only through their stamp.
+pub fn rerun_inputs(root: &Path) -> Result<Vec<PathBuf>, String> {
+    if !root.join(".git").exists() {
+        return Ok(Vec::from([root.join(ENGINE_IDENTITY_FILE)]));
+    }
+    let mut run = Command::output;
+    let head = git(
+        root,
+        &["rev-parse", "--symbolic-full-name", "HEAD"],
+        &mut run,
+    )?;
+    // A detached HEAD names itself and has no branch ref.
+    let branch = Some(head.trim()).filter(|name| *name != "HEAD");
+    let mut args = Vec::from(["rev-parse", "--path-format=absolute"]);
+    for path in ["HEAD", "index", "logs/HEAD", "packed-refs", "reftable"]
+        .into_iter()
+        .chain(branch)
+    {
+        args.extend(["--git-path", path]);
+    }
+    let mut inputs: Vec<PathBuf> = git(root, &args, &mut run)?
+        .lines()
+        .map(PathBuf::from)
+        .filter(|path| path.exists())
+        .collect();
+    inputs.sort();
+    inputs.dedup();
+    Ok(inputs)
 }
 
 pub fn read(path: &Path) -> Result<EngineBuildIdentity, String> {
