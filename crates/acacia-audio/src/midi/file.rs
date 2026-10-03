@@ -5,18 +5,18 @@ use std::sync::Arc;
 pub(super) mod cursor;
 mod playback;
 mod read;
-mod timeline;
+pub(crate) mod timeline;
 pub use playback::{MidiFileDispatch, MidiFilePlayback, MidiFilePlaybackStatus};
 pub use timeline::{MidiFileTimedEvent, MidiFileTimeline};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MidiFileFormat {
     SingleTrack,
     SimultaneousTracks,
     IndependentSequences,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MidiFrameRate {
     Fps24,
     Fps25,
@@ -24,7 +24,7 @@ pub enum MidiFrameRate {
     Fps30,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MidiFileDivision {
     TicksPerQuarter(u16),
     TimeCode {
@@ -64,7 +64,7 @@ impl MidiFileOptions {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MidiFileEventKind {
     Channel(MidiMessage),
     /// Data is the exact packet payload. F0 events transmit an F0 before it;
@@ -81,13 +81,13 @@ pub enum MidiFileEventKind {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MidiFileEvent {
     pub tick: u64,
     pub kind: MidiFileEventKind,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MidiFileTrack {
     events: Vec<MidiFileEvent>,
 }

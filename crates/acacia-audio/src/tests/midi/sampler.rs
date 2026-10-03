@@ -6,6 +6,8 @@ use crate::{
 
 #[path = "sampler_controls.rs"]
 mod controls;
+#[path = "sampler_recording.rs"]
+mod recording;
 #[path = "sampler_render.rs"]
 mod render;
 #[path = "sampler_voice.rs"]

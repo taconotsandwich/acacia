@@ -52,6 +52,8 @@ mod graph_streams;
 mod graphs;
 #[path = "groups.rs"]
 mod groups;
+#[path = "midi.rs"]
+mod midi;
 #[path = "mixer.rs"]
 mod mixer;
 #[cfg(feature = "analysis")]

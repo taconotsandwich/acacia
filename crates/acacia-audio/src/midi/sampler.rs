@@ -8,6 +8,7 @@ mod monitor;
 mod note;
 mod options;
 pub(crate) mod queue;
+pub(crate) mod recording;
 pub use monitor::{MidiSamplerMonitor, MidiSamplerStatus};
 pub use options::MidiSamplerOptions;
 

@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use super::MidiMessage;
 use crate::{AudioError, AudioState, ScheduledTime};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MidiQueueOptions {
     pub capacity: u32,
     pub max_bytes: u32,

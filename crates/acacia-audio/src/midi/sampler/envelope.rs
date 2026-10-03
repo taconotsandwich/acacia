@@ -1,23 +1,42 @@
 use crate::MidiEnvelope;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) enum EnvelopeKind {
     Amplitude,
     Pitch,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(super) struct Envelope {
     kind: EnvelopeKind,
     age: u64,
+    #[serde(rename = "attack_bits", with = "super::recording::bits")]
     attack: f64,
+    #[serde(rename = "decay_bits", with = "super::recording::bits")]
     decay: f64,
+    #[serde(rename = "sustain_bits", with = "super::recording::bits")]
     sustain: f64,
+    #[serde(rename = "release_bits", with = "super::recording::bits")]
     release: f64,
+    #[serde(rename = "released_bits", with = "super::recording::bits::release")]
     released: Option<(u64, f64)>,
 }
 
 impl Envelope {
+    pub fn valid(&self, kind: EnvelopeKind, age: u64, released: bool) -> bool {
+        self.kind == kind
+            && self.age == age
+            && [self.attack, self.decay, self.release]
+                .iter()
+                .all(|value| value.is_finite() && *value >= 0.0)
+            && self.sustain.is_finite()
+            && (0.0..=1.0).contains(&self.sustain)
+            && self.released.is_some() == released
+            && self.released.is_none_or(|(at, level)| {
+                at <= self.age && level.is_finite() && (0.0..=1.0).contains(&level)
+            })
+    }
+
     pub fn new(value: MidiEnvelope, kind: EnvelopeKind, key: u8, velocity: u8, rate: u32) -> Self {
         let scaled = |seconds: f32, cents: f32, input: u8| {
             f64::from(seconds)

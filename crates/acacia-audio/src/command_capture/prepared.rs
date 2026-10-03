@@ -10,7 +10,12 @@ pub enum RecordedPreparedCommand<
     C = RecordedEffectChain,
     P = Vec<crate::AutomationPoint>,
     T = RecordedTimeStretch,
+    M = Box<super::RecordedMidiSampler>,
 > {
+    ReplaceMidi {
+        voice_id: VoiceId,
+        sampler: M,
+    },
     SetEffect {
         target: EffectTarget,
         slot: usize,
@@ -48,6 +53,7 @@ pub(super) type BorrowedPrepared<'a> = RecordedPreparedCommand<
     BorrowedEffectChain<'a>,
     &'a [crate::AutomationPoint],
     super::source::BorrowedTimeStretch<'a>,
+    crate::midi::sampler::recording::BorrowedMidiSampler<'a>,
 >;
 
 impl<'a> BorrowedPrepared<'a> {
@@ -61,6 +67,10 @@ impl<'a> BorrowedPrepared<'a> {
                     .ok()
             };
         Some(match command {
+            AudioCommand::ReplaceMidi { voice_id, sampler } => Self::ReplaceMidi {
+                voice_id: *voice_id,
+                sampler: crate::midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
+            },
             AudioCommand::SetVoiceEffect {
                 voice_id,
                 slot,
@@ -141,6 +151,10 @@ impl<'a> BorrowedPrepared<'a> {
 impl RecordedPreparedCommand {
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         let stretch = match self {
+            Self::ReplaceMidi { sampler, .. } => {
+                sampler.validate(sampler.sample_rate())?;
+                None
+            }
             Self::SetEffect { slot, effect, .. } => {
                 if *slot >= crate::dsp::chain::MAX_EFFECTS {
                     return Err(super::replay::invalid("effect slot is out of range"));
@@ -208,9 +222,17 @@ impl RecordedPreparedCommand {
         Ok(())
     }
 
-    pub(super) fn prepare(self) -> Result<AudioCommand, AudioError> {
+    pub(super) fn prepare(
+        self,
+        rate: u32,
+        schedule: &mut crate::clock::deadline::ReplaySchedule,
+    ) -> Result<AudioCommand, AudioError> {
         self.validate()?;
         Ok(match self {
+            Self::ReplaceMidi { voice_id, sampler } => AudioCommand::ReplaceMidi {
+                voice_id,
+                sampler: sampler.prepare(rate, schedule)?,
+            },
             Self::SetEffect {
                 target,
                 slot,

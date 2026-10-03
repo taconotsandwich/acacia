@@ -1,4 +1,5 @@
 use crate::{MidiMessage, MidiQueueOptions, ScheduledTime};
+pub(super) mod recording;
 
 #[derive(Debug)]
 pub(crate) struct Packet {

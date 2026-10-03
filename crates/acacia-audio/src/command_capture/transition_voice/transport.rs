@@ -10,8 +10,8 @@ pub struct RecordedPendingStop {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedVoiceTransport<S = Vec<u8>> {
-    pub seek: Option<RecordedPendingSeek<S>>,
+pub struct RecordedVoiceTransport<S = Vec<u8>, M = Box<crate::RecordedMidiSampler>> {
+    pub seek: Option<RecordedPendingSeek<S, M>>,
     pub stop: Option<RecordedPendingStop>,
     pub tail_remaining: Option<usize>,
     pub effect_tail: usize,
@@ -20,7 +20,12 @@ pub struct RecordedVoiceTransport<S = Vec<u8>> {
     pub transition_out: bool,
 }
 
-impl<'a> RecordedVoiceTransport<crate::command_capture::processor_snapshot::BorrowedSnapshot<'a>> {
+impl<'a>
+    RecordedVoiceTransport<
+        crate::command_capture::processor_snapshot::BorrowedSnapshot<'a>,
+        crate::midi::sampler::recording::BorrowedMidiSampler<'a>,
+    >
+{
     pub(super) fn capture(voice: &'a ActiveVoice) -> Option<Self> {
         let seek = match &voice.pending_seek {
             Some(pending) => Some(RecordedPendingSeek::capture(pending)?),
@@ -68,8 +73,14 @@ impl RecordedVoiceTransport {
     ) -> Result<(), AudioError> {
         voice.pending_seek = self
             .seek
-            .map(|seek| seek.prepare(&mut context.streams))
+            .map(|seek| seek.prepare(voice.clip_sample_rate, context))
             .transpose()?;
+        if let (VoiceSampleSource::Midi(current), Some(pending)) =
+            (&voice.sample_source, &mut voice.pending_seek)
+            && let crate::mixer::state::playhead::SeekTarget::Midi(next) = &mut pending.target
+        {
+            next.bind_monitor(current.monitor());
+        }
         voice.pending_stop = self
             .stop
             .map(|stop| {

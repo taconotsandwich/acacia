@@ -19,13 +19,14 @@ pub struct RecordedPreparedVoice<
     H = Vec<u32>,
     D = super::RecordedAnalyzer,
     S = Vec<u8>,
+    M = Box<crate::RecordedMidiSampler>,
 > {
     pub playback: P,
     pub source_snapshot: Option<S>,
     pub release_snapshot: Option<S>,
     pub stream_routes: [Option<RecordedStreamRoute>; 2],
     pub state: VoiceState,
-    pub transport: RecordedVoiceTransport<S>,
+    pub transport: RecordedVoiceTransport<S, M>,
     pub reverb: RecordedReverbSends,
     pub listener_occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS],
     pub fade: RecordedFade,
@@ -50,6 +51,7 @@ pub(crate) type BorrowedPreparedVoice<'a> = RecordedPreparedVoice<
     super::processor_snapshot::BorrowedSampleBits<'a>,
     super::analyzers::BorrowedAnalyzer<'a>,
     super::processor_snapshot::BorrowedSnapshot<'a>,
+    crate::midi::sampler::recording::BorrowedMidiSampler<'a>,
 >;
 
 mod seek;
@@ -64,7 +66,11 @@ impl<'a> BorrowedPreparedVoice<'a> {
         for analyzer in self.analyzers.iter_mut().flatten() {
             analyzer.history = Some(super::processor_snapshot::BorrowedSnapshot::empty());
         }
+        if let Some(RecordedPendingSeek::Midi { sampler, .. }) = &mut self.transport.seek {
+            sampler.without_pcm();
+        }
         match &mut self.playback.source {
+            BorrowedSource::Midi { sampler } => sampler.without_pcm(),
             BorrowedSource::Buffer { samples, .. } | BorrowedSource::Granular { samples, .. } => {
                 *samples = &[];
             }
@@ -81,6 +87,11 @@ impl<'a> BorrowedPreparedVoice<'a> {
 
     pub(crate) fn capture(voice: &'a ActiveVoice) -> Option<Self> {
         let source = match &voice.sample_source {
+            VoiceSampleSource::Midi(sampler) if voice.release_source.is_none() => {
+                BorrowedSource::Midi {
+                    sampler: crate::midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
+                }
+            }
             VoiceSampleSource::Buffer(samples) if voice.release_source.is_none() => {
                 BorrowedSource::Buffer {
                     source: crate::voice::source::VoiceSource::Buffer,
@@ -225,7 +236,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
 impl RecordedPreparedVoice {
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
         let prepared = match &self.playback.source {
-            super::RecordedSource::Buffer { .. } => {
+            super::RecordedSource::Buffer { .. } | super::RecordedSource::Midi { .. } => {
                 self.source_snapshot.is_none() && self.release_snapshot.is_none()
             }
             super::RecordedSource::Stream { stream, release } => {
@@ -254,11 +265,21 @@ impl RecordedPreparedVoice {
             ));
         }
         self.playback.validate(rate)?;
+        if let Some(RecordedPendingSeek::Midi { sampler, .. }) = &self.transport.seek {
+            if !matches!(self.playback.source, super::RecordedSource::Midi { .. }) {
+                return Err(super::replay::invalid(
+                    "pending MIDI seek requires a MIDI source",
+                ));
+            }
+            sampler.validate(rate)?;
+        }
         streams::validate(self.stream_routes, &self.playback.source)?;
         let channels = match &self.playback.source {
             super::RecordedSource::Buffer { channels, .. } => *channels,
             super::RecordedSource::Stream { stream, .. } => stream.channels,
-            super::RecordedSource::Oscillator { .. } | super::RecordedSource::Granular { .. } => 1,
+            super::RecordedSource::Oscillator { .. }
+            | super::RecordedSource::Granular { .. }
+            | super::RecordedSource::Midi { .. } => 1,
             super::RecordedSource::Graph { graph, .. } => graph.channels()?,
         };
         if let Some(RecordedPendingSeek::Stream { stream, .. }) = &self.transport.seek

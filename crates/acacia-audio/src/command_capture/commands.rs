@@ -83,7 +83,7 @@ macro_rules! value_commands {
                 Ok(match self {
                     $(Self::$name { $($field),* } => AudioCommand::$name { $($field),* },)*
                     Self::Playback { playback } => return playback.prepare(layout, rate, context),
-                    Self::Prepared { command } => return command.prepare(),
+                    Self::Prepared { command } => return command.prepare(rate, &mut context.schedule),
                     Self::Timed { command } => return command.prepare(&mut context.schedule),
                     Self::Group { group } => return group.prepare(layout, rate, context),
                     Self::GraphReplacement { replacement } => return replacement.prepare(rate, &mut context.graphs, &mut context.streams),

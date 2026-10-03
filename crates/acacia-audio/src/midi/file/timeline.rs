@@ -1,4 +1,5 @@
 use super::*;
+pub(crate) mod recording;
 
 #[derive(Debug, Clone, Copy)]
 struct Position {

@@ -6,7 +6,11 @@ use crate::voice::stream::StreamingVoiceSource;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum RecordedPendingSeek<S = Vec<u8>> {
+pub enum RecordedPendingSeek<S = Vec<u8>, M = Box<crate::RecordedMidiSampler>> {
+    Midi {
+        sampler: M,
+        at: u64,
+    },
     Frame {
         frame: u64,
         at: u64,
@@ -24,10 +28,18 @@ pub enum RecordedPendingSeek<S = Vec<u8>> {
     },
 }
 
-impl<'a> RecordedPendingSeek<BorrowedSnapshot<'a>> {
+impl<'a>
+    RecordedPendingSeek<
+        BorrowedSnapshot<'a>,
+        crate::midi::sampler::recording::BorrowedMidiSampler<'a>,
+    >
+{
     pub(super) fn capture(pending: &'a PendingSeek) -> Option<Self> {
         Some(match &pending.target {
-            SeekTarget::Midi(_) => return None,
+            SeekTarget::Midi(sampler) => Self::Midi {
+                sampler: crate::midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
+                at: pending.at,
+            },
             SeekTarget::Frame(frame) => Self::Frame {
                 frame: *frame,
                 at: pending.at,
@@ -57,6 +69,9 @@ impl<'a> RecordedPendingSeek<BorrowedSnapshot<'a>> {
 
 impl RecordedPendingSeek {
     pub(super) fn validate(&self) -> Result<(), AudioError> {
+        if let Self::Midi { sampler, .. } = self {
+            sampler.validate(sampler.sample_rate())?;
+        }
         if let Self::Stream {
             stream,
             release,
@@ -94,10 +109,16 @@ impl RecordedPendingSeek {
 
     pub(super) fn prepare(
         self,
-        streams: &mut StreamReplayRegistry,
+        rate: u32,
+        context: &mut crate::command_capture::graph_replay::ReplayContext,
     ) -> Result<PendingSeek, AudioError> {
         self.validate()?;
+        let streams = &mut context.streams;
         Ok(match self {
+            Self::Midi { sampler, at } => PendingSeek {
+                target: SeekTarget::Midi(sampler.prepare(rate, &mut context.schedule)?),
+                at,
+            },
             Self::Frame { frame, at } => PendingSeek {
                 target: SeekTarget::Frame(frame),
                 at,

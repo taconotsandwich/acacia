@@ -1,6 +1,7 @@
 use crate::AudioError;
+pub(crate) mod recording;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MidiDecoderStatus {
     pub messages: u64,
     pub malformed: u64,

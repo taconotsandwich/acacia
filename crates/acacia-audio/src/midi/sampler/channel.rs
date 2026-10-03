@@ -1,4 +1,4 @@
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(super) struct Channel {
     pub bank: u16,
     pub pending_bank: u16,
@@ -42,6 +42,30 @@ impl Default for Channel {
 }
 
 impl Channel {
+    pub fn valid(&self) -> bool {
+        [
+            self.bank,
+            self.pending_bank,
+            self.pitch_bend,
+            self.fine_tune,
+            self.rpn,
+        ]
+        .iter()
+        .all(|value| *value <= 16383)
+            && [
+                self.program,
+                self.volume,
+                self.expression,
+                self.pan,
+                self.modulation,
+                self.bend_semitones,
+                self.bend_cents,
+                self.coarse_tune,
+            ]
+            .iter()
+            .all(|value| *value <= 127)
+    }
+
     pub fn reset_controllers(&mut self, all: bool) {
         let old = *self;
         *self = Self::default();

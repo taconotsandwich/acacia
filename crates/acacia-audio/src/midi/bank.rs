@@ -1,10 +1,11 @@
 use crate::{AudioClip, AudioClipData, AudioError};
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 mod articulation;
 #[cfg(feature = "wav")]
 mod dls;
+pub(crate) mod recording;
 pub use articulation::{MidiArticulation, MidiEnvelope};
 
 #[derive(Debug, Clone, Copy)]
@@ -42,7 +43,7 @@ impl MidiBankOptions {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MidiKeyRange {
     pub low: u8,
     pub high: u8,
@@ -69,13 +70,13 @@ impl MidiKeyRange {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MidiSampleLoop {
     pub start_frame: u64,
     pub length_frames: u64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MidiSampleOptions {
     pub root_key: u8,
     pub fine_tune_cents: f32,
@@ -118,7 +119,7 @@ impl MidiSampleOptions {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MidiRegion {
     pub keys: MidiKeyRange,
     pub velocities: MidiKeyRange,
@@ -130,7 +131,7 @@ pub struct MidiRegion {
     pub articulation: Option<MidiArticulation>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MidiInstrument {
     /// Fourteen-bit bank: CC0 occupies bits 7..13 and CC32 bits 0..6.
     pub bank: u16,
@@ -144,6 +145,7 @@ pub struct MidiInstrument {
 #[derive(Debug)]
 struct Data {
     samples: Vec<AudioClip>,
+    sample_sources: Vec<usize>,
     instruments: Vec<MidiInstrument>,
     decoded_bytes: u64,
 }
@@ -188,9 +190,10 @@ impl MidiSampleBank {
                 "sample or instrument count is empty or exceeds its budget",
             ));
         }
-        let mut seen = BTreeSet::new();
+        let mut seen = BTreeMap::new();
+        let mut sample_sources = Vec::with_capacity(samples.len());
         let mut decoded_bytes = 0u64;
-        for clip in &samples {
+        for (index, clip) in samples.iter().enumerate() {
             let AudioClipData::Buffer(data) = &clip.data else {
                 return Err(invalid("sample banks require resident PCM"));
             };
@@ -207,7 +210,11 @@ impl MidiSampleBank {
                     "sample PCM must have a consistent mono or stereo format",
                 ));
             }
-            if seen.insert((data.as_ptr() as usize, data.len())) {
+            let source = *seen
+                .entry((data.as_ptr() as usize, data.len()))
+                .or_insert(index);
+            sample_sources.push(source);
+            if source == index {
                 decoded_bytes = decoded_bytes
                     .checked_add(clip.sample_bytes())
                     .filter(|bytes| *bytes <= u64::from(options.max_decoded_bytes))
@@ -254,6 +261,7 @@ impl MidiSampleBank {
         }
         Ok(Self(Arc::new(Data {
             samples,
+            sample_sources,
             instruments,
             decoded_bytes,
         })))
@@ -267,6 +275,10 @@ impl MidiSampleBank {
     }
     pub fn decoded_bytes(&self) -> u64 {
         self.0.decoded_bytes
+    }
+
+    pub(crate) fn shares_storage(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
     }
 
     pub fn instrument(&self, bank: u16, program: u8, drums: bool) -> Option<&MidiInstrument> {

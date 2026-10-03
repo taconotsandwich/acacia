@@ -218,6 +218,9 @@ pub struct RecordedPlayback {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RecordedSource {
+    Midi {
+        sampler: Box<super::RecordedMidiSampler>,
+    },
     Stream {
         stream: super::RecordedStream,
         release: Option<super::RecordedStream>,
@@ -263,6 +266,9 @@ pub(crate) struct BorrowedPlayback<'a> {
     reason = "inline borrowed recipes keep checkpoint serialization allocation-free"
 )]
 pub(super) enum BorrowedSource<'a> {
+    Midi {
+        sampler: crate::midi::sampler::recording::BorrowedMidiSampler<'a>,
+    },
     Stream {
         stream: super::RecordedStream,
         release: Option<super::RecordedStream>,
@@ -291,6 +297,17 @@ pub(super) enum BorrowedSource<'a> {
 impl<'a> BorrowedPlayback<'a> {
     pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
         let (voice_id, start, source) = match command {
+            AudioCommand::PlayMidi {
+                voice_id,
+                sampler,
+                start,
+            } => (
+                *voice_id,
+                start,
+                BorrowedSource::Midi {
+                    sampler: crate::midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
+                },
+            ),
             AudioCommand::PlayStream {
                 voice_id,
                 stream,
@@ -377,6 +394,7 @@ impl<'a> BorrowedPlayback<'a> {
 impl RecordedPlayback {
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
         match &self.source {
+            RecordedSource::Midi { sampler } => sampler.validate(rate)?,
             RecordedSource::Stream { stream, release } => {
                 stream.validate()?;
                 if let Some(release) = release {
@@ -448,6 +466,11 @@ impl RecordedPlayback {
         let voice_id = self.voice_id;
         let schedule = &mut context.schedule;
         Ok(match self.source {
+            RecordedSource::Midi { sampler } => AudioCommand::PlayMidi {
+                voice_id,
+                sampler: sampler.prepare(output_rate, schedule)?,
+                start: self.start.prepare(2, layout, schedule)?,
+            },
             RecordedSource::Stream { stream, release } => {
                 let channels = stream.channels;
                 AudioCommand::PlayStream {

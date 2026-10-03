@@ -7,7 +7,7 @@ pub(super) struct Slot {
     scratch: ResampleScratch,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Counters {
     pub messages: u64,
     pub unsupported: u64,

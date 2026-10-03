@@ -67,7 +67,7 @@ pub use command_capture::{
     RecordedTransitionBridge, RecordedTransitionBridgeState, RecordedTransitionCheckpoint,
     RecordedTransitionProgress, RecordedVoiceTransport,
 };
-pub use command_capture::{RecordedGroupGate, RecordedVoiceGroup};
+pub use command_capture::{RecordedGroupGate, RecordedMidiSampler, RecordedVoiceGroup};
 pub use command_capture::{
     RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,
     RecordedStreamReplacement,

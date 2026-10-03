@@ -5,7 +5,7 @@ use super::{
 use crate::resample::{BufferedLoop, ResampleScratch, buffered_frame};
 use crate::{AudioClipData, MidiArticulation, MidiRegion, MidiSampleBank};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(super) struct Note {
     pub channel: u8,
     pub key: u8,
@@ -16,6 +16,7 @@ pub(super) struct Note {
     pub held: bool,
     pub sostenuto: bool,
     pub released: bool,
+    #[serde(rename = "position_bits", with = "super::recording::bits")]
     pub position: f64,
     pub wrapped: bool,
     velocity_gain: f32,
@@ -26,6 +27,33 @@ pub(super) struct Note {
 }
 
 impl Note {
+    pub fn valid(&self, bank: &MidiSampleBank) -> bool {
+        let Some(region) = bank
+            .instruments()
+            .get(self.instrument)
+            .and_then(|instrument| instrument.regions.get(self.region))
+        else {
+            return false;
+        };
+        let clip = &bank.samples()[region.sample as usize];
+        self.channel < 16
+            && self.key <= 127
+            && self.effective_key <= 127
+            && region.keys.contains(self.effective_key)
+            && self.position.is_finite()
+            && self.position >= 0.0
+            && (self.finished || self.position < clip.frames as f64)
+            && (!self.wrapped || region.sample_options.loop_region.is_some())
+            && self.velocity_gain.is_finite()
+            && (0.0..=1.0).contains(&self.velocity_gain)
+            && self
+                .amplitude
+                .valid(EnvelopeKind::Amplitude, self.age, self.released)
+            && self
+                .pitch
+                .valid(EnvelopeKind::Pitch, self.age, self.released)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         channel: u8,

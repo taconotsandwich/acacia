@@ -6,6 +6,10 @@ use std::sync::OnceLock;
 #[derive(Debug)]
 enum Data {
     Pcm(Arc<[f32]>),
+    Midi {
+        current: crate::MidiSampleBank,
+        replacement: Option<crate::MidiSampleBank>,
+    },
     Graph {
         current: Arc<crate::source_graph::runtime::GraphAssets>,
         replacement: Option<Arc<crate::source_graph::runtime::GraphAssets>>,
@@ -40,6 +44,14 @@ impl Samples {
                     .try_fold(0usize, |bytes, renderer| {
                         bytes.checked_add(renderer.recording_assets.sample_bytes?)
                     })?
+            } else if let VoiceSampleSource::Midi(sampler) = &voice.sample_source {
+                let current = sampler.capture_bank();
+                let replacement =
+                    midi_replacement(voice).filter(|bank| !current.shares_storage(bank));
+                let bytes = current
+                    .decoded_bytes()
+                    .checked_add(replacement.map_or(0, |bank| bank.decoded_bytes()))?;
+                usize::try_from(bytes).ok()?
             } else {
                 Self::pcm(voice)
                     .map_or(0, |samples| samples.len())
@@ -65,6 +77,11 @@ impl Samples {
                     .recording_replacement()
                     .map(|replacement| Arc::clone(&replacement.renderer.recording_assets)),
             }
+        } else if let VoiceSampleSource::Midi(sampler) = &voice.sample_source {
+            Data::Midi {
+                current: sampler.capture_bank().clone(),
+                replacement: midi_replacement(voice).cloned(),
+            }
         } else if let Some(samples) = Self::pcm(voice) {
             Data::Pcm(Arc::clone(samples))
         } else {
@@ -81,6 +98,7 @@ impl Samples {
         for saved in state.voices_mut() {
             match &saved.playback.source {
                 RecordedSource::Buffer { .. }
+                | RecordedSource::Midi { .. }
                 | RecordedSource::Granular { .. }
                 | RecordedSource::Graph { .. } => {}
                 _ => continue,
@@ -92,6 +110,28 @@ impl Samples {
                 return false;
             }
             match (&mut saved.playback.source, data) {
+                (
+                    RecordedSource::Midi { sampler },
+                    Data::Midi {
+                        current,
+                        replacement,
+                    },
+                ) => {
+                    if !sampler.restore_pcm(current) {
+                        return false;
+                    }
+                    match (&mut saved.transport.seek, replacement) {
+                        (Some(crate::RecordedPendingSeek::Midi { sampler, .. }), Some(bank)) => {
+                            if !sampler.restore_pcm(bank) {
+                                return false;
+                            }
+                        }
+                        (Some(crate::RecordedPendingSeek::Midi { .. }), None) | (_, Some(_)) => {
+                            return false;
+                        }
+                        (_, None) => {}
+                    }
+                }
                 (
                     RecordedSource::Buffer { samples, .. }
                     | RecordedSource::Granular { samples, .. },
@@ -121,6 +161,14 @@ impl Samples {
             }
         }
         samples.next().is_none()
+    }
+}
+
+fn midi_replacement(voice: &ActiveVoice) -> Option<&crate::MidiSampleBank> {
+    use crate::mixer::state::playhead::SeekTarget;
+    match &voice.pending_seek.as_ref()?.target {
+        SeekTarget::Midi(sampler) => Some(sampler.capture_bank()),
+        _ => None,
     }
 }
 

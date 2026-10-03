@@ -1,6 +1,6 @@
 use super::{AudioError, finite_range, invalid};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MidiEnvelope {
     pub attack_seconds: f32,
     /// Full-scale decay time; the sustain level determines where decay ends.
@@ -40,7 +40,7 @@ impl MidiEnvelope {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MidiArticulation {
     pub amplitude: MidiEnvelope,
     pub pitch: MidiEnvelope,

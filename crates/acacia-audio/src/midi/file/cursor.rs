@@ -17,6 +17,17 @@ pub(in crate::midi) struct Due {
 }
 
 impl Cursor {
+    pub(crate) fn recorded(
+        &self,
+    ) -> RecordedCursor<super::timeline::recording::BorrowedTimeline<'_>> {
+        RecordedCursor {
+            timeline: super::timeline::recording::BorrowedTimeline::capture(&self.timeline),
+            offset: self.offset,
+            iteration: self.iteration,
+            looping: self.looping,
+            next: self.next,
+        }
+    }
     pub fn new(timeline: MidiFileTimeline) -> Self {
         Self {
             timeline,
@@ -95,5 +106,64 @@ impl Cursor {
         }
         self.looping = looping;
         Ok(())
+    }
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub(crate) struct RecordedCursor<T = super::timeline::recording::RecordedTimeline> {
+    timeline: T,
+    offset: u64,
+    iteration: u64,
+    looping: bool,
+    next: usize,
+}
+
+impl RecordedCursor {
+    pub(crate) fn prepare(self, elapsed: u64, keyed_off: bool) -> Result<Cursor, AudioError> {
+        let timeline = self.timeline.prepare()?;
+        if self.next > timeline.event_count()
+            || self.offset > timeline.duration_frames()
+            || (self.looping && timeline.duration_frames() == 0)
+        {
+            return Err(invalid("invalid recorded MIDI cursor"));
+        }
+        let cursor = Cursor {
+            timeline,
+            offset: self.offset,
+            iteration: self.iteration,
+            looping: self.looping,
+            next: self.next,
+        };
+        // Samplers anchor at zero; file seeks prepare a chased sampler.
+        if cursor.offset != 0 {
+            return Err(invalid("recorded sampler cursor must have a zero anchor"));
+        }
+        let previous = cursor.next.checked_sub(1).map(|index| {
+            u128::from(cursor.iteration) * u128::from(cursor.timeline.duration_frames())
+                + u128::from(
+                    cursor
+                        .timeline
+                        .event(index)
+                        .expect("validated cursor")
+                        .sample,
+                )
+        });
+        if (cursor.next == 0 && cursor.iteration != 0)
+            || previous.is_some_and(|sample| {
+                sample > u128::from(elapsed)
+                    || (sample == u128::from(elapsed) && elapsed != u64::MAX)
+            })
+            || (!keyed_off
+                && cursor
+                    .peek()
+                    .ok()
+                    .flatten()
+                    .is_some_and(|due| due.offset < elapsed))
+        {
+            return Err(invalid(
+                "recorded MIDI cursor disagrees with elapsed frames",
+            ));
+        }
+        Ok(cursor)
     }
 }

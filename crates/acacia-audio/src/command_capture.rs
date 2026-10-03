@@ -44,6 +44,7 @@ pub use receipt::CapturedCommand;
 pub(crate) mod timeline;
 pub use timeline::AudioRecordedRenderBlock;
 mod source;
+pub use crate::midi::sampler::recording::RecordedMidiSampler;
 pub use source::{RecordedPlayback, RecordedSource, RecordedTimeStretch, RecordedVoiceStart};
 mod effects;
 pub(crate) mod processor_snapshot;

@@ -1,6 +1,6 @@
 use crate::{AudioError, MidiFileTimeline, MidiQueueOptions};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MidiSamplerOptions {
     /// Preallocated sample voices, including layered regions, in 1..=256.
     pub max_voices: u16,
