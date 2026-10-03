@@ -1,0 +1,155 @@
+use super::*;
+use crate::command_capture::processor_snapshot::{BorrowedSampleBits, BorrowedSnapshot};
+
+#[derive(Serialize, Deserialize)]
+pub(super) enum SavedNode<P = Vec<u8>, A = Vec<u32>> {
+    Stateless,
+    Oscillator {
+        options: crate::OscillatorOptions,
+        history: P,
+    },
+    Granular {
+        options: crate::GranularOptions,
+        playing: bool,
+        history: P,
+    },
+    Effect {
+        bypass: bool,
+        history: P,
+    },
+    Clip(P),
+    Delay(super::super::delay::RecordedHistory<A>),
+    OnStart(bool),
+    Interval(f64),
+    SampleHold(values::SavedSample<A>),
+}
+
+impl<'a> SavedNode<BorrowedSnapshot<'a>, BorrowedSampleBits<'a>> {
+    fn capture(node: &'a NodeState) -> Result<Self, DspSnapshotError> {
+        Ok(match node {
+            NodeState::Oscillator { source, .. } => Self::Oscillator {
+                options: source.options(),
+                history: BorrowedSnapshot::oscillator(source)?,
+            },
+            NodeState::Granular { source, playing } => Self::Granular {
+                options: source.options(),
+                playing: *playing,
+                history: BorrowedSnapshot::granular(source)?,
+            },
+            NodeState::Effect { effect, bypass, .. } => Self::Effect {
+                bypass: *bypass,
+                history: BorrowedSnapshot::new(effect.as_ref())?,
+            },
+            NodeState::Clip(clip) => Self::Clip(BorrowedSnapshot::graph_clip(clip)?),
+            // Delay history already contains sample bits; its borrowed view
+            // serializes those words directly through the node wrapper below.
+            NodeState::Delay(_) => return Err(DspSnapshotError::Unsupported),
+            NodeState::OnStart(value) => Self::OnStart(*value),
+            NodeState::Interval { phase, .. } => Self::Interval(*phase),
+            NodeState::SampleHold(value) => Self::SampleHold(values::SavedSample::capture(value)),
+            _ => Self::Stateless,
+        })
+    }
+}
+
+pub(super) struct Nodes<'a>(pub(super) &'a [Node]);
+
+impl Serialize for Nodes<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut sequence = serializer.serialize_seq(Some(self.0.len()))?;
+        for node in self.0 {
+            if let NodeState::Delay(history) = &node.state {
+                let value: SavedNode<(), &[u32]> = SavedNode::Delay(history.recorded());
+                sequence.serialize_element(&value)?;
+            } else {
+                sequence.serialize_element(
+                    &SavedNode::capture(&node.state).map_err(serde::ser::Error::custom)?,
+                )?;
+            }
+        }
+        sequence.end()
+    }
+}
+
+impl SavedNode {
+    pub(super) fn restore(self, node: &mut NodeState) -> Result<(), DspSnapshotError> {
+        match (self, node) {
+            (
+                Self::Oscillator { options, history },
+                NodeState::Oscillator {
+                    source,
+                    options: original,
+                },
+            ) => {
+                if !options.frequency.is_finite()
+                    || options.frequency < 0.0
+                    || options.waveform != original.waveform
+                    || options.noise_seed != original.noise_seed
+                {
+                    return Err(DspSnapshotError::InvalidState);
+                }
+                source.set_options(options);
+                source.load_snapshot(&history)?;
+            }
+            (
+                Self::Granular {
+                    options,
+                    playing,
+                    history,
+                },
+                NodeState::Granular {
+                    source,
+                    playing: target,
+                },
+            ) => {
+                let mut expected = source.options();
+                expected.grain_pitch = options.grain_pitch;
+                expected.grains_per_second = options.grains_per_second;
+                if options != expected || options.validate().is_err() {
+                    return Err(DspSnapshotError::InvalidState);
+                }
+                source.set_options(options);
+                source.load_snapshot(&history)?;
+                *target = playing;
+            }
+            (
+                Self::Effect { bypass, history },
+                NodeState::Effect {
+                    effect,
+                    bypass: target,
+                    ..
+                },
+            ) => {
+                effect.restore_snapshot(&history)?;
+                *target = bypass;
+            }
+            (Self::Clip(history), NodeState::Clip(clip)) => clip.load_snapshot(&history)?,
+            (Self::Delay(history), NodeState::Delay(delay)) => delay.restore_recorded(history)?,
+            (Self::OnStart(value), NodeState::OnStart(target)) => *target = value,
+            (
+                Self::Interval(phase),
+                NodeState::Interval {
+                    phase: target,
+                    period,
+                },
+            ) if (0.0..=*period).contains(&phase) => *target = phase,
+            (Self::SampleHold(value), NodeState::SampleHold(target)) => {
+                **target = value.prepare(target)?
+            }
+            (
+                Self::Stateless,
+                NodeState::Input(_)
+                | NodeState::Constant(_)
+                | NodeState::Gain { .. }
+                | NodeState::Mix { .. }
+                | NodeState::Math(_)
+                | NodeState::Greater
+                | NodeState::Select
+                | NodeState::TriggerMerge
+                | NodeState::TriggerGate,
+            ) => {}
+            _ => return Err(DspSnapshotError::InvalidState),
+        }
+        Ok(())
+    }
+}

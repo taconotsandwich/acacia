@@ -141,6 +141,24 @@ impl GraphControl {
 }
 
 impl PendingControls {
+    pub(super) fn snapshot_position(&self) -> Option<(u64, u64)> {
+        (self.events.is_empty() && self.consumer.slots() == 0 && self.replay.is_none())
+            .then_some((self.tick, self.order))
+    }
+
+    pub(super) fn restore_position(
+        &mut self,
+        tick: u64,
+        order: u64,
+    ) -> Result<(), crate::DspSnapshotError> {
+        if !self.events.is_empty() || self.consumer.slots() != 0 {
+            return Err(crate::DspSnapshotError::InvalidState);
+        }
+        self.tick = tick;
+        self.order = order;
+        Ok(())
+    }
+
     pub(super) fn new(
         capacity: usize,
         inputs: &[super::super::GraphInterfacePin],

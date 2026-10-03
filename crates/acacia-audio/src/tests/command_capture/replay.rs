@@ -25,6 +25,8 @@ mod effects;
 mod file_capture;
 #[path = "generator_state.rs"]
 mod generator_state;
+#[path = "graph_state.rs"]
+mod graph_state;
 #[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
 #[path = "graph_streams.rs"]
 mod graph_streams;

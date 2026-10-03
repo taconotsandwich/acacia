@@ -1,4 +1,13 @@
 use super::{GraphSignal, Sample};
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize)]
+pub(super) struct RecordedHistory<M = Vec<u32>> {
+    signal: u8,
+    channels: usize,
+    samples: M,
+    cursor: usize,
+}
 
 #[derive(Debug)]
 pub(super) struct History {
@@ -9,6 +18,42 @@ pub(super) struct History {
 }
 
 impl History {
+    fn signal_tag(&self) -> u8 {
+        match self.signal {
+            GraphSignal::Audio { .. } => 0,
+            GraphSignal::Float => 1,
+            GraphSignal::Integer => 2,
+            GraphSignal::Boolean => 3,
+            GraphSignal::Trigger => 4,
+        }
+    }
+
+    pub(super) fn recorded(&self) -> RecordedHistory<&[u32]> {
+        RecordedHistory {
+            signal: self.signal_tag(),
+            channels: self.channels,
+            samples: &self.samples,
+            cursor: self.cursor,
+        }
+    }
+
+    pub(super) fn restore_recorded(
+        &mut self,
+        saved: RecordedHistory,
+    ) -> Result<(), crate::DspSnapshotError> {
+        if saved.signal != self.signal_tag()
+            || saved.channels != self.channels
+            || saved.samples.len() != self.samples.len()
+            || saved.cursor >= self.samples.len()
+            || !saved.cursor.is_multiple_of(self.channels)
+        {
+            return Err(crate::DspSnapshotError::InvalidState);
+        }
+        self.samples.copy_from_slice(&saved.samples);
+        self.cursor = saved.cursor;
+        Ok(())
+    }
+
     pub(super) fn new(signal: GraphSignal, frames: u32) -> Self {
         let channels = match signal {
             GraphSignal::Audio { channels } => usize::from(channels),

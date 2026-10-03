@@ -29,10 +29,30 @@ enum Source<'a> {
     Oscillator(&'a crate::voice::oscillator::Oscillator),
     Granular(&'a crate::voice::granular::Granulator),
     Stream(crate::voice::stream::snapshot::BorrowedStreamSnapshot<'a>),
+    Graph(&'a crate::source_graph::runtime::GraphRenderer),
+    GraphClip(&'a crate::mixer::state::GraphClip),
 }
 
 impl<'a> BorrowedSnapshot<'a> {
-    pub(super) fn stream(
+    pub(crate) fn graph(
+        processor: &'a crate::source_graph::runtime::GraphRenderer,
+    ) -> Result<Self, DspSnapshotError> {
+        Ok(Self {
+            source: Source::Graph(processor),
+            size: processor.snapshot_size()?,
+        })
+    }
+
+    pub(crate) fn graph_clip(
+        processor: &'a crate::mixer::state::GraphClip,
+    ) -> Result<Self, DspSnapshotError> {
+        Ok(Self {
+            source: Source::GraphClip(processor),
+            size: processor.snapshot_size()?,
+        })
+    }
+
+    pub(crate) fn stream(
         processor: &'a crate::voice::stream::StreamingVoiceSource,
     ) -> Result<Self, DspSnapshotError> {
         let state = processor.snapshot();
@@ -43,7 +63,7 @@ impl<'a> BorrowedSnapshot<'a> {
         })
     }
 
-    pub(super) fn oscillator(
+    pub(crate) fn oscillator(
         processor: &'a crate::voice::oscillator::Oscillator,
     ) -> Result<Self, DspSnapshotError> {
         Ok(Self {
@@ -52,7 +72,7 @@ impl<'a> BorrowedSnapshot<'a> {
         })
     }
 
-    pub(super) fn granular(
+    pub(crate) fn granular(
         processor: &'a crate::voice::granular::Granulator,
     ) -> Result<Self, DspSnapshotError> {
         Ok(Self {
@@ -69,7 +89,7 @@ impl<'a> BorrowedSnapshot<'a> {
             size: processor.snapshot_size()?,
         })
     }
-    pub(super) fn new(effect: &'a dyn DspEffect) -> Result<Self, DspSnapshotError> {
+    pub(crate) fn new(effect: &'a dyn DspEffect) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: Source::Effect(effect),
             size: effect.snapshot_size()?,
@@ -102,6 +122,8 @@ impl Serialize for BorrowedSnapshot<'_> {
             Source::Oscillator(processor) => processor.write_snapshot(&mut writer),
             Source::Granular(processor) => processor.write_snapshot(&mut writer),
             Source::Stream(state) => state.write(&mut writer),
+            Source::Graph(processor) => processor.write_snapshot(&mut writer),
+            Source::GraphClip(processor) => processor.write_snapshot(&mut writer),
         };
         if let Some(error) = writer.error {
             return Err(error);

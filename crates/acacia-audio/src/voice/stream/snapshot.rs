@@ -8,7 +8,7 @@ struct State<D> {
     channels: u16,
     capacity: usize,
     generation: u64,
-    consumed: u64,
+    consumed: [u8; 8],
     decoded: D,
     read_started: bool,
     input_ended: bool,
@@ -35,7 +35,11 @@ impl StreamingVoiceSource {
             channels: self.ring.channels,
             capacity: self.ring.capacity_frames,
             generation: self.generation,
-            consumed: self.ring.consumed_frames.load(Ordering::Acquire),
+            consumed: self
+                .ring
+                .consumed_frames
+                .load(Ordering::Acquire)
+                .to_le_bytes(),
             decoded: self.resample_input(),
             read_started: self.read_started,
             input_ended: self.input_ended,
@@ -66,7 +70,7 @@ impl StreamingVoiceSource {
         self.generation = saved.generation;
         self.ring
             .consumed_frames
-            .store(saved.consumed, Ordering::Release);
+            .store(u64::from_le_bytes(saved.consumed), Ordering::Release);
         self.decoded_frames = saved.decoded.len() / usize::from(self.ring.channels);
         self.read_started = saved.read_started;
         self.input_ended = saved.input_ended;

@@ -12,6 +12,7 @@ pub struct RecordedGraph<
     D = SourceGraphDefinition,
     C = RecordedGraphClip,
     N = RecordedGraphClipSource,
+    S = Vec<u8>,
 > {
     pub id: u64,
     pub definition: D,
@@ -19,19 +20,23 @@ pub struct RecordedGraph<
     pub sample_rate: u32,
     pub clips: BTreeMap<String, C>,
     pub clip_nodes: Vec<(u32, N)>,
+    pub history: Option<S>,
 }
 
 pub(super) type BorrowedGraph<'a> = RecordedGraph<
     &'a SourceGraphDefinition,
     RecordedGraphClip<&'a AudioClipMetadata, &'a [f32]>,
     RecordedGraphClipSource<&'a [f32]>,
+    super::processor_snapshot::BorrowedSnapshot<'a>,
 >;
 
 impl<'a> BorrowedGraph<'a> {
     pub(super) fn capture(renderer: &'a GraphRenderer) -> Option<Self> {
-        if !renderer.is_pristine() {
-            return None;
-        }
+        let history = if renderer.is_pristine() {
+            None
+        } else {
+            Some(super::processor_snapshot::BorrowedSnapshot::graph(renderer).ok()?)
+        };
         let program = &renderer.program;
         let clips = program
             .clips
@@ -44,7 +49,8 @@ impl<'a> BorrowedGraph<'a> {
             options: program.options,
             sample_rate: program.rate,
             clips,
-            clip_nodes: super::graph_clips::capture_nodes(renderer)?,
+            clip_nodes: super::graph_clips::capture_nodes(renderer, history.is_some())?,
+            history,
         })
     }
 }
@@ -105,6 +111,11 @@ impl RecordedGraph {
         renderer.id = self.id;
         renderer.control = None;
         renderer.pending.replay = Some(graphs.take(self.id)?);
+        if let Some(history) = self.history {
+            renderer
+                .load_snapshot(&history)
+                .map_err(|_| super::replay::invalid("invalid graph processing history"))?;
+        }
         Ok(renderer)
     }
 }

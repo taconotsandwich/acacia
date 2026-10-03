@@ -10,6 +10,7 @@ mod recording;
 mod render;
 pub mod replacement;
 pub(crate) mod replacement_control;
+mod snapshot;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 // Audio edges use fixed inline frames so copying an edge never allocates.

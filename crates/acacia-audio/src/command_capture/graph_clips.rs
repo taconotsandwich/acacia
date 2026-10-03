@@ -83,6 +83,7 @@ type BorrowedGraphClipNodes<'a> = Vec<(u32, RecordedGraphClipSource<&'a [f32]>)>
 
 pub(super) fn capture_nodes(
     renderer: &crate::source_graph::runtime::GraphRenderer,
+    history: bool,
 ) -> Option<BorrowedGraphClipNodes<'_>> {
     let mut nodes = Vec::new();
     for (id, clip) in renderer.recording_clips() {
@@ -109,7 +110,11 @@ pub(super) fn capture_nodes(
             }
             crate::mixer::state::VoiceSampleSource::Stream(stream) => {
                 RecordedGraphClipSource::Stream {
-                    stream: stream.recorded_initial_stream()?,
+                    stream: if history {
+                        stream.recorded_stream()?
+                    } else {
+                        stream.recorded_initial_stream()?
+                    },
                 }
             }
             _ => return None,

@@ -1,6 +1,8 @@
 use super::*;
 use crate::{AudioClip, AudioClipData, AudioError, VoiceStart};
 
+mod snapshot;
+
 /// A graph playback node shares the voice renderer's resampler, history and
 /// loop boundary handling. Its storage is prepared before entering the mixer.
 #[derive(Debug)]
