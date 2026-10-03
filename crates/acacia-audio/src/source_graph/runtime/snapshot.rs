@@ -3,27 +3,30 @@ use crate::DspSnapshotError;
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 
 mod nodes;
-mod values;
+pub(super) mod values;
 
 #[derive(Serialize, Deserialize)]
-struct State<N, V> {
+struct State<N, V, P> {
     channels: usize,
     rate: u32,
     tail_limit: u64,
     tail_remaining: Option<u64>,
     tick: u64,
     order: u64,
+    pending: P,
     nodes: N,
     values: V,
     inputs: V,
 }
 
 impl GraphRenderer {
-    fn snapshot(&self) -> Result<State<nodes::Nodes<'_>, values::Values<'_>>, DspSnapshotError> {
-        let (tick, order) = self
-            .pending
-            .snapshot_position()
-            .ok_or(DspSnapshotError::Unsupported)?;
+    fn snapshot(
+        &self,
+    ) -> Result<
+        State<nodes::Nodes<'_>, values::Values<'_>, controls::snapshot::Events<'_>>,
+        DspSnapshotError,
+    > {
+        let (tick, order, pending) = self.pending.snapshot()?;
         Ok(State {
             channels: self.channels,
             rate: self.rate,
@@ -31,6 +34,7 @@ impl GraphRenderer {
             tail_remaining: self.tail_remaining,
             tick,
             order,
+            pending,
             nodes: nodes::Nodes(&self.nodes),
             values: values::Values(&self.values),
             inputs: values::Values(&self.input_values),
@@ -68,7 +72,11 @@ impl GraphRenderer {
     pub(crate) fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {
         type Saved = (
             [u8; 4],
-            State<Vec<nodes::SavedNode>, Vec<values::SavedSample>>,
+            State<
+                Vec<nodes::SavedNode>,
+                Vec<values::SavedSample>,
+                Vec<controls::snapshot::SavedEvent>,
+            >,
         );
         let ((magic, saved), mut remaining): (Saved, _) =
             postcard::take_from_bytes(bytes).map_err(|_| DspSnapshotError::InvalidState)?;
@@ -85,7 +93,8 @@ impl GraphRenderer {
         {
             return Err(DspSnapshotError::InvalidState);
         }
-        self.pending.restore_position(saved.tick, saved.order)?;
+        self.pending
+            .restore(saved.tick, saved.order, saved.pending, &self.input_values)?;
         for (target, saved) in self.values.iter_mut().zip(saved.values) {
             *target = saved.prepare(target)?;
         }

@@ -6,8 +6,11 @@ use crate::command_capture::graph_inputs::{
     GraphInputApplication, GraphInputDisposition, GraphInputReceipt, RecordedGraphInput,
 };
 
+pub(super) mod snapshot;
+
 #[derive(Debug)]
 struct Event {
+    id: u64,
     at: u64,
     index: usize,
     value: Sample,
@@ -49,6 +52,8 @@ pub(crate) struct PendingControls {
     retained: Vec<Arc<GraphInputReceipt>>,
     available: Arc<AtomicUsize>,
     events: Vec<Event>,
+    capacity: usize,
+    capture_prepared: bool,
     pub(crate) tick: u64,
     order: u64,
     pub(crate) replay: Option<crate::command_capture::graph_replay::ReplayGraphInputs>,
@@ -102,6 +107,8 @@ impl GraphControl {
             .get_mut()
             .expect("graph retirement consumer is never locked");
         while retired.pop().is_ok() {}
+        static NEXT_INPUT: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT_INPUT.fetch_add(1, Ordering::Relaxed);
         let mut send = |receipt| {
             self.available
                 .try_update(Ordering::AcqRel, Ordering::Relaxed, |room| {
@@ -109,6 +116,7 @@ impl GraphControl {
                 })
                 .map_err(|_| AudioError::CommandQueueFull)?;
             let event = Event {
+                id,
                 at,
                 index,
                 value: value.map_or(Sample::Trigger(true), Sample::from),
@@ -124,6 +132,7 @@ impl GraphControl {
             capture.submit_graph_input(
                 RecordedGraphInput {
                     sequence: 0,
+                    id,
                     graph_id: self.id,
                     input: index,
                     at,
@@ -141,22 +150,8 @@ impl GraphControl {
 }
 
 impl PendingControls {
-    pub(super) fn snapshot_position(&self) -> Option<(u64, u64)> {
-        (self.events.is_empty() && self.consumer.slots() == 0 && self.replay.is_none())
-            .then_some((self.tick, self.order))
-    }
-
-    pub(super) fn restore_position(
-        &mut self,
-        tick: u64,
-        order: u64,
-    ) -> Result<(), crate::DspSnapshotError> {
-        if !self.events.is_empty() || self.consumer.slots() != 0 {
-            return Err(crate::DspSnapshotError::InvalidState);
-        }
-        self.tick = tick;
-        self.order = order;
-        Ok(())
+    pub(super) fn is_empty(&self) -> bool {
+        self.events.is_empty() && self.consumer.slots() == 0
     }
 
     pub(super) fn new(
@@ -176,6 +171,8 @@ impl PendingControls {
                 retained: Vec::with_capacity(capacity),
                 available: Arc::clone(&available),
                 events: Vec::with_capacity(capacity),
+                capacity,
+                capture_prepared: false,
                 tick: 0,
                 order: 0,
                 replay: None,
@@ -191,15 +188,30 @@ impl PendingControls {
         )
     }
 
-    pub(super) fn apply(&mut self, at: u64, values: &mut [Sample]) {
+    fn drain(&mut self) {
         while let Ok(event) = self.consumer.pop() {
             // Credits cover this vector as well as the queue. Stable insertion
             // preserves submission order for equal timestamps without allocation.
             let index = self.events.partition_point(|queued| queued.at <= event.at);
             self.events.insert(index, event);
         }
+    }
+
+    pub(super) fn prepare_capture(&mut self) {
+        self.drain();
+        self.capture_prepared = true;
+    }
+
+    pub(super) fn apply(&mut self, at: u64, values: &mut [Sample]) {
+        self.capture_prepared = false;
+        self.drain();
         let due = self.events.partition_point(|event| event.at <= at);
         for mut event in self.events.drain(..due) {
+            if let Some(replay) = &mut self.replay {
+                replay.apply(self.tick, at, &mut self.order, |index, value| {
+                    values[index] = value.map_or(Sample::Trigger(true), Sample::from);
+                });
+            }
             values[event.index] = event.value;
             if let Some(receipt) = event.receipt.take() {
                 receipt.applied(GraphInputApplication {
@@ -219,9 +231,10 @@ impl PendingControls {
             self.available.fetch_add(due, Ordering::Release);
         }
         if let Some(replay) = &mut self.replay {
-            while let Some((index, value)) = replay.next(self.tick, at) {
+            replay.apply(self.tick, at, &mut self.order, |index, value| {
                 values[index] = value.map_or(Sample::Trigger(true), Sample::from);
-            }
+            });
+            replay.finish_sample(self.tick);
         }
         self.tick += 1;
     }

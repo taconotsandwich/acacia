@@ -2,7 +2,10 @@ use super::*;
 
 impl GraphRenderer {
     pub(crate) fn is_pristine(&self) -> bool {
-        self.pending.tick == 0 && self.tail_remaining.is_none()
+        self.pending.tick == 0 && self.tail_remaining.is_none() && self.pending.is_empty()
+    }
+    pub(crate) fn prepare_capture(&mut self) {
+        self.pending.prepare_capture();
     }
     pub(crate) fn channels(&self) -> usize {
         self.channels

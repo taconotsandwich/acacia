@@ -260,7 +260,7 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
 }
 
 #[test]
-fn command_capture_graph_history_reports_pending_control_state_explicitly() {
+fn command_capture_graph_history_preserves_pending_controls_without_releasing_credits() {
     let source = prepare(&oscillator(Waveform::Sine));
     let mut renderer = source.0.instantiate(None).unwrap();
     renderer.sample(0, 1.0);
@@ -274,11 +274,8 @@ fn command_capture_graph_history_reports_pending_control_state_explicitly() {
         renderer.snapshot_size(),
         Err(DspSnapshotError::Unsupported)
     ));
-    renderer.sample(1, 1.0);
-    assert!(matches!(
-        renderer.snapshot_size(),
-        Err(DspSnapshotError::Unsupported)
-    ));
+    renderer.prepare_capture();
+    round_trip(&source, renderer);
 }
 
 #[cfg(feature = "wav")]

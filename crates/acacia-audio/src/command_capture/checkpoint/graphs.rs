@@ -3,6 +3,19 @@ use crate::mixer::state::VoiceSampleSource;
 use crate::source_graph::runtime::GraphRenderer;
 use crate::{DspSnapshotError, RecordedSource, VoiceId};
 
+pub(super) fn prepare(mixer: &mut MixerEngine) {
+    for voice in mixer.active_voices.slots_mut().iter_mut().flatten().chain(
+        mixer
+            .scheduled_voices
+            .slots_mut()
+            .iter_mut()
+            .flatten()
+            .map(|voice| &mut voice.voice),
+    ) {
+        super::super::graph::prepare_voice_capture(voice);
+    }
+}
+
 fn renderers(mixer: &MixerEngine) -> impl Iterator<Item = (VoiceId, Option<&GraphRenderer>)> {
     mixer
         .active_voices

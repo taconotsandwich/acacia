@@ -7,6 +7,38 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::Arc};
 
+pub(super) fn prepare_capture(command: &mut AudioCommand) {
+    match command {
+        AudioCommand::PlaySourceGraph { graph, .. } => {
+            if let Some(renderer) = graph.recording_renderer_mut() {
+                renderer.prepare_capture();
+            }
+        }
+        AudioCommand::ReplaceSourceGraph { replacement, .. } => {
+            replacement.renderer.prepare_capture();
+        }
+        AudioCommand::PlayGroup(group) => {
+            for command in group.commands.iter_mut().flatten() {
+                prepare_capture(command);
+            }
+        }
+        AudioCommand::TransitionGroup(group) => {
+            for voice in group.voices.iter_mut().flatten() {
+                prepare_voice_capture(voice);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub(super) fn prepare_voice_capture(voice: &mut crate::mixer::state::ActiveVoice) {
+    if let crate::mixer::state::VoiceSampleSource::Graph(graph) = &mut voice.sample_source
+        && let Some(renderer) = graph.recording_renderer_mut()
+    {
+        renderer.prepare_capture();
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedGraph<
     D = SourceGraphDefinition,

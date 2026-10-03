@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{AudioError, GraphSignal, GraphValue};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -29,8 +29,14 @@ impl ReplayContext {
 }
 
 pub(super) struct GraphReplayRegistry {
-    inputs: BTreeMap<u64, Vec<ReplayInput>>,
+    inputs: BTreeMap<u64, GraphInputs>,
     failed: Arc<AtomicBool>,
+}
+
+#[derive(Default)]
+struct GraphInputs {
+    applications: Vec<ReplayInput>,
+    recorded: BTreeMap<u64, RecordedGraphInput>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -43,26 +49,100 @@ struct ReplayInput {
 #[derive(Debug)]
 pub(crate) struct ReplayGraphInputs {
     inputs: Box<[ReplayInput]>,
+    recorded: BTreeMap<u64, RecordedGraphInput>,
     cursor: usize,
     failed: Arc<AtomicBool>,
 }
 
 impl ReplayGraphInputs {
-    pub(crate) fn next(
+    fn next(
         &mut self,
         tick: u64,
         dsp_sample: u64,
+        order: u64,
     ) -> Option<(usize, Option<GraphValue>)> {
         let next = self.inputs.get(self.cursor)?;
         if next.application.sample_index > tick {
             return None;
         }
-        if next.application.sample_index != tick || next.application.dsp_sample != dsp_sample {
+        if next.application.sample_index != tick
+            || next.application.dsp_sample != dsp_sample
+            || next.application.order < order
+        {
             self.failed.store(true, Ordering::Relaxed);
+            return None;
+        }
+        if next.application.order > order {
             return None;
         }
         self.cursor += 1;
         Some((next.input, next.value))
+    }
+
+    pub(crate) fn apply(
+        &mut self,
+        tick: u64,
+        dsp_sample: u64,
+        order: &mut u64,
+        mut set: impl FnMut(usize, Option<GraphValue>),
+    ) {
+        while let Some((index, value)) = self.next(tick, dsp_sample, *order) {
+            set(index, value);
+            *order += 1;
+        }
+    }
+
+    pub(crate) fn finish_sample(&self, tick: u64) {
+        if self
+            .inputs
+            .get(self.cursor)
+            .is_some_and(|next| next.application.sample_index <= tick)
+        {
+            self.failed.store(true, Ordering::Relaxed);
+        }
+    }
+
+    pub(crate) fn restore_position(
+        &mut self,
+        tick: u64,
+        order: u64,
+    ) -> Result<(), crate::DspSnapshotError> {
+        for event in &self.inputs {
+            if (event.application.sample_index < tick) != (event.application.order < order) {
+                return Err(crate::DspSnapshotError::InvalidState);
+            }
+        }
+        self.cursor = self
+            .inputs
+            .partition_point(|event| event.application.sample_index < tick);
+        Ok(())
+    }
+
+    pub(crate) fn contains_pending(
+        &self,
+        id: u64,
+        at: u64,
+        input: usize,
+        value: Option<GraphValue>,
+        tick: u64,
+    ) -> Result<bool, crate::DspSnapshotError> {
+        let Some(record) = self.recorded.get(&id) else {
+            return Ok(false);
+        };
+        let equal = match (record.value, value) {
+            (Some(GraphValue::Float(a)), Some(GraphValue::Float(b))) => a.to_bits() == b.to_bits(),
+            (a, b) => a == b,
+        };
+        if record.at != at
+            || record.input != input
+            || !equal
+            || record
+                .application
+                .is_some_and(|application| application.sample_index < tick)
+        {
+            return Err(crate::DspSnapshotError::InvalidState);
+        }
+        Ok(true)
     }
 }
 
@@ -122,10 +202,18 @@ impl GraphReplayRegistry {
                 _ => {}
             }
         }
-        let mut inputs: BTreeMap<u64, Vec<ReplayInput>> =
-            layouts.keys().map(|id| (*id, Vec::new())).collect();
+        let mut inputs: BTreeMap<u64, GraphInputs> = layouts
+            .keys()
+            .map(|id| (*id, GraphInputs::default()))
+            .collect();
+        let mut identities = BTreeSet::new();
         for (sequence, record) in log.graph_inputs.iter().enumerate() {
             validate_record(record, sequence)?;
+            if !identities.insert(record.id) {
+                return Err(super::replay::invalid(
+                    "duplicate recorded graph input identity",
+                ));
+            }
             let Some(layout) = layouts.get(&record.graph_id) else {
                 if record.disposition == GraphInputDisposition::Applied {
                     return Err(super::replay::invalid(
@@ -145,18 +233,18 @@ impl GraphReplayRegistry {
                     "recorded graph input has an invalid pin or type",
                 ));
             }
+            let graph = inputs.get_mut(&record.graph_id).expect("registered graph");
+            graph.recorded.insert(record.id, record.clone());
             if let Some(application) = record.application {
-                inputs
-                    .get_mut(&record.graph_id)
-                    .expect("registered graph")
-                    .push(ReplayInput {
-                        input: record.input,
-                        value: record.value,
-                        application,
-                    });
+                graph.applications.push(ReplayInput {
+                    input: record.input,
+                    value: record.value,
+                    application,
+                });
             }
         }
-        for events in inputs.values_mut() {
+        for graph in inputs.values_mut() {
+            let events = &mut graph.applications;
             events.sort_by_key(|event| event.application.order);
             let mut tick = 0;
             let mut previous_order = None;
@@ -184,7 +272,8 @@ impl GraphReplayRegistry {
             .remove(&id)
             .ok_or_else(|| super::replay::invalid("graph replay identity already consumed"))?;
         Ok(ReplayGraphInputs {
-            inputs: inputs.into_boxed_slice(),
+            inputs: inputs.applications.into_boxed_slice(),
+            recorded: inputs.recorded,
             cursor: 0,
             failed: Arc::clone(&self.failed),
         })
@@ -197,6 +286,7 @@ impl GraphReplayRegistry {
 
 fn validate_record(record: &RecordedGraphInput, sequence: usize) -> Result<(), AudioError> {
     if record.sequence != sequence as u64
+        || record.id == 0
         || record.graph_id == 0
         || matches!(record.value, Some(GraphValue::Float(value)) if !value.is_finite())
     {

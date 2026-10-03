@@ -22,6 +22,7 @@ pub struct GraphInputApplication {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedGraphInput {
     pub sequence: u64,
+    pub id: u64,
     pub graph_id: u64,
     pub input: usize,
     pub at: u64,
@@ -100,19 +101,16 @@ impl CaptureSlot {
         mut record: RecordedGraphInput,
         send: impl FnOnce(Option<Arc<GraphInputReceipt>>) -> Result<(), AudioError>,
     ) -> Result<(), AudioError> {
-        if !self.active.load(Ordering::Acquire) && !self.draining.load(Ordering::Acquire) {
-            return send(None);
-        }
+        // Serialize admission with capture start, even when currently inactive.
+        // Otherwise an unrecorded input can arrive after the checkpoint drains.
         let owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(shared) = owner.upgrade() else {
-            self.draining.store(false, Ordering::Release);
             return send(None);
         };
         // Stop seals new blocks, but inputs can still arrive during a callback
         // whose entire output belongs to this capture. Keep recording those
         // inputs until that callback publishes its completion.
         if !shared.timeline.active() && !shared.timeline.has_inflight() {
-            self.draining.store(false, Ordering::Release);
             return send(None);
         }
         let mut data = shared.data.lock().unwrap_or_else(PoisonError::into_inner);

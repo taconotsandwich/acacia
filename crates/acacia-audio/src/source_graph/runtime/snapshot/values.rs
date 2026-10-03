@@ -2,7 +2,7 @@ use super::*;
 use crate::command_capture::processor_snapshot::BorrowedSampleBits;
 
 #[derive(Serialize, Deserialize)]
-pub(super) enum SavedSample<A = Vec<u32>> {
+pub(in crate::source_graph::runtime) enum SavedSample<A = Vec<u32>> {
     Audio(A),
     Float(u32),
     Integer(i32),
@@ -11,7 +11,7 @@ pub(super) enum SavedSample<A = Vec<u32>> {
 }
 
 impl<'a> SavedSample<BorrowedSampleBits<'a>> {
-    pub(super) fn capture(value: &'a Sample) -> Self {
+    pub(in crate::source_graph::runtime) fn capture(value: &'a Sample) -> Self {
         match value {
             Sample::Audio(value) => Self::Audio(BorrowedSampleBits(value)),
             Sample::Float(value) => Self::Float(value.to_bits()),
@@ -23,7 +23,10 @@ impl<'a> SavedSample<BorrowedSampleBits<'a>> {
 }
 
 impl SavedSample {
-    pub(super) fn prepare(self, expected: &Sample) -> Result<Sample, DspSnapshotError> {
+    pub(in crate::source_graph::runtime) fn prepare(
+        self,
+        expected: &Sample,
+    ) -> Result<Sample, DspSnapshotError> {
         Ok(match (self, expected) {
             (Self::Audio(values), Sample::Audio(_))
                 if values.len() == crate::MAX_AUDIO_CHANNELS =>

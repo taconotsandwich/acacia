@@ -1,7 +1,7 @@
 use super::*;
 use std::sync::Arc;
 
-fn graph(value: f32, name: &str, capacity: u32) -> SourceGraph {
+pub(super) fn graph(value: f32, name: &str, capacity: u32) -> SourceGraph {
     let mut definition = SourceGraphDefinition::default();
     definition
         .node(

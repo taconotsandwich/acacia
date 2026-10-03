@@ -1,7 +1,4 @@
-use std::sync::{
-    Arc, Mutex, PoisonError, Weak,
-    atomic::{AtomicBool, Ordering},
-};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use serde::{Deserialize, Serialize};
 
@@ -280,8 +277,6 @@ struct Shared {
 
 #[derive(Default)]
 pub(crate) struct CaptureSlot {
-    active: AtomicBool,
-    draining: AtomicBool,
     owner: Mutex<Weak<Shared>>,
 }
 
@@ -349,8 +344,6 @@ impl CaptureSlot {
         }));
         send(begin)?;
         *owner = Arc::downgrade(&shared);
-        self.draining.store(false, Ordering::Release);
-        self.active.store(true, Ordering::Release);
         Ok(AudioCommandCapture {
             slot: Arc::clone(self),
             shared,
@@ -358,13 +351,8 @@ impl CaptureSlot {
     }
 
     fn stop(&self, shared: &Arc<Shared>, runtime_changed: bool) {
-        let owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
+        let _owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
         shared.timeline.stop();
-        if owner.ptr_eq(&Arc::downgrade(shared)) {
-            self.draining
-                .store(shared.timeline.has_inflight(), Ordering::Release);
-            self.active.store(false, Ordering::Release);
-        }
         let mut data = shared.data.lock().unwrap_or_else(PoisonError::into_inner);
         data.status.recording = false;
         data.status.runtime_changed |= runtime_changed;
@@ -400,6 +388,7 @@ impl CaptureSlot {
             return send(command);
         }
         let mut data = shared.data.lock().unwrap_or_else(PoisonError::into_inner);
+        graph::prepare_capture(&mut command);
         stream::attach(&mut command, &shared.inputs);
         analyzers::attach(&mut command, Some(&shared.inputs));
         let encoded = (data.records.len() + data.graph_inputs.len() < data.options.max_commands)

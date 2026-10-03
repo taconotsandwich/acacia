@@ -10,6 +10,8 @@ mod bus_graph_state;
 mod checkpoint;
 #[path = "checkpoint_compensation.rs"]
 mod checkpoint_compensation;
+#[path = "checkpoint_graph_controls.rs"]
+mod checkpoint_graph_controls;
 #[path = "checkpoint_graphs.rs"]
 mod checkpoint_graphs;
 #[path = "checkpoint_samples.rs"]

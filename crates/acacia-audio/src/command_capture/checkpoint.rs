@@ -76,6 +76,7 @@ impl Checkpoint {
                 return;
             }
         };
+        graphs::prepare(mixer);
         let graphs_length = match graphs::size(mixer) {
             Ok(length) => length,
             Err(_) => {
