@@ -357,3 +357,123 @@ fn import_writes_compressed_pixel_format() {
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
+
+fn encode_png(pixels: &[u8], width: u32, height: u32) -> Vec<u8> {
+    let mut buf = Vec::new();
+    let encoder = image::codecs::png::PngEncoder::new(&mut buf);
+    use image::ImageEncoder;
+    encoder
+        .write_image(pixels, width, height, image::ExtendedColorType::Rgba8)
+        .expect("encode png");
+    buf
+}
+
+/// Distinct translucent pixels, so any change to colour or alpha shows.
+fn translucent_pixels(width: u32, height: u32) -> Vec<u8> {
+    (0..width * height)
+        .flat_map(|i| {
+            [
+                (i * 37 % 256) as u8,
+                (i * 101 % 256) as u8,
+                (255 - i * 13 % 256) as u8,
+                (i * 59 % 256) as u8,
+            ]
+        })
+        .collect()
+}
+
+/// Import `pixels` as a texture with default settings under `target` and load
+/// the result the way the runtime does.
+fn import_texture_pixels(
+    pixels: &[u8],
+    width: u32,
+    height: u32,
+    target: acacia_asset::ImportTarget,
+) -> acacia_image::Texture {
+    let source_dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+    let source_file = source_dir.join("icon.png");
+    fs::write(&source_file, encode_png(pixels, width, height)).expect("write source");
+
+    let asset_id = AssetId::new();
+    let ctx = crate::test_support::execute_request_for(
+        asset_id,
+        source_file.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        source_dir.to_string_lossy().to_string(),
+        default_settings(),
+        target,
+    );
+    let result = ImageImporter
+        .execute(&ctx, &mut ())
+        .expect("import should succeed");
+    let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
+    let mut load_ctx = LoadContext::new(asset_id);
+    load_ctx.extension = Some("acaciadata".to_string());
+    let texture = acacia_image::ImageLoader
+        .load(&cached, &mut load_ctx)
+        .expect("runtime loader should decode imported texture");
+
+    fs::remove_dir_all(&source_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+    texture
+}
+
+fn linux_client() -> acacia_asset::ImportTarget {
+    acacia_asset::ImportTarget::standard("linux", acacia_asset::ImportRole::Client)
+        .expect("linux client target")
+}
+
+/// The extent rule a GPU texture upload enforces (`acacia-rhi` texture
+/// validation): whole blocks of the stored format.
+fn uploads(texture: &acacia_image::Texture) -> bool {
+    let (block_width, block_height) = texture.format.block_dimensions();
+    texture.width.is_multiple_of(block_width)
+        && texture.height.is_multiple_of(block_height)
+        && texture.is_data_complete()
+}
+
+#[test]
+fn an_original_format_texture_keeps_its_source_pixels_and_alpha() {
+    let pixels = vec![
+        255, 255, 255, 192, 255, 255, 255, 95, 200, 100, 50, 128, 0, 0, 0, 0, //
+        10, 200, 30, 255, 255, 255, 255, 247, 255, 255, 255, 0, 37, 180, 220, 1,
+    ];
+    let target = acacia_asset::ImportTarget::default();
+    assert_eq!(
+        target.texture_format(),
+        acacia_asset::TextureFormatOverride::Original
+    );
+
+    let texture = import_texture_pixels(&pixels, 4, 2, target);
+
+    assert_eq!(texture.format, acacia_image::ImageFormat::Rgba8);
+    assert_eq!((texture.width, texture.height), (4, 2));
+    assert_eq!(texture.data, pixels);
+}
+
+#[test]
+fn a_texture_off_the_block_grid_imports_and_uploads_under_a_block_format() {
+    let pixels = translucent_pixels(13, 10);
+    let target = linux_client();
+    assert_eq!(
+        target.texture_format(),
+        acacia_asset::TextureFormatOverride::Bc
+    );
+
+    let texture = import_texture_pixels(&pixels, 13, 10, target);
+
+    assert_eq!((texture.width, texture.height), (13, 10));
+    assert!(uploads(&texture), "{:?} 13x10 must upload", texture.format);
+    assert_eq!(texture.format, acacia_image::ImageFormat::Rgba8);
+    assert_eq!(texture.data, pixels);
+}
+
+#[test]
+fn a_block_format_profile_still_bakes_whole_block_textures_to_bc7() {
+    let texture = import_texture_pixels(&translucent_pixels(16, 12), 16, 12, linux_client());
+
+    assert_eq!(texture.format, acacia_image::ImageFormat::Bc7);
+    assert_eq!((texture.width, texture.height), (16, 12));
+    assert!(uploads(&texture));
+}

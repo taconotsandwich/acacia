@@ -6,7 +6,8 @@ use acacia_asset::{
     ImportStage, Importer, ImporterMetadata,
 };
 use acacia_import_support::compression::{
-    bake_atex_texture, resolve_texture_format, AtexBakeOptions, InputColorSpace,
+    bake_atex_texture, baked_extent, resolve_texture_format, storable_texture_format,
+    AtexBakeOptions, InputColorSpace,
 };
 #[cfg(feature = "acacia-rendering2d")]
 use acacia_import_support::sprite_emit::{
@@ -24,7 +25,7 @@ use crate::image_import_settings::{
 pub struct ImageImporter;
 
 /// Importer algorithm identity for ATEX textures and binary-value sprite metadata.
-pub const IMAGE_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata-aligned-base";
+pub const IMAGE_IMPORTER_ALGORITHM: &str = "atex-straight-texture-whole-blocks-acaciadata";
 
 impl Importer for ImageImporter {
     fn metadata(&self) -> ImporterMetadata {
@@ -116,8 +117,11 @@ fn import_texture_or_sprite(
         .target()
         .max_texture_size()
         .min(settings.texture.max_size);
-    let texture_format =
-        resolve_texture_format(ctx.target().texture_format(), settings.texture.compression);
+    // Only a sprite records that its pixels are premultiplied. A texture
+    // carries no such mark and its consumers (UI images, materials,
+    // billboards) blend straight, so a texture keeps its pixels.
+    let premultiply =
+        settings.texture.premultiply && matches!(settings.asset_kind, ImageAssetKind::Sprite);
     let input_color_space = match settings.texture.color_space {
         TextureColorSpace::Srgb => InputColorSpace::Srgb,
         TextureColorSpace::Linear => InputColorSpace::Linear,
@@ -128,6 +132,12 @@ fn import_texture_or_sprite(
         .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error.to_string()))?;
     let rgba = dynamic.to_rgba8();
     let (source_width, source_height) = rgba.dimensions();
+    let (width, height) = baked_extent(source_width, source_height, max_size);
+    let texture_format = storable_texture_format(
+        resolve_texture_format(ctx.target().texture_format(), settings.texture.compression),
+        width,
+        height,
+    );
     let baked = bake_atex_texture(
         rgba.into_raw(),
         source_width,
@@ -136,13 +146,11 @@ fn import_texture_or_sprite(
             max_size,
             generate_mips: settings.texture.generate_mips,
             format: texture_format,
-            premultiply: settings.texture.premultiply,
+            premultiply,
             input_space: input_color_space,
         },
     )
     .map_err(AssetRegistryError::Import)?;
-    #[cfg(feature = "acacia-rendering2d")]
-    let (width, height) = (baked.width, baked.height);
 
     let output_path = ctx.output_path(ctx.asset_id());
     let cache_parent = Path::new(&output_path)
@@ -197,7 +205,7 @@ fn import_texture_or_sprite(
         let common = StoredSpriteCommon {
             pixels_per_unit: settings.sprite.pixels_per_unit,
             color_space: map_color_space(settings.texture.color_space),
-            premultiplied: settings.texture.premultiply,
+            premultiplied: premultiply,
             filter: map_filter(settings.texture.filter),
             wrap: map_wrap(settings.texture.wrap),
             normal_map,

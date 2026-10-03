@@ -391,3 +391,70 @@ base_color = [1.0, 0.0, 0.0, 1.0]
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
+
+#[cfg(feature = "acacia-rendering")]
+#[test]
+fn an_image_imported_by_the_previous_image_algorithm_reimports() {
+    // The image importer before textures kept straight alpha and off-grid
+    // extents kept their pixels.
+    const PREVIOUS_IMAGE_ALGORITHM: &str = "atex-binary-value-acaciadata";
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    let source = asset_dir.join("icon.png");
+    let mut png = Vec::new();
+    image::ImageEncoder::write_image(
+        image::codecs::png::PngEncoder::new(&mut png),
+        &[255, 255, 255, 192].repeat(13 * 10),
+        13,
+        10,
+        image::ExtendedColorType::Rgba8,
+    )
+    .expect("encode icon");
+    fs::write(&source, png).expect("write icon");
+    let target = acacia_asset::ImportTarget::default();
+
+    let mut pipeline = pipeline_with_packages(
+        &asset_dir,
+        &project_root,
+        target.clone(),
+        ["acacia-rendering"],
+    );
+    pipeline.load_state().expect("load fresh state");
+    let id = pipeline.import_file(&source).expect("import icon").asset_id;
+    let manifest = pipeline.manifest.to_toml().expect("serialize manifest");
+    let current = format!("\"{}\"", crate::image_importer::IMAGE_IMPORTER_ALGORITHM);
+    assert_eq!(
+        manifest.matches(&current).count(),
+        2,
+        "the record names the image algorithm as its version and its variant"
+    );
+    pipeline.manifest = acacia_asset::ImportManifest::from_toml(
+        &manifest.replace(&current, &format!("\"{PREVIOUS_IMAGE_ALGORITHM}\"")),
+    )
+    .expect("record the previous image algorithm");
+    pipeline.save_state().expect("save the previous record");
+
+    let mut reloaded =
+        pipeline_with_packages(&asset_dir, &project_root, target, ["acacia-rendering"]);
+    reloaded.load_state().expect("load the previous record");
+    assert_eq!(
+        reloaded.stale_assets().expect("evaluate the previous record"),
+        vec![id],
+        "an image imported by the previous algorithm must be stale"
+    );
+
+    let outcome = reloaded.import_file(&source).expect("reimport icon");
+    assert!(outcome.executed);
+    let source_key = acacia_asset::AssetKey::project("icon.png").unwrap();
+    let record = reloaded.manifest().get(&source_key).expect("icon record");
+    assert_eq!(
+        record.action.importer().algorithm_version(),
+        crate::image_importer::IMAGE_IMPORTER_ALGORITHM
+    );
+    assert!(reloaded
+        .stale_assets()
+        .expect("evaluate the new record")
+        .is_empty());
+
+    fs::remove_dir_all(project_root).ok();
+}
