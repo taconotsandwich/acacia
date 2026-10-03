@@ -39,7 +39,7 @@ fn stems(descriptors: &[ApiDescriptor]) -> Vec<String> {
     descriptors.iter().map(|d| d.stem.clone()).collect()
 }
 
-/// Every generated artifact, concatenated: what `check-bindgen` compares.
+/// Every generated artifact, concatenated: what `just check bindgen` compares.
 fn emitted(model: &ApiModel) -> String {
     let mut parts = vec![
         crate::emit_rust::emit_rust_assertions(model),

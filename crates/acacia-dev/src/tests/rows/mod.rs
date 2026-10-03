@@ -51,7 +51,7 @@ fn libtest_rows_print_the_runner_keys_in_order() {
         r#""command":["cargo","test","-p","acacia-alpha"],"timeout":600,"tiers":["mac","all"],"#,
         r#""env":{"ACACIA_IMPORT_FIXTURE_WORKER_PATH":<worker>,"ACACIA_REQUIRE_GPU":"1","#,
         r#""CARGO_BUILD_JOBS":"4"},"unset":["CARGO_BUILD_TARGET"],"host":["macos-aarch64"],"#,
-        r#""probe":["gpu-adapter"],"kind":"libtest","optional":false,"#,
+        r#""probe":["gpu-adapter-hardware"],"kind":"libtest","optional":false,"#,
         r#""after":["import.fixture-worker"]}"#,
     )
     .replace(
@@ -103,6 +103,20 @@ fn feature_rows_print_the_snapshot_command_without_a_runner_kind() {
             r#""kind":null,"optional":false,"after":[]}"#,
         )
     );
+}
+
+#[test]
+fn the_native_script_probe_row_prints_no_runner_kind() {
+    let root = crate::workspace_root().unwrap();
+    let (breadth, _) = workspace_rows();
+    let row = breadth
+        .iter()
+        .find(|row| row.id == "breadth.acacia-acceptance-native-script-probe")
+        .unwrap();
+    let line = json_line(&root, row, &placement(&["all"], &[])).unwrap();
+    let line: serde_json::Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(line["kind"], serde_json::Value::Null);
+    assert_eq!(line["unset"], serde_json::json!(["CARGO_BUILD_TARGET"]));
 }
 
 #[test]

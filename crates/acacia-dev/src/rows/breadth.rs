@@ -5,7 +5,6 @@ use std::{
 
 use crate::{
     import_artifacts::IMPORT_FIXTURE_WORKER,
-    probe::ProbeKind,
     verify::{
         breadth_packages, command_selection, enabled_features, CargoInventory, CargoTestTarget,
         InventoryKind, InventoryPackage, ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER,
@@ -16,6 +15,7 @@ use super::{Host, Libtest, Row, RowKind, Suite};
 
 mod policy;
 pub(crate) use policy::Capability;
+pub(super) use policy::ROWS_WITHOUT_TESTS;
 use policy::{Catalog, DefaultPolicy, Fixture, StepPolicy, Target};
 
 pub(crate) const BUILD_IMPORT_WORKER_FIXTURE: &str = "import.build-libtest-worker";
@@ -30,10 +30,11 @@ const IMPORT_WORKER_OWNERS: &[&str] = &[
 const SIBLING_IMPORT_WORKER_OWNERS: &[&str] = &["acacia-build"];
 
 impl Capability {
-    pub(super) const fn probe(self) -> Option<ProbeKind> {
+    /// The `probe::<kind>` recipe the step runner checks before such a row.
+    pub(super) const fn probe(self) -> Option<&'static str> {
         match self {
-            Self::GpuAdapter => Some(ProbeKind::GpuAdapter),
-            Self::AudioOutputDevice => Some(ProbeKind::AudioOutputDevice),
+            Self::GpuAdapter => Some("gpu-adapter-hardware"),
+            Self::AudioOutputDevice => Some("audio-output-device"),
             // The verifier's preflight passes a Metal toolchain on every host.
             Self::None | Self::DotnetToolchain | Self::MetalToolchain => None,
         }

@@ -44,8 +44,8 @@ fn members(source: &str) -> Vec<(u32, String)> {
 
 /// The committed enums are exactly what the registry emits today. They are the
 /// checked manifest of the managed property surface: a registry row that
-/// changed without regeneration fails here and in `check-bindgen`, naming the
-/// line that moved rather than dumping the file.
+/// changed without regeneration fails here and in `just check bindgen`,
+/// naming the line that moved rather than dumping the file.
 #[test]
 fn the_committed_enum_is_a_fresh_emission_of_the_registry() {
     for (relative, emitted) in emit_csharp_property_surfaces() {

@@ -3,7 +3,6 @@ use std::{collections::BTreeMap, path::Path};
 use serde::Serialize;
 
 use crate::{
-    probe::ProbeKind,
     verify::{step_placements, CargoInventory, CargoTestTarget, StepPlacement},
     workspace_artifacts::resolve_workspace_path,
 };
@@ -138,13 +137,8 @@ fn json_line(root: &Path, row: &Row, placement: &StepPlacement) -> Result<String
         // arranges for the old engine.
         RowKind::Libtest(libtest) => (
             vec!["CARGO_BUILD_TARGET"],
-            libtest
-                .capability
-                .probe()
-                .map(ProbeKind::name)
-                .into_iter()
-                .collect(),
-            Some("libtest"),
+            libtest.capability.probe().into_iter().collect(),
+            (!breadth::ROWS_WITHOUT_TESTS.contains(&row.id)).then_some("libtest"),
         ),
         RowKind::FeatureCheck => (Vec::new(), Vec::new(), None),
     };

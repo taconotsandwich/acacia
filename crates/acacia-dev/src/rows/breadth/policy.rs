@@ -5,6 +5,13 @@ use crate::verify::{valid_step_id, CargoTestTarget};
 const HEADER: &str = "kind\tstep_id\tname\tpackage\targs\ttargets\ttimeout\tfixture\tcapability";
 const POLICY_PATH: &str = "crates/acacia-dev/src/rows/breadth/policy.tsv";
 
+/// Rows printed without a runner kind, so the step runner's zero-test guard
+/// does not judge them.
+pub(crate) const ROWS_WITHOUT_TESTS: &[&str] = &[
+    // The package only builds a native script plugin and defines no tests.
+    "breadth.acacia-acceptance-native-script-probe",
+];
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Fixture {
     None,

@@ -13,7 +13,7 @@
 //! methods use `Type::method` and `Trait::method`, respectively. Generic
 //! arguments are omitted from the containing type name. Rust sources generated
 //! by acacia-bindgen are exempt because their committed output is verified
-//! separately by `check-bindgen`.
+//! separately by `just check bindgen`.
 
 use std::path::{Path, PathBuf};
 
@@ -28,8 +28,8 @@ use syn::{
 // the ceiling is complexity debt to split, not a number to relax.
 const COMPLEXITY_CEILING: usize = 86;
 
-// These trees are written by acacia-bindgen and verified by `check-bindgen`;
-// legitimate regeneration must never trip this ratchet.
+// These trees are written by acacia-bindgen and verified by
+// `just check bindgen`; legitimate regeneration must never trip this ratchet.
 const GENERATED_ROOTS: [&str; 2] = [
     "bindings/output",
     "crates/acacia-scripting-core/src/generated",

@@ -11,9 +11,9 @@
 //!
 //! The enum decides nothing: names and numbers are the registry's own. It is
 //! rewritten by this generator and compared byte for byte by
-//! `cargo run -p acacia-dev -- check-bindgen`, so a registry change that skips
-//! regeneration fails the gate instead of leaving managed code naming a
-//! property the engine no longer has.
+//! `just check bindgen`, so a registry change that skips regeneration fails
+//! the gate instead of leaving managed code naming a property the engine no
+//! longer has.
 
 use std::fmt::Write as _;
 

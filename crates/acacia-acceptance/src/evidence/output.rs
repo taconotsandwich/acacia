@@ -35,12 +35,12 @@ impl EvidenceOutput {
             .filter(|parent| !parent.as_os_str().is_empty())
             .unwrap_or_else(|| Path::new("."))
             .to_owned();
-        if !parent.is_dir() {
-            return Err(format!(
-                "evidence parent directory {} does not exist",
+        fs::create_dir_all(&parent).map_err(|error| {
+            format!(
+                "create evidence parent directory {}: {error}",
                 parent.display()
-            ));
-        }
+            )
+        })?;
         let temporary_path = parent.join(format!(".{}.{}.tmp", file_name, std::process::id()));
         remove_if_present(&path)?;
         remove_if_present(&temporary_path)?;

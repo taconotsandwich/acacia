@@ -3,6 +3,12 @@ set positional-arguments
 import ".config/just/maintenance.just"
 import ".config/just/coverage.just"
 
+# The verifier steps, run by tier through `just check` and `just plan`.
+mod verify ".config/just/verify/mod.just"
+
+# Capability probes the verifier steps name.
+mod probe ".config/just/probe.just"
+
 # Show tasks and their default arguments.
 [private]
 default:
@@ -11,11 +17,25 @@ default:
 
 # Run fast checks; optionally select a tier or individual check.
 check *args:
-    @cargo run --quiet -p acacia-dev -- check "$@"
+    #!/bin/sh
+    set -eu
+    case "${1-}" in
+    actions | bindgen | complexity | line-cap | nativeaot | toolchain)
+        exec cargo run --quiet -p acacia-dev -- check "$@" ;;
+    tiers) shift; set -- tiers "$@" ;;
+    "" | -*) set -- check fast "$@" ;;
+    *) set -- check "$@" ;;
+    esac
+    exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} "$@"
 
 # Preview fast checks; optionally select a tier and filters.
 plan *args:
-    @cargo run --quiet -p acacia-dev -- plan "$@"
+    #!/bin/sh
+    set -eu
+    case "${1-}" in
+    "" | -*) set -- fast "$@" ;;
+    esac
+    exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} plan "$@"
 
 # Inspect all canonical samples; optionally select one sample.
 inspect *args:
@@ -29,6 +49,12 @@ kani *args:
 
 miri:
     @cargo run --quiet -p acacia-dev -- miri
+
+copyleft:
+    @cargo run --quiet -p acacia-dev -- copyleft
+
+unsafe-budget:
+    @cargo run --quiet -p acacia-dev -- unsafe-budget
 
 # Run all benchmark sets; `list` shows cases, `check` validates the registry.
 bench *args:

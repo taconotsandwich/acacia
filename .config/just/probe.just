@@ -1,0 +1,55 @@
+# Capability probes: probe=<kind> on a step runs probe::<kind> first, which
+# exits 0 when the capability is ready here and 77 when it is unavailable.
+
+set working-directory := "../.."
+
+# Ready when the hardware GPU adapter opens.
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-adapter-hardware:
+    @cargo run --quiet -p acacia-dev -- probe gpu-adapter
+
+# Ready when the software GPU adapter opens.
+[env("ACACIA_GPU_TEST_ADAPTER", "software")]
+gpu-adapter-software:
+    @cargo run --quiet -p acacia-dev -- probe gpu-adapter
+
+# Ready when the hardware GPU adapter has an AV1 decode queue.
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+av1-video-decode-queue:
+    @cargo run --quiet -p acacia-dev -- probe av1-video-decode-queue
+
+# Ready when VideoToolbox reports a hardware AV1 decoder.
+apple-hardware-av1-decoder:
+    @cargo run --quiet -p acacia-dev -- probe apple-hardware-av1-decoder
+
+# Ready when the default audio output device opens.
+audio-output-device:
+    @cargo run --quiet -p acacia-dev -- probe audio-output-device
+
+# Ready when Linux network isolation works on this host.
+linux-network-isolation:
+    @cargo run --quiet -p acacia-dev -- probe linux-network-isolation
+
+# Ready on a host the packed player supports.
+packed-player-host:
+    @cargo run --quiet -p acacia-dev -- probe packed-player-host
+
+# Ready when ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID names a device.
+android-device:
+    @cargo run --quiet -p acacia-dev -- probe android-device
+
+# Ready when ACACIA_ACCEPTANCE_IOS_DEVICE_ID names a device.
+ios-device:
+    @cargo run --quiet -p acacia-dev -- probe ios-device
+
+# Ready when ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID names a device.
+windows-device:
+    @cargo run --quiet -p acacia-dev -- probe windows-device
+
+# Ready inside a KDE Plasma session on Linux.
+linux-kde-gui:
+    @cargo run --quiet -p acacia-dev -- probe linux-kde-gui
+
+# Ready inside a macOS GUI session.
+macos-gui:
+    @cargo run --quiet -p acacia-dev -- probe macos-gui

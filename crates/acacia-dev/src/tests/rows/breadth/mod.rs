@@ -361,6 +361,6 @@ fn rows_carry_fixture_and_capability_wiring() {
         .env
         .iter()
         .any(|(key, _)| *key == "RUST_TEST_THREADS"));
-    assert_eq!(Capability::GpuAdapter.probe(), Some(ProbeKind::GpuAdapter));
+    assert_eq!(Capability::GpuAdapter.probe(), Some("gpu-adapter-hardware"));
     assert_eq!(Capability::MetalToolchain.probe(), None);
 }

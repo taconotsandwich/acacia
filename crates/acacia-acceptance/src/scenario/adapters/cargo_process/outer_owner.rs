@@ -37,7 +37,6 @@ impl RetainedOuterProcessOwner {
                 process_pid,
                 process_group,
                 parent_pid,
-                owner_is_acacia_dev,
             )?;
             Ok(Self {
                 boundary,
@@ -84,7 +83,6 @@ impl RetainedOuterProcessOwner {
                 process_pid,
                 process_group,
                 parent_pid,
-                owner_is_acacia_dev,
             )?;
             if process_pid != self.process_pid
                 || process_group != self.process_group
@@ -129,7 +127,6 @@ fn validate_unix_observation(
     process_pid: i32,
     process_group: i32,
     mut parent_of: impl FnMut(i32) -> Result<i32, String>,
-    owner_is_verifier: impl FnOnce(i32) -> Result<bool, String>,
 ) -> Result<i32, String> {
     let marker_owner_pid = parse_marker_owner(boundary, token)?;
     if process_pid <= 1 || process_group <= 1 || marker_owner_pid <= 1 {
@@ -168,11 +165,6 @@ fn validate_unix_observation(
                 "{boundary} verifier marker owner PID {marker_owner_pid} is not a live ancestor of process {process_pid}"
             )
         })?;
-    if !owner_is_verifier(marker_owner_pid)? {
-        return Err(format!(
-            "{boundary} verifier marker owner PID {marker_owner_pid} is not the acacia-dev verifier executable"
-        ));
-    }
     let group_rank = if process_group == process_pid {
         0
     } else {
@@ -233,14 +225,6 @@ fn parent_pid(pid: libc::pid_t) -> Result<libc::pid_t, String> {
         .map_err(|error| format!("parse verifier ancestry `{path}` parent PID: {error}"))
 }
 
-#[cfg(target_os = "linux")]
-fn owner_is_acacia_dev(pid: libc::pid_t) -> Result<bool, String> {
-    let path = format!("/proc/{pid}/exe");
-    let executable = std::fs::read_link(&path)
-        .map_err(|error| format!("inspect verifier executable `{path}`: {error}"))?;
-    Ok(executable.file_name().is_some_and(verifier_executable_name))
-}
-
 #[cfg(target_os = "macos")]
 fn parent_pid(pid: libc::pid_t) -> Result<libc::pid_t, String> {
     let mut process = std::mem::MaybeUninit::<libc::proc_bsdinfo>::uninit();
@@ -270,39 +254,6 @@ fn parent_pid(pid: libc::pid_t) -> Result<libc::pid_t, String> {
     libc::pid_t::try_from(parent).map_err(|_| {
         format!("inspect verifier ancestry for process {pid}: parent {parent} is out of range")
     })
-}
-
-#[cfg(target_os = "macos")]
-fn owner_is_acacia_dev(pid: libc::pid_t) -> Result<bool, String> {
-    use std::os::unix::ffi::OsStrExt as _;
-
-    let mut buffer = [0_u8; libc::PATH_MAX as usize];
-    let buffer_size = u32::try_from(buffer.len())
-        .map_err(|_| "macOS executable path buffer does not fit in u32".to_owned())?;
-    let path_size = unsafe { libc::proc_pidpath(pid, buffer.as_mut_ptr().cast(), buffer_size) };
-    if path_size <= 0 {
-        return Err(format!(
-            "inspect verifier executable for process {pid}: {}",
-            std::io::Error::last_os_error()
-        ));
-    }
-    if path_size as usize > buffer.len() {
-        return Err(format!(
-            "inspect verifier executable for process {pid}: received an oversized path"
-        ));
-    }
-    let executable = std::ffi::CStr::from_bytes_until_nul(&buffer)
-        .map_err(|_| format!("inspect verifier executable for process {pid}: unterminated path"))?;
-    Ok(
-        std::path::Path::new(OsStr::from_bytes(executable.to_bytes()))
-            .file_name()
-            .is_some_and(verifier_executable_name),
-    )
-}
-
-#[cfg(any(test, target_os = "linux", target_os = "macos"))]
-fn verifier_executable_name(name: &OsStr) -> bool {
-    name == OsStr::new("acacia-dev") || name == OsStr::new("acacia-dev (deleted)")
 }
 
 #[cfg(test)]

@@ -566,6 +566,20 @@ fn stale_output_is_removed_and_replaced_by_fresh_failure_evidence() {
     fs::remove_dir(directory).unwrap();
 }
 
+#[test]
+fn missing_evidence_folders_are_created_before_publishing() {
+    let directory = unique_temp_directory();
+    let path = directory.join("nested").join("evidence.ndjson");
+
+    let output = EvidenceOutput::prepare(path.clone()).unwrap();
+    assert!(path.parent().unwrap().is_dir());
+    let fresh = b"{\"record\":\"completion\",\"outcome\":\"passed\"}\n";
+    output.publish(fresh).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), fresh);
+
+    fs::remove_dir_all(directory).unwrap();
+}
+
 fn unique_temp_directory() -> PathBuf {
     let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
     std::env::temp_dir().join(format!(
