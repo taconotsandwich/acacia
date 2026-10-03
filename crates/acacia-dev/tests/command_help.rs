@@ -1,8 +1,5 @@
 use std::process::Command;
 
-use assert_cmd::assert::OutputAssertExt;
-use predicates::str::contains;
-
 #[test]
 fn command_help_works_without_a_workspace_or_external_tools() {
     let directory = tempfile::tempdir().unwrap();
@@ -54,17 +51,22 @@ fn command_help_works_without_a_workspace_or_external_tools() {
                 .output()
                 .unwrap();
 
-            let assertion = output
-                .assert()
-                .append_context("arguments", format!("{arguments:?} {help:?}"))
-                .success()
-                .stdout(contains("just "));
-            let assertion = if let Some(expected) = expected {
-                assertion.stdout(expected)
-            } else {
-                assertion
-            };
-            expected = Some(assertion.get_output().stdout.clone());
+            let context = format!("{arguments:?} {help:?}");
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            assert!(
+                output.status.success(),
+                "{context}: {}\n{}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert!(stdout.contains("just "), "{context}: {stdout}");
+            if let Some(expected) = &expected {
+                assert!(
+                    output.stdout == *expected,
+                    "{context}: help differs from the first spelling:\n{stdout}"
+                );
+            }
+            expected = Some(output.stdout);
         }
     }
 }
@@ -87,11 +89,12 @@ fn individual_checks_reject_extra_arguments_before_starting_tools() {
             .arg("unexpected")
             .output()
             .unwrap();
-        output
-            .assert()
-            .append_context("arguments", format!("{arguments:?}"))
-            .failure()
-            .stderr(contains("unexpected argument"));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{arguments:?} succeeded");
+        assert!(
+            stderr.contains("unexpected argument"),
+            "{arguments:?}: {stderr}"
+        );
     }
 }
 
@@ -112,7 +115,9 @@ fn normal_uninstall_works_without_build_tools_and_preserves_development_files() 
             .unwrap()
     };
     let missing = invoke("reinstall");
-    missing.assert().failure().stderr(contains("not installed"));
+    let stderr = String::from_utf8_lossy(&missing.stderr);
+    assert!(!missing.status.success(), "reinstall succeeded");
+    assert!(stderr.contains("not installed"), "{stderr}");
     let app = prefix.join("acacia.app");
     fs::create_dir(&app).unwrap();
     fs::write(app.join("fixture"), "normal release").unwrap();
@@ -137,12 +142,21 @@ fn normal_uninstall_works_without_build_tools_and_preserves_development_files() 
     )
     .unwrap();
     let result = invoke("uninstall");
-    result.assert().success();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
     assert!(!app.exists());
     assert!(!receipt.exists());
     assert_eq!(
         fs::read_to_string(dev.join("receipt.json")).unwrap(),
         "preserve development installation"
     );
-    invoke("uninstall").assert().success();
+    let again = invoke("uninstall");
+    assert!(
+        again.status.success(),
+        "{}",
+        String::from_utf8_lossy(&again.stderr)
+    );
 }

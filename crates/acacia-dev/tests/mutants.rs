@@ -1,9 +1,11 @@
 #![cfg(unix)]
 
-use std::{fs, os::unix::fs::PermissionsExt, path::Path, process::Command};
-
-use assert_cmd::assert::OutputAssertExt;
-use predicates::str::contains;
+use std::{
+    fs,
+    os::unix::fs::PermissionsExt,
+    path::Path,
+    process::{Command, Output},
+};
 
 fn repository() -> tempfile::TempDir {
     let root = tempfile::Builder::new()
@@ -37,13 +39,14 @@ fn git(root: &Path, args: &[&str]) {
         .args(args)
         .output()
         .unwrap();
-    output
-        .assert()
-        .append_context("git arguments", format!("{args:?}"))
-        .success();
+    assert!(
+        output.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
-fn run(root: &Path, args: &[&str]) -> std::process::Output {
+fn run(root: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_acacia-dev"))
         .current_dir(root)
         .arg("mutants")
@@ -52,20 +55,32 @@ fn run(root: &Path, args: &[&str]) -> std::process::Output {
         .unwrap()
 }
 
+#[track_caller]
+fn assert_failed_with(context: &str, output: &Output, message: &str) {
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{context} succeeded: {stderr}");
+    assert!(
+        stderr.contains(message),
+        "{context}: expected {message:?} in: {stderr}"
+    );
+}
+
 #[test]
 fn default_diff_skips_a_clean_tree_and_rejects_an_unknown_base() {
     let root = repository();
     let output = run(root.path(), &[]);
-    output
-        .assert()
-        .success()
-        .stdout(b"No changes to test.\n" as &[u8]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "No changes to test.\n"
+    );
 
     let output = run(root.path(), &["--base", "missing-branch"]);
-    output
-        .assert()
-        .failure()
-        .stderr(contains("git merge-base failed"));
+    assert_failed_with("unknown base", &output, "git merge-base failed");
 }
 
 #[test]
@@ -87,10 +102,7 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
         .args(["mutants", "--base", "HEAD"])
         .output()
         .unwrap();
-    output
-        .assert()
-        .failure()
-        .stderr(contains("cargo mutants failed"));
+    assert_failed_with("failing cargo mutants", &output, "cargo mutants failed");
     let diff = fs::read_to_string(root.path().join("received.diff")).unwrap();
     assert!(diff.contains("source file.rs"));
     assert!(diff.contains("+fn changed() {}"));
@@ -106,10 +118,6 @@ fn base_is_rejected_for_scopes_that_would_ignore_it() {
     let root = tempfile::tempdir().unwrap();
     for scope in ["render", "sweep"] {
         let output = run(root.path(), &[scope, "--base", "main"]);
-        output
-            .assert()
-            .append_context("scope", scope)
-            .failure()
-            .stderr(contains("--base is only valid"));
+        assert_failed_with(scope, &output, "--base is only valid");
     }
 }
