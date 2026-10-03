@@ -4,6 +4,8 @@ use source_modules::TestKind;
 // Integration test targets that keep their own binary. Every other libtest
 // integration target of a package is a module of its one `integration` binary.
 const SEPARATE_BINARIES: &[(&str, &str)] = &[
+    // Device fixtures mutate process-wide driver and server state.
+    ("acacia-audio", "asio_driver"),
     // Linux x86_64 only; net_impairment re-executes itself with `--exact`
     // inside a user and network namespace.
     ("acacia-cli", "backend_conformance"),

@@ -217,6 +217,11 @@ tempfile.workspace = true
 name = "integration"
 required-features = ["ffi", "dimension-2d", "dimension-3d"]
 
+[[test]]
+name = "asio_driver"
+path = "tests/asio_driver.rs"
+required-features = ["asio"]
+
 [lints]
 workspace = true
 
