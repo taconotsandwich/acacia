@@ -245,3 +245,114 @@ fn command_capture_onset_observation_exhaustion_preserves_live_queue_pressure() 
     assert!(log.status.input_bytes <= 256);
     assert!(AudioCommandReplay::new(log).is_err());
 }
+
+#[test]
+fn command_capture_checkpoint_preserves_onset_history_and_prior_queue_pressure() {
+    for warm in [0, 9871, 12017, 31031] {
+        let mut run = Run::new();
+        let shared = attach(&run, 1);
+        run.audio.play(&bursts(), &PlayOptions::default()).unwrap();
+        run.render(warm);
+        let before = shared.read();
+        let capture = run.audio.capture_commands(Default::default()).unwrap();
+        run.samples.clear();
+        run.render(35000 - warm);
+        // An event already queued before capture must not be replayed, but it
+        // still determines whether the original accepted later detections.
+        let queued = shared.poll();
+        let was_full = warm >= 12017;
+        if was_full {
+            assert!(queued.is_some());
+        }
+        let mut expected: Vec<_> = queued.filter(|_| !was_full).into_iter().collect();
+        run.render(35000);
+        expected.extend(std::iter::from_fn(|| shared.poll()));
+        run.render(26000);
+        expected.extend(std::iter::from_fn(|| shared.poll()));
+        capture.stop();
+        let log = capture.snapshot();
+        assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
+        let id = log
+            .checkpoint
+            .as_ref()
+            .unwrap()
+            .analyzers()
+            .next()
+            .unwrap()
+            .id;
+        let initial = AudioCommandReplay::new(log.clone()).unwrap();
+        assert_eq!(initial.onset(id), before);
+        assert!(initial.poll_onset(id).is_none());
+        let (replay, replay_id) = replay_finished(log.clone(), &run.samples);
+        assert_eq!(replay_id, id);
+        assert_eq!(replay.onset(id), shared.read());
+        assert_eq!(
+            std::iter::from_fn(|| replay.poll_onset(id)).collect::<Vec<_>>(),
+            expected
+        );
+        assert_eq!(shared.read().unwrap().onset_count, 4);
+        assert_eq!(shared.read().unwrap().dropped_events, 2);
+        for fault in 0..4 {
+            let mut broken = log.clone();
+            {
+                let mut entries = broken.checkpoint.as_mut().unwrap().analyzers_mut();
+                let analyzer = entries.next().unwrap();
+                match fault {
+                    0 => analyzer.history = None,
+                    1 => analyzer.history.as_mut().unwrap().clear(),
+                    2 => {
+                        analyzer.history.as_mut().unwrap().pop();
+                    }
+                    _ => analyzer.history.as_mut().unwrap().push(0),
+                }
+            }
+            assert!(AudioCommandReplay::new(broken).is_err());
+        }
+    }
+}
+
+#[test]
+fn command_capture_checkpoint_keeps_onset_resets_and_repeated_capture_ownership() {
+    let mut run = Run::new();
+    let shared = attach(&run, 1);
+    run.audio
+        .play(
+            &bursts(),
+            &PlayOptions {
+                looping: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    run.render(12017);
+    for reset in [false, true, false] {
+        run.audio.set_paused(true).unwrap();
+        run.render(173);
+        if reset {
+            shared.request_reset();
+        }
+        let before = shared.read();
+        let capture = run.audio.capture_commands(Default::default()).unwrap();
+        run.samples.clear();
+        run.render(137);
+        run.audio.set_paused(false).unwrap();
+        run.render(31987);
+        run.render(24071);
+        capture.stop();
+        let log = capture.snapshot();
+        drop(capture);
+        assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
+        let id = log
+            .checkpoint
+            .as_ref()
+            .unwrap()
+            .analyzers()
+            .next()
+            .unwrap()
+            .id;
+        let initial = AudioCommandReplay::new(log.clone()).unwrap();
+        assert_eq!(initial.onset(id), before);
+        let (replay, _) = replay_finished(log, &run.samples);
+        assert_eq!(replay.onset(id), shared.read());
+    }
+}

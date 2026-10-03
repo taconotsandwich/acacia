@@ -1,7 +1,9 @@
 use super::{OnsetEvent, OnsetOptions, OnsetShared, OnsetSnapshot};
 use std::sync::Arc;
+mod snapshot;
+pub(super) use snapshot::State;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 struct Candidate {
     flux: f32,
     threshold: f32,

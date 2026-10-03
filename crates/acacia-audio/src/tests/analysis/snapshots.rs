@@ -243,3 +243,58 @@ fn analyzer_snapshots_preserve_constant_q_windows_phases_and_partial_hops() {
         );
     }
 }
+
+#[cfg(feature = "analysis")]
+#[test]
+fn analyzer_snapshots_preserve_onset_windows_candidates_and_pending_resets() {
+    let options = OnsetOptions {
+        window_size: 128,
+        hop_size: 31,
+        history_ms: 20.0,
+        min_interval_ms: 3.0,
+        ..Default::default()
+    };
+    for warm in [0, 37, 817, 5317] {
+        let mut original = OnsetAnalyzer::new(&options, 48000).unwrap();
+        let mut restored = OnsetAnalyzer::new(&options, 48000).unwrap();
+        if warm != 0 {
+            original.analyze(&signal(warm, 1, 101), 1, 48000, 101);
+        }
+        if warm == 817 {
+            original.shared().request_reset();
+        }
+        let bytes = save(&original);
+        restored.restore_snapshot(&bytes).unwrap();
+        assert_eq!(save(&restored), bytes);
+        assert_eq!(restored.shared().read(), original.shared().read());
+        // The capture interval starts after any pre-existing queued events.
+        while original.shared().poll().is_some() {}
+        assert!(restored.shared().poll().is_none());
+        let mut start = 101 + warm as u64;
+        for frames in [17, 373, 4097, 17311] {
+            let input = signal(frames, 1, start);
+            original.analyze(&input, 1, 48000, start);
+            restored.analyze(&input, 1, 48000, start);
+            start += frames as u64;
+            assert_eq!(restored.shared().read(), original.shared().read());
+            assert_eq!(save(&restored), save(&original));
+            assert_eq!(
+                std::iter::from_fn(|| restored.shared().poll()).collect::<Vec<_>>(),
+                std::iter::from_fn(|| original.shared().poll()).collect::<Vec<_>>(),
+            );
+        }
+        reject_corrupt(&mut restored);
+        let mut wrong = OnsetAnalyzer::new(
+            &OnsetOptions {
+                sensitivity: 2.7,
+                ..options.clone()
+            },
+            48000,
+        )
+        .unwrap();
+        assert_eq!(
+            wrong.restore_snapshot(&bytes),
+            Err(DspSnapshotError::InvalidState)
+        );
+    }
+}

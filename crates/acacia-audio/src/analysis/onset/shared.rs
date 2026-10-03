@@ -11,7 +11,62 @@ pub(crate) struct OnsetShared {
     events: crossbeam_channel::Receiver<OnsetEvent>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(super) struct State {
+    sequence: u64,
+    levels: [u32; 3],
+    sample_rate: u32,
+    counters: [u64; 4],
+    reset: bool,
+}
+
+impl State {
+    pub(super) fn valid(&self, sample_rate: u32) -> bool {
+        self.sequence & 1 == 0
+            && (self.sequence == 0 || self.sample_rate == sample_rate)
+            && self
+                .levels
+                .iter()
+                .copied()
+                .map(f32::from_bits)
+                .all(|value| value.is_finite() && value >= 0.0)
+            && self.counters[3] <= self.counters[1]
+            && self.counters[2] <= self.counters[0]
+    }
+}
+
 impl OnsetShared {
+    pub(super) fn snapshot(&self) -> State {
+        State {
+            sequence: self.sequence.load(Ordering::Relaxed),
+            levels: self
+                .levels
+                .each_ref()
+                .map(|slot| slot.load(Ordering::Relaxed)),
+            sample_rate: self.sample_rate.load(Ordering::Relaxed),
+            counters: self
+                .counters
+                .each_ref()
+                .map(|slot| slot.load(Ordering::Relaxed)),
+            reset: self.reset.load(Ordering::Acquire),
+        }
+    }
+
+    pub(super) fn restore(&self, state: State) {
+        // Replay emits only events admitted during the captured interval.
+        // Its decision trace preserves overflow caused by earlier queued events.
+        self.clear_events();
+        for (slot, value) in self.levels.iter().zip(state.levels) {
+            slot.store(value, Ordering::Relaxed);
+        }
+        for (slot, value) in self.counters.iter().zip(state.counters) {
+            slot.store(value, Ordering::Relaxed);
+        }
+        self.sample_rate.store(state.sample_rate, Ordering::Relaxed);
+        self.sequence.store(state.sequence, Ordering::Release);
+        self.reset.store(state.reset, Ordering::Release);
+    }
+
     pub(super) fn new(events: crossbeam_channel::Receiver<OnsetEvent>) -> Self {
         Self {
             sequence: AtomicU64::new(0),
