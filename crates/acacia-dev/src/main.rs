@@ -77,6 +77,15 @@ use acacia_validation::ActionDisposition;
 use wait_timeout::ChildExt;
 
 fn main() -> ExitCode {
+    // `cargo run` hands this binary its own package environment, `CARGO` and
+    // `OUT_DIR`, and every child cargo would inherit them. Build scripts that
+    // watch those names, such as ring's and acacia-acceptance's, would then
+    // rerun and rebuild their dependents.
+    for (name, _) in env::vars_os() {
+        if name.to_str().is_some_and(is_cargo_package_variable) {
+            env::remove_var(name);
+        }
+    }
     match run(env::args().skip(1).collect()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
@@ -84,6 +93,20 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Without `CARGO`, child builds run `cargo` from PATH, and the rustup proxy
+/// there resolves the same toolchain from the inherited `RUSTUP_TOOLCHAIN`.
+fn is_cargo_package_variable(name: &str) -> bool {
+    name.starts_with("CARGO_PKG_")
+        || matches!(
+            name,
+            "CARGO"
+                | "OUT_DIR"
+                | "CARGO_MANIFEST_DIR"
+                | "CARGO_MANIFEST_PATH"
+                | "CARGO_MANIFEST_LINKS"
+        )
 }
 
 fn run(mut args: Vec<String>) -> Result<(), String> {
