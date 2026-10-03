@@ -42,7 +42,7 @@ fn with_recording<T>(
     })
 }
 
-fn encode(status: AudioRecordingStatus) -> FfiAudioRecordingStatus {
+pub(super) fn encode(status: AudioRecordingStatus) -> FfiAudioRecordingStatus {
     FfiAudioRecordingStatus {
         frames: status.frames,
         max_frames: status.max_frames,

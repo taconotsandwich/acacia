@@ -100,6 +100,7 @@ pub use input_processing::*;
 pub use pcm::*;
 mod analysis;
 pub use analysis::*;
+mod analysis_read;
 mod constant_q;
 pub use constant_q::*;
 mod envelope;

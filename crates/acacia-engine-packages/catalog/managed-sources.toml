@@ -305,6 +305,8 @@ files = [
   "AudioCommandCapture.cs",
   "AudioCommandCaptureLog.cs",
   "AudioCommandReplay.cs",
+  "AudioCommandReplay.Analysis.cs",
+  "AudioCommandReplay.Recordings.cs",
   "AudioAutomation.cs",
   "AudioClock.cs",
   "AudioSchedule.cs",

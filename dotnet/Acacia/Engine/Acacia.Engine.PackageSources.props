@@ -276,6 +276,8 @@
     <Compile Include="AudioCommandCapture.cs" />
     <Compile Include="AudioCommandCaptureLog.cs" />
     <Compile Include="AudioCommandReplay.cs" />
+    <Compile Include="AudioCommandReplay.Analysis.cs" />
+    <Compile Include="AudioCommandReplay.Recordings.cs" />
     <Compile Include="AudioAutomation.cs" />
     <Compile Include="AudioClock.cs" />
     <Compile Include="AudioSchedule.cs" />

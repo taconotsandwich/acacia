@@ -13,6 +13,9 @@ const UNWRITTEN: FfiAudioCommandReplayProgress = FfiAudioCommandReplayProgress {
     finished: 7,
 };
 
+#[path = "ffi_command_results.rs"]
+mod results;
+
 fn options() -> FfiAudioCommandCaptureOptions {
     FfiAudioCommandCaptureOptions {
         max_checkpoint_bytes: 1024 * 1024,

@@ -255,11 +255,37 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_command_replay_create();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_export_capture();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_get_envelope();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_get_loudness();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_get_onset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_get_pcm_format();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_get_pcm_status();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_command_replay_get_progress();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_get_recording_status();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_poll_onset();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_read_constant_q();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_read_loudness_histogram();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_read_pcm();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_read_spectrum();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_command_replay_release();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_command_replay_render();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_command_replay_take_recording();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_concurrency_decision_get();
         #[cfg(feature = "acacia-audio")]
@@ -3229,11 +3255,37 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_command_replay_create as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_export_capture as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_get_envelope as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_get_loudness as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_get_onset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_get_pcm_format as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_get_pcm_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_command_replay_get_progress as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_get_recording_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_poll_onset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_read_constant_q as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_read_loudness_histogram as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_read_pcm as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_read_spectrum as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_command_replay_release as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_command_replay_render as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_command_replay_take_recording as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_concurrency_decision_get as *const () as usize);
     #[cfg(feature = "acacia-audio")]

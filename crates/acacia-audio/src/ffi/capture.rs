@@ -175,7 +175,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_get_capture_error(
 }
 
 #[cfg(feature = "wav")]
-fn ffi_status(status: &AudioCaptureStatus) -> FfiAudioCaptureStatus {
+pub(super) fn ffi_status(status: &AudioCaptureStatus) -> FfiAudioCaptureStatus {
     FfiAudioCaptureStatus {
         frames: status.frames,
         dropped_frames: status.dropped_frames,

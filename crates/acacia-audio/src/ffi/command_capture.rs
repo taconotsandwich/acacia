@@ -1,6 +1,10 @@
 mod logs;
+mod readings;
+mod recordings;
 mod replay;
 pub use logs::*;
+pub use readings::*;
+pub use recordings::*;
 pub use replay::*;
 
 use std::collections::BTreeMap;
