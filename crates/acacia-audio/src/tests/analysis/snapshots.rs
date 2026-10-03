@@ -298,3 +298,88 @@ fn analyzer_snapshots_preserve_onset_windows_candidates_and_pending_resets() {
         );
     }
 }
+
+#[test]
+fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
+    let format = crate::AudioPcmFormat {
+        channels: 2,
+        sample_rate: 48000,
+    };
+    let clock = std::sync::Arc::new(crate::DspClock::new(48000));
+    let options = crate::AudioPcmOptions {
+        capacity_frames: 13,
+    };
+    let (mut original, mut reader) = crate::pcm::subscribe(format, clock.clone(), options).unwrap();
+    original.analyze(&signal(37, 2, 101), 2, 48000, 101);
+    reader.read(&mut [0.0; 26]).unwrap();
+    original.reset();
+    let bytes = save(&original);
+    let (mut restored, mut actual) = crate::pcm::subscribe(format, clock, options).unwrap();
+    restored.restore_snapshot(&bytes).unwrap();
+    assert_eq!(save(&restored), bytes);
+    assert_eq!(actual.status(), reader.status());
+    original.analyze(&signal(19, 2, 151), 2, 48000, 151);
+    restored.analyze(&signal(19, 2, 151), 2, 48000, 151);
+    let mut expected_pcm = [0.0; 26];
+    let mut actual_pcm = [0.0; 26];
+    assert_eq!(
+        actual.read(&mut actual_pcm).unwrap(),
+        reader.read(&mut expected_pcm).unwrap()
+    );
+    assert_eq!(actual_pcm, expected_pcm);
+    assert_eq!(actual.status(), reader.status());
+    reject_corrupt(&mut restored);
+    let (mut wrong, _recording) = crate::pcm::recording::start(
+        format,
+        crate::AudioRecordingOptions { max_frames: 13 },
+        None,
+    )
+    .unwrap();
+    let before = save(&wrong);
+    assert_eq!(
+        wrong.restore_snapshot(&bytes),
+        Err(DspSnapshotError::InvalidState)
+    );
+    assert_eq!(save(&wrong), before);
+}
+
+#[test]
+fn analyzer_snapshots_preserve_recording_controls_and_reject_live_destination_buffers() {
+    let format = crate::AudioPcmFormat {
+        channels: 2,
+        sample_rate: 48000,
+    };
+    let options = crate::AudioRecordingOptions { max_frames: 97 };
+    let (mut original, reader) = crate::pcm::recording::start(format, options, None).unwrap();
+    original.analyze(&signal(37, 2, 101), 2, 48000, 101);
+    reader.set_paused(true).unwrap();
+    let bytes = save(&original);
+    let (mut restored, actual) = crate::pcm::recording::start(format, options, None).unwrap();
+    restored.restore_snapshot(&bytes).unwrap();
+    assert_eq!(save(&restored), bytes);
+    assert_eq!(
+        actual.status(),
+        crate::AudioRecordingStatus {
+            frames: 0,
+            ..reader.status()
+        }
+    );
+    reader.set_paused(false).unwrap();
+    actual.set_paused(false).unwrap();
+    original.analyze(&signal(17, 2, 151), 2, 48000, 151);
+    restored.analyze(&signal(17, 2, 151), 2, 48000, 151);
+    assert_eq!(
+        actual.status(),
+        crate::AudioRecordingStatus {
+            frames: 17,
+            ..reader.status()
+        }
+    );
+    let before = save(&restored);
+    assert_eq!(
+        restored.restore_snapshot(&bytes),
+        Err(DspSnapshotError::InvalidState)
+    );
+    assert_eq!(save(&restored), before);
+    reject_corrupt(&mut restored);
+}

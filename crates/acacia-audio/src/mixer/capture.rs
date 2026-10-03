@@ -19,6 +19,7 @@ use crate::AudioError;
 use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition, RecordedFileWrite};
 
 mod replay;
+mod snapshot;
 mod wave;
 pub(crate) use replay::ReplayCapture;
 
@@ -165,6 +166,18 @@ impl AudioAnalyzer for CaptureTap {
     }
     fn recording_mut(&mut self) -> Option<&mut AnalyzerRecording> {
         Some(&mut self.recording)
+    }
+    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+        self.saved_size()
+    }
+    fn write_snapshot(
+        &self,
+        output: &mut dyn std::io::Write,
+    ) -> Result<usize, crate::DspSnapshotError> {
+        self.write_saved(output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+        self.restore_saved(input)
     }
 }
 

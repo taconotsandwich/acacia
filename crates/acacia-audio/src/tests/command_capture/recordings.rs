@@ -31,14 +31,21 @@ fn replay_finished(
     assert_eq!(log.status.unavailable, 0);
     assert_eq!(log.status.missed_input_observations, 0);
     let ids = log
-        .commands
-        .iter()
-        .filter_map(|record| match &record.command {
-            RecordedAudioCommand::Analyzer { command } => {
-                command.analyzer.as_ref().map(|analyzer| analyzer.id)
-            }
-            _ => None,
-        })
+        .checkpoint
+        .as_ref()
+        .unwrap()
+        .analyzers()
+        .map(|analyzer| analyzer.id)
+        .chain(
+            log.commands
+                .iter()
+                .filter_map(|record| match &record.command {
+                    RecordedAudioCommand::Analyzer { command } => {
+                        command.analyzer.as_ref().map(|analyzer| analyzer.id)
+                    }
+                    _ => None,
+                }),
+        )
         .collect::<Vec<_>>();
     let encoded = serde_json::to_vec(&log).unwrap();
     let mut replay = AudioCommandReplay::new(serde_json::from_slice(&encoded).unwrap()).unwrap();
@@ -278,4 +285,147 @@ fn command_capture_replays_empty_and_paused_recordings_without_filling_unused_bu
         assert_eq!(actual.status.max_frames, 8192);
         assert!(samples(&actual.clip).is_empty());
     }
+}
+
+#[test]
+fn command_capture_checkpoint_preserves_recording_progress_and_exports_only_interval_pcm() {
+    for mode in 0..4 {
+        let mut run = Run::new();
+        let recording = start(&mut run, if mode == 3 { 29 } else { 137 });
+        run.render(37);
+        if mode == 1 {
+            recording.set_paused(true).unwrap();
+        }
+        if mode == 2 {
+            recording.stop();
+        }
+        let before = recording.status();
+        let capture = run.audio.capture_commands(Default::default()).unwrap();
+        run.samples.clear();
+        run.render(17);
+        if mode == 1 {
+            recording.set_paused(false).unwrap();
+        }
+        run.mixer
+            .clock
+            .set_replay_sample(run.mixer.clock.current_samples() + 53);
+        run.render(211);
+        let after = recording.status();
+        let native = recording.finish();
+        run.render(7);
+        capture.stop();
+        let log = capture.snapshot();
+        assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
+        let id = log
+            .checkpoint
+            .as_ref()
+            .unwrap()
+            .analyzers()
+            .next()
+            .unwrap()
+            .id;
+        let initial = AudioCommandReplay::new(log.clone()).unwrap();
+        assert_eq!(
+            initial.recording_status(id),
+            Some(AudioRecordingStatus {
+                frames: 0,
+                ..before
+            })
+        );
+        for chunk in [1, 257] {
+            let (mut replay, ids) = replay_finished(log.clone(), &run.samples, chunk);
+            let expected = AudioRecordingStatus {
+                frames: after.frames - before.frames,
+                paused: false,
+                finished: true,
+                ..after
+            };
+            assert_eq!(replay.recording_status(ids[0]), Some(expected));
+            let actual = replay.take_recording(ids[0]).unwrap();
+            assert_eq!(actual.status, expected);
+            assert_eq!(
+                samples(&actual.clip),
+                &samples(&native.clip)[before.frames as usize * 2..]
+            );
+        }
+    }
+}
+
+#[test]
+fn command_capture_checkpoint_restores_recording_discontinuities_and_pending_resets() {
+    use crate::mixer::analysis::AudioAnalyzer;
+    let mut run = Run::new();
+    let (mut tap, recording) = crate::pcm::recording::start(
+        AudioPcmFormat {
+            channels: 2,
+            sample_rate: 48000,
+        },
+        AudioRecordingOptions { max_frames: 1000 },
+        None,
+    )
+    .unwrap();
+    tap.write_stamped(
+        &[0.3; 14],
+        AudioPcmRead {
+            source_frame: 71,
+            dropped_frames: 13,
+            discontinuous: true,
+            ..Default::default()
+        },
+    );
+    tap.reset();
+    run.audio
+        .try_send(AudioCommand::SetBusAnalyzer {
+            bus: BusId(0),
+            slot: 3,
+            analyzer: Some(Box::new(tap)),
+        })
+        .unwrap();
+    run.render(0);
+    for _ in 0..3 {
+        let before = recording.status();
+        let capture = run.audio.capture_commands(Default::default()).unwrap();
+        run.samples.clear();
+        run.render(31);
+        run.render(71);
+        let after = recording.status();
+        capture.stop();
+        let log = capture.snapshot();
+        drop(capture);
+        assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
+        let (mut replay, ids) = replay_finished(log, &run.samples, 17);
+        assert_eq!(
+            replay.recording_status(ids[0]),
+            Some(AudioRecordingStatus {
+                frames: 102,
+                ..after
+            })
+        );
+        assert!(after.discontinuities >= before.discontinuities);
+        assert_eq!(after.dropped_frames, 13);
+        assert_eq!(replay.take_recording(ids[0]).unwrap().clip.frames, 102);
+    }
+}
+
+#[test]
+fn command_capture_checkpoint_enforces_the_recordings_remaining_frame_budget() {
+    let mut run = Run::new();
+    let _recording = start(&mut run, 137);
+    run.render(37);
+    let capture = run.audio.capture_commands(Default::default()).unwrap();
+    run.render(173);
+    capture.stop();
+    let mut log = capture.snapshot();
+    let write = log
+        .analyzer_observations
+        .iter_mut()
+        .find_map(|o| match &mut o.event {
+            RecordedAnalyzerEvent::ClipWrite(write) if write.limit_reached => Some(write),
+            _ => None,
+        })
+        .unwrap();
+    assert!(write.accepted < write.frames);
+    write.accepted += 1;
+    let mut replay = AudioCommandReplay::new(log).unwrap();
+    assert!(replay.render(&mut [0.0; 512]).is_err());
 }

@@ -10,6 +10,8 @@ use crate::voice::stream::StreamingVoiceProducer;
 use super::AudioTimestampSource;
 use super::timestamp::{CaptureBlock, CaptureTimestamp};
 use super::{AudioInputDiagnostics, AudioInputPosition, AudioPcmRead};
+mod checkpoint;
+pub(crate) use checkpoint::PcmWriterCheckpoint;
 
 /// The pair (frames captured, DSP sample at that moment) written by the
 /// device callback and read by the game. A sequence lock keeps the two
@@ -61,6 +63,8 @@ pub(crate) struct CaptureShared {
     overflows: AtomicU64,
     lost: AtomicBool,
     discontinuous: AtomicBool,
+    replay_source_frame: AtomicU64,
+    replay_has_source_frame: AtomicBool,
     #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
     discontinuity_epoch: AtomicU64,
     error: Mutex<Option<String>>,
@@ -239,6 +243,7 @@ pub(crate) struct CaptureWriter {
     sample_rate: u32,
     channels: usize,
     captured: u64,
+    last_source_frame: Option<u64>,
     shared: Arc<CaptureShared>,
     clock: Arc<DspClock>,
 }
@@ -314,6 +319,7 @@ impl CaptureWriter {
             .push_partial_slice(&block[..pushed * self.channels]);
         debug_assert!(remainder.is_empty());
         if pushed > 0 {
+            self.last_source_frame = Some(timestamp.source_frame.saturating_add(pushed as u64));
             let packet = CaptureBlock {
                 frames: pushed,
                 timestamp,
@@ -346,7 +352,7 @@ impl CaptureWriter {
                     .fetch_add((frames - queued) as u64, Ordering::Relaxed);
             }
         }
-        self.captured += pushed as u64;
+        self.captured = self.captured.saturating_add(pushed as u64);
         self.shared
             .stamp
             .store(self.captured, self.clock.current_samples());
@@ -384,7 +390,15 @@ impl CaptureReader {
         let mut timestamp = packet
             .timestamp
             .advance(self.offset as f64, self.sample_rate);
-        let next_source_frame = self.next_source_frame.unwrap_or(timestamp.source_frame);
+        let next_source_frame = self
+            .next_source_frame
+            .or_else(|| {
+                self.shared
+                    .replay_has_source_frame
+                    .load(Ordering::Acquire)
+                    .then(|| self.shared.replay_source_frame.load(Ordering::Relaxed))
+            })
+            .unwrap_or(timestamp.source_frame);
         timestamp.dropped_frames = timestamp.source_frame.saturating_sub(next_source_frame);
         timestamp.discontinuous = timestamp.source_frame != next_source_frame
             || (self.offset == 0 && packet.timestamp.discontinuous);
@@ -509,6 +523,7 @@ fn ring(
         sample_rate: sample_rate.max(1),
         channels,
         captured: 0,
+        last_source_frame: None,
         shared: Arc::clone(&shared),
         clock,
     };

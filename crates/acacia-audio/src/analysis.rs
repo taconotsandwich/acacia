@@ -10,7 +10,7 @@ mod constant_q;
 mod envelope;
 mod loudness;
 mod offline;
-mod snapshot;
+pub(crate) mod snapshot;
 pub(crate) use envelope::{EnvelopeAnalyzer, EnvelopeShared};
 pub use envelope::{EnvelopeMode, EnvelopeOptions, EnvelopeSnapshot};
 pub use offline::{

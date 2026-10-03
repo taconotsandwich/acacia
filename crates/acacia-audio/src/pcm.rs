@@ -9,6 +9,7 @@ pub(crate) const MAX_SUBSCRIPTIONS: usize = 8;
 pub(crate) mod input;
 pub(crate) mod push;
 pub(crate) mod recording;
+mod snapshot;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioPcmOptions {
@@ -201,6 +202,18 @@ impl AudioAnalyzer for Tap {
     }
     fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
         Some(&mut self.recording)
+    }
+    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+        self.saved_size()
+    }
+    fn write_snapshot(
+        &self,
+        output: &mut dyn std::io::Write,
+    ) -> Result<usize, crate::DspSnapshotError> {
+        self.write_saved(output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+        self.restore_saved(input)
     }
 }
 

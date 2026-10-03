@@ -19,12 +19,12 @@ pub(super) mod array {
     }
 }
 
-pub(super) fn size(kind: &str, state: impl Serialize) -> Result<usize, DspSnapshotError> {
+pub(crate) fn size(kind: &str, state: impl Serialize) -> Result<usize, DspSnapshotError> {
     postcard::experimental::serialized_size(&(kind, state))
         .map_err(|_| DspSnapshotError::InvalidState)
 }
 
-pub(super) fn write(
+pub(crate) fn write(
     kind: &str,
     state: impl Serialize,
     output: &mut dyn Write,
@@ -32,7 +32,7 @@ pub(super) fn write(
     crate::dsp::snapshot::write_value((kind, state), output)
 }
 
-pub(super) fn read<'a, T: Deserialize<'a>>(
+pub(crate) fn read<'a, T: Deserialize<'a>>(
     kind: &str,
     input: &'a [u8],
 ) -> Result<T, DspSnapshotError> {

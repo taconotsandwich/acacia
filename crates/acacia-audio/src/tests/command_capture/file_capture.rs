@@ -32,14 +32,22 @@ fn replay_finished(
     assert_eq!(log.status.unavailable, 0);
     assert_eq!(log.status.missed_input_observations, 0);
     let id = log
-        .commands
-        .iter()
-        .find_map(|record| match &record.command {
-            RecordedAudioCommand::Analyzer { command } => {
-                command.analyzer.as_ref().map(|analyzer| analyzer.id)
-            }
-            _ => None,
-        })
+        .checkpoint
+        .as_ref()
+        .unwrap()
+        .analyzers()
+        .map(|analyzer| analyzer.id)
+        .chain(
+            log.commands
+                .iter()
+                .filter_map(|record| match &record.command {
+                    RecordedAudioCommand::Analyzer { command } => {
+                        command.analyzer.as_ref().map(|analyzer| analyzer.id)
+                    }
+                    _ => None,
+                }),
+        )
+        .next()
         .unwrap();
     let encoded = serde_json::to_vec(&log).unwrap();
     let mut replay = AudioCommandReplay::new(serde_json::from_slice(&encoded).unwrap()).unwrap();
@@ -366,5 +374,102 @@ fn command_capture_file_start_validates_wave_rate_before_allocating_the_ring() {
             })
         ));
         assert!(!scratch.path("invalid.wav").exists());
+    }
+}
+
+#[test]
+fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_pcm() {
+    for format in [AudioCaptureFormat::Int16, AudioCaptureFormat::Float32] {
+        let scratch = Scratch::new();
+        let config = AudioConfig {
+            buffer_size: 64,
+            physical_voices: 4,
+            virtual_voices: 4,
+            mix_layout: Some(
+                SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+            ),
+            ..Default::default()
+        };
+        let mut run = Run::configured(config.clone());
+        let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+        mixer
+            .start_capture(
+                BusId(0),
+                scratch.path("original.wav"),
+                &AudioCaptureOptions {
+                    format,
+                    buffer_ms: 1,
+                },
+            )
+            .unwrap();
+        run.audio
+            .play(
+                &clip(),
+                &PlayOptions {
+                    looping: true,
+                    pan: 0.6,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        run.render(137);
+        let prior = 137 - mixer.capture_status(BusId(0)).unwrap().dropped_frames;
+        mixer.set_capture_paused(BusId(0), true).unwrap();
+        let capture = run.audio.capture_commands(Default::default()).unwrap();
+        run.samples.clear();
+        run.render(73);
+        mixer.set_capture_paused(BusId(0), false).unwrap();
+        for frames in [117, 293, 37] {
+            run.render(frames);
+        }
+        let native = mixer.stop_capture(BusId(0)).unwrap().unwrap();
+        run.render(19);
+        capture.stop();
+        let log = capture.snapshot();
+        assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
+        let admitted: u64 = log
+            .analyzer_observations
+            .iter()
+            .filter_map(|o| match o.event {
+                RecordedAnalyzerEvent::FileWrite(write) => Some(write.accepted as u64),
+                _ => None,
+            })
+            .sum();
+        assert_eq!(native.frames, prior + admitted);
+        for chunk in [1, 257] {
+            let (mut replay, id) = replay_finished(log.clone(), &run.samples, chunk, &scratch);
+            let result = replay
+                .export_capture(id, scratch.path("replay.wav"))
+                .unwrap();
+            assert_eq!(result.frames, admitted);
+            assert_eq!(result.dropped_frames, native.dropped_frames);
+            let mut original = hound::WavReader::open(scratch.path("original.wav")).unwrap();
+            let mut replayed = hound::WavReader::open(scratch.path("replay.wav")).unwrap();
+            assert_eq!(original.spec(), replayed.spec());
+            match format {
+                AudioCaptureFormat::Int16 => assert_eq!(
+                    original
+                        .samples::<i16>()
+                        .skip(prior as usize * 2)
+                        .collect::<Result<Vec<_>, _>>()
+                        .unwrap(),
+                    replayed
+                        .samples::<i16>()
+                        .collect::<Result<Vec<_>, _>>()
+                        .unwrap(),
+                ),
+                AudioCaptureFormat::Float32 => assert_eq!(
+                    original
+                        .samples::<f32>()
+                        .skip(prior as usize * 2)
+                        .collect::<Result<Vec<_>, _>>()
+                        .unwrap(),
+                    replayed
+                        .samples::<f32>()
+                        .collect::<Result<Vec<_>, _>>()
+                        .unwrap(),
+                ),
+            }
+        }
     }
 }

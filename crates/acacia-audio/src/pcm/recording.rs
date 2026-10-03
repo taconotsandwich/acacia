@@ -4,6 +4,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use super::{AudioPcmFormat, Shared, Sink, Tap};
 use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition, RecordedClipWrite};
 use crate::{AudioClip, AudioError, AudioPcmRead};
+mod snapshot;
+pub(super) use snapshot::Checkpoint;
 
 /// A finite recording budget, allocated before capture starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -125,6 +127,8 @@ pub(super) struct Writer {
     shared: Arc<Shared>,
     progress: Arc<Progress>,
     next_frame: Option<u64>,
+    written_frames: u64,
+    max_frames: u32,
 }
 
 impl Writer {
@@ -162,20 +166,21 @@ impl Writer {
         self.progress
             .dropped_frames
             .fetch_add(gap.max(timestamp.dropped_frames), Ordering::Relaxed);
-        let room = frames.min(self.producer.slots() / self.channels);
+        let remaining = u64::from(self.max_frames).saturating_sub(self.written_frames) as usize;
+        let room = frames
+            .min(self.producer.slots() / self.channels)
+            .min(remaining);
         let accepted = expected.map_or(room, |expected| expected.accepted.min(room));
         let count = accepted * self.channels;
         let (_, rest) = self.producer.push_partial_slice(&samples[..count]);
         debug_assert!(rest.is_empty());
+        self.written_frames += accepted as u64;
         self.next_frame = Some(
             timestamp
                 .source_frame
                 .saturating_add((samples.len() / self.channels) as u64),
         );
-        let limit_reached = expected.map_or_else(
-            || self.producer.slots() < self.channels,
-            |expected| expected.limit_reached,
-        );
+        let limit_reached = self.written_frames == u64::from(self.max_frames);
         if limit_reached {
             self.progress.limit_reached.store(true, Ordering::Release);
             self.shared.finish();
@@ -234,6 +239,8 @@ pub(crate) fn start_with_capacity(
         shared: shared.clone(),
         progress: progress.clone(),
         next_frame: None,
+        written_frames: 0,
+        max_frames: options.max_frames,
     };
     Ok((
         Tap {
