@@ -2,10 +2,10 @@
 # Linux side builds and tests. It holds the package list next to this file,
 # the Rust toolchain rust-toolchain.toml pins with every target, the dotnet
 # SDK global.json pins under /root/.dotnet, and every tool .config/nextest.toml
-# and .config/dev-tools.toml pin: the cargo tools, kani with its bundle, the
-# miri nightly, and the Android build SDK (JDK, cmdline-tools, platform-tools,
-# the platform, build-tools and the NDK). The emulator has an image of its
-# own, containers/android. The default command is a shell.
+# and .config/dev-tools.toml pin: the cargo tools, just, kani with its bundle,
+# the miri nightly, and the Android build SDK (JDK, cmdline-tools,
+# platform-tools, the platform, build-tools and the NDK). The emulator has an
+# image of its own, containers/android. The default command is a shell.
 #
 # containers/fedora/run builds this image and runs a command in it against the
 # host's session:
@@ -44,6 +44,7 @@ RUN set -eu \
            pin llvm_cov cargo-llvm-cov dev-tools.toml; \
            pin machete cargo-machete dev-tools.toml; \
            pin mutants cargo-mutants dev-tools.toml; \
+           pin just just dev-tools.toml; \
            pin kani kani-verifier dev-tools.toml; \
            pin miri miri-toolchain dev-tools.toml; \
        } >/pins/tools.env \
@@ -80,7 +81,7 @@ ENV LANG=en_US.UTF-8 \
 # System packages: what the workspace needs to build and test on Fedora and to
 # reach the host's session, plus what a container needs that a desktop already
 # has: process and file tools, jq for reading global.json, ICU and Kerberos for
-# dotnet, the English langpack, and just and node from the Fedora repos.
+# dotnet, the English langpack, and node from the Fedora repos.
 #
 # mesa-vulkan-drivers also installs ICD manifests for SoC hardware no x86_64 box
 # can have. Those are not inert: the Vulkan loader opens every manifest it finds,
@@ -92,7 +93,7 @@ RUN set -eu \
     && dnf -y install --setopt=install_weak_deps=False \
         $(grep -vE '^[[:space:]]*(#|$)' /tmp/acacia/packages.txt) \
         procps-ng findutils which ca-certificates tar gzip zstd curl jq \
-        libicu krb5-libs glibc-langpack-en just nodejs \
+        libicu krb5-libs glibc-langpack-en nodejs \
     && for icd in asahi broadcom freedreno panfrost powervr_mesa; do \
            rm -f "/usr/share/vulkan/icd.d/${icd}_icd."*.json; \
        done \
@@ -122,7 +123,7 @@ RUN set -eu \
     && printf 'ACACIA_IMAGE_DOTNET=%s\n' "$sdk" >>/etc/acacia-image.env \
     && rm -f /tmp/acacia/dotnet-install.sh
 
-# The cargo tools, kani and the miri nightly, at the versions
+# The cargo tools, just, kani and the miri nightly, at the versions
 # .config/dev-tools.toml and .config/nextest.toml pin.
 COPY --from=pins /pins/tools.env /tmp/acacia/tools.env
 
@@ -153,15 +154,20 @@ RUN set -eu \
         >>/etc/acacia-image.env \
     && rm -rf /tmp/acacia/cargo-*
 
-# cargo-mutants and kani-verifier, compiled by cargo install. `cargo kani
-# setup` then unpacks kani's bundle into /root/.kani and installs the nightly
-# toolchain the bundle names.
+# cargo-mutants, just and kani-verifier, compiled by cargo install. `cargo
+# kani setup` then unpacks kani's bundle into /root/.kani and installs the
+# nightly toolchain the bundle names.
 RUN set -eu \
     && . /tmp/acacia/tools.env \
     && cargo install --locked --version "$mutants" cargo-mutants \
+    && cargo install --locked --version "$just" just \
     && cargo install --locked --version "$kani" kani-verifier \
     && cargo kani setup \
-    && printf '%s\n' "ACACIA_IMAGE_CARGO_MUTANTS=$mutants" "ACACIA_IMAGE_KANI=$kani" >>/etc/acacia-image.env \
+    && printf '%s\n' \
+        "ACACIA_IMAGE_CARGO_MUTANTS=$mutants" \
+        "ACACIA_IMAGE_JUST=$just" \
+        "ACACIA_IMAGE_KANI=$kani" \
+        >>/etc/acacia-image.env \
     && rm -rf /root/.cargo/registry /root/.cargo/git /root/.rustup/downloads /root/.rustup/tmp
 
 # The miri nightly with miri and rust-src, and the sysroot `cargo miri setup`

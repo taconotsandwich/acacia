@@ -205,12 +205,17 @@ pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
         ("mutants", &PINS.cargo_mutants),
         ("nextest", &pins.nextest),
     ] {
-        checks.push(check_cargo_tool(
-            tool,
+        checks.push(check_tool(
+            &format!("cargo-{tool}"),
             pin,
             probe(&root, cargo_version(tool)),
         ));
     }
+    checks.push(check_tool(
+        "just",
+        &PINS.just,
+        probe(&root, command("just", &["--version"])),
+    ));
     checks.push(check_kani(
         &PINS.kani_verifier,
         crate::kani::require_setup(&root, &PINS.kani_verifier)
@@ -349,19 +354,15 @@ fn check_dotnet(pin: Version, output: Result<String, String>) -> Result<String, 
     }
 }
 
-/// The first line of `cargo <tool> --version` must hold the pin as a whole word:
+/// The first line of a tool's `--version` must hold the pin as a whole word:
 /// cargo-machete prints only the version, and cargo-nextest appends its commit.
-fn check_cargo_tool(
-    tool: &str,
-    pin: &str,
-    output: Result<String, String>,
-) -> Result<String, String> {
-    let output = output.map_err(|error| format!("cargo-{tool} {pin}: {error}"))?;
+fn check_tool(tool: &str, pin: &str, output: Result<String, String>) -> Result<String, String> {
+    let output = output.map_err(|error| format!("{tool} {pin}: {error}"))?;
     let first = output.lines().next().unwrap_or_default().trim();
     if first.split_whitespace().any(|word| word == pin) {
-        Ok(format!("cargo-{tool} {pin}"))
+        Ok(format!("{tool} {pin}"))
     } else {
-        Err(format!("cargo-{tool} {pin}: found {first:?}"))
+        Err(format!("{tool} {pin}: found {first:?}"))
     }
 }
 

@@ -156,6 +156,7 @@ fn committed_tool_pins_are_non_empty() {
         cargo_llvm_cov,
         cargo_machete,
         cargo_mutants,
+        just,
         kani_verifier,
         miri_toolchain,
     } = &*PINS;
@@ -165,6 +166,7 @@ fn committed_tool_pins_are_non_empty() {
         cargo_llvm_cov,
         cargo_machete,
         cargo_mutants,
+        just,
         kani_verifier,
         miri_toolchain,
     ] {
@@ -176,27 +178,40 @@ fn committed_tool_pins_are_non_empty() {
 }
 
 #[test]
-fn cargo_tools_must_name_their_pin_as_a_whole_word() {
+fn tools_must_name_their_pin_as_a_whole_word() {
     for (tool, pin, output) in [
-        ("deny", "0.20.2", "cargo-deny 0.20.2\n"),
-        ("machete", "0.9.2", "0.9.2\n"),
+        ("cargo-deny", "0.20.2", "cargo-deny 0.20.2\n"),
+        ("cargo-machete", "0.9.2", "0.9.2\n"),
         (
-            "nextest",
+            "cargo-nextest",
             "0.9.144",
             "cargo-nextest 0.9.144 (9718c77af 2026-09-10)\n",
         ),
+        ("just", "1.58.0", "just 1.58.0\n"),
     ] {
         assert_eq!(
-            check_cargo_tool(tool, pin, Ok(output.to_string())),
-            Ok(format!("cargo-{tool} {pin}"))
+            check_tool(tool, pin, Ok(output.to_string())),
+            Ok(format!("{tool} {pin}"))
         );
     }
     assert_eq!(
-        check_cargo_tool("deny", "0.20.2", Ok("cargo-deny 0.20.1\n".to_string())),
+        check_tool(
+            "cargo-deny",
+            "0.20.2",
+            Ok("cargo-deny 0.20.1\n".to_string())
+        ),
         Err("cargo-deny 0.20.2: found \"cargo-deny 0.20.1\"".to_string())
     );
-    for output in ["cargo-hack 0.6.450\n", ""] {
-        assert!(check_cargo_tool("hack", "0.6.45", Ok(output.to_string())).is_err());
+    assert_eq!(
+        check_tool("just", "1.58.0", Ok("just 1.57.0\n".to_string())),
+        Err("just 1.58.0: found \"just 1.57.0\"".to_string())
+    );
+    for (tool, pin, output) in [
+        ("cargo-hack", "0.6.45", "cargo-hack 0.6.450\n"),
+        ("cargo-hack", "0.6.45", ""),
+        ("just", "1.58.0", "just 1.58.01\n"),
+    ] {
+        assert!(check_tool(tool, pin, Ok(output.to_string())).is_err());
     }
 }
 
@@ -221,8 +236,8 @@ fn a_failed_probe_names_its_exit_status_and_first_error_line() {
         stderr: b"\nerror: no such command: `deny`\n\nhelp: view all installed commands\n".to_vec(),
     };
     assert_eq!(
-        check_cargo_tool(
-            "deny",
+        check_tool(
+            "cargo-deny",
             "0.20.2",
             captured_stdout("cargo deny --version", Ok(output))
         ),

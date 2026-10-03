@@ -22,7 +22,7 @@ fi
 : "${ACACIA_IMAGE_CARGO_DENY:=}" "${ACACIA_IMAGE_CARGO_MACHETE:=}"
 : "${ACACIA_IMAGE_CARGO_HACK:=}" "${ACACIA_IMAGE_CARGO_LLVM_COV:=}"
 : "${ACACIA_IMAGE_CARGO_MUTANTS:=}" "${ACACIA_IMAGE_CARGO_NEXTEST:=}"
-: "${ACACIA_IMAGE_KANI:=}" "${ACACIA_IMAGE_MIRI:=}"
+: "${ACACIA_IMAGE_JUST:=}" "${ACACIA_IMAGE_KANI:=}" "${ACACIA_IMAGE_MIRI:=}"
 : "${ACACIA_IMAGE_JDK:=}"
 : "${ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS:=}" "${ACACIA_IMAGE_ANDROID_PLATFORM_TOOLS:=}"
 : "${ACACIA_IMAGE_ANDROID_PLATFORM:=}" "${ACACIA_IMAGE_ANDROID_BUILD_TOOLS:=}"
@@ -97,7 +97,7 @@ if [[ -n "$ACACIA_IMAGE_RUST_TARGETS" ]]; then
     check targets "$ACACIA_IMAGE_RUST_TARGETS" bash -c 'rustup target list --installed | wc -l | tr -d " "'
 fi
 check dotnet "$ACACIA_IMAGE_DOTNET" dotnet --version
-check just "" just --version
+check just "just $ACACIA_IMAGE_JUST" just --version
 check node "" node --version
 check cargo-deny "$ACACIA_IMAGE_CARGO_DENY" cargo deny --version
 check cargo-machete "$ACACIA_IMAGE_CARGO_MACHETE" cargo machete --version
