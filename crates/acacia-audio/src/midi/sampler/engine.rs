@@ -116,15 +116,27 @@ impl Engine {
         }
     }
 
+    pub fn advance(&mut self, frames: u64, playback_rate: f32) {
+        if frames == 0 {
+            return;
+        }
+        for slot in &mut self.slots {
+            if let Some(note) = &mut slot.note {
+                note.advance(
+                    &self.bank,
+                    &self.channels[usize::from(note.channel)],
+                    self.rate,
+                    playback_rate,
+                    frames,
+                );
+                if note.finished() {
+                    slot.note = None;
+                }
+            }
+        }
+    }
+
     pub fn sample(&mut self, playback_rate: f32) -> [f32; 2] {
-        self.process(playback_rate, true)
-    }
-
-    pub fn advance(&mut self, playback_rate: f32) {
-        self.process(playback_rate, false);
-    }
-
-    fn process(&mut self, playback_rate: f32, audible: bool) -> [f32; 2] {
         let mut result = [0.0; 2];
         for slot in &mut self.slots {
             let Some(note) = &mut slot.note else {
@@ -139,7 +151,7 @@ impl Engine {
                 &self.channels[usize::from(note.channel)],
                 self.rate,
                 playback_rate,
-                audible.then_some(&mut slot.scratch),
+                Some(&mut slot.scratch),
             );
             result[0] += value[0];
             result[1] += value[1];

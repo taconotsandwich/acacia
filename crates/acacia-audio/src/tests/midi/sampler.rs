@@ -12,6 +12,8 @@ mod controls;
 mod recording;
 #[path = "sampler_render.rs"]
 mod render;
+#[path = "sampler_seek.rs"]
+mod seek;
 #[path = "sampler_voice.rs"]
 mod voice;
 

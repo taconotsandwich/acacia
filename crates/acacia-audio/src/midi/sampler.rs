@@ -134,10 +134,17 @@ impl Sampler {
                 "seek preparation requires a fresh sampler and a position within the file",
             ));
         }
-        for _ in 0..frame {
+        while self.elapsed < frame {
             self.dispatch_file();
-            self.engine.advance(playback_rate);
-            self.elapsed += 1;
+            let next = self
+                .cursor
+                .as_ref()
+                .expect("file cursor")
+                .peek()?
+                .map_or(frame, |due| due.offset.min(frame));
+            debug_assert!(next > self.elapsed);
+            self.engine.advance(next - self.elapsed, playback_rate);
+            self.elapsed = next;
         }
         Ok(())
     }
