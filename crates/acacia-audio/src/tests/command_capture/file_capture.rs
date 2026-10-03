@@ -177,7 +177,7 @@ fn command_capture_replays_empty_stopped_paused_and_mismatched_file_taps() {
         let (mut tap, handle) = crate::mixer::capture::start(
             &scratch.path("original.wav"),
             &layout,
-            48000,
+            run.audio.clock_handle(),
             &AudioCaptureOptions::default(),
         )
         .unwrap();
@@ -226,7 +226,7 @@ fn command_capture_rejects_invalid_file_recipes_and_incomplete_write_decisions()
     let (tap, handle) = crate::mixer::capture::start(
         &scratch.path("original.wav"),
         &SpeakerLayout::stereo(),
-        48000,
+        run.audio.clock_handle(),
         &AudioCaptureOptions::default(),
     )
     .unwrap();
@@ -328,7 +328,7 @@ fn command_capture_file_observation_exhaustion_preserves_native_writing() {
     let (tap, handle) = crate::mixer::capture::start(
         &scratch.path("original.wav"),
         &SpeakerLayout::stereo(),
-        48000,
+        run.audio.clock_handle(),
         &AudioCaptureOptions {
             buffer_ms: 1,
             ..Default::default()
@@ -362,7 +362,7 @@ fn command_capture_file_start_validates_wave_rate_before_allocating_the_ring() {
             crate::mixer::capture::start(
                 &scratch.path("invalid.wav"),
                 &SpeakerLayout::stereo(),
-                u32::MAX,
+                std::sync::Arc::new(crate::DspClock::new(u32::MAX)),
                 &AudioCaptureOptions {
                     format,
                     buffer_ms: u32::MAX

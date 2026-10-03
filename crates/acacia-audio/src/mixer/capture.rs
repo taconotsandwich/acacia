@@ -3,8 +3,8 @@
 //! A [`CaptureTap`] is a bus analyzer that copies every post-fader block
 //! into a ring; a writer thread drains the ring into the file through hound
 //! and closes the file when the game stops the capture or the tap is gone.
-//! The callback never allocates or blocks: a full ring drops frames and
-//! counts them.
+//! Real-time rendering never allocates or blocks: a full ring drops frames
+//! and counts them. Manual rendering waits for the writer to free capacity.
 
 use std::fs::File;
 use std::io::BufWriter;
@@ -18,6 +18,7 @@ use super::analysis::AudioAnalyzer;
 use crate::AudioError;
 use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition, RecordedFileWrite};
 
+mod manual;
 mod replay;
 mod snapshot;
 mod wave;
@@ -105,6 +106,7 @@ pub(crate) struct CaptureTap {
     channels: usize,
     sample_rate: u32,
     shared: Arc<CaptureShared>,
+    manual: Option<manual::WriterWait>,
 }
 
 impl AudioAnalyzer for CaptureTap {
@@ -135,12 +137,19 @@ impl AudioAnalyzer for CaptureTap {
                 return write;
             }
             if channels == self.channels && sample_rate == self.sample_rate {
-                let room = frames.min(self.producer.slots() / channels);
-                write.accepted = expected.map_or(room, |expected| expected.accepted.min(room));
-                let (_, remainder) = self
-                    .producer
-                    .push_partial_slice(&samples[..write.accepted * channels]);
-                debug_assert!(remainder.is_empty());
+                let target = expected.map_or(frames, |expected| expected.accepted.min(frames));
+                let samples = &samples[..target * channels];
+                write.accepted =
+                    if let Some(wait) = self.manual.as_ref().filter(|wait| wait.active()) {
+                        wait.push(&mut self.producer, &self.shared, samples, channels)
+                    } else {
+                        let room = target.min(self.producer.slots() / channels);
+                        let (_, remainder) = self
+                            .producer
+                            .push_partial_slice(&samples[..room * channels]);
+                        debug_assert!(remainder.is_empty());
+                        room
+                    };
             }
             if write.accepted < frames {
                 self.shared
@@ -230,20 +239,27 @@ impl Drop for CaptureHandle {
 pub(crate) fn start(
     path: &Path,
     layout: &crate::SpeakerLayout,
-    sample_rate: u32,
+    clock: Arc<crate::DspClock>,
     options: &AudioCaptureOptions,
 ) -> Result<(CaptureTap, CaptureHandle), AudioError> {
+    let sample_rate = clock.sample_rate();
     validate(options, sample_rate)?;
     let (writer, order) = wave::create(path, layout, sample_rate, options.format)?;
     let capacity = usize::try_from(u64::from(options.buffer_ms) * u64::from(sample_rate) / 1000)
         .map_err(|_| storage_error())?;
-    let (tap, consumer) = pair(layout, sample_rate, options, capacity)?;
+    let (mut tap, consumer) = pair(layout, sample_rate, options, capacity)?;
     let shared = Arc::clone(&tap.shared);
     let format = options.format;
     let thread_shared = Arc::clone(&shared);
+    let (progress, ready) = std::sync::mpsc::sync_channel(1);
     let writer = std::thread::Builder::new()
         .name("acacia-audio-capture".into())
-        .spawn(move || write_all(writer, consumer, &thread_shared, format, &order))?;
+        .spawn(move || write_all(writer, consumer, &thread_shared, format, &order, progress))?;
+    tap.manual = Some(manual::WriterWait::new(
+        clock,
+        writer.thread().clone(),
+        ready,
+    ));
     Ok((
         tap,
         CaptureHandle {
@@ -278,6 +294,7 @@ fn pair(
             channels,
             sample_rate,
             shared: Arc::new(CaptureShared::default()),
+            manual: None,
         },
         consumer,
     ))
@@ -321,6 +338,7 @@ fn write_all(
     shared: &CaptureShared,
     format: AudioCaptureFormat,
     order: &[usize],
+    progress: std::sync::mpsc::SyncSender<()>,
 ) {
     let channels = order.len();
     let mut scratch = vec![0.0_f32; consumer.buffer().capacity()];
@@ -332,10 +350,11 @@ fn write_all(
             if stopping || consumer.is_abandoned() {
                 break Ok(());
             }
-            std::thread::sleep(WRITER_NAP);
+            std::thread::park_timeout(WRITER_NAP);
             continue;
         }
         let (popped, _) = consumer.pop_partial_slice(&mut scratch[..samples]);
+        let _ = progress.try_send(());
         if let Err(error) = write_samples(&mut writer, popped, format, order) {
             break Err(error);
         }

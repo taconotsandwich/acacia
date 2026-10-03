@@ -34,7 +34,7 @@ impl AudioMixer {
         let (tap, handle) = capture::start(
             path,
             &self.resources.mix_layout,
-            self.resources.sample_rate,
+            Arc::clone(&self.clock),
             options,
         )?;
         let sent = self.sender.send(AudioCommand::SetBusAnalyzer {

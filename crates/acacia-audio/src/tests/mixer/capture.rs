@@ -15,6 +15,9 @@ const RATE: u32 = 48_000;
 const BLOCK: usize = 512;
 const SLOT: usize = 2;
 
+#[path = "capture_manual.rs"]
+mod manual;
+
 #[test]
 fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
     use crate::{AudioClipMetadata, Speaker, SpeakerLayout};
@@ -329,7 +332,7 @@ fn paused_and_finished_taps_do_not_allocate_or_accept_more_audio() {
     let (mut tap, handle) = capture::start(
         &file.0,
         &crate::SpeakerLayout::stereo(),
-        RATE,
+        Arc::new(crate::DspClock::new(RATE)),
         &float_options(),
     )
     .unwrap();
@@ -404,8 +407,13 @@ fn the_tap_never_allocates_on_the_callback() {
         buffer_ms: 10,
         ..float_options()
     };
-    let (mut tap, handle) =
-        capture::start(&file.0, &crate::SpeakerLayout::stereo(), RATE, &options).unwrap();
+    let (mut tap, handle) = capture::start(
+        &file.0,
+        &crate::SpeakerLayout::stereo(),
+        Arc::new(crate::DspClock::new(RATE)),
+        &options,
+    )
+    .unwrap();
     let block = clip(BLOCK);
     let operations = measure_memory_operations(|| {
         for _ in 0..4 {
@@ -431,7 +439,7 @@ fn a_block_of_another_shape_is_dropped() {
     let (mut tap, handle) = capture::start(
         &file.0,
         &crate::SpeakerLayout::stereo(),
-        RATE,
+        Arc::new(crate::DspClock::new(RATE)),
         &float_options(),
     )
     .unwrap();
