@@ -1,10 +1,7 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicU64, Ordering},
-};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::MidiMessage;
-use crate::{AudioError, AudioState, DspClock, ScheduledTime};
+use crate::{AudioError, AudioState, ScheduledTime};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MidiQueueOptions {
@@ -71,9 +68,7 @@ struct Pending {
 /// Polling delivers due messages in deadline/admission order. A device worker
 /// may poll this queue; it does not perform MIDI I/O on the audio callback.
 pub struct MidiScheduler {
-    clock: Arc<DspClock>,
-    generation: u64,
-    runtime: Option<(crate::state::AudioRuntimeControl, u64)>,
+    runtime: super::runtime::Runtime,
     options: MidiQueueOptions,
     pending: Vec<Pending>,
     status: MidiQueueStatus,
@@ -83,21 +78,18 @@ impl MidiScheduler {
     pub fn new(audio: &AudioState, options: MidiQueueOptions) -> Result<Self, AudioError> {
         options.validate()?;
         let value = Self {
-            clock: audio.clock_handle(),
-            generation: audio.schedule_generation(),
-            runtime: audio.runtime_lifecycle(),
+            runtime: super::runtime::Runtime::new(audio)?,
             options,
             pending: Vec::with_capacity(options.capacity as usize),
             status: Default::default(),
         };
-        value.require_active()?;
         Ok(value)
     }
 
     pub fn status(&self) -> MidiQueueStatus {
         MidiQueueStatus {
             pending: self.pending.len() as u32,
-            active: self.active(),
+            active: self.runtime.active(),
             ..self.status
         }
     }
@@ -120,8 +112,7 @@ impl MidiScheduler {
         at: ScheduledTime,
         message: MidiMessage,
     ) -> Result<MidiScheduleId, AudioError> {
-        self.require_active()?;
-        at.validate_clock(&self.clock, self.generation)?;
+        self.runtime.validate_time(&at)?;
         let bytes = message.as_bytes().len() as u64;
         if self.pending.len() == self.options.capacity as usize
             || self.status.pending_bytes + bytes > u64::from(self.options.max_bytes)
@@ -163,11 +154,11 @@ impl MidiScheduler {
     /// deadlines. Re-read musical deadlines each poll because tempo edits can
     /// change their order. Returned actual_sample exposes polling lateness.
     pub fn pop_due(&mut self) -> Result<Option<MidiDispatch>, AudioError> {
-        self.require_active()?;
-        if self.clock.is_paused() {
+        self.runtime.require_active()?;
+        if self.runtime.clock.is_paused() {
             return Ok(None);
         }
-        let now = self.clock.current_samples();
+        let now = self.runtime.clock.current_samples();
         let Some((index, sample, _)) = self
             .pending
             .iter()
@@ -188,19 +179,5 @@ impl MidiScheduler {
             actual_sample: now,
             message: event.message,
         }))
-    }
-
-    fn active(&self) -> bool {
-        self.runtime
-            .as_ref()
-            .is_none_or(|(control, generation)| control.current_generation() == *generation)
-    }
-
-    fn require_active(&self) -> Result<(), AudioError> {
-        if self.active() {
-            Ok(())
-        } else {
-            Err(super::invalid("audio runtime has been retired"))
-        }
     }
 }

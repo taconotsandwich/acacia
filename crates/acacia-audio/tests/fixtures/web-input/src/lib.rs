@@ -11,6 +11,8 @@ use acacia_audio::{
 use acacia_loader::plugin::AssetLoaderPlugin;
 use wasm_bindgen::prelude::*;
 
+mod midi;
+
 /// One page session: the app and what the page has read from the microphone.
 struct Session {
     app: App,

@@ -4,6 +4,10 @@ use proptest::prelude::*;
 #[path = "midi/schedule.rs"]
 mod schedule;
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[path = "midi/native.rs"]
+mod native;
+
 proptest! {
     #[test]
     fn wire_decoding_is_chunk_independent_for_arbitrary_input(

@@ -1,0 +1,91 @@
+use super::{MidiAccessState, MidiAccessStatus, MidiPortInfo, input::Producer};
+use crate::AudioError;
+
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_os = "ios"
+))]
+mod native;
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_os = "ios"
+))]
+pub(super) use native::{
+    Input, access_status, inputs, open_input, open_output, outputs, request_access,
+};
+
+#[cfg(target_arch = "wasm32")]
+mod web;
+#[cfg(target_arch = "wasm32")]
+pub(super) use web::{
+    Input, access_status, inputs, open_input, open_output, outputs, request_access,
+};
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) type OutputSink = Box<dyn Output + Send>;
+#[cfg(target_arch = "wasm32")]
+pub(super) type OutputSink = Box<dyn Output>;
+
+pub(super) trait Output {
+    fn ready(&self) -> Result<bool, AudioError> {
+        Ok(true)
+    }
+    fn send(&mut self, bytes: &[u8]) -> Result<(), AudioError>;
+}
+
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_os = "ios",
+    target_arch = "wasm32"
+)))]
+mod unavailable {
+    use super::*;
+    pub(crate) struct Input;
+    impl Input {
+        pub fn close(self) {}
+        pub fn ready(&self) -> Result<bool, AudioError> {
+            Err(error())
+        }
+    }
+    fn error() -> AudioError {
+        AudioError::Device("MIDI device backend is unavailable on this target".into())
+    }
+    pub(crate) fn access_status() -> MidiAccessStatus {
+        MidiAccessStatus {
+            state: MidiAccessState::Unsupported,
+            sysex_enabled: false,
+            last_error: None,
+        }
+    }
+    pub(crate) fn request_access(_: bool) -> Result<(), AudioError> {
+        Err(error())
+    }
+    pub(crate) fn inputs() -> Result<Vec<MidiPortInfo>, AudioError> {
+        Err(error())
+    }
+    pub(crate) fn outputs() -> Result<Vec<MidiPortInfo>, AudioError> {
+        Err(error())
+    }
+    pub(crate) fn open_input(_: &str, _: Producer) -> Result<(MidiPortInfo, Input), AudioError> {
+        Err(error())
+    }
+    pub(crate) fn open_output(_: &str) -> Result<(MidiPortInfo, OutputSink), AudioError> {
+        Err(error())
+    }
+}
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_os = "ios",
+    target_arch = "wasm32"
+)))]
+pub(super) use unavailable::{
+    Input, access_status, inputs, open_input, open_output, outputs, request_access,
+};

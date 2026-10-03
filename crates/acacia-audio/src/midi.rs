@@ -1,12 +1,69 @@
+mod backend;
 mod decoder;
+mod input;
 mod message;
+mod output;
+mod runtime;
 mod schedule;
 
 pub use decoder::{MidiDecoder, MidiDecoderStatus};
+pub use input::{MidiInput, MidiInputEvent, MidiInputEventInfo, MidiInputOptions, MidiInputStatus};
 pub use message::{MAX_MIDI_MESSAGE_BYTES, MidiMessage};
+pub use output::{MidiOutput, MidiOutputStatus};
 pub use schedule::{
     MidiDispatch, MidiQueueOptions, MidiQueueStatus, MidiScheduleId, MidiScheduler,
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MidiDirection {
+    Input,
+    Output,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MidiPortInfo {
+    /// Backend identity, interpreted together with direction, not a list index.
+    pub id: String,
+    pub name: String,
+    pub direction: MidiDirection,
+}
+
+pub struct MidiDevices;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MidiAccessState {
+    Unsupported,
+    Undetermined,
+    Pending,
+    Granted,
+    Denied,
+    Failed,
+}
+
+#[derive(Debug, Clone)]
+pub struct MidiAccessStatus {
+    pub state: MidiAccessState,
+    pub sysex_enabled: bool,
+    pub last_error: Option<String>,
+}
+
+impl MidiDevices {
+    pub fn access_status() -> MidiAccessStatus {
+        backend::access_status()
+    }
+    /// Request browser access, optionally including system-exclusive messages.
+    /// Native backends require no MIDI permission prompt. Enumerating ports
+    /// never implicitly requests permission.
+    pub fn request_access(sysex: bool) -> Result<(), crate::AudioError> {
+        backend::request_access(sysex)
+    }
+    pub fn inputs() -> Result<Vec<MidiPortInfo>, crate::AudioError> {
+        backend::inputs()
+    }
+    pub fn outputs() -> Result<Vec<MidiPortInfo>, crate::AudioError> {
+        backend::outputs()
+    }
+}
 
 fn invalid(reason: &'static str) -> crate::AudioError {
     crate::AudioError::InvalidParameter {
