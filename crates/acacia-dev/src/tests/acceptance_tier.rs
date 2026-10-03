@@ -96,8 +96,6 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
             "run",
             "-p",
             "acacia-dev",
-            "--target-dir",
-            "target/acacia-dev/acceptance-producer",
             "--",
             "acceptance-test-worker",
         ]
@@ -112,8 +110,6 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
             "run",
             "-p",
             "acacia-dev",
-            "--target-dir",
-            "target/acacia-dev/acceptance-producer",
             "--",
             "acceptance-wasm-bindgen",
         ]
@@ -128,8 +124,6 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
             "run",
             "-p",
             "acacia-dev",
-            "--target-dir",
-            "target/acacia-dev/acceptance-producer",
             "--",
             "acceptance-target-device-runner",
         ]
@@ -156,8 +150,6 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
                 "run",
                 "-p",
                 "acacia-dev",
-                "--target-dir",
-                "target/acacia-dev/acceptance-producer",
                 "--",
                 "acceptance-target-runtime-probe",
                 probe.name(),

@@ -35,7 +35,6 @@ const TARGET_RUNTIME_EXECUTABLE_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_RUNTI
 // Fixture executables are captured under the acceptance size cap, which measures
 // a shipped-shaped binary; the dev profile's debuginfo is not part of that shape.
 pub(crate) const FIXTURE_DEBUGINFO_ENV: &str = "CARGO_PROFILE_DEV_DEBUG";
-const ACCEPTANCE_PRODUCER_TARGET: &str = "target/acacia-dev/acceptance-producer";
 
 fn acceptance_cli_step() -> Step {
     Step::command(
@@ -95,8 +94,6 @@ fn acceptance_test_worker_step() -> Step {
             "run",
             "-p",
             "acacia-dev",
-            "--target-dir",
-            ACCEPTANCE_PRODUCER_TARGET,
             "--",
             "acceptance-test-worker",
         ],
@@ -116,8 +113,6 @@ fn acceptance_wasm_bindgen_step() -> Step {
             "run",
             "-p",
             "acacia-dev",
-            "--target-dir",
-            ACCEPTANCE_PRODUCER_TARGET,
             "--",
             "acceptance-wasm-bindgen",
         ],
@@ -137,8 +132,6 @@ fn acceptance_target_device_runner_step() -> Step {
             "run",
             "-p",
             "acacia-dev",
-            "--target-dir",
-            ACCEPTANCE_PRODUCER_TARGET,
             "--",
             "acceptance-target-device-runner",
         ],
@@ -171,8 +164,6 @@ fn acceptance_target_runtime_step(probe: TargetRuntimeProbe) -> Step {
             "run",
             "-p",
             "acacia-dev",
-            "--target-dir",
-            ACCEPTANCE_PRODUCER_TARGET,
             "--",
             "acceptance-target-runtime-probe",
             probe.name(),

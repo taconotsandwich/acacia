@@ -282,16 +282,16 @@ fn prewarm_knows_every_flag_of_every_compiling_catalog_step() {
 #[test]
 fn prewarm_run_step_preserves_its_explicit_target_directory() {
     let commands = derive_all(vec![test_step(
-        "acceptance test-worker producer",
+        "synthetic producer with a private build folder",
         "cargo",
         vec![
             "run",
             "-p",
             "acacia-dev",
             "--target-dir",
-            "target/acacia-dev/acceptance-producer",
+            "target/synthetic-producer",
             "--",
-            "acceptance-test-worker",
+            "synthetic-producer",
         ],
     )]);
 
@@ -302,7 +302,7 @@ fn prewarm_run_step_preserves_its_explicit_target_directory() {
             "-p",
             "acacia-dev",
             "--target-dir",
-            "target/acacia-dev/acceptance-producer",
+            "target/synthetic-producer",
         ]
     );
 }
