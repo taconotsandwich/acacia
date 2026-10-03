@@ -3,7 +3,7 @@ use crate::verify::evidence::{CargoTestTarget, LibtestSelection, LibtestSuite};
 use crate::verify::step::{Step, StepRunConfig};
 
 const STEP_ID: StepId = StepId::new("test.fixture");
-const STDERR: &str = "Running unittests src/lib.rs (/tmp/fixture-0123456789abcdef)\n";
+const STDERR: &str = "Running unittests src/lib.rs (target/debug/deps/fixture-0123456789abcdef)\n";
 
 fn policy() -> EvidencePolicy {
     EvidencePolicy::libtest(
@@ -20,6 +20,7 @@ fn malformed_libtest_is_unreadable_while_red_remains_failed() {
         QualificationInput {
             step_id: STEP_ID,
             repository_root: Path::new("."),
+            target_directory: Path::new("./target"),
             process_success: true,
             process_failure: None,
             stdout: Some(malformed),
@@ -49,6 +50,7 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
         QualificationInput {
             step_id: STEP_ID,
             repository_root: Path::new("."),
+            target_directory: Path::new("./target"),
             process_success: false,
             process_failure: Some("exited with status 1"),
             stdout: Some(red),

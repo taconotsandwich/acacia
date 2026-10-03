@@ -6,7 +6,6 @@ use std::{
 };
 
 use crate::test_artifacts::{capture_cargo_artifacts, publish_executable, CargoArtifactSelector};
-use crate::verify::current_host_triple;
 
 #[cfg(windows)]
 pub(crate) const IMPORT_FIXTURE_WORKER: &str =
@@ -91,7 +90,7 @@ const BUILD_LIBTEST_HOST_ARTIFACTS: CargoArtifactSelector<'static> = CargoArtifa
 pub(crate) fn provision_coreclr_import_fixture(args: Vec<String>) -> Result<(), String> {
     require_staged_source("coreclr-import-fixture", &args)?;
     let root = super::workspace_root()?;
-    let mut command = locate_coreclr_libtest_hosts(&root)?;
+    let mut command = locate_coreclr_libtest_hosts(&root);
     let directories = libtest_host_directories(&CORECLR_LIBTEST_HOST_ARTIFACTS, &mut command)?;
     publish_worker_siblings(
         CORECLR_FIXTURE_LABEL,
@@ -103,7 +102,7 @@ pub(crate) fn provision_coreclr_import_fixture(args: Vec<String>) -> Result<(), 
 pub(crate) fn provision_build_import_fixture(args: Vec<String>) -> Result<(), String> {
     require_staged_source("build-import-fixture", &args)?;
     let root = super::workspace_root()?;
-    let mut command = locate_build_libtest_hosts(&root)?;
+    let mut command = locate_build_libtest_hosts(&root);
     let directories = libtest_host_directories(&BUILD_LIBTEST_HOST_ARTIFACTS, &mut command)?;
     publish_worker_siblings(
         BUILD_FIXTURE_LABEL,
@@ -149,37 +148,30 @@ fn libtest_host_directories(
     Ok(directories)
 }
 
-// Cargo, not this harness, decides where a libtest host lands; the same host
-// pin `verify::step` puts on the executing steps makes it answer for the exact
-// directory those steps will run from.
-fn host_pinned_cargo_test(label: &str, root: &Path) -> Result<Command, String> {
-    let target = current_host_triple().ok_or_else(|| {
-        format!(
-            "{label} fixture provisioning is unsupported on {} {}",
-            std::env::consts::OS,
-            std::env::consts::ARCH
-        )
-    })?;
+// Cargo, not this harness, decides where a libtest host lands; removing the
+// target the way `verify::step` does for the executing steps makes it answer
+// for the exact directory those steps will run from.
+fn host_cargo_test(root: &Path) -> Command {
     let mut command = Command::new("cargo");
     command
         .current_dir(root)
-        .env("CARGO_BUILD_TARGET", target)
+        .env_remove("CARGO_BUILD_TARGET")
         .arg("test");
-    Ok(command)
+    command
 }
 
-fn locate_coreclr_libtest_hosts(root: &Path) -> Result<Command, String> {
-    let mut command = host_pinned_cargo_test("CoreCLR", root)?;
+fn locate_coreclr_libtest_hosts(root: &Path) -> Command {
+    let mut command = host_cargo_test(root);
     command.args(["-p", "acacia-editor-runtime", "-p", "acacia-play-child"]);
     for &host in CORECLR_LIBTEST_HOSTS {
         command.args(["--test", host]);
     }
     command.args(["--no-run", "--message-format=json-render-diagnostics"]);
-    Ok(command)
+    command
 }
 
-fn locate_build_libtest_hosts(root: &Path) -> Result<Command, String> {
-    let mut command = host_pinned_cargo_test("acacia-build", root)?;
+fn locate_build_libtest_hosts(root: &Path) -> Command {
+    let mut command = host_cargo_test(root);
     command.args([
         "-p",
         "acacia-build",
@@ -187,7 +179,7 @@ fn locate_build_libtest_hosts(root: &Path) -> Result<Command, String> {
         "--no-run",
         "--message-format=json-render-diagnostics",
     ]);
-    Ok(command)
+    command
 }
 
 fn publish_worker_siblings(

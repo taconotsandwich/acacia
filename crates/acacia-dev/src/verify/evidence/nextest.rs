@@ -1,9 +1,13 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use roxmltree::Node;
 use serde::Deserialize;
 
 use super::{current_host_triple, CargoTestTarget, EvidenceArtifact, LibtestTarget};
+use crate::cargo_target::host_test_deps;
 
 pub(crate) const INVENTORY: &str = "nextest-inventory.json";
 pub(crate) const JUNIT: &str = "nextest-junit.xml";
@@ -22,6 +26,7 @@ struct Suite {
     package_name: String,
     binary_id: String,
     binary_name: String,
+    binary_path: String,
     kind: String,
     status: String,
     testcases: BTreeMap<String, Test>,
@@ -117,11 +122,23 @@ fn validate_inventory(inventory: &Inventory, target: &LibtestTarget) -> Result<(
     if host.is_none() || host != current_host_triple() {
         return Err("nextest inventory host does not match the verifier host".into());
     }
+    let host_deps = inventory
+        .rust_build_meta
+        .get("target-directory")
+        .and_then(serde_json::Value::as_str)
+        .map(|target_directory| host_test_deps(Path::new(target_directory)))
+        .ok_or("nextest inventory omitted its target directory")?;
     let mut seen = BTreeSet::new();
     let mut total = 0;
     for (id, suite) in &inventory.rust_suites {
         if id != &suite.binary_id || suite.status != "listed" {
             return Err(format!("nextest binary {id} was not completely listed"));
+        }
+        if Path::new(&suite.binary_path).parent() != Some(host_deps.as_path()) {
+            return Err(format!(
+                "nextest binary {id} was not built for the host in {}",
+                host_deps.display()
+            ));
         }
         let requirement = target
             .required_suites

@@ -25,10 +25,13 @@ mod acceptance_process_evidence_tests {
 if [ \"$#\" -ne 5 ] || [ \"$1\" != \"test\" ] || [ \"$2\" != \"-p\" ] || [ \"$3\" != \"acacia-acceptance\" ] || [ \"$4\" != \"--test\" ] || [ \"$5\" != \"acceptance\" ]; then
     exit 64
 fi
+printf '     Running tests/acceptance.rs (%s)\\n' \"$ACACIA_ACCEPTANCE_RUNNER\" >&2
 /bin/cp \"$ACACIA_ACCEPTANCE_FIXTURE\" \"$ACACIA_ACCEPTANCE_EVIDENCE\"
 printf '%s\\n' \"$ACACIA_ACCEPTANCE_MARKER\"
 exit \"$ACACIA_ACCEPTANCE_EXIT\"
 ";
+
+    const HOST_RUNNER: &str = "target/debug/deps/acceptance-0123456789abcdef";
 
     struct ProcessCase {
         fixture: &'static [u8],
@@ -40,6 +43,15 @@ exit \"$ACACIA_ACCEPTANCE_EXIT\"
         case: &ProcessCase,
         stale: Option<&[u8]>,
         partition: AcceptancePartition,
+    ) -> (StepOutcome, Option<String>, Vec<u8>) {
+        run_case_announcing(case, stale, partition, HOST_RUNNER)
+    }
+
+    fn run_case_announcing(
+        case: &ProcessCase,
+        stale: Option<&[u8]>,
+        partition: AcceptancePartition,
+        runner: &'static str,
     ) -> (StepOutcome, Option<String>, Vec<u8>) {
         let root = tempfile::tempdir().unwrap();
         fs::write(root.path().join(SOURCE), case.fixture).unwrap();
@@ -68,6 +80,8 @@ exit \"$ACACIA_ACCEPTANCE_EXIT\"
         .with_env("PATH", ".")
         .with_env("ACACIA_ACCEPTANCE_MARKER", case.marker)
         .with_env("ACACIA_ACCEPTANCE_EXIT", case.exit)
+        .with_env("ACACIA_ACCEPTANCE_RUNNER", runner)
+        .with_workspace_env("CARGO_TARGET_DIR", "target")
         .with_workspace_env("ACACIA_ACCEPTANCE_FIXTURE", SOURCE)
         .with_workspace_env("ACACIA_ACCEPTANCE_EVIDENCE", OUTPUT)
         .producing_workspace_evidence(OUTPUT);
@@ -108,6 +122,27 @@ exit \"$ACACIA_ACCEPTANCE_EXIT\"
             assert!(evidence.is_none());
             assert_eq!(output, case.fixture);
         }
+    }
+
+    #[test]
+    fn an_acceptance_runner_outside_the_host_tree_cannot_qualify() {
+        let passed = ProcessCase {
+            fixture: PASSED,
+            marker: PASSED_MARKER,
+            exit: "0",
+        };
+        let (outcome, evidence, _) = run_case_announcing(
+            &passed,
+            None,
+            AcceptancePartition::Headless,
+            "target/aarch64-apple-darwin/debug/deps/acceptance-0123456789abcdef",
+        );
+
+        let StepOutcome::Failed(reason) = outcome else {
+            panic!("an acceptance runner built for an explicit target must fail");
+        };
+        assert!(reason.contains("was not built for the host"), "{reason}");
+        assert!(evidence.is_none());
     }
 
     #[test]

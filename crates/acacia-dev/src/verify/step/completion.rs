@@ -1,4 +1,8 @@
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::BTreeMap,
+    ffi::OsStr,
+    path::{Path, PathBuf},
+};
 
 use super::super::{
     artifact::{required_artifacts_unchanged, validate_output_artifact},
@@ -7,6 +11,7 @@ use super::super::{
     step_support::{read_evidence_artifacts, StepLogFiles},
 };
 use super::{review, Step};
+use crate::cargo_target::{cargo_target_dir, configured_target_dir};
 
 pub(super) struct ArtifactInputs<'a> {
     pub(super) required_before: &'a BTreeMap<String, String>,
@@ -80,6 +85,7 @@ pub(super) fn assess(
                 review::QualificationInput {
                     step_id: step.id,
                     repository_root: root,
+                    target_directory: &target_directory(step, root),
                     process_success,
                     process_failure,
                     stdout: stdout.as_deref(),
@@ -90,6 +96,23 @@ pub(super) fn assess(
                 },
             )
         }
+    }
+}
+
+/// The target folder of the step's cargo: its own `CARGO_TARGET_DIR`, applied
+/// last, or else the one it inherits from the verifier.
+fn target_directory(step: &Step, root: &Path) -> PathBuf {
+    let declared = step
+        .env
+        .iter()
+        .chain(&step.workspace_env)
+        .rev()
+        .find(|(key, _)| *key == "CARGO_TARGET_DIR")
+        .map(|(_, value)| OsStr::new(*value));
+    if declared.is_some() || step.removed_env.contains(&"CARGO_TARGET_DIR") {
+        configured_target_dir(root, declared)
+    } else {
+        cargo_target_dir(root)
     }
 }
 

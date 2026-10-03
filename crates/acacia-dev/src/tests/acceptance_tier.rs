@@ -515,7 +515,10 @@ fn acceptance_gate_cannot_inherit_external_execution_selection() {
                     .env
                     .iter()
                     .all(|(key, _)| *key != "ACACIA_ACCEPTANCE_TARGET"));
-                assert_eq!(step.removed_env, vec!["ACACIA_ACCEPTANCE_TARGET"]);
+                assert_eq!(
+                    step.removed_env,
+                    vec!["CARGO_BUILD_TARGET", "ACACIA_ACCEPTANCE_TARGET"]
+                );
             }
         }
     }

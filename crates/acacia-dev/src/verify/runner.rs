@@ -170,6 +170,18 @@ fn run_with_output(
                 reason,
             );
         }
+        if steps.iter().any(Step::builds_host_tests) {
+            if let Some(reason) = crate::cargo_target::rustc_host_error(&root) {
+                return report_initialization_failure(
+                    output,
+                    &options,
+                    &log_dir,
+                    "verify.rustc-host",
+                    "Rust toolchain host",
+                    reason,
+                );
+            }
+        }
     }
     let validate_cargo_inventory = |output: &mut dyn Write| {
         if let Err(reason) = validate_cargo_test_catalog(&root, &catalog_steps) {

@@ -2,6 +2,7 @@ use super::{
     super::{CargoTestTarget, LibtestSuite},
     error::LibtestError,
 };
+use crate::cargo_target::HostArtifactTree;
 
 struct RawSuiteIdentity {
     target: String,
@@ -11,6 +12,7 @@ struct RawSuiteIdentity {
 pub(super) fn parse_suite_identities(
     stderr: &str,
     requirements: &[LibtestSuite],
+    tree: HostArtifactTree<'_>,
 ) -> Result<Vec<String>, LibtestError> {
     let mut identities = Vec::new();
     for line in stderr.lines().map(str::trim) {
@@ -23,6 +25,12 @@ pub(super) fn parse_suite_identities(
                     "malformed cargo test target executable announcement: {line}"
                 ))
             })?;
+            if !tree.holds(executable) {
+                return Err(LibtestError::policy_mismatch(format!(
+                    "cargo test executable `{executable}` was not built for the host in {}",
+                    tree.host_deps().display()
+                )));
+            }
             Some(RawSuiteIdentity {
                 target: parse_running_target(descriptor)?,
                 runner: runner_target_name(executable)?,

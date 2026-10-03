@@ -383,12 +383,12 @@ fn gpu_qualification_steps_enable_required_hardware_mode_exactly_once() {
 
 #[test]
 fn fingerprints_and_plan_json_include_id_and_evidence_policy() {
-    let step_with_evidence = || {
+    let step_with_args = |args: Vec<&'static str>| {
         Step::command(
             "test.plan-evidence",
             "human readable plan step",
             "cargo",
-            vec!["test", "-p", "fixture-package", "--lib", "contract::"],
+            args,
         )
         .with_evidence(EvidencePolicy::libtest(
             LibtestSelection::new(Some("contract::"), false, false),
@@ -399,24 +399,32 @@ fn fingerprints_and_plan_json_include_id_and_evidence_policy() {
             ],
         ))
     };
+    let step_with_evidence =
+        || step_with_args(vec!["test", "-p", "fixture-package", "--lib", "contract::"]);
     let step = step_with_evidence();
-    let declared_targets = step
-        .env
-        .iter()
-        .filter(|(name, _)| *name == "CARGO_BUILD_TARGET")
-        .map(|(_, value)| *value)
-        .collect::<Vec<_>>();
-    assert_eq!(
-        declared_targets,
-        current_host_triple().into_iter().collect::<Vec<_>>(),
-        "exact libtest evidence must pin Cargo to the modeled native host"
-    );
-    let overridden = step_with_evidence()
-        .with_env("CARGO_BUILD_TARGET", "substituted-target");
+    assert_eq!(step.removed_env, ["CARGO_BUILD_TARGET"]);
     assert!(
-        overridden.configuration_error().is_some(),
-        "a later environment override must not detach the command from its modeled host"
+        !step.env.iter().any(|(name, _)| *name == "CARGO_BUILD_TARGET"),
+        "host test evidence must build into the host artifact tree"
     );
+    assert_eq!(step.configuration_error(), None);
+    for overridden in [
+        step_with_evidence().with_env("CARGO_BUILD_TARGET", "substituted-target"),
+        step_with_evidence().with_env("cargo_build_target", "substituted-target"),
+        step_with_evidence().with_workspace_env("CARGO_BUILD_TARGET", "substituted-target"),
+    ] {
+        assert!(
+            overridden.configuration_error().is_some(),
+            "a later environment override must not move the tests out of the host tree"
+        );
+    }
+    for target in [
+        vec!["test", "--target", "x86_64-unknown-linux-gnu", "-p", "fixture-package", "--lib", "contract::"],
+        vec!["test", "--target=x86_64-unknown-linux-gnu", "-p", "fixture-package", "--lib", "contract::"],
+    ] {
+        let reason = step_with_args(target).configuration_error().unwrap();
+        assert!(reason.contains("explicit --target"), "{reason}");
+    }
     let salt = step.fingerprint_salt(step.timeout);
     assert!(salt.contains("step_id=test.plan-evidence"));
     assert!(salt.contains("evidence=libtest-target:"));

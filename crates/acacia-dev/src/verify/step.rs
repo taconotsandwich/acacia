@@ -14,7 +14,7 @@ use super::{
         validate_artifact_content, ArtifactKind, WorkspaceArtifact,
     },
     cache::file_digest,
-    evidence::{current_host_triple, is_test_command, EvidencePolicy, ModeledHostScope, StepId},
+    evidence::{is_test_command, EvidencePolicy, ModeledHostScope, StepId},
     process::spawn_isolated_process,
     report::{StepOutcome, StepReport},
     step_support::StepLogFiles,
@@ -171,17 +171,20 @@ impl Step {
     }
 
     pub(crate) fn with_evidence(mut self, evidence_policy: EvidencePolicy) -> Self {
-        if self.program == "cargo"
-            && (evidence_policy.is_libtest() || evidence_policy.is_acceptance_artifact())
-        {
-            self.env.retain(|(key, _)| *key != "CARGO_BUILD_TARGET");
-            if let Some(target) = current_host_triple() {
-                self.env.push(("CARGO_BUILD_TARGET", target));
-            }
-        }
         self.evidence_policy = evidence_policy;
         self.retain_evidence_for_kind();
+        // Host tests share the host artifact tree that run, check and clippy
+        // steps build into; an inherited target would split them off into
+        // `target/<triple>`. The evidence checks where the executables ran from.
+        if self.builds_host_tests() && !self.removed_env.contains(&"CARGO_BUILD_TARGET") {
+            self.removed_env.push("CARGO_BUILD_TARGET");
+        }
         self
+    }
+
+    pub(crate) fn builds_host_tests(&self) -> bool {
+        self.program == "cargo"
+            && (self.evidence_policy.is_libtest() || self.evidence_policy.is_acceptance_artifact())
     }
 
     pub(crate) fn with_artifact_evidence(self) -> Self {

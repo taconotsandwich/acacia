@@ -9,6 +9,7 @@ use qualification::parse_suite_identities;
 use tolerated_failures::{production_ledger, reconcile_with, ObservedTest, ToleratedFailure};
 
 use super::{LibtestSuite, LibtestTarget, StepId};
+use crate::cargo_target::HostArtifactTree;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum TestStatus {
@@ -86,6 +87,7 @@ impl SuiteObservation {
 pub(super) fn qualify_libtest(
     step_id: StepId,
     target: &LibtestTarget,
+    tree: HostArtifactTree<'_>,
     process_success: bool,
     stdout: Option<&str>,
     stderr: Option<&str>,
@@ -93,6 +95,7 @@ pub(super) fn qualify_libtest(
     qualify_libtest_with_ledger(
         step_id,
         target,
+        tree,
         process_success,
         stdout,
         stderr,
@@ -103,12 +106,13 @@ pub(super) fn qualify_libtest(
 fn qualify_libtest_with_ledger(
     step_id: StepId,
     target: &LibtestTarget,
+    tree: HostArtifactTree<'_>,
     process_success: bool,
     stdout: Option<&str>,
     stderr: Option<&str>,
     ledger: &[ToleratedFailure],
 ) -> Result<String, LibtestError> {
-    let (observation, identities) = observe_libtest(target, stdout, stderr)?;
+    let (observation, identities) = observe_libtest(target, tree, stdout, stderr)?;
     let tolerated = qualify_required_suites(
         step_id,
         &observation,
@@ -140,6 +144,7 @@ fn qualify_libtest_with_ledger(
 
 fn observe_libtest(
     target: &LibtestTarget,
+    tree: HostArtifactTree<'_>,
     stdout: Option<&str>,
     stderr: Option<&str>,
 ) -> Result<(LibtestObservation, Vec<String>), LibtestError> {
@@ -150,7 +155,7 @@ fn observe_libtest(
         LibtestError::malformed("evidence policy requires captured stdout and stderr logs")
     })?;
     let observation = LibtestObservation::parse(stdout)?;
-    let identities = parse_suite_identities(stderr, &target.required_suites)?;
+    let identities = parse_suite_identities(stderr, &target.required_suites, tree)?;
     if identities.len() != observation.suites.len() {
         return Err(LibtestError::malformed(format!(
             "cargo announced {} test targets but libtest emitted {} suites",

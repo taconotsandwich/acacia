@@ -15,6 +15,7 @@ mod acceptance_catalog;
 mod actions;
 mod bench;
 mod cargo_hack;
+mod cargo_target;
 mod complexity;
 mod copyleft;
 #[cfg(test)]

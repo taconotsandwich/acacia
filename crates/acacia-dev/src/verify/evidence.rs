@@ -41,6 +41,7 @@ pub(crate) use self::libtest_contract::{
 };
 pub(crate) use self::step_id::{valid_step_id, StepId};
 use super::capability::RequiredCapabilityKind;
+use crate::cargo_target::HostArtifactTree;
 
 pub(crate) struct EvidenceArtifact<'a> {
     pub(crate) path: &'static str,
@@ -51,6 +52,7 @@ pub(crate) struct EvidenceArtifact<'a> {
 pub(crate) struct CompletedProcessEvidence<'a> {
     pub(crate) step_id: StepId,
     pub(crate) repository_root: &'a Path,
+    pub(crate) target_directory: &'a Path,
     pub(crate) process_success: bool,
     pub(crate) stdout: Option<&'a str>,
     pub(crate) stderr: Option<&'a str>,
@@ -515,6 +517,7 @@ impl EvidencePolicy {
         self.qualify_completed_process(CompletedProcessEvidence {
             step_id: StepId::new("test.fixture"),
             repository_root: Path::new("."),
+            target_directory: Path::new("./target"),
             process_success: true,
             stdout,
             stderr,
@@ -532,6 +535,7 @@ impl EvidencePolicy {
         let CompletedProcessEvidence {
             step_id,
             repository_root,
+            target_directory,
             process_success,
             stdout,
             stderr,
@@ -539,13 +543,17 @@ impl EvidencePolicy {
             produced_artifacts,
             required_artifacts,
         } = input;
+        let tree = HostArtifactTree {
+            root: repository_root,
+            target_dir: target_directory,
+        };
         match self {
             Self::KaniProof => kani::qualify(input).map_err(Into::into),
             Self::MaintenanceCommand => Ok("qualified by command exit contract".to_string()),
             Self::CompileOnly => Ok("qualified as compile-only; no tests claimed".to_string()),
             Self::LibtestTarget(target) => match target.runner {
                 LibtestRunner::Cargo => {
-                    qualify_libtest(step_id, target, process_success, stdout, stderr)
+                    qualify_libtest(step_id, target, tree, process_success, stdout, stderr)
                         .map_err(Into::into)
                 }
                 LibtestRunner::Nextest => {
@@ -557,7 +565,7 @@ impl EvidencePolicy {
             }
             Self::AcceptanceArtifact(artifact) => qualify_acceptance_artifact(
                 artifact,
-                repository_root,
+                tree,
                 process_success,
                 stdout,
                 stderr,
@@ -573,16 +581,7 @@ impl EvidencePolicy {
             }
             Self::RequiredCapability(required) => required
                 .oracle
-                .qualify_completed_process(CompletedProcessEvidence {
-                    step_id,
-                    repository_root,
-                    process_success,
-                    stdout,
-                    stderr,
-                    artifacts,
-                    produced_artifacts,
-                    required_artifacts,
-                })
+                .qualify_completed_process(input)
                 .map(|detail| format!("{} capability: {detail}", required.capability.as_str())),
         }
     }

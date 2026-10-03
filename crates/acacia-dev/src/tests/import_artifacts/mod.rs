@@ -16,15 +16,7 @@ fn staged_source(directory: &Path) -> PathBuf {
     source
 }
 
-fn pinned_command_arguments(command: Result<Command, String>) -> Option<Vec<String>> {
-    let Some(target) = current_host_triple() else {
-        assert!(
-            command.is_err(),
-            "an unmodeled host must refuse to stage instead of guessing a directory"
-        );
-        return None;
-    };
-    let command = command.unwrap();
+fn host_command_arguments(command: &Command) -> Vec<String> {
     let environment = command
         .get_envs()
         .map(|(key, value)| {
@@ -34,28 +26,18 @@ fn pinned_command_arguments(command: Result<Command, String>) -> Option<Vec<Stri
             )
         })
         .collect::<Vec<_>>();
-    assert_eq!(
-        environment,
-        [("CARGO_BUILD_TARGET".to_owned(), Some(target.to_owned()))]
-    );
+    assert_eq!(environment, [("CARGO_BUILD_TARGET".to_owned(), None)]);
     assert_eq!(command.get_current_dir(), Some(Path::new("/workspace")));
-    Some(
-        command
-            .get_args()
-            .map(|arg| arg.to_string_lossy().into_owned())
-            .collect::<Vec<_>>(),
-    )
+    command
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
 }
 
 #[test]
-fn the_locate_command_pins_the_libtest_host_target() {
-    let Some(args) =
-        pinned_command_arguments(locate_coreclr_libtest_hosts(Path::new("/workspace")))
-    else {
-        return;
-    };
+fn the_locate_command_builds_the_libtest_hosts_for_the_host() {
     assert_eq!(
-        args,
+        host_command_arguments(&locate_coreclr_libtest_hosts(Path::new("/workspace"))),
         [
             "test",
             "-p",
@@ -75,12 +57,8 @@ fn the_locate_command_pins_the_libtest_host_target() {
         ]
     );
 
-    let Some(args) = pinned_command_arguments(locate_build_libtest_hosts(Path::new("/workspace")))
-    else {
-        return;
-    };
     assert_eq!(
-        args,
+        host_command_arguments(&locate_build_libtest_hosts(Path::new("/workspace"))),
         [
             "test",
             "-p",

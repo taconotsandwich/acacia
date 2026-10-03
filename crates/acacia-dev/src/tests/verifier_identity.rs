@@ -254,6 +254,7 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/actions/catalog/first.rs",
         "crates/acacia-dev/src/actions/catalog/second.rs",
         "crates/acacia-dev/src/cargo_hack.rs",
+        "crates/acacia-dev/src/cargo_target.rs",
         "crates/acacia-dev/src/complexity.rs",
         "crates/acacia-dev/src/dev_tools.rs",
         "crates/acacia-dev/src/managed_contract.rs",

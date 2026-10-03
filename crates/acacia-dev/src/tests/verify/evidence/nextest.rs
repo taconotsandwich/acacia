@@ -4,10 +4,14 @@ use serde_json::{json, Value};
 
 fn inventory() -> Value {
     json!({
-        "rust-build-meta": {"platforms": {"host": {"platform": {"triple": current_host_triple().unwrap()}}}},
+        "rust-build-meta": {
+            "target-directory": "/workspace/target",
+            "platforms": {"host": {"platform": {"triple": current_host_triple().unwrap()}}}
+        },
         "test-count": 2,
         "rust-suites": {"fixture": {
-            "package-name": "fixture", "binary-id": "fixture", "binary-name": "fixture", "kind": "lib", "status": "listed",
+            "package-name": "fixture", "binary-id": "fixture", "binary-name": "fixture",
+            "binary-path": "/workspace/target/debug/deps/fixture-0123456789abcdef", "kind": "lib", "status": "listed",
             "testcases": {
                 "passes": {"kind": "test", "ignored": false, "filter-match": {"status": "matches"}},
                 "ignored": {"kind": "test", "ignored": true, "filter-match": {"status": "mismatch", "reason": "ignored"}}
@@ -72,6 +76,16 @@ fn reconciles_every_listed_test_with_its_junit_outcome() {
 #[test]
 fn rejects_wrong_suite_host_and_unmodeled_selection() {
     for (pointer, value) in [
+        (
+            "/rust-suites/fixture/binary-path",
+            json!("/workspace/target/aarch64-apple-darwin/debug/deps/fixture-0123456789abcdef"),
+        ),
+        (
+            "/rust-suites/fixture/binary-path",
+            json!("/elsewhere/debug/deps/fixture-0123456789abcdef"),
+        ),
+        ("/rust-build-meta/target-directory", json!("/elsewhere")),
+        ("/rust-build-meta/target-directory", Value::Null),
         ("/rust-suites/fixture/binary-name", json!("wrong")),
         ("/rust-suites/fixture/package-name", json!("wrong")),
         ("/rust-suites/fixture/status", json!("skipped")),

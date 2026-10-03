@@ -1,12 +1,13 @@
 use std::{
     collections::BTreeMap,
-    env, fs,
+    fs,
     path::{Path, PathBuf},
 };
 
 use serde::{Deserialize, Serialize};
 
 use super::options::BaselineMode;
+use crate::cargo_target::cargo_target_dir;
 
 #[path = "baseline/aggregation.rs"]
 mod aggregation;
@@ -17,7 +18,6 @@ pub(super) use aggregation::Measurements;
 use comparison::{compare, validate_confidence_interval};
 
 const BASELINE_SCHEMA_VERSION: u32 = 3;
-const DEFAULT_TARGET_DIR: &str = "target";
 const IGNORED_CRITERION_DIRECTORIES: [&str; 3] = ["report", "base", "change"];
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -108,20 +108,6 @@ pub(super) fn apply(
     match mode {
         BaselineMode::Record => record(&path, &selected),
         BaselineMode::Compare => compare(&path, &selected, regression_threshold, spread_bound),
-    }
-}
-
-fn cargo_target_dir(root: &Path) -> PathBuf {
-    match env::var_os("CARGO_TARGET_DIR") {
-        Some(configured) => {
-            let configured = PathBuf::from(configured);
-            if configured.is_absolute() {
-                configured
-            } else {
-                root.join(configured)
-            }
-        }
-        None => root.join(DEFAULT_TARGET_DIR),
     }
 }
 

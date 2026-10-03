@@ -8,6 +8,7 @@ use super::super::{
 pub(super) struct QualificationInput<'a> {
     pub(super) step_id: StepId,
     pub(super) repository_root: &'a Path,
+    pub(super) target_directory: &'a Path,
     pub(super) process_success: bool,
     pub(super) process_failure: Option<&'a str>,
     pub(super) stdout: Option<&'a str>,
@@ -25,6 +26,7 @@ pub(super) fn qualify(
         step_id,
         process_success,
         repository_root,
+        target_directory,
         process_failure,
         stdout,
         stderr,
@@ -35,6 +37,7 @@ pub(super) fn qualify(
     let completed_process = CompletedProcessEvidence {
         step_id,
         repository_root,
+        target_directory,
         process_success,
         stdout,
         stderr,

@@ -1,7 +1,16 @@
 use super::{
-    captured_output, qualify_acceptance_artifact, require_exact_marker, require_matching_outcomes,
-    AcceptanceArtifact, EvidenceArtifact, Path,
+    captured_output, qualify_acceptance_artifact, require_exact_marker, require_host_runner,
+    require_matching_outcomes, AcceptanceArtifact, EvidenceArtifact, HostArtifactTree, Path,
 };
+
+fn tree() -> HostArtifactTree<'static> {
+    HostArtifactTree {
+        root: Path::new("."),
+        target_dir: Path::new("./target"),
+    }
+}
+const RUNNER: &str =
+    "     Running tests/acceptance.rs (target/debug/deps/acceptance-0123456789abcdef)";
 
 #[test]
 fn exact_document_marker_is_required_once_across_captured_output() {
@@ -23,6 +32,25 @@ fn exact_document_marker_is_required_once_across_captured_output() {
     ] {
         let duplicate = require_exact_marker(&output, prefix, marker).unwrap_err();
         assert!(duplicate.contains("2 final-marker lines"), "{duplicate}");
+    }
+}
+
+#[test]
+fn the_acceptance_runner_is_the_host_build_cargo_announced_first() {
+    assert_eq!(require_host_runner(tree(), Some(RUNNER)), Ok(()));
+    let nested = format!("{RUNNER}\n     Running `target/aarch64-apple-darwin/debug/probe`");
+    assert_eq!(require_host_runner(tree(), Some(&nested)), Ok(()));
+    for (stderr, expected) in [
+        (None, "omitted cargo's test executable announcement"),
+        (Some("   Compiling acacia-acceptance"), "omitted cargo's test executable announcement"),
+        (Some("     Running acceptance"), "malformed cargo test executable announcement"),
+        (
+            Some("     Running tests/acceptance.rs (target/aarch64-apple-darwin/debug/deps/acceptance-0123456789abcdef)"),
+            "was not built for the host in ./target/debug/deps",
+        ),
+    ] {
+        let error = require_host_runner(tree(), stderr).unwrap_err();
+        assert!(error.contains(expected), "{error}");
     }
 }
 
@@ -65,10 +93,10 @@ fn malformed_or_noncanonical_artifact_cannot_reach_marker_qualification() {
     ] {
         let error = qualify_acceptance_artifact(
             &policy,
-            Path::new("."),
+            tree(),
             true,
             Some("ACACIA_ACCEPTANCE_FINAL_V1 invented"),
-            Some(""),
+            Some(RUNNER),
             &[EvidenceArtifact {
                 path: "acceptance.ndjson",
                 bytes,

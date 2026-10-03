@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::{captured_output, AcceptanceArtifact, EvidenceArtifact};
+use crate::cargo_target::HostArtifactTree;
 
 #[cfg(unix)]
 use acacia_acceptance::{
@@ -10,7 +11,7 @@ use acacia_acceptance::{
 
 pub(super) fn qualify_acceptance_artifact(
     artifact: &AcceptanceArtifact,
-    repository_root: &Path,
+    tree: HostArtifactTree<'_>,
     process_success: bool,
     stdout: Option<&str>,
     stderr: Option<&str>,
@@ -29,14 +30,39 @@ pub(super) fn qualify_acceptance_artifact(
             artifact.path, evidence.path
         ));
     }
+    require_host_runner(tree, stderr)?;
     qualify_document(
         artifact,
-        repository_root,
+        tree.root,
         evidence.bytes,
         process_success,
         stdout,
         stderr,
     )
+}
+
+/// Cargo announces the acceptance executable before it starts it, so the first
+/// announcement is cargo's own; later ones come from the scenarios' cargo runs.
+fn require_host_runner(tree: HostArtifactTree<'_>, stderr: Option<&str>) -> Result<(), String> {
+    let announcement = stderr
+        .and_then(|stderr| {
+            stderr
+                .lines()
+                .find_map(|line| line.trim().strip_prefix("Running "))
+        })
+        .ok_or("acceptance process omitted cargo's test executable announcement")?;
+    let executable = announcement
+        .rsplit_once(" (")
+        .and_then(|(_, executable)| executable.strip_suffix(')'))
+        .ok_or_else(|| format!("malformed cargo test executable announcement: {announcement}"))?;
+    if tree.holds(executable) {
+        Ok(())
+    } else {
+        Err(format!(
+            "acceptance executable `{executable}` was not built for the host in {}",
+            tree.host_deps().display()
+        ))
+    }
 }
 
 #[cfg(unix)]

@@ -1,7 +1,5 @@
 use super::super::{
-    artifact::validate_artifact_declarations,
-    capability::RequiredCapabilityKind,
-    evidence::{current_host_triple, StepId},
+    artifact::validate_artifact_declarations, capability::RequiredCapabilityKind, evidence::StepId,
 };
 use super::{Step, StepResource};
 
@@ -108,27 +106,22 @@ pub(super) fn error(step: &Step) -> Option<String> {
             ));
         }
     }
-    if step.evidence_policy.is_libtest() {
-        let Some(expected_target) = current_host_triple() else {
-            return Some(
-                "exact libtest evidence is unsupported on this unmodeled build host".to_string(),
-            );
-        };
-        let declared = step
+    if step.builds_host_tests() {
+        let assigned = step
             .env
             .iter()
-            .filter(|(key, _)| key.eq_ignore_ascii_case("CARGO_BUILD_TARGET"))
-            .map(|(_, value)| *value)
-            .collect::<Vec<_>>();
-        let workspace_declarations = step
-            .workspace_env
+            .chain(&step.workspace_env)
+            .any(|(key, _)| key.eq_ignore_ascii_case("CARGO_BUILD_TARGET"));
+        if assigned || !step.removed_env.contains(&"CARGO_BUILD_TARGET") {
+            return Some("host test evidence requires CARGO_BUILD_TARGET removed".to_owned());
+        }
+        if step
+            .args
             .iter()
-            .filter(|(key, _)| key.eq_ignore_ascii_case("CARGO_BUILD_TARGET"))
-            .count();
-        if declared.as_slice() != [expected_target] || workspace_declarations != 0 {
-            return Some(format!(
-                "exact libtest evidence requires one CARGO_BUILD_TARGET={expected_target}; found env {declared:?} and {workspace_declarations} workspace declarations"
-            ));
+            .take_while(|arg| **arg != "--")
+            .any(|arg| *arg == "--target" || arg.starts_with("--target="))
+        {
+            return Some("host test evidence cannot build for an explicit --target".to_owned());
         }
     }
     if step.evidence_policy.is_dotnet_test() {
