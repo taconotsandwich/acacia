@@ -1,11 +1,13 @@
 #![cfg(all(target_os = "windows", feature = "asio"))]
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{BufferSize, DeviceId, SampleFormat, StreamConfig};
+
+static DRIVER_TEST: Mutex<()> = Mutex::new(());
 
 fn wait_for_frames(frames: &AtomicUsize, failed: &AtomicBool) {
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -27,6 +29,7 @@ fn device_id(variable: &str) -> DeviceId {
 #[test]
 #[ignore = "requires two ASIO drivers; the later driver must support Float64 input/output at 48 kHz/256 frames"]
 fn active_float64_driver_remains_discoverable_and_releases() {
+    let _test = DRIVER_TEST.lock().unwrap();
     let host = cpal::host_from_id(cpal::HostId::Asio).unwrap();
     let first_id = device_id("ACACIA_ASIO_TEST_FIRST_DEVICE");
     let float_id = device_id("ACACIA_ASIO_TEST_FLOAT64_DEVICE");
@@ -113,4 +116,81 @@ fn active_float64_driver_remains_discoverable_and_releases() {
         host.device_by_id(&first_id).is_some(),
         "input driver not released"
     );
+}
+
+fn build_direction(
+    device: &cpal::Device,
+    input: bool,
+    frames: Arc<AtomicUsize>,
+    failed: Arc<AtomicBool>,
+) -> cpal::Stream {
+    let config = StreamConfig {
+        channels: 2,
+        sample_rate: 48000,
+        buffer_size: BufferSize::Fixed(256),
+    };
+    let error = move |error| {
+        eprintln!("ASIO stream error: {error}");
+        failed.store(true, Ordering::Relaxed);
+    };
+    if input {
+        device
+            .build_input_stream(
+                config,
+                move |data: &[f64], _| {
+                    frames.fetch_add(data.len() / 2, Ordering::Relaxed);
+                },
+                error,
+                None,
+            )
+            .unwrap()
+    } else {
+        device
+            .build_output_stream(
+                config,
+                move |data: &mut [f64], _| {
+                    data.fill(0.0);
+                    frames.fetch_add(data.len() / 2, Ordering::Relaxed);
+                },
+                error,
+                None,
+            )
+            .unwrap()
+    }
+}
+
+fn exercise_duplex(input_first: bool) {
+    let _test = DRIVER_TEST.lock().unwrap();
+    let host = cpal::host_from_id(cpal::HostId::Asio).unwrap();
+    let id = device_id("ACACIA_ASIO_TEST_FLOAT64_DEVICE");
+    for _ in 0..5 {
+        let device = host.device_by_id(&id).unwrap();
+        let failed = Arc::new(AtomicBool::new(false));
+        let first_frames = Arc::new(AtomicUsize::new(0));
+        let first = build_direction(&device, input_first, first_frames.clone(), failed.clone());
+        first.play().unwrap();
+        wait_for_frames(&first_frames, &failed);
+        let second_frames = Arc::new(AtomicUsize::new(0));
+        let second = build_direction(&device, !input_first, second_frames.clone(), failed.clone());
+        second.play().unwrap();
+        first_frames.store(0, Ordering::Relaxed);
+        wait_for_frames(&first_frames, &failed);
+        wait_for_frames(&second_frames, &failed);
+        drop(second);
+        first_frames.store(0, Ordering::Relaxed);
+        wait_for_frames(&first_frames, &failed);
+        drop(first);
+    }
+}
+
+#[test]
+#[ignore = "requires an ASIO driver with Float64 input/output at 48 kHz/256 frames"]
+fn add_input_to_running_output() {
+    exercise_duplex(false);
+}
+
+#[test]
+#[ignore = "requires an ASIO driver with Float64 input/output at 48 kHz/256 frames"]
+fn add_output_to_running_input() {
+    exercise_duplex(true);
 }
