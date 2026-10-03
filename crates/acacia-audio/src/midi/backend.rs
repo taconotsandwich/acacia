@@ -1,6 +1,13 @@
 use super::{MidiAccessState, MidiAccessStatus, MidiPortInfo, input::Producer};
 use crate::AudioError;
 
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(target_os = "android")]
+pub(super) use android::{
+    Input, access_status, inputs, open_input, open_output, outputs, request_access,
+};
+
 #[cfg(any(
     target_os = "linux",
     target_os = "windows",
@@ -42,6 +49,7 @@ pub(super) trait Output {
     target_os = "windows",
     target_os = "macos",
     target_os = "ios",
+    target_os = "android",
     target_arch = "wasm32"
 )))]
 mod unavailable {
@@ -84,6 +92,7 @@ mod unavailable {
     target_os = "windows",
     target_os = "macos",
     target_os = "ios",
+    target_os = "android",
     target_arch = "wasm32"
 )))]
 pub(super) use unavailable::{

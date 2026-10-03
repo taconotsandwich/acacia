@@ -2,6 +2,10 @@
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
   <application android:label="Acacia Input Checks" android:debuggable="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <service android:name=".MidiProbeDevice" android:exported="true" android:permission="android.permission.BIND_MIDI_DEVICE_SERVICE">
+      <intent-filter><action android:name="android.media.midi.MidiDeviceService" /></intent-filter>
+      <meta-data android:name="android.media.midi.MidiDeviceService" android:resource="@xml/midi_device" />
+    </service>
     <activity android:name=".ProbeActivity" android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />

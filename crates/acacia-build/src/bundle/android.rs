@@ -49,6 +49,16 @@ pub fn bundle_android(
         java_dir.join("AudioDevices.java"),
         include_str!("../../../acacia-audio/platform/android/com/acacia/audio/AudioDevices.java"),
     )?;
+    std::fs::write(
+        java_dir.join("MidiConnection.java"),
+        include_str!("../../../acacia-audio/platform/android/com/acacia/audio/MidiConnection.java"),
+    )?;
+    std::fs::write(
+        java_dir.join("MidiDeviceOwner.java"),
+        include_str!(
+            "../../../acacia-audio/platform/android/com/acacia/audio/MidiDeviceOwner.java"
+        ),
+    )?;
 
     // Re-stage the inputs we own from scratch so a rebuild never ships a stale
     // managed library or asset left behind by an earlier bundle (e.g. a `.so`

@@ -1,0 +1,6 @@
+<devices>
+  <device manufacturer="Acacia" product="Acacia MIDI Loopback" name="Acacia MIDI Loopback">
+    <input-port name="Echo in" />
+    <output-port name="Echo out" />
+  </device>
+</devices>

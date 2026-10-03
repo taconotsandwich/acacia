@@ -89,6 +89,7 @@ public final class ProbeActivity extends Activity {
         });
         if (getIntent().getBooleanExtra("device_checks", false)
                 || getIntent().getBooleanExtra("defaults_checks", false)
+                || getIntent().getBooleanExtra("midi_checks", false)
                 || getIntent().getBooleanExtra("capture_checks", false)) run.post(this::check);
     }
 
@@ -105,7 +106,8 @@ public final class ProbeActivity extends Activity {
             String report;
             try {
                 int mode = getIntent().getBooleanExtra("device_checks", false) ? 1
-                    : getIntent().getBooleanExtra("defaults_checks", false) ? 2 : 0;
+                    : getIntent().getBooleanExtra("defaults_checks", false) ? 2
+                    : getIntent().getBooleanExtra("midi_checks", false) ? 3 : 0;
                 report = runChecks(this, mode);
             }
             catch (Throwable error) { report = "FAIL " + error; }

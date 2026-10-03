@@ -586,6 +586,14 @@ fn test_bundle_android() {
         main.join("java/com/acacia/audio/AudioDevices.java")
             .is_file()
     );
+    assert!(
+        main.join("java/com/acacia/audio/MidiConnection.java")
+            .is_file()
+    );
+    assert!(
+        main.join("java/com/acacia/audio/MidiDeviceOwner.java")
+            .is_file()
+    );
     assert!(android_manifest.contains("android:value=\"acacia_runtime\""));
 }
 

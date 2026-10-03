@@ -33,11 +33,13 @@ if (!process.argv.includes("--package-only")) {
 }
 copyFileSync(join(target, "aarch64-linux-android", "debug", "libacacia_audio_android_input.so"), join(libraries, "libacacia_audio_android_input.so"));
 const audioJava = [...new Bun.Glob("*.java").scanSync({ cwd: resolve(root, "../../../platform/android/com/acacia/audio"), absolute: true })];
-await run([join(java, "bin", "javac"), "--release", "8", "-classpath", androidJar, "-d", classes, "ProbeActivity.java", "DeviceConnection.java", ...audioJava]);
+await run([join(java, "bin", "javac"), "--release", "8", "-classpath", androidJar, "-d", classes, "ProbeActivity.java", "DeviceConnection.java", "MidiProbeDevice.java", ...audioJava]);
 const compiled = [...new Bun.Glob("**/*.class").scanSync({ cwd: classes, absolute: true })];
 await run([join(buildTools, "d8"), "--min-api", "26", "--lib", androidJar, "--output", payload, ...compiled]);
 const unsigned = join(build, "unsigned.apk");
-await run([join(buildTools, "aapt2"), "link", "-I", androidJar, "--manifest", "AndroidManifest.xml", "-o", unsigned]);
+const resources = join(build, "resources.zip");
+await run([join(buildTools, "aapt2"), "compile", "--dir", "res", "-o", resources]);
+await run([join(buildTools, "aapt2"), "link", "-I", androidJar, "--manifest", "AndroidManifest.xml", "-o", unsigned, resources]);
 await run([join(java, "bin", "jar"), "uf", unsigned, "-C", payload, "."]);
 const apk = join(target, "audio-input-checks.apk");
 await run([join(buildTools, "zipalign"), "-f", "-P", "16", "4", unsigned, apk]);

@@ -14,6 +14,7 @@ use jni::{errors::ThrowRuntimeExAndDefault, EnvUnowned};
 mod defaults;
 mod devices;
 mod focus;
+mod midi;
 
 static APPLICATION: OnceLock<Global<JObject<'static>>> = OnceLock::new();
 
@@ -57,6 +58,7 @@ pub extern "system" fn Java_com_acacia_audio_input_ProbeActivity_runChecks<'loca
                 0 => check(env),
                 1 => devices::check(env),
                 2 => defaults::check(env),
+                3 => midi::check(env),
                 _ => Err("unknown acceptance mode".into()),
             }));
             // SAFETY: null pointers clear the registration; every session in
