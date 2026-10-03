@@ -98,6 +98,7 @@ public sealed class AudioInspectionTests
         var session = Assert.Single(input.Sessions);
         Assert.True(session.Id > 0);
         Assert.True(session.Capturing);
+        Assert.True(session.Suspended);
         Assert.Equal("Test Microphone", session.Format!.Value.DeviceName);
         Assert.Equal(48000u, session.Format.Value.CaptureSampleRate);
         Assert.Equal(3ul, session.AvailableFrames);

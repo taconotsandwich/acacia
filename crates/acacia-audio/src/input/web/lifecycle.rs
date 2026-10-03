@@ -16,6 +16,7 @@ pub(super) struct Gate {
     shared: Arc<CaptureShared>,
     active: Cell<bool>,
     epoch: Cell<u32>,
+    capture_epoch: Cell<u64>,
 }
 
 impl Gate {
@@ -33,12 +34,15 @@ impl Gate {
             });
         }
         let active = !ended
+            && !self.shared.suspended()
             && self.context.state() == AudioContextState::Running
             && self
                 .tracks
                 .iter()
                 .all(|track| !track.muted() && track.enabled());
-        if active != self.active.replace(active) || event {
+        let capture_epoch = self.shared.capture_epoch();
+        let changed = self.capture_epoch.replace(capture_epoch) != capture_epoch;
+        if active != self.active.replace(active) || event || changed {
             let epoch = self.epoch.get().wrapping_add(1);
             self.epoch.set(epoch);
             if self.port.post_message(&epoch.into()).is_err() {
@@ -86,6 +90,7 @@ impl Lifecycle {
                 shared,
                 active: Cell::new(false),
                 epoch: Cell::new(0),
+                capture_epoch: Cell::new(0),
             }),
             listeners: Vec::new(),
         };

@@ -11,7 +11,7 @@ globalThis.AudioContext = class extends NativeContext {
   }
 };
 let outputContext;
-const { default: init, boot, tick: tickNative, status, start_capture, stop_capture, end_session, request_permission, resume_audio, pause_mixer, watch_devices, refresh_devices, start_output_tone, set_master_volume, switch_output_device, replace_runtime, output_mode, output_mode_pending, set_output_mode, render_manual } = await import('./pkg/acacia_audio_web_input.js');
+const { default: init, boot, tick: tickNative, status, start_capture, stop_capture, end_session, request_permission, resume_audio, pause_mixer, watch_devices, refresh_devices, start_output_tone, set_master_volume, switch_output_device, replace_runtime, output_mode, output_mode_pending, set_output_mode, render_manual, input_suspended } = await import('./pkg/acacia_audio_web_input.js');
 await init();
 const params = new URLSearchParams(location.search);
 const channels = Number(params.get('channels') ?? 1);
@@ -39,7 +39,7 @@ function resume() {
   finally { if (contexts.length > count) outputContext = contexts.at(-1); }
 }
 start();
-const read = () => ({ ...JSON.parse(status()), startError, outputMode: output_mode(), outputModePending: output_mode_pending() });
+const read = () => ({ ...JSON.parse(status()), startError, outputMode: output_mode(), outputModePending: output_mode_pending(), inputSuspended: input_suspended() });
 function tick() {
   const count = contexts.length;
   tickNative();

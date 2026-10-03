@@ -92,7 +92,9 @@ impl DspClock {
     }
 
     pub(crate) fn set_manual_output(&self, manual: bool) {
-        self.manual_output.store(manual, Ordering::Release);
+        if self.manual_output.swap(manual, Ordering::AcqRel) != manual {
+            self.session.output_mode_changed();
+        }
     }
 
     pub(crate) fn manually_paused(&self) -> bool {

@@ -33,7 +33,6 @@ pub enum AudioSessionState {
 #[derive(Default)]
 pub(crate) struct Session {
     state: AtomicU8,
-    #[cfg(not(target_arch = "wasm32"))]
     capture_epoch: AtomicU64,
     device_epoch: AtomicU64,
     inner: Mutex<Inner>,
@@ -88,9 +87,14 @@ impl Session {
         self.device_epoch.load(Ordering::Acquire)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn capture_epoch(&self) -> u64 {
         self.capture_epoch.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn output_mode_changed(&self) {
+        self.capture_epoch.fetch_add(1, Ordering::Release);
+        #[cfg(not(target_arch = "wasm32"))]
+        Self::wake(&mut self.inner.lock().unwrap());
     }
 
     #[cfg(target_os = "ios")]
@@ -195,10 +199,7 @@ impl Session {
         Self::wake(inner);
     }
 
-    #[cfg(all(
-        not(target_arch = "wasm32"),
-        any(target_os = "ios", target_os = "android", test)
-    ))]
+    #[cfg(not(target_arch = "wasm32"))]
     fn wake(inner: &mut Inner) {
         inner.listeners.retain(|listener| {
             if let Some(sender) = listener.upgrade() {

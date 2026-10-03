@@ -47,6 +47,11 @@ impl AudioInputSession {
     pub fn is_capturing(&self) -> bool {
         self.lock().is_capturing()
     }
+    /// Live delivery is suspended during manual rendering or an OS audio
+    /// interruption. The session stays open and queued PCM remains readable.
+    pub fn is_suspended(&self) -> bool {
+        self.lock().is_suspended()
+    }
     pub fn format(&self) -> Option<AudioInputFormat> {
         self.lock().format()
     }
@@ -225,6 +230,12 @@ impl SessionState {
 
     pub fn is_capturing(&self) -> bool {
         self.capture.is_some()
+    }
+
+    pub fn is_suspended(&self) -> bool {
+        self.capture
+            .as_ref()
+            .is_some_and(|capture| capture.shared.suspended())
     }
 
     pub fn format(&self) -> Option<AudioInputFormat> {

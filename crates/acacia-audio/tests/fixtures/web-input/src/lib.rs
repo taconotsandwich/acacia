@@ -124,20 +124,19 @@ pub fn start_capture(
                 automatic_gain_control: mode(gain)?,
             },
         };
+        let input = session
+            .app
+            .world
+            .resource_mut::<AudioInput>()
+            .open(&options, &clock)
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
         session.frames_read = 0;
         session.discontinuities = 0;
         session.samples_read = 0;
         session.peak = 0.0;
         session.energy = 0.0;
         session.read_error = None;
-        session.input = Some(
-            session
-                .app
-                .world
-                .resource_mut::<AudioInput>()
-                .open(&options, &clock)
-                .map_err(|error| JsValue::from_str(&error.to_string()))?,
-        );
+        session.input = Some(input);
         Ok(())
     })
 }

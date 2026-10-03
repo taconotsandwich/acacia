@@ -76,7 +76,7 @@ impl CapturePort {
     pub(super) fn accepts(&self, id: u64) -> bool {
         self.active.load(Ordering::Acquire) == id << 2
             && self.device_epoch() == self.session.device_epoch()
-            && !self.session.suspended()
+            && !self.shared.suspended()
     }
 
     pub(super) fn terminal(&self) -> bool {

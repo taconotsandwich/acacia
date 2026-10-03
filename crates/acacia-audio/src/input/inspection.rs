@@ -12,6 +12,7 @@ pub struct AudioInputInspection {
 pub struct AudioInputSessionInspection {
     pub id: AudioInputSessionId,
     pub capturing: bool,
+    pub suspended: bool,
     pub format: Option<AudioInputFormat>,
     pub available_frames: usize,
     pub position: AudioInputPosition,
@@ -35,6 +36,7 @@ impl AudioInput {
                 Some(AudioInputSessionInspection {
                     id: *id,
                     capturing: state.is_capturing(),
+                    suspended: state.is_suspended(),
                     format: state.format(),
                     available_frames: state.available_frames(),
                     position: state.position(),

@@ -50,6 +50,7 @@ pub(super) fn run(
     let capacity = (u64::from(options.latency_ms) * u64::from(record.rate) / 1000).max(1) as usize;
     let (mut writer, reader) =
         capture_ring(capacity, usize::from(record.channels), record.rate, clock);
+    let shared = writer.shared();
     let mut epoch = session.capture_epoch();
     if session.suspended() {
         return Err("audio session was interrupted while opening capture".into());
@@ -77,7 +78,7 @@ pub(super) fn run(
     let mut next_check = Instant::now();
     let outcome = (|| {
         while !stop.load(Ordering::Acquire) {
-            if session.suspended() {
+            if shared.suspended() {
                 if running {
                     if let Some(active) = &record
                         && let Err(error) = active.stop(env)

@@ -144,6 +144,11 @@ public sealed unsafe class AudioInputSession : IDisposable
     public bool IsCapturing =>
         AudioInterop.ReadBool(NativeMethods.acacia_audio_input_is_capturing(RequireSession()), "Audio input state read failed");
 
+    /// <summary>Live delivery is suspended during manual rendering or an OS interruption.
+    /// The session remains open and queued samples can still be read.</summary>
+    public bool IsSuspended =>
+        AudioInterop.ReadBool(NativeMethods.acacia_audio_input_is_suspended(RequireSession()), "Audio input suspension read failed");
+
     /// <summary>The format of the running capture; null when idle.</summary>
     public AudioInputFormat? Format
     {

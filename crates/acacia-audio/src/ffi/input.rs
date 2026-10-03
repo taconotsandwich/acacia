@@ -172,6 +172,11 @@ pub extern "C" fn acacia_audio_input_is_capturing(session: u64) -> u8 {
     read(session, |input| u8::from(input.is_capturing())).unwrap_or(FFI_ERROR_BOOL)
 }
 
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_input_is_suspended(session: u64) -> u8 {
+    read(session, |input| u8::from(input.is_suspended())).unwrap_or(FFI_ERROR_BOOL)
+}
+
 /// Returns 1 with `out` written while capturing, 0 when idle, and -1 when
 /// the session cannot be read.
 #[unsafe(no_mangle)]

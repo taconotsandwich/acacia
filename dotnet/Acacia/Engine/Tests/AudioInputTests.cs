@@ -111,6 +111,7 @@ public class AudioInputTests
         Assert.Throws<InvalidOperationException>(AudioInput.CloseAll);
         Assert.Throws<InvalidOperationException>(() => AudioInput.PermissionError);
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).IsCapturing);
+        Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).IsSuspended);
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).Format);
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).AvailableFrames);
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).Read(new float[16]));

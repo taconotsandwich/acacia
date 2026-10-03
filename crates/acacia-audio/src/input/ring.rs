@@ -55,6 +55,7 @@ impl ClockStamp {
 /// What both ends of the ring see.
 #[derive(Default)]
 pub(crate) struct CaptureShared {
+    capture_clock: Option<Arc<DspClock>>,
     #[cfg(target_os = "ios")]
     processing: Mutex<(super::AudioInputProcessingStatus, bool)>,
     subscriptions: Option<Mutex<crate::pcm::input::Control>>,
@@ -81,6 +82,18 @@ pub(crate) struct CaptureShared {
 }
 
 impl CaptureShared {
+    pub(crate) fn suspended(&self) -> bool {
+        self.capture_clock
+            .as_ref()
+            .is_some_and(|clock| clock.manual_output() || clock.session.suspended())
+    }
+
+    pub(super) fn capture_epoch(&self) -> u64 {
+        self.capture_clock
+            .as_ref()
+            .map_or(0, |clock| clock.session.capture_epoch())
+    }
+
     #[cfg(target_os = "ios")]
     pub(crate) fn set_processing(&self, status: super::AudioInputProcessingStatus, remote: bool) {
         *self
@@ -235,6 +248,7 @@ impl CaptureShared {
 
 /// The device callback's end of the ring.
 pub(crate) struct CaptureWriter {
+    capture_epoch: u64,
     subscriptions: Option<crate::pcm::input::Writer>,
     producer: rtrb::Producer<f32>,
     blocks: rtrb::Producer<CaptureBlock>,
@@ -275,6 +289,15 @@ impl CaptureWriter {
     }
 
     pub(super) fn write_at(&mut self, block: &[f32], time: CaptureTimestamp) {
+        if self.shared.suspended() {
+            self.shared.report_discontinuity(false);
+            return;
+        }
+        let epoch = self.shared.capture_epoch();
+        if self.capture_epoch != epoch {
+            self.shared.report_discontinuity(false);
+            self.capture_epoch = epoch;
+        }
         let dsp_sample_rate = self.clock.sample_rate();
         let delay = (u128::from(time.callback_delay_nanos) * u128::from(dsp_sample_rate)
             / 1_000_000_000)
@@ -511,10 +534,12 @@ fn ring(
         (None, None)
     };
     let shared = Arc::new(CaptureShared {
+        capture_clock: subscribable.then(|| Arc::clone(&clock)),
         subscriptions: control,
         ..Default::default()
     });
     let writer = CaptureWriter {
+        capture_epoch: shared.capture_epoch(),
         subscriptions,
         producer,
         blocks: block_tx,

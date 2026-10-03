@@ -3115,6 +3115,13 @@ returns = "u8"
 params = [{ name = "session", type = "u64" }]
 
 [[functions]]
+name = "acacia_audio_input_is_suspended"
+package = "acacia-audio"
+ffi_group = "Audio"
+returns = "u8"
+params = [{ name = "session", type = "u64" }]
+
+[[functions]]
 name = "acacia_audio_input_get_format"
 package = "acacia-audio"
 ffi_group = "Audio"

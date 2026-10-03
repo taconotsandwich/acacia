@@ -560,6 +560,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_input_is_capturing();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_input_is_suspended();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_input_monitor();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_input_open();
@@ -3640,6 +3642,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_input_get_processing_status as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_input_is_capturing as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_input_is_suspended as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_input_monitor as *const () as usize);
     #[cfg(feature = "acacia-audio")]

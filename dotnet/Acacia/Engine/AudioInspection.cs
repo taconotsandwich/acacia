@@ -86,7 +86,7 @@ public sealed class AudioInspection
 public sealed record AudioBankInspection(ulong Id, string Name, bool Pinned, int ClipCount);
 public sealed record AudioInputInspection(AudioInputPermission Permission, string? Error, IReadOnlyList<AudioInputSessionInspection> Sessions);
 public sealed record AudioInputSessionInspection(
-    ulong Id, bool Capturing, AudioInputFormat? Format, ulong AvailableFrames, AudioInputPosition Position,
+    ulong Id, bool Capturing, bool Suspended, AudioInputFormat? Format, ulong AvailableFrames, AudioInputPosition Position,
     AudioInputDiagnostics Diagnostics, AudioInputProcessingStatus? Processing, uint? MonitorVoice,
     AudioInputDriftStatus? MonitorDrift, string? Error);
 public sealed record AudioProcessorsInspection(IReadOnlyList<AudioProcessorInspection> Factories, IReadOnlyList<AudioPluginInspection> Plugins);

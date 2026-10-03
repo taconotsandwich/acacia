@@ -243,6 +243,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_input_close_all,
         acacia_audio_input_get_permission_error,
         acacia_audio_input_is_capturing,
+        acacia_audio_input_is_suspended,
         acacia_audio_input_get_format,
         acacia_audio_input_get_device_id,
         acacia_audio_input_get_device_name,

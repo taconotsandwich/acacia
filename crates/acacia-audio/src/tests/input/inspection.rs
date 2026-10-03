@@ -14,6 +14,7 @@ fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
     input.track(&session);
     clock.advance(u64::MAX - 1024);
     writer.write(&[0.1, 0.2, 0.3]);
+    clock.set_manual_output(true);
     let snapshot = input.inspect();
     use crate::processor::{AudioProcessors, test_fixture};
     use std::sync::atomic::Ordering;
@@ -50,6 +51,7 @@ fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
     let captured = &snapshot.sessions[0];
     assert_eq!(captured.id, session.id());
     assert!(captured.capturing);
+    assert!(captured.suspended);
     assert_eq!(captured.available_frames, 3);
     assert_eq!(captured.position.consumed, 0);
     assert_eq!(captured.position.dsp_sample, u64::MAX - 1024);

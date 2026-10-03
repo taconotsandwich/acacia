@@ -52,7 +52,7 @@ impl NativeInput {
             self.last_rebuild = None;
             self.consecutive_rebuilds = 0;
         }
-        if self.session.suspended() {
+        if self.capture.shared.suspended() {
             if let Some(stream) = &self.stream {
                 stream.apply_session(true);
             }

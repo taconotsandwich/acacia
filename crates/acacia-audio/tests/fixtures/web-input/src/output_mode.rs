@@ -1,6 +1,15 @@
 use super::*;
 
 #[wasm_bindgen]
+pub fn input_suspended() -> bool {
+    SESSION.with_borrow(|slot| {
+        slot.as_ref()
+            .and_then(|session| session.input.as_ref())
+            .is_some_and(AudioInputSession::is_suspended)
+    })
+}
+
+#[wasm_bindgen]
 pub fn output_mode() -> i32 {
     SESSION.with_borrow(|slot| {
         slot.as_ref()

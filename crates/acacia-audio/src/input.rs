@@ -190,6 +190,12 @@ impl AudioInput {
         clock: &AudioClock,
     ) -> Result<AudioInputSession, AudioError> {
         options.validate()?;
+        if clock.0.manual_output() {
+            return Err(AudioError::InvalidParameter {
+                name: "output_mode",
+                reason: "live input cannot start during manual rendering",
+            });
+        }
         options
             .processing
             .validate_capabilities(Self::processing_capabilities()?)?;
