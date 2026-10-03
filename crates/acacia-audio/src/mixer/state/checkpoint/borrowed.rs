@@ -8,9 +8,6 @@ impl<'a> BorrowedMixerState<'a> {
         mixer: &'a MixerEngine,
         samples: &crate::command_capture::checkpoint::Samples,
     ) -> Option<Self> {
-        if mixer.transitions.iter().any(Option::is_some) {
-            return None;
-        }
         if mixer
             .graph
             .buses
@@ -20,14 +17,7 @@ impl<'a> BorrowedMixerState<'a> {
             return None;
         }
         BorrowedBusGraph::capture(&mixer.graph)?;
-        for voice in mixer.active_voices.slots().iter().flatten().chain(
-            mixer
-                .scheduled_voices
-                .slots()
-                .iter()
-                .flatten()
-                .map(|scheduled| &scheduled.voice),
-        ) {
+        for voice in mixer.checkpoint_voices() {
             if voice.pcm.iter().any(Option::is_some) {
                 return None;
             }
@@ -65,6 +55,7 @@ impl Serialize for BorrowedMixerState<'_> {
             // is filled into the exported recording on the control thread.
             compensation: mixer.compensation.as_ref().map(|_| &[] as &[u8]),
             groups: &[] as &[crate::RecordedGroupCheckpoint],
+            transitions: Transitions(mixer),
             limits: mixer.render_limits,
             layout: mixer.mix_layout.as_ref(),
             sample_rate: mixer.output_sample_rate,
@@ -77,6 +68,21 @@ impl Serialize for BorrowedMixerState<'_> {
             paused: mixer.clock.is_paused(),
         }
         .serialize(serializer)
+    }
+}
+
+struct Transitions<'a>(&'a MixerEngine);
+impl Serialize for Transitions<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut sequence = serializer.serialize_seq(Some(self.0.transitions.len()))?;
+        for group in self.0.transitions.iter() {
+            sequence.serialize_element(
+                &group
+                    .as_deref()
+                    .map(crate::command_capture::transition::checkpoint::Pending),
+            )?;
+        }
+        sequence.end()
     }
 }
 

@@ -29,6 +29,13 @@ pub struct TransitionStatus {
     pub start_sample: Option<u64>,
 }
 
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct RecordedTransitionProgress {
+    pub phase: u8,
+    pub sample: u64,
+    pub departure: Option<u64>,
+}
+
 /// Only the renderer publishes progress after the prepared command is queued.
 /// This observation owns no musical deadline and cannot retain scheduling quota.
 #[derive(Debug)]
@@ -43,6 +50,36 @@ pub(crate) struct TransitionProgress {
 }
 
 impl TransitionProgress {
+    pub(crate) fn checkpoint(&self) -> RecordedTransitionProgress {
+        let departure = self.departure.load(Ordering::Acquire);
+        RecordedTransitionProgress {
+            phase: self.phase.load(Ordering::Acquire),
+            sample: self.sample.load(Ordering::Acquire),
+            departure: (departure != u64::MAX).then_some(departure),
+        }
+    }
+
+    pub(crate) fn restore_checkpoint(
+        &self,
+        state: RecordedTransitionProgress,
+    ) -> Result<(), AudioError> {
+        if state.phase > TransitionPhase::Rejected as u8
+            || state.phase == TransitionPhase::Started as u8
+            || (state.phase == TransitionPhase::Fading as u8 && state.departure.is_none())
+            || state.departure == Some(u64::MAX)
+        {
+            return Err(AudioError::InvalidParameter {
+                name: "recorded transition progress",
+                reason: "invalid phase or fade departure",
+            });
+        }
+        self.phase.store(state.phase, Ordering::Relaxed);
+        self.sample.store(state.sample, Ordering::Relaxed);
+        self.departure
+            .store(state.departure.unwrap_or(u64::MAX), Ordering::Relaxed);
+        Ok(())
+    }
+
     pub(crate) fn new(start: Arc<GroupStart>, sample: u64) -> Self {
         Self {
             cancellation: Default::default(),

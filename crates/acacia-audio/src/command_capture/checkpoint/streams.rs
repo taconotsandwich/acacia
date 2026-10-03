@@ -11,7 +11,7 @@ pub(super) struct Streams {
 impl Streams {
     pub(super) fn new(input: Arc<InputCaptureBuffer>) -> Self {
         let (retired, retained) =
-            crossbeam_channel::bounded(crate::mixer::voice_table::MAX_VIRTUAL_VOICES * 4);
+            crossbeam_channel::bounded(crate::mixer::voice_table::MAX_VIRTUAL_VOICES * 6);
         Self {
             input,
             retired,
@@ -20,14 +20,7 @@ impl Streams {
     }
 
     pub(super) fn attach(&self, mixer: &mut MixerEngine) -> bool {
-        for voice in mixer.active_voices.slots_mut().iter_mut().flatten().chain(
-            mixer
-                .scheduled_voices
-                .slots_mut()
-                .iter_mut()
-                .flatten()
-                .map(|voice| &mut voice.voice),
-        ) {
+        for voice in mixer.checkpoint_voices_mut() {
             if !super::super::stream::visit_voice_streams(voice, |source| {
                 self.attach_source(source)
             }) {

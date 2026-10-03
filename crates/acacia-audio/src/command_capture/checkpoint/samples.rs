@@ -24,7 +24,7 @@ pub(crate) struct Samples {
 impl Samples {
     pub(super) fn new() -> Self {
         let (sender, receiver) =
-            crossbeam_channel::bounded(crate::mixer::voice_table::MAX_VIRTUAL_VOICES * 2);
+            crossbeam_channel::bounded(crate::mixer::voice_table::MAX_VIRTUAL_VOICES * 3);
         Self {
             sender,
             receiver,
@@ -33,33 +33,20 @@ impl Samples {
     }
 
     pub(super) fn bytes(mixer: &MixerEngine) -> Option<usize> {
-        mixer
-            .active_voices
-            .slots()
-            .iter()
-            .flatten()
-            .chain(
-                mixer
-                    .scheduled_voices
-                    .slots()
-                    .iter()
-                    .flatten()
-                    .map(|value| &value.voice),
-            )
-            .try_fold(0usize, |bytes, voice| {
-                let retained = if let VoiceSampleSource::Graph(graph) = &voice.sample_source {
-                    graph
-                        .recording_renderers()
-                        .try_fold(0usize, |bytes, renderer| {
-                            bytes.checked_add(renderer.recording_assets.sample_bytes?)
-                        })?
-                } else {
-                    Self::pcm(voice)
-                        .map_or(0, |samples| samples.len())
-                        .checked_mul(std::mem::size_of::<f32>())?
-                };
-                bytes.checked_add(retained)
-            })
+        mixer.checkpoint_voices().try_fold(0usize, |bytes, voice| {
+            let retained = if let VoiceSampleSource::Graph(graph) = &voice.sample_source {
+                graph
+                    .recording_renderers()
+                    .try_fold(0usize, |bytes, renderer| {
+                        bytes.checked_add(renderer.recording_assets.sample_bytes?)
+                    })?
+            } else {
+                Self::pcm(voice)
+                    .map_or(0, |samples| samples.len())
+                    .checked_mul(std::mem::size_of::<f32>())?
+            };
+            bytes.checked_add(retained)
+        })
     }
 
     fn pcm(voice: &ActiveVoice) -> Option<&Arc<[f32]>> {
@@ -91,13 +78,8 @@ impl Samples {
             .saved
             .get_or_init(|| self.receiver.try_iter().collect());
         let mut samples = samples.iter();
-        for saved in state
-            .active
-            .iter_mut()
-            .chain(&mut state.scheduled)
-            .flatten()
-        {
-            match &saved.voice.playback.source {
+        for saved in state.voices_mut() {
+            match &saved.playback.source {
                 RecordedSource::Buffer { .. }
                 | RecordedSource::Granular { .. }
                 | RecordedSource::Graph { .. } => {}
@@ -106,10 +88,10 @@ impl Samples {
             let Some((id, data)) = samples.next() else {
                 return false;
             };
-            if *id != saved.voice.playback.voice_id {
+            if *id != saved.playback.voice_id {
                 return false;
             }
-            match (&mut saved.voice.playback.source, data) {
+            match (&mut saved.playback.source, data) {
                 (
                     RecordedSource::Buffer { samples, .. }
                     | RecordedSource::Granular { samples, .. },

@@ -32,9 +32,13 @@ pub use transition_voice::{
     RecordedFade, RecordedPendingSeek, RecordedPendingStop, RecordedPreparedVoice,
     RecordedReverbSends, RecordedStreamRoute, RecordedVoiceTransport,
 };
-mod transition;
+pub(crate) mod transition;
+pub use crate::event::transition_status::RecordedTransitionProgress;
 pub use commands::RecordedAudioCommand;
-pub use transition::{RecordedTransition, RecordedTransitionBridge};
+pub use transition::{
+    RecordedTransition, RecordedTransitionBridge, RecordedTransitionBridgeState,
+    RecordedTransitionCheckpoint,
+};
 pub(crate) mod receipt;
 pub use receipt::CapturedCommand;
 pub(crate) mod timeline;

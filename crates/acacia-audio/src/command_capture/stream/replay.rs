@@ -27,13 +27,8 @@ impl StreamReplayRegistry {
             Ok(())
         };
         if let Some(checkpoint) = checkpoint {
-            for voice in checkpoint
-                .active
-                .iter()
-                .chain(&checkpoint.scheduled)
-                .flatten()
-            {
-                register_voice(&voice.voice, &mut register)?;
+            for voice in checkpoint.voices() {
+                register_voice(voice, &mut register)?;
             }
         }
         for command in commands

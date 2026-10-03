@@ -27,6 +27,10 @@ mod checkpoint_samples;
 mod checkpoint_seeks;
 #[path = "checkpoint_streams.rs"]
 mod checkpoint_streams;
+#[path = "checkpoint_transition_sources.rs"]
+mod checkpoint_transition_sources;
+#[path = "checkpoint_transitions.rs"]
+mod checkpoint_transitions;
 #[path = "effect_snapshots.rs"]
 mod effect_snapshots;
 #[path = "effects.rs"]

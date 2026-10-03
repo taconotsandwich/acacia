@@ -4,32 +4,14 @@ use crate::source_graph::runtime::GraphRenderer;
 use crate::{DspSnapshotError, RecordedSource};
 
 pub(super) fn prepare(mixer: &mut MixerEngine) {
-    for voice in mixer.active_voices.slots_mut().iter_mut().flatten().chain(
-        mixer
-            .scheduled_voices
-            .slots_mut()
-            .iter_mut()
-            .flatten()
-            .map(|voice| &mut voice.voice),
-    ) {
+    for voice in mixer.checkpoint_voices_mut() {
         super::super::graph::prepare_voice_capture(voice);
     }
 }
 
 fn renderers(mixer: &MixerEngine) -> impl Iterator<Item = &GraphRenderer> {
     mixer
-        .active_voices
-        .slots()
-        .iter()
-        .flatten()
-        .chain(
-            mixer
-                .scheduled_voices
-                .slots()
-                .iter()
-                .flatten()
-                .map(|voice| &voice.voice),
-        )
+        .checkpoint_voices()
         .filter_map(|voice| {
             if let VoiceSampleSource::Graph(graph) = &voice.sample_source {
                 Some(graph.recording_renderers())
@@ -65,13 +47,8 @@ pub(super) fn write(mixer: &MixerEngine, output: &mut dyn Write) -> Result<(), D
 }
 
 pub(super) fn restore(state: &mut RecordedMixerState, mut bytes: &[u8]) -> bool {
-    for saved in state
-        .active
-        .iter_mut()
-        .chain(&mut state.scheduled)
-        .flatten()
-    {
-        let RecordedSource::Graph { graph, replacement } = &mut saved.voice.playback.source else {
+    for saved in state.voices_mut() {
+        let RecordedSource::Graph { graph, replacement } = &mut saved.playback.source else {
             continue;
         };
         for graph in std::iter::once(graph.as_mut()).chain(

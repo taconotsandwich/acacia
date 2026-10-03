@@ -64,7 +64,8 @@ pub use command_capture::{
 pub use command_capture::{
     RecordedDecision, RecordedFade, RecordedPendingSeek, RecordedPendingStop,
     RecordedPreparedVoice, RecordedReverbSends, RecordedStreamRoute, RecordedTransition,
-    RecordedTransitionBridge, RecordedVoiceTransport,
+    RecordedTransitionBridge, RecordedTransitionBridgeState, RecordedTransitionCheckpoint,
+    RecordedTransitionProgress, RecordedVoiceTransport,
 };
 pub use command_capture::{RecordedGroupGate, RecordedVoiceGroup};
 pub use command_capture::{

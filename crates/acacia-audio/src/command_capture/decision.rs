@@ -56,6 +56,22 @@ impl DecisionTrace {
         self.enabled.store(true, Ordering::Release);
     }
 
+    pub(crate) fn capture_cursor(&self) -> u64 {
+        self.enable();
+        self.queries.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn recorded_since(&self, cursor: u64) -> RecordedDecision {
+        let mut recorded = self.recorded();
+        recorded.reversed |= cursor > recorded.queries;
+        recorded.queries = recorded.queries.saturating_sub(cursor);
+        recorded.first_true = recorded
+            .first_true
+            .filter(|_| recorded.queries > 0)
+            .map(|first| first.saturating_sub(cursor));
+        recorded
+    }
+
     pub(crate) fn replay(
         decision: RecordedDecision,
         failed: Arc<AtomicBool>,

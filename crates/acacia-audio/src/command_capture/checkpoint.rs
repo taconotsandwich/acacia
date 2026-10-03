@@ -13,6 +13,7 @@ mod graphs;
 pub(crate) mod groups;
 mod samples;
 mod streams;
+mod transitions;
 pub use groups::RecordedGroupCheckpoint;
 pub(crate) use samples::Samples;
 
@@ -37,6 +38,7 @@ pub(crate) struct Checkpoint {
     samples: Samples,
     streams: streams::Streams,
     groups: groups::Groups,
+    transitions: transitions::Transitions,
     state: AtomicU8,
     pub(crate) receipt: Arc<Receipt>,
 }
@@ -55,6 +57,7 @@ impl Checkpoint {
             samples: Samples::new(),
             streams: streams::Streams::new(inputs),
             groups: groups::Groups::new(),
+            transitions: transitions::Transitions::new(),
             state: AtomicU8::new(0),
             receipt: Arc::default(),
         }
@@ -63,6 +66,7 @@ impl Checkpoint {
     pub(crate) fn capture(&self, mixer: &mut MixerEngine) {
         let retained = Samples::bytes(mixer)
             .and_then(|bytes| bytes.checked_add(groups::Groups::bytes(mixer)))
+            .and_then(|bytes| bytes.checked_add(transitions::Transitions::bytes(mixer)))
             .unwrap_or(usize::MAX);
         if retained > self.bytes.len() {
             self.retained_bytes
@@ -96,7 +100,10 @@ impl Checkpoint {
             self.state.store(3, Ordering::Release);
             return;
         }
-        if !self.streams.attach(mixer) || !self.groups.capture(mixer) {
+        if !self.streams.attach(mixer)
+            || !self.groups.capture(mixer)
+            || !self.transitions.capture(mixer)
+        {
             self.state.store(2, Ordering::Release);
             return;
         }
@@ -165,6 +172,7 @@ impl Checkpoint {
                 if graphs::restore(&mut saved, &bytes[compensation_length..state_start])
                     && self.samples.restore(&mut saved)
                     && self.groups.restore(&mut saved)
+                    && self.transitions.restore(&mut saved)
                 {
                     (Ready, retained, Some(saved))
                 } else {

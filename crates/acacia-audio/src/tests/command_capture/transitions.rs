@@ -10,7 +10,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-fn prepared(id: u32, value: f32, at: u64) -> ActiveVoice {
+pub(super) fn prepared(id: u32, value: f32, at: u64) -> ActiveVoice {
     ActiveVoice::from_prepared(
         AudioCommand::PlayVoice {
             voice_id: VoiceId(id),

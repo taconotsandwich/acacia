@@ -14,7 +14,7 @@ use std::{
 pub(crate) struct ReplayContext {
     pub(crate) analyzers: super::analyzers::AnalyzerReplayRegistry,
     pub(super) streams: super::stream::StreamReplayRegistry,
-    pub(super) decision_failure: Arc<AtomicBool>,
+    pub(crate) decision_failure: Arc<AtomicBool>,
     pub(crate) schedule: crate::clock::deadline::ReplaySchedule,
     pub(super) graphs: GraphReplayRegistry,
 }
@@ -161,13 +161,8 @@ impl GraphReplayRegistry {
             Ok(())
         };
         if let Some(checkpoint) = &log.checkpoint {
-            for voice in checkpoint
-                .active
-                .iter()
-                .chain(&checkpoint.scheduled)
-                .flatten()
-            {
-                register_source(&voice.voice.playback.source, &mut register)?;
+            for voice in checkpoint.voices() {
+                register_source(&voice.playback.source, &mut register)?;
             }
         }
         for record in &log.commands {

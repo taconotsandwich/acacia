@@ -31,6 +31,7 @@ pub struct RecordedMixerState<
     L = SpeakerLayout,
     C = Vec<u8>,
     Q = Vec<crate::RecordedGroupCheckpoint>,
+    T = Vec<Option<crate::RecordedTransition>>,
 > {
     pub position: AudioCommandApplication,
     pub graph: G,
@@ -40,6 +41,7 @@ pub struct RecordedMixerState<
     pub reverb: R,
     pub compensation: Option<C>,
     pub groups: Q,
+    pub transitions: T,
     pub limits: RenderLimits,
     pub layout: L,
     pub sample_rate: u32,
@@ -52,7 +54,81 @@ pub struct RecordedMixerState<
     pub paused: bool,
 }
 
+impl RecordedMixerState {
+    pub(crate) fn voices(&self) -> impl Iterator<Item = &RecordedPreparedVoice> {
+        self.active
+            .iter()
+            .chain(&self.scheduled)
+            .flatten()
+            .map(|voice| &voice.voice)
+            .chain(
+                self.transitions
+                    .iter()
+                    .flatten()
+                    .flat_map(|transition| &transition.voices),
+            )
+    }
+
+    pub(crate) fn voices_mut(&mut self) -> impl Iterator<Item = &mut RecordedPreparedVoice> {
+        self.active
+            .iter_mut()
+            .chain(&mut self.scheduled)
+            .flatten()
+            .map(|voice| &mut voice.voice)
+            .chain(
+                self.transitions
+                    .iter_mut()
+                    .flatten()
+                    .flat_map(|transition| &mut transition.voices),
+            )
+    }
+}
+
 impl MixerEngine {
+    pub(crate) fn checkpoint_voices(&self) -> impl Iterator<Item = &ActiveVoice> {
+        self.active_voices
+            .slots()
+            .iter()
+            .flatten()
+            .chain(
+                self.scheduled_voices
+                    .slots()
+                    .iter()
+                    .flatten()
+                    .map(|entry| &entry.voice),
+            )
+            .chain(
+                self.transitions
+                    .iter()
+                    .flatten()
+                    .flat_map(|group| group.voices.iter().flatten()),
+            )
+    }
+
+    pub(crate) fn checkpoint_voices_mut(&mut self) -> impl Iterator<Item = &mut ActiveVoice> {
+        self.active_voices
+            .slots_mut()
+            .iter_mut()
+            .flatten()
+            .chain(
+                self.scheduled_voices
+                    .slots_mut()
+                    .iter_mut()
+                    .flatten()
+                    .map(|entry| &mut entry.voice),
+            )
+            .chain(
+                self.transitions
+                    .iter_mut()
+                    .flatten()
+                    .flat_map(|group| group.voices.iter_mut().flatten()),
+            )
+    }
+
+    pub(crate) fn checkpoint_transitions(&self) -> &[Option<Box<crate::command::VoiceTransition>>] {
+        &self.transitions
+    }
+
     pub(crate) fn checkpoint_compensation(
         &self,
     ) -> Option<&crate::mixer::compensation::LatencyCompensation> {
@@ -82,6 +158,7 @@ impl MixerEngine {
             || state.active.len() != self.active_voices.slots().len()
             || state.scheduled.len() != self.scheduled_voices.slots().len()
             || state.spatial.len() != self.spatial_voices.len()
+            || state.transitions.len() != self.transitions.len()
             || state.graph.limits != state.limits
             || state.graph.config.sample_rate != state.sample_rate
             || !state.master_volume.is_finite()
@@ -130,6 +207,8 @@ impl MixerEngine {
         let groups = crate::command_capture::checkpoint::groups::prepare(
             &state.groups,
             state.position.render_frame,
+            &state.transitions,
+            Arc::clone(&context.decision_failure),
         )?;
         let mut used_groups = std::collections::BTreeSet::new();
         let graph = state
@@ -177,6 +256,35 @@ impl MixerEngine {
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
+        let mut pending = 0;
+        for transition in state.transitions.iter().flatten() {
+            for voice in &transition.voices {
+                if !ids.insert(voice.playback.voice_id) {
+                    return Err(invalid());
+                }
+                pending += 1;
+            }
+        }
+        if pending > active.len() {
+            return Err(invalid());
+        }
+        let transitions = state
+            .transitions
+            .into_iter()
+            .map(|transition| {
+                transition
+                    .map(|transition| {
+                        transition.prepare_checkpoint(
+                            &groups,
+                            &mut used_groups,
+                            &state.layout,
+                            state.sample_rate,
+                            context,
+                        )
+                    })
+                    .transpose()
+            })
+            .collect::<Result<Box<[_]>, _>>()?;
         if used_groups.len() != groups.len() {
             return Err(invalid());
         }
@@ -202,6 +310,7 @@ impl MixerEngine {
         self.active_voices.restore_slots(active);
         self.scheduled_voices.restore_slots(scheduled);
         self.spatial_voices = spatial.into_boxed_slice();
+        self.transitions = transitions;
         self.master_id = state.master_id;
         self.master_volume = state.master_volume;
         self.listeners = state.listeners;

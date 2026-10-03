@@ -11,7 +11,7 @@ use crate::{
 };
 use std::sync::Arc;
 
-fn transition(
+pub(super) fn transition(
     old: VoiceId,
     stream: StreamingVoiceConsumer,
     release: Option<StreamingVoiceConsumer>,

@@ -130,7 +130,12 @@ pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Resul
         AudioCommand::Timed { command } => command.validate()?,
         AudioCommand::Group { group } => group.validate(rate)?,
         AudioCommand::GraphReplacement { replacement } => replacement.validate(rate)?,
-        AudioCommand::Transition { transition } => transition.validate(rate)?,
+        AudioCommand::Transition { transition } => {
+            transition.validate(rate)?;
+            if transition.checkpoint.is_some() {
+                return Err(invalid("queued transition contains checkpoint history"));
+            }
+        }
         AudioCommand::Mixer { command } => command.validate()?,
         AudioCommand::Analyzer { command } => command.validate()?,
         AudioCommand::StreamReplacement { replacement } => replacement.validate()?,
