@@ -35,6 +35,8 @@ mod midi;
 mod midi_bank;
 mod midi_devices;
 mod midi_file;
+#[cfg(not(target_arch = "wasm32"))]
+mod midi_output;
 mod midi_sampler;
 mod mixer;
 mod modulation;

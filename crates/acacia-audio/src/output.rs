@@ -13,6 +13,7 @@ use cpal::traits::StreamTrait;
 mod convert;
 mod device;
 mod prepared;
+mod selection;
 mod worker;
 use worker::RenderWorker;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
@@ -237,7 +238,9 @@ fn build_output_attempt(
 ) -> Result<BuiltOutput, cpal::Error> {
     let (command_tx, command_rx) = runtime_channel(config.command_queue_capacity);
     let (reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
-    let sample_rate = stream_config.sample_rate;
+    let sample_rate = clock
+        .as_ref()
+        .map_or(config.sample_rate, |clock| clock.sample_rate());
     let channels = config
         .resolved_mix_layout(stream_config.channels as usize)
         .channels();
@@ -251,6 +254,12 @@ fn build_output_attempt(
         // The stream keeps counting where the output it replaces stopped.
         mixer.clock = clock;
     }
+    let max_callback_frames = crate::resample::streaming_input_frames(
+        max_callback_frames,
+        1.0,
+        f64::from(sample_rate),
+        stream_config.sample_rate,
+    );
     let (producer, consumer, clock) = prepared::RenderProducer::new(
         mixer,
         command_rx,
@@ -270,11 +279,17 @@ fn build_output_attempt(
         diagnostics,
         clock.session.clone(),
     );
+    let stream = device::build_stream(device, stream_config, consumer.clone())?;
     #[cfg(not(target_arch = "wasm32"))]
-    let renderer = RenderWorker::start(producer, consumer.clone())?;
+    let renderer = {
+        let mut producer = producer;
+        if sample_rate != stream_config.sample_rate {
+            consumer.prepare_callback(&mut producer, stream.source_frames);
+        }
+        RenderWorker::start(producer, consumer.clone())?
+    };
     #[cfg(target_arch = "wasm32")]
     let renderer = RenderWorker::start(producer)?;
-    let stream = device::build_stream(device, stream_config, consumer.clone())?;
     Ok(BuiltOutput {
         stream,
         resources: OutputResources {
@@ -339,8 +354,8 @@ fn drain_runtime_commands(
 
 impl AudioOutputStream {
     /// Open the output device `config` names, or the host default, and
-    /// build a platform output stream. With `clock`, the stream counts on it
-    /// and the device has to run at its rate.
+    /// build a platform output stream. The mixer keeps its configured rate
+    /// (or the inherited clock's rate) and converts at the device boundary.
     ///
     /// The renderer prepares PCM on a worker (a main-thread timer on web).
     /// The device callback copies prepared blocks and advances the public clock.
@@ -351,84 +366,34 @@ impl AudioOutputStream {
         clock: Option<Arc<DspClock>>,
     ) -> Result<(Self, OutputResources), String> {
         let web_autoplay_resumed = std::sync::Arc::clone(&runtime_control.autoplay_resumed);
-        let device::DeviceSpec {
-            device,
-            selected: selected_config,
-            format,
-        } = device::DeviceSpec::select(config, None)?;
-        let sample_rate = format.sample_rate;
-        if let Some(clock) = &clock
-            && clock.sample_rate() != sample_rate
-        {
-            return Err(format!(
-                "output device {:?} runs at {sample_rate} Hz but the audio clock counts at {} Hz",
-                format.device_name,
-                clock.sample_rate()
-            ));
-        }
-        if sample_rate != config.sample_rate {
-            eprintln!(
-                "audio device does not support the configured f32 output rate of {} Hz; using the device default rate of {} Hz",
-                config.sample_rate, sample_rate
-            );
-        }
-
-        let supported_buffer_size = *selected_config.buffer_size();
-        let requested_buffer_size =
-            requested_stream_buffer_size(config.buffer_size, supported_buffer_size);
-        let requested_stream_config = cpal::StreamConfig {
-            channels: selected_config.channels(),
-            sample_rate,
-            buffer_size: requested_buffer_size,
-        };
-
-        let first_attempt = build_output_attempt(
-            &device,
-            requested_stream_config,
-            config,
-            warm_callback_frames(requested_buffer_size, supported_buffer_size),
-            diagnostics.clone(),
-            runtime_control.clone(),
-            clock.clone(),
-            &format,
-        );
+        let spec = device::DeviceSpec::select(config, None)?;
         let BuiltOutput {
             stream,
             resources,
             renderer,
             consumer,
-        } = match first_attempt {
-            Ok(output) => output,
-            Err(requested_err) if should_retry_with_default(&requested_err) => {
-                let default_stream_config = cpal::StreamConfig {
-                    buffer_size: cpal::BufferSize::Default,
-                    ..requested_stream_config
-                };
-                match build_output_attempt(
-                    &device,
-                    default_stream_config,
+        } = selection::build_selected(
+            spec.selected,
+            config.buffer_size,
+            || spec.current_format(),
+            |stream_config, frames| {
+                build_output_attempt(
+                    &spec.device,
+                    stream_config,
                     config,
-                    warm_callback_frames(cpal::BufferSize::Default, supported_buffer_size),
-                    diagnostics,
-                    runtime_control,
-                    clock,
-                    &format,
-                ) {
-                    Ok(output) => {
-                        eprintln!(
-                            "audio device rejected requested buffer size {requested_buffer_size:?}; using host default: {requested_err}"
-                        );
-                        output
-                    }
-                    Err(default_err) => {
-                        return Err(format!(
-                            "failed to build audio output stream with requested buffer ({requested_err}) and host default ({default_err})"
-                        ));
-                    }
-                }
-            }
-            Err(err) => return Err(format!("failed to build audio output stream: {err}")),
-        };
+                    frames,
+                    diagnostics.clone(),
+                    runtime_control.clone(),
+                    clock.clone(),
+                    &AudioOutputFormat {
+                        sample_rate: stream_config.sample_rate,
+                        channels: stream_config.channels,
+                        ..spec.format.clone()
+                    },
+                )
+            },
+        )?
+        .0;
 
         stream.start(&consumer)?;
 

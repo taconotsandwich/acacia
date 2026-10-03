@@ -131,7 +131,7 @@ pub(super) struct DeviceStream {
     pub(super) epoch: u64,
     failed: Arc<AtomicBool>,
     #[cfg(not(target_arch = "wasm32"))]
-    source_frames: usize,
+    pub(super) source_frames: usize,
 }
 
 impl DeviceStream {
@@ -330,6 +330,20 @@ pub(super) struct DeviceSpec {
 }
 
 impl DeviceSpec {
+    pub(super) fn current_format(&self) -> Result<cpal::SupportedStreamConfig, String> {
+        let default = self
+            .device
+            .default_output_config()
+            .map_err(|e| e.to_string())?;
+        let supported = self
+            .device
+            .supported_output_configs()
+            .map(|configs| configs.collect::<Vec<_>>())
+            .unwrap_or_default();
+        select_f32_stream_config(default.sample_rate(), default, &supported)
+            .ok_or_else(|| "device has no f32 configuration at its current rate".into())
+    }
+
     pub(super) fn select(
         config: &AudioConfig,
         required: Option<crate::AudioPcmFormat>,
@@ -390,25 +404,12 @@ impl AudioOutputStream {
         config: &AudioConfig,
         spec: DeviceSpec,
     ) -> Result<AudioOutputFormat, String> {
-        let requested = cpal::StreamConfig {
-            channels: spec.format.channels,
-            sample_rate: spec.format.sample_rate,
-            buffer_size: requested_stream_buffer_size(
-                config.buffer_size,
-                *spec.selected.buffer_size(),
-            ),
-        };
-        let stream = match build_stream(&spec.device, requested, self.consumer.clone()) {
-            Err(error) if should_retry_with_default(&error) => build_stream(
-                &spec.device,
-                cpal::StreamConfig {
-                    buffer_size: cpal::BufferSize::Default,
-                    ..requested
-                },
-                self.consumer.clone(),
-            ),
-            result => result,
-        }
+        let (stream, selected) = selection::build_selected(
+            spec.selected,
+            config.buffer_size,
+            || spec.current_format(),
+            |config, _| build_stream(&spec.device, config, self.consumer.clone()),
+        )
         .map_err(|error| format!("failed to build replacement audio output: {error}"))?;
         let previous = self.consumer.suspend();
         let prepared = self
@@ -430,7 +431,11 @@ impl AudioOutputStream {
             return Err(error);
         }
         self._stream = stream;
-        Ok(spec.format)
+        Ok(AudioOutputFormat {
+            sample_rate: selected.sample_rate(),
+            channels: selected.channels(),
+            ..spec.format
+        })
     }
 }
 

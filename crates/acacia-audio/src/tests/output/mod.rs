@@ -508,7 +508,7 @@ fn audio_output_device_smoke_opens_default_stream() {
 }
 
 #[test]
-#[ignore = "requires a real default audio output device supporting 44100 Hz f32 output"]
+#[ignore = "requires a real default audio output device"]
 fn audio_output_device_smoke_honors_requested_sample_rate() {
     let config = AudioConfig {
         sample_rate: AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
@@ -573,7 +573,7 @@ fn a_reopened_output_keeps_counting_on_the_inherited_clock() {
     )
     .expect("reopen the device on the inherited clock");
     assert!(std::sync::Arc::ptr_eq(&reopened.clock, &clock));
-    assert_eq!(reopened.format.sample_rate, clock.sample_rate());
+    assert_eq!(reopened.format.sample_rate, resources.format.sample_rate);
     assert_eq!(reopened.format.device_id, resources.format.device_id);
     std::thread::sleep(Duration::from_millis(150));
     let after = clock.current_samples();
