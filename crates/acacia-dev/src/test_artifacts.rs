@@ -220,6 +220,23 @@ pub(crate) fn publish_executable(
     }
 }
 
+/// The canonical `path`, when it lies inside `root`.
+pub(crate) fn contained(path: &Path, root: &Path, label: &str) -> Result<PathBuf, String> {
+    let path = fs::canonicalize(path)
+        .map_err(|error| format!("canonicalize {label} {}: {error}", path.display()))?;
+    let root = fs::canonicalize(root)
+        .map_err(|error| format!("canonicalize {}: {error}", root.display()))?;
+    if path.starts_with(&root) {
+        Ok(path)
+    } else {
+        Err(format!(
+            "{label} {} escapes {}",
+            path.display(),
+            root.display()
+        ))
+    }
+}
+
 fn temporary_path(parent: &Path) -> PathBuf {
     parent.join(format!(".acacia-test-artifact-{}.tmp", std::process::id()))
 }

@@ -63,7 +63,10 @@ fn editor_tier_builds_and_requires_the_exact_fixture_worker() {
     );
     let producer = &steps[0];
     assert_eq!(producer.name, "import fixture worker");
-    assert!(producer.args.contains(&"--target-dir"));
+    assert_eq!(
+        producer.args,
+        ["run", "-p", "acacia-dev", "--", "fixture", "import-worker"]
+    );
     assert_eq!(producer.produced_artifacts.len(), 1);
     assert_eq!(producer.produced_artifacts[0].path, IMPORT_FIXTURE_WORKER);
     assert_eq!(
@@ -73,6 +76,10 @@ fn editor_tier_builds_and_requires_the_exact_fixture_worker() {
 
     let play_child = &steps[1];
     assert_eq!(play_child.id.as_str(), "editor.play-child-fixture");
+    assert_eq!(
+        play_child.args,
+        ["run", "-p", "acacia-dev", "--", "fixture", "play-child"]
+    );
     assert_eq!(play_child.produced_artifacts.len(), 1);
     let child_artifact = play_child.produced_artifacts[0].clone();
     assert_eq!(child_artifact.kind, ArtifactKind::Executable);

@@ -74,17 +74,15 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
         .expect("acceptance tier must provision its full Acacia CLI");
     assert_eq!(
         cli_fixture.args,
-        vec![
-            "build",
-            "-p",
-            "acacia-cli",
-            "--bin",
-            "acacia",
-            "--target-dir",
-            "target/acacia-dev/acceptance-cli",
-            "--features",
-            "full,acacia-editor-cli/import-worker-fixtures,dotnet-sdk-acceptance",
-        ]
+        vec!["run", "-p", "acacia-dev", "--", "fixture", "acacia-cli"]
+    );
+    let editor_ui_driver = steps
+        .iter()
+        .find(|step| step.id.as_str() == "acceptance.fixture-editor-ui-driver")
+        .unwrap();
+    assert_eq!(
+        editor_ui_driver.args,
+        vec!["run", "-p", "acacia-dev", "--", "fixture", "editor-ui-driver"]
     );
     let test_worker = steps
         .iter()
@@ -92,13 +90,7 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
         .unwrap();
     assert_eq!(
         test_worker.args,
-        vec![
-            "run",
-            "-p",
-            "acacia-dev",
-            "--",
-            "acceptance-test-worker",
-        ]
+        vec!["run", "-p", "acacia-dev", "--", "fixture", "test-worker"]
     );
     let wasm_bindgen = steps
         .iter()
@@ -125,7 +117,8 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
             "-p",
             "acacia-dev",
             "--",
-            "acceptance-target-device-runner",
+            "fixture",
+            "target-device-runner",
         ]
     );
     for (fixture_id, probe, host) in [

@@ -1,12 +1,4 @@
-use std::{
-    collections::BTreeSet,
-    fs,
-    path::{Path, PathBuf},
-    process::Command,
-};
-
-use crate::test_artifacts::{capture_cargo_artifacts, publish_executable, CargoArtifactSelector};
-use crate::verify::FIXTURE_DEBUGINFO_ENV;
+use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
 #[cfg(windows)]
 pub(crate) const ACCEPTANCE_TEST_WORKER: &str =
@@ -22,25 +14,7 @@ pub(crate) const ACCEPTANCE_WASM_BINDGEN: &str =
 pub(crate) const ACCEPTANCE_WASM_BINDGEN: &str =
     "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen";
 
-const TEST_BUILD_ROOT: &str = "target/acacia-dev/acceptance-test-worker";
 const WASM_BINDGEN_PACKAGE: &str = "wasm-bindgen";
-const ACCEPTANCE_LIBTEST: CargoArtifactSelector<'static> = CargoArtifactSelector {
-    label: "acceptance libtest",
-    target_names: &["acacia_acceptance"],
-    target_kind: "lib",
-    test_profile: true,
-};
-
-pub(crate) fn stage_test_worker(args: Vec<String>) -> Result<(), String> {
-    require_no_args("acceptance-test-worker", &args)?;
-    let root = super::workspace_root()?;
-    let source = build_test_worker(&root)?;
-    publish_executable(
-        "acceptance-test worker",
-        &source,
-        &root.join(ACCEPTANCE_TEST_WORKER),
-    )
-}
 
 pub(crate) fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
     require_no_args("acceptance-wasm-bindgen", &args)?;
@@ -83,58 +57,6 @@ pub(crate) fn require_no_args(command: &str, args: &[String]) -> Result<(), Stri
     } else {
         Err(format!("{command} accepts no arguments; received {args:?}"))
     }
-}
-
-fn build_test_worker(root: &Path) -> Result<PathBuf, String> {
-    let target_dir = root.join(TEST_BUILD_ROOT);
-    fs::create_dir_all(&target_dir).map_err(|error| {
-        format!(
-            "create acceptance-test build root {}: {error}",
-            target_dir.display()
-        )
-    })?;
-    let mut command = Command::new("cargo");
-    command
-        .current_dir(root)
-        .env(FIXTURE_DEBUGINFO_ENV, "0")
-        .args([
-            "test",
-            "-p",
-            "acacia-acceptance",
-            "--lib",
-            "--no-run",
-            "--message-format=json-render-diagnostics",
-            "--target-dir",
-        ])
-        .arg(&target_dir);
-    let artifacts =
-        capture_cargo_artifacts("acceptance-test worker", &ACCEPTANCE_LIBTEST, &mut command)?;
-    if artifacts.len() != 1 {
-        return Err(
-            "acceptance-test worker build did not identify exactly one libtest executable"
-                .to_owned(),
-        );
-    }
-    let artifact = artifacts
-        .into_iter()
-        .next()
-        .expect("one-element artifact set has one value");
-    let artifact = fs::canonicalize(&artifact).map_err(|error| {
-        format!(
-            "canonicalize acceptance-test worker {}: {error}",
-            artifact.display()
-        )
-    })?;
-    let canonical_target = fs::canonicalize(target_dir)
-        .map_err(|error| format!("canonicalize acceptance-test build root: {error}"))?;
-    if !artifact.starts_with(&canonical_target) {
-        return Err(format!(
-            "acceptance-test worker {} escapes build root {}",
-            artifact.display(),
-            canonical_target.display()
-        ));
-    }
-    Ok(artifact)
 }
 
 fn locked_wasm_bindgen_version(lock: &str) -> Result<String, String> {

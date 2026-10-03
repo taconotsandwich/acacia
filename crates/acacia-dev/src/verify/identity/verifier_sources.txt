@@ -326,6 +326,7 @@ crates/acacia-dev/src/cargo_target.rs
 crates/acacia-dev/src/complexity.rs
 crates/acacia-dev/src/dev_tools.rs
 crates/acacia-dev/src/engine_packages.rs
+crates/acacia-dev/src/fixtures.rs
 crates/acacia-dev/src/formal.rs
 crates/acacia-dev/src/formal/artifacts.rs
 crates/acacia-dev/src/formal/bindings.rs

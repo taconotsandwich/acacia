@@ -7,10 +7,10 @@ use std::{
 use acacia_validation::target_runtime::PROBE_BUNDLE_ID;
 use serde_json::Value;
 
-use crate::acceptance_artifacts::require_no_args;
+use crate::fixtures::FIXTURE_DEBUGINFO_ENV;
 use crate::import_artifacts::IMPORT_FIXTURE_WORKER;
-use crate::test_artifacts::{capture_cargo_artifacts, publish_executable, CargoArtifactSelector};
-use crate::verify::{ACCEPTANCE_ACACIA_CLI, FIXTURE_DEBUGINFO_ENV};
+use crate::test_artifacts::{contained, publish_executable};
+use crate::verify::ACCEPTANCE_ACACIA_CLI;
 
 #[cfg(windows)]
 pub(crate) const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
@@ -18,14 +18,6 @@ pub(crate) const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
 #[cfg(not(windows))]
 pub(crate) const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
     "target/acacia-dev/acceptance-target-device-runner/acacia-target-device-runner";
-
-const RUNNER_BUILD_ROOT: &str = "target/acacia-dev/acceptance-target-device-runner";
-const RUNNER_ARTIFACT: CargoArtifactSelector<'static> = CargoArtifactSelector {
-    label: "target-device runner",
-    target_names: &["acacia-target-device-runner"],
-    target_kind: "bin",
-    test_profile: false,
-};
 
 const TARGET_RUNTIME_ROOT: &str = "target/acacia-dev/acceptance-target-runtime";
 const PROBE_FIXTURE: &str = "crates/acacia-acceptance/tests/fixtures/target_runtime_probe";
@@ -87,51 +79,6 @@ impl TargetRuntimeProbe {
             Self::Ios => "target/acacia-dev/acceptance-target-runtime/ios/targetruntimeprobe",
         }
     }
-}
-
-pub(crate) fn stage_target_device_runner(args: Vec<String>) -> Result<(), String> {
-    require_no_args("acceptance-target-device-runner", &args)?;
-    let root = super::workspace_root()?;
-    let source = build_runner(&root)?;
-    publish_executable(
-        RUNNER_ARTIFACT.label,
-        &source,
-        &root.join(ACCEPTANCE_TARGET_DEVICE_RUNNER),
-    )
-}
-
-fn build_runner(root: &Path) -> Result<PathBuf, String> {
-    let target_dir = root.join(RUNNER_BUILD_ROOT);
-    fs::create_dir_all(&target_dir).map_err(|error| {
-        format!(
-            "create target-device runner build root {}: {error}",
-            target_dir.display()
-        )
-    })?;
-    let mut command = Command::new("cargo");
-    command
-        .current_dir(root)
-        .env(FIXTURE_DEBUGINFO_ENV, "0")
-        .args([
-            "build",
-            "-p",
-            "acacia-target-device-runner",
-            "--bin",
-            "acacia-target-device-runner",
-            "--message-format=json-render-diagnostics",
-            "--target-dir",
-        ])
-        .arg(&target_dir);
-    let artifacts = capture_cargo_artifacts(RUNNER_ARTIFACT.label, &RUNNER_ARTIFACT, &mut command)?;
-    let [artifact] = <[PathBuf; 1]>::try_from(artifacts.into_iter().collect::<Vec<_>>()).map_err(
-        |artifacts| {
-            format!(
-                "target-device runner build reported {} executables",
-                artifacts.len()
-            )
-        },
-    )?;
-    contained(&artifact, &target_dir, RUNNER_ARTIFACT.label)
 }
 
 /// Packages the probe fixture for one target with the staged acceptance CLI
@@ -337,22 +284,6 @@ fn archive_app(app: &Path, archive: &Path) -> Result<(), String> {
 
 fn file_name(relative: &'static str) -> &'static str {
     relative.rsplit('/').next().unwrap_or(relative)
-}
-
-fn contained(path: &Path, root: &Path, label: &str) -> Result<PathBuf, String> {
-    let path = fs::canonicalize(path)
-        .map_err(|error| format!("canonicalize {label} {}: {error}", path.display()))?;
-    let root = fs::canonicalize(root)
-        .map_err(|error| format!("canonicalize {}: {error}", root.display()))?;
-    if path.starts_with(&root) {
-        Ok(path)
-    } else {
-        Err(format!(
-            "{label} {} escapes {}",
-            path.display(),
-            root.display()
-        ))
-    }
 }
 
 fn remove_directory(directory: &Path) -> Result<(), String> {

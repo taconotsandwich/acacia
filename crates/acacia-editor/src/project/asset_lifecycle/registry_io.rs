@@ -150,9 +150,7 @@ pub(crate) fn fixture_worker_executable() -> std::path::PathBuf {
         "no import fixture worker available.\n\
          ACACIA_IMPORT_FIXTURE_WORKER_PATH is unset and nothing is staged at {}.\n\
          Stage it with:\n\
-         cargo build -p acacia-import --bin acacia-import-worker \\\n\
-         --features import-worker-fixtures \\\n\
-         --target-dir target/acacia-dev/import-fixture-worker\n\
+         cargo run -p acacia-dev -- fixture import-worker\n\
          `just check` stages it and sets the variable for every step that needs it.",
         staged.display()
     );

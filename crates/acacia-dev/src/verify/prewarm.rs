@@ -6,6 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::fixtures::{Fixture, FIXTURE_DEBUGINFO_ENV};
 use crate::process_helpers::prewarm_log_paths;
 
 use super::{artifact::resolve_workspace_path, process::spawn_isolated_process, step::Step};
@@ -101,17 +102,27 @@ pub(crate) fn prewarm_commands(
         if skip(step) || step.program != "cargo" {
             continue;
         }
-        let Some(args) = compile_args(&step.args) else {
-            continue;
-        };
-        let command = PrewarmCommand {
-            args,
-            env: step.env.clone(),
-            removed_env: step.removed_env.clone(),
-            workspace_env: step.workspace_env.clone(),
-        };
-        if !commands.contains(&command) {
-            commands.push(command);
+        let mut compiles = Vec::new();
+        if let Some(args) = compile_args(&step.args) {
+            compiles.push((args, step.env.clone()));
+        }
+        // A fixture step runs acacia-dev, which then builds the fixture's row.
+        if let Some(fixture) = Fixture::staged_by(&step.args) {
+            let args = fixture.build_args().into_iter().map(str::to_string);
+            let mut env = step.env.clone();
+            env.push((FIXTURE_DEBUGINFO_ENV, "0"));
+            compiles.push((args.collect(), env));
+        }
+        for (args, env) in compiles {
+            let command = PrewarmCommand {
+                args,
+                env,
+                removed_env: step.removed_env.clone(),
+                workspace_env: step.workspace_env.clone(),
+            };
+            if !commands.contains(&command) {
+                commands.push(command);
+            }
         }
     }
     commands

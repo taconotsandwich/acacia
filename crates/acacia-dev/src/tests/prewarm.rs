@@ -308,6 +308,35 @@ fn prewarm_run_step_preserves_its_explicit_target_directory() {
 }
 
 #[test]
+fn prewarm_builds_the_row_a_fixture_step_stages() {
+    let fixture = &crate::fixtures::PLAY_CHILD;
+    let commands = derive_all(vec![test_step(
+        "a fixture step",
+        "cargo",
+        fixture.step_args(),
+    )
+    .without_env("CARGO_BUILD_TARGET")]);
+
+    assert_eq!(commands.len(), 2);
+    assert_eq!(args_of(&commands[0]), ["build", "-p", "acacia-dev"]);
+    assert!(commands[0].env.is_empty());
+    assert_eq!(
+        args_of(&commands[1]),
+        [
+            "build",
+            "-p",
+            "acacia-play-child",
+            "--bin",
+            "acacia-play-child",
+            "--target-dir",
+            "target/acacia-dev/fixtures",
+        ]
+    );
+    assert_eq!(commands[1].env, [("CARGO_PROFILE_DEV_DEBUG", "0")]);
+    assert_eq!(commands[1].removed_env, ["CARGO_BUILD_TARGET"]);
+}
+
+#[test]
 fn prewarm_build_and_check_steps_pass_through_unchanged() {
     let commands = derive_all(vec![
         test_step(

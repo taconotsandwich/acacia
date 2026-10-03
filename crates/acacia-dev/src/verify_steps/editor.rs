@@ -1,42 +1,24 @@
-const PLAY_CHILD_FIXTURE: &str = "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
+pub(crate) const PLAY_CHILD_FIXTURE: &str =
+    "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
 
 fn play_child_fixture_step() -> Step {
-    Step::command(
+    fixture_step(
         "editor.play-child-fixture",
         "compiled Play child fixture",
-        "cargo",
-        vec![
-            "build",
-            "-p",
-            "acacia-play-child",
-            "--bin",
-            "acacia-play-child",
-            "--target-dir",
-            "target/acacia-dev/play-child-fixture",
-        ],
+        &fixtures::PLAY_CHILD,
     )
-    .with_artifact_evidence()
     .requiring_host(HostPlatform::UnixDesktop)
     .without_env("CARGO_BUILD_TARGET")
-    .producing_workspace_executable(PLAY_CHILD_FIXTURE)
     .with_timeout(Duration::from_secs(1_200))
 }
 
 fn import_fixture_worker_step() -> Step {
-    let mut args = IMPORT_FIXTURE_WORKER_BUILD_ARGS.to_vec();
-    args.extend([
-        "--target-dir",
-        "target/acacia-dev/import-fixture-worker",
-    ]);
-    Step::command(
+    fixture_step(
         "import.fixture-worker",
         "import fixture worker",
-        "cargo",
-        args,
+        &fixtures::IMPORT_WORKER,
     )
-    .with_artifact_evidence()
-    .with_env(FIXTURE_DEBUGINFO_ENV, "0")
-    .producing_workspace_executable(IMPORT_FIXTURE_WORKER)
+    .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))
 }
 

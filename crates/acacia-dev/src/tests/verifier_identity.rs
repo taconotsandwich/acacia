@@ -266,6 +266,7 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "dotnet/Acacia/PackageContract/Program.cs",
         "dotnet/Acacia/PackageContract/SourceConditions.cs",
         "crates/acacia-dev/src/engine_packages.rs",
+        "crates/acacia-dev/src/fixtures.rs",
         "crates/acacia-dev/src/tasks.rs",
         "crates/acacia-engine-identity/Cargo.toml",
         "crates/acacia-engine-identity/build.rs",

@@ -5,7 +5,8 @@ use super::{
     HostExpectations, HostPlatform, LibtestSelection, LibtestSuite, RequiredCapabilityKind, Step,
     StepResource, UiPlatform,
 };
-pub(crate) use crate::import_artifacts::{IMPORT_FIXTURE_WORKER, IMPORT_FIXTURE_WORKER_BUILD_ARGS};
+use crate::fixtures::{self, Fixture};
+pub(crate) use crate::import_artifacts::IMPORT_FIXTURE_WORKER;
 use crate::managed_artifacts::{
     MANAGED_HTTP_LIBRARY, MANAGED_NET_LIBRARY, MANAGED_RUNTIME_LIBRARY,
 };
@@ -19,6 +20,12 @@ fn libtest_step(
 ) -> Step {
     Step::command(id, name, "cargo", args)
         .with_evidence(EvidencePolicy::libtest(selection, required_suites))
+}
+
+fn fixture_step(id: &'static str, name: &'static str, fixture: &Fixture) -> Step {
+    Step::command(id, name, "cargo", fixture.step_args())
+        .with_artifact_evidence()
+        .producing_workspace_executable(fixture.published)
 }
 
 fn nextest_step(

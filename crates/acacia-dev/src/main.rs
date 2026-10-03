@@ -24,6 +24,7 @@ mod dependency_contract;
 mod dev_tools;
 mod engine_packages;
 mod external_texture;
+mod fixtures;
 mod formal;
 mod git_source_files;
 mod import_artifacts;
@@ -118,13 +119,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     args.remove(0);
 
     match command.as_str() {
-        "acceptance-target-device-runner" => {
-            target_device_artifacts::stage_target_device_runner(args)
-        }
         "acceptance-target-runtime-probe" => {
             target_device_artifacts::stage_target_runtime_probe(args)
         }
-        "acceptance-test-worker" => acceptance_artifacts::stage_test_worker(args),
         "acceptance-wasm-bindgen" => acceptance_artifacts::stage_wasm_bindgen(args),
         "acceptance-catalog" => acceptance_catalog::qualify(args),
         "build-import-fixture" => import_artifacts::provision_build_import_fixture(args),
@@ -135,6 +132,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "packages" => tasks::packages(args),
         "copyleft" => copyleft::copyleft(args),
         "external-texture" => external_texture::external_texture(args),
+        "fixture" => fixtures::stage_fixture(args),
         "formal-materialize" => formal::materialize(args),
         "inspect" => inspect::inspect(
             args,

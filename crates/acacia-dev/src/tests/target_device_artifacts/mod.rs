@@ -42,12 +42,6 @@ fn probe_operands_name_one_probe_and_the_staged_cli_and_worker() {
 }
 
 #[test]
-fn runner_command_rejects_positional_arguments() {
-    let error = stage_target_device_runner(vec!["extra".to_owned()]).unwrap_err();
-    assert!(error.contains("accepts no arguments"), "{error}");
-}
-
-#[test]
 fn probe_fixture_files_are_the_whole_fixture() {
     let root = crate::workspace_root().unwrap();
     let prefix = format!("{PROBE_FIXTURE}/");

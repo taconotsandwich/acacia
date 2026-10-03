@@ -32,74 +32,33 @@ const TARGET_DEVICE_ENV: &str = "ACACIA_REQUIRE_TARGET_DEVICE";
 const TARGET_DEVICE_RUNNER_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH";
 const TARGET_RUNTIME_PACKAGE_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_RUNTIME_PACKAGE_PATH";
 const TARGET_RUNTIME_EXECUTABLE_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_RUNTIME_EXECUTABLE_PATH";
-// Fixture executables are captured under the acceptance size cap, which measures
-// a shipped-shaped binary; the dev profile's debuginfo is not part of that shape.
-pub(crate) const FIXTURE_DEBUGINFO_ENV: &str = "CARGO_PROFILE_DEV_DEBUG";
 
 fn acceptance_cli_step() -> Step {
-    Step::command(
+    fixture_step(
         "acceptance.fixture-acacia-cli",
         "acceptance Acacia CLI fixture",
-        "cargo",
-        vec![
-            "build",
-            "-p",
-            "acacia-cli",
-            "--bin",
-            "acacia",
-            "--target-dir",
-            "target/acacia-dev/acceptance-cli",
-            "--features",
-            "full,acacia-editor-cli/import-worker-fixtures,dotnet-sdk-acceptance",
-        ],
+        &fixtures::ACACIA_CLI,
     )
-    .with_artifact_evidence()
-    .with_env(FIXTURE_DEBUGINFO_ENV, "0")
-    .producing_workspace_executable(ACCEPTANCE_ACACIA_CLI)
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))
 }
 
 fn acceptance_editor_ui_driver_step() -> Step {
-    Step::command(
+    fixture_step(
         "acceptance.fixture-editor-ui-driver",
         "acceptance editor UI driver fixture",
-        "cargo",
-        vec![
-            "build",
-            "-p",
-            "acacia-editor-shell",
-            "--bin",
-            "acacia-editor-shell",
-            "--no-default-features",
-            "--features",
-            "acceptance-hierarchy-driver",
-            "--target-dir",
-            "target/acacia-dev/acceptance-editor-driver",
-        ],
+        &fixtures::EDITOR_UI_DRIVER,
     )
-    .with_artifact_evidence()
-    .with_env(FIXTURE_DEBUGINFO_ENV, "0")
-    .producing_workspace_executable(ACCEPTANCE_EDITOR_UI_DRIVER)
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))
 }
 
 fn acceptance_test_worker_step() -> Step {
-    Step::command(
+    fixture_step(
         "acceptance.fixture-test-worker",
         "acceptance libtest worker fixture",
-        "cargo",
-        vec![
-            "run",
-            "-p",
-            "acacia-dev",
-            "--",
-            "acceptance-test-worker",
-        ],
+        &fixtures::TEST_WORKER,
     )
-    .with_artifact_evidence()
-    .producing_workspace_executable(ACCEPTANCE_TEST_WORKER)
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))
 }
@@ -124,20 +83,11 @@ fn acceptance_wasm_bindgen_step() -> Step {
 }
 
 fn acceptance_target_device_runner_step() -> Step {
-    Step::command(
+    fixture_step(
         "acceptance.fixture-target-device-runner",
         "acceptance target-device runner fixture",
-        "cargo",
-        vec![
-            "run",
-            "-p",
-            "acacia-dev",
-            "--",
-            "acceptance-target-device-runner",
-        ],
+        &fixtures::TARGET_DEVICE_RUNNER,
     )
-    .with_artifact_evidence()
-    .producing_workspace_executable(ACCEPTANCE_TARGET_DEVICE_RUNNER)
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))
 }
