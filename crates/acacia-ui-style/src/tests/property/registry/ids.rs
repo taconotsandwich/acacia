@@ -107,6 +107,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (186, "direction", "rtl"),
     (187, "text-transform", "uppercase"),
     (188, "font-style", "italic"),
+    (189, "placeholder-color", "#9a9a9a"),
     (190, "opacity", "0.5"),
     (191, "box-shadow", "0 2px 4px red"),
     (193, "transition-property", "opacity, margin"),

@@ -26,3 +26,27 @@ impl ColorOrCurrent {
         }
     }
 }
+
+/// `placeholder-color`: the colour a text field paints its placeholder in
+/// while it holds no text.
+///
+/// `auto` keeps the engine's own hint, the field's text colour at reduced
+/// alpha, so a field nobody styled still reads its placeholder as muted.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum PlaceholderColor {
+    /// The field's own text colour, muted by the engine.
+    #[default]
+    Auto,
+    /// An authored colour, painted as written.
+    Color(Color),
+}
+
+impl PlaceholderColor {
+    /// The authored colour, or `None` where this is `auto`.
+    pub fn authored(self) -> Option<Color> {
+        match self {
+            Self::Auto => None,
+            Self::Color(color) => Some(color),
+        }
+    }
+}

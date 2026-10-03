@@ -63,8 +63,8 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     .unwrap();
     assert_eq!(
         records.len(),
-        panel.rows.len() - 1,
-        "the inspector collection must accept every projected row"
+        panel.rows.len(),
+        "the inspector collection must accept every projected row and the asset band"
     );
     let row = panel
         .rows

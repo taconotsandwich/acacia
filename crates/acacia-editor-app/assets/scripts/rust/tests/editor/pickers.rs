@@ -148,48 +148,6 @@ fn flags_picker_keeps_open_for_multiple_edits_and_escape_preserves_undo() {
 }
 
 #[test]
-fn component_picker_search_attaches_the_chosen_component_and_closes_on_selection_change() {
-    let (mut app, thread, entity) = fixture();
-    thread
-        .handle()
-        .with_session(|session| {
-            session.new_world(None);
-            session.create_node();
-        })
-        .unwrap();
-    settle(&mut app);
-    let before = thread.handle().read().snapshot.nodes.clone();
-    let point = menus::point(&app, entity, "inspector-add", None);
-    click_at(&mut app, point);
-    assert!(is_open(&app, entity));
-    filter(&mut app, entity, "Layers");
-    choose(&mut app, entity, "Component\nLayers");
-    assert!(!is_open(&app, entity));
-    let snapshot = thread.handle().read().snapshot;
-    assert!(snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == snapshot.selected_node_id)
-        .unwrap()
-        .components
-        .contains_key("Layers"));
-    thread.handle().command(|session| session.undo()).unwrap();
-    assert_eq!(thread.handle().read().snapshot.nodes, before);
-    settle(&mut app);
-    let point = menus::point(&app, entity, "inspector-add", None);
-    click_at(&mut app, point);
-    assert!(is_open(&app, entity));
-    thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap();
-    settle(&mut app);
-    assert!(!is_open(&app, entity));
-    app.shutdown().unwrap();
-    thread.stop().unwrap();
-}
-
-#[test]
 fn asset_picker_folders_and_filter_assign_a_reference_without_selecting_the_asset() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     let asset = thread.handle().read().snapshot.selected_asset_id.clone();

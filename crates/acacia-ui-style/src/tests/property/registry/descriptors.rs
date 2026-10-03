@@ -134,6 +134,8 @@ fn damage_classes_match_documented_css_behavior() {
         // and the positions they were given, so it costs no layout either.
         ("mask-image", UiDamage::PAINT),
         ("background-color", UiDamage::PAINT),
+        // A placeholder is painted from the shape its field already has.
+        ("placeholder-color", UiDamage::PAINT),
         ("box-shadow", UiDamage::PAINT),
         ("visibility", UiDamage::PAINT),
         ("z-index", UiDamage::PAINT),
@@ -285,6 +287,7 @@ fn inheritance_matches_documented_css_behavior() {
             "direction",
             "text-transform",
             "font-style",
+            "placeholder-color",
             "scrollbar-size",
             "scrollbar-thumb-size",
             "scrollbar-hover-thumb-size",

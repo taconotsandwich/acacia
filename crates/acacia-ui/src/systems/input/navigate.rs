@@ -150,6 +150,11 @@ pub(super) fn apply(
     if previous_source.as_ref().map(|source| source.element) == Some(state.identify(target)) {
         return false;
     }
+    // A field Tab walks into has its whole text selected, so what is typed
+    // next replaces it rather than landing beside it.
+    if is_sequential(step) && control_kind(state.view(), target) == Some(ControlKind::TextInput) {
+        super::text_edit::apply_op(state, target, TextFieldOp::SelectAll);
+    }
     push_focus_change(
         stream.as_deref_mut(),
         canvas,

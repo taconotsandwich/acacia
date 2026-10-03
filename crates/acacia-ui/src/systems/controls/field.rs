@@ -278,14 +278,14 @@ pub(crate) fn remove_control_display_shape(state: &mut MountedUiInstance, contro
     state.shaped_text_atlas_keys.remove(&control);
 }
 
-/// The muted colour a derived placeholder paints with: the field's own text
-/// colour at reduced alpha, so the hint follows the authored palette without a
-/// second colour model.
+/// The colour a derived placeholder paints with: the authored
+/// `placeholder-color`, or by default the field's own text colour at reduced
+/// alpha, so an unstyled hint follows the authored palette.
 pub(crate) fn placeholder_color(style: &ComputedStyle) -> Color {
-    Color {
+    style.placeholder_color.authored().unwrap_or(Color {
         a: style.color.a * PLACEHOLDER_ALPHA,
         ..style.color
-    }
+    })
 }
 
 fn text_input_layout(

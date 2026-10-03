@@ -70,6 +70,10 @@ impl Picker {
             }
     }
 
+    pub fn components_open(&self) -> bool {
+        matches!(self.target, Target::Components)
+    }
+
     pub fn can_build(&self, snapshot: &EditorPanelSnapshot) -> bool {
         matches!(self.target, Target::Components)
             && self.matches(snapshot)
@@ -211,13 +215,7 @@ pub(super) fn publish(
         commands,
         document,
         "picker-class",
-        if component {
-            "field-picker-dialog components"
-        } else if reference {
-            "field-picker-dialog references"
-        } else {
-            "field-picker-dialog choices"
-        },
+        if reference { "references" } else { "choices" },
     );
     text(
         commands,
@@ -234,6 +232,12 @@ pub(super) fn publish(
     flag(
         commands,
         document,
+        "picker-has-options",
+        !options.is_empty(),
+    );
+    flag(
+        commands,
+        document,
         "picker-can-build",
         picker.can_build(snapshot),
     );
@@ -242,26 +246,43 @@ pub(super) fn publish(
     } else {
         "No matching options".into()
     };
+    text(
+        commands,
+        document,
+        "picker-message-tone",
+        if empty_message == "No attachable components" {
+            ""
+        } else {
+            "error"
+        },
+    );
     text(commands, document, "picker-empty-message", &empty_message);
     let rows = options
         .into_iter()
         .map(|option| {
+            let icon = if option.kind == "Script" {
+                "document-text"
+            } else {
+                "document"
+            };
             UiCollectionRow::new(option.key)
                 .text("name", option.label)
                 .text("kind", option.kind)
                 .text("path", option.path)
                 .text("mark", option.mark)
-                .text(
-                    "class",
-                    if component {
-                        "picker-option component"
-                    } else {
-                        "picker-option"
-                    },
-                )
+                .text("icon", icon)
         })
         .collect();
-    collections.publish(commands, document, "field-options", rows);
+    collections.publish(
+        commands,
+        document,
+        if component {
+            "component-options"
+        } else {
+            "field-options"
+        },
+        rows,
+    );
 }
 
 pub(super) fn handle(
@@ -270,18 +291,21 @@ pub(super) fn handle(
     session: &SessionHandle,
 ) -> Option<Result<(), String>> {
     let current = picker.as_mut()?;
-    if (event.authored_id() == "picker-cancel" && event.kind() == UiActionKind::Command)
-        || (event.authored_id() == "field-picker-popup"
+    let id = event.authored_id();
+    if (matches!(id, "picker-cancel" | "component-cancel") && event.kind() == UiActionKind::Command)
+        || (matches!(id, "field-picker-popup" | "component-picker-popup")
             && event.kind() == UiActionKind::PopupClosed)
     {
         *picker = None;
         return Some(Ok(()));
     }
-    if event.authored_id() == "picker-filter" && event.kind() == UiActionKind::TextChanged {
+    if matches!(id, "picker-filter" | "component-filter")
+        && event.kind() == UiActionKind::TextChanged
+    {
         current.view.filter = event.text()?.to_owned();
         return Some(Ok(()));
     }
-    if event.authored_id() != "field-option" || event.kind() != UiActionKind::Command {
+    if !matches!(id, "field-option" | "component-option") || event.kind() != UiActionKind::Command {
         return None;
     }
     let key = event.item_text_key()?;

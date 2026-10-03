@@ -86,6 +86,7 @@ entry 25c3b9d8-d6d0-5694-a3f1-3c941f6e104f attribute readonly acacia-ui-core.att
 entry 26262bb1-8ac7-5973-9c0c-7fca82fb1cde keyword row-reverse acacia-ui-style.keyword.row-reverse coverage=ui_style_cascade
 entry 278807a8-5674-5ae3-b61b-cdb3a12f31ba attribute data-drag acacia-ui-core.attribute.data-drag coverage=ui_actions
 entry 287e5853-414e-561d-87ca-846e7931d123 attribute popup-offset acacia-ui-core.attribute.popup-offset coverage=ui_popups
+entry 28ac4e05-41a3-5cdc-8487-be727fb23df1 property placeholder-color acacia-ui-style.property.placeholder-color coverage=ui_style_cascade
 entry 28e8ffef-db6a-516c-aedf-2407e9c88758 property text-transform acacia-ui-style.property.text-transform coverage=ui_style_cascade
 entry 2956806b-c290-5f2a-937f-0aa0389dff6a attribute tab-index acacia-ui-core.attribute.tab-index coverage=ui_focus
 entry 29c88088-af14-56a9-a358-66c599a1af8b pseudo-class indeterminate acacia-ui-style.pseudo-class.indeterminate coverage=ui_style_selectors

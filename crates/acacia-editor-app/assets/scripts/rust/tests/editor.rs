@@ -5,6 +5,8 @@ mod framework;
 
 #[path = "editor/inspector_actions.rs"]
 mod inspector_actions;
+#[path = "editor/inspector_chrome.rs"]
+mod inspector_chrome;
 #[path = "editor/tree_input.rs"]
 mod tree_input;
 

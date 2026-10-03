@@ -1,5 +1,5 @@
 use acacia_editor::{
-    presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
+    presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel, options},
     session::{InspectorFieldEdit, InspectorNodeAction},
     state::EditorPanelSnapshot,
 };
@@ -19,6 +19,7 @@ use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
 mod fields;
 mod menus;
 mod picker;
+mod rows;
 
 #[derive(Clone)]
 enum Edit {
@@ -88,7 +89,7 @@ impl Inspector {
     }
 
     pub fn take_picker_build(&mut self, event: &UiActionEvent, session: &SessionHandle) -> bool {
-        if event.authored_id() == "picker-build"
+        if matches!(event.authored_id(), "picker-build" | "component-build")
             && event.kind() == UiActionKind::Command
             && self
                 .picker
@@ -133,61 +134,108 @@ impl Inspector {
         } else {
             ""
         };
+        let target = &panel.target;
+        let node = target.target_type == "node";
+        let multi = node && snapshot.inspector_selection_count > 1;
+        let readonly = !target.can_rename || multi;
+        let overrides = node && snapshot.selected_is_node_instance && !multi;
+        let cx = rows::RowContext {
+            node,
+            asset: target.target_type == "asset",
+            multi,
+            asset_selected: !snapshot.selected_asset_id.is_empty(),
+            can_add: node
+                && (!options::component_options(snapshot, "").is_empty()
+                    || options::component_picker_needs_build(snapshot)),
+        };
+        let state = format!("State: {}", target.asset_state);
         for (name, value) in [
-            ("inspector-name", panel.target.name.as_str()),
-            ("inspector-target-class", panel.target.target_type.as_str()),
+            ("inspector-name", target.name.as_str()),
+            (
+                "inspector-title",
+                if multi {
+                    "Multiple Nodes"
+                } else {
+                    target.name.as_str()
+                },
+            ),
+            (
+                "inspector-name-class",
+                if readonly {
+                    "readonly"
+                } else if overrides {
+                    "overrides"
+                } else {
+                    ""
+                },
+            ),
+            ("inspector-target-class", target.target_type.as_str()),
             (
                 "inspector-icon",
-                if panel.target.target_type == "node" {
+                if node {
                     "node"
-                } else if panel.target.icon.is_empty() {
+                } else if target.icon.is_empty() {
                     "info"
                 } else {
-                    panel.target.icon.as_str()
+                    target.icon.as_str()
                 },
             ),
-            ("inspector-labels", panel.target.asset_labels.as_str()),
-            ("inspector-path", panel.target.asset_path.as_str()),
-            ("inspector-state", panel.target.asset_state.as_str()),
+            (
+                "inspector-enabled-tooltip",
+                if multi {
+                    "Multiple nodes selected"
+                } else if target.enabled {
+                    "Selected node is enabled"
+                } else {
+                    "Selected node is disabled"
+                },
+            ),
+            (
+                "inspector-lock-tooltip",
+                if snapshot.inspector_locked {
+                    "Unlock Inspector"
+                } else {
+                    "Lock Inspector to this target"
+                },
+            ),
+            (
+                "inspector-debug-tooltip",
+                if snapshot.inspector_debug {
+                    "Show normal Inspector"
+                } else {
+                    "Show Debug Inspector"
+                },
+            ),
+            ("inspector-labels", target.asset_labels.as_str()),
+            ("inspector-path", target.asset_path.as_str()),
+            ("inspector-state-text", state.as_str()),
             (
                 "inspector-type",
-                if panel.target.data_type.is_empty() {
-                    panel.target.kind.as_str()
+                if target.data_type.is_empty() {
+                    target.kind.as_str()
                 } else {
-                    panel.target.data_type.as_str()
+                    target.data_type.as_str()
                 },
             ),
-            ("inspector-source", panel.target.source.as_str()),
             ("inspector-error", field_error),
         ] {
             text(commands, document, name, value);
         }
         for (name, value) in [
-            ("inspector-has-selection", panel.target.has_selection),
-            ("inspector-asset", panel.target.target_type == "asset"),
-            (
-                "inspector-source-visible",
-                matches!(
-                    panel.target.target_type.as_str(),
-                    "ui-element" | "node-asset" | "project-settings"
-                ),
-            ),
-            (
-                "inspector-overrides",
-                panel.target.target_type == "node"
-                    && snapshot.selected_is_node_instance
-                    && snapshot.inspector_selection_count <= 1,
-            ),
+            ("inspector-has-selection", target.has_selection),
+            ("inspector-empty", !target.has_selection),
+            ("inspector-asset", cx.asset),
+            ("inspector-overrides", overrides),
             ("inspector-has-error", !field_error.is_empty()),
-            ("inspector-name-readonly", !panel.target.can_rename),
-            ("inspector-enabled-visible", panel.target.has_enabled_toggle),
-            ("inspector-enabled", panel.target.enabled),
+            ("inspector-name-readonly", readonly),
+            ("inspector-enabled-visible", target.has_enabled_toggle),
+            (
+                "inspector-enabled-editable",
+                target.has_enabled_toggle && !multi,
+            ),
+            ("inspector-enabled", target.enabled),
             ("inspector-locked", snapshot.inspector_locked),
             ("inspector-debug", snapshot.inspector_debug),
-            (
-                "inspector-can-add",
-                panel.target.target_type == "node" && snapshot.inspector_selection_count <= 1,
-            ),
         ] {
             flag(commands, document, name, value);
         }
@@ -203,7 +251,7 @@ impl Inspector {
                 &snapshot.presentation.inspector.field_feedback,
                 collections,
                 elements,
-                snapshot.inspector_selection_count <= 1,
+                cx,
             );
         }
         picker::publish(
@@ -214,16 +262,32 @@ impl Inspector {
             collections,
         );
         if let Some(picker) = &self.picker {
-            if let Some(popup) = elements.get("field-picker-popup") {
+            let (popup, view, filter) = if picker.components_open() {
+                (
+                    "component-picker-popup",
+                    "component-options",
+                    "component-filter",
+                )
+            } else {
+                ("field-picker-popup", "field-options", "picker-filter")
+            };
+            if let Some(popup) = elements.get(popup) {
                 if self.reset_picker || self.picker_popup != Some(popup) {
-                    commands.open_popup(
-                        popup,
-                        picker.anchor.or_else(|| elements.get("inspector-add")),
-                    );
-                    if let Some(view) = elements.get("field-options") {
-                        commands.set_selected_keys(view, &[]);
+                    if let Some(open) = self.picker_popup.filter(|open| *open != popup) {
+                        commands.close_popup(open);
                     }
-                    if let Some(filter) = elements.get("picker-filter") {
+                    let anchor = picker
+                        .anchor
+                        .or_else(|| self.fields.add_button())
+                        .or_else(|| elements.get("inspector-fields"));
+                    commands.open_popup(popup, anchor);
+                    // Slint builds the popup's content anew on each show, so
+                    // its list opens at the top with nothing selected.
+                    if let Some(view) = elements.get(view) {
+                        commands.set_selected_keys(view, &[]);
+                        commands.set_scroll_offset(view, [0.0, 0.0]);
+                    }
+                    if let Some(filter) = elements.get(filter) {
                         commands.focus(filter);
                     }
                     self.picker_popup = Some(popup);
@@ -252,6 +316,12 @@ impl Inspector {
         commands: &mut UiPresentationCommands,
     ) -> Option<Result<(), String>> {
         if self.picker.is_some() {
+            // The first Escape in the component search only leaves the search,
+            // as Slint's picker does; the popup's own Escape closes it.
+            if event.authored_id() == "component-filter" && event.kind() == UiActionKind::Cancel {
+                self.clear_focus = Some(event.window());
+                return Some(Ok(()));
+            }
             return picker::handle(&mut self.picker, event, session);
         }
         if let Some(result) = self
@@ -262,10 +332,9 @@ impl Inspector {
             return Some(result);
         }
         let id = event.authored_id();
-        if event.kind() == UiActionKind::TextChanged
-            && (matches!(id, "inspector-name" | "inspector-labels" | "field-value")
-                || id.starts_with("field-channel-"))
-        {
+        let text_field = matches!(id, "inspector-name" | "inspector-labels" | "field-value")
+            || id.starts_with("field-channel-");
+        if event.kind() == UiActionKind::TextChanged && text_field {
             let edit = if id == "inspector-name" {
                 Edit::Name(self.panel.as_ref()?.target.stamp.clone())
             } else if id == "inspector-labels" {
@@ -324,19 +393,18 @@ impl Inspector {
                 return Some(Ok(()));
             }
         }
-        if event.kind() == UiActionKind::Cancel
-            && self
-                .draft
-                .as_ref()
-                .is_some_and(|(source, _)| *source == event.source())
-        {
-            if let Some((source, mut draft)) = self.draft.take() {
+        // Escape restores an edited value and always leaves the field, as
+        // Slint's FlatField cancels and then clears its focus.
+        if event.kind() == UiActionKind::Cancel && text_field {
+            if let Some((source, mut draft)) =
+                self.draft.take_if(|(source, _)| *source == event.source())
+            {
                 if let Some(value) = draft.transition(FieldEvent::Cancel).replacement {
                     self.replacements.push((source, value));
                 }
-                self.clear_focus = Some(event.window());
-                return Some(Ok(()));
             }
+            self.clear_focus = Some(event.window());
+            return Some(Ok(()));
         }
         if let Some(UiActionPayloadData::Value(value)) = event.payload() {
             let Ok(UiValueData::Boolean(value)) = value.data() else {
@@ -420,7 +488,7 @@ impl Inspector {
                 self.reset_picker = true;
                 Some(Ok(()))
             }
-            "field-section" | "field-fold" => {
+            "field-section" | "field-fold" | "field-ui-section" => {
                 if row.editor_kind == "ui-section-header" {
                     session.with_session(|session| {
                         let view = &mut session.presentation_mut().inspector.ui_document;

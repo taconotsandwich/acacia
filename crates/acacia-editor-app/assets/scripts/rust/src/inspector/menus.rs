@@ -55,7 +55,9 @@ impl Menus {
         {
             return None;
         }
-        let secondary = event.kind() == UiActionKind::PointerDown
+        // As Slint's header, the menu opens from the title, not the chevron.
+        let secondary = id == "field-fold"
+            && event.kind() == UiActionKind::PointerDown
             && matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer))
                 if pointer.button == UiPointerButton::Secondary);
         let (popup, target) = if id == "inspector-overrides"

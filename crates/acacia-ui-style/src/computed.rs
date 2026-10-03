@@ -8,11 +8,11 @@ use crate::property::{
     ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList,
     FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering,
     IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode,
-    ObjectFit, OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlayState,
-    PlaybackDirection, PointerEvents, Position, ScrollbarStyle, ScrollbarVisibility, Sides,
-    TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow,
-    TextSpacing, TextTransform, TimingFunction, TouchAction, TrackBreadth, TrackComponent,
-    TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    ObjectFit, OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor,
+    PlayState, PlaybackDirection, PointerEvents, Position, ScrollbarStyle, ScrollbarVisibility,
+    Sides, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
+    TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction, TrackBreadth,
+    TrackComponent, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -83,6 +83,9 @@ pub struct ComputedStyle {
     pub text_decoration_style: TextDecorationStyle,
     pub direction: Direction,
     pub text_transform: TextTransform,
+    /// The colour a text field paints its placeholder in. Inherited, so one
+    /// rule at the top of a screen styles the hint of every field under it.
+    pub placeholder_color: PlaceholderColor,
     /// CSS `overflow-x` and `overflow-y` as authored. What the box actually
     /// does is [`ComputedStyle::overflow`], which applies the CSS rule that
     /// pairs the two axes.
@@ -340,6 +343,7 @@ impl Default for ComputedStyle {
             text_decoration_style: TextDecorationStyle::Solid,
             direction: Direction::Auto,
             text_transform: TextTransform::None,
+            placeholder_color: PlaceholderColor::Auto,
             overflow_x: Overflow::Visible,
             overflow_y: Overflow::Visible,
             overscroll_behavior_x: Overscroll::Auto,

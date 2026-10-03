@@ -36,6 +36,22 @@ impl EditorShell {
             self.inspector.open_components();
             return Some(Ok(()));
         }
+        // The inspector's asset band opens and reimports the selected asset,
+        // as the asset menu's items of the same name do.
+        for (name, key) in [
+            ("inspector-open-asset", "asset-open"),
+            ("inspector-reimport-asset", "asset-reimport"),
+        ] {
+            if action == acacia_ui_api::UiActionId::from_name(name) {
+                return Some(asset_actions::execute(key, session).map(|request| {
+                    if let (Some(request), Some(mut platform)) =
+                        (request, cx.resource_mut::<EditorPlatform>())
+                    {
+                        platform.requests.push(request);
+                    }
+                }));
+            }
+        }
         if cx
             .resource_mut::<EditorPlatform>()
             .is_some_and(|mut platform| platform.command(action))

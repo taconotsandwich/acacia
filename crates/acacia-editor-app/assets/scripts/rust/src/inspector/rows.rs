@@ -1,0 +1,225 @@
+//! What each inspector row shows, as Slint's `InspectorDataRow` picks its
+//! delegate: a component section header, a UI document header, a style or
+//! authoring section, the authoring-ids action, the trailing action band, or
+//! a field editor.
+
+use acacia_editor::presentation::inspector::{ArrayActions, FieldFeedback, InspectorRow};
+use acacia_ui::script::UiCollectionRow;
+
+/// What the rows of one inspector target show beyond their own data.
+#[derive(Clone, Copy, Default)]
+pub struct RowContext {
+    /// The target is a world node.
+    pub node: bool,
+    /// The target is an asset.
+    pub asset: bool,
+    /// Several nodes are selected; the rows show the last one picked.
+    pub multi: bool,
+    /// An asset is selected for the Open and Reimport buttons.
+    pub asset_selected: bool,
+    /// The node has components or scripts to add, or a script build to run.
+    pub can_add: bool,
+}
+
+impl RowContext {
+    /// Whether the row shows at all: the action band shows only for a node
+    /// or an asset target.
+    pub fn shows(&self, row: &InspectorRow) -> bool {
+        row.editor_kind != "inspector-actions" || self.node || self.asset
+    }
+}
+
+pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -> UiCollectionRow {
+    let kind = row.editor_kind.as_str();
+    let channels = match kind {
+        "vec2" => 2,
+        "vec3" | "euler" => 3,
+        "vec4" | "quat" | "rgba" => 4,
+        _ => 0,
+    };
+    let section = kind == "section-header";
+    let ui_section = kind == "ui-section-header";
+    let style_section = matches!(kind, "ui-style-section" | "ui-authoring-section");
+    let prepare = kind == "ui-authoring-action-row";
+    let actions = kind == "inspector-actions";
+    let ui_element = kind == "ui-element";
+    let field = !(section || ui_section || style_section || prepare || actions);
+    let array = kind == "array-header";
+    let toggle = matches!(kind, "bool" | "toggle" | "node-asset-bool");
+    let picker = matches!(
+        kind,
+        "enum" | "asset" | "node" | "flags" | "reference-type" | "ui-style-enum"
+    );
+    let removable = section && cx.node && row.is_removable && !cx.multi;
+    let check = section && cx.node && row.script;
+    let invalid = feedback.stamp == row.stamp && !feedback.message.is_empty();
+    UiCollectionRow::new(&row.stamp)
+        .text(
+            "kind",
+            if section {
+                "section"
+            } else if ui_section {
+                "ui-section"
+            } else if style_section {
+                "ui-style"
+            } else if prepare {
+                "authoring-action"
+            } else if actions {
+                "actions"
+            } else if ui_element {
+                "ui-element"
+            } else {
+                ""
+            },
+        )
+        .text(
+            "header",
+            match (removable, check) {
+                (false, false) => "",
+                (true, false) => "has-menu",
+                (false, true) => "has-check",
+                (true, true) => "has-menu-check",
+            },
+        )
+        .text(
+            "field-state",
+            if invalid {
+                "invalid"
+            } else if row.is_overridden {
+                "overridden"
+            } else {
+                ""
+            },
+        )
+        .text("name", &row.name)
+        .text("axis-x", if kind == "rgba" { "R" } else { "X" })
+        .text("axis-y", if kind == "rgba" { "G" } else { "Y" })
+        .text("axis-z", if kind == "rgba" { "B" } else { "Z" })
+        .text("axis-w", if kind == "rgba" { "A" } else { "W" })
+        .flag("color", matches!(kind, "rgba" | "ui-style-color"))
+        .text(
+            "swatch-class",
+            if kind == "ui-style-color" {
+                "css-color"
+            } else {
+                ""
+            },
+        )
+        .text("value", &row.value)
+        .text("section-title", &row.group)
+        .text(
+            "title-tone",
+            if section && !row.enabled { "dim" } else { "" },
+        )
+        .text(
+            "fold-tooltip",
+            if row.collapsed {
+                "Expand section"
+            } else {
+                "Collapse section"
+            },
+        )
+        .text("tooltip", field_tooltip(kind, row))
+        .flag("collapsed", row.collapsed)
+        .flag("expanded", !row.collapsed)
+        .text("x", &row.value_x)
+        .text("y", &row.value_y)
+        .text("z", &row.value_z)
+        .text("w", &row.value_w)
+        .flag("editable", row.editable)
+        .flag("readonly", !row.editable)
+        .flag("digits-only", kind == "int")
+        .flag("section", section)
+        .flag("accent", section && row.is_modified)
+        .text(
+            "badge",
+            if section && row.script {
+                "Script"
+            } else if section && cx.asset && row.group == "Import" {
+                "Import"
+            } else {
+                ""
+            },
+        )
+        .flag(
+            "badge-visible",
+            section && (row.script || (cx.asset && row.group == "Import")),
+        )
+        .flag(
+            "modified",
+            section && row.is_modified && !row.script && !cx.asset,
+        )
+        .flag("script-toggle", check)
+        .flag("script-editable", check && !cx.multi)
+        .flag("script-enabled", row.enabled)
+        .text(
+            "script-tooltip",
+            if cx.multi {
+                "Multiple nodes selected"
+            } else if row.enabled {
+                "Disable script"
+            } else {
+                "Enable script"
+            },
+        )
+        .flag("removable", removable)
+        .flag("ui-section", ui_section)
+        .flag("style-section", style_section)
+        .flag("ui-prepare", prepare)
+        .flag("actions", actions)
+        .flag("add-visible", cx.node && !cx.multi)
+        .flag("add-enabled", cx.can_add)
+        .text(
+            "add-tooltip",
+            if cx.can_add {
+                "Add a component or script to the selected node"
+            } else {
+                "No attachable components"
+            },
+        )
+        .flag("multi-note", cx.node && cx.multi)
+        .flag("asset-actions", cx.asset)
+        .flag("asset-enabled", cx.asset_selected)
+        .flag("field", field)
+        .flag(
+            "scalar",
+            field && !array && !toggle && !picker && !ui_element && channels == 0,
+        )
+        .flag("ui-element", ui_element)
+        .flag("ui-selectable", !row.field_key.is_empty())
+        .flag("toggle", toggle)
+        .flag("checked", row.value == "true")
+        .flag("picker", picker)
+        .flag("vector", channels > 0)
+        .flag("z-visible", channels >= 3)
+        .flag("w-visible", channels == 4)
+        .flag("revert", row.is_overridden)
+        .flag("array-add", array)
+        .text(
+            "array-count",
+            if array {
+                ArrayActions::new(row.array_index, row.fixed_size, row.editable, &row.value)
+                    .count_label
+            } else {
+                String::new()
+            },
+        )
+        .text("array-add-tooltip", format!("Add {} element", row.name))
+        .flag("array-element", row.array_index >= 0 && !row.fixed_size)
+}
+
+/// What hovering a field's control says, as Slint's field editors do: what
+/// pressing it does to the field, or only the field's name where the field
+/// cannot be changed.
+fn field_tooltip(kind: &str, row: &InspectorRow) -> String {
+    let verb = match kind {
+        "bool" | "toggle" | "node-asset-bool" => "Toggle",
+        "flags" => "Edit",
+        _ => "Choose",
+    };
+    if row.editable {
+        format!("{verb} {}", row.name)
+    } else {
+        row.name.clone()
+    }
+}

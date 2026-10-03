@@ -182,7 +182,10 @@ fn scope(menu: &mut WindowMenu, enabled: bool) {
     }
 }
 
-fn execute(key: &str, session: &SessionHandle) -> Result<Option<PlatformRequest>, String> {
+pub(crate) fn execute(
+    key: &str,
+    session: &SessionHandle,
+) -> Result<Option<PlatformRequest>, String> {
     match key {
         "asset-open" | "asset-reveal" => {
             let paths = session

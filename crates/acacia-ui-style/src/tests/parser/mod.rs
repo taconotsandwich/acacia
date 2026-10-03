@@ -48,6 +48,7 @@ include!("diagnostics.rs");
 include!("shorthand.rs");
 include!("outline.rs");
 include!("scrollbar.rs");
+include!("placeholder.rs");
 include!("clip_path.rs");
 include!("filter.rs");
 include!("math.rs");

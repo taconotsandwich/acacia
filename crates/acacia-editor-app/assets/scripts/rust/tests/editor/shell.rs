@@ -182,6 +182,7 @@ fn panel_text_follows_the_editor_type_scale() {
             ("#build-panel .build-label", 12.0),
             ("#inspector-name", 11.0),
             ("#picker-filter", 11.0),
+            ("#component-filter", 11.0),
             ("#console-command", 12.0),
             ("#tasks-panel > .empty-state", 12.0),
             (".debugger-columns > .debugger-scope", 10.0),

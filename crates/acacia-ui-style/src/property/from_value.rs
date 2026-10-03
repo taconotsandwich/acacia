@@ -383,6 +383,15 @@ impl FromStyleValue for ScrollbarTransition {
     }
 }
 
+impl FromStyleValue for PlaceholderColor {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("auto") {
+            return Some(Self::Auto);
+        }
+        Some(Self::Color(value.color()?))
+    }
+}
+
 impl FromStyleValue for ColorOrCurrent {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         if value.is_keyword("currentcolor") {

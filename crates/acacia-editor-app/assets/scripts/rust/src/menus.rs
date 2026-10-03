@@ -128,7 +128,10 @@ impl Menus {
             }
             Some(UiActionPayloadData::PopupClosed(closed)) => {
                 self.popups.retain(|popup| *popup != closed.popup);
-                self.escaped |= closed.reason == UiPopupCloseReason::Escape;
+                // The Escape that closes the component picker goes on to the
+                // editor scope and clears the selection, as in Slint.
+                self.escaped |= closed.reason == UiPopupCloseReason::Escape
+                    && elements.get("component-picker-popup") != Some(closed.popup);
                 let Some(level) = self
                     .levels
                     .iter()
