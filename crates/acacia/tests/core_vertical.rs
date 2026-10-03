@@ -49,7 +49,6 @@ fn spawn_vertical_entity(
         entity,
         MeshRenderer3D {
             material: MaterialId(material_id),
-            enabled: true,
             sort_layer: 1,
             sort_order: 2,
             casts_shadows: true,
