@@ -81,6 +81,8 @@ pub(crate) struct Scratch {
     pub(super) kernels: Box<[f32]>,
     pub(super) half: usize,
     pub(super) simd: bool,
+    pub(super) cached_phase: f32,
+    pub(super) cached_weights: [f32; TAPS],
     ratio: f64,
     ready: [bool; PHASES + 1],
     rates: [usize; 2],
@@ -94,6 +96,8 @@ impl Default for Scratch {
             kernels: vec![0.0; STRIDE].into_boxed_slice(),
             half: HALF,
             simd: BANK.get().expect("prepared bank").simd,
+            cached_phase: f32::NAN,
+            cached_weights: [0.0; TAPS],
             ratio: f64::NAN,
             ready: [false; PHASES + 1],
             rates: [0; 2],
@@ -109,6 +113,7 @@ impl Scratch {
             return;
         }
         self.ratio = ratio;
+        self.cached_phase = f32::NAN;
         self.ready.fill(false);
         if ratio > 16.0 {
             // Import conversions and MIDI sample tuning can exceed the

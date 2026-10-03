@@ -4,6 +4,8 @@ use crate::{
     MidiInstrument, MidiKeyRange, MidiRegion, MidiSampleLoop, MidiSampleOptions,
 };
 
+#[path = "sampler_acceptance.rs"]
+mod acceptance;
 #[path = "sampler_controls.rs"]
 mod controls;
 #[path = "sampler_recording.rs"]

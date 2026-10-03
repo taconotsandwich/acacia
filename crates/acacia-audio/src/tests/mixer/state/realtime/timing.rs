@@ -1,33 +1,10 @@
+pub(super) use crate::test_timing::thread_cpu;
 use std::time::Duration;
 
 pub(super) struct Callback {
     pub wall: Duration,
     pub apply: Duration,
     pub cpu: Option<Duration>,
-}
-
-/// The CPU interval encloses the wall interval, adding only the timer reads.
-/// Reading thread CPU time excludes descheduling and other threads' work.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
-pub(super) fn thread_cpu() -> Option<Duration> {
-    let mut value = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    // SAFETY: clock_gettime writes one initialized timespec through a valid pointer.
-    let result = unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut value) };
-    if result != 0 {
-        return None;
-    }
-    Some(Duration::new(
-        value.tv_sec.try_into().ok()?,
-        value.tv_nsec.try_into().ok()?,
-    ))
-}
-
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
-pub(super) fn thread_cpu() -> Option<Duration> {
-    None
 }
 
 pub(super) fn report(timings: &[Callback], maximum: usize) {

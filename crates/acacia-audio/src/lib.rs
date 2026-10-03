@@ -114,6 +114,10 @@ pub const WEB_WORKLET_RUSTFLAG: &str = "-C target-feature=+atomics,+bulk-memory,
 mod test_allocation;
 
 #[cfg(test)]
+#[path = "tests/timing.rs"]
+mod test_timing;
+
+#[cfg(test)]
 #[path = "tests/support/typed_effect.rs"]
 mod test_effect;
 

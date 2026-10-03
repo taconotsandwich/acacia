@@ -20,8 +20,6 @@ pub(super) struct Filter<'a> {
     scratch: &'a mut Scratch,
     half: usize,
     constant_phase: bool,
-    cached_phase: f32,
-    cached_weights: [f32; TAPS],
     simd: bool,
     ratio: f64,
     loop_region: Option<BufferedLoop>,
@@ -45,8 +43,6 @@ impl<'a> Filter<'a> {
             scratch,
             half,
             constant_phase: ratio.fract() == 0.0,
-            cached_phase: f32::NAN,
-            cached_weights: [0.0; TAPS],
             simd,
             ratio,
             loop_region: None,
@@ -66,7 +62,7 @@ impl<'a> Filter<'a> {
         self.scratch.prepare_rate(ratio);
         self.half = self.scratch.half;
         self.constant_phase = ratio.fract() == 0.0;
-        self.cached_phase = f32::NAN;
+        self.scratch.cached_phase = f32::NAN;
     }
 
     pub(super) fn frame(&mut self, position: f64) -> [f32; 8] {
@@ -91,11 +87,16 @@ impl<'a> Filter<'a> {
             &self.scratch.kernels[start + TAPS..start + TAPS + count],
         ];
         if self.constant_phase {
-            if phase != self.cached_phase {
-                interpolate_weights(&mut self.cached_weights[..count], kernels, blend, self.simd);
-                self.cached_phase = phase;
+            if phase != self.scratch.cached_phase {
+                interpolate_weights(
+                    &mut self.scratch.cached_weights[..count],
+                    kernels,
+                    blend,
+                    self.simd,
+                );
+                self.scratch.cached_phase = phase;
             }
-            kernels = [&self.cached_weights[..count]; 2];
+            kernels = [&self.scratch.cached_weights[..count]; 2];
             blend = 0.0;
         }
         Window {
@@ -187,23 +188,38 @@ impl Window<'_> {
         }
     }
 
-    fn source(&self, mut position: isize) -> &[f32] {
-        if let Some(region) = self.loop_region
-            && (position >= region.end as isize
-                || (region.wrapped && position < region.start as isize))
-        {
-            position = region.start as isize
-                + (position - region.start as isize)
-                    .rem_euclid((region.end - region.start) as isize);
-        }
+    fn source(&self, position: isize) -> &[f32] {
+        &self.source_span(position)[..self.channels]
+    }
+
+    fn source_span(&self, mut position: isize) -> &[f32] {
         let frames = self.input.len() / self.channels;
+        let mut end = frames;
+        if let Some(region) = self.loop_region {
+            if position >= region.end as isize
+                || (region.wrapped && position < region.start as isize)
+            {
+                position = region.start as isize
+                    + (position - region.start as isize)
+                        .rem_euclid((region.end - region.start) as isize);
+            }
+            end = region.end;
+        }
         let history_frames = self.history.len() / self.channels;
         if position < 0 && history_frames > 0 {
             let index = (history_frames as isize + position).max(0) as usize;
-            &self.history[index * self.channels..][..self.channels]
+            let end = if position < -(history_frames as isize) {
+                1
+            } else {
+                history_frames
+            };
+            &self.history[index * self.channels..end * self.channels]
         } else {
             let index = (position.max(0) as usize).min(frames - 1);
-            &self.input[index * self.channels..][..self.channels]
+            if position < 0 || position >= frames as isize {
+                end = index + 1;
+            }
+            &self.input[index * self.channels..end * self.channels]
         }
     }
 
@@ -230,10 +246,14 @@ impl Window<'_> {
         // Only materialize the window being sampled. Rebuilding both padded
         // clip edges for every changing playback rate value dominates callback cost.
         let mut window = [[0.0; CHANNELS]; TAPS];
-        for (tap, frame) in window[..kernels[0].len()].iter_mut().enumerate() {
-            let position = first + tap as isize;
-            let source = self.source(position);
-            frame.copy_from_slice(source);
+        let mut copied = 0;
+        while copied < kernels[0].len() {
+            let source = self.source_span(first + copied as isize);
+            let frames = (kernels[0].len() - copied).min(source.len() / CHANNELS);
+            window[copied..copied + frames]
+                .as_flattened_mut()
+                .copy_from_slice(&source[..frames * CHANNELS]);
+            copied += frames;
         }
         #[cfg(target_arch = "x86_64")]
         if self.simd && CHANNELS <= 2 {
