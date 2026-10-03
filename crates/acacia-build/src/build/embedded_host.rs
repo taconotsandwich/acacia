@@ -547,6 +547,7 @@ fn host_command(
     }
     // Keep native host toolchain wiring shared with the ordinary runtime build.
     configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
+    super::audio_toolchain::configure(ctx, &mut command)?;
     // A project with a native plugin ships this embedded host as its game
     // executable, so it must honor the same build-std knobs as the ordinary
     // runtime. Recompiling std requires an explicit target, which selects the

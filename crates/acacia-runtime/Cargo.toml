@@ -185,6 +185,7 @@ audio-convolution = ["acacia-audio?/convolution"]
 # reverb, so turning both knobs off is what removes it from a build.
 audio-analysis = ["acacia-audio?/analysis"]
 audio-hrtf = ["acacia-audio?/hrtf"]
+audio-asio = ["acacia-audio?/asio"]
 # cpal's AudioWorklet host for web builds. Weak forward on the same grounds
 # as `audio-vorbis`, but not in `default`: the worklet only exists in a wasm
 # build with the `atomics` target feature served cross-origin isolated, so

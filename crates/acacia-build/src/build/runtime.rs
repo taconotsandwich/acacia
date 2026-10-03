@@ -401,6 +401,9 @@ pub(super) fn build_features_cargo_features(
     if features.audio_hrtf {
         list.push("audio-hrtf".to_string());
     }
+    if features.audio_asio {
+        list.push("audio-asio".to_string());
+    }
     if !release {
         // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
         // [build.features] knob: a shipped game has no dev shell to set
@@ -601,6 +604,7 @@ fn runtime_command(
         command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
     }
     configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
+    super::audio_toolchain::configure(ctx, &mut command)?;
     // Release cargo profile knobs from the project's `[build.release]`,
     // injected as `CARGO_PROFILE_RELEASE_*` overrides: a configured project
     // reshapes the profile without touching the engine workspace manifest,

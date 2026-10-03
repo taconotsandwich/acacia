@@ -36,6 +36,7 @@ opus = ["dep:ropus", "dep:ogg"]
 # In-house decoder; the format is small enough that no crate is needed.
 qoa = []
 hrtf = []
+asio = ["cpal/asio"]
 physics-2d = ["dep:acacia-physics2d", "dimension-2d"]
 physics-3d = ["dep:acacia-physics3d", "dimension-3d"]
 authoring = [

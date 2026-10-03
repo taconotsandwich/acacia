@@ -1,6 +1,8 @@
 use super::*;
 use crate::platform::BuildProfile;
 
+mod asio;
+
 #[test]
 fn a_duplicate_export_at_link_time_names_the_linked_plugins() {
     let plugin = |key: &str| EmbeddedNativePlugin {
