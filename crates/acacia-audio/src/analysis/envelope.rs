@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering, fence};
 
 use crate::AudioError;
 use crate::mixer::analysis::AudioAnalyzer;
+mod snapshot;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
@@ -179,6 +180,18 @@ impl EnvelopeAnalyzer {
 }
 
 impl AudioAnalyzer for EnvelopeAnalyzer {
+    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+        self.saved_size()
+    }
+    fn write_snapshot(
+        &self,
+        output: &mut dyn std::io::Write,
+    ) -> Result<usize, crate::DspSnapshotError> {
+        self.write_saved(output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+        self.restore_saved(input)
+    }
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
         if channels == 0 || sample_rate == 0 {
             return;

@@ -30,6 +30,18 @@ pub trait AudioAnalyzer: Send + 'static {
     fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
         None
     }
+    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+        Err(crate::DspSnapshotError::Unsupported)
+    }
+    fn write_snapshot(
+        &self,
+        _output: &mut dyn std::io::Write,
+    ) -> Result<usize, crate::DspSnapshotError> {
+        Err(crate::DspSnapshotError::Unsupported)
+    }
+    fn restore_snapshot(&mut self, _input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+        Err(crate::DspSnapshotError::Unsupported)
+    }
 }
 
 impl fmt::Debug for dyn AudioAnalyzer {

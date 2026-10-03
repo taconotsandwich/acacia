@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering, fence};
 use super::SpectrumWindow;
 use crate::AudioError;
 use crate::mixer::analysis::AudioAnalyzer;
+mod snapshot;
 
 const MAX_BANDS: usize = 256;
 const MAX_WINDOW: usize = 65_536;
@@ -266,6 +267,18 @@ impl ConstantQAnalyzer {
 }
 
 impl AudioAnalyzer for ConstantQAnalyzer {
+    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+        self.saved_size()
+    }
+    fn write_snapshot(
+        &self,
+        output: &mut dyn std::io::Write,
+    ) -> Result<usize, crate::DspSnapshotError> {
+        self.write_saved(output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+        self.restore_saved(input)
+    }
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
         debug_assert_eq!(sample_rate, self.shared.sample_rate);
         if sample_rate != self.shared.sample_rate {

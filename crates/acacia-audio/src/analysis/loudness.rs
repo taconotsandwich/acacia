@@ -6,6 +6,7 @@
 pub(super) mod filter;
 mod histogram;
 mod integrate;
+mod snapshot;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering, fence};
@@ -387,6 +388,18 @@ impl LoudnessAnalyzer {
 }
 
 impl AudioAnalyzer for LoudnessAnalyzer {
+    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+        self.saved_size()
+    }
+    fn write_snapshot(
+        &self,
+        output: &mut dyn std::io::Write,
+    ) -> Result<usize, crate::DspSnapshotError> {
+        self.write_saved(output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+        self.restore_saved(input)
+    }
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
         if channels != self.channels {
             return;

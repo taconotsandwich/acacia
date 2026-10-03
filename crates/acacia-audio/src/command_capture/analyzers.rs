@@ -59,6 +59,11 @@ pub struct AnalyzerRecording {
 }
 
 impl AnalyzerRecording {
+    #[cfg(feature = "analysis")]
+    pub(crate) fn definition(&self) -> &RecordedAnalyzerDefinition {
+        &self.definition
+    }
+
     pub(crate) fn new(definition: RecordedAnalyzerDefinition) -> Self {
         Self {
             definition,

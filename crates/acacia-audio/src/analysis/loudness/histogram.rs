@@ -20,12 +20,21 @@ fn bin_of(power: f64) -> Option<usize> {
     Some((((level - f64::from(MIN_LUFS)) * 10.0) as usize).min(BINS - 1))
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Histogram {
+    #[serde(with = "crate::analysis::snapshot::array")]
     pub(super) counts: [u64; BINS],
+    #[serde(with = "crate::analysis::snapshot::array")]
     powers: [f64; BINS],
 }
 
 impl Histogram {
+    pub(super) fn valid(&self) -> bool {
+        self.counts.iter().zip(&self.powers).all(|(count, power)| {
+            power.is_finite() && *power >= 0.0 && (*count == 0) == (*power == 0.0)
+        })
+    }
+
     pub(super) fn new() -> Self {
         Self {
             counts: [0; BINS],

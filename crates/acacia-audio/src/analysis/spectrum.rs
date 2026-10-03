@@ -10,6 +10,7 @@ use realfft::{RealFftPlanner, RealToComplex, num_complex::Complex};
 
 use crate::AudioError;
 use crate::mixer::analysis::AudioAnalyzer;
+mod snapshot;
 
 /// The shortest window a tap accepts.
 pub const MIN_SPECTRUM_WINDOW: usize = 128;
@@ -436,6 +437,18 @@ impl SpectrumAnalyzer {
 }
 
 impl AudioAnalyzer for SpectrumAnalyzer {
+    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+        self.saved_size()
+    }
+    fn write_snapshot(
+        &self,
+        output: &mut dyn std::io::Write,
+    ) -> Result<usize, crate::DspSnapshotError> {
+        self.write_saved(output)
+    }
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+        self.restore_saved(input)
+    }
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
         self.analyze_with(samples, channels, sample_rate, start_sample, |_, _, _| {});
     }

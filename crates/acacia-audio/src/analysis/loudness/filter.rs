@@ -5,7 +5,7 @@
 use std::f64::consts::PI;
 
 /// A second-order section in transposed direct form II.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Biquad {
     pub(crate) b: [f64; 3],
     /// Feedback from one and from two samples back.
@@ -24,13 +24,23 @@ impl Biquad {
 /// The two stages of the K-weighting for one sample rate: a shelf that
 /// lifts the treble by 4 dB, as a head does, then a high-pass that drops
 /// what is too low to sound loud.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct KWeighting {
     pub(crate) shelf: Biquad,
     pub(crate) high_pass: Biquad,
 }
 
 impl KWeighting {
+    pub(super) fn valid(&self) -> bool {
+        [self.shelf, self.high_pass].iter().all(|filter| {
+            filter
+                .b
+                .iter()
+                .chain(&filter.a)
+                .all(|value| value.is_finite())
+        })
+    }
+
     /// The stages for `sample_rate`, from the analog prototypes behind the
     /// coefficients BS.1770-4 tabulates for 48 kHz.
     pub(crate) fn new(sample_rate: u32) -> Self {
@@ -72,10 +82,19 @@ impl KWeighting {
 }
 
 /// One channel's memory of the two stages.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct KState {
     shelf: [f64; 2],
     high_pass: [f64; 2],
+}
+
+impl KState {
+    pub(super) fn valid(&self) -> bool {
+        self.shelf
+            .iter()
+            .chain(&self.high_pass)
+            .all(|value| value.is_finite())
+    }
 }
 
 /// Taps of the interpolating filter.
@@ -100,7 +119,7 @@ fn factor_for(sample_rate: u32) -> usize {
 /// A windowed-sinc interpolator that raises the rate by a small factor to
 /// read the peaks the sample grid straddles, after BS.1770-4 Annex 2. The
 /// taps are split by phase so each input sample costs one pass over them.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) struct TruePeak {
     factor: usize,
     /// Samples of history a phase reaches back over.
@@ -110,6 +129,26 @@ pub(crate) struct TruePeak {
 }
 
 impl TruePeak {
+    pub(super) fn valid(&self, sample_rate: u32) -> bool {
+        self.factor == factor_for(sample_rate)
+            && self.delay == TAPS.div_ceil(self.factor)
+            && self.phase_taps.iter().enumerate().all(|(phase, count)| {
+                *count
+                    == if self.factor > 1 && phase < self.factor {
+                        (TAPS - phase).div_ceil(self.factor)
+                    } else {
+                        0
+                    }
+            })
+            && self.taps.iter().flatten().all(|value| value.is_finite())
+    }
+
+    pub(super) fn valid_history(&self, history: &PeakHistory) -> bool {
+        history.head < self.delay
+            && history.head < history.samples.len()
+            && history.samples.iter().all(|value| value.is_finite())
+    }
+
     pub(crate) fn new(sample_rate: u32) -> Self {
         let factor = factor_for(sample_rate);
         let mut taps = [[0.0; MAX_PHASE_TAPS]; MAX_FACTOR];
@@ -164,7 +203,7 @@ impl TruePeak {
 }
 
 /// One channel's recent samples.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(crate) struct PeakHistory {
     samples: [f32; MAX_PHASE_TAPS],
     head: usize,

@@ -24,6 +24,7 @@ pub(super) struct Readings {
     pub(super) percentile_95: f32,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Integrator {
     /// The newest 3 s of block powers, the newest just before `head`.
     blocks: [f64; SHORT_TERM_BLOCKS],
@@ -37,6 +38,18 @@ pub(super) struct Integrator {
 }
 
 impl Integrator {
+    pub(super) fn valid(&self) -> bool {
+        self.head < SHORT_TERM_BLOCKS
+            && self.held <= SHORT_TERM_BLOCKS
+            && self
+                .blocks
+                .iter()
+                .chain([&self.max_momentary, &self.max_short_term])
+                .all(|power| power.is_finite() && *power >= 0.0)
+            && self.momentary_histogram.valid()
+            && self.short_term_histogram.valid()
+    }
+
     pub(super) fn new() -> Self {
         Self {
             blocks: [0.0; SHORT_TERM_BLOCKS],
