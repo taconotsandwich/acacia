@@ -91,7 +91,7 @@ fn recipe(log: &mut AudioCommandCaptureLog) -> &mut RecordedGraph {
         .iter_mut()
         .find_map(|record| {
             if let RecordedAudioCommand::Playback { playback } = &mut record.command
-                && let RecordedSource::Graph { graph } = &mut playback.source
+                && let RecordedSource::Graph { graph, .. } = &mut playback.source
             {
                 return Some(graph.as_mut());
             }

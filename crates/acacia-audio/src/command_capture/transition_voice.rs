@@ -65,7 +65,12 @@ impl<'a> BorrowedPreparedVoice<'a> {
             BorrowedSource::Buffer { samples, .. } | BorrowedSource::Granular { samples, .. } => {
                 *samples = &[];
             }
-            BorrowedSource::Graph { graph } => graph.without_pcm(),
+            BorrowedSource::Graph { graph, replacement } => {
+                graph.without_pcm();
+                if let Some(replacement) = replacement {
+                    replacement.graph.without_pcm();
+                }
+            }
             _ => {}
         }
         self
@@ -104,7 +109,8 @@ impl<'a> BorrowedPreparedVoice<'a> {
             }
             VoiceSampleSource::Graph(graph) if voice.release_source.is_none() => {
                 BorrowedSource::Graph {
-                    graph: super::graph::BorrowedGraph::checkpoint(graph.recording_renderer()?)?,
+                    graph: super::graph::BorrowedGraph::checkpoint(graph.recording_renderer())?,
+                    replacement: super::graph_replacement::capture(graph)?,
                 }
             }
             _ => return None,
@@ -230,8 +236,11 @@ impl RecordedPreparedVoice {
             super::RecordedSource::Oscillator { .. } | super::RecordedSource::Granular { .. } => {
                 self.source_snapshot.is_some() && self.release_snapshot.is_none()
             }
-            super::RecordedSource::Graph { graph } => {
+            super::RecordedSource::Graph { graph, replacement } => {
                 graph.history.is_some()
+                    && replacement
+                        .as_ref()
+                        .is_none_or(|replacement| replacement.graph.history.is_some())
                     && self.source_snapshot.is_none()
                     && self.release_snapshot.is_none()
             }
@@ -247,7 +256,7 @@ impl RecordedPreparedVoice {
             super::RecordedSource::Buffer { channels, .. } => *channels,
             super::RecordedSource::Stream { stream, .. } => stream.channels,
             super::RecordedSource::Oscillator { .. } | super::RecordedSource::Granular { .. } => 1,
-            super::RecordedSource::Graph { graph } => graph.channels()?,
+            super::RecordedSource::Graph { graph, .. } => graph.channels()?,
         };
         if let Some(RecordedPendingSeek::Stream { stream, .. }) = &self.transport.seek
             && (stream.channels != channels

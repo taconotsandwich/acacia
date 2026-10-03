@@ -187,8 +187,11 @@ fn register_source(
             register(release)?;
         }
     }
-    if let RecordedSource::Graph { graph } = source {
+    if let RecordedSource::Graph { graph, replacement } = source {
         register_graph(graph, register)?;
+        if let Some(replacement) = replacement {
+            register_graph(&replacement.graph, register)?;
+        }
     }
     Ok(())
 }

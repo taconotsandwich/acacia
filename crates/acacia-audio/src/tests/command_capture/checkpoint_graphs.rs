@@ -2,7 +2,11 @@ use super::*;
 use crate::source_graph::runtime::replacement::GraphVoice;
 use std::sync::Arc;
 
-fn source(kind: SourceGraphNodeKind, channels: u16, clip: &Arc<AudioClip>) -> SourceGraph {
+pub(super) fn source(
+    kind: SourceGraphNodeKind,
+    channels: u16,
+    clip: &Arc<AudioClip>,
+) -> SourceGraph {
     let mut definition = SourceGraphDefinition::default();
     definition
         .node(1, kind)
@@ -146,7 +150,7 @@ fn command_capture_checkpoint_preserves_running_scheduled_and_paused_graphs() {
             assert_eq!(state.active.iter().flatten().count(), 1);
             assert_eq!(state.scheduled.iter().flatten().count(), 1);
             for saved in state.active.iter().chain(&state.scheduled).flatten() {
-                let RecordedSource::Graph { graph } = &saved.voice.playback.source else {
+                let RecordedSource::Graph { graph, .. } = &saved.voice.playback.source else {
                     panic!()
                 };
                 assert!(graph.history.is_some());
@@ -352,7 +356,7 @@ fn command_capture_checkpoint_charges_graph_pcm_before_copying_and_keeps_playbac
         let mut broken = log.clone();
         let state = broken.checkpoint.as_mut().unwrap();
         let voice = state.active.iter_mut().flatten().next().unwrap();
-        let RecordedSource::Graph { graph } = &mut voice.voice.playback.source else {
+        let RecordedSource::Graph { graph, .. } = &mut voice.voice.playback.source else {
             panic!()
         };
         match fault {

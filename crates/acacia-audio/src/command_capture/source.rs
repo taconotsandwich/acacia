@@ -224,6 +224,7 @@ pub enum RecordedSource {
     },
     Graph {
         graph: Box<super::RecordedGraph>,
+        replacement: Option<super::RecordedGraphReplacementState>,
     },
     Buffer {
         source: crate::voice::source::VoiceSource,
@@ -257,6 +258,10 @@ pub(crate) struct BorrowedPlayback<'a> {
 
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "inline borrowed recipes keep checkpoint serialization allocation-free"
+)]
 pub(super) enum BorrowedSource<'a> {
     Stream {
         stream: super::RecordedStream,
@@ -264,6 +269,7 @@ pub(super) enum BorrowedSource<'a> {
     },
     Graph {
         graph: super::graph::BorrowedGraph<'a>,
+        replacement: Option<super::graph_replacement::BorrowedReplacementState<'a>>,
     },
     Buffer {
         source: crate::voice::source::VoiceSource,
@@ -309,7 +315,8 @@ impl<'a> BorrowedPlayback<'a> {
                 *voice_id,
                 start,
                 BorrowedSource::Graph {
-                    graph: super::graph::BorrowedGraph::capture(graph.recording_renderer()?)?,
+                    graph: super::graph::BorrowedGraph::capture(graph.recording_renderer())?,
+                    replacement: super::graph_replacement::capture(graph)?,
                 },
             ),
             AudioCommand::PlayVoice {
@@ -376,7 +383,12 @@ impl RecordedPlayback {
                     release.validate()?;
                 }
             }
-            RecordedSource::Graph { graph } => graph.validate(rate)?,
+            RecordedSource::Graph { graph, replacement } => {
+                graph.validate(rate)?;
+                if let Some(replacement) = replacement {
+                    replacement.validate(graph, rate)?;
+                }
+            }
             RecordedSource::Buffer {
                 samples,
                 sample_rate,
@@ -447,15 +459,25 @@ impl RecordedPlayback {
                     start: self.start.prepare(channels, layout, schedule)?,
                 }
             }
-            RecordedSource::Graph { graph } => {
+            RecordedSource::Graph { graph, replacement } => {
                 let renderer =
                     graph.prepare(output_rate, &mut context.graphs, &mut context.streams)?;
                 let channels = renderer.channels() as u16;
+                let mut graph =
+                    crate::source_graph::runtime::replacement::GraphVoice::new(renderer);
+                if let Some(replacement) = replacement {
+                    let replacement = replacement.prepare(
+                        output_rate,
+                        &mut context.graphs,
+                        &mut context.streams,
+                    )?;
+                    graph.replace(replacement).map_err(|_| {
+                        super::replay::invalid("invalid recorded graph replacement")
+                    })?;
+                }
                 AudioCommand::PlaySourceGraph {
                     voice_id,
-                    graph: Box::new(crate::source_graph::runtime::replacement::GraphVoice::new(
-                        renderer,
-                    )),
+                    graph: Box::new(graph),
                     start: self.start.prepare(channels, layout, schedule)?,
                 }
             }

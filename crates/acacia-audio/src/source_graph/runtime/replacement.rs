@@ -12,12 +12,18 @@ pub struct GraphReplacement {
     pub(crate) status: Arc<AtomicU8>,
     pub(crate) at: u64,
     pub(crate) requested_fade: Fade,
-    fade: FadeState,
-    started: bool,
-    complete: bool,
+    pub(crate) fade: FadeState,
+    pub(crate) started: bool,
+    pub(crate) complete: bool,
 }
 
 impl GraphReplacement {
+    pub(crate) fn has_valid_history(&self) -> bool {
+        let drained = self.renderer.tail_remaining == Some(0);
+        self.complete == (self.started && !self.fade.active && drained)
+            && (!self.started || self.fade.active || self.renderer.tail_remaining.is_some())
+    }
+
     pub(crate) fn new(renderer: Box<GraphRenderer>, at: u64, fade: Fade) -> Self {
         let duration = fade.duration_samples(renderer.sample_rate());
         Self {
@@ -55,12 +61,28 @@ pub struct GraphVoice {
 }
 
 impl GraphVoice {
-    pub(crate) fn recording_renderer(&self) -> Option<&GraphRenderer> {
-        self.replacement.is_none().then_some(self.current.as_ref())
+    pub(crate) fn recording_renderer(&self) -> &GraphRenderer {
+        &self.current
     }
 
-    pub(crate) fn recording_renderer_mut(&mut self) -> Option<&mut GraphRenderer> {
-        self.replacement.is_none().then_some(self.current.as_mut())
+    pub(crate) fn recording_replacement(&self) -> Option<&GraphReplacement> {
+        self.replacement.as_deref()
+    }
+
+    pub(crate) fn recording_renderers(&self) -> impl Iterator<Item = &GraphRenderer> {
+        std::iter::once(self.current.as_ref()).chain(
+            self.replacement
+                .iter()
+                .map(|replacement| replacement.renderer.as_ref()),
+        )
+    }
+
+    pub(crate) fn recording_renderers_mut(&mut self) -> impl Iterator<Item = &mut GraphRenderer> {
+        std::iter::once(self.current.as_mut()).chain(
+            self.replacement
+                .iter_mut()
+                .map(|replacement| replacement.renderer.as_mut()),
+        )
     }
 
     pub(crate) fn new(mut renderer: Box<GraphRenderer>) -> Self {

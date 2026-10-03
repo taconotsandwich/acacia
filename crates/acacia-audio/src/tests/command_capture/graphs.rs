@@ -255,7 +255,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     let RecordedAudioCommand::Playback { playback } = log.commands.remove(0).command else {
         panic!("playback")
     };
-    let RecordedSource::Graph { graph: recipe } = playback.source else {
+    let RecordedSource::Graph { graph: recipe, .. } = playback.source else {
         panic!("recipe")
     };
     let mut replayed = recipe.prepare(48000, &mut registry, &mut streams).unwrap();

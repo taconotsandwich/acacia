@@ -255,7 +255,7 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
     let log = super::streams::finish(run, capture);
     assert!(log.commands.iter().any(|record| matches!(&record.command,
         RecordedAudioCommand::Playback { playback } if matches!(&playback.source,
-            RecordedSource::Graph { graph } if graph.history.is_some()))));
+            RecordedSource::Graph { graph, .. } if graph.history.is_some()))));
     assert_eq!(log.graph_inputs[0].application.unwrap().sample_index, 284);
 }
 

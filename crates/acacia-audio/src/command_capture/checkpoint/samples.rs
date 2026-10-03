@@ -6,7 +6,10 @@ use std::sync::OnceLock;
 #[derive(Debug)]
 enum Data {
     Pcm(Arc<[f32]>),
-    Graph(Arc<crate::source_graph::runtime::GraphAssets>),
+    Graph {
+        current: Arc<crate::source_graph::runtime::GraphAssets>,
+        replacement: Option<Arc<crate::source_graph::runtime::GraphAssets>>,
+    },
 }
 
 type Captured = (VoiceId, Data);
@@ -46,8 +49,10 @@ impl Samples {
             .try_fold(0usize, |bytes, voice| {
                 let retained = if let VoiceSampleSource::Graph(graph) = &voice.sample_source {
                     graph
-                        .recording_renderer()
-                        .map_or(Some(0), |renderer| renderer.recording_assets.sample_bytes)?
+                        .recording_renderers()
+                        .try_fold(0usize, |bytes, renderer| {
+                            bytes.checked_add(renderer.recording_assets.sample_bytes?)
+                        })?
                 } else {
                     Self::pcm(voice)
                         .map_or(0, |samples| samples.len())
@@ -67,10 +72,12 @@ impl Samples {
 
     pub(crate) fn capture(&self, voice: &ActiveVoice) -> bool {
         let data = if let VoiceSampleSource::Graph(graph) = &voice.sample_source {
-            let Some(renderer) = graph.recording_renderer() else {
-                return false;
-            };
-            Data::Graph(Arc::clone(&renderer.recording_assets))
+            Data::Graph {
+                current: Arc::clone(&graph.recording_renderer().recording_assets),
+                replacement: graph
+                    .recording_replacement()
+                    .map(|replacement| Arc::clone(&replacement.renderer.recording_assets)),
+            }
         } else if let Some(samples) = Self::pcm(voice) {
             Data::Pcm(Arc::clone(samples))
         } else {
@@ -108,9 +115,24 @@ impl Samples {
                     | RecordedSource::Granular { samples, .. },
                     Data::Pcm(data),
                 ) if samples.is_empty() => *samples = data.to_vec(),
-                (RecordedSource::Graph { graph }, Data::Graph(assets)) => {
-                    if !restore_graph(graph, assets) {
+                (
+                    RecordedSource::Graph { graph, replacement },
+                    Data::Graph {
+                        current,
+                        replacement: assets,
+                    },
+                ) => {
+                    if !restore_graph(graph, current) {
                         return false;
+                    }
+                    match (replacement, assets) {
+                        (Some(replacement), Some(assets)) => {
+                            if !restore_graph(&mut replacement.graph, assets) {
+                                return false;
+                            }
+                        }
+                        (None, None) => {}
+                        _ => return false,
                     }
                 }
                 _ => return false,

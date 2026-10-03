@@ -10,7 +10,7 @@ use std::{collections::BTreeMap, sync::Arc};
 pub(super) fn prepare_capture(command: &mut AudioCommand) {
     match command {
         AudioCommand::PlaySourceGraph { graph, .. } => {
-            if let Some(renderer) = graph.recording_renderer_mut() {
+            for renderer in graph.recording_renderers_mut() {
                 renderer.prepare_capture();
             }
         }
@@ -32,10 +32,10 @@ pub(super) fn prepare_capture(command: &mut AudioCommand) {
 }
 
 pub(super) fn prepare_voice_capture(voice: &mut crate::mixer::state::ActiveVoice) {
-    if let crate::mixer::state::VoiceSampleSource::Graph(graph) = &mut voice.sample_source
-        && let Some(renderer) = graph.recording_renderer_mut()
-    {
-        renderer.prepare_capture();
+    if let crate::mixer::state::VoiceSampleSource::Graph(graph) = &mut voice.sample_source {
+        for renderer in graph.recording_renderers_mut() {
+            renderer.prepare_capture();
+        }
     }
 }
 

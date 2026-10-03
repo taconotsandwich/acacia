@@ -12,6 +12,11 @@ mod checkpoint;
 mod checkpoint_compensation;
 #[path = "checkpoint_graph_controls.rs"]
 mod checkpoint_graph_controls;
+#[cfg(feature = "wav")]
+#[path = "checkpoint_graph_replacement_streams.rs"]
+mod checkpoint_graph_replacement_streams;
+#[path = "checkpoint_graph_replacements.rs"]
+mod checkpoint_graph_replacements;
 #[path = "checkpoint_graphs.rs"]
 mod checkpoint_graphs;
 #[path = "checkpoint_samples.rs"]

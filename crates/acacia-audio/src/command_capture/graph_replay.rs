@@ -167,9 +167,7 @@ impl GraphReplayRegistry {
                 .chain(&checkpoint.scheduled)
                 .flatten()
             {
-                if let RecordedSource::Graph { graph } = &voice.voice.playback.source {
-                    register(graph)?;
-                }
+                register_source(&voice.voice.playback.source, &mut register)?;
             }
         }
         for record in &log.commands {
@@ -178,25 +176,19 @@ impl GraphReplayRegistry {
             }
             match &record.command {
                 RecordedAudioCommand::Playback { playback } => {
-                    if let RecordedSource::Graph { graph } = &playback.source {
-                        register(graph)?;
-                    }
+                    register_source(&playback.source, &mut register)?;
                 }
                 RecordedAudioCommand::GraphReplacement { replacement } => {
                     register(&replacement.graph)?
                 }
                 RecordedAudioCommand::Group { group } => {
                     for voice in &group.voices {
-                        if let RecordedSource::Graph { graph } = &voice.source {
-                            register(graph)?;
-                        }
+                        register_source(&voice.source, &mut register)?;
                     }
                 }
                 RecordedAudioCommand::Transition { transition } => {
                     for voice in &transition.voices {
-                        if let RecordedSource::Graph { graph } = &voice.playback.source {
-                            register(graph)?;
-                        }
+                        register_source(&voice.playback.source, &mut register)?;
                     }
                 }
                 _ => {}
@@ -299,4 +291,17 @@ fn validate_record(record: &RecordedGraphInput, sequence: usize) -> Result<(), A
             "graph input outcome and receipt disagree",
         )),
     }
+}
+
+fn register_source(
+    source: &RecordedSource,
+    register: &mut impl FnMut(&super::RecordedGraph) -> Result<(), AudioError>,
+) -> Result<(), AudioError> {
+    if let RecordedSource::Graph { graph, replacement } = source {
+        register(graph)?;
+        if let Some(replacement) = replacement {
+            register(&replacement.graph)?;
+        }
+    }
+    Ok(())
 }

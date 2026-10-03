@@ -144,7 +144,7 @@ impl StreamTrace {
 pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<InputCaptureBuffer>) {
     match command {
         AudioCommand::PlaySourceGraph { graph, .. } => {
-            if let Some(renderer) = graph.recording_renderer_mut() {
+            for renderer in graph.recording_renderers_mut() {
                 trace_graph(renderer, Some(buffer));
             }
         }
@@ -182,7 +182,7 @@ pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<InputCaptureBuffer
 pub(super) fn detach(command: &mut AudioCommand) {
     match command {
         AudioCommand::PlaySourceGraph { graph, .. } => {
-            if let Some(renderer) = graph.recording_renderer_mut() {
+            for renderer in graph.recording_renderers_mut() {
                 trace_graph(renderer, None);
             }
         }
@@ -228,14 +228,13 @@ pub(super) fn visit_voice_streams(
         return false;
     }
     if let VoiceSampleSource::Graph(graph) = &mut voice.sample_source {
-        let Some(renderer) = graph.recording_renderer_mut() else {
-            return false;
-        };
-        for (_, clip) in renderer.recording_clips_mut() {
-            if let VoiceSampleSource::Stream(stream) = clip.recording_source_mut()
-                && !visit(stream)
-            {
-                return false;
+        for renderer in graph.recording_renderers_mut() {
+            for (_, clip) in renderer.recording_clips_mut() {
+                if let VoiceSampleSource::Stream(stream) = clip.recording_source_mut()
+                    && !visit(stream)
+                {
+                    return false;
+                }
             }
         }
     }

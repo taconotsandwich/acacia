@@ -51,6 +51,7 @@ pub use command_capture::{
 pub use command_capture::{
     GraphInputApplication, GraphInputDisposition, RecordedGraph, RecordedGraphAsset,
     RecordedGraphClip, RecordedGraphClipSource, RecordedGraphInput, RecordedGraphReplacement,
+    RecordedGraphReplacementState,
 };
 pub use command_capture::{
     RecordedAnalyzer, RecordedAnalyzerBlock, RecordedAnalyzerCommand, RecordedAnalyzerDefinition,
