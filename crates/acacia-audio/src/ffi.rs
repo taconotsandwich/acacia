@@ -71,6 +71,8 @@ mod status;
 pub use status::*;
 mod devices;
 pub use devices::*;
+mod midi;
+pub use midi::*;
 mod device_changes;
 pub use device_changes::*;
 mod concurrency_notices;

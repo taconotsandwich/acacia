@@ -815,6 +815,44 @@ pub struct FfiAudioCommandReplayProgress {
     pub finished: u8,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiDecoderStatus {
+    pub messages: u64,
+    pub malformed: u64,
+    pub oversized: u64,
+    pub partial_bytes: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiDecodeResult {
+    pub consumed: u32,
+    pub byte_count: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiQueueStatus {
+    pub pending_bytes: u64,
+    pub accepted: u64,
+    pub dispatched: u64,
+    pub cancelled: u64,
+    pub rejected: u64,
+    pub late: u64,
+    pub pending: u32,
+    pub active: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiDispatchInfo {
+    pub id: u64,
+    pub scheduled_sample: u64,
+    pub actual_sample: u64,
+    pub byte_count: u32,
+}
+
 pub use acacia_audio_plugin_api::FfiAudioProcessorFormat;
 
 pub use acacia_audio_plugin_api::FfiAudioProcessorValue;

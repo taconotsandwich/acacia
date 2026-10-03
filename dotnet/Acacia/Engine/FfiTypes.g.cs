@@ -835,6 +835,44 @@ internal struct FfiAudioCommandReplayProgress
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiDecoderStatus
+{
+    public ulong Messages;
+    public ulong Malformed;
+    public ulong Oversized;
+    public uint PartialBytes;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiDecodeResult
+{
+    public uint Consumed;
+    public uint ByteCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiQueueStatus
+{
+    public ulong PendingBytes;
+    public ulong Accepted;
+    public ulong Dispatched;
+    public ulong Cancelled;
+    public ulong Rejected;
+    public ulong Late;
+    public uint Pending;
+    public byte Active;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiDispatchInfo
+{
+    public ulong Id;
+    public ulong ScheduledSample;
+    public ulong ActualSample;
+    public uint ByteCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioProcessorFormat
 {
     public uint MaxFrames;

@@ -31,6 +31,7 @@ mod granular;
 mod inspection;
 mod listener;
 mod live_update;
+mod midi;
 mod mixer;
 mod modulation;
 mod monitor;

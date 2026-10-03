@@ -313,6 +313,9 @@
     <Compile Include="AudioInputTypes.cs" />
     <Compile Include="AudioPcm.cs" />
     <Compile Include="AudioPcmStream.cs" />
+    <Compile Include="MidiMessage.cs" />
+    <Compile Include="MidiDecoder.cs" />
+    <Compile Include="MidiScheduler.cs" />
     <Compile Include="AudioOscillator.cs" />
     <Compile Include="AudioGranular.cs" />
     <Compile Include="AudioTape.cs" />

@@ -1,0 +1,87 @@
+use std::collections::BTreeMap;
+use std::sync::{Mutex, OnceLock};
+
+use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_scripting_core::error_buffer::report;
+use acacia_scripting_core::{StatusCode, handle_ids::alloc_handle};
+
+use super::{status_from_audio_error, value};
+use crate::{MidiDecoder, MidiMessage, MidiScheduler};
+
+mod decoder;
+mod scheduler;
+pub use decoder::*;
+pub use scheduler::*;
+
+enum Entry {
+    Decoder { decoder: MidiDecoder, limit: usize },
+    Scheduler(MidiScheduler),
+}
+
+static HANDLES: OnceLock<Mutex<BTreeMap<u64, Entry>>> = OnceLock::new();
+
+fn handles() -> &'static Mutex<BTreeMap<u64, Entry>> {
+    HANDLES.get_or_init(Mutex::default)
+}
+
+fn insert(entry: Entry) -> Result<u64, StatusCode> {
+    let mut handles = handles()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if handles.len() >= 4096 {
+        return Err(value::invalid(
+            "release unused MIDI handles before creating more",
+        ));
+    }
+    let id = alloc_handle();
+    handles.insert(id, entry);
+    Ok(id)
+}
+
+fn change<T>(
+    id: u64,
+    f: impl FnOnce(&mut Entry) -> Result<T, StatusCode>,
+) -> Result<T, StatusCode> {
+    let mut handles = handles()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    f(handles
+        .get_mut(&id)
+        .ok_or_else(|| value::invalid("unknown or released MIDI handle"))?)
+}
+
+/// The MIDI message a script passed as `data`.
+fn message(data: Result<&[u8], ArgError>) -> Result<MidiMessage, StatusCode> {
+    let data = data.map_err(|err| report("data", err))?;
+    if data.len() > crate::MAX_MIDI_MESSAGE_BYTES {
+        return Err(value::invalid("MIDI message exceeds one MiB"));
+    }
+    MidiMessage::new(data).map_err(status_from_audio_error)
+}
+
+/// # Safety
+/// `data` must hold `length` readable bytes, or be null for zero length.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_midi_message_validate(
+    data: *const u8,
+    length: i32,
+) -> StatusCode {
+    // SAFETY: the caller promises `data` holds `length` readable bytes.
+    let data = unsafe { abi::slice(data, length) };
+    message(data).map_or_else(|status| status, |_| StatusCode::Ok)
+}
+
+/// Release a decoder or scheduler. Accepted musical schedules retain their
+/// own clock references; releasing them does not invalidate queued MIDI.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_midi_release(id: u64) -> StatusCode {
+    let removed = handles()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .remove(&id);
+    if removed.is_some() {
+        StatusCode::Ok
+    } else {
+        value::invalid("unknown or released MIDI handle")
+    }
+}

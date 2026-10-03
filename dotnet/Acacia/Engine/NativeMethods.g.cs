@@ -13089,6 +13089,258 @@ internal static partial class NativeMethods
     }
 
 #endif
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_message_validate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_midi_message_validate_native(IntPtr data, int length);
+
+    internal static StatusCode acacia_audio_midi_message_validate(IntPtr data, int length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_midi_message_validate_native(data, length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_midi_message_validate_native(data, length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_midi_message_validate", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_midi_release_native(ulong id);
+
+    internal static StatusCode acacia_audio_midi_release(ulong id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_midi_release_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_midi_release_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_midi_release", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_decoder_create")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_midi_decoder_create_native(uint max_message_bytes, IntPtr @out);
+
+    internal static StatusCode acacia_audio_midi_decoder_create(uint max_message_bytes, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_midi_decoder_create_native(max_message_bytes, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_midi_decoder_create_native(max_message_bytes, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_midi_decoder_create", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_decoder_read")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_midi_decoder_read_native(ulong id, IntPtr data, int length, IntPtr @out, int capacity, IntPtr result);
+
+    internal static StatusCode acacia_audio_midi_decoder_read(ulong id, IntPtr data, int length, IntPtr @out, int capacity, IntPtr result)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_midi_decoder_read_native(id, data, length, @out, capacity, result);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_midi_decoder_read_native(id, data, length, @out, capacity, result);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_midi_decoder_read", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_decoder_status")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_midi_decoder_status_native(ulong id, IntPtr @out);
+
+    internal static StatusCode acacia_audio_midi_decoder_status(ulong id, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_midi_decoder_status_native(id, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_midi_decoder_status_native(id, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_midi_decoder_status", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_decoder_reset")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_midi_decoder_reset_native(ulong id);
+
+    internal static StatusCode acacia_audio_midi_decoder_reset(ulong id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_midi_decoder_reset_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_midi_decoder_reset_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_midi_decoder_reset", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_scheduler_create")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_midi_scheduler_create_native(uint capacity, uint max_bytes, IntPtr @out);
+
+    internal static StatusCode acacia_audio_midi_scheduler_create(uint capacity, uint max_bytes, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_midi_scheduler_create_native(capacity, max_bytes, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_midi_scheduler_create_native(capacity, max_bytes, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_midi_scheduler_create", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_scheduler_schedule")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_midi_scheduler_schedule_native(ulong id, byte time_kind, ulong time, IntPtr data, int length, IntPtr @out);
+
+    internal static StatusCode acacia_audio_midi_scheduler_schedule(ulong id, byte time_kind, ulong time, IntPtr data, int length, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_midi_scheduler_schedule_native(id, time_kind, time, data, length, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_midi_scheduler_schedule_native(id, time_kind, time, data, length, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_midi_scheduler_schedule", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_scheduler_cancel")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_audio_midi_scheduler_cancel_native(ulong id, ulong schedule);
+
+    internal static byte acacia_audio_midi_scheduler_cancel(ulong id, ulong schedule)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_midi_scheduler_cancel_native(id, schedule);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_midi_scheduler_cancel_native(id, schedule);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_midi_scheduler_cancel", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_scheduler_clear")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_midi_scheduler_clear_native(ulong id);
+
+    internal static int acacia_audio_midi_scheduler_clear(ulong id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_midi_scheduler_clear_native(id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_midi_scheduler_clear_native(id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_midi_scheduler_clear", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_scheduler_status")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_midi_scheduler_status_native(ulong id, IntPtr @out);
+
+    internal static StatusCode acacia_audio_midi_scheduler_status(ulong id, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_midi_scheduler_status_native(id, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_midi_scheduler_status_native(id, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_midi_scheduler_status", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_scheduler_read")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_midi_scheduler_read_native(ulong id, IntPtr @out, int capacity, IntPtr info);
+
+    internal static int acacia_audio_midi_scheduler_read(ulong id, IntPtr @out, int capacity, IntPtr info)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_midi_scheduler_read_native(id, @out, capacity, info);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_midi_scheduler_read_native(id, @out, capacity, info);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_midi_scheduler_read", __ffiStart);
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_processor_register_dsp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

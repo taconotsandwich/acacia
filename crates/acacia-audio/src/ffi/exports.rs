@@ -3,6 +3,18 @@ use super::*;
 acacia_scripting_core::domain_ffi_exports! {
     domain: "audio",
     exports: [
+        acacia_audio_midi_message_validate,
+        acacia_audio_midi_release,
+        acacia_audio_midi_decoder_create,
+        acacia_audio_midi_decoder_read,
+        acacia_audio_midi_decoder_status,
+        acacia_audio_midi_decoder_reset,
+        acacia_audio_midi_scheduler_create,
+        acacia_audio_midi_scheduler_schedule,
+        acacia_audio_midi_scheduler_cancel,
+        acacia_audio_midi_scheduler_clear,
+        acacia_audio_midi_scheduler_status,
+        acacia_audio_midi_scheduler_read,
         acacia_audio_command_replay_get_loudness,
         acacia_audio_command_replay_get_envelope,
         acacia_audio_command_replay_get_onset,

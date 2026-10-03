@@ -30,7 +30,7 @@ impl MidiQueueOptions {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct MidiScheduleId(u64);
+pub struct MidiScheduleId(pub(crate) u64);
 
 impl MidiScheduleId {
     pub fn raw(self) -> u64 {
@@ -154,6 +154,13 @@ impl MidiScheduler {
     /// deadlines. Re-read musical deadlines each poll because tempo edits can
     /// change their order. Returned actual_sample exposes polling lateness.
     pub fn pop_due(&mut self) -> Result<Option<MidiDispatch>, AudioError> {
+        self.pop_due_if(|_| true)
+    }
+
+    pub(crate) fn pop_due_if(
+        &mut self,
+        accept: impl FnOnce(&MidiMessage) -> bool,
+    ) -> Result<Option<MidiDispatch>, AudioError> {
         self.runtime.require_active()?;
         if self.runtime.clock.is_paused() {
             return Ok(None);
@@ -169,6 +176,9 @@ impl MidiScheduler {
         else {
             return Ok(None);
         };
+        if !accept(&self.pending[index].message) {
+            return Ok(None);
+        }
         let event = self.pending.swap_remove(index);
         self.status.pending_bytes -= event.message.as_bytes().len() as u64;
         self.status.dispatched = self.status.dispatched.saturating_add(1);

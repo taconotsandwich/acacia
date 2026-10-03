@@ -87,6 +87,10 @@ typedef struct acacia_audio_dsp_param acacia_audio_dsp_param;
 typedef struct acacia_audio_ambisonic_options acacia_audio_ambisonic_options;
 typedef struct acacia_audio_command_capture_options acacia_audio_command_capture_options;
 typedef struct acacia_audio_command_replay_progress acacia_audio_command_replay_progress;
+typedef struct acacia_midi_decoder_status acacia_midi_decoder_status;
+typedef struct acacia_midi_decode_result acacia_midi_decode_result;
+typedef struct acacia_midi_queue_status acacia_midi_queue_status;
+typedef struct acacia_midi_dispatch_info acacia_midi_dispatch_info;
 typedef struct acacia_audio_processor_format acacia_audio_processor_format;
 typedef struct acacia_audio_processor_value acacia_audio_processor_value;
 typedef struct acacia_audio_processor_parameter acacia_audio_processor_parameter;
@@ -729,6 +733,11 @@ struct acacia_audio_command_capture_options {
     uint32_t max_render_blocks;
 };
 
+struct acacia_midi_decode_result {
+    uint32_t consumed;
+    uint32_t byte_count;
+};
+
 struct acacia_audio_processor_format {
     uint32_t max_frames;
     uint32_t channels;
@@ -1207,6 +1216,31 @@ struct acacia_audio_command_replay_progress {
     uint32_t sample_rate;
     uint16_t channels;
     uint8_t finished;
+};
+
+struct acacia_midi_decoder_status {
+    uint64_t messages;
+    uint64_t malformed;
+    uint64_t oversized;
+    uint32_t partial_bytes;
+};
+
+struct acacia_midi_queue_status {
+    uint64_t pending_bytes;
+    uint64_t accepted;
+    uint64_t dispatched;
+    uint64_t cancelled;
+    uint64_t rejected;
+    uint64_t late;
+    uint32_t pending;
+    uint8_t active;
+};
+
+struct acacia_midi_dispatch_info {
+    uint64_t id;
+    uint64_t scheduled_sample;
+    uint64_t actual_sample;
+    uint32_t byte_count;
 };
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_processor_frames)(uint8_t* instance, uint64_t* frames);
@@ -2826,6 +2860,18 @@ int32_t acacia_audio_command_replay_read_loudness_histogram(uint64_t id, uint64_
 acacia_status_code acacia_audio_command_replay_read_pcm(uint64_t id, uint64_t analyzer, float* samples, uint32_t sample_count, acacia_audio_pcm_read_t* out);
 acacia_status_code acacia_audio_command_replay_take_recording(uint64_t id, uint64_t analyzer, uint8_t* out_id, uint64_t* out_handle, acacia_audio_recording_status* out_status);
 acacia_status_code acacia_audio_command_replay_export_capture(uint64_t id, uint64_t analyzer, const uint8_t* path, int32_t length, acacia_audio_capture_status* out);
+acacia_status_code acacia_audio_midi_message_validate(const uint8_t* data, int32_t length);
+acacia_status_code acacia_audio_midi_release(uint64_t id);
+acacia_status_code acacia_audio_midi_decoder_create(uint32_t max_message_bytes, uint64_t* out);
+acacia_status_code acacia_audio_midi_decoder_read(uint64_t id, const uint8_t* data, int32_t length, uint8_t* out, int32_t capacity, acacia_midi_decode_result* result);
+acacia_status_code acacia_audio_midi_decoder_status(uint64_t id, acacia_midi_decoder_status* out);
+acacia_status_code acacia_audio_midi_decoder_reset(uint64_t id);
+acacia_status_code acacia_audio_midi_scheduler_create(uint32_t capacity, uint32_t max_bytes, uint64_t* out);
+acacia_status_code acacia_audio_midi_scheduler_schedule(uint64_t id, uint8_t time_kind, uint64_t time, const uint8_t* data, int32_t length, uint64_t* out);
+uint8_t acacia_audio_midi_scheduler_cancel(uint64_t id, uint64_t schedule);
+int32_t acacia_audio_midi_scheduler_clear(uint64_t id);
+acacia_status_code acacia_audio_midi_scheduler_status(uint64_t id, acacia_midi_queue_status* out);
+int32_t acacia_audio_midi_scheduler_read(uint64_t id, uint8_t* out, int32_t capacity, acacia_midi_dispatch_info* info);
 acacia_status_code acacia_audio_processor_register_dsp(const uint8_t* name, int32_t name_len, const acacia_audio_dsp_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_register_spatializer(const uint8_t* name, int32_t name_len, const acacia_audio_spatializer_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_unregister(uint64_t id);
