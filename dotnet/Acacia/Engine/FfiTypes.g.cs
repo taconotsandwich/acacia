@@ -908,6 +908,67 @@ internal struct FfiMidiOutputStatus
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFileInfo
+{
+    public ushort Division;
+    public ushort Tracks;
+    public ushort Sequences;
+    public byte Format;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFileTrackInfo
+{
+    public ulong DurationTicks;
+    public uint EventCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFileEventInfo
+{
+    public ulong Tick;
+    public uint ByteCount;
+    public byte Kind;
+    public byte Detail;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFileTimelineInfo
+{
+    public ulong DurationFrames;
+    public uint SampleRate;
+    public uint EventCount;
+    public ushort Sequence;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFileTimedInfo
+{
+    public ulong Sample;
+    public FfiMidiFileEventInfo Event;
+    public ushort Track;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFileDispatchInfo
+{
+    public ulong ScheduledSample;
+    public ulong ActualSample;
+    public ulong Iteration;
+    public FfiMidiFileTimedInfo Timed;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiFilePlaybackStatus
+{
+    public ulong PositionFrame;
+    public ulong Iteration;
+    public ulong Dispatched;
+    public ulong Late;
+    public byte Flags;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioProcessorFormat
 {
     public uint MaxFrames;

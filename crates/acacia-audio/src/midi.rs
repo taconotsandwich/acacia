@@ -1,5 +1,6 @@
 mod backend;
 mod decoder;
+mod file;
 mod input;
 mod message;
 mod output;
@@ -7,6 +8,11 @@ mod runtime;
 mod schedule;
 
 pub use decoder::{MidiDecoder, MidiDecoderStatus};
+pub use file::{
+    MidiFile, MidiFileDispatch, MidiFileDivision, MidiFileEvent, MidiFileEventKind, MidiFileFormat,
+    MidiFileOptions, MidiFilePlayback, MidiFilePlaybackStatus, MidiFileTimedEvent,
+    MidiFileTimeline, MidiFileTrack, MidiFrameRate,
+};
 pub use input::{MidiInput, MidiInputEvent, MidiInputEventInfo, MidiInputOptions, MidiInputStatus};
 pub use message::{MAX_MIDI_MESSAGE_BYTES, MidiMessage};
 pub use output::{MidiOutput, MidiOutputStatus};

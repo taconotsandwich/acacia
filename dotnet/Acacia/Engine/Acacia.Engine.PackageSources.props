@@ -316,6 +316,10 @@
     <Compile Include="MidiMessage.cs" />
     <Compile Include="MidiDecoder.cs" />
     <Compile Include="MidiScheduler.cs" />
+    <Compile Include="MidiFileTypes.cs" />
+    <Compile Include="MidiFile.cs" />
+    <Compile Include="MidiFileTimeline.cs" />
+    <Compile Include="MidiFilePlayback.cs" />
     <Compile Include="MidiDevices.cs" />
     <Compile Include="MidiNative.cs" />
     <Compile Include="MidiInput.cs" />

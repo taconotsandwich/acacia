@@ -888,6 +888,67 @@ pub struct FfiMidiOutputStatus {
     pub flags: u8,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiFileInfo {
+    pub division: u16,
+    pub tracks: u16,
+    pub sequences: u16,
+    pub format: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiFileTrackInfo {
+    pub duration_ticks: u64,
+    pub event_count: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiFileEventInfo {
+    pub tick: u64,
+    pub byte_count: u32,
+    pub kind: u8,
+    pub detail: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiFileTimelineInfo {
+    pub duration_frames: u64,
+    pub sample_rate: u32,
+    pub event_count: u32,
+    pub sequence: u16,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiFileTimedInfo {
+    pub sample: u64,
+    pub event: FfiMidiFileEventInfo,
+    pub track: u16,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiFileDispatchInfo {
+    pub scheduled_sample: u64,
+    pub actual_sample: u64,
+    pub iteration: u64,
+    pub timed: FfiMidiFileTimedInfo,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiFilePlaybackStatus {
+    pub position_frame: u64,
+    pub iteration: u64,
+    pub dispatched: u64,
+    pub late: u64,
+    pub flags: u8,
+}
+
 pub use acacia_audio_plugin_api::FfiAudioProcessorFormat;
 
 pub use acacia_audio_plugin_api::FfiAudioProcessorValue;

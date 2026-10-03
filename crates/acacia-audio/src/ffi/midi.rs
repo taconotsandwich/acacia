@@ -10,15 +10,20 @@ use crate::{MidiDecoder, MidiMessage, MidiScheduler};
 
 mod decoder;
 mod devices;
+mod file;
 mod scheduler;
 pub use decoder::*;
 pub use devices::*;
+pub use file::*;
 pub use scheduler::*;
 
 enum Entry {
     Decoder { decoder: MidiDecoder, limit: usize },
     Scheduler(MidiScheduler),
     Snapshot(devices::Snapshot),
+    File(crate::MidiFile),
+    Timeline(crate::MidiFileTimeline),
+    Playback(crate::MidiFilePlayback),
 }
 
 static HANDLES: OnceLock<Mutex<BTreeMap<u64, Entry>>> = OnceLock::new();
@@ -74,8 +79,8 @@ pub unsafe extern "C" fn acacia_audio_midi_message_validate(
     message(data).map_or_else(|status| status, |_| StatusCode::Ok)
 }
 
-/// Release a decoder, scheduler, or device metadata snapshot. Accepted musical schedules retain their
-/// own clock references; releasing them does not invalidate queued MIDI.
+/// Release an owned MIDI handle other than a device connection. Timelines and
+/// file playback retain their own references to the parsed file data.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_release(id: u64) -> StatusCode {
     let removed = handles()
