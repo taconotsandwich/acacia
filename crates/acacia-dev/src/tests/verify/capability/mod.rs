@@ -623,3 +623,15 @@ fn required_artifact_failure_precedes_gpu_unavailability() {
     assert!(reason.contains("required artifact is invalid"));
     assert!(reason.contains("target/missing-fixture"));
 }
+
+#[test]
+fn capability_outcome_reports_the_preflight_without_required_artifacts() {
+    let plain = Step::command("fixture.plain", "plain fixture", "true", Vec::new())
+        .requiring_workspace_executable("target/missing-fixture");
+    assert_eq!(plain.capability_outcome(), None);
+    let Some(StepOutcome::Failed(reason)) = target_device_step("nowhere").capability_outcome()
+    else {
+        panic!("a step naming no target device must fail its preflight");
+    };
+    assert!(reason.contains("names no target device"));
+}

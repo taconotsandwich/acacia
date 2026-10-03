@@ -120,21 +120,41 @@ impl Step {
     ) -> Result<BTreeMap<String, String>, StepOutcome> {
         self.validate_required_artifacts_and_capability_with(
             root,
-            CapabilityProbes {
-                gpu: || cached_gpu_device(self).map(drop),
-                network: cached_network_isolation_probe,
-                av1_video_decode: || {
-                    cached_gpu_device(self).and_then(|device| {
-                        device
-                            .video_decode_profile_support(VideoDecodeProfile::Av1Main8Bit420)
-                            .map_err(GpuProbeFailure::from)
-                    })
-                },
-                apple_av1_hardware_decode: probe_apple_av1_hardware_decoder,
-                audio_output: acacia_audio::probe_default_audio_output_device,
-            },
+            self.capability_probes(),
             std::env::var_os,
         )
+    }
+
+    pub(super) fn capability_outcome(&self) -> Option<StepOutcome> {
+        self.capability_outcome_with(self.capability_probes(), std::env::var_os)
+    }
+
+    #[expect(
+        clippy::type_complexity,
+        reason = "the probes are closures, which a type alias cannot name"
+    )]
+    fn capability_probes(
+        &self,
+    ) -> CapabilityProbes<
+        impl FnOnce() -> Result<(), GpuProbeFailure> + '_,
+        impl FnOnce() -> Result<(), String>,
+        impl FnOnce() -> Result<Option<bool>, GpuProbeFailure> + '_,
+        impl FnOnce() -> Option<bool>,
+        impl FnOnce() -> Result<(), String>,
+    > {
+        CapabilityProbes {
+            gpu: || cached_gpu_device(self).map(drop),
+            network: cached_network_isolation_probe,
+            av1_video_decode: || {
+                cached_gpu_device(self).and_then(|device| {
+                    device
+                        .video_decode_profile_support(VideoDecodeProfile::Av1Main8Bit420)
+                        .map_err(GpuProbeFailure::from)
+                })
+            },
+            apple_av1_hardware_decode: probe_apple_av1_hardware_decoder,
+            audio_output: acacia_audio::probe_default_audio_output_device,
+        }
     }
 
     fn validate_required_artifacts_and_capability_with<
@@ -153,7 +173,7 @@ impl Step {
             AppleAv1HardwareDecodeProbe,
             AudioOutputProbe,
         >,
-        mut environment: impl FnMut(&'static str) -> Option<OsString>,
+        environment: impl FnMut(&'static str) -> Option<OsString>,
     ) -> Result<BTreeMap<String, String>, StepOutcome>
     where
         GpuProbe: FnOnce() -> Result<(), GpuProbeFailure>,
@@ -166,6 +186,34 @@ impl Step {
             snapshot_artifact_digests(root, &self.required_artifacts).map_err(|reason| {
                 StepOutcome::Failed(format!("required artifact is invalid: {reason}"))
             })?;
+        self.capability_outcome_with(probes, environment)
+            .map_or(Ok(digests), Err)
+    }
+
+    fn capability_outcome_with<
+        GpuProbe,
+        NetworkProbe,
+        Av1VideoDecodeProbe,
+        AppleAv1HardwareDecodeProbe,
+        AudioOutputProbe,
+    >(
+        &self,
+        probes: CapabilityProbes<
+            GpuProbe,
+            NetworkProbe,
+            Av1VideoDecodeProbe,
+            AppleAv1HardwareDecodeProbe,
+            AudioOutputProbe,
+        >,
+        mut environment: impl FnMut(&'static str) -> Option<OsString>,
+    ) -> Option<StepOutcome>
+    where
+        GpuProbe: FnOnce() -> Result<(), GpuProbeFailure>,
+        NetworkProbe: FnOnce() -> Result<(), String>,
+        Av1VideoDecodeProbe: FnOnce() -> Result<Option<bool>, GpuProbeFailure>,
+        AppleAv1HardwareDecodeProbe: FnOnce() -> Option<bool>,
+        AudioOutputProbe: FnOnce() -> Result<(), String>,
+    {
         if let Some(capability) = self.evidence_policy.required_capability() {
             let CapabilityProbes {
                 gpu,
@@ -174,7 +222,7 @@ impl Step {
                 apple_av1_hardware_decode,
                 audio_output,
             } = probes;
-            if let Some(outcome) = preflight_with(
+            let outcome = preflight_with(
                 capability,
                 gpu,
                 network,
@@ -183,9 +231,9 @@ impl Step {
                 audio_output,
                 &mut environment,
             )
-            .into_outcome()
-            {
-                return Err(outcome);
+            .into_outcome();
+            if outcome.is_some() {
+                return outcome;
             }
         }
         // The verifier claims ACACIA_REQUIRE_TARGET_DEVICE to the acceptance
@@ -198,12 +246,9 @@ impl Step {
                 .iter()
                 .find(|(key, _)| *key == ACCEPTANCE_TARGET_ENV)
                 .map(|(_, value)| *value);
-            if let Some(outcome) = preflight_target_device(target, &mut environment).into_outcome()
-            {
-                return Err(outcome);
-            }
+            return preflight_target_device(target, &mut environment).into_outcome();
         }
-        Ok(digests)
+        None
     }
 }
 

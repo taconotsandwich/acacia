@@ -113,7 +113,170 @@ fn prewarm_run_step_becomes_a_package_build() {
         vec!["run", "-q", "-p", "acacia-dev", "--", "check", "line-cap"],
     )]);
 
-    assert_eq!(args_of(&commands[0]), ["build", "-p", "acacia-dev"]);
+    assert_eq!(args_of(&commands[0]), ["build", "-q", "-p", "acacia-dev"]);
+}
+
+#[test]
+fn prewarm_run_step_keeps_every_flag_before_the_separator() {
+    let commands = derive_all(vec![test_step(
+        "featured CLI run",
+        "cargo",
+        vec![
+            "run",
+            "--locked",
+            "-p",
+            "acacia-cli",
+            "--no-default-features",
+            "--features",
+            "acacia-cli/import",
+            "--bin",
+            "acacia",
+            "--",
+            "--features",
+            "ignored",
+        ],
+    )]);
+
+    assert_eq!(
+        args_of(&commands[0]),
+        [
+            "build",
+            "--locked",
+            "-p",
+            "acacia-cli",
+            "--no-default-features",
+            "--features",
+            "acacia-cli/import",
+            "--bin",
+            "acacia",
+        ]
+    );
+}
+
+#[test]
+fn prewarm_nextest_step_compiles_its_cargo_flags_as_a_test_build() {
+    let commands = derive_all(vec![test_step(
+        "CLI command output",
+        "cargo",
+        vec![
+            "nextest",
+            "run",
+            "--locked",
+            "-p",
+            "acacia-cli",
+            "--no-default-features",
+            "--test",
+            "command_output",
+            "help_output",
+            "--",
+            "--exact",
+        ],
+    )]);
+
+    assert_eq!(
+        args_of(&commands[0]),
+        [
+            "test",
+            "--locked",
+            "-p",
+            "acacia-cli",
+            "--no-default-features",
+            "--test",
+            "command_output",
+            "--no-run",
+        ]
+    );
+}
+
+#[test]
+fn prewarm_keeps_value_flags_in_separate_and_attached_forms() {
+    let commands = derive_all(vec![test_step(
+        "flag forms",
+        "cargo",
+        vec![
+            "test",
+            "-F",
+            "a",
+            "--features=b",
+            "--target-dir",
+            "target/flags",
+            "-j4",
+            "--profile",
+            "dev",
+            "--config",
+            "net.offline=true",
+            "-Z",
+            "unstable-options",
+            "filter",
+        ],
+    )]);
+
+    assert_eq!(
+        args_of(&commands[0]),
+        [
+            "test",
+            "-F",
+            "a",
+            "--features=b",
+            "--target-dir",
+            "target/flags",
+            "-j4",
+            "--profile",
+            "dev",
+            "--config",
+            "net.offline=true",
+            "-Z",
+            "unstable-options",
+            "--no-run",
+        ]
+    );
+}
+
+#[test]
+fn prewarm_does_not_warm_a_step_with_an_unknown_flag() {
+    let commands = derive_all(vec![
+        test_step(
+            "unknown value flag",
+            "cargo",
+            vec!["test", "-p", "acacia-dev", "--unknown", "value"],
+        ),
+        test_step("unknown run flag", "cargo", vec!["run", "-x", "--", "check"]),
+        test_step(
+            "unknown attached flag",
+            "cargo",
+            vec!["build", "--unknown=value"],
+        ),
+        test_step("value flag without its value", "cargo", vec!["check", "-p"]),
+    ]);
+
+    assert!(commands.is_empty());
+}
+
+#[test]
+fn prewarm_knows_every_flag_of_every_compiling_catalog_step() {
+    let mut unwarmed = Vec::new();
+    for tier in VerifyTier::ALL {
+        for step in tier.steps() {
+            let compiles = step.program == "cargo"
+                && !step.args.contains(&"--doc")
+                && match step.args.as_slice() {
+                    ["nextest", "run", ..] => true,
+                    [subcommand, ..] => {
+                        matches!(*subcommand, "test" | "run" | "build" | "check" | "clippy")
+                    }
+                    [] => false,
+                };
+            if compiles && prewarm_commands(std::slice::from_ref(&step), |_| false).is_empty() {
+                unwarmed.push(format!("{}: {:?}", step.id.as_str(), step.args));
+            }
+        }
+    }
+
+    assert!(
+        unwarmed.is_empty(),
+        "prewarm does not know a flag of:\n{}",
+        unwarmed.join("\n")
+    );
 }
 
 #[test]

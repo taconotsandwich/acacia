@@ -14,7 +14,7 @@ use super::{artifact::resolve_workspace_path, process::spawn_isolated_process, s
 // prewarm only ever aborts on a genuinely stuck build, never on a slow compile.
 const PREWARM_TIMEOUT: Duration = Duration::from_secs(3600);
 
-// Flags whose following token is a value, not a positional test-name filter.
+// Cargo flags whose following token is a value, not a positional test-name filter.
 const VALUE_FLAGS: &[&str] = &[
     "-p",
     "--package",
@@ -22,10 +22,51 @@ const VALUE_FLAGS: &[&str] = &[
     "--bin",
     "--bench",
     "--example",
+    "-F",
     "--features",
     "--exclude",
     "--target",
+    "--target-dir",
     "--manifest-path",
+    "--profile",
+    "--config",
+    "-j",
+    "--jobs",
+    "--color",
+    "--message-format",
+    "--lockfile-path",
+    "-Z",
+];
+
+// Cargo flags that take no value. Prewarm cannot tell an unknown flag's value
+// from a filter, so a step with any other flag is not warmed.
+const BOOLEAN_FLAGS: &[&str] = &[
+    "--lib",
+    "--bins",
+    "--tests",
+    "--examples",
+    "--benches",
+    "--all-targets",
+    "--doc",
+    "--workspace",
+    "--all",
+    "--no-default-features",
+    "--all-features",
+    "-r",
+    "--release",
+    "--locked",
+    "--offline",
+    "--frozen",
+    "-q",
+    "--quiet",
+    "-v",
+    "--verbose",
+    "--no-run",
+    "--no-fail-fast",
+    "--no-deps",
+    "--keep-going",
+    "--ignore-rust-version",
+    "--timings",
 ];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -77,76 +118,65 @@ pub(crate) fn prewarm_commands(
 }
 
 fn compile_args(args: &[&str]) -> Option<Vec<String>> {
-    match *args.first()? {
+    // nextest compiles what `cargo test --no-run` compiles with the same cargo
+    // flags; its own flags are added when the step runs, never in its arguments.
+    let (subcommand, rest) = match args {
+        ["nextest", "run", rest @ ..] => ("test", rest),
+        [subcommand, rest @ ..] => (*subcommand, rest),
+        [] => return None,
+    };
+    let flags = cargo_flags(head_before_separator(rest))?;
+    let compile: Vec<&str> = match subcommand {
         // Cargo cannot compile doctests separately with `--no-run`.
-        "test" if head_before_separator(args).contains(&"--doc") => None,
-        "test" => Some(test_compile_args(args)),
-        "run" => Some(run_build_args(args)),
+        "test" if flags.contains(&"--doc") => return None,
+        "test" => std::iter::once("test")
+            .chain(flags.into_iter().filter(|flag| *flag != "--no-run"))
+            .chain(["--no-run"])
+            .collect(),
+        "run" => std::iter::once("build").chain(flags).collect(),
         // clippy passes its arguments through verbatim, tail included: the tokens
         // after `--` reach the lint driver and enter cargo's fingerprint, so a
         // prewarm that dropped them would leave the step nothing to reuse.
-        "build" | "check" | "clippy" => Some(args.iter().map(|arg| (*arg).to_string()).collect()),
+        "build" | "check" | "clippy" => args.to_vec(),
         // fmt compiles nothing; anything else is left alone.
-        _ => None,
-    }
+        _ => return None,
+    };
+    Some(compile.into_iter().map(str::to_string).collect())
 }
 
-fn test_compile_args(args: &[&str]) -> Vec<String> {
-    let head = head_before_separator(args);
-    let mut result = Vec::new();
-    if let Some(subcommand) = head.first() {
-        result.push((*subcommand).to_string());
-    }
-    let mut index = 1;
-    while index < head.len() {
-        let token = head[index];
-        if token == "--no-run" {
+// The cargo flags before `--`, with their values and without positionals,
+// which are test-name filters or program arguments that compile nothing.
+fn cargo_flags<'a>(head: &[&'a str]) -> Option<Vec<&'a str>> {
+    let mut flags = Vec::new();
+    let mut index = 0;
+    while let Some(token) = head.get(index) {
+        if !token.starts_with('-') {
             index += 1;
             continue;
         }
-        if token.starts_with('-') {
-            result.push(token.to_string());
-            if VALUE_FLAGS.contains(&token) {
-                if let Some(value) = head.get(index + 1) {
-                    result.push((*value).to_string());
-                    index += 2;
-                    continue;
-                }
-            }
-            index += 1;
-            continue;
-        }
-        // A bare positional token is a test-name filter; compiling does not need it.
-        index += 1;
+        let width = flag_width(token)?;
+        flags.extend_from_slice(head.get(index..index + width)?);
+        index += width;
     }
-    result.push("--no-run".to_string());
-    result
+    Some(flags)
 }
 
-fn run_build_args(args: &[&str]) -> Vec<String> {
-    let head = head_before_separator(args);
-    let mut result = vec!["build".to_string()];
-    let mut index = 1;
-    while index < head.len() {
-        let token = head[index];
-        match token {
-            "-p" | "--package" | "--target-dir" => {
-                result.push(token.to_string());
-                if let Some(value) = head.get(index + 1) {
-                    result.push((*value).to_string());
-                    index += 2;
-                    continue;
-                }
-                index += 1;
-            }
-            "--locked" => {
-                result.push(token.to_string());
-                index += 1;
-            }
-            _ => index += 1,
-        }
+// How many tokens a known flag spans: `--name=value` and `-j4` carry their
+// value in the same token.
+fn flag_width(flag: &str) -> Option<usize> {
+    if BOOLEAN_FLAGS.contains(&flag) {
+        return Some(1);
     }
-    result
+    if VALUE_FLAGS.contains(&flag) {
+        return Some(2);
+    }
+    let name = match flag.split_once('=') {
+        Some((name, _)) if name.starts_with("--") => name,
+        Some(_) => return None,
+        None if !flag.starts_with("--") => flag.get(..2)?,
+        None => return None,
+    };
+    VALUE_FLAGS.contains(&name).then_some(1)
 }
 
 fn head_before_separator<'a>(args: &'a [&'a str]) -> &'a [&'a str] {

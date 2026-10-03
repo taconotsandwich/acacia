@@ -309,7 +309,9 @@ fn run_with_output(
             None => reusable_step_ids(&root, &steps, &prewarm_fingerprints, None, reuse_recorded),
         };
         let commands = prewarm_commands(&steps, |step| {
-            reusable.contains(step.id.as_str()) || step.unavailable_reason().is_some()
+            reusable.contains(step.id.as_str())
+                || step.unavailable_reason().is_some()
+                || step.capability_outcome().is_some()
         });
         if !commands.is_empty() {
             run_prewarm(&commands, &root, &log_dir, options.json)?;
