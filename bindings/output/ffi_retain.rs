@@ -132,6 +132,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_automation_replace();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_automation_schedule();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_backends_list();
         fn acacia_audio_bank_clip_reference();
         fn acacia_audio_bank_create();
         fn acacia_audio_bank_get_clip();
@@ -3203,6 +3205,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_automation_replace as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_automation_schedule as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_backends_list as *const () as usize);
     black_box(acacia_audio_bank_clip_reference as *const () as usize);
     black_box(acacia_audio_bank_create as *const () as usize);
     black_box(acacia_audio_bank_get_clip as *const () as usize);

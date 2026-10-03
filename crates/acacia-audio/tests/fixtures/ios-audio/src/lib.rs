@@ -197,7 +197,7 @@ pub unsafe extern "C" fn audio_probe_switch(probe: *mut Probe) -> i32 {
         .app
         .world
         .resource_mut::<AudioState>()
-        .switch_output_device(None)
+        .switch_output_device(None, None)
     {
         eprintln!("output replacement: {error}");
         return -1;

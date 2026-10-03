@@ -8492,22 +8492,45 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_switch_output_device")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_switch_output_device_native(IntPtr device, int len);
+    private static partial StatusCode acacia_audio_switch_output_device_native(IntPtr device, int len, byte backend);
 
-    internal static StatusCode acacia_audio_switch_output_device(IntPtr device, int len)
+    internal static StatusCode acacia_audio_switch_output_device(IntPtr device, int len, byte backend)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_switch_output_device_native(device, len);
+            return acacia_audio_switch_output_device_native(device, len, backend);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_switch_output_device_native(device, len);
+            return acacia_audio_switch_output_device_native(device, len, backend);
         }
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_switch_output_device", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_backends_list")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_audio_backends_list_native(IntPtr @out, uint capacity);
+
+    internal static int acacia_audio_backends_list(IntPtr @out, uint capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_backends_list_native(@out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_backends_list_native(@out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_backends_list", __ffiStart);
         }
     }
 

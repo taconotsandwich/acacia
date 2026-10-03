@@ -310,6 +310,7 @@ internal struct FfiAudioDeviceInfo
     public byte IsDefault;
     public ushort Channels;
     public uint SampleRate;
+    public byte Backend;
 }
 
 #endif
@@ -328,6 +329,7 @@ internal struct FfiAudioOutputFormat
 {
     public uint SampleRate;
     public ushort Channels;
+    public byte Backend;
 }
 
 #endif
@@ -606,6 +608,17 @@ internal struct FfiAudioTransitionStatus
     public byte LatePolicy;
     public byte HasStartSample;
     public byte CancellationRequested;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioBackendInfo
+{
+    public byte Backend;
+    public byte Compiled;
+    public byte Available;
+    public byte IsDefault;
+    public byte Input;
+    public byte Output;
 }
 
 [StructLayout(LayoutKind.Sequential)]

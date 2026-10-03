@@ -34,16 +34,18 @@ try {
   assert(Array.isArray(outputs) && outputs.length > 0);
   const selected = record(outputs.find(entry => record(entry).id !== "default") ?? outputs[0]);
   assert(typeof selected.id === "string" && selected.id.length > 0);
+  const rawId = selected.id;
+  selected.id = `webaudio:${rawId}`;
   await browser.waitFor(`${read}.deviceGeneration > 0`);
   await request(selected.id);
   await browser.waitFor(`${read}.outputChanged === 1`);
   assert.equal((await browser.read()).outputId, selected.id);
   assert.equal((await browser.read()).outputName, selected.name);
-  assert.equal(await browser.evaluate(`${context}.sinkId`), selected.id);
+  assert.equal(await browser.evaluate(`${context}.sinkId`), rawId);
 
   // A real browser rejection retains the selected output and keeps rendering.
   const before = await browser.read();
-  await request("acacia-missing-output-device");
+  await request("webaudio:acacia-missing-output-device");
   await browser.waitFor(`${read}.outputFailed === 1`);
   assert.equal((await browser.read()).outputId, selected.id);
   assert.match(String((await browser.read()).outputError), /NotFoundError|NotAllowedError/);
@@ -68,14 +70,14 @@ try {
   await browser.waitFor("globalThis.selectionPending.length === 1");
   assert.equal((await browser.read()).outputChanged, 1);
   assert.equal((await browser.read()).outputId, selected.id);
-  await request("acacia-superseded-output");
+  await request("webaudio:acacia-superseded-output");
   await request(selected.id);
   assert.deepEqual(await browser.evaluate("globalThis.selectionCalls"), [""]);
   await browser.evaluate("globalThis.selectionPending[0].finish()");
   await browser.waitFor("globalThis.selectionPending.length === 2");
   await browser.waitFor(`${read}.outputChanged === 2`);
   assert.equal((await browser.read()).outputId, "");
-  assert.deepEqual(await browser.evaluate("globalThis.selectionCalls"), ["", selected.id]);
+  assert.deepEqual(await browser.evaluate("globalThis.selectionCalls"), ["", rawId]);
   await browser.evaluate("globalThis.selectionPending[1].finish()");
   await browser.waitFor(`${read}.outputChanged === 3`);
   assert.equal((await browser.read()).outputId, selected.id);
@@ -94,7 +96,7 @@ try {
   // request can finish, but its notice and its queued successor must not leak.
   await request(selected.id);
   await browser.waitFor("globalThis.selectionPending.length === 4");
-  await request("acacia-retired-pending-request");
+  await request("webaudio:acacia-retired-pending-request");
   await browser.evaluate(`${api}.replaceRuntime()`);
   await browser.evaluate("globalThis.selectionPending[3].finish()");
   await browser.waitFor(`${read}.outputId === ${JSON.stringify(selected.id)}`);
@@ -126,7 +128,7 @@ try {
   await browser.waitFor(`${read}.outputChanged === 1`);
   assert.equal((await browser.read()).outputId, selected.id);
   await end();
-  await browser.evaluate(`${api}.start('acacia-missing-startup-output')`);
+  await browser.evaluate(`${api}.start('webaudio:acacia-missing-startup-output')`);
   await browser.waitFor(`${read}.outputFailed === 1`);
   assert.equal((await browser.read()).outputId, "");
   assert.match(String((await browser.read()).outputError), /acacia-missing-startup-output/);

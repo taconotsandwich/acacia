@@ -348,7 +348,18 @@ impl DeviceSpec {
         config: &AudioConfig,
         required: Option<crate::AudioPcmFormat>,
     ) -> Result<Self, String> {
-        let host = cpal::default_host();
+        #[cfg(not(target_arch = "wasm32"))]
+        let host =
+            crate::backend::host_for(config.output_backend, config.output_device.as_deref())?;
+        #[cfg(target_arch = "wasm32")]
+        let host = {
+            crate::backend::validate_web_output(
+                config.output_backend,
+                config.output_device.as_deref(),
+            )
+            .map_err(|error| error.to_string())?;
+            cpal::default_host()
+        };
         #[cfg(not(target_arch = "wasm32"))]
         let device = crate::devices::find_native_device(
             &host,
@@ -373,6 +384,8 @@ impl DeviceSpec {
         }).or_else(|| select_f32_stream_config(config.sample_rate, default, &supported))
             .ok_or_else(|| format!("output device has no supported f32 configuration at {} Hz or its default rate {} Hz", config.sample_rate, default.sample_rate()))?;
         let format = AudioOutputFormat {
+            backend: crate::AudioBackend::from_host(host.id())
+                .map_err(|error| error.to_string())?,
             device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
             device_name: device.description().map_or_else(
                 |_| device.to_string(),

@@ -7,10 +7,10 @@ public class AudioDeviceListChangeTests
     [Fact]
     public void DuplexRemovalRenameAndDefaultReplacementHaveDistinctResults()
     {
-        var input = new AudioDeviceInfo("duplex", "USB", AudioDeviceKind.Input, true, 1, 48000);
+        var input = new AudioDeviceInfo("duplex", AudioBackend.CoreAudio, "USB", AudioDeviceKind.Input, true, 1, 48000);
         var output = input with { Kind = AudioDeviceKind.Output, Channels = 2 };
         var renamed = input with { Name = "USB microphone (ü)", SampleRate = 44100 };
-        var speakers = new AudioDeviceInfo("speakers", "Speakers", AudioDeviceKind.Output, true, 2, 48000);
+        var speakers = new AudioDeviceInfo("speakers", AudioBackend.CoreAudio, "Speakers", AudioDeviceKind.Output, true, 2, 48000);
         var change = new AudioDeviceListChange(1, 4, new[] { input, output }, new[] { renamed, speakers });
         Assert.Equal(new[] { speakers }, change.Added);
         Assert.Equal(new[] { output }, change.Removed);

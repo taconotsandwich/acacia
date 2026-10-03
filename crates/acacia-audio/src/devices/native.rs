@@ -30,6 +30,7 @@ pub(super) struct DeviceProbe {
 
 #[derive(Debug)]
 pub(super) struct HostProbe {
+    pub backend: crate::AudioBackend,
     pub devices: Vec<DeviceProbe>,
     pub default_input: Option<String>,
     pub default_output: Option<String>,
@@ -64,6 +65,7 @@ pub(super) fn entries(probe: HostProbe) -> Vec<AudioDeviceInfo> {
     let mut list = Vec::with_capacity(probe.devices.len());
     for device in probe.devices {
         let entry = |kind, direction: Direction, default: &Option<String>| AudioDeviceInfo {
+            backend: probe.backend,
             id: device.id.clone(),
             name: device.name.clone(),
             kind,
@@ -93,8 +95,7 @@ fn direction(config: Result<SupportedStreamConfig, cpal::Error>) -> Direction {
     }
 }
 
-fn probe_host() -> Result<HostProbe, AudioError> {
-    let host = cpal::default_host();
+fn probe_host(host: cpal::Host) -> Result<HostProbe, AudioError> {
     let default_input = host.default_input_device().and_then(probe_device);
     let default_output = host.default_output_device().and_then(probe_device);
     let devices = host
@@ -103,6 +104,7 @@ fn probe_host() -> Result<HostProbe, AudioError> {
         .filter_map(probe_device)
         .collect();
     let mut probe = HostProbe {
+        backend: crate::AudioBackend::from_host(host.id())?,
         devices,
         default_input: None,
         default_output: None,
@@ -166,11 +168,59 @@ pub(crate) fn find_device(
 }
 
 pub(super) fn enumerate() -> Result<Vec<AudioDeviceInfo>, AudioError> {
-    probe_host().map(entries)
+    discover(&[])
+}
+
+fn discover(previous: &[AudioDeviceInfo]) -> Result<Vec<AudioDeviceInfo>, AudioError> {
+    let default = cpal::default_host().id();
+    let mut hosts = cpal::ALL_HOSTS.to_vec();
+    hosts.sort_by_key(|id| *id != default);
+    let probes = hosts
+        .into_iter()
+        .map(|id| {
+            let backend = crate::AudioBackend::from_host(id)?;
+            let probe = cpal::host_from_id(id)
+                .map_err(|error| AudioError::Device(error.to_string()))
+                .and_then(probe_host);
+            Ok((backend, probe))
+        })
+        .collect::<Result<Vec<_>, AudioError>>()?;
+    merge_probes(probes, previous)
+}
+
+pub(super) fn merge_probes(
+    probes: Vec<(crate::AudioBackend, Result<HostProbe, AudioError>)>,
+    previous: &[AudioDeviceInfo],
+) -> Result<Vec<AudioDeviceInfo>, AudioError> {
+    let mut devices = Vec::new();
+    let mut refreshed = false;
+    let mut errors = Vec::new();
+    for (backend, probe) in probes {
+        match probe {
+            Ok(probe) => {
+                refreshed = true;
+                devices.extend(entries(probe));
+            }
+            Err(error) => {
+                errors.push(format!("{}: {error}", backend.id()));
+                devices.extend(
+                    previous
+                        .iter()
+                        .filter(|device| device.backend == backend)
+                        .cloned(),
+                );
+            }
+        }
+    }
+    if refreshed {
+        Ok(devices)
+    } else {
+        Err(AudioError::Device(errors.join("; ")))
+    }
 }
 
 pub(super) fn refresh(cache: &Arc<DeviceCache>) -> Result<(), AudioError> {
-    cache.store(enumerate()?);
+    cache.store(discover(&cache.snapshot())?);
     Ok(())
 }
 
@@ -211,9 +261,7 @@ impl Watcher {
                     .ok();
                 while !stopping.load(Ordering::Acquire) {
                     // A host that fails to answer keeps the last good list.
-                    if let Ok(devices) = enumerate() {
-                        cache.store(devices);
-                    }
+                    let _ = refresh(&cache);
                     std::thread::park_timeout(interval);
                 }
             })

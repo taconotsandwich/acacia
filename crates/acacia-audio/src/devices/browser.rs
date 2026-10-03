@@ -29,7 +29,8 @@ pub(super) fn entries(devices: Vec<BrowserDevice>) -> Vec<AudioDeviceInfo> {
                 device.label.clone()
             };
             list.push(AudioDeviceInfo {
-                id: device.id.clone(),
+                id: format!("webaudio:{}", device.id),
+                backend: crate::AudioBackend::WebAudio,
                 name,
                 kind,
                 is_default: if named_default {

@@ -1063,6 +1063,7 @@ fields = [
     { name = "is_default", type = "u8" },
     { name = "channels", type = "u16" },
     { name = "sample_rate", type = "u32" },
+    { name = "backend", type = "u8" },
 ]
 
 [[types]]
@@ -1118,6 +1119,7 @@ csharp_name = "FfiAudioOutputFormat"
 fields = [
     { name = "sample_rate", type = "u32" },
     { name = "channels", type = "u16" },
+    { name = "backend", type = "u8" },
 ]
 
 [[types]]
@@ -3016,6 +3018,30 @@ returns = "StatusCode"
 params = [
     { name = "device", type = "*const u8" },
     { name = "len", type = "i32" },
+    { name = "backend", type = "u8" },
+]
+
+[[types]]
+name = "AudioBackendInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioBackendInfo"
+fields = [
+    { name = "backend", type = "u8" },
+    { name = "compiled", type = "u8" },
+    { name = "available", type = "u8" },
+    { name = "is_default", type = "u8" },
+    { name = "input", type = "u8" },
+    { name = "output", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_backends_list"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "out", type = "*mut AudioBackendInfo" },
+    { name = "capacity", type = "u32" },
 ]
 
 [[functions]]

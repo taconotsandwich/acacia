@@ -154,10 +154,7 @@ fn recover(
             device: config.output_device.clone(),
         }),
         Err(error) if config.output_device.is_some() => {
-            let fallback = AudioConfig {
-                output_device: None,
-                ..config.clone()
-            };
+            let fallback = config.default_output_config();
             open(&fallback)
                 .map(|format| RecoveredOutput {
                     format,

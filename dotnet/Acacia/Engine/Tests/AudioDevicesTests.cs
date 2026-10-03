@@ -9,7 +9,8 @@ public class AudioDevicesTests
     [Fact]
     public void FfiAudioDeviceInfo_MatchesNativeLayout()
     {
-        Assert.Equal(8, Marshal.SizeOf<FfiAudioDeviceInfo>());
+        Assert.Equal(12, Marshal.SizeOf<FfiAudioDeviceInfo>());
+        Assert.Equal(8, Marshal.OffsetOf<FfiAudioDeviceInfo>(nameof(FfiAudioDeviceInfo.Backend)).ToInt32());
         Assert.Equal(0, Marshal.OffsetOf<FfiAudioDeviceInfo>(nameof(FfiAudioDeviceInfo.Kind)).ToInt32());
         Assert.Equal(1, Marshal.OffsetOf<FfiAudioDeviceInfo>(nameof(FfiAudioDeviceInfo.IsDefault)).ToInt32());
         Assert.Equal(2, Marshal.OffsetOf<FfiAudioDeviceInfo>(nameof(FfiAudioDeviceInfo.Channels)).ToInt32());

@@ -45,7 +45,7 @@ fn main() {
 
     for device in &outputs {
         let before = clock.current_samples();
-        match switch_audio_output_device(&mut app.world, Some(device.id.as_str())) {
+        match switch_audio_output_device(&mut app.world, Some(device.id.as_str()), None) {
             Ok(()) => println!("switched to {}", device.name),
             Err(error) => println!("switch to {} failed: {error}", device.name),
         }
@@ -55,7 +55,7 @@ fn main() {
         println!("clock {before} -> {} samples", clock.current_samples());
     }
 
-    match switch_audio_output_device(&mut app.world, None) {
+    match switch_audio_output_device(&mut app.world, None, None) {
         Ok(()) => println!("switched back to the host default"),
         Err(error) => println!("switch back failed: {error}"),
     }

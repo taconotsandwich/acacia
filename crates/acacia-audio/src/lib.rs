@@ -1,4 +1,6 @@
 pub mod analysis;
+mod backend;
+pub use backend::{AudioBackend, AudioBackendInfo};
 mod bank;
 pub use bank::{
     AudioBankId, AudioBankInfo, AudioBankLoadOptions, AudioBanks, AudioSampleMemory,

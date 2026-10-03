@@ -39,14 +39,23 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
     let generation = runtime_control.begin_generation();
     let diagnostics = AudioDiagnostics::default();
     let mut effective_config = config.clone();
+    let mut output_error = None;
     let opened = match open_process_output(config, &diagnostics, &runtime_control, None) {
         // A configured device that is gone falls back to the host default.
-        Err(error) if config.output_device.is_some() => {
+        Err(error)
+            if config.output_device.is_some()
+                && config.output_backend.is_none_or(|backend| {
+                    backend
+                        .validate_device(config.output_device.as_deref())
+                        .is_ok()
+                }) =>
+        {
             eprintln!(
                 "warning: audio output {:?} unavailable, using the host default: {error}",
                 config.output_device.as_deref().unwrap_or_default()
             );
-            effective_config.output_device = None;
+            effective_config = config.default_output_config();
+            output_error = Some(error);
             open_process_output(&effective_config, &diagnostics, &runtime_control, None)
         }
         opened => opened,
@@ -58,6 +67,7 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
                 effective_config.output_device = None;
             }
             effective_config.sample_rate = resources.clock.sample_rate();
+            effective_config.output_backend = Some(resources.format.backend);
             let runtime = AudioRuntimeHandles {
                 command_tx: resources.commands,
                 clock: resources.clock,
@@ -67,6 +77,7 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
                 generation,
                 effective_config,
                 output: Some(resources.format),
+                output_error,
             };
             *process = Some(ProcessRuntime {
                 handles: runtime.clone(),
@@ -78,6 +89,10 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
         }
         Err(err) => {
             eprintln!("warning: audio output unavailable: {err}");
+            let error = output_error.map_or_else(
+                || err.clone(),
+                |requested| format!("{requested}; default output also failed: {err}"),
+            );
             let (command_tx, _command_rx) = runtime_channel(config.command_queue_capacity);
             let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
             AudioRuntimeHandles {
@@ -89,6 +104,7 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
                 generation,
                 effective_config,
                 output: None,
+                output_error: Some(error),
             }
         }
     }
@@ -139,11 +155,17 @@ pub(super) fn reopen_output(
                 unreachable!("a healthy poll cannot start recovery")
             })
         {
+            runtime.handles.effective_config.output_backend = Some(output.format.backend);
+            runtime.handles.output_error = None;
             runtime.handles.output = Some(output.format);
             runtime.handles.effective_config.output_device = output.device;
         }
         runtime.recovery.reset();
-        let format = opened?;
+        let format = opened.inspect_err(|error| {
+            runtime.handles.output_error = Some(error.clone());
+        })?;
+        runtime.handles.output_error = None;
+        runtime.handles.effective_config.output_backend = Some(format.backend);
         runtime.handles.output = Some(format);
         runtime.handles.effective_config.output_device = config.output_device.clone();
         return Ok(runtime.handles.clone());
@@ -158,6 +180,7 @@ pub(super) fn reopen_output(
         open_process_output(config, &diagnostics, &runtime_control, Some(clock))?;
     let mut effective_config = config.clone();
     effective_config.sample_rate = resources.clock.sample_rate();
+    effective_config.output_backend = Some(resources.format.backend);
     let handles = AudioRuntimeHandles {
         command_tx: resources.commands,
         clock: resources.clock,
@@ -167,6 +190,7 @@ pub(super) fn reopen_output(
         generation,
         effective_config,
         output: Some(resources.format),
+        output_error: None,
     };
     *process = Some(ProcessRuntime {
         handles: handles.clone(),
@@ -195,6 +219,7 @@ pub(super) fn select_web_output(
 fn update_selection(runtime: &mut ProcessRuntime) -> Option<crate::output::WebOutputChange> {
     let completion = runtime.output.take_selection()?;
     runtime.handles.output = completion.format.clone();
+    runtime.handles.output_error = completion.error.clone();
     runtime.handles.effective_config.output_device = completion.device.clone();
     Some(completion)
 }
@@ -234,6 +259,8 @@ pub(super) fn poll_output_recovery(
         },
     );
     if let Some(super::recovery::RecoveryEvent::Restored(output)) = &result {
+        runtime.handles.output_error = None;
+        runtime.handles.effective_config.output_backend = Some(output.format.backend);
         runtime.handles.output = Some(output.format.clone());
         runtime.handles.effective_config.output_device = output.device.clone();
     }

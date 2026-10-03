@@ -224,7 +224,8 @@ fn select_device(
     options: &AudioInputOptions,
     sample_rate: u32,
 ) -> Result<(cpal::Device, DeviceFormat, cpal::StreamConfig), AudioError> {
-    let host = cpal::default_host();
+    let host =
+        crate::backend::host_for(None, options.device.as_deref()).map_err(AudioError::Device)?;
     let device = crate::devices::find_native_device(
         &host,
         crate::AudioDeviceKind::Input,

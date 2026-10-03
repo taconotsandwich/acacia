@@ -47,9 +47,12 @@ pub struct AudioConfig {
     #[serde(default)]
     pub vcas: Vec<VcaConfig>,
     /// The `AudioDeviceInfo::id` of the output to open; `None` opens the
-    /// host default. The web has one output and ignores it.
+    /// selected backend's default. Browser selection requires `setSinkId` support.
     #[serde(default)]
     pub output_device: Option<String>,
+    /// Explicit output host. Otherwise inferred from the device id or platform default.
+    #[serde(default)]
+    pub output_backend: Option<crate::AudioBackend>,
 }
 
 impl Default for AudioConfig {
@@ -70,6 +73,7 @@ impl Default for AudioConfig {
             sends: Vec::new(),
             vcas: Vec::new(),
             output_device: None,
+            output_backend: None,
             buses: vec![
                 BusConfig {
                     name: "Music".into(),
@@ -118,6 +122,7 @@ struct AudioConfigTable {
     vcas: Vec<VcaConfig>,
     #[serde(deserialize_with = "deserialize_device_id")]
     output_device: Option<String>,
+    output_backend: Option<crate::AudioBackend>,
 }
 
 impl Default for AudioConfigTable {
@@ -140,6 +145,7 @@ impl Default for AudioConfigTable {
             sends: config.sends,
             vcas: config.vcas,
             output_device: config.output_device,
+            output_backend: config.output_backend,
         }
     }
 }
@@ -163,6 +169,7 @@ impl From<AudioConfigTable> for AudioConfig {
             sends: table.sends,
             vcas: table.vcas,
             output_device: table.output_device,
+            output_backend: table.output_backend,
         }
     }
 }
@@ -186,6 +193,7 @@ impl From<&AudioConfig> for AudioConfigTable {
             sends: config.sends.clone(),
             vcas: config.vcas.clone(),
             output_device: config.output_device.clone(),
+            output_backend: config.output_backend,
         }
     }
 }
@@ -316,6 +324,14 @@ impl AudioConfig {
                 message: "must name a device or be absent".into(),
             });
         }
+        if let Some(backend) = self.output_backend {
+            backend
+                .validate_device(self.output_device.as_deref())
+                .map_err(|error| SettingsError::InvalidValue {
+                    field: "output_backend".into(),
+                    message: error.to_string(),
+                })?;
+        }
         let mut names = HashSet::with_capacity(self.buses.len());
         for (index, bus) in self.buses.iter().enumerate() {
             if bus.name.trim().is_empty() {
@@ -439,6 +455,14 @@ impl AuthoringSettingsProvider for AudioConfig {
                             ),
                             range: None,
                             variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "output_backend".into(),
+                            label: "Output Backend".into(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some("Output host; absent selects the device backend or platform default".into()),
+                            range: None,
+                            variants: Some(crate::AudioBackend::ALL.iter().map(|backend| backend.id().into()).collect()),
                         },
                     ],
                 },

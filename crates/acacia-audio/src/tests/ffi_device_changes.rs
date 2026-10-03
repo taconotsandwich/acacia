@@ -39,12 +39,14 @@ fn empty_info() -> FfiAudioDeviceInfo {
         is_default: 0,
         channels: 0,
         sample_rate: 0,
+        backend: 0,
     }
 }
 
 #[test]
 fn a_notice_batch_keeps_distinct_device_observations_until_the_next_poll() {
     let device = AudioDeviceInfo {
+        backend: crate::AudioBackend::CoreAudio,
         id: "core:duplex".into(),
         name: "Mikrofon ü".into(),
         kind: AudioDeviceKind::Input,

@@ -55,6 +55,7 @@ pub(super) fn info(device: &AudioDeviceInfo) -> FfiAudioDeviceInfo {
         is_default: u8::from(device.is_default),
         channels: device.channels.unwrap_or(0),
         sample_rate: device.sample_rate.unwrap_or(0),
+        backend: device.backend as u8,
     }
 }
 

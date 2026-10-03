@@ -1,10 +1,15 @@
 //! The output device behind the state: what is open, and requests to move
 //! it that the plugin applies between frames.
 
-use crate::AudioError;
 use crate::output::AudioOutputFormat;
+use crate::{AudioBackend, AudioError};
 
 use super::AudioState;
+
+pub(crate) struct OutputRequest {
+    pub(crate) device: Option<String>,
+    pub(crate) backend: Option<AudioBackend>,
+}
 
 impl AudioState {
     pub fn mix_layout(&self) -> Option<crate::SpeakerLayout> {
@@ -33,8 +38,9 @@ impl AudioState {
         self.output = output;
     }
 
-    pub(crate) fn set_output_device(&mut self, device: Option<String>) {
+    pub(crate) fn set_output_device(&mut self, device: Option<String>, backend: AudioBackend) {
         self.runtime_config.output_device = device;
+        self.runtime_config.output_backend = Some(backend);
     }
 
     /// Ask for the output to move to `device`, an `AudioDeviceInfo::id`, or
@@ -44,15 +50,24 @@ impl AudioState {
     /// Live voices and mixer state survive device changes. Browser selection
     /// completes asynchronously; rapid pending requests coalesce to the latest
     /// target. Permission or device availability can still reject a supported request.
-    pub fn switch_output_device(&mut self, device: Option<&str>) -> Result<(), AudioError> {
-        validate_device_request(device)?;
+    /// `backend` selects a host explicitly; `None` infers it from the device id,
+    /// or uses the platform default when no device is supplied.
+    pub fn switch_output_device(
+        &mut self,
+        device: Option<&str>,
+        backend: Option<AudioBackend>,
+    ) -> Result<(), AudioError> {
+        validate_device_request(device, backend)?;
         if cfg!(target_arch = "wasm32") && !self.output_device_selection_supported() {
             return Err(web_error());
         }
         if self.runtime_control.is_none() {
             return Err(AudioError::Device("audio has no output runtime".into()));
         }
-        self.pending_output_device = Some(device.map(str::to_owned));
+        self.pending_output_device = Some(OutputRequest {
+            device: device.map(str::to_owned),
+            backend,
+        });
         self.output_error = None;
         Ok(())
     }
@@ -80,18 +95,26 @@ impl AudioState {
         self.output_error = error;
     }
 
-    pub(crate) fn take_output_request(&mut self) -> Option<Option<String>> {
+    pub(crate) fn take_output_request(&mut self) -> Option<OutputRequest> {
         self.pending_output_device.take()
     }
 }
 
-pub(crate) fn validate_device_request(device: Option<&str>) -> Result<(), AudioError> {
+pub(crate) fn validate_device_request(
+    device: Option<&str>,
+    backend: Option<AudioBackend>,
+) -> Result<(), AudioError> {
     if device.is_some_and(|id| id.trim().is_empty()) {
         return Err(AudioError::InvalidParameter {
             name: "device",
             reason: "must name a device or be None",
         });
     }
+    if let Some(backend) = backend {
+        backend.validate_device(device)?;
+    }
+    #[cfg(target_arch = "wasm32")]
+    crate::backend::validate_web_output(backend, device)?;
     Ok(())
 }
 

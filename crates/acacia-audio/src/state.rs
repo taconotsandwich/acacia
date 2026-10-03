@@ -104,7 +104,7 @@ pub struct AudioState {
     output: Option<crate::output::AudioOutputFormat>,
     /// A device asked for and not yet applied: `Some(None)` is the host
     /// default.
-    pending_output_device: Option<Option<String>>,
+    pending_output_device: Option<output::OutputRequest>,
     output_error: Option<String>,
 }
 

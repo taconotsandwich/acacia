@@ -50,6 +50,7 @@ use crate::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
 /// The device an open output runs on and the format it delivers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AudioOutputFormat {
+    pub backend: crate::AudioBackend,
     /// The host's id of the device, as `AudioDeviceInfo::id` lists it;
     /// empty when the host reports none.
     pub device_id: String,

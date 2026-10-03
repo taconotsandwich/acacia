@@ -28,7 +28,7 @@ public enum AudioSessionRecovery : byte
 public readonly record struct AudioSessionChange(AudioSessionState State, AudioSessionReason Reason, AudioSessionRecovery Recovery);
 
 /// <summary>The device an open output runs on and the format it delivers; <see cref="DeviceId"/> is empty when the host reports none.</summary>
-public readonly record struct AudioOutputFormat(string DeviceId, string DeviceName, uint SampleRate, ushort Channels);
+public readonly record struct AudioOutputFormat(string DeviceId, AudioBackend Backend, string DeviceName, uint SampleRate, ushort Channels);
 
 public static unsafe partial class Audio
 {
@@ -107,7 +107,7 @@ public static unsafe partial class Audio
                 return null;
             string deviceId = ReadOutputText(NativeMethods.acacia_audio_get_output_device_id);
             string deviceName = ReadOutputText(NativeMethods.acacia_audio_get_output_device_name);
-            return new AudioOutputFormat(deviceId, deviceName, value.SampleRate, value.Channels);
+            return new AudioOutputFormat(deviceId, AudioBackends.Decode(value.Backend), deviceName, value.SampleRate, value.Channels);
         }
     }
 
@@ -127,16 +127,19 @@ public static unsafe partial class Audio
     /// <see cref="OnOutputDeviceFailed"/>; live voices and mixer state survive device changes. Browser selection completes
     /// asynchronously, and rapid pending requests coalesce to the latest target. Permission or device availability can reject a supported request.
     /// </summary>
-    public static void SwitchOutputDevice(string? deviceId)
+    public static void SwitchOutputDevice(string? deviceId, AudioBackend? backend = null)
     {
+        if (backend.HasValue)
+            EnumGuards.ThrowIfUndefined(backend.Value, nameof(backend));
+        byte selection = backend.HasValue ? (byte)backend.Value : (byte)255;
         if (deviceId is null)
         {
-            AudioInterop.Check(NativeMethods.acacia_audio_switch_output_device(IntPtr.Zero, 0), "Audio output device switch failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_switch_output_device(IntPtr.Zero, 0, selection), "Audio output device switch failed");
             return;
         }
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(deviceId, nameof(deviceId));
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_switch_output_device((IntPtr)data, bytes.Length), "Audio output device switch failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_switch_output_device((IntPtr)data, bytes.Length, selection), "Audio output device switch failed");
     }
 
     private static string ReadOutputText(OutputTextReader reader) =>

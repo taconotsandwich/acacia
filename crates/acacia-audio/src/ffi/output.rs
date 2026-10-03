@@ -63,6 +63,7 @@ pub extern "C" fn acacia_audio_get_output_format(out: Out<'_, FfiAudioOutputForm
         state.output_format().map(|format| FfiAudioOutputFormat {
             sample_rate: format.sample_rate,
             channels: format.channels,
+            backend: format.backend as u8,
         })
     });
     value::write_optional(out, format)
@@ -138,7 +139,8 @@ pub unsafe extern "C" fn acacia_audio_get_output_error(out: *mut u8, capacity: i
 }
 
 /// Ask for the output to move to `device`, or to the host default when
-/// `len` is 0.
+/// `len` is 0. `backend` is an AudioBackend code, or 255 to infer the host
+/// from the device id or platform default.
 ///
 /// # Safety
 /// `device` must be null or point to `len` readable bytes.
@@ -146,14 +148,22 @@ pub unsafe extern "C" fn acacia_audio_get_output_error(out: *mut u8, capacity: i
 pub unsafe extern "C" fn acacia_audio_switch_output_device(
     device: *const u8,
     len: i32,
+    backend: u8,
 ) -> StatusCode {
+    let backend = match backend {
+        255 => None,
+        value => match crate::AudioBackend::try_from(value) {
+            Ok(value) => Some(value),
+            Err(error) => return status_from_audio_error(error),
+        },
+    };
     // SAFETY: the caller passes `device` as null or readable for `len` bytes,
     // as this export's contract states.
     let device = match value::optional_name("device", unsafe { abi::utf8(device, len) }) {
         Ok(device) => device,
         Err(status) => return status,
     };
-    match write_resource::<AudioState, _>(|state| state.switch_output_device(device)) {
+    match write_resource::<AudioState, _>(|state| state.switch_output_device(device, backend)) {
         Ok(Ok(())) => StatusCode::Ok,
         Ok(Err(error)) => status_from_audio_error(error),
         Err(_) => {

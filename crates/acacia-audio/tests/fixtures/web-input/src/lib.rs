@@ -344,7 +344,7 @@ pub fn switch_output_device(device: Option<String>) -> Result<(), JsValue> {
             .app
             .world
             .resource_mut::<acacia_audio::AudioState>()
-            .switch_output_device(device.as_deref())
+            .switch_output_device(device.as_deref(), None)
             .map_err(|error| JsValue::from_str(&error.to_string()))
     })
 }

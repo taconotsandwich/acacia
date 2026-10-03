@@ -47,7 +47,7 @@ function assertTone(state: Record<string, unknown>, sampleRate: number, channels
   assert.equal(format.channels, channels);
   assert.equal(format.deviceChannels, channels);
   assert(typeof format.deviceName === "string" && format.deviceName.length > 0, "track label");
-  assert(typeof format.deviceId === "string" && format.deviceId.length > 0, "track device id");
+  assert(typeof format.deviceId === "string" && format.deviceId.startsWith("webaudio:"), "backend-qualified track device id");
   assert(number(state.framesRead) >= sampleRate * 0.5, `frames read ${state.framesRead}`);
   assert(number(state.captured) >= number(state.framesRead));
   const peak = number(state.peak);

@@ -97,8 +97,8 @@ fn apply_event(world: &mut acacia_ecs::World, event: RecoveryEvent) {
     };
     let error = match event {
         RecoveryEvent::Restored(output) => {
+            state.set_output_device(output.device, output.format.backend);
             state.set_output_format(Some(output.format));
-            state.set_output_device(output.device);
             state.set_output_error(None);
             world.send_event(crate::AudioNotice::OutputDeviceChanged);
             return;

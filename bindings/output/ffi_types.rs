@@ -330,6 +330,7 @@ pub struct FfiAudioDeviceInfo {
     pub is_default: u8,
     pub channels: u16,
     pub sample_rate: u32,
+    pub backend: u8,
 }
 
 #[repr(C)]
@@ -346,6 +347,7 @@ pub struct FfiAudioDeviceListChange {
 pub struct FfiAudioOutputFormat {
     pub sample_rate: u32,
     pub channels: u16,
+    pub backend: u8,
 }
 
 #[repr(C)]
@@ -599,6 +601,17 @@ pub struct FfiAudioTransitionStatus {
     pub late_policy: u8,
     pub has_start_sample: u8,
     pub cancellation_requested: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioBackendInfo {
+    pub backend: u8,
+    pub compiled: u8,
+    pub available: u8,
+    pub is_default: u8,
+    pub input: u8,
+    pub output: u8,
 }
 
 #[repr(C)]

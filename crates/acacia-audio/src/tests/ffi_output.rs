@@ -28,6 +28,69 @@ fn bound<R>(world: &mut World, f: impl FnOnce() -> R) -> R {
 }
 
 #[test]
+fn backend_selection_and_actual_output_backend_cross_the_abi() {
+    let (mut app, _control, _generation, _receiver) = app_with_dead_runtime();
+    let backend = crate::AudioBackend::Alsa;
+    app.world
+        .resource_mut::<AudioState>()
+        .set_output_format(Some(AudioOutputFormat {
+            backend,
+            device_id: "alsa:device".into(),
+            device_name: "Selected output".into(),
+            sample_rate: 48_000,
+            channels: 2,
+        }));
+    bound(&mut app.world, || {
+        let mut format = FfiAudioOutputFormat {
+            sample_rate: 0,
+            channels: 0,
+            backend: 255,
+        };
+        assert_eq!(acacia_audio_get_output_format(Out::from(&mut format)), 1);
+        assert_eq!(format.backend, backend as u8);
+        assert_eq!(
+            // SAFETY: a null id with length 0 reads nothing.
+            unsafe { acacia_audio_switch_output_device(null(), 0, backend as u8) },
+            StatusCode::Ok
+        );
+    });
+    let request = app
+        .world
+        .resource_mut::<AudioState>()
+        .take_output_request()
+        .unwrap();
+    assert_eq!(request.backend, Some(backend));
+    assert!(request.device.is_none());
+    bound(&mut app.world, || {
+        for invalid in [10, 254] {
+            assert_eq!(
+                // SAFETY: a null id with length 0 reads nothing.
+                unsafe { acacia_audio_switch_output_device(null(), 0, invalid) },
+                StatusCode::InvalidArgument
+            );
+        }
+        let foreign = b"wasapi:device";
+        assert_eq!(
+            // SAFETY: the device id points at its own bytes.
+            unsafe {
+                acacia_audio_switch_output_device(
+                    foreign.as_ptr(),
+                    foreign.len() as i32,
+                    backend as u8,
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+    });
+    assert!(
+        app.world
+            .resource_mut::<AudioState>()
+            .take_output_request()
+            .is_none()
+    );
+}
+
+#[test]
 fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
     for layout in [
         SpeakerLayout::surround_7_1_4(),
@@ -95,6 +158,7 @@ fn format() -> Result<Option<(u32, u16)>, ()> {
     let mut out = FfiAudioOutputFormat {
         sample_rate: 0,
         channels: 0,
+        backend: 0,
     };
     match acacia_audio_get_output_format(Out::from(&mut out)) {
         1 => Ok(Some((out.sample_rate, out.channels))),
@@ -105,7 +169,7 @@ fn format() -> Result<Option<(u32, u16)>, ()> {
 
 fn switch(device: &str) -> StatusCode {
     // SAFETY: the device id points at its own UTF-8 bytes.
-    unsafe { acacia_audio_switch_output_device(device.as_ptr(), device.len() as i32) }
+    unsafe { acacia_audio_switch_output_device(device.as_ptr(), device.len() as i32, 255) }
 }
 
 /// The kinds of the managed notices queued so far.
@@ -145,7 +209,7 @@ fn a_disabled_output_reports_nothing_open_and_fails_the_default_request() {
         // frames and the failure reaches managed scripts the frame after.
         assert_eq!(
             // SAFETY: a null id with length 0 reads nothing.
-            unsafe { acacia_audio_switch_output_device(null(), 0) },
+            unsafe { acacia_audio_switch_output_device(null(), 0, 255) },
             StatusCode::Ok
         );
     });
@@ -176,6 +240,7 @@ fn mixer_format_is_available_offline_and_independent_of_the_hardware_format() {
             world
                 .resource_mut::<AudioState>()
                 .set_output_format(Some(AudioOutputFormat {
+                    backend: crate::AudioBackend::CoreAudio,
                     device_id: "test:converted".into(),
                     device_name: "Converted output".into(),
                     sample_rate: 44_100,
@@ -214,7 +279,7 @@ fn a_state_without_a_runtime_refuses_the_switch() {
 
         assert_eq!(
             // SAFETY: a null id with length 0 reads nothing.
-            unsafe { acacia_audio_switch_output_device(null(), 0) },
+            unsafe { acacia_audio_switch_output_device(null(), 0, 255) },
             StatusCode::InvalidArgument
         );
         assert_eq!(text(acacia_audio_get_output_error), "");
@@ -232,7 +297,7 @@ fn a_missing_device_keeps_its_text_and_an_open_output_crosses_with_its_format() 
         assert_eq!(switch(" "), StatusCode::InvalidArgument);
         assert_eq!(
             // SAFETY: the export refuses the negative length before any read.
-            unsafe { acacia_audio_switch_output_device(b"x".as_ptr(), -1) },
+            unsafe { acacia_audio_switch_output_device(b"x".as_ptr(), -1, 255) },
             StatusCode::InvalidArgument
         );
         assert_eq!(text(acacia_audio_get_output_error), "");
@@ -249,6 +314,7 @@ fn a_missing_device_keeps_its_text_and_an_open_output_crosses_with_its_format() 
     app.world
         .resource_mut::<AudioState>()
         .set_output_format(Some(AudioOutputFormat {
+            backend: crate::AudioBackend::CoreAudio,
             device_id: "acacia-test:open".into(),
             device_name: "Open (ünïcode)".into(),
             sample_rate: 44_100,
@@ -279,7 +345,7 @@ fn unavailable_state_reports_failure_on_every_export_without_writing() {
     assert_eq!(unsafe { acacia_audio_get_output_error(null_mut(), 0) }, -1);
     assert_eq!(
         // SAFETY: a null id with length 0 reads nothing.
-        unsafe { acacia_audio_switch_output_device(null(), 0) },
+        unsafe { acacia_audio_switch_output_device(null(), 0, 255) },
         StatusCode::InternalError
     );
 }

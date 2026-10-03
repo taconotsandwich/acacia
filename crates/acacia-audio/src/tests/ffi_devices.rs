@@ -22,6 +22,7 @@ fn entry(
     sample_rate: Option<u32>,
 ) -> AudioDeviceInfo {
     AudioDeviceInfo {
+        backend: crate::AudioBackend::CoreAudio,
         id: id.to_owned(),
         name: name.to_owned(),
         kind,
@@ -91,11 +92,48 @@ fn info(index: u32) -> Result<(u8, u8, u16, u32), StatusCode> {
         is_default: 0,
         channels: 0,
         sample_rate: 0,
+        backend: 0,
     };
     match acacia_audio_devices_get(index, Out::from(&mut out)) {
         StatusCode::Ok => Ok((out.kind, out.is_default, out.channels, out.sample_rate)),
         status => Err(status),
     }
+}
+
+#[test]
+fn device_backend_crosses_the_abi_independently_of_its_direction() {
+    let mut world = World::new();
+    let devices = AudioDevices::new();
+    let mut device = entry(
+        "webaudio:microphone",
+        "Microphone",
+        AudioDeviceKind::Input,
+        true,
+        Some(1),
+        Some(48_000),
+    );
+    device.backend = crate::AudioBackend::WebAudio;
+    devices.cache().store(vec![device]);
+    world.insert_resource(devices);
+    enter_world(&mut world, |_| {
+        let mut value = FfiAudioDeviceInfo {
+            kind: 9,
+            is_default: 0,
+            channels: 0,
+            sample_rate: 0,
+            backend: 255,
+        };
+        assert_eq!(
+            acacia_audio_devices_get(0, Out::from(&mut value)),
+            StatusCode::Ok
+        );
+        assert_eq!(value.backend, crate::AudioBackend::WebAudio as u8);
+        assert_eq!(
+            (value.kind, value.channels, value.sample_rate),
+            (0, 1, 48_000)
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]

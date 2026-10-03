@@ -3,6 +3,7 @@ use super::*;
 #[test]
 fn logical_defaults_are_present_for_both_directions() {
     let mut host = HostProbe {
+        backend: crate::AudioBackend::AAudio,
         devices: vec![probe("aaudio:2", None, Some(direction(2, 48_000)))],
         default_input: None,
         default_output: None,
@@ -41,6 +42,7 @@ fn logical_defaults_are_present_for_both_directions() {
 #[test]
 fn a_listed_default_keeps_its_name_and_observed_format() {
     let mut host = HostProbe {
+        backend: crate::AudioBackend::AAudio,
         devices: vec![probe(
             "duplex",
             Some(direction(1, 44_100)),

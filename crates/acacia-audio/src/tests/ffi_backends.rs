@@ -1,0 +1,48 @@
+use super::*;
+
+#[test]
+fn backend_list_checks_storage_and_writes_a_complete_host_snapshot() {
+    // SAFETY: a zero capacity reads and writes nothing.
+    let count = unsafe { acacia_audio_backends_list(std::ptr::null_mut(), 0) };
+    assert!(count > 0);
+    assert_eq!(
+        // SAFETY: the export refuses the null buffer before any write.
+        unsafe { acacia_audio_backends_list(std::ptr::null_mut(), count as u32) },
+        -1
+    );
+    let mut entries = vec![
+        FfiAudioBackendInfo {
+            backend: 200,
+            compiled: 0,
+            available: 0,
+            is_default: 0,
+            input: 0,
+            output: 0,
+        };
+        count as usize + 1
+    ];
+    assert_eq!(
+        // SAFETY: `entries` holds more than `count - 1` writable entries.
+        unsafe { acacia_audio_backends_list(entries.as_mut_ptr(), count as u32 - 1) },
+        count
+    );
+    assert!(entries.iter().all(|entry| entry.backend == 200));
+    assert_eq!(
+        // SAFETY: `entries` holds more than `count` writable entries.
+        unsafe { acacia_audio_backends_list(entries.as_mut_ptr(), count as u32) },
+        count
+    );
+    assert_eq!(entries[count as usize].backend, 200);
+    assert_eq!(
+        entries[..count as usize]
+            .iter()
+            .filter(|entry| entry.is_default == 1)
+            .count(),
+        1
+    );
+    for entry in &entries[..count as usize] {
+        let backend = crate::AudioBackend::try_from(entry.backend).unwrap();
+        assert_eq!(entry.compiled, u8::from(backend.host_id().is_some()));
+        assert!(entry.available <= entry.compiled);
+    }
+}

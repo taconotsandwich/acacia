@@ -115,6 +115,8 @@ try {
   assert(Array.isArray(outputs) && outputs.length > 0);
   const selected = record(outputs.find(entry => record(entry).id !== "default") ?? outputs[0]);
   assert(typeof selected.id === "string");
+  const rawId = selected.id;
+  selected.id = `webaudio:${rawId}`;
   await browser.waitFor(`${read}.deviceGeneration > 0`);
   await browser.evaluate(`${api}.switchOutput(${JSON.stringify(selected.id)})`);
   await browser.waitFor(`${read}.outputId === ${JSON.stringify(selected.id)}`);
@@ -129,7 +131,7 @@ try {
   assert.equal((await browser.read()).outputChanged, lost.outputChanged);
   await browser.evaluate("globalThis.releaseSelection()");
   await browser.waitFor(`${read}.sessionState === 0 && ${read}.outputId === ${JSON.stringify(selected.id)}`);
-  assert.equal(await browser.evaluate(`${context}.sinkId`), selected.id);
+  assert.equal(await browser.evaluate(`${context}.sinkId`), rawId);
   assert.equal((await browser.read()).outputName, selected.name);
   await tone();
 

@@ -51,11 +51,11 @@ pub enum AudioDeviceKind {
 /// One entry of the device list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AudioDeviceInfo {
-    /// The host's identifier for the device: `host:device` on native hosts,
-    /// the browser `deviceId` on the web. It is what the input and output
+    /// The backend-qualified identifier, `backend:device`. It is what the input and output
     /// options take to pick a device, and stays the same across reconnects
     /// where the platform allows.
     pub id: String,
+    pub backend: crate::AudioBackend,
     /// Human readable name. Browsers hide it until the page holds a
     /// microphone permission and a numbered placeholder stands in.
     pub name: String,

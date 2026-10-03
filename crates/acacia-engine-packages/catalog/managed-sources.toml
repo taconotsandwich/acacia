@@ -312,6 +312,7 @@ files = [
   "AudioSchedule.cs",
   "AudioCone.cs",
   "AudioDevices.cs",
+  "AudioBackends.cs",
   "AudioDeviceListChange.cs",
   "AudioDiagnostics.cs",
   "AudioEffect.cs",

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::state::output::validate_device_request;
-use crate::{AudioError, AudioNotice};
+use crate::{AudioBackend, AudioError, AudioNotice};
 use acacia_ecs::{Command, Commands, ResMut, World};
 
 /// Move the output to `device`, an `AudioDeviceInfo::id`, or to the host
@@ -18,8 +18,9 @@ use acacia_ecs::{Command, Commands, ResMut, World};
 pub fn switch_audio_output_device(
     world: &mut World,
     device: Option<&str>,
+    backend: Option<AudioBackend>,
 ) -> Result<(), AudioError> {
-    let result = switch_output(world, device);
+    let result = switch_output(world, device, backend);
     if let Some(state) = world.get_resource_mut::<AudioState>() {
         state.set_output_error(result.as_ref().err().map(ToString::to_string));
     }
@@ -27,8 +28,12 @@ pub fn switch_audio_output_device(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn switch_output(world: &mut World, device: Option<&str>) -> Result<(), AudioError> {
-    validate_device_request(device)?;
+fn switch_output(
+    world: &mut World,
+    device: Option<&str>,
+    backend: Option<AudioBackend>,
+) -> Result<(), AudioError> {
+    validate_device_request(device, backend)?;
     let state = world
         .get_resource::<AudioState>()
         .ok_or_else(|| AudioError::Device("audio is not installed".into()))?;
@@ -54,8 +59,12 @@ fn switch_output(world: &mut World, device: Option<&str>) -> Result<(), AudioErr
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn switch_output(world: &mut World, device: Option<&str>) -> Result<(), AudioError> {
-    validate_device_request(device)?;
+fn switch_output(
+    world: &mut World,
+    device: Option<&str>,
+    backend: Option<AudioBackend>,
+) -> Result<(), AudioError> {
+    validate_device_request(device, backend)?;
     let (control, generation, mut config, clock, previous) = {
         let Some(state) = world.get_resource::<AudioState>() else {
             return Err(AudioError::Device("audio is not installed".into()));
@@ -78,6 +87,7 @@ fn switch_output(world: &mut World, device: Option<&str>) -> Result<(), AudioErr
     };
     let existing = process::has_runtime(&control, generation);
     config.output_device = device.map(str::to_owned);
+    config.output_backend = backend;
     let opened = process::reopen_output(&control, generation, &config, Arc::clone(&clock));
     let (handles, requested_error) = match opened {
         Ok(handles) => (handles, None),
@@ -86,8 +96,8 @@ fn switch_output(world: &mut World, device: Option<&str>) -> Result<(), AudioErr
                 let current = process::current_output(&control, generation);
                 if let Some(state) = world.get_resource_mut::<AudioState>() {
                     if let Some(current) = current {
+                        state.set_output_device(current.device, current.format.backend);
                         state.set_output_format(Some(current.format));
-                        state.set_output_device(current.device);
                     } else {
                         state.set_output_format(None);
                     }
@@ -102,6 +112,7 @@ fn switch_output(world: &mut World, device: Option<&str>) -> Result<(), AudioErr
                 return fail(world, error);
             };
             config.output_device = Some(fallback.to_owned());
+            config.output_backend = previous.as_ref().map(|format| format.backend);
             match process::reopen_output(&control, generation, &config, clock) {
                 Ok(handles) => (handles, Some(error)),
                 Err(fallback_error) => {
@@ -115,8 +126,10 @@ fn switch_output(world: &mut World, device: Option<&str>) -> Result<(), AudioErr
     };
     if handles.runtime_control.is_same_runtime(&control) && handles.generation == generation {
         if let Some(state) = world.get_resource_mut::<AudioState>() {
+            if let Some(format) = &handles.output {
+                state.set_output_device(config.output_device, format.backend);
+            }
             state.set_output_format(handles.output);
-            state.set_output_device(config.output_device);
             state.set_output_error(None);
         }
     } else {
@@ -154,6 +167,7 @@ fn install(world: &mut World, handles: AudioRuntimeHandles) {
             &effective_config,
         );
         state.set_output_format(handles.output);
+        state.set_output_error(handles.output_error);
     }
     if let Some(lifecycle) = world.get_resource_mut::<ProcessAudioRuntimeLifecycle>() {
         lifecycle.control = handles.runtime_control;
@@ -183,8 +197,8 @@ pub(crate) fn audio_output_switch(
     if let Some(mut state) = state {
         #[cfg(target_arch = "wasm32")]
         commands.add(PollWebSelection);
-        if let Some(device) = state.take_output_request() {
-            commands.add(SwitchOutputDevice { device });
+        if let Some(request) = state.take_output_request() {
+            commands.add(SwitchOutputDevice(request));
         } else {
             #[cfg(not(target_arch = "wasm32"))]
             commands.add(super::recovery::PollOutputRecovery);
@@ -192,13 +206,11 @@ pub(crate) fn audio_output_switch(
     }
 }
 
-struct SwitchOutputDevice {
-    device: Option<String>,
-}
+struct SwitchOutputDevice(crate::state::output::OutputRequest);
 
 impl Command for SwitchOutputDevice {
     fn apply(self: Box<Self>, world: &mut World) {
-        match switch_audio_output_device(world, self.device.as_deref()) {
+        match switch_audio_output_device(world, self.0.device.as_deref(), self.0.backend) {
             Ok(()) => {
                 #[cfg(not(target_arch = "wasm32"))]
                 world.send_event(AudioNotice::OutputDeviceChanged);
@@ -226,7 +238,7 @@ impl Command for PollWebSelection {
             return;
         };
         state.set_output_format(completion.format);
-        state.set_output_device(completion.device);
+        state.set_output_device(completion.device, AudioBackend::WebAudio);
         if completion.generation == generation {
             let notice = if completion.error.is_some() {
                 AudioNotice::OutputDeviceFailed

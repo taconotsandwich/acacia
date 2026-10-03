@@ -117,6 +117,7 @@ struct AudioRuntimeHandles {
     generation: u64,
     effective_config: AudioConfig,
     output: Option<crate::output::AudioOutputFormat>,
+    output_error: Option<String>,
 }
 
 impl AudioPlugin {
@@ -221,6 +222,9 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
         app.world
             .resource_mut::<AudioState>()
             .set_output_format(runtime.output);
+        app.world
+            .resource_mut::<AudioState>()
+            .set_output_error(runtime.output_error);
     } else if output_mode == AudioOutputMode::ProcessLifetime
         && app.world.get_resource::<AudioOutputDisabled>().is_some()
     {
@@ -239,6 +243,7 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
                 &effective_config,
             );
             state.set_output_format(runtime.output);
+            state.set_output_error(runtime.output_error);
         }
         if let Some(audio_clock) = app.world.get_resource_mut::<AudioClock>() {
             audio_clock.0 = runtime.clock;
@@ -459,6 +464,7 @@ fn audio_runtime(
                 generation,
                 effective_config: config.clone(),
                 output: None,
+                output_error: None,
             }
         }
     }

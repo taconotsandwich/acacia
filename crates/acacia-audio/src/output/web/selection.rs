@@ -208,7 +208,11 @@ impl Selection {
     }
 
     async fn select(&self, device: Option<&str>) -> Result<(), String> {
-        let target = device.unwrap_or("");
+        let target = device
+            .map(crate::backend::browser_device)
+            .transpose()
+            .map_err(|error| error.to_string())?
+            .unwrap_or("");
         let method = self
             .method()
             .ok_or_else(|| crate::state::output::web_error().to_string())?;

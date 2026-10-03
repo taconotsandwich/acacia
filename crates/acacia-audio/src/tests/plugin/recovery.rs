@@ -4,6 +4,7 @@ use std::sync::mpsc::sync_channel;
 fn output() -> RecoveredOutput {
     RecoveredOutput {
         format: crate::AudioOutputFormat {
+            backend: crate::AudioBackend::CoreAudio,
             device_id: "test:restored".into(),
             device_name: "Restored".into(),
             sample_rate: 44_100,

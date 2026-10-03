@@ -10,6 +10,7 @@ public enum AudioDeviceKind : byte
 /// <summary>One entry of the device list. <see cref="Channels"/> and <see cref="SampleRate"/> are null when the host does not report them.</summary>
 public readonly record struct AudioDeviceInfo(
     string Id,
+    AudioBackend Backend,
     string Name,
     AudioDeviceKind Kind,
     bool IsDefault,
@@ -104,6 +105,7 @@ public static unsafe partial class AudioDevices
             throw new InvalidOperationException($"Unknown native audio device kind {value.Kind}.");
         return new AudioDeviceInfo(
             id,
+            AudioBackends.Decode(value.Backend),
             name,
             kind,
             AudioGuards.ReadBoolByte(value.IsDefault, nameof(FfiAudioDeviceInfo.IsDefault)),

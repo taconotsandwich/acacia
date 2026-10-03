@@ -135,6 +135,9 @@ pub(super) fn open(
     clock: Arc<DspClock>,
     sample_rate: u32,
 ) -> Result<Opened, AudioError> {
+    if let Some(device) = &options.device {
+        crate::backend::browser_device(device)?;
+    }
     let window = web_sys::window().ok_or_else(|| {
         AudioError::Device("microphone capture needs the browser main thread".to_string())
     })?;
@@ -194,7 +197,7 @@ pub(super) fn open(
             id: options
                 .device
                 .clone()
-                .unwrap_or_else(|| "default".to_string()),
+                .unwrap_or_else(|| "webaudio:default".to_string()),
             name: String::new(),
             channels,
             sample_rate: device_rate,
@@ -365,7 +368,9 @@ async fn open_stream(
     audio.set_channel_count_i32(i32::from(request.channels));
     if let Some(device) = &request.device {
         let exact = web_sys::ConstrainDomStringParameters::new();
-        exact.set_exact_str(device);
+        exact.set_exact_str(
+            crate::backend::browser_device(device).map_err(|error| error.to_string())?,
+        );
         audio.set_device_id_constrain_dom_string_parameters(&exact);
     }
     let constraints = web_sys::MediaStreamConstraints::new();
@@ -450,7 +455,12 @@ fn build_graph(
     let on_error = lost_reporter(&shared, "capture processor failed");
     node.set_onprocessorerror(Some(on_error.as_ref().unchecked_ref()));
     let identity = tracks(stream).first().map(|track| TrackIdentity {
-        device_id: track.get_settings().get_device_id().unwrap_or_default(),
+        device_id: track
+            .get_settings()
+            .get_device_id()
+            .filter(|id| !id.is_empty())
+            .map(|id| format!("webaudio:{id}"))
+            .unwrap_or_default(),
         label: track.label(),
     });
     let connected = Connected {

@@ -36,6 +36,25 @@ pub(crate) fn offline_app() -> App {
     app
 }
 
+#[test]
+fn an_uncompiled_startup_backend_reports_the_failure_without_opening_a_default() {
+    let backend = crate::AudioBackend::ALL
+        .into_iter()
+        .find(|backend| backend.host_id().is_none())
+        .unwrap();
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_resource(AudioConfig {
+        output_backend: Some(backend),
+        ..Default::default()
+    });
+    app.add_plugin(AudioPlugin);
+    let state = app.world.resource::<AudioState>();
+    assert!(state.output_format().is_none());
+    assert!(state.output_error().unwrap().contains(backend.id()));
+    assert_eq!(state.runtime_config().output_backend, Some(backend));
+}
+
 /// An app whose state owns a runtime that never opened a device, the way
 /// the plugin leaves it when the host has no output. The receiver keeps
 /// the command channel connected.
@@ -64,13 +83,13 @@ pub(crate) fn app_with_dead_runtime() -> (App, AudioRuntimeControl, u64, Runtime
 fn switching_needs_an_installed_output() {
     let mut bare = App::new();
     assert!(matches!(
-        switch_audio_output_device(&mut bare.world, None),
+        switch_audio_output_device(&mut bare.world, None, None),
         Err(AudioError::Device(message)) if message == "audio is not installed"
     ));
 
     let mut offline = offline_app();
     assert!(matches!(
-        switch_audio_output_device(&mut offline.world, Some("any")),
+        switch_audio_output_device(&mut offline.world, Some("any"), None),
         Err(AudioError::Device(message)) if message == "audio output is disabled"
     ));
     let state = offline.world.resource::<AudioState>();
@@ -84,7 +103,7 @@ fn switching_needs_an_installed_output() {
     let (sender, _receiver) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(sender, &AudioConfig::default());
     assert!(matches!(
-        state.switch_output_device(None),
+        state.switch_output_device(None, None),
         Err(AudioError::Device(message)) if message == "audio has no output runtime"
     ));
     assert!(state.output_error().is_none(), "nothing was queued");
@@ -95,12 +114,12 @@ fn a_blank_device_id_is_refused() {
     let mut offline = offline_app();
     for blank in ["", "  "] {
         assert!(matches!(
-            switch_audio_output_device(&mut offline.world, Some(blank)),
+            switch_audio_output_device(&mut offline.world, Some(blank), None),
             Err(AudioError::InvalidParameter { name: "device", .. })
         ));
         let state = offline.world.resource_mut::<AudioState>();
         assert!(matches!(
-            state.switch_output_device(Some(blank)),
+            state.switch_output_device(Some(blank), None),
             Err(AudioError::InvalidParameter { name: "device", .. })
         ));
     }
@@ -111,7 +130,7 @@ fn a_queued_request_fails_between_frames_with_a_notice() {
     let mut app = offline_app();
     app.world
         .resource_mut::<AudioState>()
-        .switch_output_device(Some("any"))
+        .switch_output_device(Some("any"), None)
         .expect("the request queues");
     app.update();
     assert_eq!(failed_notices(&mut app), 1);
@@ -129,6 +148,7 @@ fn a_queued_request_fails_between_frames_with_a_notice() {
 fn asking_for_the_open_device_changes_nothing() {
     let (mut app, control, generation, _rx) = app_with_dead_runtime();
     let format = AudioOutputFormat {
+        backend: crate::AudioBackend::CoreAudio,
         device_id: "acacia-test:open".into(),
         device_name: "Open".into(),
         sample_rate: 48_000,
@@ -138,7 +158,7 @@ fn asking_for_the_open_device_changes_nothing() {
         .resource_mut::<AudioState>()
         .set_output_format(Some(format.clone()));
 
-    switch_audio_output_device(&mut app.world, Some("acacia-test:open")).expect("a no-op");
+    switch_audio_output_device(&mut app.world, Some("acacia-test:open"), None).expect("a no-op");
 
     let state = app.world.resource::<AudioState>();
     assert_eq!(state.output_format(), Some(&format));
@@ -153,7 +173,7 @@ fn a_missing_device_fails_with_a_notice_and_leaves_the_state_usable() {
     app.add_system(Phase::EarlyUpdate, audio_output_switch);
     app.world
         .resource_mut::<AudioState>()
-        .switch_output_device(Some("acacia-test:no-such-device"))
+        .switch_output_device(Some("acacia-test:no-such-device"), None)
         .expect("the request queues");
 
     app.update();

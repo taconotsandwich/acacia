@@ -68,6 +68,7 @@ typedef struct acacia_audio_concurrency_decision acacia_audio_concurrency_decisi
 typedef struct acacia_audio_concurrency_diagnostics acacia_audio_concurrency_diagnostics;
 typedef struct acacia_audio_concurrency_settings acacia_audio_concurrency_settings;
 typedef struct acacia_audio_transition_status acacia_audio_transition_status;
+typedef struct acacia_audio_backend_info acacia_audio_backend_info;
 typedef struct acacia_audio_latency_compensation_status acacia_audio_latency_compensation_status;
 typedef struct acacia_audio_pcm_read acacia_audio_pcm_read_t;
 typedef struct acacia_audio_input_drift_status acacia_audio_input_drift_status;
@@ -457,6 +458,15 @@ struct acacia_audio_quantization {
     uint8_t multiple;
 };
 
+struct acacia_audio_backend_info {
+    uint8_t backend;
+    uint8_t compiled;
+    uint8_t available;
+    uint8_t is_default;
+    uint8_t input;
+    uint8_t output;
+};
+
 struct acacia_audio_input_processing_capabilities {
     uint8_t echo_cancellation;
     uint8_t noise_suppression;
@@ -662,11 +672,13 @@ struct acacia_audio_device_info {
     uint8_t is_default;
     uint16_t channels;
     uint32_t sample_rate;
+    uint8_t backend;
 };
 
 struct acacia_audio_output_format {
     uint32_t sample_rate;
     uint16_t channels;
+    uint8_t backend;
 };
 
 struct acacia_audio_input_format {
@@ -2853,7 +2865,8 @@ int32_t acacia_audio_get_mix_layout(acacia_audio_speaker_layout* out);
 int32_t acacia_audio_get_output_device_id(uint8_t* out, int32_t capacity);
 int32_t acacia_audio_get_output_device_name(uint8_t* out, int32_t capacity);
 int32_t acacia_audio_get_output_error(uint8_t* out, int32_t capacity);
-acacia_status_code acacia_audio_switch_output_device(const uint8_t* device, int32_t len);
+acacia_status_code acacia_audio_switch_output_device(const uint8_t* device, int32_t len, uint8_t backend);
+int32_t acacia_audio_backends_list(acacia_audio_backend_info* out, uint32_t capacity);
 uint8_t acacia_audio_input_get_permission(void);
 acacia_status_code acacia_audio_input_request_permission(void);
 acacia_status_code acacia_audio_input_open(const uint8_t* device, int32_t device_len, uint16_t channels, uint32_t sample_rate, uint32_t latency_ms, uint32_t buffer_size, uint8_t echo_cancellation, uint8_t noise_suppression, uint8_t automatic_gain_control, uint64_t* out);
