@@ -19,7 +19,7 @@ fn file<T>(id: u64, f: impl FnOnce(&MidiFile) -> Result<T, StatusCode>) -> Resul
     })
 }
 
-fn timeline<T>(
+pub(super) fn timeline<T>(
     id: u64,
     f: impl FnOnce(&MidiFileTimeline) -> Result<T, StatusCode>,
 ) -> Result<T, StatusCode> {

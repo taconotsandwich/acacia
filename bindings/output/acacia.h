@@ -109,6 +109,8 @@ typedef struct acacia_midi_file_timeline_info acacia_midi_file_timeline_info;
 typedef struct acacia_midi_file_timed_info acacia_midi_file_timed_info;
 typedef struct acacia_midi_file_dispatch_info acacia_midi_file_dispatch_info;
 typedef struct acacia_midi_file_playback_status acacia_midi_file_playback_status;
+typedef struct acacia_midi_sampler_options acacia_midi_sampler_options;
+typedef struct acacia_midi_sampler_status acacia_midi_sampler_status;
 typedef struct acacia_audio_processor_format acacia_audio_processor_format;
 typedef struct acacia_audio_processor_value acacia_audio_processor_value;
 typedef struct acacia_audio_processor_parameter acacia_audio_processor_parameter;
@@ -810,6 +812,17 @@ struct acacia_midi_instrument {
     uint8_t drums;
 };
 
+struct acacia_midi_sampler_options {
+    uint16_t max_voices;
+    uint16_t drum_channels;
+    uint8_t device_id;
+    uint8_t looping;
+    uint16_t reserved;
+    uint32_t queue_capacity;
+    uint32_t queue_max_bytes;
+    uint32_t max_message_bytes;
+};
+
 struct acacia_audio_processor_format {
     uint32_t max_frames;
     uint32_t channels;
@@ -1403,6 +1416,22 @@ struct acacia_midi_file_playback_status {
     uint64_t dispatched;
     uint64_t late;
     uint8_t flags;
+};
+
+struct acacia_midi_sampler_status {
+    uint64_t position_frames;
+    uint64_t loop_count;
+    uint32_t active_notes;
+    uint32_t pending_messages;
+    uint64_t messages;
+    uint64_t unsupported_messages;
+    uint64_t malformed_messages;
+    uint64_t oversized_messages;
+    uint64_t stolen_notes;
+    uint64_t dropped_notes;
+    uint64_t unmapped_notes;
+    uint64_t rejected_messages;
+    uint64_t late_messages;
 };
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_processor_frames)(uint8_t* instance, uint64_t* frames);
@@ -3077,6 +3106,16 @@ acacia_status_code acacia_audio_midi_file_playback_loop(uint64_t id, uint8_t loo
 acacia_status_code acacia_audio_midi_file_playback_stop(uint64_t id);
 int32_t acacia_audio_midi_file_playback_peek(uint64_t id, acacia_midi_file_dispatch_info* info);
 int32_t acacia_audio_midi_file_playback_read(uint64_t id, uint8_t* out, int32_t capacity, acacia_midi_file_dispatch_info* info);
+acacia_status_code acacia_audio_play_midi(uint64_t bank, uint64_t timeline, const acacia_midi_sampler_options* sampler, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, const acacia_audio_concurrency_options* concurrency, const acacia_audio_mix_matrix* mix_matrix, const acacia_audio_ambisonic_options* ambisonic, uint32_t* out);
+acacia_status_code acacia_audio_play_midi_at(uint64_t bank, uint64_t timeline, const acacia_midi_sampler_options* sampler, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, const acacia_audio_concurrency_options* concurrency, const acacia_audio_mix_matrix* mix_matrix, const acacia_audio_ambisonic_options* ambisonic, uint8_t dimension, float x, float y, float z, uint32_t* out);
+acacia_status_code acacia_audio_play_midi_attached(uint64_t bank, uint64_t timeline, const acacia_midi_sampler_options* sampler, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, const acacia_audio_voice_preset* preset, const float* markers_ptr, uint32_t markers_len, const acacia_audio_concurrency_options* concurrency, const acacia_audio_mix_matrix* mix_matrix, const acacia_audio_ambisonic_options* ambisonic, acacia_entity entity, uint8_t dimension, uint32_t* out);
+acacia_status_code acacia_audio_voice_get_midi_sampler(uint32_t voice, acacia_midi_sampler_options* out);
+acacia_status_code acacia_audio_voice_midi_monitor_create(uint32_t voice, uint64_t* out);
+acacia_status_code acacia_audio_midi_monitor_read(uint64_t id, acacia_midi_sampler_status* out);
+acacia_status_code acacia_audio_voice_send_midi(uint32_t voice, uint8_t time_kind, uint64_t time, const uint8_t* data, int32_t length);
+acacia_status_code acacia_audio_voice_clear_midi_messages(uint32_t voice);
+acacia_status_code acacia_audio_voice_set_midi_looping(uint32_t voice, uint8_t looping);
+acacia_status_code acacia_audio_voice_seek_midi(uint32_t voice, uint64_t frame);
 acacia_status_code acacia_audio_processor_register_dsp(const uint8_t* name, int32_t name_len, const acacia_audio_dsp_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_register_spatializer(const uint8_t* name, int32_t name_len, const acacia_audio_spatializer_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_unregister(uint64_t id);

@@ -5,6 +5,7 @@ namespace Acacia.Engine;
 public sealed unsafe class MidiSampleBank : IDisposable
 {
     private readonly MidiHandle _handle;
+    internal MidiHandle Handle => _handle;
     private MidiSampleBank(ulong id) => _handle = new(id);
 
     public static MidiSampleBank FromDls(ReadOnlySpan<byte> bytes, MidiBankOptions? options = null)

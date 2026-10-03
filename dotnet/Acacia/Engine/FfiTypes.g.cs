@@ -1053,6 +1053,37 @@ internal struct FfiMidiFilePlaybackStatus
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiSamplerOptions
+{
+    public ushort MaxVoices;
+    public ushort DrumChannels;
+    public byte DeviceId;
+    public byte Looping;
+    public ushort Reserved;
+    public uint QueueCapacity;
+    public uint QueueMaxBytes;
+    public uint MaxMessageBytes;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiSamplerStatus
+{
+    public ulong PositionFrames;
+    public ulong LoopCount;
+    public uint ActiveNotes;
+    public uint PendingMessages;
+    public ulong Messages;
+    public ulong UnsupportedMessages;
+    public ulong MalformedMessages;
+    public ulong OversizedMessages;
+    public ulong StolenNotes;
+    public ulong DroppedNotes;
+    public ulong UnmappedNotes;
+    public ulong RejectedMessages;
+    public ulong LateMessages;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioProcessorFormat
 {
     public uint MaxFrames;

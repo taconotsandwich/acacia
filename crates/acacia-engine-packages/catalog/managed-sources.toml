@@ -352,6 +352,8 @@ files = [
   "MidiBankTypes.cs",
   "MidiArticulation.cs",
   "MidiSampleBank.cs",
+  "MidiSamplerTypes.cs",
+  "AudioMidiSampler.cs",
   "MidiDevices.cs",
   "MidiNative.cs",
   "MidiInput.cs",

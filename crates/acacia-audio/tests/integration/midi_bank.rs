@@ -38,7 +38,7 @@ const NO_ARTICULATION: FfiMidiArticulation = FfiMidiArticulation {
     key_tracking: 0,
 };
 
-const NO_SAMPLE_OPTIONS: FfiMidiSampleOptions = FfiMidiSampleOptions {
+pub(super) const NO_SAMPLE_OPTIONS: FfiMidiSampleOptions = FfiMidiSampleOptions {
     loop_start: 0,
     loop_length: 0,
     fine_tune_cents: 0.0,
@@ -47,7 +47,7 @@ const NO_SAMPLE_OPTIONS: FfiMidiSampleOptions = FfiMidiSampleOptions {
     looping: 0,
 };
 
-const NO_REGION: FfiMidiRegion = FfiMidiRegion {
+pub(super) const NO_REGION: FfiMidiRegion = FfiMidiRegion {
     sample_options: NO_SAMPLE_OPTIONS,
     articulation: NO_ARTICULATION,
     sample: 0,
@@ -60,7 +60,7 @@ const NO_REGION: FfiMidiRegion = FfiMidiRegion {
     has_articulation: 0,
 };
 
-const NO_INSTRUMENT: FfiMidiInstrument = FfiMidiInstrument {
+pub(super) const NO_INSTRUMENT: FfiMidiInstrument = FfiMidiInstrument {
     articulation: NO_ARTICULATION,
     first_region: 0,
     region_count: 0,
@@ -113,7 +113,7 @@ fn envelope(value: MidiEnvelope) -> FfiMidiEnvelope {
 }
 
 /// The default articulation in its ABI form.
-fn articulation() -> FfiMidiArticulation {
+pub(super) fn articulation() -> FfiMidiArticulation {
     let value = MidiArticulation::default();
     FfiMidiArticulation {
         amplitude: envelope(value.amplitude),

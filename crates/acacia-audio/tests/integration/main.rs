@@ -35,6 +35,7 @@ mod midi;
 mod midi_bank;
 mod midi_devices;
 mod midi_file;
+mod midi_sampler;
 mod mixer;
 mod modulation;
 mod monitor;

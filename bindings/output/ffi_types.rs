@@ -1033,6 +1033,37 @@ pub struct FfiMidiFilePlaybackStatus {
     pub flags: u8,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiSamplerOptions {
+    pub max_voices: u16,
+    pub drum_channels: u16,
+    pub device_id: u8,
+    pub looping: u8,
+    pub reserved: u16,
+    pub queue_capacity: u32,
+    pub queue_max_bytes: u32,
+    pub max_message_bytes: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiSamplerStatus {
+    pub position_frames: u64,
+    pub loop_count: u64,
+    pub active_notes: u32,
+    pub pending_messages: u32,
+    pub messages: u64,
+    pub unsupported_messages: u64,
+    pub malformed_messages: u64,
+    pub oversized_messages: u64,
+    pub stolen_notes: u64,
+    pub dropped_notes: u64,
+    pub unmapped_notes: u64,
+    pub rejected_messages: u64,
+    pub late_messages: u64,
+}
+
 pub use acacia_audio_plugin_api::FfiAudioProcessorFormat;
 
 pub use acacia_audio_plugin_api::FfiAudioProcessorValue;

@@ -323,6 +323,8 @@
     <Compile Include="MidiBankTypes.cs" />
     <Compile Include="MidiArticulation.cs" />
     <Compile Include="MidiSampleBank.cs" />
+    <Compile Include="MidiSamplerTypes.cs" />
+    <Compile Include="AudioMidiSampler.cs" />
     <Compile Include="MidiDevices.cs" />
     <Compile Include="MidiNative.cs" />
     <Compile Include="MidiInput.cs" />

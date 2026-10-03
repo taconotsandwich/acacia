@@ -12,7 +12,7 @@ mod types;
 pub use articulation::*;
 pub use create::*;
 
-fn bank(id: u64) -> Result<MidiSampleBank, StatusCode> {
+pub(super) fn bank(id: u64) -> Result<MidiSampleBank, StatusCode> {
     change(id, |entry| {
         let Entry::Bank(bank) = entry else {
             return Err(value::invalid("MIDI handle is not a sample bank"));

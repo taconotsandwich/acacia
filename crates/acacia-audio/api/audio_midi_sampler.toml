@@ -1,0 +1,169 @@
+namespace = "Acacia.Engine"
+
+[[types]]
+name = "MidiSamplerOptions"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiSamplerOptions"
+fields = [
+    { name = "max_voices", type = "u16" },
+    { name = "drum_channels", type = "u16" },
+    { name = "device_id", type = "u8" },
+    { name = "looping", type = "u8" },
+    { name = "reserved", type = "u16" },
+    { name = "queue_capacity", type = "u32" },
+    { name = "queue_max_bytes", type = "u32" },
+    { name = "max_message_bytes", type = "u32" },
+]
+
+[[types]]
+name = "MidiSamplerStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiSamplerStatus"
+fields = [
+    { name = "position_frames", type = "u64" },
+    { name = "loop_count", type = "u64" },
+    { name = "active_notes", type = "u32" },
+    { name = "pending_messages", type = "u32" },
+    { name = "messages", type = "u64" },
+    { name = "unsupported_messages", type = "u64" },
+    { name = "malformed_messages", type = "u64" },
+    { name = "oversized_messages", type = "u64" },
+    { name = "stolen_notes", type = "u64" },
+    { name = "dropped_notes", type = "u64" },
+    { name = "unmapped_notes", type = "u64" },
+    { name = "rejected_messages", type = "u64" },
+    { name = "late_messages", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_play_midi"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "bank", type = "u64" },
+    { name = "timeline", type = "u64" },
+    { name = "sampler", type = "*const MidiSamplerOptions", web_single_value = true },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
+    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_play_midi_at"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "bank", type = "u64" },
+    { name = "timeline", type = "u64" },
+    { name = "sampler", type = "*const MidiSamplerOptions", web_single_value = true },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
+    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "dimension", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_play_midi_attached"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "bank", type = "u64" },
+    { name = "timeline", type = "u64" },
+    { name = "sampler", type = "*const MidiSamplerOptions", web_single_value = true },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
+    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "entity", type = "Entity" },
+    { name = "dimension", type = "u8" },
+    { name = "out", type = "*mut u32" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_get_midi_sampler"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "out", type = "*mut MidiSamplerOptions" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_midi_monitor_create"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "out", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_audio_midi_monitor_read"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "out", type = "*mut MidiSamplerStatus" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_send_midi"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "time_kind", type = "u8" },
+    { name = "time", type = "u64" },
+    { name = "data", type = "*const u8" },
+    { name = "length", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_clear_midi_messages"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_set_midi_looping"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "looping", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_voice_seek_midi"
+ffi_group = "Audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "frame", type = "u64" },
+]

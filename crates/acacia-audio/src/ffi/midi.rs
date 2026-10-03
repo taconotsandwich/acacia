@@ -12,11 +12,13 @@ mod bank;
 mod decoder;
 mod devices;
 mod file;
+mod sampler;
 mod scheduler;
 pub use bank::*;
 pub use decoder::*;
 pub use devices::*;
 pub use file::*;
+pub use sampler::*;
 pub use scheduler::*;
 
 enum Entry {
@@ -27,6 +29,7 @@ enum Entry {
     Timeline(crate::MidiFileTimeline),
     Playback(crate::MidiFilePlayback),
     Bank(crate::MidiSampleBank),
+    SamplerMonitor(crate::MidiSamplerMonitor),
 }
 
 static HANDLES: OnceLock<Mutex<BTreeMap<u64, Entry>>> = OnceLock::new();
