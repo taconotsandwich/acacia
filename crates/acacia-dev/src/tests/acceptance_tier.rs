@@ -59,7 +59,7 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
         assert_eq!(fixture.produced_artifacts[0].path, path);
         assert_eq!(
             fixture.produced_artifacts[0].kind,
-            crate::verify::ArtifactKind::Executable
+            crate::workspace_artifacts::ArtifactKind::Executable
         );
         assert!(
             fixture.configuration_error().is_none(),
@@ -157,8 +157,8 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
                 .map(|artifact| (artifact.path, artifact.kind))
                 .collect::<Vec<_>>(),
             vec![
-                (probe.package(), crate::verify::ArtifactKind::File),
-                (probe.executable(), crate::verify::ArtifactKind::File),
+                (probe.package(), crate::workspace_artifacts::ArtifactKind::File),
+                (probe.executable(), crate::workspace_artifacts::ArtifactKind::File),
             ]
         );
         assert_eq!(

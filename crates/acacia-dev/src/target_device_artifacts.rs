@@ -11,6 +11,7 @@ use crate::fixtures::FIXTURE_DEBUGINFO_ENV;
 use crate::import_artifacts::IMPORT_FIXTURE_WORKER;
 use crate::test_artifacts::{contained, publish_executable};
 use crate::verify::ACCEPTANCE_ACACIA_CLI;
+use crate::workspace_artifacts::{require_produced, ArtifactKind};
 
 #[cfg(windows)]
 pub(crate) const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
@@ -120,7 +121,7 @@ pub(crate) fn stage_target_runtime_probe(args: Vec<String>) -> Result<(), String
             let name = file_name(probe.executable());
             let library = project.join(name);
             extract_apk_library(&artifact, name, &library)?;
-            publish_executable("Android probe runtime library", &library, &executable)
+            publish_executable("Android probe runtime library", &library, &executable)?;
         }
         TargetRuntimeProbe::Ios => {
             let archive = project.join(file_name(probe.package()));
@@ -130,9 +131,13 @@ pub(crate) fn stage_target_runtime_probe(args: Vec<String>) -> Result<(), String
                 "iOS probe executable",
                 &artifact.join(file_name(probe.executable())),
                 &executable,
-            )
+            )?;
         }
     }
+    for path in [probe.package(), probe.executable()] {
+        require_produced(&root, path, ArtifactKind::File)?;
+    }
+    Ok(())
 }
 
 fn parse_probe_operands(args: &[String]) -> Result<TargetRuntimeProbe, String> {

@@ -208,6 +208,11 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         &root.join("crates/acacia-dev/src/cargo_hack"),
         &mut expected,
     );
+    collect_runtime_rust_sources(
+        &root,
+        &root.join("crates/acacia-dev/src/rows"),
+        &mut expected,
+    );
     collect_production_rust_sources(
         &root,
         &root.join("crates/acacia-engine-identity/src"),
@@ -247,6 +252,7 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/build.rs",
         "crates/acacia-dev/src/acceptance_artifacts.rs",
         "crates/acacia-dev/src/acceptance_catalog.rs",
+        "crates/acacia-dev/src/acceptance_partition.rs",
         "crates/acacia-dev/Cargo.toml",
         "crates/acacia-validation/Cargo.toml",
         "crates/acacia-dev/src/actions.rs",
@@ -257,6 +263,7 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/cargo_target.rs",
         "crates/acacia-dev/src/complexity.rs",
         "crates/acacia-dev/src/dev_tools.rs",
+        "crates/acacia-dev/src/dotnet_trx.rs",
         "crates/acacia-dev/src/managed_contract.rs",
         "dotnet/Acacia/PackageContract/Acacia.PackageContract.csproj",
         "dotnet/Acacia/PackageContract/CompilerContext.cs",
@@ -300,7 +307,10 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/main.rs",
         "crates/acacia-dev/src/managed_artifacts.rs",
         "crates/acacia-dev/src/nostd_host_probe.rs",
+        "crates/acacia-dev/src/probe.rs",
         "crates/acacia-dev/src/process_helpers.rs",
+        "crates/acacia-dev/src/rows.rs",
+        "crates/acacia-dev/src/rows/breadth/policy.tsv",
         "crates/acacia-dev-bundle/Cargo.toml",
         "crates/acacia-process-supervisor/Cargo.toml",
         "crates/acacia-dev/src/target_device_artifacts.rs",
@@ -310,8 +320,8 @@ fn verifier_identity_inventory_covers_build_inputs_runtime_modules_and_catalog_s
         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/deferred_targets.tsv",
         "crates/acacia-dev/src/verify/identity/verifier_sources.txt",
         "crates/acacia-dev/src/verify.rs",
-        "crates/acacia-dev/src/verify_steps/breadth/policy.tsv",
         "crates/acacia-dev/src/verify_steps.rs",
+        "crates/acacia-dev/src/workspace_artifacts.rs",
         ".config/dev-tools.toml",
         ".config/just/maintenance.just",
         ".config/just/coverage.just",

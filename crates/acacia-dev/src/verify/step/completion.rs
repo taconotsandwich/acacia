@@ -5,13 +5,14 @@ use std::{
 };
 
 use super::super::{
-    artifact::{required_artifacts_unchanged, validate_output_artifact},
+    artifact::required_artifacts_unchanged,
     evidence::EvidenceArtifact,
     report::StepOutcome,
     step_support::{read_evidence_artifacts, StepLogFiles},
 };
 use super::{review, Step};
 use crate::cargo_target::{cargo_target_dir, configured_target_dir};
+use crate::workspace_artifacts::require_produced;
 
 pub(super) struct ArtifactInputs<'a> {
     pub(super) required_before: &'a BTreeMap<String, String>,
@@ -44,12 +45,9 @@ pub(super) fn assess(
     let invalid = step
         .produced_artifacts
         .iter()
-        .find_map(|artifact| validate_output_artifact(root, artifact).err());
+        .find_map(|artifact| require_produced(root, artifact.path, artifact.kind).err());
     if let Some(reason) = invalid {
-        return failed(
-            process_failure,
-            format!("declared artifact was not produced: {reason}"),
-        );
+        return failed(process_failure, reason);
     }
     let artifacts =
         match read_evidence_artifacts(root, &step.evidence_artifacts).and_then(|mut artifacts| {

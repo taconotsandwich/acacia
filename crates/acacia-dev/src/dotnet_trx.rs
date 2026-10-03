@@ -26,13 +26,35 @@ const ZERO_COUNTERS: &[&str] = &[
     "inProgress",
     "pending",
 ];
+const USAGE: &str = "usage: acacia-dev dotnet-trx <results.trx>";
 
-pub(super) struct TrxObservation {
-    pub(super) passed: Vec<(String, String)>,
+pub(crate) struct TrxObservation {
+    pub(crate) passed: Vec<(String, String)>,
+}
+
+/// Checks the TRX file a `dotnet test` run wrote, which is how a dotnet test
+/// step proves that every test it defines ran and passed.
+pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
+    let [path] = args.as_slice() else {
+        return Err(USAGE.to_owned());
+    };
+    let path = crate::workspace_root()?.join(path);
+    let bytes = std::fs::read(&path)
+        .map_err(|error| format!("read TRX evidence {}: {error}", path.display()))?;
+    let observation = TrxObservation::parse(&bytes)?;
+    println!("{}", observation.summary());
+    Ok(())
 }
 
 impl TrxObservation {
-    pub(super) fn parse(bytes: &[u8]) -> Result<Self, String> {
+    pub(crate) fn summary(&self) -> String {
+        format!(
+            "qualified exactly {} passed dotnet tests",
+            self.passed.len()
+        )
+    }
+
+    pub(crate) fn parse(bytes: &[u8]) -> Result<Self, String> {
         let text = std::str::from_utf8(bytes)
             .map_err(|error| format!("TRX evidence is not UTF-8: {error}"))?;
         let document = roxmltree::Document::parse(text)
@@ -102,7 +124,7 @@ impl TrxObservation {
             let class = required_attribute(*method, "className")?;
             let name = required_attribute(*method, "name")?;
             let identity = format!("{class}.{name}");
-            if !super::valid_method_identity(&identity) {
+            if !valid_method_identity(&identity) {
                 return Err(format!(
                     "TRX UnitTest `{id}` has invalid method identity `{identity}`"
                 ));
@@ -162,6 +184,13 @@ impl TrxObservation {
         validate_result_summary(root, passed.len())?;
         Ok(Self { passed })
     }
+}
+
+fn valid_method_identity(identity: &str) -> bool {
+    !identity.is_empty()
+        && identity.contains('.')
+        && !identity.contains('(')
+        && !identity.chars().any(char::is_whitespace)
 }
 
 fn validate_structural_namespaces(root: roxmltree::Node<'_, '_>) -> Result<(), String> {
@@ -283,3 +312,7 @@ fn required_counter(node: roxmltree::Node<'_, '_>, name: &str) -> Result<usize, 
         .parse()
         .map_err(|error| format!("TRX Counters `{name}` was outside usize range: {error}"))
 }
+
+#[cfg(test)]
+#[path = "tests/dotnet_trx/mod.rs"]
+mod tests;

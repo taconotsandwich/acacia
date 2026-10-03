@@ -10,6 +10,37 @@ pub(crate) use crate::import_artifacts::IMPORT_FIXTURE_WORKER;
 use crate::managed_artifacts::{
     MANAGED_HTTP_LIBRARY, MANAGED_NET_LIBRARY, MANAGED_RUNTIME_LIBRARY,
 };
+use crate::rows::{Host, Row};
+
+impl Host {
+    const fn platform(self) -> HostPlatform {
+        match self {
+            Self::LinuxX86_64 => HostPlatform::LinuxX86_64,
+            Self::MacOsAarch64 => HostPlatform::MacOsAarch64,
+        }
+    }
+}
+
+fn row_step(row: &Row, evidence: EvidencePolicy) -> Step {
+    let mut step =
+        Step::command(row.id, row.name, "cargo", row.args.clone()).with_evidence(evidence);
+    if let Some(host) = row.host {
+        step = step.requiring_host(host.platform());
+    }
+    for &(key, value) in &row.env {
+        step = step.with_env(key, value);
+    }
+    for &(key, relative_path) in &row.workspace_env {
+        step = step.with_workspace_env(key, relative_path);
+    }
+    for &path in &row.executables {
+        step = step.requiring_workspace_executable(path);
+    }
+    for &dependency in &row.after {
+        step = step.after(dependency);
+    }
+    step.with_timeout(Duration::from_secs(row.timeout))
+}
 
 fn libtest_step(
     id: &'static str,

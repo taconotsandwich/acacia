@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::step::{Step, StepResource};
+use super::{
+    options::VerifyTier,
+    step::{Step, StepResource},
+};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct StepSchedule {
@@ -105,6 +108,50 @@ pub(crate) fn step_schedules(steps: &[Step]) -> Vec<StepSchedule> {
             }
         })
         .collect()
+}
+
+/// The tiers that hold a step and the steps it waits for in any of them.
+#[derive(Default)]
+pub(crate) struct StepPlacement {
+    pub(crate) tiers: Vec<&'static str>,
+    pub(crate) after: Vec<&'static str>,
+}
+
+// A step waits for its explicit dependencies and for the nearest producer of
+// each artifact it requires. Exclusive resources only serialize steps, and no
+// generated step rewrites an artifact another step reads, so neither adds a wait.
+pub(crate) fn step_placements() -> BTreeMap<&'static str, StepPlacement> {
+    let mut placements = BTreeMap::<&'static str, StepPlacement>::new();
+    for &tier in VerifyTier::ALL {
+        let steps = tier.steps();
+        let indices = steps
+            .iter()
+            .enumerate()
+            .map(|(index, step)| (step.id.as_str(), index))
+            .collect::<BTreeMap<_, _>>();
+        let artifact_producers = ArtifactProducerIndex::new(&steps);
+        for (index, step) in steps.iter().enumerate() {
+            let mut waits = step
+                .dependencies
+                .iter()
+                .filter_map(|dependency| indices.get(dependency).copied())
+                .collect::<BTreeSet<_>>();
+            waits.extend(
+                step.required_artifacts
+                    .iter()
+                    .filter_map(|required| artifact_producers.nearest_before(required.path, index)),
+            );
+            let placement = placements.entry(step.id.as_str()).or_default();
+            placement.tiers.push(tier.name());
+            for wait in waits {
+                let id = steps[wait].id.as_str();
+                if !placement.after.contains(&id) {
+                    placement.after.push(id);
+                }
+            }
+        }
+    }
+    placements
 }
 
 pub(crate) fn validate_catalog_schedule(steps: &[Step]) -> Result<(), String> {

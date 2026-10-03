@@ -1,5 +1,7 @@
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
+use crate::workspace_artifacts::{require_produced, ArtifactKind};
+
 #[cfg(windows)]
 pub(crate) const ACCEPTANCE_TEST_WORKER: &str =
     "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test.exe";
@@ -48,7 +50,8 @@ pub(crate) fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
             "install wasm-bindgen-cli {version} failed with {status}"
         ));
     }
-    validate_wasm_bindgen(&root.join(ACCEPTANCE_WASM_BINDGEN), &version)
+    validate_wasm_bindgen(&root.join(ACCEPTANCE_WASM_BINDGEN), &version)?;
+    require_produced(&root, ACCEPTANCE_WASM_BINDGEN, ArtifactKind::Executable)
 }
 
 pub(crate) fn require_no_args(command: &str, args: &[String]) -> Result<(), String> {

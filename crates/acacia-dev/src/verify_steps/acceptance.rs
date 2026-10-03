@@ -205,20 +205,6 @@ fn with_target_runtime(step: Step, probe: TargetRuntimeProbe) -> Step {
     with_artifact(step, TARGET_RUNTIME_EXECUTABLE_PATH_ENV, probe.executable())
 }
 
-fn with_acceptance_executables(step: Step) -> Step {
-    let step = with_executable(step, "ACACIA_ACCEPTANCE_ACACIA_PATH", ACCEPTANCE_ACACIA_CLI);
-    let step = with_executable(
-        step,
-        "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
-        IMPORT_FIXTURE_WORKER,
-    );
-    with_executable(
-        step,
-        "ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH",
-        ACCEPTANCE_EDITOR_UI_DRIVER,
-    )
-}
-
 fn acceptance_partition_steps(partitions: &[AcceptancePartition]) -> Vec<Step> {
     let headless = acceptance_runner_step(
         "acceptance.automated-headless-scenarios",

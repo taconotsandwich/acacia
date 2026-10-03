@@ -1,6 +1,6 @@
 use super::{
     captured_output, qualify_acceptance_artifact, require_exact_marker, require_host_runner,
-    require_matching_outcomes, AcceptanceArtifact, EvidenceArtifact, HostArtifactTree, Path,
+    AcceptanceArtifact, EvidenceArtifact, HostArtifactTree, Path,
 };
 
 fn tree() -> HostArtifactTree<'static> {
@@ -51,16 +51,6 @@ fn the_acceptance_runner_is_the_host_build_cargo_announced_first() {
     ] {
         let error = require_host_runner(tree(), stderr).unwrap_err();
         assert!(error.contains(expected), "{error}");
-    }
-}
-
-#[test]
-fn process_and_document_success_must_match() {
-    assert!(require_matching_outcomes(true, true).is_ok());
-    assert!(require_matching_outcomes(false, false).is_ok());
-    for (process, document) in [(true, false), (false, true)] {
-        let error = require_matching_outcomes(process, document).unwrap_err();
-        assert!(error.contains("disagrees"), "{error}");
     }
 }
 

@@ -3,7 +3,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::{verify::resolve_workspace_path, workspace_root};
+use crate::{
+    workspace_artifacts::{require_produced, resolve_workspace_path, ArtifactKind},
+    workspace_root,
+};
 
 use super::{
     artifacts::{FORMAL_CATALOG_ARTIFACT, FORMAL_INVENTORY_ARTIFACT},
@@ -23,7 +26,11 @@ pub(crate) fn materialize(args: Vec<String>) -> Result<(), String> {
 
 fn materialize_at_root(root: &Path) -> Result<(), String> {
     let (catalog, inventory) = encode_live_artifacts(root)?;
-    persist_artifacts(root, catalog.as_bytes(), inventory.as_bytes())
+    persist_artifacts(root, catalog.as_bytes(), inventory.as_bytes())?;
+    for artifact in [FORMAL_CATALOG_ARTIFACT, FORMAL_INVENTORY_ARTIFACT] {
+        require_produced(root, artifact, ArtifactKind::File)?;
+    }
+    Ok(())
 }
 
 fn encode_live_artifacts(root: &Path) -> Result<(String, String), String> {

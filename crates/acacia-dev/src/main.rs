@@ -12,6 +12,7 @@ use std::{
 
 mod acceptance_artifacts;
 mod acceptance_catalog;
+mod acceptance_partition;
 mod actions;
 mod bench;
 mod cargo_hack;
@@ -22,6 +23,7 @@ mod copyleft;
 #[path = "tests/dependency_contract/mod.rs"]
 mod dependency_contract;
 mod dev_tools;
+mod dotnet_trx;
 mod engine_packages;
 mod external_texture;
 mod fixtures;
@@ -37,7 +39,9 @@ mod miri;
 mod mutants;
 mod nativeaot_link;
 mod nostd_host_probe;
+mod probe;
 mod process_helpers;
+mod rows;
 mod serve_web;
 #[cfg(test)]
 #[path = "tests/source_text_ratchet/mod.rs"]
@@ -52,6 +56,7 @@ mod verify;
 #[cfg(test)]
 #[path = "tests/warnings/mod.rs"]
 mod warnings;
+mod workspace_artifacts;
 
 #[cfg(test)]
 use self::actions::{action_coverage, ActionSpec, CaseKind, ACTIONS};
@@ -69,6 +74,8 @@ use self::ui_session::{
 };
 #[cfg(test)]
 use self::verify::*;
+#[cfg(test)]
+use self::workspace_artifacts::ArtifactKind;
 #[cfg(test)]
 use acacia_engine_packages::{
     editor_build_profile_root, editor_cargo_features_for_packages, BundleArtifact,
@@ -88,7 +95,13 @@ fn main() -> ExitCode {
             env::remove_var(name);
         }
     }
-    match run(env::args().skip(1).collect()) {
+    let args = env::args().skip(1).collect::<Vec<_>>();
+    // A probe reports unavailable apart from failed, which needs its own exit
+    // status rather than the one failure every other command shares.
+    if args.first().is_some_and(|command| command == "probe") {
+        return probe::probe(&args[1..]);
+    }
+    match run(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("just task: {message}");
@@ -124,6 +137,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         "acceptance-wasm-bindgen" => acceptance_artifacts::stage_wasm_bindgen(args),
         "acceptance-catalog" => acceptance_catalog::qualify(args),
+        "acceptance-partition" => acceptance_partition::qualify(args),
         "build-import-fixture" => import_artifacts::provision_build_import_fixture(args),
         "bundle" => acacia_dev_bundle::cmd_bundle(args),
         "bench" => tasks::bench(args),
@@ -131,7 +145,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
         "packages" => tasks::packages(args),
         "copyleft" => copyleft::copyleft(args),
+        "dotnet-trx" => dotnet_trx::check(args),
         "external-texture" => external_texture::external_texture(args),
+        "feature-check" => cargo_hack::feature_check(args),
         "fixture" => fixtures::stage_fixture(args),
         "formal-materialize" => formal::materialize(args),
         "inspect" => inspect::inspect(
@@ -146,6 +162,8 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "mutants" => mutants::mutants(args),
         "nostd-host-probe" => nostd_host_probe::nostd_host_probe(args),
         "plan" => verify::plan(args),
+        "produced-artifacts" => workspace_artifacts::produced_artifacts(args),
+        "rows" => rows::rows(args),
         "serve-web" => serve_web::serve_web(args),
         "unsafe-budget" => unsafe_budget::unsafe_budget(args),
         "help" | "-h" | "--help" => {

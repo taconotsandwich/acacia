@@ -312,6 +312,7 @@ crates/acacia-dev/Cargo.toml
 crates/acacia-dev/build.rs
 crates/acacia-dev/src/acceptance_artifacts.rs
 crates/acacia-dev/src/acceptance_catalog.rs
+crates/acacia-dev/src/acceptance_partition.rs
 crates/acacia-dev/src/actions.rs
 crates/acacia-dev/src/actions/catalog.rs
 crates/acacia-dev/src/actions/catalog/first.rs
@@ -325,6 +326,7 @@ crates/acacia-dev/src/cargo_hack/snapshot.rs
 crates/acacia-dev/src/cargo_target.rs
 crates/acacia-dev/src/complexity.rs
 crates/acacia-dev/src/dev_tools.rs
+crates/acacia-dev/src/dotnet_trx.rs
 crates/acacia-dev/src/engine_packages.rs
 crates/acacia-dev/src/fixtures.rs
 crates/acacia-dev/src/formal.rs
@@ -349,7 +351,13 @@ crates/acacia-dev/src/main.rs
 crates/acacia-dev/src/managed_artifacts.rs
 crates/acacia-dev/src/managed_contract.rs
 crates/acacia-dev/src/nostd_host_probe.rs
+crates/acacia-dev/src/probe.rs
 crates/acacia-dev/src/process_helpers.rs
+crates/acacia-dev/src/rows.rs
+crates/acacia-dev/src/rows/breadth.rs
+crates/acacia-dev/src/rows/breadth/policy.rs
+crates/acacia-dev/src/rows/breadth/policy.tsv
+crates/acacia-dev/src/rows/feature_coverage.rs
 crates/acacia-dev/src/target_device_artifacts.rs
 crates/acacia-dev/src/tasks.rs
 crates/acacia-dev/src/test_artifacts.rs
@@ -380,7 +388,6 @@ crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/p
 crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/package_coverage/partition.rs
 crates/acacia-dev/src/verify/evidence/dotnet.rs
 crates/acacia-dev/src/verify/evidence/dotnet/configuration.rs
-crates/acacia-dev/src/verify/evidence/dotnet/trx.rs
 crates/acacia-dev/src/verify/evidence/dotnet_contract.rs
 crates/acacia-dev/src/verify/evidence/error.rs
 crates/acacia-dev/src/verify/evidence/kani.rs
@@ -421,9 +428,7 @@ crates/acacia-dev/src/verify_steps.rs
 crates/acacia-dev/src/verify_steps/acceptance.rs
 crates/acacia-dev/src/verify_steps/baseline.rs
 crates/acacia-dev/src/verify_steps/breadth.rs
-crates/acacia-dev/src/verify_steps/breadth/policy.tsv
 crates/acacia-dev/src/verify_steps/breadth/registry.rs
-crates/acacia-dev/src/verify_steps/breadth/registry/policy.rs
 crates/acacia-dev/src/verify_steps/coreclr.rs
 crates/acacia-dev/src/verify_steps/coroutines.rs
 crates/acacia-dev/src/verify_steps/editor.rs
@@ -443,6 +448,7 @@ crates/acacia-dev/src/verify_steps/quality.rs
 crates/acacia-dev/src/verify_steps/release.rs
 crates/acacia-dev/src/verify_steps/server_features.rs
 crates/acacia-dev/src/verify_steps/video.rs
+crates/acacia-dev/src/workspace_artifacts.rs
 crates/acacia-engine-identity/Cargo.toml
 crates/acacia-engine-identity/build.rs
 crates/acacia-engine-identity/src/capture.rs

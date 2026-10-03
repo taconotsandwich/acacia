@@ -1,10 +1,9 @@
 use super::{captured_output, DotnetTestTarget, EvidenceArtifact};
 
 mod configuration;
-mod trx;
 
 use self::configuration::dotnet_argument_contract_error;
-use self::trx::TrxObservation;
+use crate::dotnet_trx::TrxObservation;
 
 pub(super) fn dotnet_test_configuration_error(
     program: &str,
@@ -125,13 +124,6 @@ fn option_values<'a>(args: &'a [&str], options: &[&str]) -> Vec<&'a str> {
     values
 }
 
-fn valid_method_identity(identity: &str) -> bool {
-    !identity.is_empty()
-        && identity.contains('.')
-        && !identity.contains('(')
-        && !identity.chars().any(char::is_whitespace)
-}
-
 fn valid_project_path(project: &str) -> bool {
     !project.is_empty()
         && project.ends_with(".csproj")
@@ -158,11 +150,7 @@ pub(super) fn qualify_dotnet_test(
     evidence_artifacts: &[EvidenceArtifact<'_>],
 ) -> Result<String, String> {
     captured_output(stdout, stderr)?;
-    let observation = observe_dotnet(target, evidence_artifacts)?;
-    Ok(format!(
-        "qualified exactly {} passed dotnet tests",
-        observation.passed.len()
-    ))
+    Ok(observe_dotnet(target, evidence_artifacts)?.summary())
 }
 
 fn observe_dotnet(

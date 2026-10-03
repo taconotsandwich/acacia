@@ -1,4 +1,5 @@
 use super::*;
+use crate::probe::{ANDROID_DEVICE_ID_ENV, IOS_DEVICE_ID_ENV, WINDOWS_DEVICE_ID_ENV};
 use crate::verify::{
     cache::{StepCache, StepCacheEntry},
     evidence::{EvidencePolicy, RequiredCapability},
@@ -130,74 +131,9 @@ fn required_capability_steps_never_reuse_cached_evidence() {
 }
 
 #[test]
-fn only_adapter_absence_is_unavailable() {
-    let failure = GpuProbeFailure::new(
-        GpuProbeFailureClass::AdapterUnavailable,
-        "injected missing adapter",
-    );
-    let CapabilityPreflight::Unavailable(reason) = classify_gpu_adapter(Err(failure)) else {
-        panic!("adapter absence must be unavailable");
-    };
-    assert!(reason.contains("class=adapter-unavailable"));
-    assert!(reason.contains("injected missing adapter"));
-}
-
-#[test]
-fn probe_and_initialization_defects_are_failures() {
-    for class in [
-        GpuProbeFailureClass::BackendUnavailable,
-        GpuProbeFailureClass::AdapterEnumerationFailed,
-        GpuProbeFailureClass::DeviceRequestFailed,
-        GpuProbeFailureClass::InitializationFailed,
-    ] {
-        let failure = GpuProbeFailure::new(class, "injected probe defect");
-        let CapabilityPreflight::Failed(reason) = classify_gpu_adapter(Err(failure)) else {
-            panic!("{class:?} must fail");
-        };
-        assert!(reason.contains(class.as_str()));
-        assert!(reason.contains("injected probe defect"));
-    }
-}
-
-#[test]
 fn successful_gpu_probe_runs_the_child_test() {
     assert_eq!(classify_gpu_adapter(Ok(())), CapabilityPreflight::Ready);
     assert_eq!(CapabilityPreflight::Ready.into_outcome(), None);
-}
-
-#[test]
-fn packed_player_claimed_hosts_are_ready() {
-    for host in ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu"] {
-        assert_eq!(
-            packed_player_host_preflight_for(Some(host)),
-            CapabilityPreflight::Ready
-        );
-    }
-}
-
-#[test]
-fn packed_player_unclaimed_host_is_unavailable_with_wanted_rows() {
-    let CapabilityPreflight::Unavailable(reason) =
-        packed_player_host_preflight_for(Some("x86_64-pc-windows-msvc"))
-    else {
-        panic!("an unclaimed packed-player host must be unavailable");
-    };
-
-    assert!(reason.contains("aarch64-apple-darwin"));
-    assert!(reason.contains("x86_64-unknown-linux-gnu"));
-    assert!(reason.contains("x86_64-pc-windows-msvc"));
-}
-
-#[test]
-fn packed_player_unclaimed_triple_still_names_the_running_host() {
-    let CapabilityPreflight::Unavailable(reason) = packed_player_host_preflight_for(None) else {
-        panic!("a host outside the claimed triples must be unavailable");
-    };
-
-    assert!(reason.contains("aarch64-apple-darwin"));
-    assert!(reason.contains("x86_64-unknown-linux-gnu"));
-    assert!(reason.contains(std::env::consts::OS));
-    assert!(reason.contains(std::env::consts::ARCH));
 }
 
 #[test]

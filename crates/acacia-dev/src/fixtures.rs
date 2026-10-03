@@ -10,6 +10,7 @@ use crate::test_artifacts::{
     capture_cargo_artifacts, contained, publish_executable, CargoArtifactSelector,
 };
 use crate::verify::{ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER, PLAY_CHILD_FIXTURE};
+use crate::workspace_artifacts::{require_produced, ArtifactKind};
 
 /// The one build folder of every fixture executable. The rows build other
 /// packages and features into it, but each names its own executable, so no
@@ -181,7 +182,8 @@ pub(crate) fn stage_fixture(args: Vec<String>) -> Result<(), String> {
         fixture.executable.label,
         &executable,
         &root.join(fixture.published),
-    )
+    )?;
+    require_produced(&root, fixture.published, ArtifactKind::Executable)
 }
 
 #[cfg(test)]

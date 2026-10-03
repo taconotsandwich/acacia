@@ -358,7 +358,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .using_exclusive_resource(StepResource::DotnetOutput)
         .no_cache()
         .with_artifact_evidence()
-        .producing_workspace_artifact("target/acacia-dev/managed-contract/report.json")
+        .producing_workspace_artifact(crate::managed_contract::REPORT)
         .with_timeout(Duration::from_secs(900)),
         dotnet_editor_test_step(),
         Step::command(

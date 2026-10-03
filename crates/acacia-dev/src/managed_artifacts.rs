@@ -7,6 +7,7 @@ use std::{
 use crate::test_artifacts::{
     capture_cargo_artifacts, publish_executable, CargoArtifactSelector, DYNAMIC_LIBRARY_KIND,
 };
+use crate::workspace_artifacts::{require_produced, ArtifactKind};
 
 #[cfg(windows)]
 pub(crate) const MANAGED_HTTP_LIBRARY: &str =
@@ -95,7 +96,8 @@ fn stage_library(root: &Path, library: &ManagedNativeLibrary) -> Result<(), Stri
     let mut command = build_command(root, library);
     let built = capture_cargo_artifacts(&label, &selector, &mut command)?;
     let source = only_library(&label, &built)?;
-    publish_executable(&label, &source, &root.join(library.destination))
+    publish_executable(&label, &source, &root.join(library.destination))?;
+    require_produced(root, library.destination, ArtifactKind::File)
 }
 
 // Cargo, not this harness, decides where it writes the cdylib; the json message

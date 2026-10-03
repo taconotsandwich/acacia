@@ -17,7 +17,7 @@ use std::{
     },
 };
 
-use super::validate_workspace_relative_path;
+use crate::workspace_artifacts::{resolve_workspace_path, validate_workspace_relative_path};
 
 pub(crate) fn prepare_workspace_parent(root: &Path, relative_path: &str) -> Result<(), String> {
     validate_workspace_relative_path(relative_path)?;
@@ -64,12 +64,12 @@ pub(crate) fn prepare_workspace_parent(root: &Path, relative_path: &str) -> Resu
                 }
             };
         }
-        super::resolve_workspace_path(root, relative_path).map(|_| ())
+        resolve_workspace_path(root, relative_path).map(|_| ())
     }
 
     #[cfg(not(unix))]
     {
-        let path = super::resolve_workspace_path(root, relative_path)?;
+        let path = resolve_workspace_path(root, relative_path)?;
         let parent = path
             .parent()
             .ok_or_else(|| format!("workspace artifact path has no parent: {relative_path:?}"))?;
@@ -79,7 +79,7 @@ pub(crate) fn prepare_workspace_parent(root: &Path, relative_path: &str) -> Resu
                 parent.display()
             )
         })?;
-        super::resolve_workspace_path(root, relative_path).map(|_| ())
+        resolve_workspace_path(root, relative_path).map(|_| ())
     }
 }
 
@@ -192,7 +192,7 @@ impl RetainedFile {
 
         #[cfg(not(unix))]
         {
-            super::resolve_workspace_path(root, relative_path)?;
+            resolve_workspace_path(root, relative_path)?;
             reject_existing_symlink(&path, "evidence artifact")?;
             let file = File::open(&path)
                 .map_err(|error| format!("open evidence artifact {}: {error}", path.display()))?;

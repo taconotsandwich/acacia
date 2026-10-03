@@ -43,6 +43,31 @@ pub(crate) fn require_version(
     validate_version(&String::from_utf8_lossy(&output.stdout), version)
 }
 
+/// Runs one feature coverage check as the verifier does: in a disposable copy
+/// of the sources, with the shared feature cache, refusing a lockfile that
+/// gained packages.
+pub(crate) fn feature_check(args: Vec<String>) -> Result<(), String> {
+    if args.len() < 3 || args[0] != "cargo" || args[1] != "hack" {
+        return Err("usage: acacia-dev feature-check cargo hack <args>...".to_owned());
+    }
+    let root = crate::workspace_root()?;
+    let run = |command: &mut Command| command.output();
+    require_version(&root, run)?;
+    let snapshot = SourceSnapshot::prepare(&root, run)?;
+    let mut command = Command::new("cargo");
+    command.args(&args[1..]);
+    snapshot.configure_check(&mut command);
+    let status = command
+        .status()
+        .map_err(|error| format!("run cargo hack: {error}"))?;
+    snapshot.finish(status.success())?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("cargo hack failed with {status}"))
+    }
+}
+
 fn validate_version(output: &str, version: &str) -> Result<(), String> {
     if output.split_whitespace().collect::<Vec<_>>() == ["cargo-hack", version] {
         Ok(())

@@ -7,7 +7,10 @@ use acacia_engine_packages::{
 };
 use serde::Serialize;
 
+use crate::workspace_artifacts::{require_produced, ArtifactKind};
+
 const OUTPUT: &str = "target/acacia-dev/managed-contract";
+pub(crate) const REPORT: &str = "target/acacia-dev/managed-contract/report.json";
 const TOOL: &str = "dotnet/Acacia/PackageContract/Acacia.PackageContract.csproj";
 
 #[derive(Serialize)]
@@ -87,7 +90,7 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
         Command::new("dotnet").arg(&binary).arg("--self-test"),
         &output.join("self-test.log"),
     )?;
-    let report = output.join("report.json");
+    let report = root.join(REPORT);
     let result = logged(
         Command::new("dotnet")
             .arg(&binary)
@@ -96,7 +99,8 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
         &output.join("contract.log"),
     );
     println!("managed package contract report: {}", report.display());
-    result
+    result?;
+    require_produced(&root, REPORT, ArtifactKind::File)
 }
 
 fn contract_input(root: &Path) -> Result<ContractInput, String> {

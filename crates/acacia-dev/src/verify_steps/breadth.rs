@@ -1,7 +1,7 @@
+use crate::rows::BUILD_IMPORT_WORKER_FIXTURE;
+
 #[path = "breadth/registry.rs"]
 mod breadth_registry;
-
-pub(crate) const BUILD_IMPORT_WORKER_FIXTURE: &str = "import.build-libtest-worker";
 
 pub(crate) fn breadth_steps() -> Vec<Step> {
     validate_breadth_registry()

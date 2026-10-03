@@ -20,7 +20,6 @@ mod verify_steps;
 
 #[allow(unused_imports)]
 pub(super) use self::{
-    artifact::{resolve_workspace_path, ArtifactKind},
     cache::whole_tree_source_identity,
     capability::RequiredCapabilityKind,
     evidence::{
@@ -35,6 +34,7 @@ pub(super) use self::{
     process::{run_captured_command, VERIFIER_HELPER_TIMEOUT},
     report::{StepOutcome, StepReport, VerifySummary},
     runner::{check, plan, tiers},
+    schedule::{step_placements, StepPlacement},
     step::{HostPlatform, Step, StepKind, StepResource, StepRunConfig, UiPlatform},
     verify_steps::*,
 };

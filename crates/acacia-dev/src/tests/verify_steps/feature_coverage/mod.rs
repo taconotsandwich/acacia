@@ -1,7 +1,11 @@
 use std::collections::BTreeMap;
 
 use super::*;
-use crate::verify::{InventoryPackage, InventoryTarget, StepKind};
+use crate::{
+    cargo_hack::matrix::{self, Package},
+    rows::feature_row,
+    verify::{HostPlatform, InventoryKind, InventoryPackage, InventoryTarget, StepKind},
+};
 
 fn inventory() -> CargoInventory {
     CargoInventory {
@@ -84,7 +88,7 @@ fn editor_packages_have_only_the_two_supported_native_host_checks() {
         .unwrap()
         .into_iter()
         .filter(|check| check.mode == "each")
-        .map(|check| feature_step(package.name, check))
+        .map(|check| feature_step(&feature_row(package.name, check)))
         .collect::<Vec<_>>();
     assert_eq!(steps.len(), 2);
     assert_eq!(

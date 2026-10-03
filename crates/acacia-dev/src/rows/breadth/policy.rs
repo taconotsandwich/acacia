@@ -2,9 +2,8 @@ use std::path::Path;
 
 use crate::verify::{valid_step_id, CargoTestTarget};
 
-const HEADER: &str =
-    "kind\tstep_id\tname\tpackage\targs\ttargets\ttimeout\tfixture\tcapability";
-const POLICY_PATH: &str = "crates/acacia-dev/src/verify_steps/breadth/policy.tsv";
+const HEADER: &str = "kind\tstep_id\tname\tpackage\targs\ttargets\ttimeout\tfixture\tcapability";
+const POLICY_PATH: &str = "crates/acacia-dev/src/rows/breadth/policy.tsv";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Fixture {
@@ -15,7 +14,7 @@ pub(super) enum Fixture {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Capability {
+pub(crate) enum Capability {
     None,
     DotnetToolchain,
     GpuAdapter,
@@ -225,10 +224,7 @@ fn parse_targets(line_number: usize, value: &'static str) -> Result<Vec<Target>,
         .split(',')
         .map(|target| parse_target(line_number, target))
         .collect::<Result<Vec<_>, _>>()?;
-    if targets
-        .windows(2)
-        .any(|pair| pair[0].key >= pair[1].key)
-    {
+    if targets.windows(2).any(|pair| pair[0].key >= pair[1].key) {
         return Err(format!(
             "breadth policy line {line_number} targets must be strictly sorted and unique"
         ));
@@ -309,7 +305,7 @@ fn valid_package(value: &str) -> bool {
 
 fn valid_target_name(value: &str) -> bool {
     !value.is_empty()
-        && value.bytes().all(|byte| {
-            byte.is_ascii_lowercase() || byte.is_ascii_digit() || b"-_".contains(&byte)
-        })
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || b"-_".contains(&byte))
 }

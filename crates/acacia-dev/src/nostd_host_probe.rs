@@ -7,7 +7,11 @@ use std::{
 use clap::ValueEnum;
 use toml_edit::DocumentMut;
 
-use crate::{process_helpers::exit_status_label, workspace_root};
+use crate::{
+    process_helpers::exit_status_label,
+    workspace_artifacts::{require_produced, ArtifactKind},
+    workspace_root,
+};
 
 const PROJECT_DIR: &str = "project";
 const STAGED_DIR: &str = "staged";
@@ -99,6 +103,14 @@ fn run_probe(host: ProbeHost, out: &Path) -> Result<(), String> {
         receipt_text(exe_bytes, staticlib_bytes, &staged_paths),
     )
     .map_err(|error| format!("write {}: {error}", out.join(RECEIPT).display()))?;
+    require_produced(&out, RECEIPT, ArtifactKind::File)?;
+    if host == ProbeHost::Bare {
+        require_produced(
+            &out,
+            &format!("{STAGED_DIR}/libacacia_host.a"),
+            ArtifactKind::File,
+        )?;
+    }
     Ok(())
 }
 

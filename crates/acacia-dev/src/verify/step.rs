@@ -7,12 +7,10 @@ use std::{
 };
 
 use crate::process_helpers::{exit_status_label, step_log_paths};
+use crate::workspace_artifacts::{resolve_workspace_path, validate_artifact_content, ArtifactKind};
 
 use super::{
-    artifact::{
-        clear_produced_artifacts, prepare_artifact_parents, resolve_workspace_path,
-        validate_artifact_content, ArtifactKind, WorkspaceArtifact,
-    },
+    artifact::{clear_produced_artifacts, prepare_artifact_parents, WorkspaceArtifact},
     cache::file_digest,
     evidence::{is_test_command, EvidencePolicy, ModeledHostScope, StepId},
     process::spawn_isolated_process,
@@ -344,7 +342,13 @@ impl Step {
             ("required", self.required_artifacts.as_slice()),
         ] {
             for artifact in artifacts {
-                let path = validate_artifact_content(root, artifact, role != "required").ok()?;
+                let path = validate_artifact_content(
+                    root,
+                    artifact.path,
+                    artifact.kind,
+                    role != "required",
+                )
+                .ok()?;
                 let digest = file_digest(root, &path)?;
                 digests.insert(
                     format!("{role}:{:?}:{}", artifact.kind, artifact.path),

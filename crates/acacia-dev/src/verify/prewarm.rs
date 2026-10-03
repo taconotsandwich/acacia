@@ -8,8 +8,9 @@ use std::{
 
 use crate::fixtures::{Fixture, FIXTURE_DEBUGINFO_ENV};
 use crate::process_helpers::prewarm_log_paths;
+use crate::workspace_artifacts::resolve_workspace_path;
 
-use super::{artifact::resolve_workspace_path, process::spawn_isolated_process, step::Step};
+use super::{process::spawn_isolated_process, step::Step};
 
 // A compile on a cold cache can run for many minutes; keep the cap generous so
 // prewarm only ever aborts on a genuinely stuck build, never on a slow compile.
