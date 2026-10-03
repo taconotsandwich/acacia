@@ -173,6 +173,25 @@ export async function run() {
     retired.openings[0].resolve();
     await until(() => retired.closings.length === 1);
     equal(retired.messages, []);
-    return { result: "passed", permissionRequests: mock.requests.length, sent: mock.output.messages, scenarios: ["permission", "shared input", "bounded reads", "clock scheduling", "shared output", "disconnect", "send failure", "close during open", "reopen during close", "open failures", "runtime retirement while opening"] };
+    const ownedInput = new Port("world-input"), ownedOutput = new Port("world-output");
+    mock.inputs.set(ownedInput.id, ownedInput); mock.outputs.set(ownedOutput.id, ownedOutput);
+    const owned = new wasm.MidiProbe();
+    owned.input(ownedInput.id); owned.output(ownedOutput.id);
+    await until(() => ownedInput.openings.length === 1 && ownedOutput.openings.length === 1);
+    owned.free();
+    equal(ownedInput.listeners.get("midimessage").size, 0);
+    ownedInput.openings[0].resolve(); ownedOutput.openings[0].resolve();
+    await until(() => ownedInput.closings.length === 1 && ownedOutput.closings.length === 1);
+    equal(ownedInput.listeners.get("statechange").size, 0);
+    equal(ownedOutput.listeners.get("statechange").size, 0);
+    const readyWorld = new wasm.MidiProbe();
+    const readyInput = readyWorld.input(ownedInput.id), readyOutput = readyWorld.output(ownedOutput.id);
+    await until(() => ownedInput.openings.length === 2 && ownedOutput.openings.length === 2);
+    ownedInput.openings[1].resolve(); ownedOutput.openings[1].resolve();
+    await until(() => JSON.parse(readyWorld.input_status(readyInput)).connected && JSON.parse(readyWorld.output_status(readyOutput)).connected);
+    readyWorld.free();
+    await until(() => ownedInput.closings.length === 2 && ownedOutput.closings.length === 2);
+    equal(ownedInput.listeners.get("midimessage").size, 0);
+    return { result: "passed", permissionRequests: mock.requests.length, sent: mock.output.messages, scenarios: ["permission", "shared input", "bounded reads", "clock scheduling", "shared output", "disconnect", "send failure", "close during open", "reopen during close", "open failures", "runtime retirement while opening", "world drop while opening", "world drop while connected"] };
   } finally { probe.free(); }
 }

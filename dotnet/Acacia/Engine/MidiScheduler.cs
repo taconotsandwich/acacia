@@ -14,7 +14,11 @@ public readonly record struct MidiQueueOptions
 
 public readonly record struct MidiScheduleId(ulong Value);
 public readonly record struct MidiQueueStatus(uint Pending, ulong PendingBytes, ulong Accepted,
-    ulong Dispatched, ulong Cancelled, ulong Rejected, ulong Late, bool Active);
+    ulong Dispatched, ulong Cancelled, ulong Rejected, ulong Late, bool Active)
+{
+    internal static MidiQueueStatus FromNative(FfiMidiQueueStatus value) => new(value.Pending, value.PendingBytes,
+        value.Accepted, value.Dispatched, value.Cancelled, value.Rejected, value.Late, value.Active != 0);
+}
 public readonly record struct MidiDispatchInfo(MidiScheduleId Id, ulong ScheduledSample, ulong ActualSample, uint ByteCount)
 {
     internal static MidiDispatchInfo FromNative(FfiMidiDispatchInfo value) =>
@@ -51,8 +55,7 @@ public sealed unsafe class MidiScheduler : IDisposable
             {
                 FfiMidiQueueStatus value;
                 AudioInterop.Check(NativeMethods.acacia_audio_midi_scheduler_status(Handle, (IntPtr)(&value)), "MIDI queue status failed");
-                return new(value.Pending, value.PendingBytes, value.Accepted, value.Dispatched,
-                    value.Cancelled, value.Rejected, value.Late, value.Active != 0);
+                return MidiQueueStatus.FromNative(value);
             }
         }
     }

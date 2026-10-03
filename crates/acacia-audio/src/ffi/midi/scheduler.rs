@@ -15,7 +15,7 @@ fn scheduler<T>(
     })
 }
 
-fn queue_status(value: crate::MidiQueueStatus) -> FfiMidiQueueStatus {
+pub(super) fn queue_status(value: crate::MidiQueueStatus) -> FfiMidiQueueStatus {
     FfiMidiQueueStatus {
         pending_bytes: value.pending_bytes,
         accepted: value.accepted,

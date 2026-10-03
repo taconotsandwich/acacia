@@ -91,6 +91,10 @@ typedef struct acacia_midi_decoder_status acacia_midi_decoder_status;
 typedef struct acacia_midi_decode_result acacia_midi_decode_result;
 typedef struct acacia_midi_queue_status acacia_midi_queue_status;
 typedef struct acacia_midi_dispatch_info acacia_midi_dispatch_info;
+typedef struct acacia_midi_access_status acacia_midi_access_status;
+typedef struct acacia_midi_input_info acacia_midi_input_info;
+typedef struct acacia_midi_input_status acacia_midi_input_status;
+typedef struct acacia_midi_output_status acacia_midi_output_status;
 typedef struct acacia_audio_processor_format acacia_audio_processor_format;
 typedef struct acacia_audio_processor_value acacia_audio_processor_value;
 typedef struct acacia_audio_processor_parameter acacia_audio_processor_parameter;
@@ -447,6 +451,11 @@ struct acacia_audio_ambisonic_options {
     float rotation_y;
     float rotation_z;
     float rotation_w;
+};
+
+struct acacia_midi_access_status {
+    uint8_t state;
+    uint8_t sysex_enabled;
 };
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_processor_create)(uint8_t* context, const acacia_audio_processor_format* format, uint8_t** instance);
@@ -1241,6 +1250,28 @@ struct acacia_midi_dispatch_info {
     uint64_t scheduled_sample;
     uint64_t actual_sample;
     uint32_t byte_count;
+};
+
+struct acacia_midi_input_info {
+    uint64_t timestamp_micros;
+    uint64_t dsp_sample;
+    uint32_t byte_count;
+    uint8_t clock_paused;
+};
+
+struct acacia_midi_input_status {
+    acacia_midi_decoder_status decoder;
+    uint64_t dropped;
+    uint64_t buffered_bytes;
+    uint32_t buffered;
+    uint8_t flags;
+};
+
+struct acacia_midi_output_status {
+    acacia_midi_queue_status queue;
+    uint64_t sent;
+    uint64_t failed;
+    uint8_t flags;
 };
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_processor_frames)(uint8_t* instance, uint64_t* frames);
@@ -2872,6 +2903,24 @@ uint8_t acacia_audio_midi_scheduler_cancel(uint64_t id, uint64_t schedule);
 int32_t acacia_audio_midi_scheduler_clear(uint64_t id);
 acacia_status_code acacia_audio_midi_scheduler_status(uint64_t id, acacia_midi_queue_status* out);
 int32_t acacia_audio_midi_scheduler_read(uint64_t id, uint8_t* out, int32_t capacity, acacia_midi_dispatch_info* info);
+acacia_status_code acacia_audio_midi_access_snapshot(acacia_midi_access_status* out, uint64_t* snapshot);
+int32_t acacia_audio_midi_access_error(uint64_t snapshot, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_midi_request_access(uint8_t sysex);
+acacia_status_code acacia_audio_midi_ports_snapshot(uint8_t direction, uint64_t* out, uint32_t* count);
+int32_t acacia_audio_midi_port_text(uint64_t snapshot, uint32_t index, uint8_t field, uint8_t* out, int32_t capacity);
+int32_t acacia_audio_midi_device_text(uint64_t id, uint8_t field, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_midi_device_close(uint64_t id);
+acacia_status_code acacia_audio_midi_device_release(uint64_t id);
+acacia_status_code acacia_audio_midi_input_open(const uint8_t* port, int32_t length, uint32_t capacity, uint32_t max_message_bytes, uint64_t* out);
+acacia_status_code acacia_audio_midi_input_status(uint64_t id, acacia_midi_input_status* out);
+int32_t acacia_audio_midi_input_next_bytes(uint64_t id);
+int32_t acacia_audio_midi_input_read(uint64_t id, uint8_t* out, int32_t capacity, acacia_midi_input_info* info);
+acacia_status_code acacia_audio_midi_output_open(const uint8_t* port, int32_t length, uint32_t capacity, uint32_t max_bytes, uint64_t* out);
+acacia_status_code acacia_audio_midi_output_status(uint64_t id, acacia_midi_output_status* out);
+acacia_status_code acacia_audio_midi_output_schedule(uint64_t id, uint8_t time_kind, uint64_t time, const uint8_t* data, int32_t length, uint64_t* out);
+acacia_status_code acacia_audio_midi_output_send(uint64_t id, const uint8_t* data, int32_t length, uint64_t* out);
+uint8_t acacia_audio_midi_output_cancel(uint64_t id, uint64_t schedule);
+int32_t acacia_audio_midi_output_clear(uint64_t id);
 acacia_status_code acacia_audio_processor_register_dsp(const uint8_t* name, int32_t name_len, const acacia_audio_dsp_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_register_spatializer(const uint8_t* name, int32_t name_len, const acacia_audio_spatializer_descriptor* descriptor, uint64_t* out);
 acacia_status_code acacia_audio_processor_unregister(uint64_t id);

@@ -873,6 +873,41 @@ internal struct FfiMidiDispatchInfo
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiAccessStatus
+{
+    public byte State;
+    public byte SysexEnabled;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiInputInfo
+{
+    public ulong TimestampMicros;
+    public ulong DspSample;
+    public uint ByteCount;
+    public byte ClockPaused;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiInputStatus
+{
+    public FfiMidiDecoderStatus Decoder;
+    public ulong Dropped;
+    public ulong BufferedBytes;
+    public uint Buffered;
+    public byte Flags;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiMidiOutputStatus
+{
+    public FfiMidiQueueStatus Queue;
+    public ulong Sent;
+    public ulong Failed;
+    public byte Flags;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioProcessorFormat
 {
     public uint MaxFrames;

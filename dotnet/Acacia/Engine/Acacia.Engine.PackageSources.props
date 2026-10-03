@@ -316,6 +316,10 @@
     <Compile Include="MidiMessage.cs" />
     <Compile Include="MidiDecoder.cs" />
     <Compile Include="MidiScheduler.cs" />
+    <Compile Include="MidiDevices.cs" />
+    <Compile Include="MidiNative.cs" />
+    <Compile Include="MidiInput.cs" />
+    <Compile Include="MidiOutput.cs" />
     <Compile Include="AudioOscillator.cs" />
     <Compile Include="AudioGranular.cs" />
     <Compile Include="AudioTape.cs" />

@@ -87,3 +87,121 @@ params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut MidiQueueS
 name = "acacia_audio_midi_scheduler_read"
 returns = "i32"
 params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }, { name = "info", type = "*mut MidiDispatchInfo" }]
+
+[[types]]
+name = "MidiAccessStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiAccessStatus"
+fields = [{ name = "state", type = "u8" }, { name = "sysex_enabled", type = "u8" }]
+
+[[types]]
+name = "MidiInputInfo"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiInputInfo"
+fields = [{ name = "timestamp_micros", type = "u64" }, { name = "dsp_sample", type = "u64" }, { name = "byte_count", type = "u32" }, { name = "clock_paused", type = "u8" }]
+
+[[types]]
+name = "MidiInputStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiInputStatus"
+fields = [{ name = "decoder", type = "MidiDecoderStatus" }, { name = "dropped", type = "u64" }, { name = "buffered_bytes", type = "u64" }, { name = "buffered", type = "u32" }, { name = "flags", type = "u8" }]
+
+[[types]]
+name = "MidiOutputStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiMidiOutputStatus"
+fields = [{ name = "queue", type = "MidiQueueStatus" }, { name = "sent", type = "u64" }, { name = "failed", type = "u64" }, { name = "flags", type = "u8" }]
+
+[[functions]]
+name = "acacia_audio_midi_access_snapshot"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut MidiAccessStatus" }, { name = "snapshot", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_access_error"
+returns = "i32"
+params = [{ name = "snapshot", type = "u64" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+
+[[functions]]
+name = "acacia_audio_midi_request_access"
+returns = "StatusCode"
+params = [{ name = "sysex", type = "u8" }]
+
+[[functions]]
+name = "acacia_audio_midi_ports_snapshot"
+returns = "StatusCode"
+params = [{ name = "direction", type = "u8" }, { name = "out", type = "*mut u64" }, { name = "count", type = "*mut u32" }]
+
+[[functions]]
+name = "acacia_audio_midi_port_text"
+returns = "i32"
+params = [{ name = "snapshot", type = "u64" }, { name = "index", type = "u32" }, { name = "field", type = "u8" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+
+[[functions]]
+name = "acacia_audio_midi_device_text"
+returns = "i32"
+params = [{ name = "id", type = "u64" }, { name = "field", type = "u8" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+
+[[functions]]
+name = "acacia_audio_midi_device_close"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_device_release"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_input_open"
+returns = "StatusCode"
+params = [{ name = "port", type = "*const u8" }, { name = "length", type = "i32" }, { name = "capacity", type = "u32" }, { name = "max_message_bytes", type = "u32" }, { name = "out", type = "*mut u64", web_single_value = true }]
+
+[[functions]]
+name = "acacia_audio_midi_input_status"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut MidiInputStatus" }]
+
+[[functions]]
+name = "acacia_audio_midi_input_next_bytes"
+returns = "i32"
+params = [{ name = "id", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_input_read"
+returns = "i32"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }, { name = "info", type = "*mut MidiInputInfo" }]
+
+[[functions]]
+name = "acacia_audio_midi_output_open"
+returns = "StatusCode"
+params = [{ name = "port", type = "*const u8" }, { name = "length", type = "i32" }, { name = "capacity", type = "u32" }, { name = "max_bytes", type = "u32" }, { name = "out", type = "*mut u64", web_single_value = true }]
+
+[[functions]]
+name = "acacia_audio_midi_output_status"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "out", type = "*mut MidiOutputStatus" }]
+
+[[functions]]
+name = "acacia_audio_midi_output_schedule"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "time_kind", type = "u8" }, { name = "time", type = "u64" }, { name = "data", type = "*const u8" }, { name = "length", type = "i32" }, { name = "out", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_output_send"
+returns = "StatusCode"
+params = [{ name = "id", type = "u64" }, { name = "data", type = "*const u8" }, { name = "length", type = "i32" }, { name = "out", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_output_cancel"
+returns = "u8"
+params = [{ name = "id", type = "u64" }, { name = "schedule", type = "u64" }]
+
+[[functions]]
+name = "acacia_audio_midi_output_clear"
+returns = "i32"
+params = [{ name = "id", type = "u64" }]

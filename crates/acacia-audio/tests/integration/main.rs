@@ -32,6 +32,7 @@ mod inspection;
 mod listener;
 mod live_update;
 mod midi;
+mod midi_devices;
 mod mixer;
 mod modulation;
 mod monitor;

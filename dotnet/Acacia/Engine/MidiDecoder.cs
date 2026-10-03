@@ -1,6 +1,9 @@
 namespace Acacia.Engine;
 
-public readonly record struct MidiDecoderStatus(ulong Messages, ulong Malformed, ulong Oversized, uint PartialBytes);
+public readonly record struct MidiDecoderStatus(ulong Messages, ulong Malformed, ulong Oversized, uint PartialBytes)
+{
+    internal static MidiDecoderStatus FromNative(FfiMidiDecoderStatus value) => new(value.Messages, value.Malformed, value.Oversized, value.PartialBytes);
+}
 public delegate void MidiMessageHandler(ReadOnlySpan<byte> message);
 
 /// <summary>Incremental MIDI 1.0 decoding. Callback bytes are borrowed until
@@ -41,7 +44,7 @@ public sealed unsafe class MidiDecoder : IDisposable
             {
                 FfiMidiDecoderStatus value;
                 AudioInterop.Check(NativeMethods.acacia_audio_midi_decoder_status(Handle, (IntPtr)(&value)), "MIDI decoder status failed");
-                return new(value.Messages, value.Malformed, value.Oversized, value.PartialBytes);
+                return MidiDecoderStatus.FromNative(value);
             }
         }
     }

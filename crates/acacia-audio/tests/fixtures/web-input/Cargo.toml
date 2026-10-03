@@ -14,7 +14,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 acacia-app = { path = "../../../../acacia-app" }
-acacia-audio = { path = "../../.." }
+acacia-audio = { path = "../../..", features = ["ffi"] }
+acacia-scripting-core = { path = "../../../../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
 acacia-loader = { path = "../../../../acacia-loader", default-features = false, features = ["std"] }
 wasm-bindgen = "=0.2.130"
 web-sys = { version = "=0.3.107", features = ["console"] }

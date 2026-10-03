@@ -853,6 +853,41 @@ pub struct FfiMidiDispatchInfo {
     pub byte_count: u32,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiAccessStatus {
+    pub state: u8,
+    pub sysex_enabled: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiInputInfo {
+    pub timestamp_micros: u64,
+    pub dsp_sample: u64,
+    pub byte_count: u32,
+    pub clock_paused: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiInputStatus {
+    pub decoder: FfiMidiDecoderStatus,
+    pub dropped: u64,
+    pub buffered_bytes: u64,
+    pub buffered: u32,
+    pub flags: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMidiOutputStatus {
+    pub queue: FfiMidiQueueStatus,
+    pub sent: u64,
+    pub failed: u64,
+    pub flags: u8,
+}
+
 pub use acacia_audio_plugin_api::FfiAudioProcessorFormat;
 
 pub use acacia_audio_plugin_api::FfiAudioProcessorValue;
