@@ -4,10 +4,10 @@ use acacia_validation::{
     CatalogProjection, CoverageMapping, EvidenceDefinitionId, WorkspaceSubject,
 };
 
-use crate::verify::{
-    custom_harness_command_selection, CargoInventory, CargoTargetSelector, CargoTestTarget,
-    EvidencePolicy, InventoryKind, InventoryTarget, LibtestSuite, LibtestTarget, Step,
-};
+use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget};
+use crate::cargo_selection::{custom_harness_command_selection, CargoTargetSelector};
+use crate::cargo_target::CargoTestTarget;
+use crate::verify::{EvidencePolicy, LibtestSuite, LibtestTarget, Step};
 
 use super::{
     doctest_subject,

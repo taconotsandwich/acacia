@@ -7,10 +7,9 @@ use std::{
 use acacia_validation::target_runtime::PROBE_BUNDLE_ID;
 use serde_json::Value;
 
-use crate::fixtures::FIXTURE_DEBUGINFO_ENV;
+use crate::fixtures::{ACCEPTANCE_ACACIA_CLI, FIXTURE_DEBUGINFO_ENV};
 use crate::import_artifacts::IMPORT_FIXTURE_WORKER;
 use crate::test_artifacts::{contained, publish_executable};
-use crate::verify::ACCEPTANCE_ACACIA_CLI;
 use crate::workspace_artifacts::{require_produced, ArtifactKind};
 
 #[cfg(windows)]

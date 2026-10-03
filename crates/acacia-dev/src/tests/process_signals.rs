@@ -8,7 +8,7 @@ const SPAWN_FAILURE_READY_ENV: &str = "ACACIA_TEST_SPAWN_FAILURE_READY";
 fn spawn_failure_resets_signal_state() {
     if std::env::var_os(SPAWN_FAILURE_HELPER_ENV).is_some() {
         let mut missing = Command::new("/acacia/definitely/missing/program");
-        let error = match super::verify::spawn_isolated_process(
+        let error = match super::process::spawn_isolated_process(
             &mut missing,
             Instant::now() + Duration::from_secs(5),
         ) {
@@ -104,7 +104,7 @@ fn signal_during_spawn_is_cleaned_after_registration() {
         }
         let deadline = Instant::now() + Duration::from_secs(10);
         let mut child =
-            super::verify::spawn_isolated_process(&mut command, deadline).expect("finish spawn");
+            super::process::spawn_isolated_process(&mut command, deadline).expect("finish spawn");
         let error = child
             .wait_until(deadline)
             .expect_err("pending signal must interrupt the verifier wait");
@@ -152,7 +152,7 @@ fn cleanup_failure_is_sticky_and_taints_later_spawns() {
         let mut command = Command::new("sh");
         command.args(["-c", "true"]);
         let deadline = Instant::now() + Duration::from_secs(5);
-        let mut child = super::verify::spawn_isolated_process(&mut command, deadline).unwrap();
+        let mut child = super::process::spawn_isolated_process(&mut command, deadline).unwrap();
         assert!(child.wait_until(deadline).unwrap().unwrap().success());
         child.inject_cleanup_failure();
         let first = child.finish().unwrap_err();
@@ -162,7 +162,7 @@ fn cleanup_failure_is_sticky_and_taints_later_spawns() {
 
         let mut forbidden = Command::new("sh");
         forbidden.args(["-c", "true"]);
-        let error = match super::verify::spawn_isolated_process(
+        let error = match super::process::spawn_isolated_process(
             &mut forbidden,
             Instant::now() + Duration::from_secs(1),
         ) {
@@ -216,7 +216,7 @@ fn hanging_process_snapshot_is_bounded_and_taints_cleanup() {
             let mut command = Command::new("sh");
             command.args(["-c", "true"]);
             let deadline = Instant::now() + Duration::from_secs(5);
-            let mut child = super::verify::spawn_isolated_process(&mut command, deadline).unwrap();
+            let mut child = super::process::spawn_isolated_process(&mut command, deadline).unwrap();
             assert!(child.wait_until(deadline).unwrap().unwrap().success());
             child.set_snapshot_command_factory(hanging_snapshot_command);
 
@@ -230,7 +230,7 @@ fn hanging_process_snapshot_is_bounded_and_taints_cleanup() {
 
             let mut forbidden = Command::new("sh");
             forbidden.args(["-c", "true"]);
-            let error = match super::verify::spawn_isolated_process(
+            let error = match super::process::spawn_isolated_process(
                 &mut forbidden,
                 Instant::now() + Duration::from_secs(1),
             ) {
@@ -283,7 +283,7 @@ fn termination_signal_cleans_captured_helper_descendants() {
                 std::env::var_os(CAPTURE_SIGNAL_PID_FILE_ENV).expect("helper PID file"),
             );
         let error =
-            super::verify::run_captured_command(&mut command, None, Duration::from_secs(60))
+            super::process::run_captured_command(&mut command, None, Duration::from_secs(60))
                 .unwrap_err();
         assert_eq!(error.kind(), std::io::ErrorKind::Interrupted);
         panic!("captured helper returned after termination signal");
@@ -351,9 +351,9 @@ fn termination_signal_cleans_all_concurrent_process_groups() {
             );
         let deadline = Instant::now() + Duration::from_secs(60);
         let mut first =
-            super::verify::spawn_isolated_process(&mut first_command, deadline).unwrap();
+            super::process::spawn_isolated_process(&mut first_command, deadline).unwrap();
         let mut second =
-            super::verify::spawn_isolated_process(&mut second_command, deadline).unwrap();
+            super::process::spawn_isolated_process(&mut second_command, deadline).unwrap();
 
         let first_error = first
             .wait_until(deadline)

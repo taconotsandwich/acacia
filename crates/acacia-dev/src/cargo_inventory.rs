@@ -6,9 +6,9 @@ use std::{
 
 use cargo_metadata::{Metadata, MetadataCommand, Package, Target, TargetKind};
 
-use crate::verify::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
+use crate::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
 
-#[path = "model/feature_gate.rs"]
+#[path = "cargo_inventory/feature_gate.rs"]
 mod feature_gate;
 pub(crate) use feature_gate::FeaturePredicate;
 
@@ -483,5 +483,5 @@ fn is_library_kind(kind: &TargetKind) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../../../../../tests/verify/evidence/configuration/selection/target_inventory/model/mod.rs"]
+#[path = "tests/cargo_inventory/mod.rs"]
 mod tests;

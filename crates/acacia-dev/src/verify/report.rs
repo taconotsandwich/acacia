@@ -2,10 +2,8 @@ use std::{fmt::Write, path::PathBuf, time::Duration};
 
 use serde_json::{json, Value};
 
-use super::{
-    evidence::current_host_triple,
-    options::{VerifyMode, VerifyTier},
-};
+use super::options::{VerifyMode, VerifyTier};
+use crate::cargo_target::current_host_triple;
 
 pub(crate) struct VerifySummary {
     pub(crate) tier: VerifyTier,

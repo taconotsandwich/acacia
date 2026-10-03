@@ -10,8 +10,10 @@ use crate::dev_tools::{INSTALL_HINT, PINS};
 mod export;
 mod registry;
 mod report;
+mod source;
 pub(crate) use registry::contract;
 pub(crate) use report::qualify;
+pub(crate) use source::{source_identity, whole_tree_source_identity};
 
 pub(crate) const ARTIFACT: &str = "target/verification/kani/classification.json";
 pub(crate) const RUSTC_VERSION: &str = "rustc 1.100.0-nightly (8925ea358 2026-08-20)";
@@ -33,7 +35,7 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
         .and_then(|()| command(&root, &["kani", "--version"], 120))
         .and_then(|version| validate_version(&version, &PINS.kani_verifier))
         .map_err(|error| format!("{error}; {INSTALL_HINT}"))?;
-    let source = crate::verify::whole_tree_source_identity(&root)?;
+    let source = whole_tree_source_identity(&root)?;
     let mut groups = Vec::new();
     for group in registry::GROUPS {
         let path = directory.join(format!("{}.json", group.package));
@@ -113,10 +115,10 @@ pub(crate) fn validate_version(output: &str, version: &str) -> Result<(), String
 /// rather than setting it up. A `cargo-kani` that `cargo install` did not
 /// record is not checked.
 pub(crate) fn require_setup(root: &Path, version: &str) -> Result<(), String> {
-    let output = crate::verify::run_captured_command(
+    let output = crate::process::run_captured_command(
         &mut cargo(root, &["install", "--list"]),
         None,
-        crate::verify::VERIFIER_HELPER_TIMEOUT,
+        crate::process::VERIFIER_HELPER_TIMEOUT,
     )
     .map_err(|error| format!("cargo install --list: {error}"))?;
     if !output.status.success() {
@@ -195,7 +197,7 @@ fn check_bundle(bundle: &Path) -> Result<(), String> {
 }
 
 fn command(root: &Path, args: &[&str], seconds: u64) -> Result<String, String> {
-    let output = crate::verify::run_captured_command(
+    let output = crate::process::run_captured_command(
         &mut cargo(root, args),
         None,
         Duration::from_secs(seconds),

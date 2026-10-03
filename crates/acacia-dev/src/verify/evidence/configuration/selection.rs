@@ -1,13 +1,7 @@
 use std::collections::BTreeSet;
 
-use super::super::{CargoTestTarget, LibtestSuite};
-
-#[path = "selection/command.rs"]
-mod command;
-pub(crate) use command::{
-    cargo_command_selection, command_selection, custom_harness_command_selection,
-    CargoCommandSelection, CargoSelectionCommand, CargoTargetSelector, CommandSelection,
-};
+use super::super::LibtestSuite;
+use crate::cargo_target::CargoTestTarget;
 
 pub(super) fn command_is_package_wide(cargo_args: &[&str]) -> bool {
     let boolean_selectors = [
@@ -268,7 +262,4 @@ pub(super) fn args_before_harness<'a>(args: &'a [&str]) -> &'a [&'a str] {
 
 #[path = "selection/target_inventory.rs"]
 mod target_inventory;
-pub(crate) use target_inventory::{
-    breadth_packages, enabled_features, target_selected_by, validate_cargo_test_catalog,
-    CargoInventory, InventoryKind, InventoryPackage, InventoryTarget,
-};
+pub(crate) use target_inventory::validate_cargo_test_catalog;

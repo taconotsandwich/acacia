@@ -1,25 +1,8 @@
 use serde_json::{json, Value};
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum CargoTestTarget {
-    Default,
-    Lib,
-    Bin(&'static str),
-    IntegrationTest(&'static str),
-    DocTests(&'static str),
-}
+use crate::cargo_target::{current_host_triple, CargoTestTarget};
 
 impl CargoTestTarget {
-    pub(crate) fn descriptor(self) -> String {
-        match self {
-            Self::Default => "default".to_string(),
-            Self::Lib => "lib".to_string(),
-            Self::Bin(name) => format!("bin:{name}"),
-            Self::IntegrationTest(name) => format!("test:{name}"),
-            Self::DocTests(name) => format!("doc-tests:{name}"),
-        }
-    }
-
     fn to_json(self) -> Value {
         match self {
             Self::Default => json!({ "kind": "default" }),
@@ -283,29 +266,6 @@ impl LibtestTarget {
             "selection": self.selection.to_json(),
             "requiredSuites": self.required_suites.iter().map(LibtestSuite::to_json).collect::<Vec<_>>(),
         })
-    }
-}
-
-pub(crate) const fn current_host_triple() -> Option<&'static str> {
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-    {
-        Some("aarch64-apple-darwin")
-    }
-    #[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
-    {
-        Some("x86_64-unknown-linux-gnu")
-    }
-    #[cfg(all(target_os = "windows", target_arch = "x86_64", target_env = "msvc"))]
-    {
-        Some("x86_64-pc-windows-msvc")
-    }
-    #[cfg(not(any(
-        all(target_os = "macos", target_arch = "aarch64"),
-        all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"),
-        all(target_os = "windows", target_arch = "x86_64", target_env = "msvc")
-    )))]
-    {
-        None
     }
 }
 

@@ -9,7 +9,6 @@ use crate::target_device_artifacts::ACCEPTANCE_TARGET_DEVICE_RUNNER;
 use crate::test_artifacts::{
     capture_cargo_artifacts, contained, publish_executable, CargoArtifactSelector,
 };
-use crate::verify::{ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER, PLAY_CHILD_FIXTURE};
 use crate::workspace_artifacts::{require_produced, ArtifactKind};
 
 /// The one build folder of every fixture executable. The rows build other
@@ -20,6 +19,21 @@ pub(crate) const FIXTURE_TARGET: &str = "target/acacia-dev/fixtures";
 // a shipped-shaped binary; the dev profile's debuginfo is not part of that shape.
 pub(crate) const FIXTURE_DEBUGINFO_ENV: &str = "CARGO_PROFILE_DEV_DEBUG";
 const FIXTURE_COMMAND: &str = "fixture";
+
+#[cfg(windows)]
+pub(crate) const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/acacia.exe";
+#[cfg(not(windows))]
+pub(crate) const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/acacia";
+
+#[cfg(windows)]
+pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
+    "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-shell.exe";
+#[cfg(not(windows))]
+pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
+    "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-shell";
+
+pub(crate) const PLAY_CHILD_FIXTURE: &str =
+    "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
 
 /// One fixture executable: the cargo build that makes it in [`FIXTURE_TARGET`],
 /// and the path its consumers read, where its step copies it.

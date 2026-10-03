@@ -567,5 +567,5 @@ fn set_flag(field: &mut bool, flag: &str, owner: &str) -> Result<(), String> {
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/verify/evidence/configuration/selection/command/mod.rs"]
+#[path = "../tests/cargo_selection/command/mod.rs"]
 mod tests;

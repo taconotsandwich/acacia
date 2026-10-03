@@ -2,18 +2,20 @@ use std::io::Write;
 use std::path::Path;
 use std::time::Instant;
 
-use crate::{formal::live_projection, workspace_root};
+use crate::{
+    formal::live_projection, kani::whole_tree_source_identity, process::process_capacity,
+    workspace_root,
+};
 
 #[cfg(test)]
 use super::cache::StepCacheEntry;
 use super::{
-    cache::{whole_tree_source_identity, SharedStepCache, SharedStepCacheEntry, StepCacheAccess},
+    cache::{SharedStepCache, SharedStepCacheEntry, StepCacheAccess},
     evidence::validate_cargo_test_catalog,
     identity::verifier_source_identity_error,
     initialization::report_initialization_failure,
     options::{default_log_dir, verify_plan_json, VerifyMode, VerifyOptions, VerifyTier},
     prewarm::{prewarm_commands, run_prewarm},
-    process::process_capacity,
     report::{format_step_report, format_summary, StepOutcome, StepReport, VerifySummary},
     run_lock::VerifyRunLock,
     schedule::step_schedules,

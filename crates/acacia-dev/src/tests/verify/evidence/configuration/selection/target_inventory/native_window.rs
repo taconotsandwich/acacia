@@ -10,7 +10,7 @@ fn native_window_coverage_preserves_libtest_targets_and_accounts_for_manual_harn
         errors.is_empty(),
         "window command coverage is invalid: {errors:?}"
     );
-    assert!(!package_coverage::breadth_packages(&inventory)
+    assert!(!crate::rows::breadth_packages(&inventory)
         .unwrap()
         .contains("acacia-winit"));
     let window_omissions = omissions::target_omissions(&inventory, &steps)

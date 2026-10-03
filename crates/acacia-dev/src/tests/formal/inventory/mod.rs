@@ -1,9 +1,9 @@
 use acacia_validation::{CompletenessFinding, CompletenessRatchet, CompletenessSubject};
 
 use super::*;
-use crate::verify::{
-    CargoTestTarget, EvidencePolicy, InventoryPackage, LibtestSelection, LibtestSuite,
-};
+use crate::cargo_inventory::InventoryPackage;
+use crate::cargo_target::CargoTestTarget;
+use crate::verify::{EvidencePolicy, LibtestSelection, LibtestSuite};
 
 fn live_catalog_digest() -> EvidenceDigest {
     crate::formal::live_catalog().unwrap().digest().unwrap()

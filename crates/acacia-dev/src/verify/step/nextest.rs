@@ -7,10 +7,8 @@ use std::{
 
 use super::{Step, StepRunConfig};
 use crate::dev_tools::INSTALL_HINT;
-use crate::verify::{
-    evidence::nextest::{INVENTORY, JUNIT},
-    process::run_captured_command,
-};
+use crate::process::run_captured_command;
+use crate::verify::evidence::nextest::{INVENTORY, JUNIT};
 
 pub(super) struct NextestRun {
     directory: PathBuf,

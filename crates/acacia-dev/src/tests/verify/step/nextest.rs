@@ -1,6 +1,7 @@
 use super::*;
+use crate::cargo_target::CargoTestTarget;
 use crate::verify::{
-    evidence::{CargoTestTarget, EvidencePolicy, LibtestSelection, LibtestSuite},
+    evidence::{EvidencePolicy, LibtestSelection, LibtestSuite},
     report::StepOutcome,
 };
 use std::time::Duration;

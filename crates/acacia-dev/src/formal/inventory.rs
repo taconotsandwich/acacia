@@ -4,7 +4,8 @@ use acacia_validation::{
     CatalogProjection, CompletenessInventory, EvidenceDigest, WorkspaceSubject,
 };
 
-use crate::verify::{all_steps, CargoInventory, InventoryKind, InventoryTarget, Step};
+use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget};
+use crate::verify::{all_steps, Step};
 
 use super::{
     bindings::action_binding_records, catalog::live_catalog_at_root, projection::build_projection,

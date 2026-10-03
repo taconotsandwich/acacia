@@ -402,5 +402,5 @@ fn signal_error(error: io::Error) -> io::Result<SignalReach> {
 }
 
 #[cfg(test)]
-#[path = "../tests/verify/process/unix.rs"]
+#[path = "tests/process/unix.rs"]
 mod tests;

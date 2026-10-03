@@ -5,7 +5,7 @@ use crate::dev_tools::PINS;
 
 fn passing() -> Value {
     json!({
-        "metadata": {"version": "1.0", "kani_version": PINS.kani_verifier, "target": crate::verify::current_host_triple().unwrap()},
+        "metadata": {"version": "1.0", "kani_version": PINS.kani_verifier, "target": crate::cargo_target::current_host_triple().unwrap()},
         "tools": {"kani": PINS.kani_verifier, "rustc": crate::kani::RUSTC_VERSION, "cbmc": "6.11.0 (cbmc-6.11.0)", "goto_cc": "clang", "goto_instrument": "6.11.0 (cbmc-6.11.0)", "solvers": [{"name": "cadical"}]},
         "harness_metadata": [{"pretty_name": "proof", "source": {"file": "proofs.rs"}, "attributes": {"kind": "Proof", "should_panic": false}, "has_loop_contracts": false, "is_automatically_generated": false}],
         "verification_results": {

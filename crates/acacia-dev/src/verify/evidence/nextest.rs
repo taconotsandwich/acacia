@@ -6,8 +6,8 @@ use std::{
 use roxmltree::Node;
 use serde::Deserialize;
 
-use super::{current_host_triple, CargoTestTarget, EvidenceArtifact, LibtestTarget};
-use crate::cargo_target::host_test_deps;
+use super::{EvidenceArtifact, LibtestTarget};
+use crate::cargo_target::{current_host_triple, host_test_deps, CargoTestTarget};
 
 pub(crate) const INVENTORY: &str = "nextest-inventory.json";
 pub(crate) const JUNIT: &str = "nextest-junit.xml";

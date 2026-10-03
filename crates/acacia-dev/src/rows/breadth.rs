@@ -4,15 +4,19 @@ use std::{
 };
 
 use crate::{
+    cargo_inventory::{CargoInventory, InventoryKind, InventoryPackage},
+    cargo_selection::{command_selection, enabled_features},
+    cargo_target::CargoTestTarget,
+    fixtures::{ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER},
     import_artifacts::IMPORT_FIXTURE_WORKER,
-    verify::{
-        breadth_packages, command_selection, enabled_features, CargoInventory, CargoTestTarget,
-        InventoryKind, InventoryPackage, ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER,
-    },
 };
 
 use super::{Host, Libtest, Row, RowKind, Suite};
 
+mod partition;
+pub(crate) use partition::{
+    breadth_packages, coverage_partition, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES,
+};
 mod policy;
 pub(crate) use policy::Capability;
 pub(super) use policy::ROWS_WITHOUT_TESTS;

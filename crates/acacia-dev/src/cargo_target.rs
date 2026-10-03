@@ -5,7 +5,7 @@ use std::{
     process::Command,
 };
 
-use crate::verify::{current_host_triple, run_captured_command, VERIFIER_HELPER_TIMEOUT};
+use crate::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
 
 const DEFAULT_TARGET_DIR: &str = "target";
 
@@ -82,6 +82,50 @@ fn rustc_host_mismatch(verbose_version: &str, verifier_host: Option<&str>) -> Op
             host.unwrap_or("<unreported>"),
             verifier_host.unwrap_or("an unmodeled host")
         )),
+    }
+}
+
+pub(crate) const fn current_host_triple() -> Option<&'static str> {
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        Some("aarch64-apple-darwin")
+    }
+    #[cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))]
+    {
+        Some("x86_64-unknown-linux-gnu")
+    }
+    #[cfg(all(target_os = "windows", target_arch = "x86_64", target_env = "msvc"))]
+    {
+        Some("x86_64-pc-windows-msvc")
+    }
+    #[cfg(not(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"),
+        all(target_os = "windows", target_arch = "x86_64", target_env = "msvc")
+    )))]
+    {
+        None
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum CargoTestTarget {
+    Default,
+    Lib,
+    Bin(&'static str),
+    IntegrationTest(&'static str),
+    DocTests(&'static str),
+}
+
+impl CargoTestTarget {
+    pub(crate) fn descriptor(self) -> String {
+        match self {
+            Self::Default => "default".to_string(),
+            Self::Lib => "lib".to_string(),
+            Self::Bin(name) => format!("bin:{name}"),
+            Self::IntegrationTest(name) => format!("test:{name}"),
+            Self::DocTests(name) => format!("doc-tests:{name}"),
+        }
     }
 }
 

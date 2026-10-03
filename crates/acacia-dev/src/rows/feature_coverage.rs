@@ -1,6 +1,6 @@
 use crate::{
     cargo_hack::matrix::{self, Check, Package, Target},
-    verify::{CargoInventory, InventoryKind},
+    cargo_inventory::{CargoInventory, InventoryKind},
 };
 
 use super::{Host, Row, RowKind};

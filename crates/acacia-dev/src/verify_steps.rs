@@ -1,10 +1,11 @@
 use std::time::Duration;
 
 use super::{
-    AcceptancePartition, CargoTestTarget, DotnetTestCommand, DotnetTrxArtifact, EvidencePolicy,
-    HostExpectations, HostPlatform, LibtestSelection, LibtestSuite, RequiredCapabilityKind, Step,
-    StepResource, UiPlatform,
+    AcceptancePartition, DotnetTestCommand, DotnetTrxArtifact, EvidencePolicy, HostExpectations,
+    HostPlatform, LibtestSelection, LibtestSuite, RequiredCapabilityKind, Step, StepResource,
+    UiPlatform,
 };
+use crate::cargo_target::CargoTestTarget;
 use crate::fixtures::{self, Fixture};
 pub(crate) use crate::import_artifacts::IMPORT_FIXTURE_WORKER;
 use crate::managed_artifacts::{

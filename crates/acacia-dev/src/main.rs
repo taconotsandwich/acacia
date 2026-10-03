@@ -16,6 +16,8 @@ mod acceptance_partition;
 mod actions;
 mod bench;
 mod cargo_hack;
+mod cargo_inventory;
+mod cargo_selection;
 mod cargo_target;
 mod complexity;
 mod copyleft;
@@ -40,6 +42,7 @@ mod mutants;
 mod nativeaot_link;
 mod nostd_host_probe;
 mod probe;
+mod process;
 mod process_helpers;
 mod rows;
 mod serve_web;
@@ -61,11 +64,17 @@ mod workspace_artifacts;
 #[cfg(test)]
 use self::actions::{action_coverage, ActionSpec, CaseKind, ACTIONS};
 use self::actions::{actions_json, print_actions};
+#[cfg(test)]
+use self::cargo_target::{current_host_triple, CargoTestTarget};
 use self::engine_packages::{editor_build_plan, engine_package_report, engine_package_sync};
 #[cfg(test)]
 use self::engine_packages::{
     EditorBuildPlanFormat, EditorBuildPlanOptions, EnginePackageSyncOptions,
 };
+#[cfg(test)]
+use self::fixtures::{ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER};
+#[cfg(test)]
+use self::kani::whole_tree_source_identity;
 use self::process_helpers::exit_status_label;
 #[cfg(test)]
 use self::ui_session::{

@@ -171,7 +171,7 @@ fn isolated_child_finish_is_idempotent() {
     let mut command = Command::new("sh");
     command.args(["-c", "true"]);
     let deadline = Instant::now() + Duration::from_secs(5);
-    let mut child = super::verify::spawn_isolated_process(&mut command, deadline).unwrap();
+    let mut child = super::process::spawn_isolated_process(&mut command, deadline).unwrap();
 
     let status = child
         .wait_until(deadline)
@@ -493,7 +493,7 @@ fn isolated_child_drop_cleans_nested_session_during_unwind() {
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         let deadline = Instant::now() + Duration::from_secs(10);
-        let _child = super::verify::spawn_isolated_process(&mut command, deadline).unwrap();
+        let _child = super::process::spawn_isolated_process(&mut command, deadline).unwrap();
         wait_for_file(&pid_file, Duration::from_secs(5));
         panic!("exercise IsolatedChild::drop");
     }));
@@ -507,7 +507,7 @@ fn cleanup_proof_is_scoped_to_one_process_group() {
     let mut command = Command::new("sh");
     command.args(["-c", "true"]);
     let deadline = Instant::now() + Duration::from_secs(5);
-    let mut child = super::verify::spawn_isolated_process(&mut command, deadline).unwrap();
+    let mut child = super::process::spawn_isolated_process(&mut command, deadline).unwrap();
     assert!(child.wait_until(deadline).unwrap().unwrap().success());
     let entered = std::sync::Arc::new(std::sync::Barrier::new(2));
     let release = std::sync::Arc::new(std::sync::Barrier::new(2));
@@ -519,7 +519,7 @@ fn cleanup_proof_is_scoped_to_one_process_group() {
     concurrent.args(["-c", "true"]);
     let concurrent_deadline = Instant::now() + Duration::from_secs(5);
     let mut concurrent_child =
-        super::verify::spawn_isolated_process(&mut concurrent, concurrent_deadline).unwrap();
+        super::process::spawn_isolated_process(&mut concurrent, concurrent_deadline).unwrap();
     let concurrent_status = concurrent_child
         .wait_until(concurrent_deadline)
         .unwrap()
@@ -546,8 +546,8 @@ fn finishing_one_child_tree_does_not_kill_a_concurrent_sibling_tree() {
         "sleep 60 & printf '%s\\n' \"$!\" > second-child.pid; wait",
     ]);
     let deadline = Instant::now() + Duration::from_secs(10);
-    let mut first = super::verify::spawn_isolated_process(&mut first_command, deadline).unwrap();
-    let mut second = super::verify::spawn_isolated_process(&mut second_command, deadline).unwrap();
+    let mut first = super::process::spawn_isolated_process(&mut first_command, deadline).unwrap();
+    let mut second = super::process::spawn_isolated_process(&mut second_command, deadline).unwrap();
     let first_pid = temp.path().join("first-child.pid");
     let second_pid = temp.path().join("second-child.pid");
     wait_for_file(&first_pid, Duration::from_secs(5));
@@ -602,7 +602,7 @@ fn captured_output_is_bounded_and_drains_both_streams() {
         Err(_) => {}
     }
 
-    let output = super::verify::run_captured_command(
+    let output = super::process::run_captured_command(
         &mut capture_output_test_command("large"),
         None,
         Duration::from_secs(10),
@@ -613,7 +613,7 @@ fn captured_output_is_bounded_and_drains_both_streams() {
     assert!(output.stderr.windows(64).any(|window| window == [b'e'; 64]));
 
     let started = Instant::now();
-    let error = super::verify::run_captured_command(
+    let error = super::process::run_captured_command(
         &mut capture_output_test_command("hang"),
         None,
         Duration::from_millis(100),

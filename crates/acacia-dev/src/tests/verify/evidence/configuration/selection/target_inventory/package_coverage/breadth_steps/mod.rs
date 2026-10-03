@@ -1,5 +1,6 @@
 use super::*;
-use crate::verify::{CargoTestTarget, EvidencePolicy, LibtestSelection, LibtestSuite};
+use crate::cargo_target::CargoTestTarget;
+use crate::verify::{EvidencePolicy, LibtestSelection, LibtestSuite};
 
 fn breadth_step(id: &'static str, package: &'static str) -> Step {
     Step::command(

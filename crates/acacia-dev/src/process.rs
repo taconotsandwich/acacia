@@ -398,5 +398,5 @@ fn require_descendant_containment() -> io::Result<()> {
 }
 
 #[cfg(all(test, not(unix)))]
-#[path = "../tests/verify/process/mod.rs"]
+#[path = "tests/process/mod.rs"]
 mod non_unix_tests;

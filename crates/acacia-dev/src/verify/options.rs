@@ -444,7 +444,7 @@ pub(crate) fn verify_plan_json(tier: VerifyTier, steps: &[Step], options: &Verif
     json!({
         "tier": tier.name(),
         "mode": options.mode.name(),
-        "host": super::evidence::current_host_triple(),
+        "host": crate::cargo_target::current_host_triple(),
         "keepGoing": options.keep_going,
         "only": &options.only,
         "skip": &options.skip,

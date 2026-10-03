@@ -1,8 +1,5 @@
-use super::{
-    super::{CargoTestTarget, LibtestSuite},
-    error::LibtestError,
-};
-use crate::cargo_target::HostArtifactTree;
+use super::{super::LibtestSuite, error::LibtestError};
+use crate::cargo_target::{CargoTestTarget, HostArtifactTree};
 
 struct RawSuiteIdentity {
     target: String,

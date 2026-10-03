@@ -1,4 +1,5 @@
-use crate::verify::{InventoryPackage, LibtestSelection};
+use crate::cargo_inventory::InventoryPackage;
+use crate::verify::LibtestSelection;
 
 use super::*;
 

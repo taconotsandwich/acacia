@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
-use super::{
-    AcceptanceCatalog, ArtifactInspectionCommand, CargoTestTarget, LibtestRunner, LibtestTarget,
-};
+use super::{AcceptanceCatalog, ArtifactInspectionCommand, LibtestRunner, LibtestTarget};
+use crate::cargo_selection::command_selection;
+use crate::cargo_target::CargoTestTarget;
 
 mod selection;
 
@@ -12,12 +12,7 @@ use self::selection::{
     option_values,
 };
 
-pub(crate) use self::selection::{
-    breadth_packages, cargo_command_selection, command_selection, custom_harness_command_selection,
-    enabled_features, target_selected_by, validate_cargo_test_catalog, CargoInventory,
-    CargoSelectionCommand, CargoTargetSelector, CommandSelection, InventoryKind, InventoryPackage,
-    InventoryTarget,
-};
+pub(crate) use self::selection::validate_cargo_test_catalog;
 
 pub(crate) fn is_test_command(program: &str, args: &[&str]) -> bool {
     match program {

@@ -159,5 +159,5 @@ impl Drop for ProcessSlot<'_> {
 }
 
 #[cfg(test)]
-#[path = "../../tests/verify/process/supervisor/mod.rs"]
+#[path = "../tests/process/supervisor/mod.rs"]
 mod tests;

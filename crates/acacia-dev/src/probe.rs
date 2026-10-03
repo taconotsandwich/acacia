@@ -10,8 +10,8 @@ use acacia_gpu::{
 };
 
 use crate::{
+    cargo_target::current_host_triple,
     ui_session::{linux_kde_session_unavailable, macos_gui_session_unavailable},
-    verify::current_host_triple,
 };
 
 pub(crate) const GPU_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";

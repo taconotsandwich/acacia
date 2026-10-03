@@ -1,9 +1,8 @@
 use std::time::Duration;
 
 use super::libtest_step;
-use crate::verify::{
-    CargoTestTarget, EvidencePolicy, HostPlatform, LibtestSelection, LibtestSuite, Step,
-};
+use crate::cargo_target::CargoTestTarget;
+use crate::verify::{EvidencePolicy, HostPlatform, LibtestSelection, LibtestSuite, Step};
 
 const NOSTD_HOST_DESKTOP_OUT: &str = "target/acacia-dev/nostd-host/desktop";
 const NOSTD_HOST_DESKTOP_RECEIPT: &str =

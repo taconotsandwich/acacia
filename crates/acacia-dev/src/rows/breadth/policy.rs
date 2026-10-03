@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::verify::{valid_step_id, CargoTestTarget};
+use crate::{cargo_target::CargoTestTarget, rows::valid_step_id};
 
 const HEADER: &str = "kind\tstep_id\tname\tpackage\targs\ttargets\ttimeout\tfixture\tcapability";
 const POLICY_PATH: &str = "crates/acacia-dev/src/rows/breadth/policy.tsv";

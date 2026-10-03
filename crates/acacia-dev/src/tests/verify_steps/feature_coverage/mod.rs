@@ -3,8 +3,9 @@ use std::collections::BTreeMap;
 use super::*;
 use crate::{
     cargo_hack::matrix::{self, Package},
+    cargo_inventory::{InventoryKind, InventoryPackage, InventoryTarget},
     rows::feature_row,
-    verify::{HostPlatform, InventoryKind, InventoryPackage, InventoryTarget, StepKind},
+    verify::{HostPlatform, StepKind},
 };
 
 fn inventory() -> CargoInventory {

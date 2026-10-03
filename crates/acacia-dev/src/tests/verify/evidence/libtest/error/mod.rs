@@ -2,10 +2,8 @@ use super::super::{
     qualify_libtest, qualify_libtest_with_ledger, tolerated_failures::ToleratedFailure,
 };
 use super::LibtestError;
-use crate::cargo_target::HostArtifactTree;
-use crate::verify::evidence::{
-    CargoTestTarget, LibtestSelection, LibtestSuite, LibtestTarget, StepId,
-};
+use crate::cargo_target::{CargoTestTarget, HostArtifactTree};
+use crate::verify::evidence::{LibtestSelection, LibtestSuite, LibtestTarget, StepId};
 use std::path::Path;
 
 const STEP_ID: StepId = StepId::new("test.fixture");

@@ -1,10 +1,11 @@
 use acacia_validation::{ConfigurationIdentity, ConfigurationReachability};
 
-use crate::verify::{
+use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryPackage, InventoryTarget};
+use crate::cargo_selection::{
     cargo_command_selection, custom_harness_command_selection, enabled_features,
-    target_selected_by, CargoInventory, CargoSelectionCommand, CommandSelection, EvidencePolicy,
-    InventoryKind, InventoryPackage, InventoryTarget, Step,
+    target_selected_by, CargoSelectionCommand, CommandSelection,
 };
+use crate::verify::{EvidencePolicy, Step};
 
 use super::target_class;
 

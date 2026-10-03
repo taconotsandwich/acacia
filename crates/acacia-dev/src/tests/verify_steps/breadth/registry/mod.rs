@@ -2,11 +2,11 @@ use std::{collections::BTreeMap, time::Duration};
 
 use super::*;
 use crate::{
+    cargo_inventory::{InventoryKind, InventoryPackage, InventoryTarget},
+    cargo_target::CargoTestTarget,
     import_artifacts::IMPORT_FIXTURE_WORKER,
     rows::{Host, Libtest, Suite, BUILD_IMPORT_WORKER_FIXTURE},
-    verify::{
-        CargoTestTarget, HostPlatform, InventoryKind, InventoryPackage, InventoryTarget, StepKind,
-    },
+    verify::{HostPlatform, StepKind},
 };
 
 fn libtest_row(capability: Capability, target: CargoTestTarget) -> Row {

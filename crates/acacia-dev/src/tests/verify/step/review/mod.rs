@@ -1,5 +1,6 @@
 use super::*;
-use crate::verify::evidence::{CargoTestTarget, LibtestSelection, LibtestSuite};
+use crate::cargo_target::CargoTestTarget;
+use crate::verify::evidence::{LibtestSelection, LibtestSuite};
 use crate::verify::step::{Step, StepRunConfig};
 
 const STEP_ID: StepId = StepId::new("test.fixture");

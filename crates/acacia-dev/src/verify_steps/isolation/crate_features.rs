@@ -1,9 +1,8 @@
 use std::time::Duration;
 
 use super::{libtest_step, node_featureless_test_step};
-use crate::verify::{
-    CargoTestTarget, EvidencePolicy, HostPlatform, LibtestSelection, LibtestSuite, Step,
-};
+use crate::cargo_target::CargoTestTarget;
+use crate::verify::{EvidencePolicy, HostPlatform, LibtestSelection, LibtestSuite, Step};
 
 pub(super) fn compile_steps() -> Vec<Step> {
     vec![

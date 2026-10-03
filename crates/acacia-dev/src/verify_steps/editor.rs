@@ -1,5 +1,4 @@
-pub(crate) const PLAY_CHILD_FIXTURE: &str =
-    "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
+use crate::fixtures::PLAY_CHILD_FIXTURE;
 
 fn play_child_fixture_step() -> Step {
     fixture_step(

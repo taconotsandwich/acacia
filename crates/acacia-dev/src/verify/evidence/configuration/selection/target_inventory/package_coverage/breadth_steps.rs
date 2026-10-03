@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
-use super::super::{command_selection, libtest_target};
+use super::super::libtest_target;
+use crate::cargo_selection::command_selection;
 use crate::verify::{HostPlatform, Step, StepKind};
 
 pub(super) fn validate(breadth_packages: &BTreeSet<String>, steps: &[Step]) -> Result<(), String> {

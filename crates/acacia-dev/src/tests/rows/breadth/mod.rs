@@ -1,5 +1,5 @@
 use super::*;
-use crate::verify::InventoryTarget;
+use crate::cargo_inventory::InventoryTarget;
 
 const POLICY_HEADER: &str =
     "kind\tstep_id\tname\tpackage\targs\ttargets\ttimeout\tfixture\tcapability";

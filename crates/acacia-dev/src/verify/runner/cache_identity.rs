@@ -3,12 +3,12 @@ use std::{collections::BTreeSet, path::Path, time::Duration};
 use acacia_validation::CatalogProjection;
 
 use crate::formal::{is_test_bearing, projection_fingerprint_for_step};
+use crate::kani::whole_tree_source_identity;
 
 use super::super::{
     cache::{
         changed_source_paths, environment_file_identity, inherited_environment_identity,
-        qualification_implementation_identity, whole_tree_source_identity, FingerprintMemo,
-        StepCache, ToolIdentityMemo,
+        qualification_implementation_identity, FingerprintMemo, StepCache, ToolIdentityMemo,
     },
     inputs::step_pathspecs,
     step::Step,

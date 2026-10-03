@@ -3,7 +3,9 @@ use std::{collections::BTreeMap, path::Path};
 use serde::Serialize;
 
 use crate::{
-    verify::{step_placements, CargoInventory, CargoTestTarget, StepPlacement},
+    cargo_inventory::CargoInventory,
+    cargo_target::CargoTestTarget,
+    verify::{step_placements, StepPlacement},
     workspace_artifacts::resolve_workspace_path,
 };
 
@@ -11,9 +13,14 @@ mod breadth;
 mod feature_coverage;
 
 #[cfg(test)]
+pub(crate) use self::breadth::breadth_packages;
+#[cfg(test)]
 pub(crate) use self::feature_coverage::feature_row;
 pub(crate) use self::{
-    breadth::{breadth_rows, Capability, BUILD_IMPORT_WORKER_FIXTURE},
+    breadth::{
+        breadth_rows, coverage_partition, Capability, BUILD_IMPORT_WORKER_FIXTURE,
+        EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES,
+    },
     feature_coverage::feature_coverage_rows,
 };
 
@@ -158,6 +165,19 @@ fn json_line(root: &Path, row: &Row, placement: &StepPlacement) -> Result<String
         after: &placement.after,
     };
     serde_json::to_string(&line).map_err(|error| format!("serialize step `{}`: {error}", row.id))
+}
+
+/// The same rule as `StepId::is_valid`, for text read at runtime that has no
+/// static lifetime to become a `StepId` with.
+pub(crate) fn valid_step_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || b".-_".contains(&byte)
+        })
+        && value
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte.is_ascii_lowercase())
 }
 
 #[cfg(test)]

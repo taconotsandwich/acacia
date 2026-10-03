@@ -6,6 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::process::spawn_isolated_process;
 use crate::process_helpers::{exit_status_label, step_log_paths};
 use crate::workspace_artifacts::{resolve_workspace_path, validate_artifact_content, ArtifactKind};
 
@@ -13,7 +14,6 @@ use super::{
     artifact::{clear_produced_artifacts, prepare_artifact_parents, WorkspaceArtifact},
     cache::file_digest,
     evidence::{is_test_command, EvidencePolicy, ModeledHostScope, StepId},
-    process::spawn_isolated_process,
     report::{StepOutcome, StepReport},
     step_support::StepLogFiles,
 };
@@ -453,7 +453,7 @@ impl Step {
         // Owned by the verifier, outliving its contained child tree on every exit.
         let snapshot = if self.disposable_source {
             let run = |command: &mut Command| {
-                super::process::run_captured_command(
+                crate::process::run_captured_command(
                     command,
                     None,
                     config.timeout.saturating_sub(started.elapsed()),

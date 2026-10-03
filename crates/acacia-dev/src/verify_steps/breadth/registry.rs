@@ -1,10 +1,11 @@
 use std::sync::OnceLock;
 
 use crate::{
+    cargo_inventory::CargoInventory,
+    cargo_selection::command_selection,
     rows::{breadth_rows, Capability, Row, RowKind},
     verify::{
-        command_selection, CargoInventory, EvidencePolicy, LibtestSelection, LibtestSuite,
-        RequiredCapabilityKind, Step, StepResource,
+        EvidencePolicy, LibtestSelection, LibtestSuite, RequiredCapabilityKind, Step, StepResource,
     },
 };
 

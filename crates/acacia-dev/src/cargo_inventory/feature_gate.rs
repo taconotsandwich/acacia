@@ -423,5 +423,5 @@ fn path_name(path: &syn::Path) -> String {
 }
 
 #[cfg(test)]
-#[path = "../../../../../../tests/verify/evidence/configuration/selection/target_inventory/model/feature_gate/mod.rs"]
+#[path = "../tests/cargo_inventory/feature_gate/mod.rs"]
 mod tests;

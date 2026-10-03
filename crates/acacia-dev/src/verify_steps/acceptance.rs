@@ -1,20 +1,9 @@
 use crate::{
     acceptance_artifacts::{ACCEPTANCE_TEST_WORKER, ACCEPTANCE_WASM_BINDGEN},
     acceptance_catalog::ACCEPTANCE_CATALOG_PATHS,
+    fixtures::{ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER},
     target_device_artifacts::{TargetRuntimeProbe, ACCEPTANCE_TARGET_DEVICE_RUNNER},
 };
-
-#[cfg(windows)]
-pub(crate) const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/acacia.exe";
-#[cfg(not(windows))]
-pub(crate) const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/acacia";
-
-#[cfg(windows)]
-pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
-    "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-shell.exe";
-#[cfg(not(windows))]
-pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
-    "target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-shell";
 
 const ACCEPTANCE_COMMAND: [&str; 5] = ["test", "-p", "acacia-acceptance", "--test", "acceptance"];
 const AUTOMATION_ENV: &str = "ACACIA_ACCEPTANCE_AUTOMATION";

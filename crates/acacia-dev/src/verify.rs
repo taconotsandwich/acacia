@@ -7,7 +7,6 @@ mod initialization;
 mod inputs;
 mod options;
 mod prewarm;
-mod process;
 mod report;
 mod run_lock;
 mod runner;
@@ -20,18 +19,12 @@ mod verify_steps;
 
 #[allow(unused_imports)]
 pub(super) use self::{
-    cache::whole_tree_source_identity,
     capability::RequiredCapabilityKind,
     evidence::{
-        breadth_packages, cargo_command_selection, command_selection, current_host_triple,
-        custom_harness_command_selection, enabled_features, target_selected_by, valid_step_id,
-        AcceptancePartition, CargoInventory, CargoSelectionCommand, CargoTargetSelector,
-        CargoTestTarget, CommandSelection, DotnetTestCommand, DotnetTrxArtifact, EvidencePolicy,
-        HostExpectations, InventoryKind, InventoryPackage, InventoryTarget, LibtestRunner,
-        LibtestSelection, LibtestSuite, LibtestTarget, StepId,
+        AcceptancePartition, DotnetTestCommand, DotnetTrxArtifact, EvidencePolicy,
+        HostExpectations, LibtestRunner, LibtestSelection, LibtestSuite, LibtestTarget, StepId,
     },
     options::{filter_steps, verify_plan_json, VerifyOptions, VerifyTier},
-    process::{run_captured_command, VERIFIER_HELPER_TIMEOUT},
     report::{StepOutcome, StepReport, VerifySummary},
     runner::{check, plan, tiers},
     schedule::{step_placements, StepPlacement},
@@ -53,7 +46,6 @@ pub(super) use self::{
     inputs::step_pathspecs,
     options::VerifyMode,
     prewarm::{prewarm_commands, PrewarmCommand},
-    process::spawn_isolated_process,
     report::{format_step_report, format_summary},
     runner::{
         format_check_help, format_plan_help, format_plan_if_requested, format_tier_catalog,

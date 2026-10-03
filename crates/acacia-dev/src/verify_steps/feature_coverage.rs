@@ -1,8 +1,9 @@
 use std::sync::OnceLock;
 
 use crate::{
+    cargo_inventory::CargoInventory,
     rows::{feature_coverage_rows, Row},
-    verify::{CargoInventory, EvidencePolicy, Step, StepResource},
+    verify::{EvidencePolicy, Step, StepResource},
 };
 
 static GENERATED_STEPS: OnceLock<Result<Vec<Step>, String>> = OnceLock::new();
