@@ -235,6 +235,7 @@ pub(super) fn route_step(
                 entity,
                 popup::Pointing {
                     hovered: hovered_node,
+                    bound: bound_node,
                     position: canvas_position,
                     down: pointer.down,
                 },

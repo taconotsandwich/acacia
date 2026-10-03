@@ -155,12 +155,33 @@ pub(crate) fn open(
 /// anything changed.
 pub(crate) fn open_as(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionStream>,
     canvas: Entity,
     node: u32,
     opening: PopupOpening,
     modifiers: UiActionModifiers,
 ) -> bool {
+    // A menu or a dialog raised over a hint is what the person is reading
+    // now: the hint goes, and stays gone until the pointer rests on something
+    // else.
+    if let Some(hover) = state
+        .tooltip_hover
+        .as_mut()
+        .filter(|hover| hover.tooltip != node)
+    {
+        hover.dismissed = true;
+        let tooltip = hover.tooltip;
+        if state.popups.is_open(tooltip) {
+            close(
+                state,
+                stream.as_deref_mut(),
+                canvas,
+                tooltip,
+                UiPopupCloseReason::Replaced,
+                modifiers,
+            );
+        }
+    }
     // A popup raised where a pointer was belongs to whatever the pointer was
     // in, so an anchor of no element still finds the popup it hangs off.
     let owner = opening.within.and_then(|node| state.innermost_popup(node));

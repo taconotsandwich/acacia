@@ -1,4 +1,4 @@
-<html><head><style>
+<html><head><link rel="ui-component" href="tooltip.html"><style>
 .transport { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: row; gap: 1px; padding: 1px; border-width: 1px; border-color: #343434; border-radius: 4px; background-color: #111111; pointer-events: box-none; }
 .transport button { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border-radius: 2px; background-color: transparent; cursor: pointer; }
 .transport button:hover { background-color: #181818; }
@@ -9,10 +9,10 @@
 <ui-component name="transport-pill">
   <ui-param name="id"></ui-param>
   <div id="$id" class="transport">
-    <button id="$id-play" data-action="play" data-bind-visible="transport-stopped" data-bind-enabled="transport-can-play" title="Enter play mode"><img src="project://assets/ui/icons/play.png"></button>
-    <button id="$id-stop" class="active" data-action="stop" data-bind-visible="transport-playing" title="Stop play mode"><img src="project://assets/ui/icons/stop.png"></button>
-    <button id="$id-pause" data-action="pause" data-bind-class="transport-pause" data-bind-enabled="transport-can-pause" title="Pause play mode"><img src="project://assets/ui/icons/pause.png"></button>
-    <button id="$id-step" data-action="step" data-bind-enabled="transport-can-step" title="Step one frame"><img src="project://assets/ui/icons/forward.png"></button>
+    <button id="$id-play" data-action="play" data-bind-visible="transport-stopped" data-bind-enabled="transport-can-play"><img src="project://assets/ui/icons/play.png"><ui-use component="tooltip" text="Enter play mode"></ui-use></button>
+    <button id="$id-stop" class="active" data-action="stop" data-bind-visible="transport-playing"><img src="project://assets/ui/icons/stop.png"><ui-use component="tooltip" text="Stop play mode"></ui-use></button>
+    <button id="$id-pause" data-action="pause" data-bind-class="transport-pause" data-bind-enabled="transport-can-pause"><img src="project://assets/ui/icons/pause.png"><ui-use component="bound-tooltip" text="transport-pause-tooltip"></ui-use></button>
+    <button id="$id-step" data-action="step" data-bind-enabled="transport-can-step"><img src="project://assets/ui/icons/forward.png"><ui-use component="tooltip" text="Step one frame"></ui-use></button>
   </div>
 </ui-component>
 </body></html>

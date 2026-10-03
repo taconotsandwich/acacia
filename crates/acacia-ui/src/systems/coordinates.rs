@@ -88,15 +88,18 @@ pub(super) fn node_coordinates(
     // every pass that asks where a box is. Drawing, hit-testing and the rect a
     // caller reads back therefore agree by construction: none of them knows a
     // popup from any other box, and none can be told a different answer.
+    // A popup's arrow is moved the same way, by the amount the layer shifted
+    // its popup, so that it keeps pointing at the anchor.
     let placed = view.popups.origin(idx);
+    let nudge = view.popups.nudge(idx).unwrap_or([0.0, 0.0]);
     let parent = if placed.is_some() {
         ChildSpace::root()
     } else {
         parent
     };
     let border_box = LayoutResult {
-        x: placed.map_or(parent.origin[0] + layout.x, |origin| origin[0]),
-        y: placed.map_or(parent.origin[1] + layout.y, |origin| origin[1]),
+        x: placed.map_or(parent.origin[0] + layout.x + nudge[0], |origin| origin[0]),
+        y: placed.map_or(parent.origin[1] + layout.y + nudge[1], |origin| origin[1]),
         width: layout.width,
         height: layout.height,
     };

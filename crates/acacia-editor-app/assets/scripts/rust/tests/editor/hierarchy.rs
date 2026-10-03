@@ -197,6 +197,56 @@ fn a_secondary_press_below_the_rows_opens_no_menu_and_a_click_there_clears_the_s
     thread.stop().unwrap();
 }
 
+/// The chevron keeps its secondary press, as Slint's does: a right press on
+/// it raises no row menu and leaves the selection alone, where one on the
+/// row still raises the menu for that row.
+#[test]
+fn a_secondary_press_on_the_chevron_opens_no_menu_and_keeps_the_selection() {
+    let (mut app, thread, entity) = fixture();
+    let (parent, child) = thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.new_world(None).is_success());
+            assert!(session.create_node().is_success());
+            let parent = session.snapshot().selected_node_id;
+            assert!(session.create_node().is_success());
+            (parent, session.snapshot().selected_node_id)
+        })
+        .unwrap();
+    settle(&mut app);
+    for native in [false, true] {
+        app.world
+            .resource_mut::<acacia_window::WindowMenus>()
+            .set_native(native);
+        settle(&mut app);
+        let chevron = source(&app, entity, &parent, "hierarchy-disclosure");
+        let point = center(&app, entity, chevron.element);
+        secondary(&mut app, point);
+        assert!(!menu_open(&app, entity), "native: {native}");
+        assert!(app
+            .world
+            .resource_mut::<acacia_window::WindowMenus>()
+            .take_context_requests()
+            .is_empty());
+        assert_eq!(
+            thread.handle().read().snapshot.selected_node_ids,
+            vec![child.clone()]
+        );
+    }
+    app.world
+        .resource_mut::<acacia_window::WindowMenus>()
+        .set_native(false);
+    settle(&mut app);
+    context(&mut app, entity, &parent);
+    assert!(menu_open(&app, entity));
+    assert_eq!(
+        thread.handle().read().snapshot.selected_node_ids,
+        vec![parent]
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 fn entries(menu: &acacia_window::WindowMenu) -> Vec<(String, bool)> {
     menu.entries
         .iter()

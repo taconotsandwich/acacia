@@ -7,8 +7,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #a { left: 0; top: 0; } #b { left: 80px; top: 0; }
 tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red; }
 #accept, #cancel { width: 30px; height: 20px; }
+#c { position: absolute; left: 160px; top: 0; width: 50px; height: 20px; }
+#keep { position: absolute; left: 0; top: 0; width: 20px; height: 20px; }
 </style></head><body>
 <button id="a"></button><button id="b"></button>
+<div id="c"><div id="keep" context-menu="none"></div></div>
+<context-menu id="c-menu" context-menu-for="c"></context-menu>
 <tooltip id="hint-a" popup-anchor="a" tooltip-delay="500">A</tooltip>
 <tooltip id="hint-b" popup-anchor="b" tooltip-delay="500">B</tooltip>
 <context-menu id="menu" context-menu-for="a"></context-menu>
@@ -221,6 +225,31 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
             closed(&world),
             vec![(menu, acacia_ui_api::UiPopupCloseReason::ClickAway)]
         );
+    }
+
+    /// An element that keeps its secondary press for itself raises no menu
+    /// of the element around it, and the rest of that element still does.
+    #[test]
+    fn an_element_keeping_its_secondary_press_raises_no_menu_around_it() {
+        let (mut world, canvas) = page();
+        let menu = node_index(&world, canvas, "#c-menu");
+        report_pointer(
+            &mut world,
+            PRIMARY_WINDOW_ID,
+            [170.0, 10.0],
+            &["RightButton"],
+        );
+        settle(&mut world);
+        assert!(!up(&world, canvas, menu));
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [170.0, 10.0], &[]);
+        report_pointer(
+            &mut world,
+            PRIMARY_WINDOW_ID,
+            [200.0, 10.0],
+            &["RightButton"],
+        );
+        settle(&mut world);
+        assert!(up(&world, canvas, menu));
     }
 
     #[test]

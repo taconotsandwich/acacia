@@ -387,3 +387,42 @@ fn each_window_keeps_its_own_hover() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// A panel window's tab names its panel, and its Dock panel button says
+/// where it puts the panel, as Slint's floating window does.
+#[test]
+fn a_panel_window_names_its_panel_and_offers_to_dock_it_back() {
+    let (mut app, thread, main) = fixture();
+    settle(&mut app);
+    let (window, canvas) = open_panel_window(&mut app, main, "inspector");
+    settle(&mut app);
+    settle(&mut app);
+    let rest = |app: &mut App, element: acacia_ui_api::UiElementId| {
+        let point = hierarchy::center(app, canvas, element);
+        let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
+        frames.begin_frame();
+        frames.drive_pointer(window, point, &[]);
+        app.update();
+        settle(app);
+        tooltips::shown(app, canvas).map(|(words, _)| words)
+    };
+    let (redock, tab) = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(canvas).unwrap();
+        let tabs = document.element_handle("dock-tabs").unwrap();
+        let key = acacia_ui::UiSelectionKey::Text("inspector".into());
+        (
+            document.element_handle("dock-redock").unwrap(),
+            document
+                .collection_item_handle(tabs, &key, "dock-tab")
+                .unwrap(),
+        )
+    };
+    assert_eq!(
+        rest(&mut app, redock).as_deref(),
+        Some("Dock Inspector back into the main window")
+    );
+    assert_eq!(rest(&mut app, tab).as_deref(), Some("Inspector"));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

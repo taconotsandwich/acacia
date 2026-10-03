@@ -22,17 +22,18 @@
 //! module acts on it -- the router reads it, because a press and a key are
 //! things only the router sees.
 
+mod arrow;
 pub(crate) mod authored;
 mod place;
 
 use acacia_ui_api::{UiPopupPlacement, UiPopupSide};
-use acacia_ui_layout::DirtyFlags;
+use acacia_ui_layout::{DirtyFlags, LayoutResult};
 use acacia_ui_style::Display;
 
 use crate::mounted::{MountedDom, MountedUiInstance};
 
 pub use authored::UiPopupTag;
-pub use place::{place_popup, PlacedPopup};
+pub use place::{place_popup, place_popup_on_side, PlacedPopup};
 
 /// What a popup opens against.
 ///
@@ -131,6 +132,9 @@ pub struct OpenPopup {
     origin: Option<[f32; 2]>,
     /// The side the last placement pass settled on.
     side: UiPopupSide,
+    /// The element inside it that points at the anchor, and how far the last
+    /// placement pass moved that element to keep it pointing there.
+    arrow: Option<(u32, [f32; 2])>,
 }
 
 impl OpenPopup {
@@ -224,15 +228,27 @@ impl UiPopupLayer {
         self.entry(node).and_then(OpenPopup::origin)
     }
 
-    /// Record where a placement pass put `node`, and report whether that moved
-    /// it. A popup that did not move keeps its cached geometry.
-    fn place(&mut self, node: u32, placed: PlacedPopup) -> bool {
+    /// How far `node` is moved from where its parent laid it out, while it is
+    /// the arrow of an open popup. Like [`Self::origin`], this is asked of
+    /// every box and answers `None` for nearly all of them.
+    pub(crate) fn nudge(&self, node: u32) -> Option<[f32; 2]> {
+        self.open
+            .iter()
+            .find_map(|popup| popup.arrow.filter(|(arrow, _)| *arrow == node))
+            .map(|(_, nudge)| nudge)
+    }
+
+    /// Record where a placement pass put `node` and its arrow, and report
+    /// whether that moved either. A popup that did not move keeps its cached
+    /// geometry.
+    fn place(&mut self, node: u32, placed: PlacedPopup, arrow: Option<(u32, [f32; 2])>) -> bool {
         let Some(popup) = self.open.iter_mut().find(|popup| popup.node == node) else {
             return false;
         };
-        let moved = popup.origin != Some(placed.origin);
+        let moved = popup.origin != Some(placed.origin) || popup.arrow != arrow;
         popup.origin = Some(placed.origin);
         popup.side = placed.side;
+        popup.arrow = arrow;
         moved
     }
 }
@@ -308,6 +324,7 @@ impl MountedUiInstance {
             owner,
             origin: None,
             side: placement.side,
+            arrow: None,
         });
         self.set_value_at(node, authored::OPEN, "true");
         // Being projected is a used-value change -- the box leaves its
@@ -411,8 +428,13 @@ impl MountedUiInstance {
                 }
                 UiPopupAnchor::Point([x, y]) => [x, y, 0.0, 0.0],
             };
-            let placed = place_popup(anchor, size, viewport, popup.placement);
-            if self.popups.place(popup.node, placed) {
+            let placed = if authored::flips(self.view(), popup.node) {
+                place_popup(anchor, size, viewport, popup.placement)
+            } else {
+                place_popup_on_side(anchor, size, viewport, popup.placement)
+            };
+            let arrow = self.arrow_nudge(popup.node, placed);
+            if self.popups.place(popup.node, placed, arrow) {
                 mark_subtree_repaint(self, popup.node);
             }
         }
@@ -421,12 +443,17 @@ impl MountedUiInstance {
     /// The box layout gave one popup's own node, which is what a placement is
     /// measured with.
     fn popup_box_size(&self, node: u32) -> Option<[f32; 2]> {
-        let layout = self.inline_layout.node_box(node).or_else(|| {
+        let layout = self.laid_out(node)?;
+        Some([layout.width, layout.height])
+    }
+
+    /// The box layout gave `node`, relative to its parent.
+    fn laid_out(&self, node: u32) -> Option<LayoutResult> {
+        self.inline_layout.node_box(node).or_else(|| {
             self.nodes[node as usize]
                 .taffy_node
                 .map(|taffy| self.layout_tree.layout(taffy))
-        })?;
-        Some([layout.width, layout.height])
+        })
     }
 }
 

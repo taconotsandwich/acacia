@@ -29,6 +29,8 @@ use acacia_ui_api::{
     UiPointerButton, UiPopupCloseReason, UiPopupOpenReason,
 };
 
+use acacia_ui_style::Visibility;
+
 use crate::popup::{authored, TooltipHover, UiPopupAnchor, UiPopupBehavior, UiPopupTag};
 use crate::systems::popup::{self as manager, PopupOpening};
 
@@ -61,6 +63,9 @@ struct PopupFrame {
     /// tooltip explains what is under the pointer rather than standing in
     /// front of it, so it takes none.
     takes_presses: bool,
+    /// Whether it is a tooltip, which lies over the document without covering
+    /// it: a press or a key that leaves it up still reaches what is under it.
+    tooltip: bool,
 }
 
 /// Every popup up on one window, from the front backwards.
@@ -92,14 +97,15 @@ pub(super) fn stack(store: &UiDocumentStore, canvases: &[acacia_core::Entity]) -
                 UiPopupAnchor::Element(node) if Some(node) != area => Some(node),
                 _ => None,
             };
+            let tooltip = authored::tag(view, popup.node) == Some(UiPopupTag::Tooltip);
             frames.push(PopupFrame {
                 canvas,
                 node: popup.node,
                 behavior: popup.behavior,
                 anchor,
                 area,
-                takes_presses: popup.behavior.dismiss_on_click_away
-                    && authored::tag(view, popup.node) != Some(UiPopupTag::Tooltip),
+                takes_presses: popup.behavior.dismiss_on_click_away && !tooltip,
+                tooltip,
             });
         }
     }
@@ -260,6 +266,9 @@ pub(super) fn dismiss(
         let by_escape = escaped && frame.behavior.dismiss_on_escape;
         let by_press = away && frame.behavior.dismiss_on_click_away;
         if !by_escape && !by_press {
+            if frame.tooltip {
+                continue;
+            }
             break;
         }
         let reason = if by_escape {
@@ -302,6 +311,9 @@ fn close(
 pub(super) struct Pointing {
     /// The node the pointer is over, after the modal gate had its say.
     pub(super) hovered: Option<u32>,
+    /// The node the pointer belongs to: the one a held button pressed,
+    /// wherever the pointer has travelled since, or else the one it is over.
+    pub(super) bound: Option<u32>,
     /// Where it is, in canvas coordinates.
     pub(super) position: Option<[f32; 2]>,
     /// The button it pressed this frame, if it pressed one.
@@ -341,7 +353,9 @@ pub(super) fn triggers(
 /// The wait is what makes a tooltip a tooltip: a hint that appears the instant
 /// the pointer crosses it is noise, and one that stays after the pointer has
 /// gone is a lie. Both ends are the same fact -- where the pointer has been
-/// resting since -- so both are decided from it.
+/// resting since -- so both are decided from it. A pointer holding what it
+/// pressed is still resting there, wherever it travels, so the hint of a
+/// control being pressed stays and nothing it is dragged over raises its own.
 fn tooltips(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
@@ -350,7 +364,7 @@ fn tooltips(
     modifiers: UiActionModifiers,
     now: f64,
 ) {
-    let wanted = pointing.hovered.and_then(|node| tooltip_for(state, node));
+    let wanted = pointing.bound.and_then(|node| tooltip_for(state, node));
     if let Some(hover) = state
         .tooltip_hover
         .filter(|hover| wanted != Some(hover.tooltip))
@@ -402,12 +416,17 @@ pub(super) fn tooltip_wait(state: &MountedUiInstance, now: f64) -> Option<f64> {
 ///
 /// An anchor nested inside another anchor explains something more particular,
 /// so the tooltip of the box the pointer is actually in wins over the tooltip
-/// of the panel around it.
+/// of the panel around it. A tooltip its author has hidden, by the runtime
+/// gate or by `visibility`, or whose words are all empty, has nothing to say
+/// and does not stand in the way of the one around it.
 fn tooltip_for(state: &MountedUiInstance, hovered: u32) -> Option<u32> {
     let view = state.view();
     let mut nearest: Option<(usize, u32)> = None;
     for node in 0..view.len() as u32 {
-        if authored::tag(view, node) != Some(UiPopupTag::Tooltip) {
+        if authored::tag(view, node) != Some(UiPopupTag::Tooltip)
+            || !view.is_visible(node)
+            || view.style(node).visibility == Visibility::Hidden
+        {
             continue;
         }
         let Some(UiPopupAnchor::Element(anchor)) = authored::anchor(state, node) else {
@@ -416,11 +435,22 @@ fn tooltip_for(state: &MountedUiInstance, hovered: u32) -> Option<u32> {
         let Some(steps) = steps_up(view, anchor, hovered) else {
             continue;
         };
-        if nearest.is_none_or(|(nearest, _)| steps < nearest) {
+        if nearest.is_none_or(|(nearest, _)| steps < nearest) && says_something(view, node) {
             nearest = Some((steps, node));
         }
     }
     nearest.map(|(_, node)| node)
+}
+
+/// Whether `node` or anything inside it has words to show. A hint bound to
+/// words that are empty for now, such as a row with nothing to report, has
+/// nothing to say until they are filled in.
+fn says_something(view: MountedDom<'_>, node: u32) -> bool {
+    view.text(node).is_some_and(|text| !text.trim().is_empty())
+        || view
+            .children(node)
+            .iter()
+            .any(|&child| says_something(view, child))
 }
 
 /// How far `node` sits below `ancestor`, or `None` where it does not sit under
@@ -488,8 +518,14 @@ fn context_menu(
 }
 
 /// The context menu `target` belongs to, innermost first.
+///
+/// An element that keeps a secondary press for itself stands between a press
+/// inside it and every menu of the elements around it, so only a menu of that
+/// element's own insides can open from there.
 fn context_menu_for(state: &MountedUiInstance, target: u32) -> Option<u32> {
     let view = state.view();
+    let kept = std::iter::successors(Some(target), |&node| view.parent(node))
+        .position(|node| authored::keeps_secondary_press(view, node));
     let mut nearest: Option<(usize, u32)> = None;
     for node in 0..view.len() as u32 {
         if authored::tag(view, node) != Some(UiPopupTag::ContextMenu) {
@@ -501,6 +537,9 @@ fn context_menu_for(state: &MountedUiInstance, target: u32) -> Option<u32> {
         let Some(steps) = steps_up(view, owner, target) else {
             continue;
         };
+        if kept.is_some_and(|kept| kept <= steps) {
+            continue;
+        }
         if nearest.is_none_or(|(nearest, _)| steps < nearest) {
             nearest = Some((steps, node));
         }

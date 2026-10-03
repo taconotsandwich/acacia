@@ -75,6 +75,16 @@ pub fn publish_transport(
         "transport-pause",
         if play.paused { "active" } else { "" },
     );
+    text(
+        commands,
+        document,
+        "transport-pause-tooltip",
+        if play.paused {
+            "Resume play mode"
+        } else {
+            "Pause play mode"
+        },
+    );
 }
 
 pub fn publish_workflow(

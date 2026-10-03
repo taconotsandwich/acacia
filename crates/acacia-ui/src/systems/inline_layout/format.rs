@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use acacia_ui_layout::LayoutResult;
-use acacia_ui_style::{TextAlign, TextOverflow};
+use acacia_ui_style::{Display, Position, TextAlign, TextOverflow};
 use acacia_ui_text::{
     decoration, prepare_inline_fragments, BreakPolicy, FontSystem, InlineFragment,
     InlinePreparation, LineBreaks, LineOverflow, PreparedText, ShapedGlyph, ShapedLine, ShapedText,
@@ -511,10 +511,20 @@ fn collect_items(
                 collect_items(state, child, root, owners, items);
                 owners.pop();
             }
-        } else if state.inline_layout.box_owner.get(&child) == Some(&root) {
+        } else if state.inline_layout.box_owner.get(&child) == Some(&root) && in_flow(state, child)
+        {
             items.push(InlineItem::Box(child));
         }
     }
+}
+
+/// Whether a box inside a line takes room on it. One that is not displayed
+/// takes none, and one positioned absolutely is laid out against its
+/// containing block instead, the way a closed or open popup written inside a
+/// label is: neither moves the words around it.
+fn in_flow(state: &MountedUiInstance, node: u32) -> bool {
+    let style = state.style(node);
+    style.display != Display::None && style.position != Position::Absolute
 }
 
 /// Replace each text item's prepared form with the collapsed text the shaper

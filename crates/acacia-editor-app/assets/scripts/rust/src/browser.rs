@@ -52,6 +52,11 @@ pub fn publish(
                 .text("fill", fill)
                 .text("indent", format!("depth-{}", row.depth.clamp(0, DEPTHS)))
                 .text("tone", if row.active { "" } else { "inactive" })
+                .text("tooltip", row_tooltip(&row))
+                .text(
+                    "chevron-tooltip",
+                    if row.expanded { "Collapse" } else { "Expand" },
+                )
                 .text(
                     "chevron",
                     if row.expanded {
@@ -87,6 +92,21 @@ pub fn publish(
         ""
     };
     presentation::text(commands, document, "hierarchy-drag", drag);
+}
+
+/// What hovering a row says, as Slint's hierarchy row does: its issues, then
+/// how many scripts it runs, or nothing at all.
+fn row_tooltip(row: &hierarchy::HierarchyRow) -> String {
+    let scripts = match row.script_count {
+        ..=0 => String::new(),
+        1 => "1 script".to_owned(),
+        count => format!("{count} scripts"),
+    };
+    [row.issue_tooltip.as_str(), scripts.as_str()]
+        .into_iter()
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {

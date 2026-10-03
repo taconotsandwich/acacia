@@ -119,6 +119,7 @@ impl View {
                     .text("description", row.description)
                     .text("state", format!("{} | {}", row.domain, row.state))
                     .text("action", &row.action)
+                    .text("tooltip", package_tooltip(&row.action))
                     .flag("package", !row.is_header)
                     .flag("action-visible", !row.action.is_empty())
                     .flag("editable", row.editable && !row.action.is_empty())
@@ -167,5 +168,15 @@ impl View {
         collections.publish(commands, document, "projects", self.projects);
         collections.publish(commands, document, "packages", self.packages);
         collections.publish(commands, document, "templates", self.templates);
+    }
+}
+
+/// Slint's package cards give only the Add and Remove buttons a tooltip; the
+/// static labels say what they mean on their own.
+fn package_tooltip(action: &str) -> &'static str {
+    match action {
+        "Add" => "Add package",
+        "Remove" => "Remove package",
+        _ => "",
     }
 }

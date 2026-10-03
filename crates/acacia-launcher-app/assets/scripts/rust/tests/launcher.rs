@@ -30,9 +30,10 @@ fn document() -> acacia_ui::CompiledUiDocument {
         ),
     );
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+    let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/launcher.html");
+    let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
     let compiled =
-        acacia_ui_compiler::compile_ui_document("assets/ui/launcher.html", &markup, &manifest)
-            .unwrap();
+        acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
     CompiledUiDocumentLoader
         .load(
             &compiled.to_bytes(),
@@ -144,22 +145,48 @@ impl Fixture {
             .unwrap()
     }
 
+    /// The middle of a visible `element`.
+    fn center(&self, element: acacia_ui_api::UiElementId) -> [f32; 2] {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(self.canvas).unwrap();
+        let rect =
+            acacia_ui::presentation_element_rect(&self.app.world, document, element).unwrap();
+        assert!(document.is_visible_at(document.resolve(element).unwrap()));
+        assert!(
+            rect.width.get() > 0.0 && rect.height.get() > 0.0,
+            "{rect:?}"
+        );
+        [
+            rect.x + rect.width.get() / 2.0,
+            rect.y + rect.height.get() / 2.0,
+        ]
+    }
+
+    /// The words of the tooltip shown while the pointer rests on the middle
+    /// of `element`.
+    fn hint(&mut self, element: acacia_ui_api::UiElementId) -> Option<String> {
+        let point = self.center(element);
+        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        frames.begin_frame();
+        frames.drive_pointer(PRIMARY_WINDOW_ID, point, &[]);
+        self.app.update();
+        self.app
+            .world
+            .resource_mut::<WindowInputFrames>()
+            .begin_frame();
+        self.settle();
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let view = store.get(self.canvas).unwrap().view();
+        let mut open = (0..view.len() as u32).filter(|&node| {
+            view.is_open_popup(node) && view.classes(node).iter().any(|class| class == "tooltip")
+        });
+        let tooltip = open.next()?;
+        assert_eq!(open.next(), None, "one tooltip at a time");
+        Some(words(view, tooltip))
+    }
+
     fn click(&mut self, element: acacia_ui_api::UiElementId) {
-        let point = {
-            let store = self.app.world.resource::<UiDocumentStore>();
-            let document = store.get(self.canvas).unwrap();
-            let rect =
-                acacia_ui::presentation_element_rect(&self.app.world, document, element).unwrap();
-            assert!(document.is_visible_at(document.resolve(element).unwrap()));
-            assert!(
-                rect.width.get() > 0.0 && rect.height.get() > 0.0,
-                "{rect:?}"
-            );
-            [
-                rect.x + rect.width.get() / 2.0,
-                rect.y + rect.height.get() / 2.0,
-            ]
-        };
+        let point = self.center(element);
         for buttons in [&["LeftButton"][..], &[][..]] {
             let frames = self.app.world.resource_mut::<WindowInputFrames>();
             frames.begin_frame();
@@ -198,6 +225,29 @@ impl Fixture {
     fn state(&self) -> impl std::ops::Deref<Target = LauncherState> + '_ {
         self.app.world.resource::<LauncherState>()
     }
+}
+
+/// The words a tooltip shows.
+fn words(view: acacia_ui::MountedDom<'_>, node: u32) -> String {
+    if view
+        .classes(node)
+        .iter()
+        .any(|class| class == "tooltip-text")
+    {
+        return text(view, node);
+    }
+    view.children(node)
+        .iter()
+        .map(|&child| words(view, child))
+        .collect()
+}
+
+/// The text of `node` and everything inside it.
+fn text(view: acacia_ui::MountedDom<'_>, node: u32) -> String {
+    let own = view.text(node).unwrap_or_default().to_owned();
+    view.children(node)
+        .iter()
+        .fold(own, |words, &child| words + &text(view, child))
 }
 
 impl Drop for Fixture {
@@ -320,4 +370,54 @@ fn filtered_package_actions_keep_their_package_key() {
             .requested
     );
     assert_eq!(fixture.state().controller.wizard().filter, row.id);
+}
+
+/// Slint's icon buttons say what they do while the pointer rests on them, and
+/// a package card's button says whether it adds or removes its package.
+#[test]
+fn icon_buttons_say_what_they_do() {
+    let mut fixture = Fixture::new();
+    for (id, words) in [
+        ("refresh", "Refresh project list"),
+        ("browse-root", "Browse for folder"),
+        ("browse-external", "Browse for folder"),
+    ] {
+        assert_eq!(
+            fixture.hint(fixture.element(id)).as_deref(),
+            Some(words),
+            "{id}"
+        );
+    }
+    let project = {
+        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let project = state.controller.create("first").unwrap();
+        state.revision += 1;
+        project.path
+    };
+    fixture.settle();
+    fixture.click(fixture.item("projects", project.to_str().unwrap(), "project-card"));
+    for (id, words) in [
+        ("reveal", "Reveal in Finder"),
+        ("delete-project", "Delete project"),
+    ] {
+        assert_eq!(
+            fixture.hint(fixture.element(id)).as_deref(),
+            Some(words),
+            "{id}"
+        );
+    }
+    fixture.click(fixture.element("new-project"));
+    let row = fixture
+        .state()
+        .controller
+        .wizard()
+        .rows()
+        .into_iter()
+        .find(|row| !row.is_header && row.editable && row.action == "Add")
+        .unwrap();
+    fixture.text("package-filter", &row.id);
+    let toggle = fixture.item("packages", &row.id, "package-toggle");
+    assert_eq!(fixture.hint(toggle).as_deref(), Some("Add package"));
+    fixture.click(toggle);
+    assert_eq!(fixture.hint(toggle).as_deref(), Some("Remove package"));
 }

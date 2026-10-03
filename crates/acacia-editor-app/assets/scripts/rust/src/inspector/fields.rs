@@ -161,6 +161,15 @@ fn field_row(row: &InspectorRow, feedback: &FieldFeedback, editable_node: bool) 
         )
         .text("value", &row.value)
         .text("section-title", &row.group)
+        .text(
+            "fold-tooltip",
+            if row.collapsed {
+                "Expand section"
+            } else {
+                "Collapse section"
+            },
+        )
+        .text("tooltip", field_tooltip(kind, row))
         .flag("collapsed", row.collapsed)
         .flag("expanded", !row.collapsed)
         .text("x", &row.value_x)
@@ -193,4 +202,20 @@ fn field_row(row: &InspectorRow, feedback: &FieldFeedback, editable_node: bool) 
         .flag("removable", row.is_removable && editable_node)
         .flag("array-add", array && !row.fixed_size)
         .flag("array-element", row.array_index >= 0 && !row.fixed_size)
+}
+
+/// What hovering a field's control says, as Slint's field editors do: what
+/// pressing it does to the field, or only the field's name where the field
+/// cannot be changed.
+fn field_tooltip(kind: &str, row: &InspectorRow) -> String {
+    let verb = match kind {
+        "bool" | "toggle" | "node-asset-bool" => "Toggle",
+        "flags" => "Edit",
+        _ => "Choose",
+    };
+    if row.editable {
+        format!("{verb} {}", row.name)
+    } else {
+        row.name.clone()
+    }
 }

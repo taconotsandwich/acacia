@@ -61,6 +61,7 @@ include!("clip_path.rs");
 include!("popups.rs");
 include!("popup_modal.rs");
 include!("popup_authored.rs");
+mod popup_tooltip;
 include!("visual_order.rs");
 include!("inline_layout.rs");
 include!("inline_intrinsic.rs");

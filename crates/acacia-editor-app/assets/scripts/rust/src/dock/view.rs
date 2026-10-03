@@ -1,12 +1,13 @@
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows};
 use std::collections::BTreeMap;
 
+use acacia_editor::dock::controller::{DockTab, DockWindow};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
     UiStyleValue, UiStyleValueData,
 };
-use acacia_ui_controls::pointer::{Effect, Event, PointerGesture, Policy};
+use acacia_ui_controls::pointer::{Effect, Event, Phase, PointerGesture, Policy};
 
 use super::{DockAction, DockFrame, DockRequest, EditorDock};
 use crate::elements::Elements;
@@ -20,6 +21,8 @@ pub struct DockView {
     capture: Option<(UiElementId, u64)>,
     splitter: Option<bool>,
     pointer_terminal: bool,
+    /// Whether the tabs were last published mid-drag, when their hints hide.
+    dragging: bool,
 }
 
 impl DockView {
@@ -65,7 +68,11 @@ impl DockView {
     }
 
     pub fn matches(&self, frame: Option<&DockFrame>) -> bool {
-        self.frame.as_ref() == frame
+        self.frame.as_ref() == frame && self.dragging == self.panel_drag()
+    }
+
+    fn panel_drag(&self) -> bool {
+        self.splitter.is_none() && self.gesture.phase == Phase::Dragging
     }
 
     pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
@@ -146,9 +153,7 @@ impl DockView {
             ("dock-reset", Some(UiActionPayloadData::Command(_))) => Some(DockAction::Reset),
             ("dock-redock", Some(UiActionPayloadData::Command(_))) => {
                 self.frame.as_ref().and_then(|frame| match &frame.owner {
-                    acacia_editor::dock::controller::DockWindow::Floating(panel) => {
-                        Some(DockAction::Redock(panel.clone()))
-                    }
+                    DockWindow::Floating(panel) => Some(DockAction::Redock(panel.clone())),
                     _ => None,
                 })
             }
@@ -228,12 +233,24 @@ impl DockView {
             self.gesture = PointerGesture::default();
             self.document = Some((document, generation));
         }
-        let floating = matches!(
-            frame.owner,
-            acacia_editor::dock::controller::DockWindow::Floating(_)
-        );
+        let floating = matches!(frame.owner, DockWindow::Floating(_));
         crate::presentation::flag(commands, document, "main-window", !floating);
         crate::presentation::flag(commands, document, "floating-window", floating);
+        crate::presentation::text(
+            commands,
+            document,
+            "dock-redock-tooltip",
+            &redock_tooltip(frame),
+        );
+        // The tabs hide their hints while a panel is dragged. The rows stay as
+        // they are, so the tab holding the drag keeps its pointer.
+        self.dragging = self.panel_drag();
+        crate::presentation::text(
+            commands,
+            document,
+            "dock-tabs-class",
+            if self.dragging { "dragging" } else { "" },
+        );
         let mut positions = BTreeMap::new();
         let mut tabs = Vec::new();
         for leaf in &frame.leaves {
@@ -250,6 +267,7 @@ impl DockView {
                                 &tab.title
                             },
                         )
+                        .text("tooltip", tab_tooltip(&frame.owner, tab))
                         .text("class", if tab.active { "active" } else { "" }),
                 );
                 positions.insert(
@@ -395,6 +413,31 @@ impl DockView {
         }
         self.frame = Some(frame.clone());
     }
+}
+
+/// What a tab says while the pointer rests on it, as Slint's tab does: the
+/// open tab is the handle that drags its panel, another one is chosen by a
+/// click, and the tab of a floating window names the panel it carries.
+fn tab_tooltip(owner: &DockWindow, tab: &DockTab) -> String {
+    match (owner, tab.active) {
+        (DockWindow::Floating(_), _) => tab.title.clone(),
+        (_, true) => format!("Drag to dock {}", tab.title),
+        (_, false) => format!("Select {}", tab.title),
+    }
+}
+
+/// What the redock button of a floating window says it does.
+fn redock_tooltip(frame: &DockFrame) -> String {
+    let DockWindow::Floating(panel) = &frame.owner else {
+        return String::new();
+    };
+    frame
+        .leaves
+        .iter()
+        .flat_map(|leaf| &leaf.tabs)
+        .find(|tab| &tab.panel_id == panel)
+        .map(|tab| format!("Dock {} back into the main window", tab.title))
+        .unwrap_or_default()
 }
 
 fn set_rect(commands: &mut UiPresentationCommands, element: UiElementId, rect: [f32; 4]) {

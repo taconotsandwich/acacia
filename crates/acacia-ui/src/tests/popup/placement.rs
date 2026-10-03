@@ -235,3 +235,53 @@ fn a_point_anchor_is_a_box_of_no_size() {
         "half of an extent of nothing is nothing"
     );
 }
+
+#[test]
+fn a_popup_placed_on_its_side_is_shifted_into_view_and_never_flipped() {
+    // The same ten pixels above the anchor that flip a popup that may flip.
+    let near_the_top = [80.0, 10.0, 40.0, 20.0];
+    let placed = crate::popup::place_popup_on_side(
+        near_the_top,
+        SIZE,
+        VIEWPORT,
+        placement(UiPopupSide::Top, UiPopupAlignment::Start),
+    );
+
+    assert_eq!(placed.side, UiPopupSide::Top, "it stays on the side it was drawn for");
+    assert_eq!(placed.origin, [80.0, 0.0], "and is shifted down into view");
+}
+
+#[test]
+fn the_slide_is_how_far_the_shift_moved_the_popup() {
+    let cornered = [170.0, 20.0, 40.0, 20.0];
+    let placed = place_popup(
+        cornered,
+        SIZE,
+        [200.0, 60.0],
+        placement(UiPopupSide::Top, UiPopupAlignment::Start),
+    );
+    assert_eq!(placed.slide, [-30.0, 10.0], "from [170, -10] to [140, 0]");
+
+    let roomy = place_popup(
+        ANCHOR,
+        SIZE,
+        VIEWPORT,
+        placement(UiPopupSide::Bottom, UiPopupAlignment::Start),
+    );
+    assert_eq!(roomy.slide, [0.0, 0.0], "a popup with room is not moved");
+}
+
+#[test]
+fn a_popup_lands_on_whole_pixels() {
+    // A 25-wide anchor centres a 60-wide popup at 62.5 across.
+    let odd = [80.0, 90.0, 25.0, 20.0];
+    let placed = place_popup(
+        odd,
+        SIZE,
+        VIEWPORT,
+        placement(UiPopupSide::Bottom, UiPopupAlignment::Center),
+    );
+
+    assert_eq!(placed.origin, [63.0, 110.0]);
+    assert_eq!(placed.slide, [0.5, 0.0], "and has moved it by the half");
+}

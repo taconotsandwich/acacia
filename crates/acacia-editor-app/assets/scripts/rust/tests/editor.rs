@@ -377,3 +377,6 @@ mod build;
 
 #[path = "editor/transport.rs"]
 mod transport;
+
+#[path = "editor/tooltips.rs"]
+mod tooltips;

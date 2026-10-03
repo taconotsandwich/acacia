@@ -54,6 +54,11 @@ impl Hierarchy {
             && event.kind() == UiActionKind::PointerDown
             && matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer)) if pointer.button == UiPointerButton::Secondary)
         {
+            // The disclosure chevron keeps its secondary press, as Slint's
+            // does: it raises no menu and leaves the selection alone.
+            if id == "hierarchy-disclosure" {
+                return None;
+            }
             // Only a row raises the menu, as in Slint: a press that misses
             // every row targets nothing and leaves the selection alone.
             self.target = None;
