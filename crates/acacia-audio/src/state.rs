@@ -153,6 +153,8 @@ impl AudioRuntimeControl {
         capacity: usize,
         diagnostics: AudioDiagnostics,
         reclaim_rx: ReclaimReceiver,
+        clock: Arc<crate::DspClock>,
+        limits: crate::RenderLimits,
     ) -> Result<Arc<crate::stream::worker::StreamDriver>, crate::AudioError> {
         let mut streams = self
             .streams
@@ -165,6 +167,8 @@ impl AudioRuntimeControl {
             capacity,
             diagnostics,
             reclaim_rx,
+            clock,
+            limits,
         )?);
         *streams = Some(Arc::clone(&driver));
         Ok(driver)

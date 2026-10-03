@@ -115,7 +115,7 @@ impl DecodedStream {
         result.map(|_| ())
     }
 
-    pub(super) fn pump(&mut self, budget: usize) -> Result<usize, AudioError> {
+    pub(super) fn pump(&mut self, budget: usize, manual: bool) -> Result<usize, AudioError> {
         self.service_restart()?;
         if self.ended && self.input.is_empty() {
             return Ok(0);
@@ -123,7 +123,12 @@ impl DecodedStream {
         let Some(decoder) = self.decoder.as_mut() else {
             return Ok(0);
         };
-        if self.producer.buffered_frames() >= self.producer.capacity_frames().div_ceil(2) {
+        let target = if manual {
+            self.producer.capacity_frames()
+        } else {
+            self.producer.capacity_frames().div_ceil(2)
+        };
+        if self.producer.buffered_frames() >= target {
             return Ok(0);
         }
         let channels = usize::from(self.producer.channels());
@@ -176,6 +181,10 @@ impl DecodedStream {
         if self.ended && self.input.is_empty() {
             self.finish();
         }
-        Ok(decoded)
+        Ok(if manual {
+            decoded.max(written.min(budget))
+        } else {
+            decoded
+        })
     }
 }

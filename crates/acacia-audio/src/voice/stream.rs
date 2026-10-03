@@ -64,63 +64,17 @@ pub(crate) fn streaming_voice_with_drift(
         .checked_add(999)?
         / 1_000;
     let capacity_frames = usize::try_from(capacity_frames_u64.max(1)).ok()?;
-    streaming_voice_with_capacity(sample_rate, channels, capacity_frames, drift)
-}
-
-pub(crate) fn streaming_voice_with_capacity(
-    sample_rate: u32,
-    channels: u16,
-    capacity_frames: usize,
-    drift: Option<AudioInputDriftOptions>,
-) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
-    let capacity_samples = capacity_frames.checked_mul(usize::from(channels))?;
-
-    let slots = allocate(capacity_samples, || AtomicU32::new(0.0f32.to_bits()))?;
-    let decoded = allocate(capacity_samples, || 0.0)?;
-
-    let ring = Arc::new(StreamingVoiceRing {
-        drift: drift.map(|options| {
-            DriftMeter::new(
-                options,
-                capacity_frames.div_ceil(4).min(u32::MAX as usize) as u32,
-            )
-        }),
-        slots,
-        capacity_frames,
+    streaming_voice_with_capacity(
         sample_rate,
         channels,
-        read_position: AtomicU64::new(0),
-        write_position: AtomicU64::new(0),
-        flush_position: AtomicU64::new(0),
-        control: AtomicU64::new(INITIAL_GENERATION),
-        ended_generation: AtomicU64::new(0),
-        consumer_ended_generation: AtomicU64::new(0),
-        consumed_frames: AtomicU64::new(0),
-        playback: playback::PlaybackCursor::default(),
-        deferred_playback: AtomicBool::new(false),
-        pending_playback: AtomicUsize::new(0),
-        underrun_frames: AtomicU64::new(0),
-        consumer_claimed: AtomicBool::new(false),
-        consumer_active: AtomicBool::new(false),
-        primed: Arc::new(AtomicBool::new(false)),
-    });
-
-    Some((
-        StreamingVoiceProducer {
-            ring: Arc::clone(&ring),
-            write_position: 0,
-            generation: INITIAL_GENERATION,
-            finished: false,
-        },
-        StreamingVoiceConsumer {
-            trace: None,
-            drift: drift.map(|_| Box::default()),
-            ring,
-            delivery: None,
-            decoded,
-        },
-    ))
+        capacity_frames,
+        capacity_frames,
+        drift,
+    )
 }
+
+mod buffer;
+pub(crate) use buffer::streaming_voice_with_capacity;
 
 struct StreamingVoiceRing {
     drift: Option<DriftMeter>,
@@ -391,6 +345,7 @@ impl fmt::Debug for StreamingVoiceProducer {
 }
 
 pub struct StreamingVoiceConsumer {
+    decoder: Option<manual::DecoderRefill>,
     trace: Option<crate::command_capture::stream::StreamTrace>,
     drift: Option<Box<DriftController>>,
     ring: Arc<StreamingVoiceRing>,
@@ -401,8 +356,8 @@ pub struct StreamingVoiceConsumer {
 }
 
 impl StreamingVoiceConsumer {
-    pub(crate) fn priming_signal(&self) -> Arc<AtomicBool> {
-        Arc::clone(&self.ring.primed)
+    pub(crate) fn priming_signal(&self) -> manual::PrimingSignal {
+        manual::PrimingSignal::new(Arc::clone(&self.ring.primed), self.decoder.clone())
     }
 
     #[cfg(test)]
@@ -414,6 +369,7 @@ impl StreamingVoiceConsumer {
     /// one consumer and claiming consumes it, so a claim always succeeds.
     fn claim_unrecorded(self) -> StreamingVoiceSource {
         let Self {
+            decoder,
             trace,
             drift,
             ring,
@@ -435,6 +391,7 @@ impl StreamingVoiceConsumer {
             (0, 0)
         };
         StreamingVoiceSource {
+            decoder,
             trace,
             read_started: false,
             restart: None,
@@ -463,6 +420,7 @@ impl fmt::Debug for StreamingVoiceConsumer {
 }
 
 pub struct StreamingVoiceSource {
+    decoder: Option<manual::DecoderRefill>,
     trace: Option<crate::command_capture::stream::StreamTrace>,
     read_started: bool,
     restart: Option<Box<restart::RestartReader>>,
@@ -486,6 +444,7 @@ impl StreamingVoiceSource {
 mod monitor;
 pub(crate) mod playback;
 pub(crate) use playback::StreamPlaybackRoute;
+pub(crate) mod manual;
 mod read;
 mod recording;
 mod restart;

@@ -145,6 +145,7 @@ impl StreamReplayRegistry {
             format.sample_rate,
             format.channels,
             format.capacity_frames,
+            format.decoded_capacity_frames,
             None,
         )
         .ok_or_else(|| {
@@ -231,10 +232,10 @@ fn validate(event: &RecordedStreamEvent, format: RecordedStream) -> Result<(), A
             ended,
             ..
         } => {
-            *received <= (*requested).min(format.capacity_frames)
+            *received <= (*requested).min(format.decoded_capacity_frames)
                 && *received <= pcm_bits.len() / usize::from(format.channels)
                 && pcm_bits.len().is_multiple_of(usize::from(format.channels))
-                && pcm_bits.len() / usize::from(format.channels) <= format.capacity_frames
+                && pcm_bits.len() / usize::from(format.channels) <= format.decoded_capacity_frames
                 && (*status != RecordedStreamReadStatus::Flushed || (*received == 0 && !ended))
                 && (!changed || *status == RecordedStreamReadStatus::Flushed)
                 && (*status != RecordedStreamReadStatus::Ended || *ended)

@@ -11,6 +11,11 @@ pub(super) struct RestartReader {
 }
 
 impl StreamingVoiceSource {
+    pub(super) fn awaiting_restart(&self) -> bool {
+        self.restart
+            .as_ref()
+            .is_some_and(|reader| reader.signal.generation(reader.request).is_none())
+    }
     pub(crate) fn set_restart_prefix(
         &mut self,
         prefix: Arc<[f32]>,
@@ -71,10 +76,11 @@ impl StreamingVoiceSource {
     }
 
     pub(super) fn pull_restart_input(&mut self, requested_frames: usize) -> StreamingRead {
+        self.refill_manual(1);
         self.synchronize_restart();
         let channels = usize::from(self.ring.channels);
         let missing = requested_frames
-            .min(self.ring.capacity_frames)
+            .min(self.decoded.len() / channels)
             .saturating_sub(self.decoded_frames);
         let start = self.decoded_frames * channels;
         // Taking the buffer splits its borrow from `self`; an empty boxed

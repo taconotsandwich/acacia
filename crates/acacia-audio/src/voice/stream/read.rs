@@ -51,10 +51,12 @@ impl StreamingVoiceSource {
 
     /// Whether the producer has queued enough frames to start playback.
     pub(super) fn is_primed_inner(&self) -> bool {
+        self.refill_manual(1);
         self.restart.is_some() || self.ring.primed.load(Ordering::Acquire)
     }
 
     pub(super) fn synchronize_resample_generation_inner(&mut self) -> Option<bool> {
+        self.refill_manual(1);
         if self.restart.is_some() {
             self.synchronize_restart();
             return Some(false);
@@ -90,7 +92,8 @@ impl StreamingVoiceSource {
         if self.restart.is_some() {
             return self.pull_restart_input(requested_frames);
         }
-        let requested_frames = requested_frames.min(self.ring.capacity_frames);
+        let requested_frames =
+            requested_frames.min(self.decoded.len() / usize::from(self.ring.channels));
         let missing_frames = requested_frames.saturating_sub(self.decoded_frames);
         let frames_to_pull = if self.input_ended { 0 } else { missing_frames };
         let channels = usize::from(self.ring.channels);
@@ -193,6 +196,33 @@ impl StreamingVoiceSource {
     }
 
     pub(super) fn read_interleaved_inner(
+        &mut self,
+        output: &mut [f32],
+        requested_frames: usize,
+        stop_on_generation_change: bool,
+        commit_on_read: bool,
+        after_first_frame: impl FnOnce(),
+    ) -> StreamingRead {
+        if self.manual_decoder() {
+            self.read_manual(
+                output,
+                requested_frames,
+                stop_on_generation_change,
+                commit_on_read,
+                after_first_frame,
+            )
+        } else {
+            self.read_interleaved_once(
+                output,
+                requested_frames,
+                stop_on_generation_change,
+                commit_on_read,
+                after_first_frame,
+            )
+        }
+    }
+
+    pub(super) fn read_interleaved_once(
         &mut self,
         output: &mut [f32],
         requested_frames: usize,

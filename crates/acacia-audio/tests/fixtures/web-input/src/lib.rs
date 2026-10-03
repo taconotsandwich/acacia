@@ -11,6 +11,7 @@ use acacia_audio::{
 use acacia_loader::plugin::AssetLoaderPlugin;
 use wasm_bindgen::prelude::*;
 
+mod manual_stream;
 mod midi;
 mod output_mode;
 

@@ -43,7 +43,13 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
     let (notice_tx, notice_rx) = crossbeam_channel::bounded(4);
     let diagnostics = AudioDiagnostics::default();
     let driver = control
-        .stream_driver(2, diagnostics.clone(), reclaim_rx.clone())
+        .stream_driver(
+            2,
+            diagnostics.clone(),
+            reclaim_rx.clone(),
+            Arc::new(crate::DspClock::new(48_000)),
+            crate::RenderLimits::new(512, 2),
+        )
         .unwrap();
     let first_generation = control.begin_generation();
     reclaim_tx
@@ -69,7 +75,15 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
     assert!(weak.upgrade().is_some());
     let second_generation = control.begin_generation();
     assert_ne!(first_generation, second_generation);
-    let next = control.stream_driver(2, diagnostics, reclaim_rx).unwrap();
+    let next = control
+        .stream_driver(
+            2,
+            diagnostics,
+            reclaim_rx,
+            Arc::new(crate::DspClock::new(48_000)),
+            crate::RenderLimits::new(512, 2),
+        )
+        .unwrap();
     assert!(Arc::ptr_eq(&weak.upgrade().unwrap(), &next));
     reclaim_tx
         .push(Reclaim::Effect(crate::dsp::chain::PreparedEffect::new(
@@ -125,7 +139,14 @@ fn wav_open(source: StreamSource, looping: bool) -> StreamOpen {
 #[cfg(feature = "wav")]
 fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
-    let driver = StreamDriver::new(1, AudioDiagnostics::default(), reclaim_rx).unwrap();
+    let driver = StreamDriver::new(
+        1,
+        AudioDiagnostics::default(),
+        reclaim_rx,
+        Arc::new(crate::DspClock::new(48_000)),
+        crate::RenderLimits::new(512, 2),
+    )
+    .unwrap();
     let source = wav_source();
     let (consumer, _) = driver.open(wav_open(source.clone(), true)).unwrap();
     let (done, finished) = crossbeam_channel::bounded(1);
@@ -146,7 +167,14 @@ fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
 #[cfg(feature = "wav")]
 fn a_replacement_may_take_one_extra_slot_per_voice() {
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
-    let driver = StreamDriver::new(1, AudioDiagnostics::default(), reclaim_rx).unwrap();
+    let driver = StreamDriver::new(
+        1,
+        AudioDiagnostics::default(),
+        reclaim_rx,
+        Arc::new(crate::DspClock::new(48_000)),
+        crate::RenderLimits::new(512, 2),
+    )
+    .unwrap();
     let source = wav_source();
     let first = driver.open(wav_open(source.clone(), false)).unwrap();
     assert!(matches!(
@@ -160,4 +188,40 @@ fn a_replacement_may_take_one_extra_slot_per_voice() {
     ));
     drop(replacement);
     drop(first);
+}
+
+#[test]
+#[cfg(feature = "wav")]
+fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped() {
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
+    let driver = StreamDriver::new(
+        1,
+        AudioDiagnostics::default(),
+        reclaim_rx,
+        Arc::new(crate::DspClock::new(48_000)),
+        crate::RenderLimits::new(256, 2),
+    )
+    .unwrap();
+    let (producer, consumer) = crate::streaming_voice_with_latency(48_000, 1, 1).unwrap();
+    let request = StreamRequest {
+        restart: None,
+        decode_frames: 128,
+        source: wav_source(),
+        codec: AudioCodec::Wav,
+        source_rate: 48_000,
+        start_frame: 0,
+        looping: false,
+        loop_region: None,
+        release: None,
+        producer,
+        permit: StreamPermit::acquire(&driver.count, 1).unwrap(),
+    };
+    driver.shutdown();
+    assert!(matches!(
+        driver.enqueue(request),
+        Err(AudioError::CommandQueueFull)
+    ));
+    assert_eq!(driver.count.load(Ordering::Acquire), 0);
+    assert!(driver.shared.state.lock().unwrap().receiver.is_empty());
+    drop(consumer);
 }

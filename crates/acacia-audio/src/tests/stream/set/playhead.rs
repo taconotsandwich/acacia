@@ -52,7 +52,7 @@ fn engine() -> MixerEngine {
 
 fn fill(set: &mut StreamSet) {
     for _ in 0..8 {
-        set.pump(1_024);
+        set.pump(1_024, false);
     }
 }
 
@@ -108,7 +108,7 @@ fn render(engine: &mut MixerEngine, set: &mut StreamSet, frames: usize) -> Vec<f
     for block in output.chunks_mut(64) {
         engine.render(block, block.len(), 1, RATE);
         engine.advance_clock(block.len() as u64);
-        set.pump(1_024);
+        set.pump(1_024, false);
     }
     output
 }
@@ -175,7 +175,7 @@ fn a_seek_on_a_plain_stream_reopens_the_decoder_and_reports_clip_seconds() {
     );
     assert_eq!(monitor.poll_marker(), None);
     assert_eq!(engine.drain_reclaims(), 1);
-    set.pump(0);
+    set.pump(0, false);
     assert_eq!(count.load(Ordering::Acquire), 1);
 }
 
@@ -198,7 +198,7 @@ fn a_seek_inside_a_looping_region_reopens_it_and_still_keys_off_into_the_outro()
         assert_eq!(*sample, ramp(100 + (20 + frame - 2) % 100), "frame {frame}");
     }
     assert_eq!(engine.drain_reclaims(), 2);
-    set.pump(0);
+    set.pump(0, false);
     assert_eq!(count.load(Ordering::Acquire), 1);
 
     engine

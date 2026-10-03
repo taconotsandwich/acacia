@@ -126,7 +126,14 @@ fn mixed_plays(default_mix_matrix: Option<crate::ChannelMixMatrix>) {
         let diagnostics = AudioDiagnostics::default();
         let (reclaim_tx, reclaim_rx) = reclaim_channel(PLAYS);
         let mut mixer = MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim_tx);
-        let driver = StreamDriver::new(PLAYS / 2, diagnostics.clone(), reclaim_rx).unwrap();
+        let driver = StreamDriver::new(
+            PLAYS / 2,
+            diagnostics.clone(),
+            reclaim_rx,
+            Arc::new(crate::DspClock::new(48_000)),
+            crate::RenderLimits::new(512, 2),
+        )
+        .unwrap();
         let pcm = signal(buffer_rate);
         let encoded = wav(44_100);
         let mut commands = Vec::with_capacity(PLAYS);

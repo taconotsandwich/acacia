@@ -19,7 +19,9 @@ pub(super) fn oscillator(id: u32, pan: f32) -> AudioCommand {
 
 pub(super) fn group(run: &Run) -> (Arc<GroupStart>, Arc<AtomicBool>) {
     let ready = Arc::new(AtomicBool::new(false));
-    let gate = Arc::new(GroupStart::new(vec![Arc::clone(&ready)]));
+    let gate = Arc::new(GroupStart::new(vec![
+        crate::voice::stream::manual::PrimingSignal::new(Arc::clone(&ready), None),
+    ]));
     run.audio
         .try_send(AudioCommand::PlayGroup(crate::command::VoiceGroup {
             commands: vec![Some(oscillator(40, -0.5)), Some(oscillator(41, 0.5))]

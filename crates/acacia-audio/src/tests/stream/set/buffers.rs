@@ -31,10 +31,10 @@ fn worker_round_honors_each_streams_decode_quantum_without_starving_its_neighbor
     let mut set = StreamSet::new(2, AudioDiagnostics::default());
     let small = configured_stream(&mut set, &count, 128, 48_000);
     let large = configured_stream(&mut set, &count, 4096, 48_000);
-    assert_eq!(set.pump_round(), 128 + 4096);
+    assert_eq!(set.pump_round(false), 128 + 4096);
     assert_eq!(small.monitor().buffered_frames(), 128);
     assert_eq!(large.monitor().buffered_frames(), 4096);
-    assert_eq!(set.pump_round(), 128 + 4096);
+    assert_eq!(set.pump_round(false), 128 + 4096);
     assert_eq!(small.monitor().buffered_frames(), 256);
     assert_eq!(large.monitor().buffered_frames(), 8192);
 }
@@ -74,7 +74,7 @@ fn small_and_large_refills_match_buffered_duration_and_pcm() {
                 .unwrap();
             let expected = (48_000_u64 * 48_000).div_ceil(u64::from(rate)) as usize;
             for callback in 0..expected.div_ceil(333) + 1 {
-                while set.pump_round() > 0 {}
+                while set.pump_round(false) > 0 {}
                 let mut actual = [0.0; 333];
                 let mut reference = [0.0; 333];
                 let operations = measure_memory_operations(|| {

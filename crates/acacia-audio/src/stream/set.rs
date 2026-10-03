@@ -101,15 +101,15 @@ impl OpenStream {
         }
     }
 
-    fn pump(&mut self, budget: usize) -> Result<usize, AudioError> {
+    fn pump(&mut self, budget: usize, manual: bool) -> Result<usize, AudioError> {
         if let Some(release) = &mut self.release
             && !release.ready()
         {
-            return release.pump(budget);
+            return release.pump(budget, manual);
         }
-        let decoded = self.body.pump(budget)?;
+        let decoded = self.body.pump(budget, manual)?;
         let tail = if let Some(release) = &mut self.release {
-            release.pump(budget.saturating_sub(decoded))?
+            release.pump(budget.saturating_sub(decoded), manual)?
         } else {
             0
         };
@@ -153,7 +153,7 @@ impl StreamSet {
         self.pending_open_cost = self.pending_open_cost.saturating_add(stopwatch.elapsed());
     }
 
-    pub(crate) fn pump(&mut self, mut budget_frames: usize) -> usize {
+    pub(crate) fn pump(&mut self, mut budget_frames: usize, manual: bool) -> usize {
         let stopwatch = Stopwatch::start();
         let had_work = !self.pending_open_cost.is_zero() || self.slots.iter().any(Option::is_some);
         let initial_budget = budget_frames;
@@ -167,7 +167,7 @@ impl StreamSet {
                 continue;
             }
             if budget_frames > 0 {
-                match stream.pump(budget_frames.min(stream.decode_frames)) {
+                match stream.pump(budget_frames.min(stream.decode_frames), manual) {
                     Ok(decoded) => budget_frames -= decoded,
                     Err(_) => {
                         self.diagnostics.reject_voice();
@@ -187,14 +187,14 @@ impl StreamSet {
 
     /// Give each open stream one configured decode quantum, rotating the first
     /// stream each round. Replacement streams also receive their own budget.
-    pub(crate) fn pump_round(&mut self) -> usize {
+    pub(crate) fn pump_round(&mut self, manual: bool) -> usize {
         let budget = self
             .slots
             .iter()
             .flatten()
             .map(|stream| stream.decode_frames)
             .sum();
-        self.pump(budget)
+        self.pump(budget, manual)
     }
 
     pub(crate) fn clear(&mut self) {

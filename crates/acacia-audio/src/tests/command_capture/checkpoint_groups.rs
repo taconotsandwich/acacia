@@ -147,7 +147,9 @@ fn command_capture_checkpoint_keeps_scheduled_and_independent_group_gates_separa
     let mut signals = Vec::new();
     for group in 0..2 {
         let signal = Arc::new(AtomicBool::new(false));
-        let gate = Arc::new(GroupStart::new(vec![Arc::clone(&signal)]));
+        let gate = Arc::new(GroupStart::new(vec![
+            crate::voice::stream::manual::PrimingSignal::new(Arc::clone(&signal), None),
+        ]));
         let commands = (0..2)
             .map(|member| {
                 let mut command = groups::oscillator(40 + group * 2 + member, group as f32 - 0.5);

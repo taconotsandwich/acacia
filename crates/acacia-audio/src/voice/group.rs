@@ -29,7 +29,7 @@ pub(crate) enum GroupStartState {
 pub(crate) struct GroupStart {
     pub(crate) id: u64,
     pub(crate) readiness: crate::command_capture::decision::DecisionTrace,
-    producers: Box<[Arc<AtomicBool>]>,
+    producers: Box<[crate::voice::stream::manual::PrimingSignal]>,
     sample: AtomicU64,
     started_frame: AtomicU64,
     terminal_frame: AtomicU64,
@@ -37,7 +37,7 @@ pub(crate) struct GroupStart {
 }
 
 impl GroupStart {
-    pub(crate) fn new(producers: Vec<Arc<AtomicBool>>) -> Self {
+    pub(crate) fn new(producers: Vec<crate::voice::stream::manual::PrimingSignal>) -> Self {
         static NEXT_ID: AtomicU64 = AtomicU64::new(1);
         Self {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
@@ -133,7 +133,7 @@ impl GroupStart {
         self.readiness.query(|| {
             self.producers
                 .iter()
-                .all(|primed| primed.load(Ordering::Acquire))
+                .all(crate::voice::stream::manual::PrimingSignal::ready)
         })
     }
 

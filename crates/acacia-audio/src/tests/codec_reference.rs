@@ -188,7 +188,14 @@ fn measure_flac_seek(rate: u32, channels: u16) {
     write_signal(&steady_clip, 48_000, 2);
     let diagnostics = crate::mixer::diagnostics::AudioDiagnostics::default();
     let (_reclaim_tx, reclaim_rx) = crate::mixer::reclaim::reclaim_channel(2);
-    let driver = StreamDriver::new(2, diagnostics.clone(), reclaim_rx).unwrap();
+    let driver = StreamDriver::new(
+        2,
+        diagnostics.clone(),
+        reclaim_rx,
+        std::sync::Arc::new(crate::DspClock::new(48_000)),
+        crate::RenderLimits::new(512, 2),
+    )
+    .unwrap();
     let (steady, _) = driver
         .open(StreamOpen {
             decode_frames: 1024,

@@ -129,12 +129,18 @@ impl AudioState {
         use crate::stream::worker::StreamDriver;
         if self.streams.is_none() {
             let capacity = self.runtime_config.max_stream_voices as usize;
+            let limits = self.render_resources().map_or_else(
+                || crate::RenderLimits::new(self.runtime_config.buffer_size as usize, 2),
+                |resources| resources.limits,
+            );
             #[cfg(not(target_arch = "wasm32"))]
             if let Some(control) = &self.runtime_control {
                 self.streams = Some(control.stream_driver(
                     capacity,
                     self.diagnostics.clone(),
                     self.reclaim_rx.clone(),
+                    Arc::clone(&self.clock),
+                    limits,
                 )?);
             }
             if self.streams.is_none() {
@@ -142,6 +148,8 @@ impl AudioState {
                     capacity,
                     self.diagnostics.clone(),
                     self.reclaim_rx.clone(),
+                    Arc::clone(&self.clock),
+                    limits,
                 )?));
             }
         }

@@ -64,7 +64,7 @@ fn refill_preserves_native_frames_across_partial_reads() {
         let mut output = Vec::new();
         let mut ended = false;
         for _ in 0..1_000 {
-            set.pump(257);
+            set.pump(257, false);
             let mut buffer = [0.0; 113];
             let mut read = None;
             let operations = measure_memory_operations(|| {
@@ -85,7 +85,7 @@ fn refill_preserves_native_frames_across_partial_reads() {
             assert_eq!(*sample, frame as f32 / 4096.0, "frame {frame}");
         }
         drop(source);
-        set.pump(0);
+        set.pump(0, false);
         assert!(set.is_empty());
         assert_eq!(count.load(Ordering::Acquire), 0);
     }
@@ -100,7 +100,7 @@ fn looping_seeks_on_worker_and_releases_capacity_after_consumer_drop() {
     let mut source = consumer.claim();
     let mut output = Vec::new();
     for _ in 0..10 {
-        set.pump(1_024);
+        set.pump(1_024, false);
         let mut buffer = [0.0; 50];
         let read = source.read_interleaved(&mut buffer, 50);
         assert_ne!(read.status, StreamingReadStatus::Ended);
@@ -110,7 +110,7 @@ fn looping_seeks_on_worker_and_releases_capacity_after_consumer_drop() {
         assert!((*sample - ((frame + 75) % 100) as f32 / 100.0).abs() < 1e-6);
     }
     drop(source);
-    set.pump(0);
+    set.pump(0, false);
     assert!(StreamPermit::acquire(&count, 1).is_ok());
 }
 
@@ -121,7 +121,7 @@ fn short_and_empty_streams_finish_without_waiting_for_the_priming_threshold() {
         let count = Arc::new(AtomicUsize::new(0));
         let consumer = enqueue(&mut set, &count, frames, 48_000, false, 0);
         let mut source = consumer.claim();
-        set.pump(1_024);
+        set.pump(1_024, false);
         let mut buffer = [0.0; 16];
         let read = source.read_interleaved(&mut buffer, 16);
         assert_eq!(read.frames_read, frames);

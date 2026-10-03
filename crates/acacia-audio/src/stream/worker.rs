@@ -1,12 +1,12 @@
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use crossbeam_channel::{Receiver, Sender};
 
 use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
-use crate::voice::stream::{StreamingVoiceConsumer, streaming_voice_with_latency};
-use crate::{AudioCodec, AudioError};
+use crate::voice::stream::{StreamingVoiceConsumer, streaming_voice_with_capacity};
+use crate::{AudioCodec, AudioError, DspClock, RenderLimits};
 
 use super::decoder::codec_enabled;
 use super::set::{StreamPermit, StreamRequest, StreamSet};
@@ -31,14 +31,18 @@ pub(crate) struct StreamDriver {
     count: Arc<AtomicUsize>,
     capacity: usize,
     stopped: Arc<AtomicBool>,
+    shared: Arc<SharedDriver>,
+    decoded_frames: usize,
     #[cfg(not(target_arch = "wasm32"))]
     thread: std::sync::Mutex<Option<std::thread::JoinHandle<()>>>,
-    #[cfg(target_arch = "wasm32")]
-    web: std::sync::Mutex<WebDriver>,
 }
 
-#[cfg(target_arch = "wasm32")]
-struct WebDriver {
+pub(crate) struct SharedDriver {
+    clock: Arc<DspClock>,
+    state: Mutex<DriverState>,
+}
+
+struct DriverState {
     receiver: Receiver<StreamRequest>,
     set: StreamSet,
     reclaim_rx: ReclaimReceiver,
@@ -49,6 +53,8 @@ impl StreamDriver {
         capacity: usize,
         diagnostics: AudioDiagnostics,
         reclaim_rx: ReclaimReceiver,
+        clock: Arc<DspClock>,
+        limits: RenderLimits,
     ) -> Result<Self, AudioError> {
         let capacity = capacity.clamp(1, 256);
         // A seek or loop change opens a replacement stream while the old one
@@ -56,27 +62,37 @@ impl StreamDriver {
         let (sender, receiver) = crossbeam_channel::bounded(2 * capacity);
         let set = StreamSet::new(2 * capacity, diagnostics);
         let stopped = Arc::new(AtomicBool::new(false));
+        let shared = Arc::new(SharedDriver {
+            clock,
+            state: Mutex::new(DriverState {
+                receiver,
+                set,
+                reclaim_rx,
+            }),
+        });
         #[cfg(not(target_arch = "wasm32"))]
         let closing = Arc::clone(&stopped);
+        #[cfg(not(target_arch = "wasm32"))]
+        let decoding = Arc::clone(&shared);
         #[cfg(not(target_arch = "wasm32"))]
         let thread = std::thread::Builder::new()
             .name("acacia-audio-stream".into())
             .spawn(move || {
-                run(set, receiver, reclaim_rx, closing);
+                run(decoding, closing);
             })?;
         Ok(Self {
             sender,
             count: Arc::new(AtomicUsize::new(0)),
             capacity,
             stopped,
+            shared,
+            decoded_frames: RenderLimits {
+                max_source_channels: 1,
+                ..limits.normalized()
+            }
+            .decoded_capacity(),
             #[cfg(not(target_arch = "wasm32"))]
             thread: std::sync::Mutex::new(Some(thread)),
-            #[cfg(target_arch = "wasm32")]
-            web: std::sync::Mutex::new(WebDriver {
-                receiver,
-                set,
-                reclaim_rx,
-            }),
         })
     }
 
@@ -128,37 +144,67 @@ impl StreamDriver {
             )));
         }
         let permit = StreamPermit::acquire(&self.count, permit_cap)?;
-        let (producer, consumer) =
-            streaming_voice_with_latency(open.source_rate, open.channels, open.latency_ms)
-                .ok_or(AudioError::InvalidClipMetadata)?;
+        let ring_frames = usize::try_from(
+            (u64::from(open.source_rate) * u64::from(open.latency_ms)).div_ceil(1000),
+        )
+        .map_err(|_| AudioError::InvalidClipMetadata)?;
+        let (producer, mut consumer) = streaming_voice_with_capacity(
+            open.source_rate,
+            open.channels,
+            ring_frames,
+            self.decoded_frames,
+            None,
+        )
+        .ok_or(AudioError::InvalidClipMetadata)?;
+        consumer.set_decoder(Arc::downgrade(&self.shared), Arc::clone(&self.shared.clock));
         let (release, release_consumer) = if open
             .loop_region
             .as_ref()
             .is_some_and(|region| region.end < open.total_frames)
         {
-            let (producer, consumer) =
-                streaming_voice_with_latency(open.source_rate, open.channels, open.latency_ms)
-                    .ok_or(AudioError::InvalidClipMetadata)?;
+            let (producer, mut consumer) = streaming_voice_with_capacity(
+                open.source_rate,
+                open.channels,
+                ring_frames,
+                self.decoded_frames,
+                None,
+            )
+            .ok_or(AudioError::InvalidClipMetadata)?;
+            consumer.set_decoder(Arc::downgrade(&self.shared), Arc::clone(&self.shared.clock));
             (Some(producer), Some(consumer))
         } else {
             (None, None)
         };
-        self.sender
-            .try_send(StreamRequest {
-                restart,
-                decode_frames: open.decode_frames as usize,
-                source: open.source,
-                codec: open.codec,
-                source_rate: open.source_rate,
-                start_frame: open.start_frame,
-                looping: open.looping,
-                loop_region: open.loop_region,
-                release,
-                producer,
-                permit,
-            })
-            .map_err(|_| AudioError::CommandQueueFull)?;
+        self.enqueue(StreamRequest {
+            restart,
+            decode_frames: open.decode_frames as usize,
+            source: open.source,
+            codec: open.codec,
+            source_rate: open.source_rate,
+            start_frame: open.start_frame,
+            looping: open.looping,
+            loop_region: open.loop_region,
+            release,
+            producer,
+            permit,
+        })?;
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(thread) = self.thread.lock().expect("audio stream worker").as_ref() {
+            thread.thread().unpark();
+        }
         Ok((consumer, release_consumer))
+    }
+
+    fn enqueue(&self, request: StreamRequest) -> Result<(), AudioError> {
+        // The receiver is shared with manual rendering and outlives worker
+        // shutdown. Admission must serialize with the final queue drain.
+        let _state = self.shared.state.lock().expect("audio stream admission");
+        if self.stopped.load(Ordering::Acquire) {
+            return Err(AudioError::CommandQueueFull);
+        }
+        self.sender
+            .try_send(request)
+            .map_err(|_| AudioError::CommandQueueFull)
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -166,15 +212,7 @@ impl StreamDriver {
         if self.stopped.load(Ordering::Acquire) {
             return;
         }
-        let mut web = self
-            .web
-            .lock()
-            .expect("web stream pump is game-thread owned");
-        while let Ok(request) = web.receiver.try_recv() {
-            web.set.open(request);
-        }
-        drain_reclaims(&web.reclaim_rx);
-        web.set.pump_round();
+        self.shared.pump(false);
     }
 
     pub(crate) fn shutdown(&self) {
@@ -186,14 +224,12 @@ impl StreamDriver {
             .expect("audio stream worker shutdown")
             .take()
         {
+            thread.thread().unpark();
             let _ = thread.join();
         }
         #[cfg(target_arch = "wasm32")]
         {
-            let mut web = self.web.lock().expect("web stream pump shutdown");
-            while web.receiver.try_recv().is_ok() {}
-            web.set.clear();
-            drain_reclaims(&web.reclaim_rx);
+            self.shared.clear();
         }
     }
 }
@@ -209,45 +245,30 @@ impl Drop for StreamDriver {
 mod tests;
 
 #[cfg(not(target_arch = "wasm32"))]
-fn run(
-    mut set: StreamSet,
-    receiver: Receiver<StreamRequest>,
-    reclaim_rx: ReclaimReceiver,
-    stopped: Arc<AtomicBool>,
-) {
-    use crossbeam_channel::{RecvTimeoutError, TryRecvError};
+fn run(shared: Arc<SharedDriver>, stopped: Arc<AtomicBool>) {
     use std::time::Duration;
-    let mut refilled = false;
     while !stopped.load(Ordering::Acquire) {
-        // Keep filling while decoders make progress. A fixed wait after
-        // every refill cannot sustain many high-playback rate streams.
-        let request = if refilled {
-            receiver.try_recv().map_err(|error| match error {
-                TryRecvError::Empty => RecvTimeoutError::Timeout,
-                TryRecvError::Disconnected => RecvTimeoutError::Disconnected,
-            })
-        } else {
-            receiver.recv_timeout(Duration::from_millis(2))
-        };
-        match request {
-            Ok(request) => set.open(request),
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => {
-                break;
-            }
+        if shared.pump(false) == 0 {
+            std::thread::park_timeout(Duration::from_millis(2));
         }
-        while let Ok(request) = receiver.try_recv() {
-            if stopped.load(Ordering::Acquire) {
-                break;
-            }
-            set.open(request);
-        }
-        drain_reclaims(&reclaim_rx);
-        refilled = set.pump_round() > 0;
     }
-    // Crossbeam retains buffered requests while the sender is alive, even
-    // after its receiver disconnects. Release their permits before joining.
-    while receiver.try_recv().is_ok() {}
-    set.clear();
-    drain_reclaims(&reclaim_rx);
+    shared.clear();
+}
+
+impl SharedDriver {
+    pub(crate) fn pump(&self, manual: bool) -> usize {
+        let mut state = self.state.lock().expect("audio decoder owner");
+        while let Ok(request) = state.receiver.try_recv() {
+            state.set.open(request);
+        }
+        drain_reclaims(&state.reclaim_rx);
+        state.set.pump_round(manual)
+    }
+
+    fn clear(&self) {
+        let mut state = self.state.lock().expect("audio decoder shutdown");
+        while state.receiver.try_recv().is_ok() {}
+        state.set.clear();
+        drain_reclaims(&state.reclaim_rx);
+    }
 }

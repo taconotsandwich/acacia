@@ -17,6 +17,7 @@ pub struct RecordedStream {
     pub sample_rate: u32,
     pub channels: u16,
     pub capacity_frames: usize,
+    pub decoded_capacity_frames: usize,
     pub claimed_cursor: Option<crate::StreamingVoiceCursor>,
 }
 
@@ -283,6 +284,7 @@ impl RecordedStream {
             sample_rate: monitor.sample_rate(),
             channels: monitor.channels(),
             capacity_frames: monitor.capacity_frames(),
+            decoded_capacity_frames: stream.decoded_capacity_frames(),
             claimed_cursor: None,
         })
     }
@@ -294,6 +296,8 @@ impl RecordedStream {
             || usize::from(self.channels) > crate::MAX_AUDIO_CHANNELS
             || self.capacity_frames == 0
             || self.capacity_frames > 16 * 1024 * 1024 / usize::from(self.channels)
+            || self.decoded_capacity_frames < self.capacity_frames
+            || self.decoded_capacity_frames > 16 * 1024 * 1024 / usize::from(self.channels)
             || self
                 .claimed_cursor
                 .is_some_and(|cursor| cursor.generation >= 1 << 62)

@@ -80,7 +80,9 @@ fn command_capture_checkpoint_retains_bridge_progress_and_shared_gates() {
         let (mut transition, ready, _) =
             transitions::waiting(old, 11, true, TransitionLatePolicy::KeepDeadline);
         let bridge_ready = Arc::new(AtomicBool::new(start_bridge));
-        let gate = Arc::new(GroupStart::new(vec![Arc::clone(&bridge_ready)]));
+        let gate = Arc::new(GroupStart::new(vec![
+            crate::voice::stream::manual::PrimingSignal::new(Arc::clone(&bridge_ready), None),
+        ]));
         transition.voices = vec![
             Some(transitions::prepared(90, 0.75, 11)),
             Some(transitions::prepared(91, 0.5, 11)),

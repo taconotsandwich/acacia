@@ -69,6 +69,7 @@ impl StreamingVoiceSource {
             sample_rate: self.ring.sample_rate,
             channels: self.ring.channels,
             capacity_frames: self.ring.capacity_frames,
+            decoded_capacity_frames: self.decoded.len() / usize::from(self.ring.channels),
             claimed_cursor: Some(StreamingVoiceCursor {
                 generation: self.generation,
                 consumed_frames: self.ring.consumed_frames.load(Ordering::Acquire),

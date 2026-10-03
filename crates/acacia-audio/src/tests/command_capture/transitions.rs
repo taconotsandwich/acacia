@@ -40,7 +40,9 @@ pub(super) fn waiting(
     Arc<TransitionProgress>,
 ) {
     let ready = Arc::new(AtomicBool::new(false));
-    let start = Arc::new(GroupStart::new(vec![Arc::clone(&ready)]));
+    let start = Arc::new(GroupStart::new(vec![
+        crate::voice::stream::manual::PrimingSignal::new(Arc::clone(&ready), None),
+    ]));
     let progress = Arc::new(TransitionProgress::new(Arc::clone(&start), at));
     (
         Box::new(VoiceTransition {
@@ -220,7 +222,9 @@ fn command_capture_replay_keeps_transition_instrument_readiness_and_pauses_indep
     let old = old_voice(&mut run);
     let (mut transition, ready, _) = waiting(old, 11, true, TransitionLatePolicy::WaitForReady);
     let instrument_ready = Arc::new(AtomicBool::new(false));
-    let instrument = Arc::new(GroupStart::new(vec![Arc::clone(&instrument_ready)]));
+    let instrument = Arc::new(GroupStart::new(vec![
+        crate::voice::stream::manual::PrimingSignal::new(Arc::clone(&instrument_ready), None),
+    ]));
     transition.voices =
         vec![Some(prepared(90, 0.75, 11)), Some(prepared(91, 0.5, 11))].into_boxed_slice();
     transition.old = vec![old, VoiceId(91)].into_boxed_slice();

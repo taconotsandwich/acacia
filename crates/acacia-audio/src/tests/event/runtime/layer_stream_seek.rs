@@ -11,9 +11,7 @@ pub(super) fn delay_replacement(
     };
     let (producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
     let signal = stream.priming_signal();
-    let gate = Arc::new(crate::voice::group::GroupStart::new(vec![Arc::clone(
-        &signal,
-    )]));
+    let gate = Arc::new(crate::voice::group::GroupStart::new(vec![signal.clone()]));
     if let Some(bridge) = group.bridge.as_mut().filter(|bridge| bridge.slot == member) {
         bridge.start = Arc::new(crate::voice::group::GroupStart::new(vec![signal]));
     }

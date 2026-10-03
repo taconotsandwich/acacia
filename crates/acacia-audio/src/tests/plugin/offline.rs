@@ -4,6 +4,10 @@ use acacia_loader::AssetLoaderPlugin;
 use crate::state::AudioClock;
 use crate::{AudioCommand, AudioConfig, AudioPlugin, AudioState, VoiceId, VoiceSource, VoiceStart};
 
+#[cfg(feature = "wav")]
+#[path = "offline/streams.rs"]
+mod streams;
+
 fn offline_app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);

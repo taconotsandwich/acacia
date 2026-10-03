@@ -52,7 +52,7 @@ fn prefetched_loops_key_off_into_the_outro_without_allocating_or_using_an_extra_
         .apply_command(paired_voice(&mut set, &count, 1_000, 8..16, 0))
         .unwrap();
     for _ in 0..8 {
-        set.pump(1_024);
+        set.pump(1_024, false);
     }
     assert_eq!(count.load(Ordering::Acquire), 1);
     assert!(StreamPermit::acquire(&count, 1).is_err());
@@ -89,7 +89,7 @@ fn prefetched_loops_key_off_into_the_outro_without_allocating_or_using_an_extra_
     }
     assert!(engine.active_voices.is_empty());
     engine.drain_reclaims();
-    set.pump(0);
+    set.pump(0, false);
     assert!(set.is_empty());
     assert_eq!(count.load(Ordering::Acquire), 0);
 }
@@ -133,7 +133,7 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                     .unwrap();
                 stream.apply_command(command).unwrap();
                 for _ in 0..8 {
-                    set.pump(1_024);
+                    set.pump(1_024, false);
                 }
                 for callback in 0..50 {
                     if callback == 11 {
@@ -157,13 +157,13 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                         actual, expected,
                         "rate={source_rate}/{output_rate} playback_rate={playback_rate} region={region:?} start={start} callback={callback}"
                     );
-                    set.pump(1_024);
+                    set.pump(1_024, false);
                     stream.drain_reclaims();
                     buffer.drain_reclaims();
                 }
                 assert!(stream.active_voices.is_empty());
                 assert!(buffer.active_voices.is_empty());
-                set.pump(0);
+                set.pump(0, false);
                 assert_eq!(count.load(Ordering::Acquire), 0);
             }
         }
@@ -194,7 +194,7 @@ fn rejected_outro_command_reclaims_both_consumers_off_the_callback() {
     assert_eq!(engine.diagnostics().voices_rejected, 1);
     assert!(engine.active_voices.is_empty());
     engine.drain_reclaims();
-    set.pump(0);
+    set.pump(0, false);
     assert_eq!(count.load(Ordering::Acquire), 0);
 }
 
@@ -210,7 +210,7 @@ fn a_loop_end_more_than_two_to_the_thirty_second_frames_ahead_decodes_to_the_cli
         .apply_command(paired_voice(&mut set, &count, 1_000, 8..(1 << 32) + 8, 0))
         .unwrap();
     for _ in 0..8 {
-        set.pump(1_024);
+        set.pump(1_024, false);
     }
     let mut output = [0.0; 64];
     engine.render(&mut output, 64, 1, 1_000);

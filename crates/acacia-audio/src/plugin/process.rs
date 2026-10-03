@@ -128,6 +128,11 @@ fn open_process_output(
             config.max_stream_voices as usize,
             diagnostics.clone(),
             resources.reclaims.clone(),
+            Arc::clone(&resources.clock),
+            runtime_control
+                .render_resources()
+                .expect("opened renderer")
+                .limits,
         )
         .map_err(|error| error.to_string())?;
     Ok((stream, resources))

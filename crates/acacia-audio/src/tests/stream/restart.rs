@@ -1,4 +1,7 @@
 use super::*;
+
+#[path = "manual.rs"]
+mod manual;
 use crate::{
     AudioCodec,
     mixer::{diagnostics::AudioDiagnostics, reclaim::reclaim_channel, state::GraphClip},
@@ -38,7 +41,14 @@ fn clip(frames: usize, rate: u32) -> (AudioClip, Vec<f32>) {
 fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof() {
     let (_, reclaims) = reclaim_channel(4);
     let diagnostics = AudioDiagnostics::default();
-    let driver = StreamDriver::new(4, diagnostics.clone(), reclaims).unwrap();
+    let driver = StreamDriver::new(
+        4,
+        diagnostics.clone(),
+        reclaims,
+        Arc::new(crate::DspClock::new(48_000)),
+        crate::RenderLimits::new(512, 2),
+    )
+    .unwrap();
     let context = GraphStreamContext {
         driver: &driver,
         buffers: StreamBufferOptions {
@@ -92,7 +102,14 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
 #[test]
 fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary() {
     let (_, reclaims) = reclaim_channel(4);
-    let driver = StreamDriver::new(4, AudioDiagnostics::default(), reclaims).unwrap();
+    let driver = StreamDriver::new(
+        4,
+        AudioDiagnostics::default(),
+        reclaims,
+        Arc::new(crate::DspClock::new(48_000)),
+        crate::RenderLimits::new(512, 2),
+    )
+    .unwrap();
     let context = GraphStreamContext {
         driver: &driver,
         buffers: StreamBufferOptions {
@@ -216,7 +233,14 @@ fn stale_worker_replies_cannot_replace_a_new_prefix_or_clear_retained_samples() 
 #[test]
 fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
     let (_, reclaims) = reclaim_channel(4);
-    let driver = StreamDriver::new(4, AudioDiagnostics::default(), reclaims).unwrap();
+    let driver = StreamDriver::new(
+        4,
+        AudioDiagnostics::default(),
+        reclaims,
+        Arc::new(crate::DspClock::new(48_000)),
+        crate::RenderLimits::new(512, 2),
+    )
+    .unwrap();
     let context = GraphStreamContext {
         driver: &driver,
         buffers: StreamBufferOptions {
