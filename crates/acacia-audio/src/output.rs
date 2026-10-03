@@ -44,6 +44,7 @@ pub(crate) use native::RecoveredOutput;
 
 use crate::clock::DspClock;
 use crate::config::AudioConfig;
+use crate::device_config::select_stream_config;
 use crate::mixer::MixerEngine;
 use crate::mixer::cost::Stopwatch;
 use crate::mixer::diagnostics::AudioDiagnostics;
@@ -161,44 +162,6 @@ pub(crate) fn requested_stream_buffer_size(
     }
 }
 
-fn f32_config_at_rate(
-    supported_configs: &[cpal::SupportedStreamConfigRange],
-    sample_rate: cpal::SampleRate,
-    preferred_channels: cpal::ChannelCount,
-) -> Option<cpal::SupportedStreamConfig> {
-    supported_configs
-        .iter()
-        .copied()
-        .filter(|config| config.sample_format() == cpal::SampleFormat::F32)
-        .filter_map(|config| config.try_with_sample_rate(sample_rate))
-        .min_by_key(|config| config.channels() != preferred_channels)
-}
-
-/// The f32 configuration closest to the request, for either direction: the
-/// requested rate with the default channel count, else the device default
-/// when it is f32, else f32 at the default rate.
-pub(crate) fn select_f32_stream_config(
-    requested_sample_rate: cpal::SampleRate,
-    default_config: cpal::SupportedStreamConfig,
-    supported_configs: &[cpal::SupportedStreamConfigRange],
-) -> Option<cpal::SupportedStreamConfig> {
-    f32_config_at_rate(
-        supported_configs,
-        requested_sample_rate,
-        default_config.channels(),
-    )
-    .or_else(|| {
-        (default_config.sample_format() == cpal::SampleFormat::F32).then_some(default_config)
-    })
-    .or_else(|| {
-        f32_config_at_rate(
-            supported_configs,
-            default_config.sample_rate(),
-            default_config.channels(),
-        )
-    })
-}
-
 fn warm_callback_frames(
     buffer_size: cpal::BufferSize,
     supported: cpal::SupportedBufferSize,
@@ -237,6 +200,7 @@ struct BuiltOutput {
 fn build_output_attempt(
     device: &cpal::Device,
     stream_config: cpal::StreamConfig,
+    sample_format: cpal::SampleFormat,
     config: &AudioConfig,
     max_callback_frames: usize,
     diagnostics: AudioDiagnostics,
@@ -265,7 +229,7 @@ fn build_output_attempt(
     let access = prepared.access;
     let consumer = access.consumer.clone();
     access.leave_manual();
-    let stream = device::build_stream(device, stream_config, consumer.clone())?;
+    let stream = device::build_stream(device, stream_config, sample_format, consumer.clone())?;
     #[cfg(not(target_arch = "wasm32"))]
     if sample_rate != stream_config.sample_rate {
         consumer.prepare_callback(
@@ -393,10 +357,11 @@ impl AudioOutputStream {
             spec.selected,
             config.buffer_size,
             || spec.current_format(),
-            |stream_config, frames| {
+            |stream_config, sample_format, frames| {
                 build_output_attempt(
                     &spec.device,
                     stream_config,
+                    sample_format,
                     config,
                     frames,
                     diagnostics.clone(),

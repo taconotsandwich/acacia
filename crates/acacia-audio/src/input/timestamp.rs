@@ -53,6 +53,22 @@ pub(crate) struct CaptureTimestamp {
     pub source: AudioTimestampSource,
 }
 
+impl CaptureTimestamp {
+    #[cfg(all(
+        not(any(target_os = "ios", target_arch = "wasm32")),
+        any(not(target_os = "android"), test)
+    ))]
+    pub(crate) fn advance(self, frames: usize, sample_rate: u32) -> Self {
+        let nanos = (frames as u128 * 1_000_000_000 / u128::from(sample_rate))
+            .min(u128::from(u64::MAX)) as u64;
+        Self {
+            host_time_nanos: self.host_time_nanos.saturating_add(nanos),
+            callback_delay_nanos: self.callback_delay_nanos.saturating_sub(nanos),
+            source: self.source,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(super) struct CaptureBlock {
     pub timestamp: AudioPcmRead,

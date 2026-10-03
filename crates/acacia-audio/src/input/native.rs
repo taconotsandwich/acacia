@@ -8,9 +8,8 @@ use cpal::traits::StreamTrait;
 
 use crate::AudioError;
 use crate::clock::DspClock;
-use crate::output::{
-    ThreadOwner, requested_stream_buffer_size, select_f32_stream_config, should_retry_with_default,
-};
+use crate::device_config::select_stream_config;
+use crate::output::{ThreadOwner, requested_stream_buffer_size, should_retry_with_default};
 
 #[cfg(any(not(target_os = "ios"), test))]
 use super::AudioTimestampSource;
@@ -110,12 +109,14 @@ impl NativeInput {
         // Drop the old device before opening its replacement, while retaining
         // the writer, subscribers, monitor, counters and native PCM format.
         self.stream.take();
-        let (device, format, mut config) = select_device(&self.options, self.preferred_rate)?;
+        let (device, format, mut config, sample_format) =
+            select_device(&self.options, self.preferred_rate)?;
         self.capture.shared.report_discontinuity(false);
         self.stream = Some(
             device::open(
                 &device,
                 &mut config,
+                sample_format,
                 self.capture.clone(),
                 self.options.processing,
             )
@@ -198,7 +199,7 @@ fn open_stream(
     sample_rate: u32,
     wake: crossbeam_channel::Sender<()>,
 ) -> Result<StreamAndReader, AudioError> {
-    let (device, format, mut stream_config) = select_device(options, sample_rate)?;
+    let (device, format, mut stream_config, sample_format) = select_device(options, sample_rate)?;
     let capacity_frames =
         (u64::from(options.latency_ms) * u64::from(format.sample_rate) / 1000).max(1) as usize;
     let session = clock.session.clone();
@@ -213,6 +214,7 @@ fn open_stream(
     let stream = device::open(
         &device,
         &mut stream_config,
+        sample_format,
         capture.clone(),
         options.processing,
     )
@@ -223,7 +225,15 @@ fn open_stream(
 fn select_device(
     options: &AudioInputOptions,
     sample_rate: u32,
-) -> Result<(cpal::Device, DeviceFormat, cpal::StreamConfig), AudioError> {
+) -> Result<
+    (
+        cpal::Device,
+        DeviceFormat,
+        cpal::StreamConfig,
+        cpal::SampleFormat,
+    ),
+    AudioError,
+> {
     let host =
         crate::backend::host_for(None, options.device.as_deref()).map_err(AudioError::Device)?;
     let device = crate::devices::find_native_device(
@@ -243,8 +253,10 @@ fn select_device(
         .map_err(device_error)?
         .collect();
     let selected =
-        select_f32_stream_config(sample_rate, default_config, &supported).ok_or_else(|| {
-            AudioError::Device(format!("input device {name:?} has no f32 configuration"))
+        select_stream_config(sample_rate, default_config, &supported).ok_or_else(|| {
+            AudioError::Device(format!(
+                "input device {name:?} has no supported PCM configuration"
+            ))
         })?;
     let supported_buffer = *selected.buffer_size();
     let mut stream_config = selected.config();
@@ -259,7 +271,7 @@ fn select_device(
         channels: stream_config.channels,
         sample_rate: stream_config.sample_rate,
     };
-    Ok((device, format, stream_config))
+    Ok((device, format, stream_config, selected.sample_format()))
 }
 
 fn write_capture_block(

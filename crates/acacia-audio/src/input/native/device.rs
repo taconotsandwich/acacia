@@ -33,16 +33,17 @@ impl Drop for Stream {
 pub(super) fn open(
     device: &cpal::Device,
     config: &mut cpal::StreamConfig,
+    sample_format: cpal::SampleFormat,
     capture: Arc<port::CapturePort>,
     processing: super::super::AudioInputProcessingOptions,
 ) -> Result<Stream, cpal::Error> {
-    match build(device, *config, capture.clone(), processing) {
+    match build(device, *config, sample_format, capture.clone(), processing) {
         Err(error)
             if should_retry_with_default(&error)
                 && matches!(config.buffer_size, cpal::BufferSize::Fixed(_)) =>
         {
             config.buffer_size = cpal::BufferSize::Default;
-            build(device, *config, capture, processing)
+            build(device, *config, sample_format, capture, processing)
         }
         result => result,
     }
@@ -51,6 +52,7 @@ pub(super) fn open(
 fn build(
     device: &cpal::Device,
     config: cpal::StreamConfig,
+    sample_format: cpal::SampleFormat,
     capture: Arc<port::CapturePort>,
     processing: super::super::AudioInputProcessingOptions,
 ) -> Result<Stream, cpal::Error> {
@@ -94,13 +96,14 @@ fn build(
         errors.error(id, error);
     };
     #[cfg(not(target_os = "ios"))]
-    let stream = device.build_input_stream(
-        config,
-        move |block: &[f32], info: &cpal::InputCallbackInfo| {
-            let time = info.timestamp();
-            receive(
-                block,
-                CaptureTimestamp {
+    let stream = {
+        let mut pcm = crate::device_pcm::DevicePcm::new(config.channels, sample_format)?;
+        device.build_input_stream_raw(
+            config,
+            sample_format,
+            move |block: &cpal::Data, info: &cpal::InputCallbackInfo| {
+                let time = info.timestamp();
+                let timestamp = CaptureTimestamp {
                     host_time_nanos: time.capture.as_nanos().min(u128::from(u64::MAX)) as u64,
                     callback_delay_nanos: time
                         .callback
@@ -108,15 +111,18 @@ fn build(
                         .as_nanos()
                         .min(u128::from(u64::MAX)) as u64,
                     source: AudioTimestampSource::Host,
-                },
-            );
-        },
-        on_error,
-        None,
-    )?;
+                };
+                pcm.input(block, |samples, offset| {
+                    receive(samples, timestamp.advance(offset, config.sample_rate));
+                });
+            },
+            on_error,
+            None,
+        )?
+    };
     #[cfg(target_os = "ios")]
     let stream = {
-        let _ = device;
+        let _ = (device, sample_format);
         crate::apple_io::Stream::input(
             &capture.session,
             config,

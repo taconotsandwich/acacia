@@ -276,6 +276,7 @@ impl AudioOutputStream {
                     *spec.selected.buffer_size(),
                 ),
             },
+            spec.selected.sample_format(),
             self.consumer.clone(),
         )
         .map_err(|error| format!("failed to reopen browser output: {error}"))?;
@@ -296,6 +297,7 @@ impl AudioOutputStream {
 pub(super) fn build_stream(
     device: &cpal::Device,
     config: cpal::StreamConfig,
+    sample_format: cpal::SampleFormat,
     consumer: Arc<DeviceConsumer>,
 ) -> Result<DeviceStream, cpal::Error> {
     let epoch = consumer.session.device_epoch();
@@ -325,15 +327,20 @@ pub(super) fn build_stream(
     });
     #[cfg(target_os = "ios")]
     let session = consumer.session.clone();
-    let render = move |data: &mut [f32]| {
-        let stopwatch = Stopwatch::start();
-        let frames = data.len() / channels;
-        let missing = consumer.render(port, &mut adapter, data);
+    let diagnostics = consumer.diagnostics.clone();
+    let mut render = move |data: &mut [f32]| consumer.render(port, &mut adapter, data);
+    let finish = move |frames: usize, missing: usize, stopwatch: Stopwatch| {
         let duration = Duration::from_secs_f64(frames as f64 / f64::from(sample_rate));
         if stopwatch.elapsed() > duration {
-            consumer.diagnostics.record_callback_deadline_miss();
+            diagnostics.record_callback_deadline_miss();
         }
-        consumer.diagnostics.record_output_underrun(missing as u64);
+        diagnostics.record_output_underrun(missing as u64);
+    };
+    #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
+    let render = move |data: &mut [f32]| {
+        let stopwatch = Stopwatch::start();
+        let missing = render(data);
+        finish(data.len() / channels, missing, stopwatch);
     };
     let on_error = move |error: cpal::Error| {
         if !requires_rebuild(error.kind()) {
@@ -348,22 +355,28 @@ pub(super) fn build_stream(
     };
     #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
     let stream = {
-        let mut render = render;
-        device.build_output_stream(
+        let mut pcm = crate::device_pcm::DevicePcm::new(config.channels, sample_format)?;
+        device.build_output_stream_raw(
             config,
-            move |data: &mut [f32], _info: &cpal::OutputCallbackInfo| render(data),
+            sample_format,
+            move |data: &mut cpal::Data, _info: &cpal::OutputCallbackInfo| {
+                let stopwatch = Stopwatch::start();
+                let frames = data.len() / channels;
+                let missing = pcm.output(data, &mut render);
+                finish(frames, missing, stopwatch);
+            },
             on_error,
             None,
         )?
     };
     #[cfg(target_os = "ios")]
     let stream = {
-        let _ = device;
+        let _ = (device, sample_format);
         crate::apple_io::Stream::output(&session, config, render, on_error)?
     };
     #[cfg(target_arch = "wasm32")]
     let stream = {
-        let _ = device;
+        let _ = (device, sample_format);
         PlatformStream::open(config, render, on_error)?
     };
     Ok(DeviceStream {
@@ -393,8 +406,8 @@ impl DeviceSpec {
             .supported_output_configs()
             .map(|configs| configs.collect::<Vec<_>>())
             .unwrap_or_default();
-        select_f32_stream_config(default.sample_rate(), default, &supported)
-            .ok_or_else(|| "device has no f32 configuration at its current rate".into())
+        select_stream_config(default.sample_rate(), default, &supported)
+            .ok_or_else(|| "device has no supported PCM configuration at its current rate".into())
     }
 
     pub(super) fn select(
@@ -431,11 +444,10 @@ impl DeviceSpec {
             .map(|configs| configs.collect::<Vec<_>>())
             .unwrap_or_default();
         let selected = required.and_then(|format| {
-            supported.iter()
-                .filter(|candidate| candidate.channels() == format.channels && candidate.sample_format() == cpal::SampleFormat::F32)
-                .find_map(|candidate| candidate.try_with_sample_rate(format.sample_rate))
-        }).or_else(|| select_f32_stream_config(config.sample_rate, default, &supported))
-            .ok_or_else(|| format!("output device has no supported f32 configuration at {} Hz or its default rate {} Hz", config.sample_rate, default.sample_rate()))?;
+            crate::device_config::config_at_rate(format.sample_rate, format.channels, default, &supported)
+                .filter(|candidate| candidate.channels() == format.channels)
+        }).or_else(|| select_stream_config(config.sample_rate, default, &supported))
+            .ok_or_else(|| format!("output device has no supported PCM configuration at {} Hz or its default rate {} Hz", config.sample_rate, default.sample_rate()))?;
         let format = AudioOutputFormat {
             backend: crate::AudioBackend::from_host(host.id())
                 .map_err(|error| error.to_string())?,
@@ -474,7 +486,9 @@ impl AudioOutputStream {
             spec.selected,
             config.buffer_size,
             || spec.current_format(),
-            |config, _| build_stream(&spec.device, config, self.consumer.clone()),
+            |config, sample_format, _| {
+                build_stream(&spec.device, config, sample_format, self.consumer.clone())
+            },
         )
         .map_err(|error| format!("failed to build replacement audio output: {error}"))?;
         if self.access.clock.manual_output() {

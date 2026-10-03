@@ -16,6 +16,9 @@ pub mod clock;
 pub mod command;
 pub mod components;
 pub mod config;
+mod device_config;
+#[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
+mod device_pcm;
 pub mod devices;
 pub mod dsp;
 pub mod error;

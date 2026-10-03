@@ -4,7 +4,7 @@ pub(super) fn build_selected<T>(
     selected: cpal::SupportedStreamConfig,
     frames: u32,
     mut default: impl FnMut() -> Result<cpal::SupportedStreamConfig, String>,
-    mut build: impl FnMut(cpal::StreamConfig, usize) -> Result<T, cpal::Error>,
+    mut build: impl FnMut(cpal::StreamConfig, cpal::SampleFormat, usize) -> Result<T, cpal::Error>,
 ) -> Result<(T, cpal::SupportedStreamConfig), String> {
     let mut attempt = |selected: cpal::SupportedStreamConfig| {
         let supported = *selected.buffer_size();
@@ -13,12 +13,17 @@ pub(super) fn build_selected<T>(
             buffer_size: buffer,
             ..selected.config()
         };
-        match build(config, warm_callback_frames(buffer, supported)) {
+        match build(
+            config,
+            selected.sample_format(),
+            warm_callback_frames(buffer, supported),
+        ) {
             Err(error) if should_retry_with_default(&error) => build(
                 cpal::StreamConfig {
                     buffer_size: cpal::BufferSize::Default,
                     ..config
                 },
+                selected.sample_format(),
                 warm_callback_frames(cpal::BufferSize::Default, supported),
             ),
             result => result,
@@ -37,11 +42,11 @@ pub(super) fn build_selected<T>(
     let fallback = default().map_err(|fallback| {
         format!("{error}; reading the device's current format failed: {fallback}")
     })?;
-    if fallback.sample_rate() == selected.sample_rate() {
+    if fallback == selected {
         return Err(error.to_string());
     }
     let value = attempt(fallback).map_err(|fallback| {
-        format!("{error}; the device's current sample rate also failed: {fallback}")
+        format!("{error}; the device's current format also failed: {fallback}")
     })?;
     eprintln!(
         "audio output could not open at {} Hz ({error}); using the device's current {} Hz format",
