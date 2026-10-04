@@ -1,6 +1,6 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
-expression: "normalize_snapshot(snapshot, None)"
+expression: value
 ---
 {
   "consoleEntries": {
