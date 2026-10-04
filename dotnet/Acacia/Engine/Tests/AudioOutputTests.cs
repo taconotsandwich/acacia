@@ -28,6 +28,8 @@ public class AudioOutputTests
     {
         Assert.Throws<InvalidOperationException>(() => Audio.OutputMode);
         Assert.Throws<InvalidOperationException>(() => Audio.OutputModePending);
+        Assert.Throws<InvalidOperationException>(() => Audio.OutputFallbackBackend);
+        Assert.Throws<InvalidOperationException>(() => Audio.OutputFallbackBackend = null);
         Assert.Throws<InvalidOperationException>(() => Audio.SetOutputMode(AudioOutputMode.Manual));
         Assert.Throws<InvalidOperationException>(() => Audio.Render(new float[34].AsSpan()));
         Assert.Throws<InvalidOperationException>(() => Audio.Render(17));
@@ -47,6 +49,7 @@ public class AudioOutputTests
     public void ManualRenderingRejectsInvalidModeAndNegativeFrameCount()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.SetOutputMode((AudioOutputMode)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.OutputFallbackBackend = (AudioBackend)254);
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.Render(-1));
     }
 }

@@ -40,25 +40,15 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
     let diagnostics = AudioDiagnostics::default();
     let mut effective_config = config.clone();
     let mut output_error = None;
-    let opened = match open_process_output(config, &diagnostics, &runtime_control, None) {
-        // A configured device that is gone falls back to the host default.
-        Err(error)
-            if config.output_device.is_some()
-                && config.output_backend.is_none_or(|backend| {
-                    backend
-                        .validate_device(config.output_device.as_deref())
-                        .is_ok()
-                }) =>
-        {
-            eprintln!(
-                "warning: audio output {:?} unavailable, using the host default: {error}",
-                config.output_device.as_deref().unwrap_or_default()
-            );
-            effective_config = config.default_output_config();
-            output_error = Some(error);
-            open_process_output(&effective_config, &diagnostics, &runtime_control, None)
+    let opened = match config.select_output(|selected| {
+        open_process_output(selected, &diagnostics, &runtime_control, None)
+    }) {
+        Ok((output, selected, error)) => {
+            effective_config = selected;
+            output_error = error;
+            Ok(output)
         }
-        opened => opened,
+        Err(error) => Err(error),
     };
     match opened {
         Ok((stream, resources)) => {
@@ -251,6 +241,7 @@ pub(super) fn poll_web_selection(
 pub(super) fn poll_output_recovery(
     control: &AudioRuntimeControl,
     generation: u64,
+    config: &AudioConfig,
 ) -> Option<super::recovery::RecoveryEvent> {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
     let runtime = process
@@ -259,6 +250,7 @@ pub(super) fn poll_output_recovery(
     if runtime.handles.clock.session.suspended() {
         return None;
     }
+    runtime.handles.effective_config.output_fallback_backend = config.output_fallback_backend;
     let result = runtime.recovery.poll(
         std::time::Instant::now(),
         runtime.output.has_error(),
@@ -373,3 +365,7 @@ pub(super) fn retire_runtime(control: &AudioRuntimeControl, generation: u64) {
         close_runtime(control, process.take().expect("matched runtime"));
     }
 }
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "../tests/plugin/process_recovery.rs"]
+mod tests;

@@ -32,6 +32,24 @@ public readonly record struct AudioOutputFormat(string DeviceId, AudioBackend Ba
 
 public static unsafe partial class Audio
 {
+    public static AudioBackend? OutputFallbackBackend
+    {
+        get
+        {
+            int value = NativeMethods.acacia_audio_get_output_fallback_backend();
+            if (value == 255) return null;
+            if (value < 0 || value > byte.MaxValue || !Enum.IsDefined((AudioBackend)value))
+                throw new InvalidOperationException(NativeErrors.Describe("Audio fallback backend read failed"));
+            return (AudioBackend)value;
+        }
+        set
+        {
+            if (value is { } backend) EnumGuards.ThrowIfUndefined(backend, nameof(value));
+            AudioInterop.Check(NativeMethods.acacia_audio_set_output_fallback_backend(value is { } selected ? (byte)selected : (byte)255),
+                "Audio fallback backend change failed");
+        }
+    }
+
     private delegate int OutputTextReader(IntPtr buffer, int capacity);
 
     /// <summary>System interruption state. Device availability and the application's mixer pause have separate queries.</summary>

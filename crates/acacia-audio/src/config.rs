@@ -21,7 +21,10 @@ pub fn db_to_linear(db: f32) -> f32 {
 }
 
 mod mixer;
+mod output;
+mod table;
 pub use mixer::{BusConfig, MasterConfig, SendConfig, SendTap, SidechainConfig, VcaConfig};
+use table::AudioConfigTable;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioConfig {
@@ -53,6 +56,10 @@ pub struct AudioConfig {
     /// Explicit output host. Otherwise inferred from the device id or platform default.
     #[serde(default)]
     pub output_backend: Option<crate::AudioBackend>,
+    /// Optional backend to try after the selected output and its host default fail.
+    /// None keeps startup and recovery on the selected backend.
+    #[serde(default)]
+    pub output_fallback_backend: Option<crate::AudioBackend>,
     #[serde(default)]
     pub output_mode: crate::AudioOutputMode,
 }
@@ -76,6 +83,7 @@ impl Default for AudioConfig {
             vcas: Vec::new(),
             output_device: None,
             output_backend: None,
+            output_fallback_backend: None,
             output_mode: crate::AudioOutputMode::Realtime,
             buses: vec![
                 BusConfig {
@@ -99,108 +107,6 @@ impl Default for AudioConfig {
                     ..BusConfig::default()
                 },
             ],
-        }
-    }
-}
-
-#[derive(Deserialize)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-#[serde(default)]
-struct AudioConfigTable {
-    sample_rate: u32,
-    mix_layout: Option<crate::SpeakerLayout>,
-    buffer_size: u32,
-    physical_voices: u32,
-    virtual_voices: u32,
-    command_queue_capacity: usize,
-    stream_ring_ms: u32,
-    stream_decode_frames: u32,
-    max_stream_voices: u32,
-    #[serde(deserialize_with = "deserialize_finite_float")]
-    speed_of_sound: f32,
-    spatializer: crate::spatial::hrtf::Spatializer,
-    buses: Vec<BusConfig>,
-    master: MasterConfig,
-    sends: Vec<SendConfig>,
-    vcas: Vec<VcaConfig>,
-    #[serde(deserialize_with = "deserialize_device_id")]
-    output_device: Option<String>,
-    output_backend: Option<crate::AudioBackend>,
-    output_mode: crate::AudioOutputMode,
-}
-
-impl Default for AudioConfigTable {
-    fn default() -> Self {
-        let config = AudioConfig::default();
-        Self {
-            sample_rate: config.sample_rate,
-            mix_layout: config.mix_layout.clone(),
-            buffer_size: config.buffer_size,
-            physical_voices: config.physical_voices,
-            virtual_voices: config.virtual_voices,
-            command_queue_capacity: config.command_queue_capacity,
-            stream_ring_ms: config.stream_ring_ms,
-            stream_decode_frames: config.stream_decode_frames,
-            max_stream_voices: config.max_stream_voices,
-            speed_of_sound: config.speed_of_sound,
-            spatializer: config.spatializer,
-            buses: config.buses,
-            master: config.master,
-            sends: config.sends,
-            vcas: config.vcas,
-            output_device: config.output_device,
-            output_backend: config.output_backend,
-            output_mode: config.output_mode,
-        }
-    }
-}
-
-impl From<AudioConfigTable> for AudioConfig {
-    fn from(table: AudioConfigTable) -> Self {
-        Self {
-            sample_rate: table.sample_rate,
-            mix_layout: table.mix_layout,
-            buffer_size: table.buffer_size,
-            physical_voices: table.physical_voices,
-            virtual_voices: table.virtual_voices,
-            command_queue_capacity: table.command_queue_capacity,
-            stream_ring_ms: table.stream_ring_ms,
-            stream_decode_frames: table.stream_decode_frames,
-            max_stream_voices: table.max_stream_voices,
-            speed_of_sound: table.speed_of_sound,
-            spatializer: table.spatializer,
-            buses: table.buses,
-            master: table.master,
-            sends: table.sends,
-            vcas: table.vcas,
-            output_device: table.output_device,
-            output_backend: table.output_backend,
-            output_mode: table.output_mode,
-        }
-    }
-}
-
-impl From<&AudioConfig> for AudioConfigTable {
-    fn from(config: &AudioConfig) -> Self {
-        Self {
-            sample_rate: config.sample_rate,
-            mix_layout: config.mix_layout.clone(),
-            buffer_size: config.buffer_size,
-            physical_voices: config.physical_voices,
-            virtual_voices: config.virtual_voices,
-            command_queue_capacity: config.command_queue_capacity,
-            stream_ring_ms: config.stream_ring_ms,
-            stream_decode_frames: config.stream_decode_frames,
-            max_stream_voices: config.max_stream_voices,
-            speed_of_sound: config.speed_of_sound,
-            spatializer: config.spatializer,
-            buses: config.buses.clone(),
-            master: config.master.clone(),
-            sends: config.sends.clone(),
-            vcas: config.vcas.clone(),
-            output_device: config.output_device.clone(),
-            output_backend: config.output_backend,
-            output_mode: config.output_mode,
         }
     }
 }
@@ -468,6 +374,14 @@ impl AuthoringSettingsProvider for AudioConfig {
                             label: "Output Backend".into(),
                             field_type: SettingsFieldType::Enum,
                             tooltip: Some("Output host; absent selects the device backend or platform default".into()),
+                            range: None,
+                            variants: Some(crate::AudioBackend::ALL.iter().map(|backend| backend.id().into()).collect()),
+                        },
+                        SettingsFieldDef {
+                            key: "output_fallback_backend".into(),
+                            label: "Fallback Output Backend".into(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some("Optional backend used when the selected output cannot open or recover".into()),
                             range: None,
                             variants: Some(crate::AudioBackend::ALL.iter().map(|backend| backend.id().into()).collect()),
                         },

@@ -28,6 +28,52 @@ fn bound<R>(world: &mut World, f: impl FnOnce() -> R) -> R {
 }
 
 #[test]
+fn fallback_policy_crosses_the_c_abi_without_replacing_the_renderer() {
+    use crate::ffi::{
+        acacia_audio_get_output_fallback_backend, acacia_audio_set_output_fallback_backend,
+    };
+    let mut app = offline_app();
+    let clock = app.world.resource::<AudioState>().clock_handle();
+    let mix = app.world.resource::<AudioState>().mix_format();
+    let fallback = || acacia_audio_get_output_fallback_backend();
+    assert_eq!(bound(&mut app.world, fallback), 255);
+    for backend in crate::AudioBackend::ALL {
+        bound(&mut app.world, || {
+            assert_eq!(
+                acacia_audio_set_output_fallback_backend(backend as u8),
+                StatusCode::Ok
+            );
+            assert_eq!(acacia_audio_get_output_fallback_backend(), backend as i32);
+        });
+        assert_eq!(
+            app.world.resource::<AudioState>().output_fallback_backend(),
+            Some(backend)
+        );
+    }
+    bound(&mut app.world, || {
+        assert_eq!(
+            acacia_audio_set_output_fallback_backend(254),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_set_output_fallback_backend(255),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_get_output_fallback_backend(), 255);
+    });
+    assert_eq!(app.world.resource::<AudioState>().mix_format(), mix);
+    assert!(std::sync::Arc::ptr_eq(
+        &clock,
+        &app.world.resource::<AudioState>().clock_handle()
+    ));
+    assert_eq!(acacia_audio_get_output_fallback_backend(), -1);
+    assert_ne!(
+        acacia_audio_set_output_fallback_backend(255),
+        StatusCode::Ok
+    );
+}
+
+#[test]
 fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
     use crate::ffi::{
         acacia_audio_get_output_mode, acacia_audio_output_mode_pending, acacia_audio_render,

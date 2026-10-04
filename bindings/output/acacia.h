@@ -2878,6 +2878,8 @@ int32_t acacia_audio_get_session_state(void);
 int32_t acacia_audio_get_session_error(uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_resume_session(void);
 uint8_t acacia_audio_output_device_selection_supported(void);
+int32_t acacia_audio_get_output_fallback_backend(void);
+acacia_status_code acacia_audio_set_output_fallback_backend(uint8_t backend);
 int32_t acacia_audio_get_output_mode(void);
 acacia_status_code acacia_audio_set_output_mode(uint8_t mode);
 uint8_t acacia_audio_output_mode_pending(void);

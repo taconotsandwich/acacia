@@ -59,6 +59,27 @@ public sealed class ManagedOfflineAudio
     public void OfflineSignal(TestContext test)
     {
         double start = Audio.DspTime;
+        AudioBackend? priorFallback = Audio.OutputFallbackBackend;
+        AudioPcmFormat? format = Audio.MixFormat;
+        try {
+            foreach (AudioBackend backend in Enum.GetValues<AudioBackend>()) {
+                Audio.OutputFallbackBackend = backend;
+                Expect.Equal<AudioBackend?>(backend, Audio.OutputFallbackBackend);
+                Expect.Equal(start, Audio.DspTime);
+                Expect.Equal(format, Audio.MixFormat);
+                Expect.Equal<AudioOutputMode?>(AudioOutputMode.Manual, Audio.OutputMode);
+                Expect.True(Audio.OutputFormat is null);
+            }
+            Audio.OutputFallbackBackend = null;
+            Expect.True(Audio.OutputFallbackBackend is null);
+        }
+        finally {
+            Audio.OutputFallbackBackend = priorFallback;
+        }
+        test.Observe("fallback_policy", new Dictionary<string, object?> {
+            ["backend_count"] = Enum.GetValues<AudioBackend>().Length,
+            ["cleared"] = true, ["clock_preserved"] = true, ["format_preserved"] = true,
+        });
         int frames = 0;
         foreach (int count in Blocks) {
             Signal(Audio.Render(count));

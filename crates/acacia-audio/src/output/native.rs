@@ -256,26 +256,20 @@ impl OutputLifetime {
 
 fn recover(
     config: &AudioConfig,
-    mut open: impl FnMut(&AudioConfig) -> Result<AudioOutputFormat, String>,
+    open: impl FnMut(&AudioConfig) -> Result<AudioOutputFormat, String>,
 ) -> Result<RecoveredOutput, String> {
-    match open(config) {
-        Ok(format) => Ok(RecoveredOutput {
+    config
+        .select_output(open)
+        .map(|(format, selected, _)| RecoveredOutput {
             format,
-            device: config.output_device.clone(),
-        }),
-        Err(error) if config.output_device.is_some() => {
-            let fallback = config.default_output_config();
-            open(&fallback)
-                .map(|format| RecoveredOutput {
-                    format,
-                    device: None,
-                })
-                .map_err(|fallback| format!("{error}; default output also failed: {fallback}"))
-        }
-        Err(error) => Err(error),
-    }
+            device: selected.output_device,
+        })
 }
 
 #[cfg(test)]
 #[path = "../tests/output/recovery.rs"]
 mod tests;
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "../tests/output/phase_recovery.rs"]
+mod phase_tests;

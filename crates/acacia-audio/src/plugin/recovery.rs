@@ -97,7 +97,7 @@ impl acacia_ecs::Command for PollOutputRecovery {
                     || output.begin_recovery(&config),
                 )
             } else {
-                super::process::poll_output_recovery(&control, generation)
+                super::process::poll_output_recovery(&control, generation, &config)
             };
         let Some(event) = event else {
             return;

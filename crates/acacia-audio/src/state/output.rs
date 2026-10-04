@@ -12,6 +12,19 @@ pub(crate) struct OutputRequest {
 }
 
 impl AudioState {
+    pub fn output_fallback_backend(&self) -> Option<AudioBackend> {
+        self.runtime_config.output_fallback_backend
+    }
+
+    pub fn set_output_fallback_backend(
+        &mut self,
+        backend: Option<AudioBackend>,
+    ) -> Result<(), AudioError> {
+        self.output_access()?;
+        self.runtime_config.output_fallback_backend = backend;
+        Ok(())
+    }
+
     /// The active renderer's mode, or `None` when no renderer is installed.
     pub fn output_mode(&self) -> Option<crate::AudioOutputMode> {
         let output = self.output_access().ok()?;

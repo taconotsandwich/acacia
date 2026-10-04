@@ -13,6 +13,36 @@ use acacia_scripting_core::{
 use super::{status, status_from_audio_error, value};
 use crate::AudioState;
 
+/// Backend code, 255 for no fallback, or -1 without readable state.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_get_output_fallback_backend() -> i32 {
+    status::read(|state| {
+        state
+            .output_fallback_backend()
+            .map_or(255, |backend| backend as i32)
+    })
+    .unwrap_or(-1)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_set_output_fallback_backend(backend: u8) -> StatusCode {
+    let backend = match backend {
+        255 => None,
+        value => match crate::AudioBackend::try_from(value) {
+            Ok(value) => Some(value),
+            Err(error) => return status_from_audio_error(error),
+        },
+    };
+    match write_resource::<AudioState, _>(|state| state.set_output_fallback_backend(backend)) {
+        Ok(Ok(())) => StatusCode::Ok,
+        Ok(Err(error)) => status_from_audio_error(error),
+        Err(_) => {
+            set_last_error("AudioState resource or world not found");
+            StatusCode::InternalError
+        }
+    }
+}
+
 /// AudioSessionState discriminant, or -1 when the state is unavailable.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_session_state() -> i32 {
