@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import socket
 import subprocess
 import sys
 import tempfile
@@ -65,6 +66,35 @@ class Server:
         result.check_returncode()
         self.modules[name] = result.stdout.strip()
 
+    def cli(self, command):
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+            connection.settimeout(5)
+            connection.connect(str(self.runtime/'cli'))
+
+            def reply():
+                data = b''
+                while not data.endswith(b'>>> '):
+                    block = connection.recv(4096)
+                    assert block and len(data) < 65536, data
+                    data += block
+                return data[:-4]
+
+            connection.sendall(b'hello\n')
+            reply()
+            connection.sendall((command + '\n').encode())
+            result = reply()
+            assert not result.strip(), result.decode()
+
+    def kill(self, pid, stream):
+        before = self.inspect(pid)
+        for kind, command in [('outputs', 'kill-sink-input'), ('inputs', 'kill-source-output')]:
+            self.cli(f"{command} {before[kind][stream]['index']}")
+        after = self.inspect(pid)
+        for kind in ['outputs', 'inputs']:
+            expected = [item['index'] for index, item in enumerate(before[kind]) if index != stream]
+            assert [item['index'] for item in after[kind]] == expected, after
+        return after
+
     def move(self, pid, name, stream=0):
         before = self.inspect(pid)
         assert len(before['outputs']) == len(before['inputs']) > stream, before
@@ -93,6 +123,7 @@ class Server:
         socket.unlink(missing_ok=True)
         script = self.directory/'server.pa'
         script.write_text(f'load-module module-native-protocol-unix socket={socket} auth-cookie={self.cookie}\n'
+                          f'load-module module-cli-protocol-unix socket={self.runtime / "cli"}\n'
                           f'load-module module-null-sink sink_name=acacia_sink rate={rate} channels=2 channel_map=front-left,front-right\n'
                           'set-default-sink acacia_sink\n'
                           'set-default-source acacia_sink.monitor\n')
@@ -107,6 +138,12 @@ class Server:
         while True:
             result = self.command('list', 'short', 'sinks')
             if result.returncode == 0 and 'acacia_sink' in result.stdout:
+                modules = self.command('list', 'short', 'modules')
+                modules.check_returncode()
+                module = next(fields for line in modules.stdout.splitlines()
+                              if (fields := line.split('\t'))[1] == 'module-null-sink'
+                              and 'sink_name=acacia_sink' in fields[2].split())
+                self.modules['acacia_sink'] = module[0]
                 return
             if self.process.poll() is not None or time.monotonic() >= deadline:
                 self.stop()
@@ -145,6 +182,8 @@ class Server:
             self.command('unload-module', self.modules.pop(request['name'])).check_returncode()
         elif action == 'move':
             return self.move(request['pid'], request['name'], request.get('stream', 0))
+        elif action == 'kill':
+            return self.kill(request['pid'], request['stream'])
         elif action == 'connect':
             state = self.inspect(request['pid'])
             assert len(state['outputs']) == len(state['inputs']) == 1, state
