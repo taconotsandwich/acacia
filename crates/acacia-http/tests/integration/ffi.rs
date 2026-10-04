@@ -1,5 +1,3 @@
-#![cfg(feature = "ffi")]
-
 use std::io::Write;
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -25,7 +23,7 @@ use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode as ScriptStatusCode};
 use acacia_scripting_ffi::ffi::node::{acacia_node_destroy, acacia_node_is_node};
 use acacia_scripting_ffi::ScriptingPlugin;
 
-mod common;
+use crate::common;
 
 static SUCCESSFUL_PUMPS: AtomicUsize = AtomicUsize::new(0);
 static ERROR_PUMPS: AtomicUsize = AtomicUsize::new(0);

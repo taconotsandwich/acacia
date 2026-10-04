@@ -6,7 +6,7 @@ use acacia_http::{
     ExecutionKind, HttpError, HttpResponse, HttpServer, HttpServerConfig, Method, StatusCode,
 };
 
-mod common;
+use crate::common;
 
 async fn raw_request(
     address: std::net::SocketAddr,
