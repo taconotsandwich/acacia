@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ureq::unversioned::transport::{
@@ -7,7 +9,10 @@ use ureq::unversioned::transport::{
 use super::DotnetSdkControl;
 
 #[derive(Debug)]
-pub(super) struct DownloadConnector(pub DotnetSdkControl);
+pub(super) struct DownloadConnector {
+    pub(super) control: DotnetSdkControl,
+    pub(super) body_idle: BodyIdleTimeout,
+}
 
 impl Connector for DownloadConnector {
     type Out = DownloadTransport;
@@ -17,13 +22,54 @@ impl Connector for DownloadConnector {
         details: &ConnectionDetails<'_>,
         chained: Option<()>,
     ) -> Result<Option<Self::Out>, ureq::Error> {
-        check(&self.0)?;
+        check(&self.control)?;
         let transport = DefaultConnector::default().connect(details, chained)?;
-        check(&self.0)?;
+        check(&self.control)?;
         Ok(transport.map(|transport| DownloadTransport {
             transport,
-            control: self.0.clone(),
+            control: self.control.clone(),
+            body_idle: self.body_idle.clone(),
         }))
+    }
+}
+
+/// The longest wait for more response body bytes.
+///
+/// ureq measures its receive-body timeout from the response headers, as a
+/// budget for the whole body, so the download sets none and its transport
+/// bounds each body wait by this instead. Without that timeout ureq gives
+/// header and body waits the same global deadline, so the download arms this
+/// once the response headers are in.
+#[derive(Clone, Debug)]
+pub(super) struct BodyIdleTimeout {
+    idle: Duration,
+    armed: Arc<AtomicBool>,
+}
+
+impl BodyIdleTimeout {
+    pub(super) fn new(idle: Duration) -> Self {
+        Self {
+            idle,
+            armed: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// Marks every later wait as a wait for body bytes.
+    pub(super) fn arm(&self) {
+        self.armed.store(true, Ordering::Release);
+    }
+
+    /// Keeps ureq's deadline for header waits and for body waits it ends
+    /// within the idle timeout. A longer body wait gets the idle timeout, and
+    /// a stall in it reports `RecvBody`.
+    fn bound(&self, timeout: NextTimeout) -> NextTimeout {
+        if !self.armed.load(Ordering::Acquire) || *timeout.after <= self.idle {
+            return timeout;
+        }
+        NextTimeout {
+            after: self.idle.into(),
+            reason: ureq::Timeout::RecvBody,
+        }
     }
 }
 
@@ -31,6 +77,7 @@ impl Connector for DownloadConnector {
 pub(super) struct DownloadTransport {
     transport: Box<dyn Transport>,
     control: DotnetSdkControl,
+    body_idle: BodyIdleTimeout,
 }
 
 impl Transport for DownloadTransport {
@@ -45,6 +92,7 @@ impl Transport for DownloadTransport {
     }
 
     fn await_input(&mut self, timeout: NextTimeout) -> Result<bool, ureq::Error> {
+        let timeout = self.body_idle.bound(timeout);
         let started = Instant::now();
         loop {
             check(&self.control)?;

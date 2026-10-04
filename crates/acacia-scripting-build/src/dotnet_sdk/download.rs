@@ -7,6 +7,7 @@ use std::time::Duration;
 use sha2::{Digest, Sha512};
 use ureq::http::header::{ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_LENGTH};
 
+use super::download_transport::{BodyIdleTimeout, DownloadConnector};
 use super::manifest::ResolvedManifest;
 use super::{DotnetSdkControl, DotnetSdkError};
 
@@ -38,23 +39,38 @@ pub(crate) fn fetch(
     directory: &Path,
     control: &DotnetSdkControl,
 ) -> Result<DownloadedArchive, DotnetSdkError> {
+    fetch_with_idle_timeout(manifest, directory, control, IDLE_TIMEOUT)
+}
+
+/// Downloads the archive, waiting at most `idle_timeout` for more body bytes.
+pub(super) fn fetch_with_idle_timeout(
+    manifest: &ResolvedManifest,
+    directory: &Path,
+    control: &DotnetSdkControl,
+    idle_timeout: Duration,
+) -> Result<DownloadedArchive, DotnetSdkError> {
     control.check()?;
     validate_download_url(manifest)?;
     let total_timeout = control.deadline.map_or(TOTAL_TIMEOUT, |end| {
         TOTAL_TIMEOUT.min(end.saturating_duration_since(std::time::Instant::now()))
     });
+    // No receive-body timeout: ureq would apply it to the whole body. The
+    // transport bounds each body wait by the idle timeout instead.
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(total_timeout))
         .timeout_resolve(Some(SETUP_TIMEOUT))
         .timeout_connect(Some(SETUP_TIMEOUT))
         .timeout_send_body(Some(SETUP_TIMEOUT))
-        .timeout_recv_body(Some(IDLE_TIMEOUT))
         .max_redirects(0)
         .http_status_as_error(false)
         .build();
+    let body_idle = BodyIdleTimeout::new(idle_timeout);
     let agent = ureq::Agent::with_parts(
         config,
-        super::download_transport::DownloadConnector(control.clone()),
+        DownloadConnector {
+            control: control.clone(),
+            body_idle: body_idle.clone(),
+        },
         ureq::unversioned::resolver::DefaultResolver::default(),
     );
     let mut response = agent
@@ -70,6 +86,7 @@ pub(crate) fn fetch(
                     detail: error.to_string(),
                 })
         })?;
+    body_idle.arm();
     let status = response.status().as_u16();
     if status != 200 {
         return Err(DotnetSdkError::HttpStatus {

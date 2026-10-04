@@ -120,6 +120,137 @@ fn canceling_a_stalled_download_closes_the_socket_and_removes_partial_bytes() {
 }
 
 #[test]
+fn progressing_download_body_outlasts_the_idle_timeout() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let mut manifest = fixture_resolved();
+    manifest.url = format!("http://{}/sdk.tar.gz", listener.local_addr().unwrap());
+    manifest.sha512 = super::super::download::sha512(b"abcdef");
+    let idle = Duration::from_secs(1);
+    std::thread::scope(|scope| {
+        let server = scope.spawn(|| {
+            let mut stream = accept(&listener);
+            stream.set_nodelay(true).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            read_request(&mut stream);
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\n")
+                .unwrap();
+            // Every byte comes well within the idle timeout, the whole body
+            // well after it.
+            for byte in b"abcdef" {
+                std::thread::sleep(Duration::from_millis(300));
+                stream.write_all(&[*byte]).unwrap();
+            }
+        });
+        let started = Instant::now();
+        let downloaded = super::super::download::fetch_with_idle_timeout(
+            &manifest,
+            directory.path(),
+            &DotnetSdkControl {
+                deadline: Some(Instant::now() + Duration::from_secs(10)),
+                cancellation: None,
+            },
+            idle,
+        )
+        .expect("a body that keeps arriving must not time out");
+        assert!(started.elapsed() > idle);
+        assert_eq!(std::fs::read(downloaded.path()).unwrap(), b"abcdef");
+        server.join().unwrap();
+    });
+}
+
+#[test]
+fn stalled_download_body_times_out_after_the_idle_timeout() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let mut manifest = fixture_resolved();
+    manifest.url = format!("http://{}/sdk.tar.gz", listener.local_addr().unwrap());
+    let idle = Duration::from_secs(1);
+    std::thread::scope(|scope| {
+        let server = scope.spawn(|| {
+            let mut stream = accept(&listener);
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            read_request(&mut stream);
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nabc")
+                .unwrap();
+            // Send nothing more until the client gives up and closes the socket.
+            while stream.read(&mut [0; 1024]).unwrap() != 0 {}
+        });
+        let started = Instant::now();
+        let error = super::super::download::fetch_with_idle_timeout(
+            &manifest,
+            directory.path(),
+            &DotnetSdkControl {
+                deadline: Some(Instant::now() + Duration::from_secs(10)),
+                cancellation: None,
+            },
+            idle,
+        )
+        .err()
+        .expect("a stalled body must time out");
+        let elapsed = started.elapsed();
+        let DotnetSdkError::Io { source, .. } = &error else {
+            panic!("{error:?}");
+        };
+        let cause = source
+            .get_ref()
+            .and_then(|cause| cause.downcast_ref::<ureq::Error>());
+        assert!(
+            matches!(cause, Some(ureq::Error::Timeout(ureq::Timeout::RecvBody))),
+            "{error:?}"
+        );
+        assert!(
+            elapsed >= idle && elapsed < Duration::from_secs(5),
+            "{elapsed:?}"
+        );
+        server.join().unwrap();
+    });
+}
+
+#[test]
+fn response_headers_slower_than_the_idle_timeout_still_arrive() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let mut manifest = fixture_resolved();
+    manifest.url = format!("http://{}/sdk.tar.gz", listener.local_addr().unwrap());
+    manifest.sha512 = super::super::download::sha512(b"abcdef");
+    let idle = Duration::from_secs(1);
+    std::thread::scope(|scope| {
+        let server = scope.spawn(|| {
+            let mut stream = accept(&listener);
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            read_request(&mut stream);
+            std::thread::sleep(Duration::from_millis(1500));
+            stream
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nabcdef",
+                )
+                .unwrap();
+        });
+        let downloaded = super::super::download::fetch_with_idle_timeout(
+            &manifest,
+            directory.path(),
+            &DotnetSdkControl {
+                deadline: Some(Instant::now() + Duration::from_secs(10)),
+                cancellation: None,
+            },
+            idle,
+        )
+        .expect("the idle timeout must not bound the wait for response headers");
+        assert_eq!(std::fs::read(downloaded.path()).unwrap(), b"abcdef");
+        server.join().unwrap();
+    });
+}
+
+#[test]
 fn expired_budget_rejects_extraction_before_creating_files() {
     let directory = tempfile::tempdir().unwrap();
     let error = super::super::archive::extract(
