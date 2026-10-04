@@ -46,7 +46,7 @@ fn crossing_count(world: &World) -> u64 {
 }
 
 #[test]
-fn production_ffi_attachment_is_structurally_neutral_and_phase_dispatch_is_batched() {
+fn production_ffi_attachment_adds_one_component_per_instance_and_phase_dispatch_is_batched() {
     let mut world = World::new();
     let entities = (0..SCRIPT_COUNT).map(|_| world.spawn()).collect::<Vec<_>>();
     let mut dispatcher = ScriptDispatcher::new();
@@ -92,10 +92,15 @@ fn production_ffi_attachment_is_structurally_neutral_and_phase_dispatch_is_batch
         }
     }
 
-    assert_eq!(world.structural_epoch(), structural_epoch);
+    assert_eq!(
+        world.structural_epoch(),
+        structural_epoch + SCRIPT_COUNT as u64,
+        "attachment moves each entity into its script type's component once"
+    );
     assert_eq!(
         world.component_registry().iter().count(),
-        registered_components
+        registered_components + 1,
+        "the script type's component registers on its first attachment"
     );
     assert_eq!(world.resource::<ScriptDispatchIndex>().len(), SCRIPT_COUNT);
     assert_eq!(
@@ -106,7 +111,11 @@ fn production_ffi_attachment_is_structurally_neutral_and_phase_dispatch_is_batch
 
     script_update(&mut world, 1.0 / 60.0);
 
-    assert_eq!(world.structural_epoch(), structural_epoch);
+    assert_eq!(
+        world.structural_epoch(),
+        structural_epoch + SCRIPT_COUNT as u64,
+        "Update must not move any entity"
+    );
     assert_eq!(
         crossing_count(&world),
         initial_crossings + SCRIPT_COUNT as u64 + 1,
@@ -128,10 +137,15 @@ fn production_ffi_attachment_is_structurally_neutral_and_phase_dispatch_is_batch
         }
     }
 
-    assert_eq!(world.structural_epoch(), structural_epoch);
+    assert_eq!(
+        world.structural_epoch(),
+        structural_epoch + SCRIPT_COUNT as u64 * 2,
+        "detachment moves each entity out of its script type's component once"
+    );
     assert_eq!(
         world.component_registry().iter().count(),
-        registered_components
+        registered_components + 1,
+        "detachment leaves the script type's component registered"
     );
     assert!(world.resource::<ScriptDispatchIndex>().is_empty());
     assert!(world.resource::<ManagedScriptStore>().is_empty());
