@@ -1,7 +1,5 @@
 //! Runtime integration gates for build-time baked shaders.
 
-#![cfg(feature = "compute")]
-
 use std::collections::BTreeSet;
 use std::sync::Arc;
 

@@ -257,7 +257,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-shader-aot/src/tests/project/mod.rs", "project::tests::validation_error_reports_span"),
     ("crates/acacia-shader/src/tests/graph_compiler/mod.rs", "graph_compiler::tests::emits_naga_valid_unlit_and_pbr_outputs"),
     ("crates/acacia-shader/src/tests/graph_compiler/mod.rs", "graph_compiler::tests::lowering_is_stable_across_ir_declaration_order"),
-    ("crates/acacia-shader/tests/graph_feature_boundary.rs", "graph_feature_boundary::graph_authoring_dependency_and_modules_remain_explicitly_gated"),
+    ("crates/acacia-shader/tests/integration/graph_feature_boundary.rs", "integration::main::graph_feature_boundary::graph_authoring_dependency_and_modules_remain_explicitly_gated"),
     ("crates/acacia-ufbx/src/tests/frontend/mod.rs", "frontend::tests::distinct_fbx_specular_sources_report_combined_slot_data_loss"),
     ("crates/acacia-ufbx/src/tests/frontend/mod.rs", "frontend::tests::first_non_base_texture_supplies_shared_uv_transform"),
     ("crates/acacia-ufbx/src/tests/frontend/uv_coordinates.rs", "tests::frontend::tests::uv_coordinates::ufbx_uvs_are_normalized_to_acacia_texture_row_order"),

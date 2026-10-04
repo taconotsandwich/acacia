@@ -1,5 +1,3 @@
-#![cfg(feature = "graph-authoring")]
-
 use acacia_core::AssetId;
 use acacia_graph::{
     descriptor, DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver,

@@ -99,6 +99,18 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "ui_presentation",
                 "+acacia-ui",
             ),
+            (
+                "acacia-shader",
+                "integration",
+                "graph_authoring",
+                "+graph-authoring",
+            ),
+            (
+                "acacia-shader",
+                "integration",
+                "shader_phase_gate",
+                "all(+authoring,+compute)",
+            ),
         ]
         .map(|(package, target, module, canonical)| {
             (package, target, module, canonical.to_owned())

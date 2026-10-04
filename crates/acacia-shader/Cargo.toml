@@ -28,13 +28,3 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["ed
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", features = ["authoring"] }
 serde_json.workspace = true
-
-[[test]]
-name = "graph_authoring"
-path = "tests/graph_authoring.rs"
-required-features = ["graph-authoring"]
-
-[[test]]
-name = "shader_phase_gate"
-path = "tests/shader_phase_gate.rs"
-required-features = ["authoring", "compute"]
