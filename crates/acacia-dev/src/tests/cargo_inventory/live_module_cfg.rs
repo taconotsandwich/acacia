@@ -50,6 +50,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "+shader-authoring",
             ),
             (
+                "acacia-render3d",
+                "integration",
+                "shader_registry",
+                "+shader-authoring",
+            ),
+            (
                 "acacia-script-cs",
                 "script_lifecycle",
                 "ui_presentation",

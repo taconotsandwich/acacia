@@ -6,7 +6,7 @@
 //! > path.
 //!
 //! The per-helper byte-range equivalence is already proven by
-//! `tests/indirect_fallback.rs` (6 tests). To avoid duplicating that suite,
+//! `tests/integration/indirect_fallback.rs` (6 tests). To avoid duplicating that suite,
 //! this file exercises the fallback at a higher level: an `IndirectDrawBuffer`
 //! is populated with N batches, the total instance count is summed both
 //! directly from the args records and indirectly through the dispatch helper

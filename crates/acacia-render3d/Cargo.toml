@@ -54,8 +54,3 @@ uuid.workspace = true
 [[bench]]
 name = "frame_preparation"
 harness = false
-
-[[test]]
-name = "shader_registry"
-path = "tests/shader_registry.rs"
-required-features = ["shader-authoring"]
