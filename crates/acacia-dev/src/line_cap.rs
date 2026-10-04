@@ -26,7 +26,6 @@ const LEGACY_OVER_CAP: &[(&str, usize)] = &[
     ("crates/acacia-graph/src/command.rs", 764),
     ("crates/acacia-graph/src/source.rs", 1124),
     ("crates/acacia-graph/tests/transactions.rs", 718),
-    ("crates/acacia-material/tests/authored_merge.rs", 659),
     ("crates/acacia-shader/src/graph_authoring.rs", 1068),
     ("crates/acacia-shader/src/graph_compiler/emit.rs", 867),
 ];

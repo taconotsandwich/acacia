@@ -7,129 +7,16 @@
 //! `World` + `RenderPipeline` + registry directly and assert through
 //! `RenderPipeline::feature_info` instead of the FFI world-ptr helpers.
 
-use acacia_binary::{Table, Value};
 use acacia_ecs::World;
-use acacia_render::config::{
-    apply_authored_pipeline, RenderFeatureConstructorRegistry, RendererContext,
+use acacia_render::config::apply_authored_pipeline;
+use acacia_render::{PipelineSlot, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
+
+mod support;
+
+use support::{
+    baseline_combined_pipeline, config_from_toml, construct, full_registry, pipeline_ids, position,
+    world_with_baseline,
 };
-use acacia_render::{
-    PipelineConfig, PipelineSlot, RenderFeature, RenderGraph, RenderPipeline,
-    FRAME_TARGET_GRAPH_OUTPUT,
-};
-
-/// A plugin-registered feature the authored catalog does not know. It must
-/// survive an additive merge untouched, standing in for the terrain/tilemap
-/// features real plugins add directly.
-struct PluginFeature {
-    id: &'static str,
-    name: &'static str,
-}
-
-impl RenderFeature for PluginFeature {
-    fn id(&self) -> &'static str {
-        self.id
-    }
-    fn name(&self) -> &str {
-        self.name
-    }
-    fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
-}
-
-/// A registry populated by every render package that owns catalog features, so
-/// an authored pipeline can construct exactly the composed set.
-fn full_registry() -> RenderFeatureConstructorRegistry {
-    let mut registry = RenderFeatureConstructorRegistry::new();
-    acacia_material::register_authored_feature_constructors(&mut registry);
-    acacia_post::register_authored_feature_constructors(&mut registry);
-    acacia_ui_paint::register_authored_feature_constructors(&mut registry);
-    acacia_render2d::render_plugin::register_authored_feature_constructors(&mut registry);
-    registry
-}
-
-/// Bake a readable authoring fixture into the compiled `PipelineConfig` the merge
-/// authority consumes -- the exact shape the boot consumer applies.
-fn config_from_toml(source: &str) -> PipelineConfig {
-    let value: Value = toml::from_str(source).expect("test config must parse");
-    let payload = acacia_binary::binary_value::encode(&value);
-    PipelineConfig::from_binary(&payload).expect("compiled config decodes")
-}
-
-/// Build a realistic plugin-assembled deferred baseline, including a plugin-only
-/// feature (`acacia::lit_gpu_cull`) no constructor knows, to prove the merge
-/// preserves it untouched. Mirrors the runtime order: shadow, gbuffer,
-/// deferred_lighting, <plugin-only cull>, opaque, skybox, tonemap, ui_overlay,
-/// composite.
-fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
-    for id in [
-        "acacia::shadow_csm",
-        "acacia::gbuffer",
-        "acacia::deferred_lighting",
-    ] {
-        pipeline.add_feature(construct(registry, id));
-    }
-    pipeline.add_feature(Box::new(PluginFeature {
-        id: "acacia::lit_gpu_cull",
-        name: "Lit GPU Cull",
-    }));
-    for id in [
-        "acacia::opaque_unlit",
-        "acacia::skybox",
-        "acacia::tonemap",
-        "acacia::ui_overlay",
-        "acacia::composite",
-    ] {
-        pipeline.add_feature(construct(registry, id));
-    }
-    pipeline
-}
-
-/// Build a combined 2D+3D viewport pipeline the way the editor Game View hosts
-/// authored renderers: a 3D chain (opaque -> tonemap into the ldr intermediate),
-/// a real `render2d` targeting that same ldr intermediate, and a `composite`
-/// last. It is a legitimate host for a 2D-only renderer without being a pure 2D
-/// player shape.
-fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
-    for id in ["acacia::opaque_unlit", "acacia::tonemap"] {
-        pipeline.add_feature(construct(registry, id));
-    }
-    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
-        "ldr",
-    )));
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
-    pipeline
-}
-
-fn construct(registry: &RenderFeatureConstructorRegistry, id: &str) -> Box<dyn RenderFeature> {
-    registry
-        .construct(id, &Table::new(), RendererContext::Renderer3D)
-        .unwrap_or_else(|err| panic!("baseline feature {id} constructs: {err}"))
-}
-
-fn world_with_baseline() -> World {
-    let registry = full_registry();
-    let mut world = World::new();
-    world.insert_resource(baseline_deferred_pipeline(&registry));
-    world.insert_resource(registry);
-    world
-}
-
-fn pipeline_ids(world: &World) -> Vec<&'static str> {
-    world
-        .get_resource::<RenderPipeline>()
-        .expect("pipeline present")
-        .feature_info()
-        .iter()
-        .map(|feature| feature.id)
-        .collect()
-}
-
-fn position(ids: &[&'static str], id: &str) -> usize {
-    ids.iter()
-        .position(|candidate| *candidate == id)
-        .unwrap_or_else(|| panic!("{id} missing from {ids:?}"))
-}
 
 #[test]
 fn additive_no_features_is_noop() {

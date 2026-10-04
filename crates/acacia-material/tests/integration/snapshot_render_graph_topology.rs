@@ -14,7 +14,7 @@
 //!
 //! Any addition, removal, or reordering of a pass in the advanced pipeline
 //! will change this snapshot. Use `cargo insta accept -p acacia-material
-//! --test snapshot_render_graph_topology` to bless intentional churn.
+//! --test integration` to bless intentional churn.
 
 use acacia_app::App;
 use acacia_gpu::TextureHandle;

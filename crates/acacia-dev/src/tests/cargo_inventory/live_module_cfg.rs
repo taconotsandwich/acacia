@@ -41,6 +41,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "shader_compile",
                 "+shader-authoring",
             ),
+            (
+                "acacia-material",
+                "integration",
+                "lighting_ibl_variant",
+                "+shader-authoring",
+            ),
             ("acacia-net", "rpc", "with_authority", "+authority"),
             ("acacia-obj", "import", "mesh_feature", "+mesh"),
             (

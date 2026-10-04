@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-material/tests/snapshot_render_graph_topology.rs
+source: crates/acacia-material/tests/integration/snapshot_render_graph_topology.rs
 expression: names
 ---
 [

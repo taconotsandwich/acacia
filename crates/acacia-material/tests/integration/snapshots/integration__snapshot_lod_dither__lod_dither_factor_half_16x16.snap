@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-material/tests/snapshot_lod_dither.rs
+source: crates/acacia-material/tests/integration/snapshot_lod_dither.rs
 expression: "&serde_json::json!({\n    \"grid_size\": [16, 16], \"factor\": factor, \"discarded_count\": discarded,\n    \"mask_row_major_hex\": hex,\n})"
 ---
 {

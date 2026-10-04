@@ -61,8 +61,3 @@ pollster.workspace = true
 insta.workspace = true
 serde_json.workspace = true
 image.workspace = true
-
-[[test]]
-name = "lighting_ibl_variant"
-path = "tests/lighting_ibl_variant.rs"
-required-features = ["shader-authoring"]
