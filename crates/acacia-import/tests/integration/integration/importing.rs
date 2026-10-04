@@ -238,21 +238,32 @@ fn import_all_creates_registry_and_manifest() {
     fs::remove_dir_all(&asset_dir).ok();
 }
 
+// The copy importer takes TrueType and OpenType sources only with
+// `acacia-ui`, and then imports them as fonts once they parse as a face.
+#[cfg(feature = "acacia-ui")]
 #[test]
 fn copy_importer_imports_font_and_cursor_binary_assets() {
+    const BYTES: &str = "acacia.loader.bytes";
+    const FONT: &str = "acacia.uitext.font";
     let asset_dir = make_temp_dir("assets");
 
+    let regular = include_bytes!(
+        "../../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-Regular.ttf"
+    );
+    let bold_italic = include_bytes!(
+        "../../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-BoldItalic.ttf"
+    );
     let files = [
-        ("empty.cur", b"cursor-bytes".as_slice()),
-        ("font.eot", b"eot-bytes".as_slice()),
-        ("font.otf", b"otf-bytes".as_slice()),
-        ("font.svg", b"<svg></svg>".as_slice()),
-        ("font.ttf", b"ttf-bytes".as_slice()),
-        ("font.woff", b"woff-bytes".as_slice()),
-        ("font.woff2", b"woff2-bytes".as_slice()),
+        ("empty.cur", b"cursor-bytes".as_slice(), BYTES),
+        ("font.eot", b"eot-bytes".as_slice(), BYTES),
+        ("font.otf", bold_italic.as_slice(), FONT),
+        ("font.svg", b"<svg></svg>".as_slice(), BYTES),
+        ("font.ttf", regular.as_slice(), FONT),
+        ("font.woff", b"woff-bytes".as_slice(), BYTES),
+        ("font.woff2", b"woff2-bytes".as_slice(), BYTES),
     ];
 
-    for (name, bytes) in files {
+    for (name, bytes, _) in files {
         fs::write(asset_dir.join(name), bytes).expect("write binary source");
     }
 
@@ -260,16 +271,16 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
     let imported = service.import_all().expect("import font/cursor assets");
     assert_eq!(imported.len(), files.len());
 
-    for (name, bytes) in files {
+    for (name, bytes, type_name) in files {
         let registry = registry_snapshot(&service);
         let entry = registry
             .lookup_by_path(&format!("assets/{name}"))
             .unwrap_or_else(|| panic!("registry entry for {name}"));
-        assert_eq!(entry.type_name(), "acacia.loader.bytes");
+        assert_eq!(entry.type_name(), type_name);
 
         let record = import_record(&service, &format!("assets/{name}"));
         let output = primary_output(&record, entry.id());
-        assert_eq!(output.type_name, "acacia.loader.bytes");
+        assert_eq!(output.type_name, type_name);
         assert!(output.dependencies.is_empty());
         assert_eq!(
             fs::read(resolved_output_path(&service, entry.id()))
