@@ -466,12 +466,16 @@ public static class TestHelper
     /// Create a detached PlayerMover and register it with ScriptSerializer for
     /// hot-reload tracking. Returns the GCHandle value. <c>Speed</c> is woven
     /// (blob-owned): the value comes from the entity's blob component the test
-    /// seeds natively, never from managed construction.
+    /// seeds natively, never from managed construction. The round trip starts
+    /// here, so it first clears the scripts earlier tests left tracked in this
+    /// shared runtime (every script tracks itself when constructed):
+    /// SerializeAll rejects one that was never bound to an entity.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "create_tracked_player_mover")]
     public static ulong CreateTrackedPlayerMover()
     {
         EnsureGeneratedRuntime();
+        ScriptSerializer.CompleteReload();
         var mover = new PlayerMover();
         ScriptSerializer.Track(mover);
         return MarshalHelper.Alloc(mover);
