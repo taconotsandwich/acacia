@@ -2,7 +2,7 @@ use acacia_core::AssetId;
 use acacia_loader::{LruPool, PriorityTier};
 use uuid::Uuid;
 
-#[path = "../benches/support/eviction_workload.rs"]
+#[path = "../../benches/support/eviction_workload.rs"]
 mod workload;
 use workload::{Workload, POOL_SIZES, TIERS};
 

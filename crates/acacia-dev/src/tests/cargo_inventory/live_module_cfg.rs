@@ -110,6 +110,9 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "shader_compile",
                 "+shader-authoring",
             ),
+            ("acacia-loader", "integration", "dlc", "+authoring"),
+            ("acacia-loader", "integration", "eviction_contract", "+std"),
+            ("acacia-loader", "integration", "loader", "+authoring"),
             (
                 "acacia-material",
                 "integration",

@@ -85,15 +85,6 @@ acacia-binary = { path = "../acacia-binary", default-features = false, features 
 wiremock.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 
-[[test]]
-name = "integration"
-path = "tests/integration/main.rs"
-required-features = ["authoring"]
-
-[[test]]
-name = "eviction_contract"
-required-features = ["std"]
-
 [[bench]]
 name = "eviction"
 harness = false
