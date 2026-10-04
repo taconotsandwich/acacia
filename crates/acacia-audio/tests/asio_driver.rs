@@ -21,6 +21,9 @@ mod rollback;
 #[path = "asio_driver/reset.rs"]
 mod reset;
 
+#[path = "asio_driver/mixing.rs"]
+mod mixing;
+
 fn wait_for_frames(frames: &AtomicUsize, failed: &AtomicBool) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while frames.load(Ordering::Relaxed) < 2048 {

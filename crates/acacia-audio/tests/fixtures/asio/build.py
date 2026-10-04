@@ -70,6 +70,21 @@ static bool acaciaFailure(const char* mode) {
         // Keep emitting the notice, without accessing buffers pending reset.
         return;
     }''')
+    source = replace(source, "new short[blockFrames * 2]", "new short[blockFrames * 2]()")
+    source = replace(source, "void AsioSample::input()\n{", '''void AsioSample::input()
+{
+    if (acaciaFailure("loopback")) {
+        const long offset = toggle ? blockFrames : 0;
+        for (long channel = 0; channel < activeInputs; ++channel) {
+            short* input = inputBuffers[channel] + offset;
+            if (activeOutputs)
+                std::memcpy(input, outputBuffers[channel % activeOutputs] + offset,
+                    blockFrames * sizeof(short));
+            else
+                std::memset(input, 0, blockFrames * sizeof(short));
+        }
+        return;
+    }''')
     for before, after in [
         ("0x188135e1", guid),
         ("ASIOSample.dll", name + ".dll"),
