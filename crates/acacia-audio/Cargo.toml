@@ -233,6 +233,11 @@ name = "jack_driver"
 path = "tests/jack_driver.rs"
 required-features = ["jack"]
 
+[[test]]
+name = "jack_runtime"
+path = "tests/jack_runtime.rs"
+required-features = ["jack"]
+
 [lints]
 workspace = true
 
