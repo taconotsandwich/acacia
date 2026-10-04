@@ -2362,6 +2362,7 @@ dependencies = [
  "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-file-lock",
+ "acacia-fs",
  "acacia-paths",
  "acacia-process-supervisor",
  "acacia-script-manifest",

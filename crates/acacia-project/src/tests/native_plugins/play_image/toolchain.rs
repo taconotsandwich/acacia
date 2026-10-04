@@ -29,6 +29,7 @@ fn play_and_inspection_use_engine_toolchain() {
             release: false,
             server: false,
             tests: false,
+            audio_asio: false,
             script_crates: Vec::new(),
         };
         let play = build.command().unwrap();

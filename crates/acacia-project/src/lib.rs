@@ -4,6 +4,7 @@ pub mod manifest;
 pub mod native_plugin_features;
 pub mod native_plugins;
 pub mod scaffold;
+pub mod toolchain;
 
 /// Well-known UUID for the project default material asset.
 /// This is the material assigned to all new mesh entities by default.

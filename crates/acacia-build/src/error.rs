@@ -3,6 +3,9 @@ use crate::platform::PlatformError;
 #[derive(Debug, thiserror::Error)]
 pub enum BuildError {
     #[error(transparent)]
+    Toolchain(#[from] acacia_project::toolchain::ToolchainError),
+
+    #[error(transparent)]
     Process(#[from] acacia_process_supervisor::ProcessRunError),
 
     #[error(transparent)]

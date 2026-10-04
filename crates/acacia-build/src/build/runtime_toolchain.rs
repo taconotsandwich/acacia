@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use crate::mingw::resolve_mingw_tool;
+use acacia_project::toolchain::resolve_mingw_tool;
+
 use crate::platform::TargetPlatform;
 
 use super::CliError;

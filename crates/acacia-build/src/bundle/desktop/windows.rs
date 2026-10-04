@@ -5,9 +5,10 @@ use std::process::Command;
 use std::time::Instant;
 
 use acacia_process_supervisor::{check_cancellation, run_captured};
+use acacia_project::toolchain::resolve_mingw_tool;
 use object::{FileKind, Object};
 
-use crate::{BuildError, mingw::resolve_mingw_tool};
+use crate::BuildError;
 
 pub(super) fn stage_mingw_runtime(
     bundle: &Path,
