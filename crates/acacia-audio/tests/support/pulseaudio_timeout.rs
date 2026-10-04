@@ -324,3 +324,100 @@ fn acacia_stream_creation_has_a_deadline_after_successful_discovery() {
         assert_released();
     }
 }
+
+#[test]
+#[ignore = "requires the isolated PulseAudio fixture"]
+fn closing_streams_releases_workers_and_callbacks_while_server_is_stalled() {
+    let _test = SERVER_TEST
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let (ready, started) = mpsc::channel();
+    let (command, commands) = mpsc::channel();
+    let (result, results) = mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        let host = cpal::host_from_id(cpal::HostId::PulseAudio).unwrap();
+        let output_device = host.default_output_device().unwrap();
+        let input_device = host.default_input_device().unwrap();
+        let before = resources();
+        let config = cpal::StreamConfig {
+            channels: 2,
+            sample_rate: 48000,
+            buffer_size: cpal::BufferSize::Fixed(256),
+        };
+        let lifetime = Arc::new(());
+        let output_lifetime = Arc::downgrade(&lifetime);
+        let errors = Arc::new(AtomicUsize::new(0));
+        let output_errors = errors.clone();
+        let output = output_device
+            .build_output_stream(
+                config,
+                move |pcm: &mut [f32], _| {
+                    let _ = &lifetime;
+                    pcm.fill(0.125);
+                },
+                move |_| {
+                    output_errors.fetch_add(1, Ordering::Relaxed);
+                },
+                Some(Duration::from_secs(2)),
+            )
+            .unwrap();
+        let lifetime = Arc::new(());
+        let input_lifetime = Arc::downgrade(&lifetime);
+        let input_errors = errors.clone();
+        let input = input_device
+            .build_input_stream(
+                config,
+                move |_: &[f32], _| {
+                    let _ = &lifetime;
+                },
+                move |_| {
+                    input_errors.fetch_add(1, Ordering::Relaxed);
+                },
+                Some(Duration::from_secs(2)),
+            )
+            .unwrap();
+        output.play().unwrap();
+        input.play().unwrap();
+        ready.send(()).unwrap();
+        commands.recv().unwrap();
+        let start = Instant::now();
+        drop(input);
+        drop(output);
+        result
+            .send((
+                before,
+                resources(),
+                input_lifetime.upgrade().is_some() || output_lifetime.upgrade().is_some(),
+                errors.load(Ordering::Relaxed),
+                start.elapsed(),
+            ))
+            .unwrap();
+        commands.recv().unwrap();
+        drop(input_device);
+        drop(output_device);
+        drop(host);
+    });
+    started.recv_timeout(Duration::from_secs(5)).unwrap();
+    let frozen = FrozenServer::new();
+    // Let the periodic timing requests reach the stopped server before close.
+    std::thread::sleep(Duration::from_millis(200));
+    command.send(()).unwrap();
+    let result = results.recv_timeout(Duration::from_secs(1));
+    let closed_while_stalled = result.is_ok();
+    drop(frozen);
+    let (before, after, retained, errors, elapsed) =
+        result.unwrap_or_else(|_| results.recv_timeout(Duration::from_secs(5)).unwrap());
+    command.send(()).unwrap();
+    worker.join().unwrap();
+    assert_released();
+    assert!(
+        closed_while_stalled,
+        "closing waited for the server to resume: {elapsed:?}"
+    );
+    assert!(!retained, "closed streams retained their callbacks");
+    assert_eq!(
+        after, before,
+        "closed streams retained workers or descriptors"
+    );
+    assert_eq!(errors, 0, "intentional closure reported a backend error");
+}
