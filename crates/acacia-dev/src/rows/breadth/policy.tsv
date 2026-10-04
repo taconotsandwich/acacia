@@ -23,6 +23,7 @@ explicit	breadth.acacia-render2d.shader	acacia-render2d.shader breadth tests	aca
 explicit	breadth.acacia-render3d.shader	acacia-render3d.shader breadth tests	acacia-render3d	test|-p|acacia-render3d|--no-default-features|--features|shader-authoring|--test|shader_registry	test:shader_registry	600	none	none
 explicit	breadth.acacia-script-cs.nativeaot	acacia-script-cs.nativeaot breadth tests	acacia-script-cs	test|-p|acacia-script-cs|--features|dotnet|--test|nativeaot_hosting|--|--ignored|--test-threads=1	test:nativeaot_hosting	1800	none	dotnet-toolchain
 explicit	breadth.acacia-script-cs.nativeaot-parity	acacia-script-cs.nativeaot-parity breadth tests	acacia-script-cs	test|-p|acacia-script-cs|--features|dotnet|--test|script_lifecycle|nativeaot_parity_scenario|--|--ignored|--exact|--test-threads=1	test:script_lifecycle	1800	none	dotnet-toolchain
+explicit	breadth.acacia-script-cs.ui-presentation	acacia-script-cs.ui-presentation breadth tests	acacia-script-cs	test|-p|acacia-script-cs|--features|dotnet,acacia-ui|--test|script_lifecycle|--|ui_presentation::	test:script_lifecycle	1800	none	dotnet-toolchain
 explicit	breadth.acacia-shader-aot.metal	acacia-shader-aot.metal breadth tests	acacia-shader-aot	test|-p|acacia-shader-aot|--lib|package::tests::engine_metal_library_covers_the_validated_corpus|--|--ignored|--exact|--test-threads=1	lib	1800	none	metal-toolchain
 explicit	breadth.acacia-shader.graph	acacia-shader.graph breadth tests	acacia-shader	test|-p|acacia-shader|--no-default-features|--features|graph-authoring|--test|graph_authoring	test:graph_authoring	600	none	none
 explicit	breadth.acacia-shader.phase	acacia-shader.phase breadth tests	acacia-shader	test|-p|acacia-shader|--no-default-features|--features|authoring,compute|--test|shader_phase_gate	test:shader_phase_gate	600	none	none
@@ -38,6 +39,8 @@ explicit	breadth.acacia-tween.ffi	acacia-tween ffi breadth tests	acacia-tween	te
 explicit	breadth.acacia-tween.profiler	acacia-tween.profiler breadth tests	acacia-tween	test|-p|acacia-tween|--no-default-features|--features|dimension-3d,profiler|--test|profiler_tests	test:profiler_tests	600	none	none
 variant	breadth.acacia-boot.bare	-	acacia-boot	test|-p|acacia-boot|--features|bare	-	600	none	none
 variant	breadth.acacia-boot.desktop	-	acacia-boot	test|-p|acacia-boot|--features|desktop	-	600	none	none
+variant	breadth.acacia-dylib	-	acacia-dylib	test|-p|acacia-dylib|--features|loader	-	600	none	none
+variant	breadth.acacia-dylib.native-importer	-	acacia-dylib	test|-p|acacia-dylib|--features|native-importer	-	600	none	none
 variant	breadth.acacia-fbx.base	-	acacia-fbx	test|-p|acacia-fbx|--no-default-features	-	600	none	none
 variant	breadth.acacia-fbx.full	-	acacia-fbx	test|-p|acacia-fbx|--no-default-features|--features|mesh,animation	-	600	none	none
 variant	breadth.acacia-gltf.base	-	acacia-gltf	test|-p|acacia-gltf|--no-default-features	-	600	none	none
@@ -54,7 +57,6 @@ default	-	-	acacia-build	-	-	600	import-worker	none
 default	-	-	acacia-cloth	test|-p|acacia-cloth|--no-default-features|--features|runtime	-	600	none	none
 default	-	-	acacia-core	-	-	300	none	none
 default	-	-	acacia-derive	-	-	300	none	none
-default	-	-	acacia-dylib	test|-p|acacia-dylib|--features|loader	-	600	none	none
 default	-	-	acacia-editor-cli	test|-p|acacia-editor-cli|--features|import-worker-fixtures	-	600	import-worker	none
 default	-	-	acacia-editor-host	test|-p|acacia-editor-host|--features|import-worker-fixtures	-	1800	import-worker	gpu-adapter
 default	-	-	acacia-engine-identity	test|-p|acacia-engine-identity|--features|capture	-	600	none	none
