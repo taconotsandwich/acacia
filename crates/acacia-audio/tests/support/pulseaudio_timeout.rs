@@ -8,10 +8,10 @@ use serde_json::json;
 
 use super::{SERVER_TEST, assert_released, control};
 
-struct FrozenServer;
+pub(super) struct FrozenServer;
 
 impl FrozenServer {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         control(json!({"action": "freeze"}));
         Self
     }

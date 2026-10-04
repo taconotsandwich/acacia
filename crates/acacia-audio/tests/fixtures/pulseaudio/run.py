@@ -203,6 +203,10 @@ class Server:
                 time.sleep(0.005)
         elif action == 'thaw':
             self.process.send_signal(signal.SIGCONT)
+        elif action == 'suspend_sink':
+            result = self.command('suspend-sink', 'acacia_sink',
+                                  '1' if request['suspended'] else '0')
+            assert result.returncode == 0, result.stderr
         elif action == 'gate_creation':
             assert self.creation_gate is None
             self.creation_gate = CreationGate(self.runtime/'creation-gate', self.runtime/self.name)
