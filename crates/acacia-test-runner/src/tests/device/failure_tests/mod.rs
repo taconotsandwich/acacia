@@ -7,9 +7,13 @@ fn interrupted_device_operations_clean_up_effects_before_releasing_the_lease() {
     for mode in [
         "android-install",
         "android-forward",
+        "android-permission",
+        "android-permission-denied",
         "malformed-forward",
         "ios-boot",
         "ios-install",
+        "ios-permission",
+        "ios-permission-denied",
         "ios-already-booted",
         "cleanup-failure",
     ] {
@@ -68,6 +72,11 @@ fn interrupted_device_operations_clean_up_effects_before_releasing_the_lease() {
             "{mode}"
         );
         assert_eq!(
+            directory.path().join("permission").exists(),
+            mode.contains("permission"),
+            "{mode}: permission must be explicitly requested"
+        );
+        assert_eq!(
             std::fs::read_to_string(directory.path().join("forwards")).unwrap(),
             "fixture-device tcp:22222 tcp:40123\nother-device tcp:44444 tcp:40123\n",
             "{mode}"
@@ -89,7 +98,7 @@ fn device_operation_child() {
     let canceled = Arc::new(AtomicBool::new(false));
     let signal = Arc::clone(&canceled);
     let marker = directory.join("trigger");
-    let cancel = (mode != "malformed-forward").then(|| {
+    let cancel = (mode != "malformed-forward" && !mode.ends_with("denied")).then(|| {
         std::thread::spawn(move || {
             let deadline = Instant::now() + Duration::from_secs(5);
             while !marker.exists() && Instant::now() < deadline {
@@ -107,6 +116,7 @@ fn device_operation_child() {
     let failure = match DeviceLease::launch(
         &image,
         Some("fixture-device"),
+        mode.contains("permission"),
         &canceled,
         Instant::now() + Duration::from_secs(10),
     ) {
@@ -122,6 +132,8 @@ fn device_operation_child() {
     );
     if mode == "malformed-forward" {
         assert!(failure.contains("invalid digit"), "{failure}");
+    } else if mode.ends_with("denied") {
+        assert!(failure.contains("injected permission denial"), "{failure}");
     } else {
         assert!(failure.contains("canceled"), "{failure}");
     }

@@ -102,6 +102,9 @@ pub struct RunArgs {
     /// Android serial or iOS simulator UDID; required if several devices match.
     #[arg(long)]
     pub device: Option<String>,
+    /// Grant microphone access after each mobile test app install; requires --device.
+    #[arg(long, requires = "device")]
+    pub grant_microphone: bool,
     /// Override the authored presentation mode.
     #[arg(long, value_parser = parse_presentation)]
     pub presentation: Option<TestPresentation>,

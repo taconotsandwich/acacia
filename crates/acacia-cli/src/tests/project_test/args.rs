@@ -9,6 +9,26 @@ struct TestCli {
 }
 
 #[test]
+fn microphone_grant_requires_an_explicit_device() {
+    assert!(TestCli::try_parse_from(["acacia-test", "run", "--grant-microphone"]).is_err());
+    let cli = TestCli::try_parse_from([
+        "acacia-test",
+        "run",
+        "--target",
+        "ios-simulator",
+        "--device",
+        "owned",
+        "--grant-microphone",
+    ])
+    .unwrap();
+    let TestAction::Run(args) = cli.action else {
+        panic!()
+    };
+    assert!(args.grant_microphone);
+    assert_eq!(args.device.as_deref(), Some("owned"));
+}
+
+#[test]
 fn selection_and_report_options_parse_into_the_shared_runner_request() {
     let cli = TestCli::try_parse_from([
         "acacia-test",

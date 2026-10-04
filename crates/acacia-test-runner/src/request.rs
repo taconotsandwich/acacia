@@ -20,6 +20,9 @@ pub struct TestRunRequest {
     pub runtime: TestRuntime,
     #[serde(default)]
     pub device: Option<String>,
+    /// Grant microphone access to the dedicated mobile test app after each install.
+    #[serde(default)]
+    pub grant_microphone: bool,
     #[serde(default)]
     pub presentation: Option<TestPresentation>,
     #[serde(default)]
@@ -43,6 +46,7 @@ impl TestRunRequest {
             target: TestTarget::Native,
             runtime: TestRuntime::Default,
             device: None,
+            grant_microphone: false,
             presentation: None,
             gpu_adapter: None,
             artifact_root: None,

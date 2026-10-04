@@ -3,6 +3,27 @@ use acacia_test::{
     TestEvent, TestLog, TestProgress, TestSessionResponse, WorkerResponse, WorkerResponseEnvelope,
 };
 
+#[test]
+fn microphone_grants_require_an_explicit_mobile_device_before_building() {
+    let project = tempfile::tempdir().unwrap();
+    let runner = crate::TestRunner::with_builder(|_, _, _| panic!("must reject before build"));
+    for (target, device) in [
+        (crate::TestTarget::Native, Some("owned")),
+        (crate::TestTarget::Web, Some("owned")),
+        (crate::TestTarget::Android, None),
+        (crate::TestTarget::IosSimulator, None),
+    ] {
+        let mut request = TestRunRequest::new(project.path());
+        assert!(!request.grant_microphone);
+        request.grant_microphone = true;
+        request.target = target;
+        request.device = device.map(str::to_owned);
+        let failure = runner.run(&request, |_| {}).unwrap_err();
+        assert_eq!(failure.kind, FailureKind::Capability);
+        assert!(failure.message.contains("microphone grants"));
+    }
+}
+
 fn fixture(exit: i32) -> (tempfile::TempDir, crate::TestRunner) {
     fixture_result(exit, descriptor(), TestStatus::Passed)
 }

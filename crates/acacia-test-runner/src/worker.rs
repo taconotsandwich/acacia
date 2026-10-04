@@ -38,6 +38,7 @@ impl WorkerClient {
     pub(crate) fn spawn(
         image: &crate::TestImage,
         device: Option<&str>,
+        grant_microphone: bool,
         timeout: Duration,
         canceled: Arc<AtomicBool>,
         deadline: Instant,
@@ -67,8 +68,13 @@ impl WorkerClient {
                 )
             }
             crate::TestTarget::Android | crate::TestTarget::IosSimulator => {
-                let (lease, socket) =
-                    crate::device::DeviceLease::launch(image, device, &canceled, deadline)?;
+                let (lease, socket) = crate::device::DeviceLease::launch(
+                    image,
+                    device,
+                    grant_microphone,
+                    &canceled,
+                    deadline,
+                )?;
                 (
                     LineChannel::over_socket(socket, timeout)?,
                     Lease::Device(lease),
