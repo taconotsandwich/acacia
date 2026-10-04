@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-collections/tests/bvh_tree_snapshot.rs
+source: crates/acacia-collections/tests/integration/bvh_tree_snapshot.rs
 assertion_line: 70
 expression: results
 ---
