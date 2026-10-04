@@ -1242,7 +1242,6 @@ dependencies = [
  "base64 0.23.1",
  "crunch",
  "flate2",
- "flume",
  "glam 0.33.7",
  "glob",
  "image",
