@@ -401,18 +401,12 @@ pub(super) fn build_features_cargo_features(
     if features.audio_hrtf {
         list.push("audio-hrtf".to_string());
     }
-    if features.audio_asio {
-        list.push("audio-asio".to_string());
-    }
-    if features.audio_jack {
-        list.push("audio-jack".to_string());
-    }
-    if features.audio_pipewire {
-        list.push("audio-pipewire".to_string());
-    }
-    if features.audio_pulseaudio {
-        list.push("audio-pulseaudio".to_string());
-    }
+    list.extend(
+        features
+            .audio_backend_cargo_features()
+            .into_iter()
+            .map(str::to_owned),
+    );
     if !release {
         // RUST_LOG env-filter for the boot subscriber. Dev-only, not a
         // [build.features] knob: a shipped game has no dev shell to set

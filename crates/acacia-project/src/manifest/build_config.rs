@@ -310,6 +310,20 @@ pub struct BuildFeaturesSection {
     pub tracing_level: TracingLevel,
 }
 
+impl BuildFeaturesSection {
+    pub fn audio_backend_cargo_features(&self) -> Vec<&'static str> {
+        [
+            (self.audio_asio, "audio-asio"),
+            (self.audio_jack, "audio-jack"),
+            (self.audio_pipewire, "audio-pipewire"),
+            (self.audio_pulseaudio, "audio-pulseaudio"),
+        ]
+        .into_iter()
+        .filter_map(|(enabled, feature)| enabled.then_some(feature))
+        .collect()
+    }
+}
+
 impl Default for BuildFeaturesSection {
     fn default() -> Self {
         Self {

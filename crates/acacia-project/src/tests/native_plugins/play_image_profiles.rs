@@ -9,6 +9,7 @@ fn rendered_inspection_keeps_shared_profiles_and_omits_runtime_overrides() {
         false,
         ScriptImageMode::Play,
         false,
+        &Default::default(),
     )
     .unwrap();
     let (inspection, _) = render(
@@ -17,6 +18,7 @@ fn rendered_inspection_keeps_shared_profiles_and_omits_runtime_overrides() {
         false,
         ScriptImageMode::Inspection,
         false,
+        &Default::default(),
     )
     .unwrap();
     let play: toml::Table = toml::from_str(&play).unwrap();

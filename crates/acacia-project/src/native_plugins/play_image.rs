@@ -183,7 +183,16 @@ impl ProjectImageBuild {
             deadline,
             should_cancel,
         )?;
-        let (manifest, main) = render(&engine_root, plugins, server, mode, tests)?;
+        let project_manifest = crate::manifest::ProjectManifest::load(&project_root)
+            .map_err(|error| error.to_string())?;
+        let (manifest, main) = render(
+            &engine_root,
+            plugins,
+            server,
+            mode,
+            tests,
+            &project_manifest.build.features,
+        )?;
         write_if_changed(&root.join("source/Cargo.toml"), manifest.as_bytes())?;
         write_if_changed(&source.join("main.rs"), main.as_bytes())?;
         refresh_cargo_lock(&engine_root.join("Cargo.lock"), &root.join("source"))?;
@@ -444,6 +453,10 @@ mod profile_tests;
 #[cfg(test)]
 #[path = "../tests/native_plugins/play_image_backends.rs"]
 mod backend_tests;
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/play_image_audio.rs"]
+mod audio_tests;
 
 #[cfg(all(test, unix))]
 #[path = "../tests/native_plugins/play_image.rs"]

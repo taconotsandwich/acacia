@@ -6,7 +6,15 @@ use super::{EngineSource, ScriptImageMode, render};
 #[test]
 fn play_child_links_the_editor_graphics_backends() {
     let root = EngineSource::editor_root().unwrap();
-    let (play, _) = render(&root, &[], false, ScriptImageMode::Play, false).unwrap();
+    let (play, _) = render(
+        &root,
+        &[],
+        false,
+        ScriptImageMode::Play,
+        false,
+        &Default::default(),
+    )
+    .unwrap();
     let editor = format!(
         "[package]\nname = \"editor-backend-probe\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\
          [workspace]\n[dependencies.acacia-editor-app]\npath = {:?}\n",

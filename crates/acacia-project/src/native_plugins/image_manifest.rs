@@ -11,6 +11,7 @@ pub(super) fn render(
     server: bool,
     mode: ScriptImageMode,
     tests: bool,
+    build_features: &crate::manifest::BuildFeaturesSection,
 ) -> Result<(String, String), String> {
     let crates = engine_root.join("crates");
     let mut manifest = toml::Table::new();
@@ -110,6 +111,25 @@ pub(super) fn render(
                         .into(),
                 ),
             ]))]),
+        );
+    }
+    let audio_backends = build_features.audio_backend_cargo_features();
+    if mode == ScriptImageMode::Play && !server && !audio_backends.is_empty() {
+        // Share the same optional backend features as packaged Players. Cargo
+        // unifies this runtime dependency with the play child's runtime graph.
+        dependencies.insert(
+            "acacia-runtime".into(),
+            toml::Value::Table(toml::Table::from_iter([
+                (
+                    "path".into(),
+                    crates.join("acacia-runtime").display().to_string().into(),
+                ),
+                ("default-features".into(), false.into()),
+                (
+                    "features".into(),
+                    toml::Value::Array(audio_backends.into_iter().map(Into::into).collect()),
+                ),
+            ])),
         );
     }
     dependencies.extend(script_dependencies(plugins, server, tests)?);
