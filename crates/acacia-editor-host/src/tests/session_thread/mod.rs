@@ -12,10 +12,11 @@ use crate::route_samples::{comparable, host_bound_specs, request_for};
 use super::*;
 
 /// Host-bound `Query` routes in the registry, and host-bound routes that mutate.
-/// Both literals are pinned by `acacia-editor-protocol/tests/route_kinds.rs` and
-/// repeated in the snapshot-query tests; repeating them again here means a route
-/// that changes kind fails with a routing message rather than a silent gap in
-/// the round trip below.
+/// Both literals are pinned by
+/// `acacia-editor-protocol/tests/integration/route_kinds.rs` and repeated in the
+/// snapshot-query tests; repeating them again here means a route that changes
+/// kind fails with a routing message rather than a silent gap in the round trip
+/// below.
 const HOST_QUERY_ROUTES: usize = 49;
 const HOST_MUTATING_ROUTES: usize = 104;
 

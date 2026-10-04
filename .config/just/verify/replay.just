@@ -10,7 +10,7 @@ replay-protocol-unit:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 replay-route-registry-contract:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-protocol --test registry_contract
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-protocol --test integration -- registry_contract::
 
 # editor route registry architecture tests
 [group("replay"), group("mac"), group("linux"), group("all")]
@@ -18,7 +18,7 @@ replay-route-registry-contract:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 replay-route-registry-architecture:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-protocol --test registry_architecture
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-protocol --test integration -- registry_architecture::
 
 # editor route inventory and replay UX snapshot
 [group("replay"), group("mac"), group("linux"), group("all")]
