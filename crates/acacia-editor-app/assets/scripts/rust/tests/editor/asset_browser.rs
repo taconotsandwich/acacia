@@ -217,7 +217,8 @@ fn thumbnail_targets_follow_filtering_panel_visibility_and_document_reload() {
         .unwrap()
         .document
         .clone();
-    let markup = include_str!("../../../../ui/editor.html").replace("Dock panel", "Redock panel");
+    let markup =
+        include_str!("../../../../ui/editor.html").replace("Drop panels here", "Drop panels there");
     assert!(handle.reload_with(load_document(&markup)));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -373,7 +374,8 @@ fn hiding_or_reloading_the_asset_panel_discards_its_inline_draft() {
         .unwrap()
         .document
         .clone();
-    let markup = include_str!("../../../../ui/editor.html").replace("Dock panel", "Redock panel");
+    let markup =
+        include_str!("../../../../ui/editor.html").replace("Drop panels here", "Drop panels there");
     assert!(handle.reload_with(load_document(&markup)));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

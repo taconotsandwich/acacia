@@ -37,7 +37,7 @@
     </div>
   </ui-template>
   <ui-template name="node-row">
-    <div id="hierarchy-row" class="hierarchy-row" tab-index="-1" data-bind-class="$item.fill" data-item-key="$key" data-drop="asset">
+    <div id="hierarchy-row" class="hierarchy-row" focusable="false" data-bind-class="$item.fill" data-item-key="$key" data-drop="asset">
       <div class="hierarchy-disclosure-cell" data-bind-class="$item.indent"><div id="hierarchy-disclosure" class="hierarchy-disclosure" context-menu="none" data-bind-visible="$item.has-children" data-bind-class="$item.chevron"><ui-use component="bound-tooltip" text="$item.chevron-tooltip" offset="3"></ui-use></div></div>
       <ui-use component="bound-tooltip" text="$item.tooltip" align="start" offset="3" variant="row-tip"></ui-use>
       <label id="hierarchy-label" class="hierarchy-label" data-bind-class="$item.tone" data-bind-visible="$item.label-visible" data-bind-text="$item.name"></label>
@@ -186,9 +186,14 @@
     </div>
   </ui-template>
   <ui-template name="dock-tab">
-    <div id="dock-tab" class="dock-tab" data-item-key="$key" data-bind-class="$item.class" data-action="dock-select" tabindex="0">
-      <label data-bind-text="$item.title"></label>
+    <div id="dock-tab" class="dock-tab" data-item-key="$key" data-bind-class="$item.class" data-action="dock-select" focusable="false">
+      <label id="dock-tab-title" data-bind-class="$item.size" data-bind-text="$item.title"></label>
       <ui-use component="bound-tooltip" text="$item.tooltip" align="start" variant="inset-tip"></ui-use>
+    </div>
+  </ui-template>
+  <ui-template name="dock-leaf">
+    <div id="dock-leaf" class="dock-leaf" data-item-key="$key" data-bind-class="$item.class">
+      <label id="dock-leaf-empty" class="dock-leaf-empty" data-bind-visible="$item.empty">Drop panels here</label>
     </div>
   </ui-template>
   <ui-template name="dock-extension">
@@ -229,9 +234,11 @@
     </div>
   </ui-template>
   <ui-template name="dock-splitter">
-    <div id="dock-splitter" class="dock-splitter" data-bind-class="$item.class" data-item-key="$key">
-      <ui-use component="tooltip" text="Drag to resize panels" side="right" offset="0" variant="vertical-tip"></ui-use>
-      <ui-use component="tooltip" text="Drag to resize panels" offset="0" variant="horizontal-tip"></ui-use>
+    <div id="dock-splitter" class="dock-splitter" data-bind-class="$item.class" data-item-key="$key" focusable="false">
+      <div class="dock-splitter-bar"></div>
+      <div class="dock-splitter-grip"></div>
+      <ui-use component="tooltip" text="Drag to resize panels" side="right" offset="-4" variant="vertical-tip"></ui-use>
+      <ui-use component="tooltip" text="Drag to resize panels" offset="-4" variant="horizontal-tip"></ui-use>
     </div>
   </ui-template>
   <ui-template name="project-template">
@@ -258,10 +265,8 @@
       <button id="menu-window-open" data-action="menu-window-open" data-bind-text="menu-window" focusable="false"></button>
       <button id="menu-managed-open" data-action="menu-managed-open" data-bind-text="menu-managed" focusable="false"></button>
     </div>
-    <div class="toolbar" data-bind-visible="floating-window">
-      <button id="dock-redock" data-action="dock-redock">Dock panel<ui-use component="bound-tooltip" text="dock-redock-tooltip"></ui-use></button>
-    </div>
     <div id="dock-area" class="workspace">
+      <div id="dock-leaves" class="dock-layer" data-items="dock-leaves" data-item-template="dock-leaf"></div>
       <div id="hierarchy-panel" class="panel">
         <div class="panel-scope hierarchy-scope"><label>World</label><label>Live nodes</label></div>
         <label id="hierarchy-cue" class="hierarchy-cue" data-bind-visible="hierarchy-has-mark" data-bind-text="hierarchy-mark"></label>
@@ -326,7 +331,7 @@
         </div>
         <label class="asset-caption" data-bind-text="preview-detail"></label>
         <label class="asset-caption preview-message" data-bind-text="preview-message"></label>
-        <div id="asset-preview-input" class="viewport asset-preview" tabindex="0" accessibility-label="Asset Preview" data-bind-visible="preview-image">
+        <div id="asset-preview-input" class="viewport asset-preview" focusable="false" accessibility-label="Asset Preview" data-bind-visible="preview-image">
           <img id="asset-preview-surface">
           <img id="asset-preview-overlay">
           <div class="preview-controls">
@@ -430,7 +435,7 @@
         <label class="empty-state" data-bind-visible="timeline-empty">Select a Timeline asset or a node with a Timeline player.</label>
         <div id="timeline-ruler" data-bind-visible="timeline-selected">
           <label class="timeline-ruler-caption">Tracks</label>
-          <div id="timeline-scrub" tabindex="0" accessibility-label="Timeline playhead" data-bind-enabled="timeline-playback"></div>
+          <div id="timeline-scrub" focusable="false" accessibility-label="Timeline playhead" data-bind-enabled="timeline-playback"></div>
           <div id="timeline-ticks" data-items="timeline-ticks" data-item-template="timeline-tick"></div>
           <div id="timeline-marker" data-bind-visible="timeline-playback"></div>
         </div>
@@ -479,6 +484,7 @@
       </div>
       <div id="dock-extensions" class="dock-layer" data-items="dock-extensions" data-item-template="dock-extension"></div>
       <div id="dock-tabs" class="dock-layer" data-items="dock-tabs" data-item-template="dock-tab" data-bind-class="dock-tabs-class"></div>
+      <button id="dock-redock" class="flat-button" data-action="dock-redock" data-bind-visible="floating-window" focusable="false"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><ui-use component="bound-tooltip" text="dock-redock-tooltip"></ui-use></button>
       <div id="dock-splitters" class="dock-layer" data-items="dock-splitters" data-item-template="dock-splitter"></div>
       <div id="dock-drop"></div>
     </div>
@@ -488,6 +494,7 @@
       <label id="status-context" data-bind-text="status-context"></label>
     </div>
     <div id="notifications" data-items="notifications" data-item-template="notification" data-bind-visible="main-window"></div>
+    <div id="dock-avatar"><img src="project://assets/ui/icons/squares-2x2.png"><label data-bind-text="dock-avatar-title"></label></div>
     <context-menu id="field-picker-popup" class="field-picker" data-bind-class="picker-class" popup-placement="bottom" popup-alignment="start" popup-offset="4" popup-flip="false">
       <input id="picker-filter" data-bind-value="picker-filter" data-bind-visible="picker-searchable">
       <label class="picker-placeholder" data-bind-visible="picker-placeholder-visible" data-bind-text="picker-placeholder"></label>

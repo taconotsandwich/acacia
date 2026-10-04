@@ -284,7 +284,8 @@ fn document_reload_discards_the_picker_and_restores_inspector_controls() {
         .unwrap()
         .document
         .clone();
-    let markup = include_str!("../../../../ui/editor.html").replace("Dock panel", "Redock panel");
+    let markup =
+        include_str!("../../../../ui/editor.html").replace("Drop panels here", "Drop panels there");
     assert!(handle.reload_with(load_document(&markup)));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

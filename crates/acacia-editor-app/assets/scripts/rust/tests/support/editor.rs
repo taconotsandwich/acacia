@@ -122,6 +122,7 @@ pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::
             splitters: dock.layout().splitters.clone(),
             menu: dock.window_menu_entries(),
             drop_rect: None,
+            avatar: None,
         },
     );
     app.add_resource(ui_dock);

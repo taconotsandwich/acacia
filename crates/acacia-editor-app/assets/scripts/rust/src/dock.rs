@@ -33,6 +33,17 @@ pub struct DockFrame {
     pub splitters: Vec<SplitterLayout>,
     pub menu: Vec<WindowMenuEntry>,
     pub drop_rect: Option<[f32; 4]>,
+    /// The panel a tab drag carries, drawn at the pointer in this window.
+    pub avatar: Option<DockAvatar>,
+}
+
+/// What a dragged tab shows under the pointer: its panel and title, with the
+/// pointer in the window's own coordinates.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DockAvatar {
+    pub panel: String,
+    pub title: String,
+    pub pointer: [f32; 2],
 }
 
 pub enum DockAction {

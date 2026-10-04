@@ -11,6 +11,7 @@ use acacia_ui::{UICanvas, UiDocumentStore};
 use acacia_window::{WindowCommands, WindowDescriptor, WindowId, Windows, PRIMARY_WINDOW_ID};
 
 mod actions;
+mod drag;
 #[cfg(test)]
 mod tests;
 
@@ -39,6 +40,13 @@ fn sync(world: &mut World) {
     let requests = std::mem::take(&mut world.resource_mut::<EditorDock>().requests);
     let bounds = world.resource::<EditorDock>().bounds.clone();
     let windows = world.resource::<Windows>().states.clone();
+    let main_size = windows
+        .get(&PRIMARY_WINDOW_ID)
+        .map(|window| {
+            let scale = window.scale_factor as f32;
+            [window.width as f32 / scale, window.height as f32 / scale]
+        })
+        .unwrap_or_default();
     let closed: Vec<_> = state
         .floating
         .iter()
@@ -123,15 +131,8 @@ fn sync(world: &mut World) {
                 .collect(),
             splitters: dock.layout().splitters.clone(),
             menu: menu.clone(),
-            drop_rect: dock
-                .panel_drag()
-                .and_then(|drag| drag.target_rect)
-                .map(|mut rect| {
-                    let origin = dock.area_origin();
-                    rect[0] -= origin.0;
-                    rect[1] -= origin.1;
-                    rect
-                }),
+            drop_rect: drag::preview(&dock),
+            avatar: drag::avatar(&dock, main_size),
         };
         let floating = dock
             .floating_panels()
@@ -224,6 +225,7 @@ fn sync(world: &mut World) {
                 splitters: vec![],
                 menu: main.menu.clone(),
                 drop_rect: None,
+                avatar: None,
             },
         );
     }

@@ -44,3 +44,40 @@ fn planar_color_bytes_match_the_shader_uniform_layout() {
     assert_eq!(&uniform[38..], &[0.0; 2]);
     assert_eq!(std::mem::size_of_val(&uniform), 160);
 }
+
+/// A pass that writes a view slot leaves its own matrix there, so the cache
+/// forgets what an upload put in the slot: a canvas given the slot next, such
+/// as one in a window opened since, has its view written rather than skipped.
+#[test]
+fn a_view_slot_a_pass_wrote_is_uploaded_again() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut buffers = UiGpuBuffers::new();
+    buffers.view_stride = 256;
+    buffers.view_capacity = 2;
+    buffers.view_buffer = Some(
+        gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
+            label: Some("ui view slots"),
+            size: 512,
+            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
+        })
+        .unwrap(),
+    );
+    let cached = |buffers: &UiGpuBuffers| {
+        let cache = buffers.upload_cache.lock().unwrap();
+        cache.view_matrices.get(&1).copied()
+    };
+    let window = orthographic_2d(520.0, 620.0);
+    buffers.upload_view_matrix_at(&gpu, 1, &window).unwrap();
+    assert_eq!(cached(&buffers), Some(view_matrix_key(&window)));
+
+    let mut encoder = gpu.create_command_encoder(&acacia_gpu::api::CommandEncoderDescriptor {
+        label: Some("ui view slots"),
+    });
+    {
+        let mut pass = encoder.begin_render_pass(&acacia_gpu::api::RenderPassDescriptor::default());
+        buffers.record_view_matrix_at(&mut pass, 1, &orthographic_2d(1320.0, 860.0));
+    }
+    assert_eq!(cached(&buffers), None);
+}

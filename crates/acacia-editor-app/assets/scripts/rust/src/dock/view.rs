@@ -243,32 +243,80 @@ impl DockView {
             &redock_tooltip(frame),
         );
         // The tabs hide their hints while a panel is dragged. The rows stay as
-        // they are, so the tab holding the drag keeps its pointer.
+        // they are, so the tab holding the drag keeps its pointer: the strip
+        // alone says whether the pointer is in this window, where the tab
+        // holding the drag keeps its hover fill, as Slint's grabbed touch
+        // area does.
         self.dragging = self.panel_drag();
         crate::presentation::text(
             commands,
             document,
             "dock-tabs-class",
-            if self.dragging { "dragging" } else { "" },
+            match (self.dragging, frame.avatar.is_some()) {
+                (true, true) => "dragging-in",
+                (true, false) => "dragging",
+                (false, _) => "",
+            },
         );
         let mut positions = BTreeMap::new();
+        let leaves = frame
+            .leaves
+            .iter()
+            .enumerate()
+            .map(|(index, leaf)| {
+                positions.insert(format!("leaf:{index}"), [leaf.x, leaf.y, leaf.w, leaf.h]);
+                UiCollectionRow::new(index.to_string())
+                    .text("class", if floating { "floating" } else { "" })
+                    .flag("empty", leaf.empty)
+            })
+            .collect();
+        let changed = collections.publish(commands, document, "dock-leaves", leaves);
+        if let Some(view) = elements.get("dock-leaves") {
+            for index in 0..frame.leaves.len() {
+                let key = format!("leaf:{index}");
+                self.items.request(
+                    commands,
+                    view,
+                    key,
+                    &index.to_string(),
+                    "dock-leaf",
+                    changed,
+                );
+            }
+        }
         let mut tabs = Vec::new();
         for leaf in &frame.leaves {
-            let width = acacia_editor_theme::TAB_WIDTH
-                .min((leaf.w / leaf.tabs.len().max(1) as f32).max(56.0));
+            // A floating window's one tab keeps Slint's fixed header width.
+            let width = if floating {
+                FLOATING_TAB_WIDTH
+            } else {
+                acacia_editor_theme::TAB_WIDTH
+                    .min((leaf.w / leaf.tabs.len().max(1) as f32).max(56.0))
+            };
+            let compact = width < 88.0;
             for (index, tab) in leaf.tabs.iter().enumerate() {
+                // A class binding wears one class: a floating window's one
+                // tab is always its active tab.
+                let class = if floating {
+                    "floating"
+                } else if tab.active {
+                    "active"
+                } else {
+                    ""
+                };
                 tabs.push(
                     UiCollectionRow::new(&tab.panel_id)
                         .text(
                             "title",
-                            if width < 88.0 {
+                            if compact {
                                 &tab.short_title
                             } else {
                                 &tab.title
                             },
                         )
                         .text("tooltip", tab_tooltip(&frame.owner, tab))
-                        .text("class", if tab.active { "active" } else { "" }),
+                        .text("class", class)
+                        .text("size", if compact { "compact" } else { "" }),
                 );
                 positions.insert(
                     format!("tab:{}", tab.panel_id),
@@ -296,14 +344,17 @@ impl DockView {
             .iter()
             .enumerate()
             .map(|(index, splitter)| {
+                // The handle takes the pointer across a band wider than its
+                // gutter, centred on it, as Slint's split handle does.
+                let rect = &splitter.rect;
+                let hit = acacia_editor_theme::SPLITTER_HIT_SIZE;
                 positions.insert(
                     format!("splitter:{index}"),
-                    [
-                        splitter.rect.x,
-                        splitter.rect.y,
-                        splitter.rect.w,
-                        splitter.rect.h,
-                    ],
+                    if splitter.vertical {
+                        [rect.x - (hit - rect.w) / 2.0, rect.y, hit, rect.h]
+                    } else {
+                        [rect.x, rect.y - (hit - rect.h) / 2.0, rect.w, hit]
+                    },
                 );
                 UiCollectionRow::new(index.to_string()).text(
                     "class",
@@ -411,9 +462,27 @@ impl DockView {
                 set_rect(commands, element, rect);
             }
         }
+        if let Some(element) = elements.get("dock-avatar") {
+            commands.set_visible(element, frame.avatar.is_some());
+            if let Some(avatar) = &frame.avatar {
+                // The pointer sits just inside the avatar's top-left corner.
+                let [x, y] = avatar.pointer;
+                set_rect(
+                    commands,
+                    element,
+                    [x - 12.0, y - 12.0, AVATAR_SIZE, AVATAR_SIZE],
+                );
+                crate::presentation::text(commands, document, "dock-avatar-title", &avatar.title);
+            }
+        }
         self.frame = Some(frame.clone());
     }
 }
+
+/// The width of a floating window's tab, which Slint's floating window fixes.
+const FLOATING_TAB_WIDTH: f32 = 180.0;
+/// The side of the square a dragged tab shows under the pointer.
+const AVATAR_SIZE: f32 = 72.0;
 
 /// What a tab says while the pointer rests on it, as Slint's tab does: the
 /// open tab is the handle that drags its panel, another one is chosen by a

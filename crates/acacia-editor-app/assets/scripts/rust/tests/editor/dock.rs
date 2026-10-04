@@ -265,7 +265,7 @@ fn a_new_panel_window_shows_nothing_until_it_is_laid_out() {
     let (_, canvas) = open_panel_window(&mut app, main, "inspector");
 
     // Once the window's document is mounted and described: whether a reader
-    // perceives its Dock panel button, which only a panel window shows.
+    // perceives its dock-back button, which only a panel window shows.
     let redock_shown = |app: &App| {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas)?;
@@ -353,7 +353,7 @@ fn each_window_keeps_its_own_hover() {
     let main_hover = hovered(&app, main);
     assert!(main_hover.is_some(), "the pointer rests on the Log tab");
 
-    // The pointer moves into the panel window, onto its Dock panel button.
+    // The pointer moves into the panel window, onto its dock-back button.
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(window, redock, &[]);
@@ -388,7 +388,7 @@ fn each_window_keeps_its_own_hover() {
     thread.stop().unwrap();
 }
 
-/// A panel window's tab names its panel, and its Dock panel button says
+/// A panel window's tab names its panel, and its dock-back button says
 /// where it puts the panel, as Slint's floating window does.
 #[test]
 fn a_panel_window_names_its_panel_and_offers_to_dock_it_back() {
@@ -423,6 +423,47 @@ fn a_panel_window_names_its_panel_and_offers_to_dock_it_back() {
         Some("Dock Inspector back into the main window")
     );
     assert_eq!(rest(&mut app, tab).as_deref(), Some("Inspector"));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// A panel window's header is Slint's: one 180 px tab, with the dock-back
+/// button over its right end, and no row of buttons above it.
+#[test]
+fn a_panel_window_heads_its_panel_with_one_wide_tab_and_the_dock_back_button() {
+    let (mut app, thread, main) = fixture();
+    settle(&mut app);
+    let (_, canvas) = open_panel_window(&mut app, main, "inspector");
+    settle(&mut app);
+    settle(&mut app);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(canvas).unwrap();
+    let rect = |element| {
+        let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+        [rect.x, rect.y, rect.width.get(), rect.height.get()]
+    };
+    let tabs = document.element_handle("dock-tabs").unwrap();
+    let key = acacia_ui::UiSelectionKey::Text("inspector".into());
+    let tab = rect(
+        document
+            .collection_item_handle(tabs, &key, "dock-tab")
+            .unwrap(),
+    );
+    let redock = rect(document.element_handle("dock-redock").unwrap());
+    assert_eq!(tab[2], 180.0);
+    // The one tab is the window's active tab, in Slint's header fill.
+    let held = document
+        .collection_item_handle(tabs, &key, "dock-tab")
+        .unwrap();
+    let fill = document
+        .style(document.resolve(held).unwrap())
+        .background_color;
+    assert!((fill.r - 17.0 / 255.0).abs() < 0.002, "{}", fill.r * 255.0);
+    assert_eq!(
+        [redock[0] - tab[0], redock[1] - tab[1], redock[2], redock[3]],
+        [148.0, 0.0, 28.0, 24.0]
+    );
+    drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

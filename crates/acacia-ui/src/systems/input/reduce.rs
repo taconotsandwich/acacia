@@ -34,6 +34,9 @@ pub(crate) fn focus_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
 /// the press, so a press on one moves focus nowhere, and a press on an open
 /// popup moves it to nothing the popup was written inside. Where nothing takes
 /// focus, it stays where it was: a press never clears it.
+///
+/// An element written `focusable="false"` takes the press the way Slint's
+/// touch area does, so the press reaches no focus scope it sits in either.
 pub(crate) fn press_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
     let mut current = Some(from);
     while let Some(node) = current {
@@ -52,7 +55,7 @@ pub(crate) fn press_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
         if focus::is_focusable(view, node) {
             return Some(node);
         }
-        if view.is_open_popup(node) {
+        if focus::written_unfocusable(view, node) || view.is_open_popup(node) {
             return None;
         }
         current = view.parent(node);

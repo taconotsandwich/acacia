@@ -327,7 +327,8 @@ fn animation_asset_switch_and_ui_reload_discard_old_timing_drafts() {
         .unwrap()
         .document
         .clone();
-    let markup = include_str!("../../../../ui/editor.html").replace("Dock panel", "Redock panel");
+    let markup =
+        include_str!("../../../../ui/editor.html").replace("Drop panels here", "Drop panels there");
     assert!(handle.reload_with(load_document(&markup)));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

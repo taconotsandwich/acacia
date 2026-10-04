@@ -296,6 +296,8 @@ fn inspector_draft_cannot_edit_a_new_selection() {
 mod dock;
 #[path = "editor/dock_gestures.rs"]
 mod dock_gestures;
+#[path = "editor/dock_view.rs"]
+mod dock_view;
 
 #[path = "editor/activity.rs"]
 mod activity;
@@ -382,3 +384,6 @@ mod transport;
 
 #[path = "editor/tooltips.rs"]
 mod tooltips;
+
+#[path = "editor/press_focus.rs"]
+mod press_focus;

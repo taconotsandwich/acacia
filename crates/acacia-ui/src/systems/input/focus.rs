@@ -99,6 +99,11 @@ pub(crate) fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
     }
 }
 
+/// Whether the author wrote `node` to take no focus, with `focusable="false"`.
+pub(crate) fn written_unfocusable(view: MountedDom<'_>, node: u32) -> bool {
+    (node as usize) < view.len() && boolean(view, node, FOCUSABLE) == Some(false)
+}
+
 /// Where `node` sits in the authored tab order, when it names a place.
 ///
 /// A negative order is focusable without being reachable by tabbing, which is

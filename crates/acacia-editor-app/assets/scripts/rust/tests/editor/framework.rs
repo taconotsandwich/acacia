@@ -68,11 +68,10 @@ impl ScriptTest for InspectorHistory {
                 self.edited = snapshot.selected_node_position.clone();
                 Expect::not_equal(&self.original, &self.edited)?;
                 Expect::is_true(self.edited.contains("12.5"))?;
-                // The focused field owns Undo until focus leaves it.
-                window
-                    .element("hierarchy")
-                    .item(snapshot.selected_node_id.clone(), "hierarchy-row")
-                    .click();
+                // The focused field owns Undo until focus leaves it. A row
+                // takes no focus, as in Slint; the editor's own scope takes a
+                // press on the status bar.
+                window.element("status").click();
             }
             8 => window.element("menu-edit-open").click(),
             9 => window

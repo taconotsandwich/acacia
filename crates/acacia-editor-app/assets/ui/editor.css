@@ -445,17 +445,43 @@ toggle#field-toggle::before { width: 6px; height: 6px; }
 .dock-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: box-none; }
 .dock-extension { position: absolute; display: flex; flex-direction: column; padding: 16px; gap: 8px; background-color: #111111; overflow: auto; font-size: 11px; }
 .dock-extension-error { color: #f08080; white-space: normal; }
-.dock-tab { position: absolute; display: flex; flex-direction: row; align-items: center; background-color: #0a0a0a; color: #9a9a9a; font-weight: 600; pointer-events: box-only; overflow: hidden; border-right-width: 1px; border-color: #343434; font-size: 11px; }
+.dock-leaf { position: absolute; background-color: #0a0a0a; pointer-events: none; }
+.dock-leaf.floating::after { content: ""; position: absolute; left: 0; top: 25px; width: 100%; height: 1px; background-color: #343434; }
+.dock-leaf-empty { position: absolute; left: 0; top: 26px; width: 100%; bottom: 0; align-content: center; text-align: center; overflow: hidden; white-space: nowrap; color: #9a9a9a; font-size: 12px; }
+.dock-tab { position: absolute; display: flex; flex-direction: row; align-items: center; background-color: #0a0a0a; color: #9a9a9a; font-weight: 600; pointer-events: box-only; overflow: hidden; font-size: 11px; }
+.dock-tab::after { content: ""; position: absolute; right: 0; top: 0; width: 1px; height: 100%; background-color: #343434; }
 .dock-tab:hover { background-color: #181818; }
-.dock-tab.active { background-color: #111111; border-top-width: 2px; border-color: #ffffff; color: #eeeeee; }
-.dock-tab > label { flex-grow: 1; padding-left: 8px; padding-right: 8px; }
-#dock-tabs.dragging .tooltip { visibility: hidden; }
+#dock-tabs.dragging .dock-tab:not(.active):not(.floating):hover, #dock-tabs.dragging-in .dock-tab:not(.active):not(.floating):hover { background-color: #0a0a0a; }
+#dock-tabs.dragging-in .dock-tab:not(.active):not(.floating):active { background-color: #181818; }
+.dock-tab.active, .dock-tab.floating { background-color: #111111; color: #eeeeee; }
+.dock-tab.active::before, .dock-tab.floating::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 2px; background-color: #ffffff; }
+.dock-tab > label { flex-grow: 1; min-width: 0; padding-left: 8px; padding-right: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dock-tab > label.compact { font-size: 10px; }
+.dock-tab.floating::after { visibility: hidden; }
+.dock-tab.floating:hover { background-color: #181818; }
+.dock-tab.floating > label { padding-right: 38px; }
+#dock-tabs.dragging .tooltip, #dock-tabs.dragging-in .tooltip { visibility: hidden; }
 .tooltip.inset-tip { padding-left: 8px; }
-.dock-splitter { position: absolute; pointer-events: auto; background-color: #050505; }
-.dock-splitter.vertical { cursor: col-resize; }
-.dock-splitter.horizontal { cursor: row-resize; }
+#dock-redock { position: absolute; left: 148px; top: 0; width: 28px; padding: 0; }
+#dock-redock:active { background-color: #2b2b2b; }
+.dock-splitter { position: absolute; pointer-events: box-only; }
+.dock-splitter.vertical { cursor: ew-resize; }
+.dock-splitter.horizontal { cursor: ns-resize; }
+.dock-splitter:hover, .dock-splitter:active { background-color: #ffffff22; }
+.dock-splitter-bar { position: absolute; background-color: #343434; }
+.dock-splitter.vertical .dock-splitter-bar { left: 5.5px; top: 0; width: 1px; height: 100%; }
+.dock-splitter.horizontal .dock-splitter-bar { left: 0; top: 5.5px; width: 100%; height: 1px; }
+.dock-splitter.vertical:hover .dock-splitter-bar, .dock-splitter.vertical:active .dock-splitter-bar { left: 4px; width: 4px; background-color: #ffffff; }
+.dock-splitter.horizontal:hover .dock-splitter-bar, .dock-splitter.horizontal:active .dock-splitter-bar { top: 4px; height: 4px; background-color: #ffffff; }
+.dock-splitter-grip { position: absolute; visibility: hidden; background-color: #eeeeee; }
+.dock-splitter.vertical .dock-splitter-grip { left: 5.5px; top: 50%; width: 1px; height: 28px; margin-top: -14px; }
+.dock-splitter.horizontal .dock-splitter-grip { left: 50%; top: 5.5px; width: 28px; height: 1px; margin-left: -14px; }
+.dock-splitter:hover .dock-splitter-grip, .dock-splitter:active .dock-splitter-grip { visibility: visible; }
 .dock-splitter.vertical .horizontal-tip, .dock-splitter.horizontal .vertical-tip, .dock-splitter:active .tooltip { visibility: hidden; }
-#dock-drop { position: absolute; pointer-events: none; background-color: #44668866; border-width: 1px; border-color: #7799bb; }
+#dock-drop { position: absolute; pointer-events: none; background-color: #ffffff22; border-width: 1px; border-color: #ffffff; }
+#dock-avatar { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 7px; background-color: #111111; border-width: 1px; border-color: #343434; border-radius: 2px; pointer-events: none; }
+#dock-avatar img { width: 22px; height: 22px; flex-shrink: 0; opacity: 0.576; }
+#dock-avatar label { align-self: stretch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; color: #eeeeee; font-size: 11px; font-weight: 600; }
 
 #asset-filter { flex-grow: 1; min-width: 0; }
 .activity-toolbar, .activity-footer, .panel-scope { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; background-color: #111111; padding: 0 8px; gap: 4px; }

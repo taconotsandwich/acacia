@@ -9,7 +9,8 @@ use crate::popup::UiPopupBehavior;
 
 /// One of each kind of thing a press can land on, down the left of the canvas,
 /// a plain box at the top right and bare body under it. `#menu` is written
-/// inside `#holder`, parked where no test presses until it opens as a popup.
+/// inside `#holder`, parked where no test presses until it opens as a popup,
+/// and `#quiet` beside `#part` is written to take no focus.
 const PRESS_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #field { position: absolute; left: 0; top: 0; width: 90px; height: 15px; }
@@ -18,6 +19,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #slider { position: absolute; left: 0; top: 60px; width: 90px; height: 10px; }
 #holder { position: absolute; left: 0; top: 75px; width: 90px; height: 20px; }
 #part { width: 45px; height: 20px; }
+#quiet { position: absolute; left: 50px; top: 0; width: 40px; height: 20px; }
 #plain { position: absolute; left: 100px; top: 0; width: 90px; height: 20px; }
 #menu { position: absolute; left: 150px; top: 0; width: 40px; height: 20px; }
 #row { width: 40px; height: 20px; }
@@ -26,7 +28,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
   <button id="button"></button>
   <toggle id="toggle"></toggle>
   <slider id="slider"></slider>
-  <div id="holder" tab-index="-1"><div id="part"></div><div id="menu"><div id="row"></div></div></div>
+  <div id="holder" tab-index="-1"><div id="part"></div><div id="quiet" focusable="false"></div><div id="menu"><div id="row"></div></div></div>
   <div id="plain"></div>
 </body></html>"#;
 
@@ -35,6 +37,7 @@ const ON_BUTTON: [f32; 2] = [20.0, 27.0];
 const ON_TOGGLE: [f32; 2] = [20.0, 47.0];
 const ON_SLIDER: [f32; 2] = [45.0, 65.0];
 const ON_PART: [f32; 2] = [20.0, 85.0];
+const ON_QUIET: [f32; 2] = [70.0, 85.0];
 const ON_PLAIN: [f32; 2] = [120.0, 10.0];
 const ON_NOTHING: [f32; 2] = [150.0, 45.0];
 
@@ -122,6 +125,26 @@ fn a_press_on_a_slider_or_an_element_written_focusable_takes_focus() {
 
     click_at(&mut world, ON_FIELD);
     assert_eq!(focused(&world, canvas), Some(field));
+}
+
+#[test]
+fn a_press_on_an_element_written_to_take_no_focus_focuses_nothing_it_sits_in() {
+    let (mut world, canvas, field) = field_focused();
+    let quiet = node_index(&world, canvas, "#quiet");
+
+    press_at(&mut world, ON_QUIET);
+    assert_eq!(
+        addressed(&world, UiActionKind::PointerDown),
+        vec![(canvas, quiet)],
+        "the press lands on the element"
+    );
+    assert_eq!(
+        focused(&world, canvas),
+        Some(field),
+        "the element takes the press, so the focusable element it sits in does not take focus"
+    );
+    assert_eq!(addressed(&world, UiActionKind::Blur), Vec::new());
+    release_at(&mut world, ON_QUIET);
 }
 
 #[test]
