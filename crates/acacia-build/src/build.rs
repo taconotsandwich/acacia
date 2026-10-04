@@ -78,6 +78,7 @@ mod project_play;
 mod release_paths;
 #[path = "build/release_profile.rs"]
 mod release_profile;
+pub use release_profile::WEB_WORKLET_RUSTFLAG;
 #[path = "build/runtime.rs"]
 mod runtime;
 #[path = "build/runtime_cache.rs"]

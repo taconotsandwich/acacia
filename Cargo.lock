@@ -573,6 +573,8 @@ dependencies = [
  "acacia-acceptance",
  "acacia-asset",
  "acacia-audio",
+ "acacia-browser-test-support",
+ "acacia-build",
  "acacia-chrome-for-testing",
  "acacia-dev-bundle",
  "acacia-editor-cli",

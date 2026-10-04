@@ -1,5 +1,6 @@
 //! The crate's one integration test binary.
 
+mod audio_web_output;
 mod command_help;
 mod dependency_contract;
 #[cfg(unix)]
