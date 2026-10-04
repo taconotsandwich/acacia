@@ -130,6 +130,7 @@ fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token
     );
 }
 
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn managed_product_scale_empty_and_field_transform_callbacks() {
     const EMPTY_SCRIPT_COUNT: usize = 64;

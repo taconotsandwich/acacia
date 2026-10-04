@@ -434,6 +434,7 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
 ///
 /// PlayerMover.Update() moves the entity along X by Speed * Time.DeltaTime.
 /// After 60 frames at 1/60 s and speed 10, X should be ~10.0.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn player_mover_60_frames() {
     let (assembly_dll, _) = build_and_get_paths();

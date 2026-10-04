@@ -95,6 +95,7 @@ fn nativeaot_parity_scenario() {
 ///
 /// PlayerMover moves X by Speed * DeltaTime per frame. Recording a
 /// reproducible trace guards against regressions in the update math.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn position_trace_snapshot() {
     let (assembly_dll, _) = build_and_get_paths();
@@ -183,6 +184,7 @@ fn position_trace_snapshot() {
 ///
 /// Also verifies that Start() is NOT re-called on already-started instances
 /// by checking the StartCounter across the reload boundary.
+#[cfg(feature = "dimension-3d")]
 #[test]
 fn hot_reload_preserves_state_and_applies_new_speed() {
     use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
