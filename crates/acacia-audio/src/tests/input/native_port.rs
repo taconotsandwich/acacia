@@ -12,6 +12,43 @@ fn timestamp() -> CaptureTimestamp {
 }
 
 #[test]
+fn server_route_notices_preserve_capture_and_reject_retired_ports() {
+    let clock = Arc::new(crate::DspClock::new(48_000));
+    let (writer, mut reader) = capture_ring(32, 1, 48_000, clock.clone());
+    let (wake, events) = crossbeam_channel::bounded(1);
+    let port = CapturePort::new(writer, clock.session.clone(), wake);
+    let old = port.next_id();
+    port.activate(old, port.session.device_epoch());
+    port.write(old, &[0.25], timestamp());
+    let moved = || cpal::Error::with_message(cpal::ErrorKind::DeviceChanged, "stream moved");
+    port.error(old, moved());
+    assert!(events.try_recv().is_ok());
+    assert!(port.take_route_change());
+    assert!(!port.take_route_change());
+    assert!(port.accepts(old));
+    port.write(old, &[0.5], timestamp());
+    let mut pcm = [0.0; 2];
+    assert_eq!(reader.pop_frames(&mut pcm).frames, 1);
+    assert_eq!(pcm[0], 0.25);
+    let next = reader.pop_frames(&mut pcm);
+    assert_eq!(next.frames, 1);
+    assert!(next.discontinuous);
+    assert_eq!(pcm[0], 0.5);
+    port.error(old, moved());
+    port.retire(old);
+    let replacement = port.next_id();
+    port.activate(replacement, port.session.device_epoch());
+    assert!(!port.take_route_change());
+    port.error(replacement, moved());
+    port.error(old, moved());
+    assert!(port.take_route_change());
+    port.error(replacement, moved());
+    port.session.route_changed(false);
+    assert!(!port.take_route_change());
+    assert!(!port.shared.lost());
+}
+
+#[test]
 fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_alive() {
     use super::super::convert::CaptureAdapter;
     use crate::input::{AudioInputFormat, AudioInputSession, DeviceFormat};

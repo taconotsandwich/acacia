@@ -20,6 +20,7 @@ class Server:
         self.process = None
         self.output = None
         self.name = 'native'
+        self.modules = {}
         self.runtime = directory/'runtime'
         self.state = directory/'state'
         config = directory/'config'
@@ -44,20 +45,48 @@ class Server:
                               env=dict(os.environ, PULSE_SERVER=self.address()),
                               capture_output=True, text=True, timeout=5)
 
+    def objects(self, kind):
+        result = self.command('-f', 'json', 'list', kind)
+        result.check_returncode()
+        return json.loads(result.stdout)
+
     def inspect(self, pid):
-        def objects(kind):
-            result = self.command('-f', 'json', 'list', kind)
-            result.check_returncode()
-            return json.loads(result.stdout)
-        clients = [client['index'] for client in objects('clients')
+        clients = [client['index'] for client in self.objects('clients')
                    if client.get('properties', {}).get('application.name') == f'cpal-pulseaudio-{pid}']
         client_ids = {str(client) for client in clients}
         return {'clients': clients,
-                'outputs': [stream for stream in objects('sink-inputs') if str(stream['client']) in client_ids],
-                'inputs': [stream for stream in objects('source-outputs') if str(stream['client']) in client_ids]}
+                'outputs': [stream for stream in self.objects('sink-inputs') if str(stream['client']) in client_ids],
+                'inputs': [stream for stream in self.objects('source-outputs') if str(stream['client']) in client_ids]}
+
+    def create_sink(self, name, rate):
+        assert name not in self.modules
+        result = self.command('load-module', 'module-null-sink', f'sink_name={name}',
+                              f'rate={rate}', 'channels=2', 'channel_map=front-left,front-right')
+        result.check_returncode()
+        self.modules[name] = result.stdout.strip()
+
+    def move(self, pid, name, stream=0):
+        before = self.inspect(pid)
+        assert len(before['outputs']) == len(before['inputs']) > stream, before
+        for kind, destination in [('outputs', name), ('inputs', name + '.monitor')]:
+            command = 'move-sink-input' if kind == 'outputs' else 'move-source-output'
+            self.command(command, str(before[kind][stream]['index']), destination).check_returncode()
+        after = self.inspect(pid)
+        for kind, entities, field, destination in [
+                ('outputs', 'sinks', 'sink', name),
+                ('inputs', 'sources', 'source', name + '.monitor')]:
+            target = next(device for device in self.objects(entities) if device['name'] == destination)
+            assert len(after[kind]) == len(before[kind]), after
+            for index, (old, new) in enumerate(zip(before[kind], after[kind])):
+                expected = target['index'] if index == stream else old[field]
+                assert str(new[field]) == str(expected), after
+                assert new['index'] == old['index'], after
+        assert after['clients'] == before['clients'], after
+        return after
 
     def start(self, name='native', rate=48000):
         assert self.process is None
+        self.modules.clear()
         assert '/' not in name
         self.name = name
         socket = self.runtime/name
@@ -110,6 +139,12 @@ class Server:
             self.stop(request.get('crash', False))
         elif action == 'inspect':
             return self.inspect(request['pid'])
+        elif action == 'create_sink':
+            self.create_sink(request['name'], request.get('rate', 48000))
+        elif action == 'remove_sink':
+            self.command('unload-module', self.modules.pop(request['name'])).check_returncode()
+        elif action == 'move':
+            return self.move(request['pid'], request['name'], request.get('stream', 0))
         elif action == 'connect':
             state = self.inspect(request['pid'])
             assert len(state['outputs']) == len(state['inputs']) == 1, state

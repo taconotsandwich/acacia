@@ -98,6 +98,11 @@ impl NativeInput {
         }
         if let Some(stream) = &self.stream {
             stream.apply_session(false);
+            if self.capture.take_route_change()
+                && let Some(route) = stream.route()
+            {
+                self.capture.shared.set_device_route(route);
+            }
         }
         None
     }

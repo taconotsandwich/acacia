@@ -205,6 +205,14 @@ pub(super) struct DeviceStream {
 }
 
 impl DeviceStream {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn route(&self) -> Option<crate::backend::DeviceRoute> {
+        #[cfg(not(target_os = "ios"))]
+        return self.stream.as_ref().and_then(crate::backend::stream_route);
+        #[cfg(target_os = "ios")]
+        None
+    }
+
     pub(super) fn pause(&self) {
         if let Some(stream) = &self.stream {
             let _ = stream.pause();

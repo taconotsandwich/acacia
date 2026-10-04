@@ -119,6 +119,19 @@ impl CaptureShared {
         *self.device.lock().unwrap_or_else(PoisonError::into_inner) = Some(format);
     }
 
+    #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+    pub(super) fn set_device_route(&self, route: crate::backend::DeviceRoute) {
+        if let Some(device) = self
+            .device
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_mut()
+        {
+            device.id = route.id;
+            device.name = route.name;
+        }
+    }
+
     pub(super) fn apply_device_format(&self, format: &mut super::AudioInputFormat) {
         if let Some(device) = self
             .device

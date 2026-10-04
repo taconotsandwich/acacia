@@ -155,9 +155,11 @@ fn asking_for_the_open_device_changes_nothing() {
         sample_rate: 48_000,
         channels: 2,
     };
-    app.world
-        .resource_mut::<AudioState>()
-        .set_output_format(Some(format.clone()));
+    {
+        let state = app.world.resource_mut::<AudioState>();
+        state.set_output_device(Some(format.device_id.clone()), format.backend);
+        state.set_output_format(Some(format.clone()));
+    }
 
     switch_audio_output_device(&mut app.world, Some("acacia-test:open"), None).expect("a no-op");
 
@@ -165,6 +167,31 @@ fn asking_for_the_open_device_changes_nothing() {
     assert_eq!(state.output_format(), Some(&format));
     assert_eq!(state.output_error(), None);
     assert_eq!(control.current_generation(), generation);
+}
+
+#[test]
+fn selecting_a_server_moved_device_must_apply_the_new_request() {
+    let (mut app, _, _, _rx) = app_with_dead_runtime();
+    {
+        let state = app.world.resource_mut::<AudioState>();
+        state.set_output_device(
+            Some("acacia-test:original".into()),
+            crate::AudioBackend::CoreAudio,
+        );
+        state.set_output_format(Some(AudioOutputFormat {
+            backend: crate::AudioBackend::CoreAudio,
+            device_id: "acacia-test:moved".into(),
+            device_name: "Moved".into(),
+            sample_rate: 48_000,
+            channels: 2,
+        }));
+    }
+    // The fake device cannot open. Returning success would mean that merely
+    // matching the server's current route silently ignored the new request.
+    let result = switch_audio_output_device(&mut app.world, Some("acacia-test:moved"), None);
+    assert!(
+        matches!(result, Err(AudioError::Device(message)) if message.contains("acacia-test:moved"))
+    );
 }
 
 #[test]

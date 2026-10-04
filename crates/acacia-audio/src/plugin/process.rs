@@ -308,6 +308,22 @@ fn owns(runtime: &ProcessRuntime, control: &AudioRuntimeControl, generation: u64
         && runtime.handles.runtime_control.is_same_runtime(control)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn refresh_output_route(
+    control: &AudioRuntimeControl,
+    generation: u64,
+) -> Option<crate::AudioOutputFormat> {
+    let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
+    let runtime = process
+        .as_mut()
+        .filter(|runtime| owns(runtime, control, generation) && !runtime.output.has_error())?;
+    let route = runtime.output.current_route()?;
+    let format = runtime.handles.output.as_mut()?;
+    format.device_id = route.id;
+    format.device_name = route.name;
+    Some(format.clone())
+}
+
 pub(super) fn set_output_mode(
     control: &AudioRuntimeControl,
     generation: u64,

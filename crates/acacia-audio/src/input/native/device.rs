@@ -12,6 +12,13 @@ pub(super) struct Stream {
 }
 
 impl Stream {
+    pub(super) fn route(&self) -> Option<crate::backend::DeviceRoute> {
+        #[cfg(not(target_os = "ios"))]
+        return crate::backend::stream_route(&self.stream);
+        #[cfg(target_os = "ios")]
+        None
+    }
+
     pub(super) fn apply_session(&self, suspended: bool) {
         let result = if suspended {
             self.stream.pause()

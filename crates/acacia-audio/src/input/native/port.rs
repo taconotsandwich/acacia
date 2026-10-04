@@ -12,6 +12,7 @@ pub(super) struct CapturePort {
     pub(super) format: crate::AudioPcmFormat,
     pub(super) session: Arc<crate::session::Session>,
     active: AtomicU64,
+    route_changed: AtomicU64,
     device_epoch: AtomicU64,
     next: AtomicU64,
     errors: crossbeam_channel::Sender<(u64, cpal::Error)>,
@@ -33,6 +34,7 @@ impl CapturePort {
             device_epoch: AtomicU64::new(session.device_epoch()),
             session,
             active: AtomicU64::new(0),
+            route_changed: AtomicU64::new(0),
             next: AtomicU64::new(1),
             errors,
             pending_errors,
@@ -81,6 +83,11 @@ impl CapturePort {
 
     pub(super) fn terminal(&self) -> bool {
         self.active.load(Ordering::Acquire) & 2 != 0
+    }
+
+    pub(super) fn take_route_change(&self) -> bool {
+        let id = self.route_changed.swap(0, Ordering::AcqRel);
+        id != 0 && self.accepts(id)
     }
 
     /// Only the owner drains and formats errors; stale-device messages cannot
@@ -139,6 +146,10 @@ impl CapturePort {
                 let _ = self.wake.try_send(());
             }
         } else {
+            if error.kind() == cpal::ErrorKind::DeviceChanged {
+                self.route_changed.fetch_max(id, Ordering::Release);
+                let _ = self.wake.try_send(());
+            }
             super::handle_stream_notice(&self.shared, error);
         }
     }

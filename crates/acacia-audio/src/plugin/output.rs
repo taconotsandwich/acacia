@@ -81,6 +81,8 @@ fn switch_output(
         let previous = state.output_format().cloned();
         if let (Some(requested), Some(current)) = (device, &previous)
             && requested == current.device_id
+            && state.runtime_config().output_device.as_deref() == Some(requested)
+            && backend.is_none_or(|backend| backend == current.backend)
             && !crate::audio_has_error()
         {
             return Ok(());
@@ -249,8 +251,36 @@ impl Command for PollOutputRoute {
             .and_then(|state| state.output_access().ok())
             .is_some_and(|output| output.take_route_change());
         if changed {
+            #[cfg(not(target_arch = "wasm32"))]
+            refresh_output_route(world);
             world.send_event(AudioNotice::OutputDeviceChanged);
         }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn refresh_output_route(world: &mut World) {
+    let format = if let Some(runtime) = world.get_resource::<ApplicationAudioRuntime>() {
+        let route = runtime
+            .output
+            .as_ref()
+            .and_then(OutputLifetime::current_route);
+        route.and_then(|route| {
+            let mut format = world.get_resource::<AudioState>()?.output_format()?.clone();
+            format.device_id = route.id;
+            format.device_name = route.name;
+            Some(format)
+        })
+    } else {
+        world
+            .get_resource::<AudioState>()
+            .and_then(|state| state.runtime_lifecycle())
+            .and_then(|(control, generation)| process::refresh_output_route(&control, generation))
+    };
+    if let Some(format) = format {
+        world
+            .resource_mut::<AudioState>()
+            .set_output_format(Some(format));
     }
 }
 

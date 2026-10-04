@@ -1,6 +1,7 @@
 use super::*;
 
 enum SwitchRequest {
+    Route(std::sync::mpsc::SyncSender<Option<crate::backend::DeviceRoute>>),
     Mode {
         mode: AudioOutputMode,
         config: AudioConfig,
@@ -127,6 +128,15 @@ impl OutputLifetime {
             |output: &mut NativeOutput, request: SwitchRequest| {
                 output.apply_session();
                 match request {
+                    SwitchRequest::Route(reply) => {
+                        let _ = reply.send(
+                            output
+                                .stream
+                                ._stream
+                                .as_ref()
+                                .and_then(|stream| stream.route()),
+                        );
+                    }
                     SwitchRequest::Mode {
                         mode,
                         config,
@@ -199,6 +209,12 @@ impl OutputLifetime {
         response
             .recv()
             .map_err(|_| "audio output owner stopped during device switch".to_owned())?
+    }
+
+    pub(crate) fn current_route(&self) -> Option<crate::backend::DeviceRoute> {
+        let (reply, response) = std::sync::mpsc::sync_channel(1);
+        self.requests.send(SwitchRequest::Route(reply)).ok()?;
+        response.recv().ok().flatten()
     }
 
     pub(crate) fn set_mode(
