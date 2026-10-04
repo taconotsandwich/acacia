@@ -5,21 +5,26 @@ use crate::file::{
 };
 use crate::operation::NodeLoadOpState;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
+#[cfg(feature = "dimension-3d")]
 use crate::save::to_toml_string;
 use acacia_api_desc::FieldType;
 use acacia_app::App;
 #[cfg(feature = "console")]
 use acacia_console::{CommandRegistry, CommandResult};
 use acacia_core::{AssetId, ComponentTypeId};
+#[cfg(feature = "dimension-3d")]
 use acacia_ecs::hierarchy::{Children, Parent};
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::layers::RenderLayers;
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+#[cfg(feature = "dimension-3d")]
 use acacia_ecs::World;
 use acacia_loader::{AssetLoaderPlugin, AssetServer};
 use alloc::sync::Arc;
+#[cfg(feature = "dimension-3d")]
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

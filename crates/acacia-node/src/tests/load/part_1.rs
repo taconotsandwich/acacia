@@ -1,14 +1,16 @@
 use super::*;
 use crate::registry::NodeComponentRegistry;
+#[cfg(any(feature = "scripting", feature = "dimension-3d"))]
 use crate::save::{save_node, to_toml_string};
-use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDimension, FieldType,
-};
+use acacia_api_desc::FieldType;
+#[cfg(any(feature = "scripting", feature = "dimension-3d"))]
+use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::tags::{Tags, Name};
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::World;
+#[cfg(feature = "dimension-3d")]
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 

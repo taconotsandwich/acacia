@@ -27,6 +27,7 @@ fixed = []
     assert!(world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
 }
 
+#[cfg(feature = "scripting")]
 const SERIALIZED_REFERENCE_ROOT_SCRIPT: &str = "Game.ReferenceRoot";
 #[cfg(feature = "scripting")]
 const SERIALIZED_REFERENCE_ROOT_SCRIPT_TYPE: u64 = 0xa102;

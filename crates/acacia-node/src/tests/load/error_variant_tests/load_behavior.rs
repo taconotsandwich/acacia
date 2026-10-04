@@ -304,6 +304,7 @@ scale = [1.0, 1.0]
 fn setup_world_2d() -> World {
     #[cfg(feature = "dimension-2d")]
     use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    #[cfg_attr(not(feature = "dimension-2d"), allow(unused_mut))]
     let mut world = setup_world();
     #[cfg(feature = "dimension-2d")]
     world.register_component::<LocalTransform2D>("LocalTransform2D");

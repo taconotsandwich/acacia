@@ -42,7 +42,7 @@ pub use descriptors::register_render_layers_node_descriptor;
 // through the direct `descriptors` path; this crate-internal re-export exists only
 // so the loader's error-variant tests can reach it as
 // `crate::plugin::register_disabled_node_descriptor`.
-#[cfg(all(test, feature = "std"))]
+#[cfg(all(test, feature = "std", feature = "dimension-3d"))]
 pub(crate) use descriptors::register_disabled_node_descriptor;
 
 use lifecycle::{loaded_node_system, node_load_operation_tick_system};

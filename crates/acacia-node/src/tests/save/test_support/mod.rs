@@ -1,5 +1,5 @@
 use super::*;
-pub(super) use crate::registry::NodeComponentRegistry;
+#[cfg(feature = "dimension-3d")]
 pub(super) use acacia_api_desc::FieldType;
 pub(super) use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(feature = "dimension-3d")]
@@ -17,9 +17,11 @@ pub(super) use acacia_scripting_core::{
     DynamicFieldValue, DynamicScriptFields, FfiEntity, GCHandle, ManagedScriptEntry,
     ManagedScriptStore, ScriptSlot,
 };
-pub(super) use glam::{Quat, Vec2, Vec3};
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+pub(super) use glam::Vec2;
+#[cfg(feature = "dimension-3d")]
+pub(super) use glam::{Quat, Vec3};
 pub(super) use serde::{Deserialize, Serialize};
-pub(super) use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub(super) struct Speed {

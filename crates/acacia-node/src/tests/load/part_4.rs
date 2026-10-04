@@ -179,13 +179,16 @@ fixed = [0, 0, 0, 0, 0, 0, 0, 0]
     assert!(world.lookup_by_id(Uuid::from_u128(0x10)).is_none());
 }
 
+#[cfg(any(feature = "scripting", feature = "dimension-3d"))]
 struct StaticResolver(NodeFile);
+#[cfg(any(feature = "scripting", feature = "dimension-3d"))]
 impl crate::node_instance::NodeInstanceResolver for StaticResolver {
     fn resolve(&mut self, _source_path: &str) -> Result<NodeFile, NodeError> {
         Ok(self.0.clone())
     }
 }
 
+#[cfg(feature = "dimension-3d")]
 fn health_component(hp: i64, max_hp: i64) -> acacia_binary::Value {
     let mut health = acacia_binary::Table::new();
     health.insert("hp".to_string(), acacia_binary::Value::Integer(hp));

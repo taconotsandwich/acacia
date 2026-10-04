@@ -160,6 +160,7 @@ pub fn load_node_with_resolver(
         }
     };
     #[cfg(not(feature = "managed-scripting"))]
+    #[cfg_attr(not(feature = "scripting"), allow(unused_mut))]
     let (mut expanded, metas) = crate::node_instance::expand_all_instances(node_file, resolver)?;
     #[cfg(feature = "scripting")]
     {

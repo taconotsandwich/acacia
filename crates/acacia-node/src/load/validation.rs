@@ -9,7 +9,7 @@ use acacia_api_desc::DescriptorKey;
 use acacia_core::Entity;
 use acacia_ecs::tags::Name;
 use acacia_ecs::World;
-#[cfg(all(test, feature = "std"))]
+#[cfg(all(test, feature = "std", feature = "dimension-3d"))]
 use glam::{Quat, Vec3};
 use uuid::Uuid;
 

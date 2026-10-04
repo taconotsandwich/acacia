@@ -3,7 +3,6 @@ use crate::registry::NodeComponentRegistry;
 use crate::save::{save_node, to_toml_string};
 use acacia_api_desc::FieldType;
 use acacia_ecs::hierarchy::{Children, Parent};
-#[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::World;
 use glam::{Quat, Vec3};
@@ -17,9 +16,7 @@ struct TestSpeed {
 
 fn setup_world() -> World {
     let mut world = World::new();
-    #[cfg(feature = "dimension-3d")]
     world.register_component::<LocalTransform3D>("LocalTransform3D");
-    #[cfg(feature = "dimension-3d")]
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
@@ -40,7 +37,6 @@ fn setup_registry() -> NodeComponentRegistry {
     registry
 }
 
-#[cfg(feature = "dimension-3d")]
 fn build_random_tree(
     entity_count: usize,
     max_depth: usize,
@@ -92,7 +88,6 @@ fn build_random_tree(
     (world, registry, entities)
 }
 
-#[cfg(feature = "dimension-3d")]
 proptest! {
     #[test]
     fn random_node_round_trip(

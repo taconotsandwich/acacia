@@ -36,7 +36,7 @@ include!("load/remap.rs");
 #[path = "tests/load/mod.rs"]
 mod tests;
 
-#[cfg(all(test, feature = "std"))]
+#[cfg(all(test, feature = "std", feature = "dimension-3d"))]
 #[path = "tests/load/proptest_tests/mod.rs"]
 mod proptest_tests;
 

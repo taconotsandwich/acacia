@@ -277,6 +277,10 @@ fn prepare_transforms(
     tree: &NodeFile,
 ) -> Result<Vec<(u8, Option<acacia_binary::Value>)>, NodeError> {
     let mut prepared = Vec::with_capacity(tree.nodes.len());
+    #[cfg_attr(
+        not(any(feature = "dimension-2d", feature = "dimension-3d")),
+        allow(unused_variables)
+    )]
     for node in &tree.nodes {
         #[allow(unused_mut)]
         let mut kind = TRANSFORM_KIND_NONE;
