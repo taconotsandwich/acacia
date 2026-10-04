@@ -40,8 +40,3 @@ tracing.workspace = true
 
 [dev-dependencies]
 acacia-navigation3d = { path = "../acacia-navigation3d" }
-
-[[test]]
-name = "ffi"
-path = "tests/ffi.rs"
-required-features = ["ffi"]
