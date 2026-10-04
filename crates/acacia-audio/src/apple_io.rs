@@ -73,7 +73,10 @@ impl Controller {
                 ))
             },
             |driver, request| driver.request(request),
-            |driver, ()| driver.service(),
+            |driver, _| {
+                driver.service();
+                None
+            },
         )?;
         Ok(Arc::new(Self {
             _owner: owner,

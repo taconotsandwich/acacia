@@ -34,7 +34,7 @@ impl ThreadOwner {
                     .map(|(value, resources)| (value, resources, crossbeam_channel::never::<()>()))
             },
             handle,
-            |_, ()| {},
+            |_, _: Option<()>| None,
         )
     }
 
@@ -49,7 +49,7 @@ impl ThreadOwner {
         + Send
         + 'static,
         mut handle: impl FnMut(&mut T, Q) + Send + 'static,
-        mut event: impl FnMut(&mut T, E) + Send + 'static,
+        mut event: impl FnMut(&mut T, Option<E>) -> Option<std::time::Instant> + Send + 'static,
     ) -> Result<(Self, R, crossbeam_channel::Sender<Q>), String> {
         let (ready_tx, ready_rx) = sync_channel(1);
         let (stop, stopped) = crossbeam_channel::bounded(1);
@@ -58,8 +58,10 @@ impl ThreadOwner {
             .name(name.into())
             .spawn(move || match initialize() {
                 Ok((mut output, resources, mut events)) => {
+                    let mut deadline = event(&mut output, None);
                     if ready_tx.send(Ok(resources)).is_ok() {
                         loop {
+                            let timer = deadline.map_or_else(crossbeam_channel::never, crossbeam_channel::at);
                             crossbeam_channel::select! {
                                 recv(stopped) -> _ => break,
                                 recv(incoming) -> request => match request {
@@ -67,9 +69,10 @@ impl ThreadOwner {
                                     Err(_) => incoming = crossbeam_channel::never(),
                                 },
                                 recv(events) -> notification => match notification {
-                                    Ok(notification) => event(&mut output, notification),
+                                    Ok(notification) => deadline = event(&mut output, Some(notification)),
                                     Err(_) => events = crossbeam_channel::never(),
                                 },
+                                recv(timer) -> _ => deadline = event(&mut output, None),
                             }
                         }
                     }

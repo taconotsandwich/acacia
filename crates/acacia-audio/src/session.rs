@@ -440,7 +440,7 @@ pub(crate) struct Watch {
     pub(crate) events: crossbeam_channel::Receiver<()>,
 }
 
-#[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
+#[cfg(not(target_arch = "wasm32"))]
 impl Watch {
     pub(crate) fn sender(&self) -> crossbeam_channel::Sender<()> {
         self._sender.as_ref().clone()

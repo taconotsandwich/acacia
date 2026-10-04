@@ -33,14 +33,12 @@ impl Controller {
             move || Ok((Observer::new(session, resume_requests)?, (), incoming)),
             |_, (): ()| {},
             move |observer, revision| {
-                let Some(session) = active.upgrade() else {
-                    return;
-                };
-                let Some(reset) = session.resume_pending(revision) else {
-                    return;
-                };
+                let revision = revision?;
+                let session = active.upgrade()?;
+                let reset = session.resume_pending(revision)?;
                 let result = observer.activate(reset);
                 session.complete_resume(revision, result);
+                None
             },
         )?;
         Ok(Self {

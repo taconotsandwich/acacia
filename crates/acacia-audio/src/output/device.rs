@@ -30,6 +30,8 @@ pub(super) struct DeviceConsumer {
     pub(super) format: crate::AudioPcmFormat,
     mix_layout: Arc<crate::SpeakerLayout>,
     diagnostics: AudioDiagnostics,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) watch: crate::session::Watch,
 }
 
 struct Playback {
@@ -57,6 +59,8 @@ impl DeviceConsumer {
         session: Arc<crate::session::Session>,
     ) -> Arc<Self> {
         Arc::new(Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            watch: session.watch(),
             clock: consumer.clock(),
             mix_layout: Arc::clone(&consumer.mix_layout),
             consumer: Mutex::new(Playback {
@@ -159,12 +163,14 @@ impl DeviceConsumer {
 
     fn report_error(&self, port: u64) {
         let expected = port << 1;
-        let _ = self.active.compare_exchange(
-            expected,
-            expected | 1,
-            Ordering::AcqRel,
-            Ordering::Acquire,
-        );
+        if self
+            .active
+            .compare_exchange(expected, expected | 1, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+        {
+            #[cfg(not(target_arch = "wasm32"))]
+            let _ = self.watch.sender().try_send(());
+        }
         let _ = ACTIVE_OUTPUT.compare_exchange(
             expected,
             expected | 1,
@@ -202,7 +208,6 @@ impl DeviceStream {
         self.stream.take();
     }
 
-    #[cfg(target_arch = "wasm32")]
     pub(super) fn has_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }

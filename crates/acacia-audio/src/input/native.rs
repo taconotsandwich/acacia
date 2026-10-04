@@ -20,6 +20,7 @@ use super::{AudioInputOptions, DeviceFormat, Opened};
 pub(crate) mod convert;
 mod device;
 mod port;
+mod recovery;
 
 /// The thread that keeps the stream.
 pub(super) type Owner = ThreadOwner;
@@ -34,15 +35,16 @@ struct NativeInput {
     resume_epoch: u64,
     last_rebuild: Option<std::time::Instant>,
     consecutive_rebuilds: u8,
+    retry: recovery::Retry,
     #[cfg(target_os = "ios")]
     _processing: super::ios::processing::Lease,
     _watch: crate::session::Watch,
 }
 
 impl NativeInput {
-    fn service(&mut self) {
+    fn service(&mut self) -> Option<std::time::Instant> {
         if self.capture.shared.lost() {
-            return;
+            return None;
         }
         let epoch = self.session.device_epoch();
         if epoch != self.device_epoch {
@@ -50,12 +52,13 @@ impl NativeInput {
             self.device_epoch = epoch;
             self.last_rebuild = None;
             self.consecutive_rebuilds = 0;
+            self.retry = recovery::Retry::default();
         }
         if self.capture.shared.suspended() {
             if let Some(stream) = &self.stream {
                 stream.apply_session(true);
             }
-            return;
+            return None;
         }
         let resume_epoch = self.session.capture_epoch();
         let resumed = self.resume_epoch != resume_epoch;
@@ -72,27 +75,36 @@ impl NativeInput {
             }
             #[cfg(not(target_os = "ios"))]
             self.capture.shared.report_lost(error);
-            return;
+            return None;
         }
-        if (self.stream.is_none() || self.capture.invalidated() || self.capture.terminal())
-            && let Err(error) = self.rebuild()
-        {
-            if self.session.suspended() || self.device_epoch != self.session.device_epoch() {
-                return;
+        let now = std::time::Instant::now();
+        if let Some(next) = self.retry.waiting(now) {
+            return Some(next);
+        }
+        if self.stream.is_none() || self.capture.invalidated() || self.capture.terminal() {
+            if let Err(error) = self.rebuild() {
+                if self.session.suspended() || self.device_epoch != self.session.device_epoch() {
+                    return None;
+                }
+                if let Some(next) = self.retry.failed(now) {
+                    return Some(next);
+                }
+                self.capture
+                    .shared
+                    .report_lost(format!("input stream recovery: {error}"));
+                return None;
             }
-            self.capture
-                .shared
-                .report_lost(format!("input stream recovery: {error}"));
-            return;
+            self.retry = recovery::Retry::default();
         }
         if let Some(stream) = &self.stream {
             stream.apply_session(false);
         }
+        None
     }
 
     fn rebuild(&mut self) -> Result<(), AudioError> {
         let now = std::time::Instant::now();
-        self.consecutive_rebuilds = if self
+        let consecutive_rebuilds = if self
             .last_rebuild
             .is_some_and(|last| now.duration_since(last).as_secs() < 1)
         {
@@ -100,8 +112,7 @@ impl NativeInput {
         } else {
             1
         };
-        self.last_rebuild = Some(now);
-        if self.consecutive_rebuilds > 3 {
+        if consecutive_rebuilds > 3 {
             return Err(AudioError::Device(
                 "input repeatedly invalidated during recovery".into(),
             ));
@@ -123,6 +134,8 @@ impl NativeInput {
             .map_err(device_error)?,
         );
         self.capture.shared.set_device_format(format);
+        self.consecutive_rebuilds = consecutive_rebuilds;
+        self.last_rebuild = Some(now);
         Ok(())
     }
 }
@@ -154,7 +167,7 @@ pub(super) fn open(
                 open_stream(&options, clock, sample_rate, watch.sender())
                     .map_err(|error| error.to_string())?;
             let events = watch.events.clone();
-            let mut input = NativeInput {
+            let input = NativeInput {
                 stream: Some(stream),
                 device_epoch: capture.device_epoch(),
                 resume_epoch: session.capture_epoch(),
@@ -164,15 +177,15 @@ pub(super) fn open(
                 preferred_rate: sample_rate,
                 last_rebuild: None,
                 consecutive_rebuilds: 0,
+                retry: recovery::Retry::default(),
                 #[cfg(target_os = "ios")]
                 _processing: processing,
                 _watch: watch,
             };
-            input.service();
             Ok((input, (reader, device), events))
         },
         |_, (): ()| {},
-        |input, ()| input.service(),
+        |input, _| input.service(),
     )
     .map_err(AudioError::Device)?;
     Ok(Opened {

@@ -222,6 +222,11 @@ name = "asio_driver"
 path = "tests/asio_driver.rs"
 required-features = ["asio"]
 
+[[test]]
+name = "asio_runtime"
+path = "tests/asio_runtime.rs"
+required-features = ["asio"]
+
 [lints]
 workspace = true
 

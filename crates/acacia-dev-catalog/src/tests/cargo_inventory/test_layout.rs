@@ -6,6 +6,7 @@ use source_modules::TestKind;
 const SEPARATE_BINARIES: &[(&str, &str)] = &[
     // Device fixtures mutate process-wide driver and server state.
     ("acacia-audio", "asio_driver"),
+    ("acacia-audio", "asio_runtime"),
     // Linux x86_64 only; net_impairment re-executes itself with `--exact`
     // inside a user and network namespace.
     ("acacia-cli", "backend_conformance"),

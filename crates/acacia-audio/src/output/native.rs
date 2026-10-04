@@ -32,18 +32,18 @@ struct NativeOutput {
     session: Arc<crate::session::Session>,
     device_epoch: u64,
     suspended: bool,
-    _watch: crate::session::Watch,
+    current_config: AudioConfig,
 }
 
 impl NativeOutput {
     fn apply_session(&mut self) {
         let epoch = self.session.device_epoch();
-        if self.device_epoch != epoch {
-            if let Some(stream) = &mut self.stream._stream {
-                stream.retire(&self.stream.consumer);
-            }
-            self.device_epoch = epoch;
+        if let Some(stream) = &mut self.stream._stream
+            && (self.device_epoch != epoch || stream.has_failed())
+        {
+            stream.retire(&self.stream.consumer);
         }
+        self.device_epoch = epoch;
         let suspended = self.session.suspended();
         if self.suspended != suspended {
             if let Some(stream) = &self.stream._stream {
@@ -51,6 +51,38 @@ impl NativeOutput {
             }
             self.suspended = suspended;
         }
+    }
+
+    fn switch_device(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
+        let mut restore = false;
+        if self.current_config.output_backend == Some(crate::AudioBackend::Asio)
+            && let Some(stream) = &mut self.stream._stream
+        {
+            restore = !stream.has_failed();
+            // ASIO permits only one loaded driver. Release it before device
+            // discovery, which itself opens candidate drivers for metadata.
+            stream.retire(&self.stream.consumer);
+        }
+        match self.stream.switch_device(config) {
+            Ok(format) => {
+                self.current_config = selected_config(config, &format);
+                Ok(format)
+            }
+            Err(error) if restore => match self.stream.switch_device(&self.current_config) {
+                Ok(_) => Err(error),
+                Err(restore) => Err(format!("{error}; previous output also failed: {restore}")),
+            },
+            Err(error) => Err(error),
+        }
+    }
+}
+
+fn selected_config(config: &AudioConfig, format: &AudioOutputFormat) -> AudioConfig {
+    AudioConfig {
+        output_backend: Some(format.backend),
+        output_device: Some(format.device_id.clone()),
+        sample_rate: format.sample_rate,
+        ..config.clone()
     }
 }
 
@@ -68,14 +100,17 @@ impl OutputLifetime {
                     AudioOutputStream::open(&config, diagnostics, control, clock)?;
                 let consumer = output.consumer.clone();
                 let session = resources.clock.session.clone();
-                let watch = session.watch();
                 if config.output_mode == AudioOutputMode::Realtime {
                     session
                         .ensure_platform()
                         .map_err(|error| error.to_string())?;
                 }
-                let events = watch.events.clone();
-                let mut output = NativeOutput {
+                let events = consumer.watch.events.clone();
+                let current_config = resources
+                    .format
+                    .as_ref()
+                    .map_or_else(|| config.clone(), |format| selected_config(&config, format));
+                let output = NativeOutput {
                     device_epoch: output
                         ._stream
                         .as_ref()
@@ -85,9 +120,8 @@ impl OutputLifetime {
                     suspended: false,
                     stream: output,
                     session,
-                    _watch: watch,
+                    current_config,
                 };
-                output.apply_session();
                 Ok((output, (resources, consumer), events))
             },
             |output: &mut NativeOutput, request: SwitchRequest| {
@@ -107,7 +141,7 @@ impl OutputLifetime {
                                     if output.session.suspended() {
                                         return Err("cannot open realtime output while the audio session is suspended".into());
                                     }
-                                    output.stream.switch_device(&config)
+                                    output.switch_device(&config)
                                         .map(|format| Some(OutputModeChange { format: Some(format) }))
                                 }),
                         };
@@ -123,7 +157,7 @@ impl OutputLifetime {
                                     Err("cannot switch output while the audio session is suspended"
                                         .into())
                                 } else {
-                                    output.stream.switch_device(&config)
+                                    output.switch_device(&config)
                                 }
                             });
                         let _ = reply.send(result);
@@ -132,14 +166,17 @@ impl OutputLifetime {
                         let result = if output.session.suspended() {
                             Err("cannot recover output while the audio session is suspended".into())
                         } else {
-                            recover(&config, |config| output.stream.switch_device(config))
+                            recover(&config, |config| output.switch_device(config))
                         };
                         let _ = reply.send(result);
                     }
                 }
                 output.apply_session();
             },
-            |output, ()| output.apply_session(),
+            |output, _| {
+                output.apply_session();
+                None
+            },
         )?;
         Ok((
             Self {

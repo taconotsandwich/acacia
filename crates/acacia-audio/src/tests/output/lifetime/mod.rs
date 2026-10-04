@@ -12,6 +12,42 @@ struct ThreadBound {
     _not_send: Rc<()>,
 }
 
+#[test]
+fn scheduled_service_runs_on_its_owner_and_shutdown_cancels_the_deadline() {
+    let (events, incoming) = crossbeam_channel::bounded(1);
+    let (report, observed) = crossbeam_channel::bounded(1);
+    let (owner, (), requests) = ThreadOwner::spawn_event_service(
+        "test-owner-timer",
+        move || Ok(((std::thread::current().id(), false), (), incoming)),
+        |_, (): ()| {},
+        move |(thread, pending), event: Option<std::time::Duration>| {
+            assert_eq!(*thread, std::thread::current().id());
+            if let Some(delay) = event {
+                *pending = true;
+                return Some(std::time::Instant::now() + delay);
+            }
+            if std::mem::take(pending) {
+                report.send(()).unwrap();
+            }
+            None
+        },
+    )
+    .unwrap();
+    drop(requests);
+    events.send(std::time::Duration::from_millis(10)).unwrap();
+    observed
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    events.send(std::time::Duration::from_secs(3600)).unwrap();
+    drop(owner);
+    assert!(
+        observed
+            .recv_timeout(std::time::Duration::from_secs(1))
+            .is_err()
+    );
+    assert!(events.send(std::time::Duration::ZERO).is_err());
+}
+
 impl Drop for ThreadBound {
     fn drop(&mut self) {
         assert_eq!(self.thread, std::thread::current().id());
@@ -29,7 +65,10 @@ fn event_service_keeps_handling_notifications_after_its_request_sender_is_droppe
         |_, (): ()| {},
         move |creator, event| {
             assert_eq!(*creator, std::thread::current().id());
-            report.send(event).unwrap();
+            if let Some(event) = event {
+                report.send(event).unwrap();
+            }
+            None
         },
     )
     .unwrap();
