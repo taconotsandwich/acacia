@@ -9,9 +9,9 @@
 #   containers/android/run down
 #
 # The build context is the repository root, as for containers/fedora. The
-# emulator needs /dev/kvm, which run passes in, and renders with swiftshader,
-# so the container needs no GPU. There is no JDK and no avdmanager: the AVD is
-# the two ini files avdmanager would write.
+# emulator needs /dev/kvm, which run passes in, and renders with SwiftShader
+# through ANGLE (swangle), so the container needs no GPU. There is no JDK and
+# no avdmanager: the AVD is the two ini files avdmanager would write.
 
 # The pins, read in a stage of their own. A missing one fails here, before
 # anything is downloaded.
@@ -86,7 +86,7 @@ RUN set -eu \
         hw.cpu.arch=x86_64 \
         hw.cpu.ncore=4 \
         hw.gpu.enabled=yes \
-        hw.gpu.mode=swiftshader_indirect \
+        hw.gpu.mode=swangle_indirect \
         hw.lcd.density=420 \
         hw.lcd.height=2400 \
         hw.lcd.width=1080 \
@@ -99,8 +99,9 @@ RUN set -eu \
     && rm -rf /tmp/acacia
 
 # The emulator's runtime libraries from Fedora. Then ldd checks the emulator,
-# its headless qemu and swiftshader against its own bundled libraries and these,
-# and fails the build naming each file and each library still not found.
+# its headless qemu and ANGLE with SwiftShader against its own bundled
+# libraries and these, and fails the build naming each file and each library
+# still not found.
 RUN set -eu \
     && dnf -y install --setopt=install_weak_deps=False \
         dbus-libs fontconfig libX11 libXcomposite libXcursor libXdamage libXext \
@@ -110,9 +111,9 @@ RUN set -eu \
     && rm -rf /var/cache/dnf /var/cache/libdnf5 \
     && cd "$ANDROID_HOME/emulator" \
     && missing="" \
-    && for file in emulator qemu/linux-x86_64/qemu-system-x86_64-headless lib64/gles_swiftshader/*.so; do \
+    && for file in emulator qemu/linux-x86_64/qemu-system-x86_64-headless lib64/gles_angle/*.so; do \
            if [ ! -f "$file" ]; then missing="$missing $file (no such file);"; continue; fi; \
-           libs="$(LD_LIBRARY_PATH="$PWD/lib64:$PWD/lib64/qt/lib:$PWD/lib64/gles_swiftshader" ldd "$file" 2>&1 \
+           libs="$(LD_LIBRARY_PATH="$PWD/lib64:$PWD/lib64/qt/lib:$PWD/lib64/gles_angle" ldd "$file" 2>&1 \
                | sed -nE 's/^[[:space:]]*([^[:space:]]+) => not found.*/\1/p' | tr '\n' ' ')"; \
            if [ -n "$libs" ]; then missing="$missing $file: $libs;"; fi; \
        done \

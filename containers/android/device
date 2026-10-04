@@ -7,4 +7,4 @@ set -euo pipefail
 # this one's network reaches the adb server on 127.0.0.1:5037.
 adb start-server
 exec emulator -avd acacia -no-window -no-audio -no-boot-anim -no-snapshot \
-    -gpu swiftshader_indirect -memory 3072 -cores 4 -accel on
+    -gpu swangle_indirect -memory 3072 -cores 4 -accel on -no-metrics
