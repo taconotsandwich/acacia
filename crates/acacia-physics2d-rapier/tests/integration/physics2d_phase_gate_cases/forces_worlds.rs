@@ -388,13 +388,13 @@ fn interpolation_publish_writes_previous_global_each_tick() {
 }
 
 // -------------------------------------------------------------------------
-// 8. 3D/2D coexistence — promoted from `crates/acacia/tests/physics_2d_3d_parallel.rs`.
+// 8. 3D/2D coexistence — promoted from `crates/acacia/tests/integration/physics_2d_3d_parallel.rs`.
 //    The 2D crate doesn't depend on `acacia-physics`, so the test lives in
 //    the umbrella `acacia` integration tests directory. Here we cover only
 //    the slice of coexistence we CAN cover from this crate: two `PhysicsPlugin2D`
 //    bodies in different World2DIds coexist without cross-talk (effectively
 //    a multi-world rerun, but framed as the analogue of the 3D-vs-2D parallel
-//    scenario). See `crates/acacia/tests/physics_2d_3d_parallel.rs` for the
+//    scenario). See `crates/acacia/tests/integration/physics_2d_3d_parallel.rs` for the
 //    full 2D-and-3D coexistence test that requires both physics crates.
 // -------------------------------------------------------------------------
 

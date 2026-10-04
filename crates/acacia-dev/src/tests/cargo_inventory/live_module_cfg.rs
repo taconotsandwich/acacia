@@ -27,6 +27,18 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
     assert_eq!(
         gates,
         [
+            (
+                "acacia",
+                "integration",
+                "core_vertical",
+                "all(+acacia-audio,+acacia-input,+acacia-physics3d,+acacia-rendering3d)",
+            ),
+            (
+                "acacia",
+                "integration",
+                "physics_2d_3d_parallel",
+                "all(+acacia-physics2d,+acacia-physics3d)",
+            ),
             ("acacia-cli", "integration", "project_test_process", "+test"),
             (
                 "acacia-dylib",

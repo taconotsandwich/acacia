@@ -301,13 +301,3 @@ acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-render3d = { path = "../acacia-render3d", features = ["authoring"] }
 acacia-physics3d = { path = "../acacia-physics3d", features = ["authoring"] }
 acacia-audio = { path = "../acacia-audio", features = ["authoring"] }
-
-[[test]]
-name = "core_vertical"
-path = "tests/core_vertical.rs"
-required-features = ["acacia-audio", "acacia-input", "acacia-physics3d", "acacia-rendering3d"]
-
-[[test]]
-name = "physics_2d_3d_parallel"
-path = "tests/physics_2d_3d_parallel.rs"
-required-features = ["acacia-physics2d", "acacia-physics3d"]
