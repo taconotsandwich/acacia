@@ -13,6 +13,8 @@ mod backend_control;
 use backend_control::control;
 #[path = "support/backend_signal.rs"]
 mod backend_signal;
+#[path = "support/pulseaudio_buffering.rs"]
+mod buffering;
 #[path = "support/pulseaudio_queries.rs"]
 mod queries;
 #[path = "support/pulseaudio_timeout.rs"]
