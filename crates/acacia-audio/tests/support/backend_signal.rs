@@ -76,25 +76,43 @@ pub(crate) fn read_signal(app: &mut App, capture: &mut AudioInputSession) {
     let mut matching = 0;
     let mut last_frame = [0.0; 2];
     let mut peak = 0.0_f32;
+    let mut read_frames = 0;
+    let mut read_blocks = 0;
+    let mut last_read = acacia_audio::AudioPcmRead::default();
     while matching < 512 {
         app.update();
-        let consumed = capture.position().consumed;
-        let read = capture.read(&mut pcm).unwrap();
-        for (offset, frame) in pcm[..read.frames * 2].as_chunks::<2>().0.iter().enumerate() {
-            if consumed + (offset as u64) < after {
-                continue;
+        // Reads preserve host block boundaries. Drain the current queue so a server
+        // delivering small packets cannot outpace one read per polling interval.
+        let pending = capture.available_frames();
+        let mut drained = 0;
+        while drained < pending && matching < 512 {
+            let consumed = capture.position().consumed;
+            let read = capture.read(&mut pcm).unwrap();
+            last_read = read;
+            if read.frames == 0 {
+                break;
             }
-            last_frame = *frame;
-            peak = peak.max(frame[0].abs()).max(frame[1].abs());
-            if (frame[0] - 0.125).abs() < 0.001 && (frame[1] + 0.25).abs() < 0.001 {
-                matching += 1;
-            } else {
-                matching = 0;
+            read_frames += read.frames;
+            read_blocks += 1;
+            drained += read.frames;
+            for (offset, frame) in pcm[..read.frames * 2].as_chunks::<2>().0.iter().enumerate() {
+                if consumed + (offset as u64) < after {
+                    continue;
+                }
+                last_frame = *frame;
+                peak = peak.max(frame[0].abs()).max(frame[1].abs());
+                if (frame[0] - 0.125).abs() < 0.001 && (frame[1] + 0.25).abs() < 0.001 {
+                    matching += 1;
+                } else {
+                    matching = 0;
+                }
             }
         }
         assert!(
             Instant::now() < deadline,
-            "stereo loopback did not arrive: last={last_frame:?}, peak={peak}, position={:?}, clock={}, error={:?}",
+            "stereo loopback did not arrive: last={last_frame:?}, peak={peak}, read_frames={read_frames}, read_blocks={read_blocks}, last_read={last_read:?}, available={}, diagnostics={:?}, position={:?}, clock={}, error={:?}",
+            capture.available_frames(),
+            capture.diagnostics(),
             capture.position(),
             app.world.resource::<AudioClock>().0.current_samples(),
             capture.error(),

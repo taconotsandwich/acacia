@@ -255,6 +255,11 @@ name = "pulseaudio_driver"
 path = "tests/pulseaudio_driver.rs"
 required-features = ["pulseaudio"]
 
+[[test]]
+name = "pulseaudio_runtime"
+path = "tests/pulseaudio_runtime.rs"
+required-features = ["pulseaudio"]
+
 [lints]
 workspace = true
 

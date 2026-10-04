@@ -26,6 +26,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             "acacia-audio:pipewire_driver:+pipewire",
             "acacia-audio:pipewire_runtime:+pipewire",
             "acacia-audio:pulseaudio_driver:+pulseaudio",
+            "acacia-audio:pulseaudio_runtime:+pulseaudio",
             "acacia-cli:backend_conformance:none",
             "acacia-cli:net_impairment:none",
             "acacia-editor-app:acacia_editor_app:+editor-package-acacia-editor",

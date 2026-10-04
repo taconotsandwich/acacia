@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 from pathlib import Path
 import secrets
@@ -42,6 +43,18 @@ class Server:
         return subprocess.run(['pactl', *arguments],
                               env=dict(os.environ, PULSE_SERVER=self.address()),
                               capture_output=True, text=True, timeout=5)
+
+    def inspect(self, pid):
+        def objects(kind):
+            result = self.command('-f', 'json', 'list', kind)
+            result.check_returncode()
+            return json.loads(result.stdout)
+        clients = [client['index'] for client in objects('clients')
+                   if client.get('properties', {}).get('application.name') == f'cpal-pulseaudio-{pid}']
+        client_ids = {str(client) for client in clients}
+        return {'clients': clients,
+                'outputs': [stream for stream in objects('sink-inputs') if str(stream['client']) in client_ids],
+                'inputs': [stream for stream in objects('source-outputs') if str(stream['client']) in client_ids]}
 
     def start(self, name='native', rate=48000):
         assert self.process is None
@@ -95,6 +108,12 @@ class Server:
             self.start(request.get('name', 'native'), request.get('rate', 48000))
         elif action == 'stop':
             self.stop(request.get('crash', False))
+        elif action == 'inspect':
+            return self.inspect(request['pid'])
+        elif action == 'connect':
+            state = self.inspect(request['pid'])
+            assert len(state['outputs']) == len(state['inputs']) == 1, state
+            return state
         else:
             raise ValueError(f'unknown fixture action {action}')
         return {'server': self.address()}
