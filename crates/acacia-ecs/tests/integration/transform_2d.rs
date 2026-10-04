@@ -195,7 +195,7 @@ fn single_root_propagation_is_identity_through_chain() {
 
 /// Hierarchy dimensional consistency is enforced at the node-loader layer
 /// (acacia-node), not in acacia-ecs. The
-/// loader-level test lives in `crates/acacia-node/tests/transform_2d_node.rs`.
+/// loader-level test lives in `crates/acacia-node/tests/integration/transform_2d_node.rs`.
 ///
 /// Here we only verify that the propagation system itself handles a
 /// 2D-only forest correctly and does not panic on entities that lack the

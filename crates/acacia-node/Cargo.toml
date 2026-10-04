@@ -99,18 +99,3 @@ name = "node_component_diagnostics"
 path = "tests/node_component_diagnostics.rs"
 required-features = ["std"]
 test = false
-
-[[test]]
-name = "phase_gate"
-path = "tests/phase_gate.rs"
-required-features = ["authoring"]
-
-[[test]]
-name = "transform_2d_node"
-path = "tests/transform_2d_node.rs"
-required-features = ["authoring"]
-
-[[test]]
-name = "rust_scripting_boundary"
-path = "tests/rust_scripting_boundary.rs"
-required-features = ["scripting", "dimension-2d"]

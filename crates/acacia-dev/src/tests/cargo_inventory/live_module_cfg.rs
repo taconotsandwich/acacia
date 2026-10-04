@@ -171,6 +171,19 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             ("acacia-navigation-core", "integration", "ffi", "+ffi"),
             ("acacia-navigation2d", "integration", "ffi", "+ffi"),
             ("acacia-net", "rpc", "with_authority", "+authority"),
+            ("acacia-node", "integration", "phase_gate", "+authoring"),
+            (
+                "acacia-node",
+                "integration",
+                "rust_scripting_boundary",
+                "all(+dimension-2d,+scripting)",
+            ),
+            (
+                "acacia-node",
+                "integration",
+                "transform_2d_node",
+                "+authoring",
+            ),
             ("acacia-obj", "import", "mesh_feature", "+mesh"),
             (
                 "acacia-post",
