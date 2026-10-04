@@ -1,12 +1,10 @@
-#![cfg(feature = "import-worker-fixtures")]
-
 use acacia_asset::{
     ImportStage, ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration,
     ImporterImplementation, ImporterMetadata, ImporterSettingsSchema,
 };
 use acacia_import::ImporterCatalogError;
 
-mod support;
+use crate::support;
 
 fn catalog_entry(id: &str, extension: &str) -> ImporterCatalogEntry {
     ImporterCatalogEntry::new(

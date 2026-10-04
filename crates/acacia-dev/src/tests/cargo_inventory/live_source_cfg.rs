@@ -21,14 +21,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         "acacia-dev:net_impairment:none",
         "acacia-dev:run_steps:none",
         "acacia-editor-runtime:video_presentation:all(+editor-package-acacia-rendering,+editor-package-acacia-video)",
-        "acacia-import:graph_pipeline:all(+acacia-graph,+acacia-rendering,+import-worker-fixtures)",
-        "acacia-import:integration:+import-worker-fixtures",
-        "acacia-import:model_dirty_tracking:all(+import-worker-fixtures,any(+acacia-import-obj,all(+acacia-animation3d,+acacia-import-gltf)))",
-        "acacia-import:model_parity:all(+acacia-animation3d,+acacia-import-fbx,+acacia-import-gltf,+import-worker-fixtures)",
-        "acacia-import:native_importer_workflow:+import-worker-fixtures",
-        "acacia-import:strict_contract:+import-worker-fixtures",
-        "acacia-import:tiled_full_pipeline:all(+acacia-rendering2d,+import-worker-fixtures)",
-        "acacia-import:worker_process:+import-worker-fixtures",
         "acacia-input:provider_conformance_feature:+test-support",
         "acacia-light3d:shader_registry:+shader-authoring",
         "acacia-net:authority:+authority",
@@ -92,35 +84,4 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         video_presentation.canonical(),
         "all(+editor-package-acacia-rendering,+editor-package-acacia-video)"
     );
-    let model_dirty = roots
-        .iter()
-        .find(|(package, target, _)| package == "acacia-import" && target == "model_dirty_tracking")
-        .and_then(|(_, _, predicate)| predicate.as_ref())
-        .expect("model dirty source predicate");
-    assert_eq!(
-        model_dirty.canonical(),
-        "all(+import-worker-fixtures,any(+acacia-import-obj,all(+acacia-animation3d,+acacia-import-gltf)))"
-    );
-    for enabled in [
-        BTreeSet::from([
-            "acacia-import-obj".to_owned(),
-            "import-worker-fixtures".to_owned(),
-        ]),
-        BTreeSet::from([
-            "acacia-animation3d".to_owned(),
-            "acacia-import-gltf".to_owned(),
-            "import-worker-fixtures".to_owned(),
-        ]),
-    ] {
-        assert!(model_dirty.matches(&enabled), "{enabled:?}");
-    }
-    for disabled in [
-        BTreeSet::from(["acacia-import-obj".to_owned()]),
-        BTreeSet::from([
-            "acacia-import-gltf".to_owned(),
-            "import-worker-fixtures".to_owned(),
-        ]),
-    ] {
-        assert!(!model_dirty.matches(&disabled), "{disabled:?}");
-    }
 }

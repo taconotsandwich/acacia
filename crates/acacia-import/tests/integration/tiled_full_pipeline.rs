@@ -1,5 +1,3 @@
-#![cfg(all(feature = "acacia-rendering2d", feature = "import-worker-fixtures"))]
-
 //! End-to-end pipeline test for the Tiled (`.tmj` / `.tmx`) importer.
 //!
 //! Per-commit tests already cover the parser, the importer's individual
@@ -17,7 +15,7 @@ use acacia_core::AssetId;
 use acacia_node::NodeFile;
 use image::RgbaImage;
 
-mod support;
+use crate::support;
 
 const TMJ_MAP_WITH_OBJECTS: &str = r#"{
     "version": "1.10", "tiledversion": "1.10.0",

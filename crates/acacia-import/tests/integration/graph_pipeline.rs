@@ -1,9 +1,3 @@
-#![cfg(all(
-    feature = "acacia-graph",
-    feature = "acacia-rendering",
-    feature = "import-worker-fixtures"
-))]
-
 use acacia_graph::{
     descriptor, EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort,
     GraphSourceDocument, GraphValue, NodeId, PortCapacity, PortDirection, PortId,
@@ -13,7 +7,7 @@ use acacia_shader::{
     shader_graph_domain, ShaderGraphDescriptorKeys as Keys, SHADER_GRAPH_DOMAIN_VERSION,
 };
 
-mod support;
+use crate::support;
 
 fn shader_graph_source() -> GraphSourceDocument {
     let reference = |key: &str| descriptor(key).expect("static shader descriptor is valid");

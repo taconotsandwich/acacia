@@ -45,7 +45,7 @@ pub(crate) fn import_service_with_config(
 
 /// The `acacia-import-worker` Cargo built for this test target.
 ///
-/// Every `[[test]]` here declares `import-worker-fixtures`, which implies the
+/// `main.rs` gates this module on `import-worker-fixtures`, which implies the
 /// bin's `required-features`, so Cargo builds the worker in the same invocation
 /// and hands integration tests its exact path at compile time.
 pub(crate) fn fixture_worker_path() -> PathBuf {

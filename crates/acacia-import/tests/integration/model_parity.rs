@@ -41,13 +41,6 @@
 //! right-handed, metre-unit glTF. The `Marker` sign check confirms the two
 //! frontends already agree on handedness; this test locks that invariant in place.
 
-#![cfg(all(
-    feature = "acacia-import-gltf",
-    feature = "acacia-import-fbx",
-    feature = "acacia-animation3d",
-    feature = "import-worker-fixtures"
-))]
-
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -59,7 +52,7 @@ use acacia_import::ArtifactChange;
 use acacia_node::{NodeData, NodeFile};
 use uuid::Uuid;
 
-mod support;
+use crate::support;
 
 /// Position/scale agreement tolerance. Local transforms are copied through both
 /// frontends verbatim, so they match to well within this.

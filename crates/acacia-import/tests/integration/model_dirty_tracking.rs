@@ -7,12 +7,6 @@
 //! staleness detection fires on external dependency edits, and that the
 //! importer logic version participates in the action.
 
-#![cfg(any(
-    feature = "acacia-import-obj",
-    all(feature = "acacia-import-gltf", feature = "acacia-animation3d")
-))]
-#![cfg(feature = "import-worker-fixtures")]
-
 use std::fs;
 use std::path::PathBuf;
 
@@ -21,7 +15,7 @@ use acacia_core::AssetId;
 use acacia_import::ImportOptions;
 use acacia_import::ProjectImportService;
 
-mod support;
+use crate::support;
 
 fn make_temp_project(label: &str) -> PathBuf {
     let project_root =

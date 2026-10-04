@@ -1,10 +1,8 @@
-#![cfg(feature = "import-worker-fixtures")]
-
 use std::path::Path;
 
 use acacia_asset::{ImportTarget, ProjectImportStore};
 
-mod support;
+use crate::support;
 
 #[test]
 fn project_service_imports_copy_source_through_worker() {

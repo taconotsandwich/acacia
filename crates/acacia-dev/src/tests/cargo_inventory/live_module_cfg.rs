@@ -38,6 +38,60 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             ("acacia-fbx", "import", "no_mesh_feature", "-mesh"),
             ("acacia-http", "integration", "ffi", "+ffi"),
             (
+                "acacia-import",
+                "integration",
+                "graph_pipeline",
+                "all(+acacia-graph,+acacia-rendering,+import-worker-fixtures)",
+            ),
+            (
+                "acacia-import",
+                "integration",
+                "integration",
+                "+import-worker-fixtures",
+            ),
+            (
+                "acacia-import",
+                "integration",
+                "model_dirty_tracking",
+                "all(+import-worker-fixtures,any(+acacia-import-obj,all(+acacia-animation3d,+acacia-import-gltf)))",
+            ),
+            (
+                "acacia-import",
+                "integration",
+                "model_parity",
+                "all(+acacia-animation3d,+acacia-import-fbx,+acacia-import-gltf,+import-worker-fixtures)",
+            ),
+            (
+                "acacia-import",
+                "integration",
+                "native_importer_workflow",
+                "+import-worker-fixtures",
+            ),
+            (
+                "acacia-import",
+                "integration",
+                "strict_contract",
+                "+import-worker-fixtures",
+            ),
+            (
+                "acacia-import",
+                "integration",
+                "support",
+                "+import-worker-fixtures",
+            ),
+            (
+                "acacia-import",
+                "integration",
+                "tiled_full_pipeline",
+                "all(+acacia-rendering2d,+import-worker-fixtures)",
+            ),
+            (
+                "acacia-import",
+                "integration",
+                "worker_process",
+                "+import-worker-fixtures",
+            ),
+            (
                 "acacia-light2d",
                 "integration",
                 "shader_compile",
@@ -217,4 +271,36 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             (package, target, module, canonical.to_owned())
         })
     );
+    let model_dirty = &inventory.packages["acacia-import"]
+        .targets
+        .iter()
+        .find(|target| target.name == "integration")
+        .expect("acacia-import integration target")
+        .module_feature_gates["model_dirty_tracking"];
+    assert_eq!(
+        model_dirty.canonical(),
+        "all(+import-worker-fixtures,any(+acacia-import-obj,all(+acacia-animation3d,+acacia-import-gltf)))"
+    );
+    for enabled in [
+        BTreeSet::from([
+            "acacia-import-obj".to_owned(),
+            "import-worker-fixtures".to_owned(),
+        ]),
+        BTreeSet::from([
+            "acacia-animation3d".to_owned(),
+            "acacia-import-gltf".to_owned(),
+            "import-worker-fixtures".to_owned(),
+        ]),
+    ] {
+        assert!(model_dirty.matches(&enabled), "{enabled:?}");
+    }
+    for disabled in [
+        BTreeSet::from(["acacia-import-obj".to_owned()]),
+        BTreeSet::from([
+            "acacia-import-gltf".to_owned(),
+            "import-worker-fixtures".to_owned(),
+        ]),
+    ] {
+        assert!(!model_dirty.matches(&disabled), "{disabled:?}");
+    }
 }

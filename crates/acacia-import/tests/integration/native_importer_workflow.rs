@@ -1,11 +1,9 @@
-#![cfg(feature = "import-worker-fixtures")]
-
 use acacia_asset::{AssetKey, ImportTarget, ImporterImplementation};
 use acacia_import::{
     ArtifactChangeKind, HostPluginRole, ImportFailureKind, ImportFailurePhase, ProjectImportService,
 };
 
-mod support;
+use crate::support;
 
 #[test]
 fn project_native_importer_runs_through_the_project_service() {

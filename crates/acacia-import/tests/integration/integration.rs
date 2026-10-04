@@ -1,5 +1,3 @@
-#![cfg(feature = "import-worker-fixtures")]
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -10,7 +8,7 @@ use acacia_asset::{
 use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
 
-mod support;
+use crate::support;
 
 // Generate a unique temp directory path using a random AssetId.
 fn make_temp_dir(label: &str) -> PathBuf {
