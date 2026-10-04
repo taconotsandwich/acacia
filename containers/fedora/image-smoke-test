@@ -27,6 +27,7 @@ fi
 : "${ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS:=}" "${ACACIA_IMAGE_ANDROID_PLATFORM_TOOLS:=}"
 : "${ACACIA_IMAGE_ANDROID_PLATFORM:=}" "${ACACIA_IMAGE_ANDROID_BUILD_TOOLS:=}"
 : "${ACACIA_IMAGE_ANDROID_NDK:=}"
+: "${ACACIA_IMAGE_CHROME_FOR_TESTING:=}"
 
 failures=0
 
@@ -145,6 +146,8 @@ check platform "" sdk_package "platforms;$ACACIA_IMAGE_ANDROID_PLATFORM"
 check build-tools "" sdk_package "build-tools;$ACACIA_IMAGE_ANDROID_BUILD_TOOLS"
 check ndk "" sdk_package "ndk;$ACACIA_IMAGE_ANDROID_NDK"
 check adb "Version $ACACIA_IMAGE_ANDROID_PLATFORM_TOOLS-" adb version
+# The browser the browser tests drive.
+check chrome "Google Chrome for Testing $ACACIA_IMAGE_CHROME_FOR_TESTING" "$ACACIA_CHROME_FOR_TESTING_PATH" --version
 # The loader opens every ICD manifest it finds, so one for hardware this image
 # can never run costs a failed driver load every time: see the Containerfile.
 check vulkan-icds "" bash -c '! ls /usr/share/vulkan/icd.d 2>/dev/null | grep -E "^(asahi|broadcom|freedreno|panfrost|powervr_mesa)_icd"'

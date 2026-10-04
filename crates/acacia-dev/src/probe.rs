@@ -1,5 +1,6 @@
 use std::{
     ffi::OsString,
+    path::PathBuf,
     process::{Command, ExitCode},
     sync::OnceLock,
 };
@@ -53,10 +54,11 @@ pub(crate) enum ProbeKind {
     WindowsDevice,
     LinuxKdeGui,
     MacOsGui,
+    ChromeForTesting,
 }
 
 impl ProbeKind {
-    const ALL: [Self; 11] = [
+    const ALL: [Self; 12] = [
         Self::GpuAdapter,
         Self::Av1VideoDecodeQueue,
         Self::AppleHardwareAv1Decoder,
@@ -68,6 +70,7 @@ impl ProbeKind {
         Self::WindowsDevice,
         Self::LinuxKdeGui,
         Self::MacOsGui,
+        Self::ChromeForTesting,
     ];
 
     pub(crate) const fn name(self) -> &'static str {
@@ -83,6 +86,7 @@ impl ProbeKind {
             Self::WindowsDevice => "windows-device",
             Self::LinuxKdeGui => "linux-kde-gui",
             Self::MacOsGui => "macos-gui",
+            Self::ChromeForTesting => "chrome-for-testing",
         }
     }
 
@@ -111,6 +115,9 @@ impl ProbeKind {
             Self::WindowsDevice => preflight_target_device(Some("windows"), &mut std::env::var_os),
             Self::LinuxKdeGui => ui_session_preflight(linux_kde_session_unavailable()),
             Self::MacOsGui => ui_session_preflight(macos_gui_session_unavailable()),
+            Self::ChromeForTesting => {
+                classify_chrome_for_testing(acacia_chrome_for_testing::chrome_for_testing())
+            }
         }
     }
 }
@@ -421,6 +428,26 @@ pub(crate) fn classify_audio_output_device(result: Result<(), String>) -> Capabi
         Err(reason) => CapabilityPreflight::Unavailable(format!(
             "required audio-output-device capability is unavailable: {reason}"
         )),
+    }
+}
+
+/// An unset browser variable leaves the host without the capability; one that
+/// names anything but the pinned browser is a broken setup.
+pub(crate) fn classify_chrome_for_testing(
+    located: Result<PathBuf, acacia_chrome_for_testing::Missing>,
+) -> CapabilityPreflight {
+    match located {
+        Ok(_) => CapabilityPreflight::Ready,
+        Err(missing @ acacia_chrome_for_testing::Missing::NotConfigured) => {
+            CapabilityPreflight::Unavailable(format!(
+                "required chrome-for-testing capability is unavailable: {missing}"
+            ))
+        }
+        Err(missing @ acacia_chrome_for_testing::Missing::Misconfigured(_)) => {
+            CapabilityPreflight::Failed(format!(
+                "chrome-for-testing capability preflight failed: {missing}"
+            ))
+        }
     }
 }
 

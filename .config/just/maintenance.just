@@ -42,6 +42,7 @@ warnings-runtime:
         -p acacia-boot \
         -p acacia-boot-linkcheck \
         -p acacia-build \
+        -p acacia-chrome-for-testing \
         -p acacia-cli \
         -p acacia-cloth \
         -p acacia-collections \

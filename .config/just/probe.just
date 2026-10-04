@@ -53,3 +53,7 @@ linux-kde-gui:
 # Ready inside a macOS GUI session.
 macos-gui:
     @cargo run --quiet -p acacia-dev -- probe macos-gui
+
+# Ready when ACACIA_CHROME_FOR_TESTING_PATH names the pinned Chrome for Testing.
+chrome-for-testing:
+    @cargo run --quiet -p acacia-dev -- probe chrome-for-testing

@@ -3,9 +3,10 @@
 # the Rust toolchain rust-toolchain.toml pins with every target, the dotnet
 # SDK global.json pins under /root/.dotnet, and every tool .config/nextest.toml
 # and .config/dev-tools.toml pin: the cargo tools, just, kani with its bundle,
-# the miri nightly, and the Android build SDK (JDK, cmdline-tools,
-# platform-tools, the platform, build-tools and the NDK). The emulator has an
-# image of its own, containers/android. The default command is a shell.
+# the miri nightly, the Android build SDK (JDK, cmdline-tools, platform-tools,
+# the platform, build-tools and the NDK), and Chrome for Testing, the browser
+# the browser tests drive. The emulator has an image of its own,
+# containers/android. The default command is a shell.
 #
 # containers/fedora/run builds this image and runs a command in it against the
 # host's session:
@@ -25,9 +26,9 @@
 # `image-smoke-test` inside the image checks every tool again later.
 
 # The pins, read in a stage of their own. A missing one fails here, before
-# anything is installed. The tool layers copy only the tool pins and the
-# Android layer only the Android pins, so an Android pin change leaves the
-# tool layers cached.
+# anything is installed. The tool layers copy only the tool pins, the Android
+# layer only the Android pins and the browser layer only the browser pins, so
+# an Android or browser pin change leaves the tool layers cached.
 FROM docker.io/library/fedora:43 AS pins
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 COPY .config/dev-tools.toml .config/nextest.toml /pins/
@@ -56,7 +57,11 @@ RUN set -eu \
            pin platform android-platform dev-tools.toml; \
            pin build_tools android-build-tools dev-tools.toml; \
            pin ndk android-ndk dev-tools.toml; \
-       } >/pins/android.env
+       } >/pins/android.env \
+    && { \
+           pin chrome chrome-for-testing dev-tools.toml; \
+           pin chrome_sha256 chrome-for-testing-linux64-sha256 dev-tools.toml; \
+       } >/pins/browser.env
 
 FROM docker.io/library/fedora:43
 
@@ -182,8 +187,8 @@ RUN set -eu \
     && rm -rf /tmp/acacia /root/.cargo/registry /root/.cargo/git /root/.rustup/downloads /root/.rustup/tmp
 
 # The Android build SDK at the .config/dev-tools.toml pins, in a layer of its
-# own so an Android pin change rebuilds only this layer and the smoke test
-# after it: Fedora's JDK with its jmods (AGP links a JDK image for the
+# own so an Android pin change rebuilds only this layer and the ones after
+# it: Fedora's JDK with its jmods (AGP links a JDK image for the
 # platform with jlink), and in ANDROID_HOME the cmdline-tools and
 # platform-tools zips Google names by version, then the platform, build-tools
 # and NDK through sdkmanager, which verifies its own downloads. Gradle is not
@@ -223,6 +228,31 @@ RUN set -eu \
         "ACACIA_IMAGE_ANDROID_NDK=$ndk" \
         >>/etc/acacia-image.env \
     && rm -rf /tmp/acacia
+
+# Chrome for Testing at the .config/dev-tools.toml pin, the browser the
+# browser tests drive: the runtime libraries packages.txt does not already
+# bring, then Google's linux64 zip, checked against the pinned SHA-256 and
+# unpacked into /opt/chrome-for-testing. ldd then fails the build naming each
+# library the browser still cannot find. The image runs as root, so every
+# launch passes --no-sandbox.
+COPY --from=pins /pins/browser.env /tmp/acacia/browser.env
+RUN set -eu \
+    && . /tmp/acacia/browser.env \
+    && dnf -y install --setopt=install_weak_deps=False \
+        at-spi2-atk at-spi2-core atk cairo cups-libs expat libdrm libXcomposite \
+        libXdamage libXext libXfixes mesa-libgbm nspr nss pango \
+    && dnf clean all \
+    && rm -rf /var/cache/dnf /var/cache/libdnf5 \
+    && curl --proto '=https' --tlsv1.2 -fsSL "https://storage.googleapis.com/chrome-for-testing-public/$chrome/linux64/chrome-linux64.zip" -o /tmp/acacia/chrome-linux64.zip \
+    && printf '%s  %s\n' "$chrome_sha256" /tmp/acacia/chrome-linux64.zip | sha256sum -c - \
+    && unzip -q /tmp/acacia/chrome-linux64.zip -d /opt/chrome-for-testing \
+    && rm /tmp/acacia/chrome-linux64.zip \
+    && libs="$(ldd /opt/chrome-for-testing/chrome-linux64/chrome 2>&1 \
+           | sed -nE 's/^[[:space:]]*([^[:space:]]+) => not found.*/\1/p' | tr '\n' ' ')" \
+    && if [ -n "$libs" ]; then echo "libraries not found: $libs" >&2; exit 1; fi \
+    && printf 'ACACIA_IMAGE_CHROME_FOR_TESTING=%s\n' "$chrome" >>/etc/acacia-image.env \
+    && rm -rf /tmp/acacia
+ENV ACACIA_CHROME_FOR_TESTING_PATH=/opt/chrome-for-testing/chrome-linux64/chrome
 
 # The smoke test, which also runs here so a broken image never finishes
 # building.

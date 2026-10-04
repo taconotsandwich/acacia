@@ -440,6 +440,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-chrome-for-testing"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "acacia-cli"
 version = "0.1.0"
 dependencies = [
@@ -554,6 +561,7 @@ dependencies = [
  "acacia-acceptance",
  "acacia-asset",
  "acacia-audio",
+ "acacia-chrome-for-testing",
  "acacia-dev-bundle",
  "acacia-editor-cli",
  "acacia-engine-identity",

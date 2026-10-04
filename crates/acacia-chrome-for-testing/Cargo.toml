@@ -1,0 +1,8 @@
+[package]
+name = "acacia-chrome-for-testing"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dev-dependencies]
+tempfile.workspace = true

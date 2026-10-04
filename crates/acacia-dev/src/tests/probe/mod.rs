@@ -7,7 +7,7 @@ fn args(values: &[&str]) -> Vec<String> {
 fn usage() -> String {
     "usage: acacia-dev probe <gpu-adapter|av1-video-decode-queue|apple-hardware-av1-decoder|\
      audio-output-device|linux-network-isolation|packed-player-host|android-device|ios-device|\
-     windows-device|linux-kde-gui|macos-gui>"
+     windows-device|linux-kde-gui|macos-gui|chrome-for-testing>"
         .to_owned()
 }
 
@@ -53,7 +53,7 @@ fn wrong_usage_exits_two_with_the_usage_line_and_probes_nothing() {
     for wrong in [
         args(&[]),
         args(&["gpu-adapter", "audio-output-device"]),
-        args(&["browser-runner"]),
+        args(&["no-such-probe"]),
         args(&["metal-toolchain"]),
         args(&["GPU-ADAPTER"]),
     ] {
@@ -97,6 +97,39 @@ fn device_kinds_read_only_their_target_variable() {
             CapabilityPreflight::Ready
         );
     }
+}
+
+#[test]
+fn chrome_for_testing_is_unavailable_unset_and_failed_when_misconfigured() {
+    use acacia_chrome_for_testing::{locate, PATH_ENV};
+
+    assert_eq!(ProbeKind::ChromeForTesting.name(), "chrome-for-testing");
+    let CapabilityPreflight::Unavailable(reason) = classify_chrome_for_testing(locate(None)) else {
+        panic!("an unset {PATH_ENV} must be unavailable");
+    };
+    assert!(
+        reason.starts_with("required chrome-for-testing capability is unavailable: "),
+        "{reason}"
+    );
+    assert!(reason.contains(PATH_ENV), "{reason}");
+
+    let directory = tempfile::tempdir().unwrap();
+    let nonexistent = directory.path().join("no-such-browser").into_os_string();
+    for value in [OsString::new(), nonexistent] {
+        let CapabilityPreflight::Failed(reason) = classify_chrome_for_testing(locate(Some(value)))
+        else {
+            panic!("a misconfigured {PATH_ENV} must fail");
+        };
+        assert!(
+            reason.starts_with("chrome-for-testing capability preflight failed: "),
+            "{reason}"
+        );
+        assert!(reason.contains(PATH_ENV), "{reason}");
+    }
+    assert_eq!(
+        classify_chrome_for_testing(Ok(PathBuf::from("chrome"))),
+        CapabilityPreflight::Ready
+    );
 }
 
 #[test]
