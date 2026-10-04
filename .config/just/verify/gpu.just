@@ -37,7 +37,7 @@ gpu-runtime-offscreen-render:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-texture-readback:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test texture_readback --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- texture_readback::
 
 # GPU ordered compute-copy-readback contract
 [group("gpu"), group("gpu-readback"), group("mac"), group("all")]
@@ -62,7 +62,7 @@ gpu-video-presentation:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-phase-gate:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test gpu_phase_gate --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- gpu_phase_gate::
 
 # GPU resource stress tests
 [group("gpu"), group("mac"), group("all")]
@@ -70,7 +70,7 @@ gpu-phase-gate:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-stress:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test gpu_stress --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- gpu_stress::
 
 # render GPU allocation tests
 [group("gpu"), group("mac"), group("all")]
@@ -198,7 +198,7 @@ gpu-window-frame-capture:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-ordered-backend-recording:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test ordered_backend_recording linked_backend_preserves_concurrently_recorded_packet_order -- --exact
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration ordered_backend_recording::linked_backend_preserves_concurrently_recorded_packet_order -- --exact
 
 # acacia-gpu library adapter contracts
 [group("gpu"), group("mac"), group("all")]

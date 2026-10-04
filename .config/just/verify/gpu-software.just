@@ -42,7 +42,7 @@ gpu-software-runtime-offscreen-render:
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-texture-readback:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test texture_readback --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- texture_readback::
 
 # GPU ordered compute-copy-readback contract
 [group("gpu-software"), group("linux")]
@@ -70,7 +70,7 @@ gpu-software-video-presentation:
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-phase-gate:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test gpu_phase_gate --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- gpu_phase_gate::
 
 # GPU resource stress tests
 [group("gpu-software"), group("linux")]
@@ -79,7 +79,7 @@ gpu-software-phase-gate:
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-stress:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test gpu_stress --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- gpu_stress::
 
 # render GPU allocation tests
 [group("gpu-software"), group("linux")]
@@ -223,7 +223,7 @@ gpu-software-window-frame-capture:
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-ordered-backend-recording:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test ordered_backend_recording linked_backend_preserves_concurrently_recorded_packet_order -- --exact
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration ordered_backend_recording::linked_backend_preserves_concurrently_recorded_packet_order -- --exact
 
 # acacia-gpu library adapter contracts
 [group("gpu-software"), group("linux")]

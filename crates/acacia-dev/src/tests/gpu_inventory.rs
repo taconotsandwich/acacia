@@ -26,10 +26,10 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-gpu/src/tests/sampler_cache/mod.rs",
     "crates/acacia-gpu/src/tests/texture_pool/mod.rs",
     "crates/acacia-gpu/src/tests/texture_store/mod.rs",
-    "crates/acacia-gpu/tests/gpu_phase_gate.rs",
-    "crates/acacia-gpu/tests/gpu_stress.rs",
-    "crates/acacia-gpu/tests/ordered_backend_recording.rs",
-    "crates/acacia-gpu/tests/texture_readback.rs",
+    "crates/acacia-gpu/tests/integration/gpu_phase_gate.rs",
+    "crates/acacia-gpu/tests/integration/gpu_stress.rs",
+    "crates/acacia-gpu/tests/integration/ordered_backend_recording.rs",
+    "crates/acacia-gpu/tests/integration/texture_readback.rs",
     "crates/acacia-light2d/tests/plugin.rs",
     "crates/acacia-material/src/tests/gpu_driven_unlit/live/mod.rs",
     "crates/acacia-material/src/tests/instance_gpu_buffer/mod.rs",
@@ -90,10 +90,10 @@ const MAC_GPU_SOURCE_BINDINGS: &[(&str, &str)] = &[
     ("crates/acacia-gpu/src/tests/sampler_cache/mod.rs", "gpu.acacia-gpu-library"),
     ("crates/acacia-gpu/src/tests/texture_pool/mod.rs", "gpu.acacia-gpu-library"),
     ("crates/acacia-gpu/src/tests/texture_store/mod.rs", "gpu.acacia-gpu-library"),
-    ("crates/acacia-gpu/tests/gpu_phase_gate.rs", "gpu.phase-gate"),
-    ("crates/acacia-gpu/tests/gpu_stress.rs", "gpu.stress"),
-    ("crates/acacia-gpu/tests/ordered_backend_recording.rs", "gpu.ordered-backend-recording"),
-    ("crates/acacia-gpu/tests/texture_readback.rs", "gpu.texture-readback"),
+    ("crates/acacia-gpu/tests/integration/gpu_phase_gate.rs", "gpu.phase-gate"),
+    ("crates/acacia-gpu/tests/integration/gpu_stress.rs", "gpu.stress"),
+    ("crates/acacia-gpu/tests/integration/ordered_backend_recording.rs", "gpu.ordered-backend-recording"),
+    ("crates/acacia-gpu/tests/integration/texture_readback.rs", "gpu.texture-readback"),
     ("crates/acacia-light2d/tests/plugin.rs", "gpu.light2d-plugin"),
     ("crates/acacia-material/src/tests/gpu_driven_unlit/live/mod.rs", "gpu.material-unlit-vertex-override"),
     ("crates/acacia-material/src/tests/instance_gpu_buffer/mod.rs", "gpu.material-instance-upload-dedup"),
@@ -219,8 +219,47 @@ fn every_discovered_gpu_source_has_one_required_step() {
             !selection.cargo.targets.is_empty(),
             "{source} maps to an inexact Cargo target in {id}"
         );
+        // One integration test binary holds all of a package's integration
+        // tests, so the target alone does not pin the source: the step must
+        // also filter to the source's module and reach it.
+        if let Some(module) = integration_test_module(source) {
+            assert!(
+                !selection.filters.is_empty(),
+                "{source} maps to {id}, which names no test filter"
+            );
+            let metadata = inventory
+                .packages
+                .get(package)
+                .expect("a GPU step's package is in the Cargo inventory");
+            let enabled =
+                crate::cargo_selection::enabled_features(package, metadata, &selection.cargo)
+                    .expect("a classified cargo test command's features resolve");
+            let ungated = crate::cargo_inventory::FeaturePredicate::All(Vec::new());
+            let gate = metadata
+                .targets
+                .iter()
+                .find(|target| target.name == "integration")
+                .and_then(|target| target.module_feature_gates.get(module))
+                .unwrap_or(&ungated);
+            assert!(
+                crate::cargo_selection::reaches_module(&selection, &enabled, module, gate),
+                "{source} maps to {id}, which does not reach module {module}"
+            );
+        }
         assert!(gpu_host_gate_holds(step), "{source} maps to {id}");
     }
+}
+
+/// The module of its package's integration test binary that a source belongs
+/// to: `<m>` for `crates/<package>/tests/integration/<m>.rs` and for every
+/// file under `crates/<package>/tests/integration/<m>/`.
+fn integration_test_module(source: &str) -> Option<&str> {
+    let (_, path) = source.strip_prefix("crates/")?.split_once('/')?;
+    let file = path.strip_prefix("tests/integration/")?;
+    let module = file
+        .split_once('/')
+        .map_or(file, |(directory, _)| directory);
+    Some(module.strip_suffix(".rs").unwrap_or(module))
 }
 
 /// Whether a step's host gate admits the current host.
