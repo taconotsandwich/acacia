@@ -529,15 +529,17 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
         .components
         .contains_key(&component_id("acacia.animation.Animator3D")));
 
-    // The generated node references its mesh, material, skeleton, skin, graph,
-    // and morph assets (collected by the emitter as node dependencies).
+    // The generated node references its mesh, material, skeleton, skin, and
+    // morph assets (collected by the emitter as node dependencies). It does not
+    // depend on the generated graph, because imported nodes leave it unassigned
+    // and stay in the rest pose.
     let deps = &node_output.dependencies;
     assert!(deps.contains(&asset_id)); // mesh 0 is the primary asset id
     assert!(deps.contains(&AssetId::subasset(asset_id, "mesh/1.acaciadata")));
     assert!(deps.contains(&AssetId::subasset(asset_id, "material/0.acaciadata")));
     assert!(deps.contains(&AssetId::subasset(asset_id, "skeleton.acaciadata")));
     assert!(deps.contains(&AssetId::subasset(asset_id, "skin/0.acaciadata")));
-    assert!(deps.contains(&AssetId::subasset(asset_id, "animation/graph.acaciadata")));
+    assert!(!deps.contains(&AssetId::subasset(asset_id, "animation/graph.acaciadata")));
     assert!(deps.contains(&AssetId::subasset(asset_id, "morph/0.acaciadata")));
 }
 
