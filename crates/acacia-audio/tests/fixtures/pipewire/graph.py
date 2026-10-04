@@ -14,10 +14,14 @@ class Graph:
     def snapshot(self):
         return [
             {'id': entry['id'], 'type': entry['type'].removeprefix('PipeWire:Interface:'),
-             'props': entry.get('info', {}).get('props', {})}
+             'props': entry.get('info', {}).get('props', entry.get('props', {})),
+             'metadata': entry.get('metadata', []),
+             'endpoints': {key: value for key, value in entry.get('info', {}).items()
+                           if key in ('output-node-id', 'input-node-id')}}
             for entry in json.loads(self.command('pw-dump'))
             if entry['type'] in ('PipeWire:Interface:Client', 'PipeWire:Interface:Node',
-                                 'PipeWire:Interface:Port', 'PipeWire:Interface:Link')
+                                 'PipeWire:Interface:Port', 'PipeWire:Interface:Link',
+                                 'PipeWire:Interface:Metadata')
         ]
 
     @staticmethod
@@ -43,10 +47,19 @@ class Graph:
                 break
             assert time.monotonic() < deadline, f'expected duplex streams: {streams}'
             time.sleep(0.01)
-        sink = next(item for item in objects if item['type'] == 'Node'
-                    and item['props'].get('node.name') == 'acacia_sink')
+        metadata = next(item for item in objects if item['type'] == 'Metadata'
+                        and item['props'].get('metadata.name') == 'default')
+        default = next(item['value']['name'] for item in metadata['metadata']
+                       if item['key'] == 'default.audio.sink')
+        expected_links = []
         for stream in streams:
+            target = stream['props'].get('target.object')
+            sink = next(item for item in objects if item['type'] == 'Node' and
+                        (item['props'].get('object.serial') == target if target is not None
+                         else item['props'].get('node.name') == default))
             output = stream['props']['media.class'] == 'Stream/Output/Audio'
+            expected_links.extend([(stream['id'], sink['id']) if output
+                                   else (sink['id'], stream['id'])] * 2)
             direction = 'out' if output else 'in'
             if not self.ports(objects, stream['id'], direction):
                 self.command('pw-cli', 'set-param', str(stream['id']), 'PortConfig', json.dumps({
@@ -65,4 +78,34 @@ class Graph:
             for channel in ('FL', 'FR'):
                 source, target = (ports[channel], sink_ports[channel]) if output else (sink_ports[channel], ports[channel])
                 self.command('pw-link', str(source), str(target))
+        owned = {item['id'] for item in streams}
+        links = [item['endpoints'] for item in self.snapshot() if item['type'] == 'Link'
+                 and owned.intersection(item['endpoints'].values())]
+        actual_links = [(link['output-node-id'], link['input-node-id']) for link in links]
+        assert sorted(actual_links) == sorted(expected_links), (actual_links, expected_links)
         return {'streams': [item['id'] for item in streams]}
+
+    def create_sink(self, name):
+        self.command('pw-cli', 'create-node', 'adapter', json.dumps({
+            'factory.name': 'support.null-audio-sink', 'node.name': name,
+            'node.description': name, 'media.class': 'Audio/Sink', 'object.linger': True,
+            'audio.position': ['FL', 'FR'],
+            'adapter.auto-port-config': {'mode': 'dsp', 'monitor': True, 'position': 'preserve'},
+        }))
+
+    def remove_sink(self, name):
+        node = next(item for item in self.snapshot() if item['type'] == 'Node'
+                    and item['props'].get('node.name') == name)
+        self.command('pw-cli', 'destroy', str(node['id']))
+
+    def move_default(self, pid, name):
+        objects = self.snapshot()
+        assert any(item['type'] == 'Node' and item['props'].get('node.name') == name
+                   for item in objects)
+        self.command('pw-metadata', '-n', 'default', '0', 'default.audio.sink',
+                     json.dumps({'name': name}), 'Spa:String:JSON')
+        owned = {item['id'] for item in self.owned_nodes(objects, pid)}
+        for item in objects:
+            if item['type'] == 'Link' and owned.intersection(item['endpoints'].values()):
+                self.command('pw-link', '-d', str(item['id']))
+        return self.connect(pid)

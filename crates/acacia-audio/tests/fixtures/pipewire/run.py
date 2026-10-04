@@ -50,7 +50,9 @@ class Server:
                 if any(entry.get('info', {}).get('props', {}).get('node.name') == 'acacia_sink' for entry in objects):
                     return
             if self.process.poll() is not None or time.monotonic() > deadline:
-                raise RuntimeError('private PipeWire server did not start: ' + result.stderr)
+                self.stop()
+                raise RuntimeError('private PipeWire server did not start: ' + result.stderr
+                                   + '\n' + (self.directory/'server.log').read_text())
             time.sleep(0.02)
 
     def stop(self, crash=False):
@@ -83,6 +85,12 @@ class Server:
             return self.graph.connect(request['pid'])
         elif action == 'buffer':
             self.graph.command('pw-metadata', '-n', 'settings', '0', 'clock.force-quantum', str(request['frames']))
+        elif action == 'create_sink':
+            self.graph.create_sink(request['name'])
+        elif action == 'remove_sink':
+            self.graph.remove_sink(request['name'])
+        elif action == 'default':
+            return self.graph.move_default(request['pid'], request['name'])
         else:
             raise ValueError(f'unknown fixture action {action}')
         return {}

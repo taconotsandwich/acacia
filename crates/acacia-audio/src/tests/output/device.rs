@@ -61,6 +61,55 @@ fn bridge() -> (
 }
 
 #[test]
+fn route_changes_coalesce_without_stopping_pcm_or_allocating() {
+    let (mut producer, consumer, _sender, _control, clock) = bridge();
+    let mut adapter =
+        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout)
+            .unwrap();
+    producer.pump();
+    consumer.activate(50, clock.session.device_epoch());
+    let memory = measure_memory_operations(|| {
+        consumer.report_route_change(50);
+        consumer.report_route_change(50);
+        assert!(consumer.take_route_change());
+        assert!(!consumer.take_route_change());
+        assert_eq!(consumer.render(50, &mut adapter, &mut [0.0; 8]), 0);
+    });
+    assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+    assert_eq!(clock.current_samples(), 8);
+}
+
+#[test]
+fn route_changes_from_retired_failed_or_suspended_outputs_are_discarded() {
+    let (_producer, consumer, _sender, _control, clock) = bridge();
+    consumer.activate(60, clock.session.device_epoch());
+    consumer.report_route_change(60);
+    consumer.activate(61, clock.session.device_epoch());
+    assert!(!consumer.take_route_change());
+    consumer.report_route_change(61);
+    consumer.report_route_change(60);
+    assert!(consumer.take_route_change());
+    assert!(!consumer.take_route_change());
+    consumer.report_route_change(61);
+    consumer.report_error(61);
+    assert!(!consumer.take_route_change());
+    consumer.report_route_change(61);
+    assert!(!consumer.take_route_change());
+    consumer.activate(62, clock.session.device_epoch());
+    consumer.report_route_change(62);
+    consumer.begin_suspend();
+    assert!(!consumer.take_route_change());
+    consumer.report_route_change(62);
+    consumer.resume_manual_suspend();
+    assert!(!consumer.take_route_change());
+    consumer.report_route_change(62);
+    clock.set_manual_output(true);
+    assert!(!consumer.take_route_change());
+    clock.set_manual_output(false);
+    assert!(!consumer.take_route_change());
+}
+
+#[test]
 fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
     let (mut producer, consumer, sender, control, clock) = bridge();
     let mut adapter =

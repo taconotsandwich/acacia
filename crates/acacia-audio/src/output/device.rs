@@ -23,6 +23,7 @@ pub(super) fn has_error() -> bool {
 pub(super) struct DeviceConsumer {
     consumer: Mutex<Playback>,
     active: AtomicU64,
+    route_changed: AtomicU64,
     manual_suspended: AtomicBool,
     device_epoch: AtomicU64,
     session: Arc<crate::session::Session>,
@@ -68,6 +69,7 @@ impl DeviceConsumer {
                 cursor: convert::OutputCursor::new(format.channels),
             }),
             active: AtomicU64::new(0),
+            route_changed: AtomicU64::new(0),
             manual_suspended: AtomicBool::new(false),
             device_epoch: AtomicU64::new(session.device_epoch()),
             session,
@@ -106,6 +108,19 @@ impl DeviceConsumer {
         let _consumer = self.consumer.lock().unwrap_or_else(PoisonError::into_inner);
         self.device_epoch.store(epoch, Ordering::Release);
         self.active.store(port << 1, Ordering::Release);
+    }
+
+    fn report_route_change(&self, port: u64) {
+        if self.current(port) {
+            // Port identities increase, so a retiring callback cannot overwrite
+            // a replacement's pending notice if activation races this report.
+            self.route_changed.fetch_max(port, Ordering::Release);
+        }
+    }
+
+    pub(super) fn take_route_change(&self) -> bool {
+        let port = self.route_changed.swap(0, Ordering::AcqRel);
+        port != 0 && self.current(port)
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -351,6 +366,8 @@ pub(super) fn build_stream(
         if !requires_rebuild(error.kind()) {
             if error.kind() == cpal::ErrorKind::Xrun {
                 error_consumer.diagnostics.record_host_xrun();
+            } else if error.kind() == cpal::ErrorKind::DeviceChanged {
+                error_consumer.report_route_change(port);
             }
             return;
         }

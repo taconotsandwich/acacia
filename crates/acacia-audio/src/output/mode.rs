@@ -36,6 +36,10 @@ pub(crate) struct OutputAccess {
 }
 
 impl OutputAccess {
+    pub(crate) fn take_route_change(&self) -> bool {
+        self.consumer.take_route_change()
+    }
+
     pub(crate) fn mode(&self) -> AudioOutputMode {
         if self.clock.manual_output() {
             AudioOutputMode::Manual

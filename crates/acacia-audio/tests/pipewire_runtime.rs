@@ -14,6 +14,37 @@ mod backend_signal;
 
 static SERVER_TEST: Mutex<()> = Mutex::new(());
 
+#[test]
+#[ignore = "requires the isolated PipeWire fixture"]
+fn acacia_default_route_changes_deliver_notices_and_keep_duplex_playing() {
+    use acacia_audio::{AudioBackend, AudioClock, AudioNotice, PlaybackState};
+    let _test = SERVER_TEST
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    control(json!({"action": "create_sink", "name": "acacia_second"}));
+    let (mut app, mut capture, monitor) = backend_signal::duplex(
+        AudioBackend::PipeWire,
+        "pipewire:output_default",
+        "pipewire:sink_default",
+    );
+    backend_signal::read_signal(&mut app, &mut capture);
+    for name in ["acacia_second", "acacia_sink"] {
+        let clock = app.world.resource::<AudioClock>().0.current_samples();
+        let position = monitor.played_seconds();
+        control(json!({"action": "default", "name": name}));
+        wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
+        backend_signal::read_signal(&mut app, &mut capture);
+        assert!(app.world.resource::<AudioClock>().0.current_samples() > clock);
+        assert!(monitor.played_seconds() >= position);
+        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert!(capture.error().is_none());
+    }
+    drop(capture);
+    drop(app);
+    assert_eq!(control(json!({"action": "inspect"}))["nodes"], json!([]));
+    control(json!({"action": "remove_sink", "name": "acacia_second"}));
+}
+
 fn wait_for_notice(app: &mut acacia_app::App, expected: acacia_audio::AudioNotice) {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {

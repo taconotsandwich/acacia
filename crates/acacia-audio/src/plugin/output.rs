@@ -232,8 +232,24 @@ pub(crate) fn audio_output_switch(
         } else if let Some(request) = state.take_output_request() {
             commands.add(SwitchOutputDevice(request));
         } else {
+            commands.add(PollOutputRoute);
             #[cfg(not(target_arch = "wasm32"))]
             commands.add(super::recovery::PollOutputRecovery);
+        }
+    }
+}
+
+struct PollOutputRoute;
+
+impl Command for PollOutputRoute {
+    fn apply(self: Box<Self>, world: &mut World) {
+        let changed = world
+            .get_resource::<AudioState>()
+            .filter(|state| !state.clock_handle().session.suspended())
+            .and_then(|state| state.output_access().ok())
+            .is_some_and(|output| output.take_route_change());
+        if changed {
+            world.send_event(AudioNotice::OutputDeviceChanged);
         }
     }
 }
