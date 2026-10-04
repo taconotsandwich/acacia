@@ -84,6 +84,70 @@ fn a_discontinuity_discards_filter_history_and_uses_the_new_host_time() {
 }
 
 #[test]
+fn overlapping_host_blocks_keep_delivered_frame_timestamps_monotonic() {
+    for rate in [44_100, 48_000, 96_000] {
+        let mut adapter = CaptureAdapter::new(
+            AudioPcmFormat {
+                sample_rate: rate,
+                channels: 1,
+            },
+            AudioPcmFormat {
+                sample_rate: 48_000,
+                channels: 1,
+            },
+        )
+        .unwrap();
+        let mut continuous = CaptureAdapter::new(adapter.source, adapter.destination).unwrap();
+        let mut expected_frames = 0;
+        continuous.push(&[0.25; 2048], timestamp(0, rate), |samples, _| {
+            expected_frames += samples.len();
+        });
+        let mut end = 0;
+        let mut frames = 0;
+        let mut corrected = false;
+        let mut recovered = false;
+        let operations = measure_memory_operations(|| {
+            // JACK may repeat a callback's first-frame timestamp when a new
+            // route increases capture latency. Frame times within each block
+            // still advance, including partial reads of resampled blocks.
+            for (callback, source_frame) in [0, 0, 1024, 1536].into_iter().enumerate() {
+                adapter.push(
+                    &[0.25; 512],
+                    timestamp(source_frame, rate),
+                    |samples, time| {
+                        assert!(
+                            time.host_time_nanos >= end,
+                            "rate={rate}, callback={callback}, start={}, preceding_end={end}",
+                            time.host_time_nanos
+                        );
+                        assert!(samples.iter().all(|sample| (*sample - 0.25).abs() < 1e-5));
+                        end = time.host_time_nanos + samples.len() as u64 * 1_000_000_000 / 48_000;
+                        frames += samples.len();
+                        corrected |=
+                            callback == 1 && time.source == AudioTimestampSource::Estimated;
+                        recovered |= callback == 3 && time.source == AudioTimestampSource::Host;
+                    },
+                );
+            }
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        assert_eq!(frames, expected_frames);
+        assert!(frames > 0);
+        assert!(corrected && recovered);
+        adapter.reset();
+        let mut first = true;
+        adapter.push(&[0.0; 512], timestamp(0, rate), |_, time| {
+            if first {
+                assert_eq!(time.host_time_nanos, 1_000_000_000);
+                assert_eq!(time.source, AudioTimestampSource::Host);
+                first = false;
+            }
+        });
+        assert!(!first);
+    }
+}
+
+#[test]
 fn wide_replacement_capture_preserves_channels_without_callback_allocation() {
     for channels in [12, 64] {
         for rate in [44_100, 96_000] {

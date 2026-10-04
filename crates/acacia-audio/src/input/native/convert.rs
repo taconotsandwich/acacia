@@ -21,6 +21,37 @@ pub(crate) struct CaptureAdapter {
     origin: Option<(u64, u64)>,
     consumed: u64,
     timestamp_source: AudioTimestampSource,
+    output_time: OutputTime,
+}
+
+#[derive(Default)]
+struct OutputTime {
+    // Nanoseconds multiplied by the output rate, preserving sub-nanosecond
+    // remainders across arbitrarily small delivered blocks.
+    next: u128,
+}
+
+impl OutputTime {
+    fn stamp(&mut self, mut time: CaptureTimestamp, frames: usize, rate: u32) -> CaptureTimestamp {
+        // Some hosts clamp a latency correction to the preceding callback's
+        // first-frame time. Our delivered frames have already advanced beyond
+        // it. Preserve that progress and identify the extrapolation as estimated
+        // until the host catches up; never relabel it as a fresh host timestamp.
+        let floor = (self.next / u128::from(rate)).min(u128::from(u64::MAX)) as u64;
+        if time.host_time_nanos < floor {
+            let callback = time
+                .host_time_nanos
+                .saturating_add(time.callback_delay_nanos);
+            time.host_time_nanos = floor;
+            time.callback_delay_nanos = callback.saturating_sub(floor);
+            time.source = AudioTimestampSource::Estimated;
+        }
+        self.next = self
+            .next
+            .max(u128::from(time.host_time_nanos) * u128::from(rate))
+            .saturating_add(frames as u128 * 1_000_000_000);
+        time
+    }
 }
 
 impl CaptureAdapter {
@@ -59,6 +90,7 @@ impl CaptureAdapter {
             origin: None,
             consumed: 0,
             timestamp_source: AudioTimestampSource::Estimated,
+            output_time: OutputTime::default(),
         })
     }
 
@@ -68,6 +100,7 @@ impl CaptureAdapter {
         self.phase = 0.0;
         self.origin = None;
         self.consumed = 0;
+        self.output_time = OutputTime::default();
     }
 
     pub(crate) fn push(
@@ -76,20 +109,26 @@ impl CaptureAdapter {
         time: CaptureTimestamp,
         mut write: impl FnMut(&[f32], CaptureTimestamp),
     ) {
+        let channels = usize::from(self.source.channels);
+        let mut input = &input[..input.len() / channels * channels];
+        if input.is_empty() {
+            return;
+        }
         if self.source == self.destination {
+            let time = self.output_time.stamp(
+                time,
+                input.len() / usize::from(self.destination.channels),
+                self.destination.sample_rate,
+            );
             write(input, time);
             return;
         }
-        let channels = usize::from(self.source.channels);
-        if !input.is_empty() {
-            self.origin = Some((
-                time.host_time_nanos,
-                self.consumed
-                    .saturating_add((self.staged.len() / channels) as u64),
-            ));
-            self.timestamp_source = time.source;
-        }
-        let mut input = &input[..input.len() / channels * channels];
+        self.origin = Some((
+            time.host_time_nanos,
+            self.consumed
+                .saturating_add((self.staged.len() / channels) as u64),
+        ));
+        self.timestamp_source = time.source;
         let callback_time = time
             .host_time_nanos
             .saturating_add(time.callback_delay_nanos);
@@ -158,14 +197,16 @@ impl CaptureAdapter {
             &mut self.output,
             &mut self.scratch,
         );
-        write(
-            &self.output,
+        let time = self.output_time.stamp(
             CaptureTimestamp {
                 host_time_nanos,
                 callback_delay_nanos: callback_time.saturating_sub(host_time_nanos),
                 source: self.timestamp_source,
             },
+            self.output.len() / usize::from(self.destination.channels),
+            self.destination.sample_rate,
         );
+        write(&self.output, time);
         let consumed = next.floor() as usize;
         self.history.advance(&self.staged, consumed, channels);
         self.staged.copy_within(consumed * channels.., 0);
