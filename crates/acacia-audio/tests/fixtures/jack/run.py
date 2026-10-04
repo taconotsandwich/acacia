@@ -107,11 +107,18 @@ class Server:
             time.sleep(0.1)
             self.start(request.get('rate', 48000), request.get('frames', 256))
         elif action == 'connect':
-            ports = self.ports(request['pid'])
-            for channel in range(request.get('channels', 2)):
-                outputs = [name for name in ports if name.endswith(f':out_{channel}')]
-                inputs = [name for name in ports if name.endswith(f':in_{channel}')]
-                assert len(outputs) == len(inputs) == 1, ports
+            deadline = time.monotonic() + 5
+            while True:
+                ports = self.ports(request['pid'])
+                pairs = [([name for name in ports if name.endswith(f':out_{channel}')],
+                          [name for name in ports if name.endswith(f':in_{channel}')])
+                         for channel in range(request.get('channels', 2))]
+                if all(len(outputs) == len(inputs) == 1 for outputs, inputs in pairs):
+                    break
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(f'capture/playback ports did not recover: {ports}')
+                time.sleep(0.01)
+            for outputs, inputs in pairs:
                 source, destination = outputs[0].encode(), inputs[0].encode()
                 port = self.library.jack_port_by_name(self.client, source)
                 if not self.library.jack_port_connected_to(port, destination):

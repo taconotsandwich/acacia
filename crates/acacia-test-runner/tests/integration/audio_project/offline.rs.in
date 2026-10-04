@@ -10,7 +10,7 @@ use serde_json::json;
 
 const BLOCKS: [usize; 6] = [1, 513, 17, 4096, 8191, 37];
 
-fn play(cx: &mut ScriptCtx<'_>) -> Result<VoiceId, TestFailure> {
+pub(super) fn play(cx: &mut ScriptCtx<'_>) -> Result<VoiceId, TestFailure> {
     let clip = AudioClip::buffered([0.125, -0.25].repeat(48000).into(), 48000, 2, 48000, 1.0);
     cx.resource_mut::<AudioState>()
         .ok_or_else(|| failure("missing AudioState"))?
@@ -27,7 +27,7 @@ fn play(cx: &mut ScriptCtx<'_>) -> Result<VoiceId, TestFailure> {
         .map_err(failure)
 }
 
-fn signal(samples: &[f32]) -> Result<(), TestFailure> {
+pub(super) fn signal(samples: &[f32]) -> Result<(), TestFailure> {
     Expect::is_true(!samples.is_empty() && samples.len().is_multiple_of(2))?;
     for (index, sample) in samples.iter().enumerate() {
         Expect::near([0.125, -0.25][index % 2], f64::from(*sample), 0.00001)?;

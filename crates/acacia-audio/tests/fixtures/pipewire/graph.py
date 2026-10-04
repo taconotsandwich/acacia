@@ -17,7 +17,7 @@ class Graph:
              'props': entry.get('info', {}).get('props', entry.get('props', {})),
              'metadata': entry.get('metadata', []),
              'endpoints': {key: value for key, value in entry.get('info', {}).items()
-                           if key in ('output-node-id', 'input-node-id')}}
+                           if key in ('output-node-id', 'input-node-id', 'output-port-id', 'input-port-id')}}
             for entry in json.loads(self.command('pw-dump'))
             if entry['type'] in ('PipeWire:Interface:Client', 'PipeWire:Interface:Node',
                                  'PipeWire:Interface:Port', 'PipeWire:Interface:Link',
@@ -37,6 +37,19 @@ class Graph:
                 if item['type'] == 'Port' and item['props'].get('node.id') == node
                 and item['props'].get('port.direction') == direction
                 and item['props'].get('audio.channel') in ('FL', 'FR')}
+
+    def link(self, source, target):
+        def connected():
+            return any(item['type'] == 'Link'
+                       and item['endpoints'].get('output-port-id') == source
+                       and item['endpoints'].get('input-port-id') == target
+                       for item in self.snapshot())
+        if connected():
+            return
+        result = self.server.command('pw-link', str(source), str(target))
+        # A retained capture stream or a concurrent server-side route can
+        # already own this exact link. Verify the endpoints before accepting it.
+        assert result.returncode == 0 or connected(), f'pw-link {source} {target}: {result.stderr}'
 
     def connect(self, pid):
         deadline = time.monotonic() + 5
@@ -77,10 +90,11 @@ class Graph:
             sink_ports = self.ports(objects, sink['id'], 'in' if output else 'out')
             for channel in ('FL', 'FR'):
                 source, target = (ports[channel], sink_ports[channel]) if output else (sink_ports[channel], ports[channel])
-                self.command('pw-link', str(source), str(target))
+                self.link(source, target)
         owned = {item['id'] for item in streams}
         links = [item['endpoints'] for item in self.snapshot() if item['type'] == 'Link'
-                 and owned.intersection(item['endpoints'].values())]
+                 and (item['endpoints'].get('output-node-id') in owned
+                      or item['endpoints'].get('input-node-id') in owned)]
         actual_links = [(link['output-node-id'], link['input-node-id']) for link in links]
         assert sorted(actual_links) == sorted(expected_links), (actual_links, expected_links)
         return {'streams': [item['id'] for item in streams]}
@@ -119,6 +133,7 @@ class Graph:
                      json.dumps({'name': name}), 'Spa:String:JSON')
         owned = {item['id'] for item in self.owned_nodes(objects, pid)}
         for item in objects:
-            if item['type'] == 'Link' and owned.intersection(item['endpoints'].values()):
+            if item['type'] == 'Link' and (item['endpoints'].get('output-node-id') in owned
+                                         or item['endpoints'].get('input-node-id') in owned):
                 self.command('pw-link', '-d', str(item['id']))
         return self.connect(pid)

@@ -1,0 +1,213 @@
+use super::evidence::failure;
+use acacia_audio::{AudioBackend, AudioConfig, AudioInputSession, AudioPcmRead, AudioState};
+use acacia_script_rs::ScriptCtx;
+use acacia_test::native::{Expect, TestContext};
+use acacia_test::TestFailure;
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::unix::net::UnixStream;
+use std::time::Duration;
+
+pub struct Fixture {
+    pub backend: AudioBackend,
+    pub output: String,
+    pub input: String,
+}
+
+impl Fixture {
+    pub fn load() -> Result<Self, TestFailure> {
+        // A private controller is required: these DC signals must never reach
+        // a physical speaker or an unrelated audio server.
+        std::env::var("ACACIA_AUDIO_TEST_CONTROL").map_err(failure)?;
+        let output = std::env::var("ACACIA_AUDIO_LIVE_OUTPUT").map_err(failure)?;
+        let input = std::env::var("ACACIA_AUDIO_LIVE_INPUT").map_err(failure)?;
+        let backend = AudioBackend::from_device_id(&output)
+            .ok_or_else(|| failure("output must have a backend-qualified identity"))?;
+        Expect::equal(Some(backend), AudioBackend::from_device_id(&input))?;
+        Expect::is_true(matches!(
+            backend,
+            AudioBackend::Jack | AudioBackend::PipeWire | AudioBackend::PulseAudio
+        ))?;
+        Ok(Self {
+            backend,
+            output,
+            input,
+        })
+    }
+
+    pub fn control(&self, mut request: Value) -> Result<Value, TestFailure> {
+        request["pid"] = json!(std::process::id());
+        let path = std::env::var("ACACIA_AUDIO_TEST_CONTROL").map_err(failure)?;
+        let mut stream = UnixStream::connect(path).map_err(failure)?;
+        stream
+            .set_read_timeout(Some(Duration::from_secs(15)))
+            .map_err(failure)?;
+        stream
+            .set_write_timeout(Some(Duration::from_secs(15)))
+            .map_err(failure)?;
+        serde_json::to_writer(&mut stream, &request).map_err(failure)?;
+        stream.write_all(b"\n").map_err(failure)?;
+        let mut line = String::new();
+        BufReader::new(stream)
+            .take(65536)
+            .read_line(&mut line)
+            .map_err(failure)?;
+        let reply: Value = serde_json::from_str(&line).map_err(failure)?;
+        if reply["ok"] != true {
+            return Err(failure(format!("private audio fixture: {reply}")));
+        }
+        Ok(reply)
+    }
+
+    pub fn released(&self) -> Result<(bool, Value), TestFailure> {
+        let state = self.control(json!({"action": "inspect"}))?;
+        let keys: &[&str] = match self.backend {
+            AudioBackend::Jack => &["ports"],
+            AudioBackend::PipeWire => &["nodes"],
+            AudioBackend::PulseAudio => &["clients", "outputs", "inputs"],
+            _ => return Err(failure("unsupported private server")),
+        };
+        let released = keys
+            .iter()
+            .all(|key| state[*key].as_array().is_some_and(Vec::is_empty));
+        Ok((released, state))
+    }
+
+    pub fn observe(
+        &self,
+        cx: &ScriptCtx<'_>,
+        test: &mut TestContext,
+        capture: &AudioInputSession,
+        phase: &str,
+    ) -> Result<(), TestFailure> {
+        let config = cx
+            .resource::<AudioConfig>()
+            .ok_or_else(|| failure("missing config"))?;
+        let audio = cx
+            .resource::<AudioState>()
+            .ok_or_else(|| failure("missing audio"))?;
+        let output = audio
+            .output_format()
+            .ok_or_else(|| failure("missing live output"))?;
+        let input = capture
+            .format()
+            .ok_or_else(|| failure("missing live input"))?;
+        Expect::equal(self.backend, output.backend)?;
+        Expect::equal(2, output.channels)?;
+        Expect::equal(48000, input.sample_rate)?;
+        Expect::equal(2, input.channels)?;
+        test.observe(
+            "environment",
+            json!({
+                "phase": phase, "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
+                "language": "rust", "backend": self.backend,
+                "requested": {"config": *config, "output": self.output, "input": self.input,
+                    "sample_rate": 48000, "channels": 2, "buffer_size": 256},
+                "effective": {"mode": audio.output_mode(),
+                    "output": {"device_id": output.device_id, "device_name": output.device_name,
+                        "backend": output.backend, "sample_rate": output.sample_rate,
+                        "channels": output.channels, "buffering": output.buffering},
+                    "input": input},
+                "hardware_coverage": "untested", "hardware_reason": "private virtual server",
+            }),
+        )
+    }
+}
+
+#[derive(Default)]
+pub struct InputProbe {
+    after: u64,
+    capture_rate: u32,
+    read_rate: u32,
+    matching: usize,
+    frames: usize,
+    blocks: usize,
+    dsp_estimate_corrections: usize,
+    maximum_dsp_estimate_correction: u64,
+    first: Option<AudioPcmRead>,
+    last: Option<AudioPcmRead>,
+}
+
+impl InputProbe {
+    pub fn new(capture: &AudioInputSession) -> Self {
+        let format = capture.format().expect("open capture format");
+        Self {
+            after: capture.position().captured,
+            capture_rate: format.capture_sample_rate,
+            read_rate: format.sample_rate,
+            ..Default::default()
+        }
+    }
+
+    pub fn drain(&mut self, capture: &mut AudioInputSession) -> Result<bool, TestFailure> {
+        let mut pcm = [0.0; 2048];
+        let pending = capture.available_frames();
+        let mut drained = 0;
+        while drained < pending {
+            let read = capture.read(&mut pcm).map_err(failure)?;
+            if read.frames == 0 {
+                break;
+            }
+            Expect::equal(48000, read.dsp_sample_rate)?;
+            if let Some(last) = self.last {
+                let source_frames =
+                    last.frames as u64 * u64::from(self.capture_rate) / u64::from(self.read_rate);
+                Expect::is_true(read.source_frame >= last.source_frame + source_frames)?;
+                // Independent input/output callbacks can correct a previous
+                // block's extrapolated DSP estimate in either direction.
+                if read.dsp_sample < last.dsp_sample {
+                    self.dsp_estimate_corrections += 1;
+                    self.maximum_dsp_estimate_correction = self.maximum_dsp_estimate_correction
+                        .max(last.dsp_sample - read.dsp_sample);
+                }
+                Expect::is_true(read.host_time_nanos >= last.host_time_nanos)
+                    .map_err(|_| failure(format!("capture host time regressed: previous={last:?}; current={read:?}")))?;
+            }
+            self.first.get_or_insert(read);
+            self.last = Some(read);
+            self.frames += read.frames;
+            self.blocks += 1;
+            drained += read.frames;
+            for (offset, frame) in pcm[..read.frames * 2].as_chunks::<2>().0.iter().enumerate() {
+                let source_offset =
+                    offset as u64 * u64::from(self.capture_rate) / u64::from(self.read_rate);
+                if read.source_frame + source_offset < self.after {
+                    continue;
+                }
+                Expect::is_true(frame.iter().all(|sample| sample.is_finite()))?;
+                if (frame[0] - 0.125).abs() < 0.001 && (frame[1] + 0.25).abs() < 0.001 {
+                    self.matching += 1;
+                } else {
+                    self.matching = 0;
+                }
+            }
+        }
+        Ok(self.matching >= 512)
+    }
+
+    pub fn observe(&self, test: &mut TestContext, phase: &str) -> Result<(), TestFailure> {
+        let first = self.first.ok_or_else(|| failure("no captured PCM"))?;
+        let last = self.last.unwrap();
+        let drift = last.dsp_sample as f64 - first.dsp_sample as f64
+            - (last.source_frame - first.source_frame) as f64 * f64::from(last.dsp_sample_rate)
+                / f64::from(self.capture_rate);
+        test.observe(
+            "signal",
+            json!({
+            "phase": phase, "frames": self.frames, "blocks": self.blocks,
+            "capture_sample_rate": self.capture_rate, "read_sample_rate": self.read_rate,
+                "matching_frames": self.matching, "capture_to_dsp_drift_frames": drift,
+                "dsp_estimate_corrections": self.dsp_estimate_corrections,
+                "maximum_dsp_estimate_correction_frames": self.maximum_dsp_estimate_correction,
+                "first": timestamp(first), "last": timestamp(last),
+            }),
+        )
+    }
+}
+
+fn timestamp(read: AudioPcmRead) -> Value {
+    json!({"frames": read.frames, "source_frame": read.source_frame,
+        "host_time_nanos": read.host_time_nanos, "dsp_sample": read.dsp_sample,
+        "dsp_sample_rate": read.dsp_sample_rate, "dropped_frames": read.dropped_frames,
+        "discontinuous": read.discontinuous, "timestamp_source": format!("{:?}", read.timestamp_source)})
+}

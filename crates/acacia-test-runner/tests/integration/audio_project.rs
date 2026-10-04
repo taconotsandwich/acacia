@@ -5,6 +5,10 @@ use acacia_test_runner::{TestRunReport, TestRunRequest};
 
 use crate::support::project as project_support;
 
+#[cfg(target_os = "linux")]
+#[path = "audio_project/live.rs"]
+mod live;
+
 #[path = "audio_project/managed.rs"]
 mod managed;
 

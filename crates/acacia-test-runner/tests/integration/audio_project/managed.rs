@@ -71,7 +71,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
     }
 }
 
-fn add_to_project(project: &Path) {
+pub(super) fn add_to_project(project: &Path) {
     let manifest = project.join("acacia.toml");
     let source = fs::read_to_string(&manifest).unwrap();
     let mut source = source.replace(
