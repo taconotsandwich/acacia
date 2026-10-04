@@ -254,7 +254,7 @@ gpu-material-unlit-vertex-override:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-light2d-plugin:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-light2d --test plugin light2d_plugin_bootstraps_gpu_resources_when_device_present -- --exact
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-light2d --test integration plugin::light2d_plugin_bootstraps_gpu_resources_when_device_present -- --exact
 
 # editor shell model-thumbnail GPU contracts
 [group("gpu"), group("mac"), group("all")]

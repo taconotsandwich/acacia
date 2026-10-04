@@ -35,6 +35,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             ),
             ("acacia-fbx", "import", "mesh_feature", "+mesh"),
             ("acacia-fbx", "import", "no_mesh_feature", "-mesh"),
+            (
+                "acacia-light2d",
+                "integration",
+                "shader_compile",
+                "+shader-authoring",
+            ),
             ("acacia-net", "rpc", "with_authority", "+authority"),
             ("acacia-obj", "import", "mesh_feature", "+mesh"),
             (
