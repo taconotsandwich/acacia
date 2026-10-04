@@ -8,9 +8,7 @@
 //! resource installation and drives the local prediction loop without a
 //! server connection. Reconciliation behavior is covered by the unit tests
 //! in `src/prediction/systems.rs`, while bidirectional loopback composition
-//! is covered by `tests/integration/composition.rs`.
-
-#![cfg(feature = "prediction")]
+//! is covered by `tests/integration/cross_module/composition.rs`.
 
 use std::net::SocketAddr;
 

@@ -25,15 +25,6 @@
 //!    dropped across replication acks, interest sets, authority
 //!    baselines, and interpolation render clock.
 
-#![cfg(all(
-    feature = "authority",
-    feature = "interest",
-    feature = "replication",
-    feature = "interpolation",
-    feature = "prediction",
-    feature = "rpc"
-))]
-
 use std::net::SocketAddr;
 
 use acacia_app::App;
@@ -176,11 +167,7 @@ impl Predicted for PlayerState {
     }
 }
 
-#[path = "integration/composition.rs"]
 mod composition;
-#[path = "integration/disconnect.rs"]
 mod disconnect;
-#[path = "integration/interest.rs"]
 mod interest;
-#[path = "integration/support.rs"]
 mod support;

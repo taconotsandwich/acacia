@@ -11,8 +11,6 @@
 //! All network tests use the in-memory loopback transport so they finish in
 //! well under a second.
 
-#![cfg(feature = "replication")]
-
 use std::net::SocketAddr;
 
 use acacia_app::App;
@@ -55,21 +53,13 @@ struct ReplicationTraffic {
 
 impl Resource for ReplicationTraffic {}
 
-#[path = "replication/acks.rs"]
 mod acks;
-#[path = "replication/budget.rs"]
 mod budget;
-#[path = "replication/convergence.rs"]
 mod convergence;
-#[path = "replication/derive.rs"]
 mod derive;
-#[path = "replication/lifecycle.rs"]
 mod lifecycle;
-#[path = "replication/stress.rs"]
 mod stress;
-#[path = "replication/support.rs"]
 mod support;
-#[path = "replication/wire_cache.rs"]
 mod wire_cache;
 
 use support::*;

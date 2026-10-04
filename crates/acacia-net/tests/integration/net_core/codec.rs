@@ -12,10 +12,12 @@ use proptest::prelude::*;
 fn message_type_id_is_stable_snapshot() {
     // Locked bit value. Any change to this triggers a code review.
     // Computed from the module path:
-    //   "core::SnapMsg" combined with "core" prefix at the consumer site.
-    // The full hash depends on `module_path!()` at the test crate which is
-    // "core" for this file. The actual value should remain stable across
-    // rebuilds; if the hash composition changes, this test fires.
+    //   "integration::net_core::SnapMsg" combined with the
+    //   "integration::net_core" prefix at the consumer site.
+    // The full hash depends on `module_path!()` in the test crate, which is
+    // "integration::net_core" where `SnapMsg` is declared. The actual value
+    // should remain stable across rebuilds; if the hash composition
+    // changes, this test fires.
     let id = SnapMsg::type_id();
     // Print so a developer can update the locked value on intentional
     // changes (then update the assertion).

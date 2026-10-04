@@ -89,7 +89,7 @@ web-time = "=1.1.0"
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 serde = { workspace = true }
 tracing-subscriber = { workspace = true }
-# For tests/ffi.rs only; needed to drive the FFI surface with the
+# For tests/integration/ffi.rs only; needed to drive the FFI surface with the
 # shared error buffer + world pointer the engine FFI uses.
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 

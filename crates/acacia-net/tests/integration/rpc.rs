@@ -16,8 +16,6 @@
 //! All network tests use the in-memory loopback transport so they finish
 //! in well under a second.
 
-#![cfg(feature = "rpc")]
-
 use std::net::SocketAddr;
 
 use acacia_app::App;
@@ -367,7 +365,7 @@ fn client_rpc_single_target_only_routes_to_target() {
 
 #[test]
 fn server_rpc_message_type_id_stable() {
-    // The MessageTypeId for `rpc::RequestFire` is path-hashed from
+    // The MessageTypeId for `integration::rpc::RequestFire` is path-hashed from
     // module_path!() (the test module path) + the type name. Within one
     // process the id is deterministic; reproduce-across-builds is
     // covered by the underlying `from_path` hash test in
@@ -398,5 +396,4 @@ fn client_rpc_message_type_id_stable() {
 // ---------------------------------------------------------------------------
 
 #[cfg(feature = "authority")]
-#[path = "rpc/with_authority.rs"]
 mod with_authority;

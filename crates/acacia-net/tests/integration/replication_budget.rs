@@ -1,5 +1,3 @@
-#![cfg(feature = "replication")]
-
 use std::net::SocketAddr;
 
 use acacia_app::App;

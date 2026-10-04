@@ -39,7 +39,7 @@
 //!    client; standalone interpolation), it drains
 //!    `NetInbox<ReplicationMessage>` directly.
 //!
-//! Test coverage: `tests/integration.rs::replication_plus_interpolation_*`
+//! Test coverage: `tests/integration/cross_module.rs::replication_plus_interpolation_*`
 //! exercises both paths.
 //!
 //! Ingest and apply share the same set; insertion order within the set is

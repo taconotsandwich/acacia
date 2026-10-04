@@ -187,7 +187,7 @@ where
 ///
 /// This is only useful when the `authority` feature is also enabled —
 /// without authority, there is no validation pipeline to feed. The
-/// integration test in `tests/prediction.rs` (or any custom server
+/// integration test in `tests/integration/prediction.rs` (or any custom server
 /// fixture) is the canonical consumer.
 pub struct ServerPredictionPlugin<I>
 where

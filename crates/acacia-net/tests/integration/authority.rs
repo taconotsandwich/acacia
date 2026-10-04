@@ -12,8 +12,6 @@
 //!    `NetEvent::Connected` is emitted; the section-4 tests run over real
 //!    QUIC and so require the `quic` feature.
 
-#![cfg(feature = "authority")]
-
 #[cfg(feature = "quic")]
 use std::net::{SocketAddr, UdpSocket};
 #[cfg(feature = "quic")]

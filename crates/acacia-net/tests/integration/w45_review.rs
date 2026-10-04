@@ -13,8 +13,6 @@
 //! 4. AuthRejected reason surfaces on the client side (S7 ergonomics);
 //!    this one runs over real QUIC and so requires the `quic` feature.
 
-#![cfg(all(feature = "authority", feature = "interest", feature = "replication"))]
-
 use std::net::SocketAddr;
 use std::sync::Arc;
 

@@ -34,16 +34,9 @@
 //! stops registering one of the markers, this test fails.
 //!
 //! `AllPlugins` is constructed with every module enabled by the
-//! Cargo-feature gating below; modules whose features are not enabled
-//! are simply omitted from the recorded sequence.
-
-#![cfg(all(
-    feature = "authority",
-    feature = "interest",
-    feature = "replication",
-    feature = "interpolation",
-    feature = "rpc",
-))]
+//! Cargo-feature gating on this module's `mod` line in `main.rs`; modules
+//! whose features are not enabled are simply omitted from the recorded
+//! sequence.
 
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};

@@ -92,7 +92,7 @@ impl ReplicationState {
 
     /// W10 #6: total number of `encode_full_into` calls observed by
     /// `net_sync_server` since the state was created.
-    /// Public for use by integration tests in `tests/replication.rs`;
+    /// Public for use by integration tests in `tests/integration/replication.rs`;
     /// production code reads only [`Self::len`] / [`Self::invalidate`].
     pub fn miss_count(&self) -> usize {
         self.miss_count

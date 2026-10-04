@@ -4,7 +4,7 @@ use super::*;
 fn message_type_id_round_trips_through_ffi() {
     // The Rust-side type-id is computed from `module_path!() + "::" +
     // type_name`. Reproduce the same string and ask the FFI to hash it.
-    let module_path = "ffi";
+    let module_path = "integration::ffi";
     let type_name = "ProbeMsg";
     let path = format!("{module_path}::{type_name}");
     let mut out: u64 = 0;

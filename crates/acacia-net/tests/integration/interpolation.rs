@@ -17,8 +17,6 @@
 //!    replicated `Position` component, client interpolation produces
 //!    smooth values over 3 ticks via the live loopback transport.
 
-#![cfg(feature = "interpolation")]
-
 use std::f32::consts::PI;
 use std::net::SocketAddr;
 
@@ -203,9 +201,6 @@ fn mapped_client_entity(server: &App, client: &App, server_entity: Entity) -> Op
         .resolve(peer, network_id)
 }
 
-#[path = "interpolation/buffer.rs"]
 mod buffer;
-#[path = "interpolation/lifecycle.rs"]
 mod lifecycle;
-#[path = "interpolation/runtime.rs"]
 mod runtime;

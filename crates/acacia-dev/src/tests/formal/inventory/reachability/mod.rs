@@ -293,22 +293,16 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
             )
         })
         .collect::<Vec<_>>();
-    assert_eq!(identities, [
-        "acacia-net:integration-test:test:authority:source=+authority",
-        "acacia-net:integration-test:test:ffi:source=+ffi",
-        "acacia-net:integration-test:test:integration:source=all(+authority,+interest,+interpolation,+prediction,+replication,+rpc)",
-        "acacia-net:integration-test:test:interpolation:source=+interpolation",
-        "acacia-net:integration-test:test:managed_play_admission:source=+managed-replication",
-        "acacia-net:integration-test:test:prediction:source=+prediction",
-        "acacia-net:integration-test:test:replication:source=+replication",
-        "acacia-net:integration-test:test:replication_budget:source=+replication",
-        "acacia-net:integration-test:test:rpc:source=+rpc",
-        "acacia-net:integration-test:test:schedule_ordering:source=all(+authority,+interest,+interpolation,+replication,+rpc)",
-        "acacia-net:integration-test:test:w45_review:source=all(+authority,+interest,+replication)",
-        "acacia-play-child:integration-test:test:project_play:source=+play-backend",
-        "acacia-script-cs:integration-test:test:dotnet_hosting:source=+dotnet",
-        "acacia-script-cs:integration-test:test:script_lifecycle:source=+dotnet",
-    ], "source feature predicates not implied by Cargo required-features");
+    assert_eq!(
+        identities,
+        [
+            "acacia-net:integration-test:test:managed_play_admission:source=+managed-replication",
+            "acacia-play-child:integration-test:test:project_play:source=+play-backend",
+            "acacia-script-cs:integration-test:test:dotnet_hosting:source=+dotnet",
+            "acacia-script-cs:integration-test:test:script_lifecycle:source=+dotnet",
+        ],
+        "source feature predicates not implied by Cargo required-features"
+    );
 }
 
 #[test]
