@@ -17,15 +17,10 @@ use acacia_scripting_core::field_map::{
 };
 use std::collections::BTreeMap;
 
-#[path = "workflows/assets.rs"]
 mod assets;
-#[path = "workflows/headless_world.rs"]
 mod headless_world;
-#[path = "workflows/host_jobs.rs"]
 mod host_jobs;
-#[path = "workflows/instances.rs"]
 mod instances;
-#[path = "workflows/project_scripts.rs"]
 mod project_scripts;
 
 use headless_world::EMITTER_PREFAB_TOML;

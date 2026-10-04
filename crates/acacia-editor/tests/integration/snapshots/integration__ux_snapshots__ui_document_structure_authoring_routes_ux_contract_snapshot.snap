@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-editor/tests/ux_snapshots.rs
+source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {

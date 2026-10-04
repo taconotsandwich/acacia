@@ -25,7 +25,7 @@ replay-route-registry-architecture:
 [metadata("id=replay.route-inventory-snapshot", "timeout=180", "host=unix-desktop", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 replay-route-inventory-snapshot: import-fixture-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test ux_snapshots route_schema_and_session_replay
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test integration ux_snapshots::routes::route_schema_and_session_replay
 
 # editor CLI replay tests
 [group("replay"), group("mac"), group("linux"), group("all")]

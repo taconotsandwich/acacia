@@ -20,19 +20,12 @@ use acacia_editor::{
 use acacia_editor_protocol::{routes::route_count, EditorHostRequest, EditorHostValue};
 use serde_json::{json, Value};
 
-#[path = "ux_snapshots/hierarchy.rs"]
 mod hierarchy;
-#[path = "ux_snapshots/input.rs"]
 mod input;
-#[path = "ux_snapshots/routes.rs"]
 mod routes;
-#[path = "ux_snapshots/ui_structure.rs"]
 mod ui_structure;
-#[path = "ux_snapshots/ui_style.rs"]
 mod ui_style;
-#[path = "ux_snapshots/validation.rs"]
 mod validation;
-#[path = "ux_snapshots/workspace.rs"]
 mod workspace;
 
 fn assert_ux_snapshot(name: &'static str, value: Value) {
