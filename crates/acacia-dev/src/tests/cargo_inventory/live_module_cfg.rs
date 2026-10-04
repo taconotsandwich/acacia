@@ -182,6 +182,36 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "terrain_despawn_cleanup",
                 "all(+physics-3d,+runtime-render)",
             ),
+            (
+                "acacia-tween",
+                "integration",
+                "ffi",
+                "all(+dimension-3d,+ffi)",
+            ),
+            (
+                "acacia-tween",
+                "integration",
+                "profiler_tests",
+                "all(+dimension-3d,+profiler)",
+            ),
+            (
+                "acacia-tween",
+                "integration",
+                "property_tests",
+                "+dimension-3d",
+            ),
+            (
+                "acacia-tween",
+                "integration",
+                "snapshot_tests",
+                "+dimension-3d",
+            ),
+            (
+                "acacia-tween",
+                "integration",
+                "system_tests",
+                "+dimension-3d",
+            ),
         ]
         .map(|(package, target, module, canonical)| {
             (package, target, module, canonical.to_owned())

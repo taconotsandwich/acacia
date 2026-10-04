@@ -29,28 +29,3 @@ smallvec = { workspace = true }
 acacia-derive = { path = "../acacia-derive" }
 insta = { workspace = true }
 proptest = { workspace = true }
-
-[[test]]
-name = "property_tests"
-path = "tests/property_tests.rs"
-required-features = ["dimension-3d"]
-
-[[test]]
-name = "snapshot_tests"
-path = "tests/snapshot_tests.rs"
-required-features = ["dimension-3d"]
-
-[[test]]
-name = "profiler_tests"
-path = "tests/profiler_tests.rs"
-required-features = ["dimension-3d", "profiler"]
-
-[[test]]
-name = "system_tests"
-path = "tests/system_tests.rs"
-required-features = ["dimension-3d"]
-
-[[test]]
-name = "ffi"
-path = "tests/ffi.rs"
-required-features = ["ffi", "dimension-3d"]

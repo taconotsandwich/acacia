@@ -3,8 +3,6 @@
 //! profiler's responsibility; we only verify the tween system tolerates the
 //! scope wrappers without behavior change.
 
-#![cfg(feature = "profiler")]
-
 use std::time::Instant;
 
 use acacia_core::Entity;

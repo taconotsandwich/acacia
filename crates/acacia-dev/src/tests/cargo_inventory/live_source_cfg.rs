@@ -57,7 +57,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         "acacia-test-runner:player_project:+build",
         "acacia-tilemap:collision_integration:+physics-2d",
         "acacia-tilemap:headless_asset_server:all(+physics-2d,-render)",
-        "acacia-tween:profiler_tests:+profiler",
     ]);
     assert_eq!(
         roots

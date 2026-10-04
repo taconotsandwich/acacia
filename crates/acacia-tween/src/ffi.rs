@@ -4,8 +4,9 @@
 //! descriptors they are generated from live beside them in `api/tween.toml`,
 //! registered with acacia-bindgen through `API_SOURCE_DIRS`. The table below
 //! is the domain's side of the [`acacia_scripting_core::domain_ffi`] contract:
-//! `tests/ffi.rs` asserts it names every export this crate declares, and that
-//! each one is carried by the runtime's generated retention list.
+//! `tests/integration/ffi.rs` asserts it names every export this crate
+//! declares, and that each one is carried by the runtime's generated
+//! retention list.
 
 use acacia_core::Entity;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;

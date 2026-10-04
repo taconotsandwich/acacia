@@ -5,7 +5,8 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// Boundary-condition coverage for every <see cref="Ease"/> variant. The full Penner formulas
-/// are validated by the Rust reference test suite (<c>crates/acacia-tween/tests/ease_tests.rs</c>);
+/// are validated by the Rust reference test suite
+/// (<c>crates/acacia-tween/tests/integration/ease_tests.rs</c>);
 /// these tests pin the C# invariants every variant must satisfy and a few midpoint values for
 /// the most-used curves.
 /// </summary>

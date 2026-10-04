@@ -92,7 +92,7 @@ isolation-runtime-featureless-build:
 [group("feature-isolation"), group("mac"), group("linux"), group("all")]
 [metadata("id=isolation.tween-ffi-test-compile", "timeout=180")]
 isolation-tween-ffi-test-compile:
-    cargo test -p acacia-tween --no-default-features --features ffi,dimension-3d --test ffi --no-run
+    cargo test -p acacia-tween --no-default-features --features ffi,dimension-3d --test integration --no-run
 
 # scripting-ffi 2D-only physics build
 [group("feature-isolation"), group("mac"), group("linux"), group("all")]

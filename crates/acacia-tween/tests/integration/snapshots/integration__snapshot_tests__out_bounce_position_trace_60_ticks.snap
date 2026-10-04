@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-tween/tests/snapshot_tests.rs
+source: crates/acacia-tween/tests/integration/snapshot_tests.rs
 expression: trace
 ---
 [
