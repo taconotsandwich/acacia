@@ -43,7 +43,3 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 insta.workspace = true
 serde_json.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
-
-[[test]]
-name = "input_phase_gate"
-required-features = ["authoring"]

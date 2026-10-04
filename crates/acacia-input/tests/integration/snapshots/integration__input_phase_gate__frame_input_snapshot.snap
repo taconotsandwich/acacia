@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-input/tests/input_phase_gate.rs
+source: crates/acacia-input/tests/integration/input_phase_gate.rs
 assertion_line: 401
 expression: stable
 ---

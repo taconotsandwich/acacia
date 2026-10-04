@@ -21,7 +21,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         "acacia-dev:net_impairment:none",
         "acacia-dev:run_steps:none",
         "acacia-editor-runtime:video_presentation:all(+editor-package-acacia-rendering,+editor-package-acacia-video)",
-        "acacia-input:provider_conformance_feature:+test-support",
         "acacia-light3d:shader_registry:+shader-authoring",
         "acacia-net:authority:+authority",
         "acacia-net:ffi:+ffi",

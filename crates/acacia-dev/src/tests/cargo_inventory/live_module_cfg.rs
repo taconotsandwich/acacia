@@ -92,6 +92,18 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "+import-worker-fixtures",
             ),
             (
+                "acacia-input",
+                "integration",
+                "input_phase_gate",
+                "+authoring",
+            ),
+            (
+                "acacia-input",
+                "integration",
+                "provider_conformance_feature",
+                "+test-support",
+            ),
+            (
                 "acacia-light2d",
                 "integration",
                 "shader_compile",

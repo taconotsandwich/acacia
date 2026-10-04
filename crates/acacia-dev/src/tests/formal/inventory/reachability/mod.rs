@@ -294,7 +294,6 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
         })
         .collect::<Vec<_>>();
     assert_eq!(identities, [
-        "acacia-input:integration-test:test:provider_conformance_feature:source=+test-support",
         "acacia-net:integration-test:test:authority:source=+authority",
         "acacia-net:integration-test:test:ffi:source=+ffi",
         "acacia-net:integration-test:test:integration:source=all(+authority,+interest,+interpolation,+prediction,+replication,+rpc)",
