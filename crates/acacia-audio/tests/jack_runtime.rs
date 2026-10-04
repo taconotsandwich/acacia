@@ -1,7 +1,5 @@
 #![cfg(all(feature = "jack", any(target_os = "linux", target_os = "macos")))]
 
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -12,7 +10,11 @@ use acacia_audio::{
     AudioInputSession, AudioPlugin, AudioState, ChannelMixMatrix, PlayOptions, PlaybackState,
     VoiceMonitor,
 };
-use serde_json::{Value, json};
+use serde_json::json;
+
+#[path = "support/backend_control.rs"]
+mod backend_control;
+use backend_control::control;
 
 static SERVER_TEST: Mutex<()> = Mutex::new(());
 
@@ -45,23 +47,6 @@ impl Drop for DiscoveryProbe {
         self.stop.store(true, Ordering::Release);
         self.thread.take().unwrap().join().unwrap();
     }
-}
-
-fn control(mut request: Value) -> Value {
-    request["pid"] = json!(std::process::id());
-    let socket =
-        std::env::var("ACACIA_JACK_TEST_CONTROL").expect("run through the isolated JACK fixture");
-    let mut stream = UnixStream::connect(socket).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(15)))
-        .unwrap();
-    serde_json::to_writer(&mut stream, &request).unwrap();
-    stream.write_all(b"\n").unwrap();
-    let mut line = String::new();
-    BufReader::new(stream).read_line(&mut line).unwrap();
-    let reply: Value = serde_json::from_str(&line).unwrap();
-    assert_eq!(reply["ok"], true, "JACK fixture failed: {reply}");
-    reply
 }
 
 fn duplex() -> (App, AudioInputSession, VoiceMonitor) {

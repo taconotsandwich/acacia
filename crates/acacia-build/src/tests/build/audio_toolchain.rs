@@ -99,6 +99,19 @@ fn audio_backends_are_opt_in_and_survive_runtime_feature_forwarding() {
                 TargetPlatform::Windows,
             ][..],
         ),
+        (
+            "audio-pipewire",
+            BuildFeaturesSection {
+                audio_pipewire: true,
+                ..Default::default()
+            },
+            &[
+                TargetPlatform::Linux,
+                TargetPlatform::SteamOS,
+                TargetPlatform::Fedora,
+                TargetPlatform::Ubuntu,
+            ][..],
+        ),
     ] {
         for profile in [BuildProfile::Dev, BuildProfile::Release] {
             for target in targets {

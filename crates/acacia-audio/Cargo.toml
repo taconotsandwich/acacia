@@ -38,6 +38,7 @@ qoa = []
 hrtf = []
 asio = ["cpal/asio"]
 jack = ["cpal/jack"]
+pipewire = ["cpal/pipewire"]
 physics-2d = ["dep:acacia-physics2d", "dimension-2d"]
 physics-3d = ["dep:acacia-physics3d", "dimension-3d"]
 authoring = [
@@ -237,6 +238,11 @@ required-features = ["jack"]
 name = "jack_runtime"
 path = "tests/jack_runtime.rs"
 required-features = ["jack"]
+
+[[test]]
+name = "pipewire_driver"
+path = "tests/pipewire_driver.rs"
+required-features = ["pipewire"]
 
 [lints]
 workspace = true
