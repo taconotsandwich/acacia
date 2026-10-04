@@ -1,5 +1,5 @@
-# The step catalog crates/acacia-dev/tests/run_steps.rs runs. Steps leave what
-# they did in $RUN_STEPS_STATE.
+# The step catalog crates/acacia-dev/tests/integration/run_steps.rs runs. Steps
+# leave what they did in $RUN_STEPS_STATE.
 
 mod nested "nested/steps.just"
 mod probe

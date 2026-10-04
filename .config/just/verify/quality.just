@@ -26,7 +26,7 @@ quality-toolchain-pins:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 quality-dependency-contract:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-dev --test dependency_contract
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-dev --test integration -- dependency_contract::
 
 # managed ABI generated-artifact parity
 [group("quality"), group("mac"), group("linux"), group("all")]

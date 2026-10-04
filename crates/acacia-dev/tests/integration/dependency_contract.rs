@@ -1,8 +1,5 @@
-#[path = "dependency_contract/dimension_hubs.rs"]
 mod dimension_hubs;
-#[path = "dependency_contract/dimension_taxonomy.rs"]
 mod dimension_taxonomy;
-#[path = "dependency_contract/workspace_graph.rs"]
 mod workspace_graph;
 
 use std::{

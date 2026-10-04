@@ -17,9 +17,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         .collect::<Vec<_>>();
     assert_eq!(projected, [
         "acacia-dev:backend_conformance:none",
-        "acacia-dev:mutants:none",
         "acacia-dev:net_impairment:none",
-        "acacia-dev:run_steps:none",
         "acacia-editor-runtime:video_presentation:all(+editor-package-acacia-rendering,+editor-package-acacia-video)",
         "acacia-light3d:shader_registry:+shader-authoring",
         "acacia-net:managed_play_admission:+managed-replication",
@@ -41,13 +39,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         roots
             .iter()
             .find(|(package, target, _)| { package == "acacia-dev" && target == "net_impairment" })
-            .map(|(_, _, predicate)| predicate.as_ref()),
-        Some(None)
-    );
-    assert_eq!(
-        roots
-            .iter()
-            .find(|(package, target, _)| package == "acacia-dev" && target == "mutants")
             .map(|(_, _, predicate)| predicate.as_ref()),
         Some(None)
     );

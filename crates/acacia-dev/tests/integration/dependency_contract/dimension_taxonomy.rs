@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cargo_metadata::{DependencyKind, Metadata, Package};
 
-use crate::workspace_graph::workspace_packages;
+use super::workspace_graph::workspace_packages;
 
 // ---------------------------------------------------------------------------
 // Dimension taxonomy.
