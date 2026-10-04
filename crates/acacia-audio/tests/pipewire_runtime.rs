@@ -46,19 +46,104 @@ fn acacia_default_route_changes_deliver_notices_and_keep_duplex_playing() {
 }
 
 fn wait_for_notice(app: &mut acacia_app::App, expected: acacia_audio::AudioNotice) {
+    wait_for_notices(app, &[expected]);
+}
+
+fn wait_for_notices(app: &mut acacia_app::App, expected: &[acacia_audio::AudioNotice]) {
     let deadline = Instant::now() + Duration::from_secs(5);
+    let mut seen = vec![false; expected.len()];
     loop {
         app.update();
-        if app
-            .world
-            .read_events::<acacia_audio::AudioNotice>()
-            .is_some_and(|notices| notices.contains(&expected))
-        {
+        if let Some(notices) = app.world.read_events::<acacia_audio::AudioNotice>() {
+            for (index, notice) in expected.iter().enumerate() {
+                seen[index] |= notices.contains(notice);
+            }
+        }
+        if seen.iter().all(|found| *found) {
             return;
         }
-        assert!(Instant::now() < deadline, "missing {expected:?}");
+        assert!(
+            Instant::now() < deadline,
+            "missing notices {expected:?}, seen={seen:?}"
+        );
         std::thread::sleep(Duration::from_millis(5));
     }
+}
+
+#[test]
+#[ignore = "requires the isolated PipeWire fixture"]
+fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
+    use acacia_audio::{
+        AudioBackend, AudioClock, AudioInput, AudioInputOptions, AudioNotice, AudioState,
+        PlaybackState,
+    };
+    let _test = SERVER_TEST
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let device = "pipewire:acacia_removable";
+    control(json!({"action": "create_sink", "name": "acacia_removable"}));
+    let (mut app, mut capture, monitor) =
+        backend_signal::duplex(AudioBackend::PipeWire, device, device);
+    backend_signal::read_signal(&mut app, &mut capture);
+    control(json!({"action": "create_sink", "name": "acacia_unrelated"}));
+    control(json!({"action": "remove_sink", "name": "acacia_unrelated"}));
+    backend_signal::read_signal(&mut app, &mut capture);
+    assert!(capture.error().is_none());
+    let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
+    let before = clock.0.current_samples();
+    let position = monitor.played_seconds();
+    control(json!({"action": "remove_sink", "name": "acacia_removable"}));
+    wait_for_notices(
+        &mut app,
+        &[
+            AudioNotice::OutputDeviceFailed,
+            AudioNotice::InputDeviceLost {
+                session: capture.id(),
+            },
+        ],
+    );
+    assert!(capture.error().is_some());
+    assert!(capture.format().is_none());
+    drop(capture);
+
+    control(json!({"action": "create_sink", "name": "acacia_removable"}));
+    app.world
+        .resource_mut::<AudioState>()
+        .switch_output_device(Some(device), Some(AudioBackend::PipeWire))
+        .unwrap();
+    wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
+    assert_eq!(
+        app.world
+            .resource::<AudioState>()
+            .output_format()
+            .unwrap()
+            .device_id,
+        device
+    );
+    let mut capture = app
+        .world
+        .resource_mut::<AudioInput>()
+        .open(
+            &AudioInputOptions {
+                device: Some(device.into()),
+                channels: 2,
+                sample_rate: Some(48000),
+                buffer_size: 256,
+                ..Default::default()
+            },
+            &clock,
+        )
+        .unwrap();
+    control(json!({"action": "connect"}));
+    backend_signal::read_signal(&mut app, &mut capture);
+    assert!(clock.0.current_samples() > before);
+    assert!(monitor.played_seconds() >= position);
+    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert!(capture.error().is_none());
+    drop(capture);
+    drop(app);
+    assert_eq!(control(json!({"action": "inspect"}))["nodes"], json!([]));
+    control(json!({"action": "remove_sink", "name": "acacia_removable"}));
 }
 
 #[test]
@@ -138,13 +223,57 @@ fn disconnected_stream_handles_stay_invalid_after_the_server_restarts() {
     }
 }
 
-fn restart_with_live_streams() {
-    let host = cpal::host_from_id(cpal::HostId::PipeWire).unwrap();
-    let device = host
-        .devices()
-        .unwrap()
-        .find(|device| device.id().unwrap().to_string() == "pipewire:acacia_sink")
-        .unwrap();
+#[test]
+#[ignore = "requires the isolated PipeWire fixture"]
+fn pinned_handles_cannot_attach_to_a_recreated_node_with_the_same_name() {
+    let _test = SERVER_TEST
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    for removed_before_open in [false, true] {
+        control(json!({"action": "create_sink", "name": "acacia_identity"}));
+        let host = cpal::host_from_id(cpal::HostId::PipeWire).unwrap();
+        let device = host
+            .devices()
+            .unwrap()
+            .find(|device| device.id().unwrap().to_string() == "pipewire:acacia_identity")
+            .unwrap();
+        if removed_before_open {
+            control(json!({"action": "remove_sink", "name": "acacia_identity"}));
+            control(json!({"action": "create_sink", "name": "acacia_identity"}));
+        }
+        let (input, output, notices) = open_streams(&device);
+        if !removed_before_open {
+            input.play().unwrap();
+            output.play().unwrap();
+            control(json!({"action": "connect"}));
+            control(json!({"action": "remove_sink", "name": "acacia_identity"}));
+            control(json!({"action": "create_sink", "name": "acacia_identity"}));
+        }
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let mut lost = [false; 2];
+        while lost.contains(&false) {
+            let (direction, error) = notices
+                .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                .expect("both streams must reject the removed node identity");
+            match error {
+                cpal::ErrorKind::DeviceNotAvailable => {
+                    lost[usize::from(direction == "output")] = true
+                }
+                cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied => {}
+                error => panic!("{direction} reported {error:?} instead of node loss"),
+            }
+        }
+        assert_invalid(&input, &output);
+        drop(input);
+        drop(output);
+        assert_eq!(control(json!({"action": "inspect"}))["nodes"], json!([]));
+        control(json!({"action": "remove_sink", "name": "acacia_identity"}));
+    }
+}
+
+type StreamErrors = mpsc::Receiver<(&'static str, cpal::ErrorKind)>;
+
+fn open_streams(device: &cpal::Device) -> (cpal::Stream, cpal::Stream, StreamErrors) {
     let (errors, notices) = mpsc::channel();
     let input_errors = errors.clone();
     let input = device
@@ -167,6 +296,17 @@ fn restart_with_live_streams() {
             Some(Duration::from_secs(3)),
         )
         .unwrap();
+    (input, output, notices)
+}
+
+fn restart_with_live_streams() {
+    let host = cpal::host_from_id(cpal::HostId::PipeWire).unwrap();
+    let device = host
+        .devices()
+        .unwrap()
+        .find(|device| device.id().unwrap().to_string() == "pipewire:acacia_sink")
+        .unwrap();
+    let (input, output, notices) = open_streams(&device);
     input.play().unwrap();
     output.play().unwrap();
     assert!(input.buffer_size().unwrap() > 0);
@@ -200,7 +340,14 @@ fn restart_with_live_streams() {
         }
     }
     control(json!({"action": "start"}));
-    for (direction, stream) in [("input", &input), ("output", &output)] {
+    assert_invalid(&input, &output);
+    drop(input);
+    drop(output);
+    assert!(cpal::host_from_id(cpal::HostId::PipeWire).is_ok());
+}
+
+fn assert_invalid(input: &cpal::Stream, output: &cpal::Stream) {
+    for (direction, stream) in [("input", input), ("output", output)] {
         for (operation, result) in [
             ("play", stream.play()),
             ("pause", stream.pause()),
@@ -213,7 +360,4 @@ fn restart_with_live_streams() {
             );
         }
     }
-    drop(input);
-    drop(output);
-    assert!(cpal::host_from_id(cpal::HostId::PipeWire).is_ok());
 }
