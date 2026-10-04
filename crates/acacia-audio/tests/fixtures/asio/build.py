@@ -54,6 +54,22 @@ static bool acaciaFailure(const char* mode) {
 {
     if (acaciaFailure("start") && activeInputs && activeOutputs)
         return ASE_HWMalfunction;''')
+    source = replace(source, "void AsioSample::bufferSwitch ()\n{", '''void AsioSample::bufferSwitch ()
+{
+    char event[32] = {};
+    if (started && callbacks &&
+        acaciaControl(L"acacia-asio-test-event", event, sizeof(event))) {
+        if (std::strcmp(event, "reset") == 0)
+            callbacks->asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
+        else if (std::strcmp(event, "resync") == 0)
+            callbacks->asioMessage(kAsioResyncRequest, 0, nullptr, nullptr);
+        else if (std::strcmp(event, "buffer") == 0)
+            callbacks->asioMessage(kAsioBufferSizeChange, 512, nullptr, nullptr);
+        else if (std::strcmp(event, "rate") == 0)
+            callbacks->sampleRateDidChange(44100.0);
+        // Keep emitting the notice, without accessing buffers pending reset.
+        return;
+    }''')
     for before, after in [
         ("0x188135e1", guid),
         ("ASIOSample.dll", name + ".dll"),

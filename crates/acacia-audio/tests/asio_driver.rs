@@ -11,6 +11,7 @@ use cpal::{BufferSize, DeviceId, SampleFormat, StreamConfig};
 static DRIVER_TEST: Mutex<()> = Mutex::new(());
 
 const FAILURE: &str = "acacia-asio-test-failure";
+const EVENT: &str = "acacia-asio-test-event";
 
 /// A value the SDK fixture drivers read from a file in the temporary
 /// directory. Setting the process environment instead would race the libtest
@@ -42,6 +43,9 @@ impl Drop for FixtureControl {
 
 #[path = "asio_driver/rollback.rs"]
 mod rollback;
+
+#[path = "asio_driver/reset.rs"]
+mod reset;
 
 fn wait_for_frames(frames: &AtomicUsize, failed: &AtomicBool) {
     let deadline = Instant::now() + Duration::from_secs(5);
