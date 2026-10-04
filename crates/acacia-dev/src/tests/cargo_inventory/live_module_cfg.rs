@@ -27,6 +27,7 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
     assert_eq!(
         gates,
         [
+            ("acacia-cli", "integration", "project_test_process", "+test"),
             (
                 "acacia-dylib",
                 "phase_gate",

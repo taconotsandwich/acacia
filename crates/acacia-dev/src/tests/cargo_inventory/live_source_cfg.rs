@@ -16,7 +16,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         })
         .collect::<Vec<_>>();
     assert_eq!(projected, [
-        "acacia-cli:project_test_process:+test",
         "acacia-dev:backend_conformance:none",
         "acacia-dev:mutants:none",
         "acacia-dev:net_impairment:none",

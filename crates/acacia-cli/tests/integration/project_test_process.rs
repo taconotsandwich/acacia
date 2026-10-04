@@ -1,5 +1,3 @@
-#![cfg(all(unix, feature = "test"))]
-
 use std::{
     fs,
     os::unix::fs::PermissionsExt,

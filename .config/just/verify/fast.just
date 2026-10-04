@@ -59,7 +59,7 @@ fast-dev-tests:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-cli-command-output:
-    env -u CARGO_BUILD_TARGET cargo nextest run --locked -p acacia-cli --no-default-features --test command_output
+    env -u CARGO_BUILD_TARGET cargo nextest run --locked -p acacia-cli --no-default-features --test integration -- command_output::
 
 # ECS ordinary tests
 [group("fast"), group("mac"), group("linux"), group("all")]
@@ -387,7 +387,7 @@ fast-test-framework-cli:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-test-framework-cli-process:
-    env -u CARGO_BUILD_TARGET cargo nextest run --locked -p acacia-cli --no-default-features --features test --test project_test_process
+    env -u CARGO_BUILD_TARGET cargo nextest run --locked -p acacia-cli --no-default-features --features test --test integration -- project_test_process::
 
 # project test App session lifecycle and input delivery
 [group("fast"), group("test-framework"), group("mac"), group("linux"), group("all")]

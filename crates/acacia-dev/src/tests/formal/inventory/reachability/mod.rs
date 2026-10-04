@@ -294,7 +294,6 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
         })
         .collect::<Vec<_>>();
     assert_eq!(identities, [
-        "acacia-cli:integration-test:test:project_test_process:source=+test",
         "acacia-http:integration-test:test:ffi:source=+ffi",
         "acacia-import:integration-test:test:model_dirty_tracking:source=all(+import-worker-fixtures,any(+acacia-import-obj,all(+acacia-animation3d,+acacia-import-gltf)))",
         "acacia-input:integration-test:test:provider_conformance_feature:source=+test-support",
