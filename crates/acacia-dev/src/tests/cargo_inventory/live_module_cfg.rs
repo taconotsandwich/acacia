@@ -50,6 +50,38 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             ("acacia-net", "rpc", "with_authority", "+authority"),
             ("acacia-obj", "import", "mesh_feature", "+mesh"),
             (
+                "acacia-post",
+                "integration",
+                "froxel_coverage_property",
+                "+post3d",
+            ),
+            ("acacia-post", "integration", "post_3d_chain", "+post3d"),
+            (
+                "acacia-post",
+                "integration",
+                "shader_registry",
+                "+shader-authoring",
+            ),
+            (
+                "acacia-post",
+                "integration",
+                "ssao_kernel_property",
+                "+post3d",
+            ),
+            (
+                "acacia-post",
+                "integration",
+                "ssao_temporal_reproject",
+                "+post3d",
+            ),
+            ("acacia-post", "integration", "ssr_ray_property", "+post3d"),
+            (
+                "acacia-post",
+                "integration",
+                "ssr_temporal_reproject",
+                "+post3d",
+            ),
+            (
                 "acacia-render",
                 "integration",
                 "shader_registry",

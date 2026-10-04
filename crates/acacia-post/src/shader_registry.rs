@@ -23,7 +23,7 @@
 //!   `GpuDevice::supports_f16`). That selection is not a preprocessor define,
 //!   so each produced form is registered as its own static entry; the prelude
 //!   text is repeated here as a literal (`concat!` cannot reference consts)
-//!   and `tests/shader_registry.rs` pins each entry byte-for-byte to
+//!   and `tests/integration/shader_registry.rs` pins each entry byte-for-byte to
 //!   `with_precision_prelude`'s output.
 //! * **Rust-generated source** — the tonemap fullscreen shader has no on-disk
 //!   `.wgsl` asset; `fullscreen.rs` builds it as a string literal and the
