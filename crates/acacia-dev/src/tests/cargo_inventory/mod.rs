@@ -4,6 +4,8 @@ use super::*;
 mod live_module_cfg;
 #[path = "live_source_cfg.rs"]
 mod live_source_cfg;
+#[path = "test_layout.rs"]
+mod test_layout;
 
 #[test]
 fn manifest_bench_settings_apply_exact_defaults_and_overrides() {
