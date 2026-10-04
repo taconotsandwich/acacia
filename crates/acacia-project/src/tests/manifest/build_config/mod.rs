@@ -326,6 +326,7 @@ fn features_defaults_keep_current_behavior() {
     assert!(features.audio_web_worklet);
     assert!(!features.audio_hrtf);
     assert!(!features.audio_asio);
+    assert!(!features.audio_jack);
     // Unset, not false: the build derives this one from the content it packs.
     assert_eq!(features.node_references, None);
     assert_eq!(features.tracing_level, TracingLevel::Trace);
@@ -356,6 +357,7 @@ audio_analysis = false
 audio_web_worklet = true
 audio_hrtf = true
 audio_asio = true
+audio_jack = true
 node_references = false
 tracing_level = "warn"
 "#,
@@ -383,6 +385,7 @@ tracing_level = "warn"
     assert!(features.audio_web_worklet);
     assert!(features.audio_hrtf);
     assert!(features.audio_asio);
+    assert!(features.audio_jack);
     assert_eq!(features.node_references, Some(false));
     assert_eq!(features.tracing_level, TracingLevel::Warn);
 }

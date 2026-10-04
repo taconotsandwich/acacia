@@ -21,6 +21,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         [
             "acacia-audio:asio_driver:+asio",
             "acacia-audio:asio_runtime:+asio",
+            "acacia-audio:jack_driver:+jack",
             "acacia-cli:backend_conformance:none",
             "acacia-cli:net_impairment:none",
             "acacia-editor-app:acacia_editor_app:+editor-package-acacia-editor",

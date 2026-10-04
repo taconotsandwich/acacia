@@ -37,6 +37,7 @@ opus = ["dep:ropus", "dep:ogg"]
 qoa = []
 hrtf = []
 asio = ["cpal/asio"]
+jack = ["cpal/jack"]
 physics-2d = ["dep:acacia-physics2d", "dimension-2d"]
 physics-3d = ["dep:acacia-physics3d", "dimension-3d"]
 authoring = [
@@ -226,6 +227,11 @@ required-features = ["asio"]
 name = "asio_runtime"
 path = "tests/asio_runtime.rs"
 required-features = ["asio"]
+
+[[test]]
+name = "jack_driver"
+path = "tests/jack_driver.rs"
+required-features = ["jack"]
 
 [lints]
 workspace = true

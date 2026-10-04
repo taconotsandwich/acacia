@@ -288,6 +288,9 @@ pub struct BuildFeaturesSection {
     pub audio_hrtf: bool,
     /// Compile the Windows ASIO host. Requires an ASIO SDK and libclang.
     pub audio_asio: bool,
+    /// Compile the JACK host. The application needs libjack and a running server.
+    /// Linux builds also require JACK development metadata (`jack.pc`).
+    pub audio_jack: bool,
     /// Use AudioWorklet for web audio. Default `true`; builds select nightly
     /// build-std and require cross-origin-isolated hosting in every profile.
     pub audio_web_worklet: bool,
@@ -329,6 +332,7 @@ impl Default for BuildFeaturesSection {
             audio_analysis: true,
             audio_hrtf: false,
             audio_asio: false,
+            audio_jack: false,
             audio_web_worklet: true,
             node_references: None,
             tracing_level: TracingLevel::default(),
