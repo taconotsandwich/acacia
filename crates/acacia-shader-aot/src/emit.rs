@@ -17,7 +17,7 @@
 //! [`write_artifact_tree`] stages the artifacts into a directory tree with
 //! content-key-addressed filenames (reflection JSON under `reflect/`).
 //! Packaging builds shader libraries directly in memory; only
-//! `tests/emission.rs` uses this on-disk staging tree.
+//! `tests/integration/emission.rs` uses this on-disk staging tree.
 
 pub(crate) mod backends;
 mod reflect;

@@ -22,8 +22,8 @@ acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", features = ["authoring"] }
 # Per-target emission over the validated corpus: MSL text via msl-out and
 # SPIR-V words via spv-out. These backend features are enabled ONLY in this
 # dev-tool crate; the shipped runtime graph never links naga (pinned by
-# tests/runtime_graph.rs, and resolver = "2" keeps per-package feature
-# resolution from unifying them into runtime builds).
+# tests/integration/runtime_graph.rs, and resolver = "2" keeps per-package
+# feature resolution from unifying them into runtime builds).
 naga = { version = "=29.0.4", features = ["wgsl-in", "msl-out", "spv-out"] }
 spirv = "=0.4.0"
 

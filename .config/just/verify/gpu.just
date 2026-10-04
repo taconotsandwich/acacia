@@ -158,7 +158,7 @@ gpu-downlevel-storage-buffer-contract:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-render2d-frame:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test render2d_frame --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render2d_frame::
 
 # four-group 3D geometry and lighting pixel contracts
 [group("gpu"), group("mac"), group("all")]
@@ -166,7 +166,7 @@ gpu-render2d-frame:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-render3d-bindings:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test render3d_bindings --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render3d_bindings::
 
 # UI composition, text, and atlas pixel contracts
 [group("gpu"), group("mac"), group("all")]
@@ -174,7 +174,7 @@ gpu-render3d-bindings:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-ui-pixels:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test ui_pixels --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- ui_pixels::
 
 # UI isolated layer render graph contracts
 [group("gpu"), group("mac"), group("all")]

@@ -1,0 +1,9 @@
+//! The crate's one integration test binary.
+
+mod emission;
+mod render2d_frame;
+mod render3d_bindings;
+mod runtime_graph;
+// A plain `mod ui_pixels;` finds both ui_pixels.rs and ui_pixels/mod.rs (E0761).
+#[path = "ui_pixels.rs"]
+mod ui_pixels;

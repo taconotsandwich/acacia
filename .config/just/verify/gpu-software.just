@@ -178,7 +178,7 @@ gpu-software-downlevel-storage-buffer-contract:
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-render2d-frame:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test render2d_frame --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render2d_frame::
 
 # four-group 3D geometry and lighting pixel contracts
 [group("gpu-software"), group("linux")]
@@ -187,7 +187,7 @@ gpu-software-render2d-frame:
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-render3d-bindings:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test render3d_bindings --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render3d_bindings::
 
 # UI composition, text, and atlas pixel contracts
 [group("gpu-software"), group("linux")]
@@ -196,7 +196,7 @@ gpu-software-render3d-bindings:
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-ui-pixels:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test ui_pixels --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- ui_pixels::
 
 # UI isolated layer render graph contracts
 [group("gpu-software"), group("linux")]

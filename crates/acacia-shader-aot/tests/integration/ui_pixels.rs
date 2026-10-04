@@ -1,3 +1,4 @@
+#[allow(clippy::module_inception)]
 #[path = "ui_pixels/mod.rs"]
 mod ui_pixels;
 
