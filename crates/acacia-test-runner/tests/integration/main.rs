@@ -1,6 +1,8 @@
 //! The crate's one integration test binary.
 
 #[cfg(feature = "build")]
+mod audio_project;
+#[cfg(feature = "build")]
 mod managed_editor_project;
 #[cfg(feature = "build")]
 mod managed_player_project;

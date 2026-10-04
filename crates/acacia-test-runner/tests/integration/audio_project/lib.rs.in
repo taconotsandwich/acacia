@@ -1,0 +1,14 @@
+use acacia_script_rs::{script, ScriptCtx, Update};
+
+#[script]
+#[derive(Clone, Default)]
+struct AudioAcceptance;
+
+impl Update for AudioAcceptance {
+    fn update(&mut self, _: &mut ScriptCtx<'_>) {}
+}
+
+#[cfg(feature = "acacia-tests")]
+mod evidence;
+#[cfg(feature = "acacia-tests")]
+mod offline;

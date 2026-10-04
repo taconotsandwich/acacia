@@ -490,6 +490,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             (
                 "acacia-test-runner",
                 "integration",
+                "audio_project",
+                "+build",
+            ),
+            (
+                "acacia-test-runner",
+                "integration",
                 "managed_editor_project",
                 "+build",
             ),

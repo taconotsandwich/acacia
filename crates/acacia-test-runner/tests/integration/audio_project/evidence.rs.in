@@ -1,0 +1,74 @@
+use acacia_audio::{AudioConfig, AudioMixer, AudioOutputMode, AudioState, BusId, Fade, VoiceId};
+use acacia_script_rs::ScriptCtx;
+use acacia_test::native::{Expect, TestContext};
+use acacia_test::TestFailure;
+use serde_json::json;
+
+pub fn failure(error: impl std::fmt::Display) -> TestFailure {
+    TestFailure::assertion(error.to_string())
+}
+
+pub fn describe(cx: &ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
+    let config = cx
+        .resource::<AudioConfig>()
+        .ok_or_else(|| failure("missing AudioConfig"))?;
+    let audio = cx
+        .resource::<AudioState>()
+        .ok_or_else(|| failure("missing AudioState"))?;
+    let format = audio
+        .mix_format()
+        .ok_or_else(|| failure("missing mix format"))?;
+    test.observe(
+        "environment",
+        json!({
+            "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
+            "language": "rust", "requested": *config,
+            "effective": {"mode": audio.output_mode(), "sample_rate": format.sample_rate,
+                "channels": format.channels,
+                "device": audio.output_format().map(|output| output.device_id.as_str()),
+                "backend": audio.output_format().map(|output| output.backend.id()),
+                "buffering": audio.output_format().map(|output| output.buffering)},
+            "hardware_coverage": "untested", "hardware_reason": "offline scenario",
+        }),
+    )?;
+    Expect::equal(Some(AudioOutputMode::Manual), audio.output_mode())?;
+    Expect::equal(None, audio.output_format())?;
+    Expect::equal(48000, format.sample_rate)?;
+    Expect::equal(2, format.channels)
+}
+
+pub fn cleanup(
+    cx: &mut ScriptCtx<'_>,
+    test: &mut TestContext,
+    voice: &mut Option<VoiceId>,
+) -> Result<(), TestFailure> {
+    let capture = cx
+        .resource_mut::<AudioMixer>()
+        .ok_or_else(|| failure("missing AudioMixer"))?
+        .stop_capture(BusId(0))
+        .map_err(failure)?;
+    let mut audio = cx
+        .resource_mut::<AudioState>()
+        .ok_or_else(|| failure("missing AudioState"))?;
+    audio.set_paused(false).map_err(failure)?;
+    if let Some(id) = voice.take() {
+        let monitor = audio.voice_monitor(id);
+        audio.stop(id, Fade::NONE).map_err(failure)?;
+        audio.render(256).map_err(failure)?;
+        if let Some(monitor) = monitor {
+            Expect::is_true(monitor.read().state.is_terminal())?;
+        }
+        audio.reconcile_voices();
+        Expect::is_true(audio.voice_monitor(id).is_none())?;
+    }
+    test.observe(
+        "cleanup",
+        json!({
+            "voice_released": true, "output_mode": audio.output_mode(),
+            "device_open": audio.output_format().is_some(),
+            "capture_closed": capture.as_ref().is_none_or(|status| status.finished),
+            "capture_error": capture.as_ref().and_then(|status| status.error.as_deref()),
+        }),
+    )?;
+    Expect::is_true(capture.is_none_or(|status| status.finished && status.error.is_none()))
+}
