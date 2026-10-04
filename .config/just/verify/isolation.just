@@ -170,19 +170,19 @@ isolation-engine-no-std-aarch64-check:
 [group("feature-isolation"), group("mac"), group("linux"), group("all")]
 [metadata("id=isolation.engine-no-std-bare-linkcheck", "timeout=900", "kind=libtest")]
 isolation-engine-no-std-bare-linkcheck:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features bare --test bare_link -j4
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features bare --test integration -j4 -- bare_link::
 
 # engine no_std QEMU boot
 [group("feature-isolation"), group("mac"), group("linux"), group("all")]
 [metadata("id=isolation.engine-no-std-qemu-boot", "timeout=900", "host=unix-desktop", "kind=libtest")]
 isolation-engine-no-std-qemu-boot:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features bare --test qemu_boot -j4
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features bare --test integration -j4 -- qemu_boot::
 
 # engine no_std desktop probe
 [group("feature-isolation"), group("mac"), group("linux"), group("all")]
 [metadata("id=isolation.engine-no-std-desktop-probe", "timeout=900", "host=unix-desktop", "kind=libtest")]
 isolation-engine-no-std-desktop-probe:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features desktop --test desktop_probe -j4
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features desktop --test integration -j4 -- desktop_probe::
 
 # runtime wasm32 web-entry artifact reset
 [group("feature-isolation"), group("mac"), group("linux"), group("all")]

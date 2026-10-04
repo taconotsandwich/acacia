@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 
 use std::env;
 use std::ffi::OsString;
