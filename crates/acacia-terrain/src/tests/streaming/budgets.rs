@@ -569,8 +569,9 @@ fn mip_streaming_disabled_keeps_every_tile_at_mip_zero() {
 /// queue. (The GPU-backed counterpart —
 /// assigning a real slot and proving `drain_terrain_gpu_release_queue_system`
 /// actually frees and reuses it — lives in
-/// `tests/terrain_despawn_cleanup.rs`, which has the `runtime-render`
-/// feature this pure-`runtime` test deliberately does not need.)
+/// `tests/integration/terrain_despawn_cleanup.rs`, which has the
+/// `runtime-render` feature this pure-`runtime` test deliberately does not
+/// need.)
 #[test]
 fn explicitly_installed_release_queue_records_evictions() {
     let mut world = World::new();

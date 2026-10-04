@@ -183,7 +183,7 @@ public class TerrainApiValidationTests
     // The TerrainTileData / TexelRect contract is validated in managed
     // code before any FFI crossing. The full create/update/write/read/
     // release round-trip through a live World is covered by the Rust FFI
-    // tests in `crates/acacia-terrain/tests/ffi.rs`; the
+    // tests in `crates/acacia-terrain/tests/integration/ffi.rs`; the
     // unit-test host has no global world pointer, so reaching a live
     // entity is not possible here.
 

@@ -202,8 +202,8 @@ pub use view_buffer::prepare_terrain_view_uniform_system;
 // concatenation at compile time via the constants below.
 //
 // Every composed module is declared in [`TERRAIN_SHADER_VARIANTS`],
-// the crate's shader variant registry. `tests/shader_parse.rs` walks
-// the registry through `acacia_shader::validate_variant_set`, which
+// the crate's shader variant registry. `tests/integration/shader_parse.rs`
+// walks the registry through `acacia_shader::validate_variant_set`, which
 // runs the same naga parse + full validation the runtime variant
 // cache performs. A WGSL syntax error or a drift in the bind-group
 // layout fails the test without needing a GPU.
@@ -267,7 +267,7 @@ pub const TERRAIN_DEBUG_WGSL: &str = concat!(
 /// values are virtual paths naming the composition; diagnostics spans refer
 /// to lines of the composed module.
 ///
-/// `tests/shader_parse.rs` validates every entry through
+/// `tests/integration/shader_parse.rs` validates every entry through
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates this
 /// registry to learn the crate's full shader surface without scanning
 /// source.

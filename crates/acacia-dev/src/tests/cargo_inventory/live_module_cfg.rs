@@ -127,6 +127,61 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "shader_phase_gate",
                 "all(+authoring,+compute)",
             ),
+            (
+                "acacia-terrain",
+                "integration",
+                "directory_loader",
+                "+source",
+            ),
+            ("acacia-terrain", "integration", "end_to_end", "+authoring"),
+            (
+                "acacia-terrain",
+                "integration",
+                "end_to_end_asset_io",
+                "+authoring",
+            ),
+            (
+                "acacia-terrain",
+                "integration",
+                "ffi",
+                "all(+authoring,+ffi)",
+            ),
+            (
+                "acacia-terrain",
+                "integration",
+                "multi_terrain",
+                "all(+physics-3d,+runtime-render)",
+            ),
+            (
+                "acacia-terrain",
+                "integration",
+                "node_descriptor",
+                "+authoring",
+            ),
+            (
+                "acacia-terrain",
+                "integration",
+                "shader_parse",
+                "+shader-authoring",
+            ),
+            (
+                "acacia-terrain",
+                "integration",
+                "streaming_asset_io",
+                "+authoring",
+            ),
+            (
+                "acacia-terrain",
+                "integration",
+                "streaming_collider_integration",
+                "+physics-3d",
+            ),
+            (
+                "acacia-terrain",
+                "integration",
+                "terrain_despawn_cleanup",
+                "all(+physics-3d,+runtime-render)",
+            ),
         ]
         .map(|(package, target, module, canonical)| {
             (package, target, module, canonical.to_owned())
