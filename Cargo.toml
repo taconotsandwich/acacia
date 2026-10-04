@@ -90,6 +90,7 @@ members = [
     "crates/acacia-dev",
     "crates/acacia-dev-bundle",
     "crates/acacia-chrome-for-testing",
+    "crates/acacia-browser-test-support",
     "crates/acacia-validation",
     "crates/acacia-test",
     "crates/acacia-test-derive",
@@ -294,6 +295,7 @@ js-sys = "=0.3.105"
 web-sys = "=0.3.105"
 cucumber = "=0.23.0"
 futures = "=0.3.34"
+chromiumoxide = "=0.9.1"
 
 [profile.dev]
 debug = 1

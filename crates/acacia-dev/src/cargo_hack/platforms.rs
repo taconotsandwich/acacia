@@ -8,6 +8,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-aseprite"
         | "acacia-benchmark-support"
         | "acacia-bindgen"
+        | "acacia-browser-test-support"
         | "acacia-build"
         | "acacia-chrome-for-testing"
         | "acacia-cli"

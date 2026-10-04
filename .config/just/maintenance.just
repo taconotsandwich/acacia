@@ -41,6 +41,7 @@ warnings-runtime:
         -p acacia-bindgen \
         -p acacia-boot \
         -p acacia-boot-linkcheck \
+        -p acacia-browser-test-support \
         -p acacia-build \
         -p acacia-chrome-for-testing \
         -p acacia-cli \
