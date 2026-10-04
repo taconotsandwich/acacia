@@ -1,9 +1,12 @@
 use std::{fs, path::Path};
 
 use acacia_test::TestLanguage;
-use acacia_test_runner::TestRunRequest;
+use acacia_test_runner::{TestRunReport, TestRunRequest};
 
 use crate::support::project as project_support;
+
+#[path = "audio_project/managed.rs"]
+mod managed;
 
 #[test]
 #[ignore = "builds the audio acceptance project and executes the production native script host"]
@@ -18,10 +21,25 @@ fn native_offline_audio_preserves_signals_clocks_recordings_and_cleanup() {
     let report = project_support::runner()
         .run(&request, |_| {})
         .expect("run audio acceptance");
-    assert_eq!(report.results.len(), 2, "{report:#?}");
+    check_report(&report, &[TestLanguage::Rust]);
+}
+
+fn check_report(report: &TestRunReport, languages: &[TestLanguage]) {
+    assert_eq!(report.results.len(), 2 * languages.len(), "{report:#?}");
+    for language in languages {
+        assert_eq!(
+            report
+                .results
+                .iter()
+                .filter(|result| result.descriptor.language == *language)
+                .count(),
+            2,
+            "missing audio cases for {language:?}: {report:#?}",
+        );
+    }
     for result in &report.results {
         assert!(result.passed(), "{result:#?}");
-        assert_eq!(result.descriptor.language, TestLanguage::Rust);
+        assert!(languages.contains(&result.descriptor.language));
         let observation = |name: &str| {
             &result
                 .observations
@@ -36,6 +54,9 @@ fn native_offline_audio_preserves_signals_clocks_recordings_and_cleanup() {
         assert_eq!(observation("cleanup")["device_open"], false);
         assert_eq!(observation("cleanup")["capture_closed"], true);
         assert!(observation("cleanup")["capture_error"].is_null());
+        if result.descriptor.language == TestLanguage::Csharp {
+            assert_eq!(observation("cleanup")["managed_handles_released"], true);
+        }
         if result.descriptor.name == "OfflineRecording" {
             assert_eq!(observation("recording")["dropped_frames"], 0);
             let path = result

@@ -1,3 +1,4 @@
+type = "AudioMixerSettings"
 sample_rate = 48000
 buffer_size = 256
 physical_voices = 2

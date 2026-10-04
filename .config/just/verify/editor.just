@@ -107,4 +107,4 @@ editor-project-tests-native:
 [metadata("id=editor.project-tests-audio-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 editor-project-tests-audio-native:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- audio_project:: --ignored
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration audio_project::native_offline_audio_preserves_signals_clocks_recordings_and_cleanup -- --ignored --exact
