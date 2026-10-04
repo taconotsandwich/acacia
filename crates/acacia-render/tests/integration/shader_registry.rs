@@ -1,8 +1,6 @@
 //! Registry-driven shader validation: compose and naga-validate every
 //! declared variant of every WGSL module acacia-render feeds to the GPU.
 
-#![cfg(feature = "shader-authoring")]
-
 use std::collections::BTreeSet;
 
 use acacia_render::shader_registry::VARIANT_SETS;

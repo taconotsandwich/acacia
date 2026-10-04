@@ -63,8 +63,3 @@ acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 half.workspace = true
 insta.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
-
-[[test]]
-name = "shader_registry"
-path = "tests/shader_registry.rs"
-required-features = ["shader-authoring"]

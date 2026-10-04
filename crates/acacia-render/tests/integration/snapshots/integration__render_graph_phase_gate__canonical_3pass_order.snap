@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-render/tests/render_graph_phase_gate.rs
+source: crates/acacia-render/tests/integration/render_graph_phase_gate.rs
 expression: pass_order
 ---
 [

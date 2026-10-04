@@ -94,7 +94,7 @@ gpu-render-execute:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-render-phase-gate:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-render --test render_graph_phase_gate --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-render --test integration -- render_graph_phase_gate::
 
 # native timestamp collector and optional Tracy reporting
 [group("gpu"), group("mac"), group("all")]

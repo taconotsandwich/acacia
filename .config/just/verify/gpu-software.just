@@ -106,7 +106,7 @@ gpu-software-render-execute:
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-render-phase-gate:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-render --test render_graph_phase_gate --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-render --test integration -- render_graph_phase_gate::
 
 # native timestamp collector and optional Tracy reporting
 [group("gpu-software"), group("linux")]

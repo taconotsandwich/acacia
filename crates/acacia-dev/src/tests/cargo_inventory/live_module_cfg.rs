@@ -44,6 +44,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             ("acacia-net", "rpc", "with_authority", "+authority"),
             ("acacia-obj", "import", "mesh_feature", "+mesh"),
             (
+                "acacia-render",
+                "integration",
+                "shader_registry",
+                "+shader-authoring",
+            ),
+            (
                 "acacia-script-cs",
                 "script_lifecycle",
                 "ui_presentation",
