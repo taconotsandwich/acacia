@@ -52,10 +52,12 @@ up() {
     fi
     top="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
     iid="$(mktemp)"
-    podman build --quiet --iidfile "$iid" --tag acacia-android-device \
+    # Docker format: the OCI format drops the Containerfile's SHELL, and
+    # with it pipefail.
+    podman build --quiet --format docker --iidfile "$iid" --tag acacia-android-device \
         --file "$top/containers/android/Containerfile" "$top" >/dev/null \
         || die "the image build failed; without --quiet, podman shows each step:" \
-            "podman build --tag acacia-android-device --file $top/containers/android/Containerfile $top"
+            "podman build --format docker --tag acacia-android-device --file $top/containers/android/Containerfile $top"
     image="$(<"$iid")"
     image="${image#sha256:}"
     [[ -n "$image" ]] || die "podman build wrote no image ID"

@@ -45,10 +45,12 @@ common="$(git -C "$top" rev-parse --path-format=absolute --git-common-dir)"
 
 iid="$(mktemp)"
 trap 'rm -f "$iid"' EXIT
-podman build --quiet --iidfile "$iid" --tag acacia-fedora \
+# Docker format: the OCI format drops the Containerfile's SHELL, and
+# with it pipefail.
+podman build --quiet --format docker --iidfile "$iid" --tag acacia-fedora \
     --file "$top/containers/fedora/Containerfile" "$top" >/dev/null \
     || die "the image build failed; without --quiet, podman shows each step:" \
-        "podman build --tag acacia-fedora --file $top/containers/fedora/Containerfile $top"
+        "podman build --format docker --tag acacia-fedora --file $top/containers/fedora/Containerfile $top"
 image="$(<"$iid")"
 image="${image#sha256:}"
 [[ -n "$image" ]] || die "podman build wrote no image ID"
