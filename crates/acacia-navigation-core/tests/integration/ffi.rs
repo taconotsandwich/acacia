@@ -10,13 +10,9 @@ use std::path::Path;
 use acacia_navigation_core::ffi::DOMAIN_FFI_EXPORTS;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
-#[path = "ffi/handle.rs"]
 mod handle;
-#[path = "ffi/streaming.rs"]
 mod streaming;
-#[path = "ffi/test_fixtures.rs"]
 mod test_fixtures;
-#[path = "ffi/world.rs"]
 mod world;
 
 #[test]

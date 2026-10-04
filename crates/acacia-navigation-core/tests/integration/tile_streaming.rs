@@ -178,8 +178,6 @@ impl TileSource for CountingSource {
     }
 }
 
-#[path = "tile_streaming/policy.rs"]
 mod policy;
 
-#[path = "tile_streaming/concurrency.rs"]
 mod concurrency;

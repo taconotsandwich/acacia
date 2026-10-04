@@ -61,6 +61,7 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "static_emit",
                 "all(+mesh,-animation)",
             ),
+            ("acacia-navigation-core", "integration", "ffi", "+ffi"),
             ("acacia-net", "rpc", "with_authority", "+authority"),
             ("acacia-obj", "import", "mesh_feature", "+mesh"),
             (

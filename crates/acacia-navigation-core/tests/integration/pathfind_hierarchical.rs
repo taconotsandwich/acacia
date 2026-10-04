@@ -335,8 +335,6 @@ fn rewrite_portal_trailer(
 // Tests
 // ---------------------------------------------------------------------------
 
-#[path = "pathfind_hierarchical/clusters.rs"]
 mod clusters;
 
-#[path = "pathfind_hierarchical/comparisons.rs"]
 mod comparisons;
