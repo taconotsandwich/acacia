@@ -13,9 +13,10 @@
 //! exports. The descriptors they are generated from live beside them in
 //! `api/line_renderer.toml` and `api/trail_renderer.toml`, registered with
 //! acacia-bindgen through `API_SOURCE_DIRS`. The table below is the crate's
-//! side of the [`acacia_scripting_core::domain_ffi`] contract: `tests/ffi.rs`
-//! asserts it names every export this crate declares. Both descriptor domains
-//! share one table because the contract allows a crate exactly one.
+//! side of the [`acacia_scripting_core::domain_ffi`] contract:
+//! `tests/integration/ffi.rs` asserts it names every export this crate
+//! declares. Both descriptor domains share one table because the contract
+//! allows a crate exactly one.
 
 mod line_renderer;
 pub use line_renderer::{

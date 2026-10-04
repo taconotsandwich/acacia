@@ -14,9 +14,7 @@ use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 // Two descriptor domains share this target, so the cases stay in a module
 // each rather than being `include!`d into one namespace: both halves declare
 // their own `setup_world` and `reset_dispatch_state`.
-#[path = "ffi/line_renderer.rs"]
 mod line_renderer;
-#[path = "ffi/trail_renderer.rs"]
 mod trail_renderer;
 
 /// The domain FFI contract: the export table is complete by construction, so

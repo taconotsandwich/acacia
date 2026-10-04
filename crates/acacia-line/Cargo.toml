@@ -32,13 +32,3 @@ acacia-shader = { path = "../acacia-shader" }
 glam = { workspace = true }
 bytemuck = { workspace = true }
 tracing = { workspace = true }
-
-[[test]]
-name = "ffi"
-path = "tests/ffi.rs"
-required-features = ["ffi"]
-
-[[test]]
-name = "shader_registry"
-path = "tests/shader_registry.rs"
-required-features = ["shader-authoring"]
