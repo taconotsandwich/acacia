@@ -17,6 +17,9 @@ ffmpeg-next = { version = "9", default-features = false, features = [
 ], optional = true }
 serde_json.workspace = true
 
+[dev-dependencies]
+acacia-browser-test-support = { path = "../acacia-browser-test-support" }
+
 [[bin]]
 name = "acacia-video-fixtures"
 path = "src/main.rs"

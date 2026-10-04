@@ -13,17 +13,18 @@
 //! What is left is still worth having and is what this file does: ask a real
 //! browser, over a real secure context, whether it decodes the profile the
 //! contract guarantees, and hold its answer to the one invariant an answer can
-//! violate. A host with no browser automation prints a named not-run row
-//! rather than passing quietly.
+//! violate. The browser is the pinned Chrome for Testing that
+//! `ACACIA_CHROME_FOR_TESTING_PATH` names; a host that has not set it prints a
+//! named not-run row rather than passing quietly.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
+
+use acacia_browser_test_support::{chrome_for_testing, Browser, Launch, Missing};
 
 /// The AV1 profile the media contract guarantees: Main, level 3.0, 8-bit.
 const AV1_CODEC: &str = "av01.0.04M.08";
@@ -39,25 +40,34 @@ const SPECIFIC_ACCELERATIONS: [&str; 2] = ["prefer-hardware", "prefer-software"]
 /// A browser refusing the union and then accepting a member of it is the only
 /// claim it can make incoherently, and therefore the only one worth asserting.
 const ANY_ACCELERATION: &str = "no-preference";
-
-const BROWSER_TOOL: &str = "agent-browser";
+/// How long the probe page may take to load.
+const READY: Duration = Duration::from_secs(30);
 
 #[test]
 fn the_browser_states_whether_it_decodes_the_guaranteed_profile_and_the_statement_is_coherent() {
-    let Some(tool) = browser_tool() else {
-        println!(
-            "backend webcodecs: not run, {BROWSER_TOOL} is not on PATH, so no browser answered"
-        );
-        return;
+    let chrome = match chrome_for_testing() {
+        Ok(chrome) => chrome,
+        Err(missing @ Missing::NotConfigured) => {
+            println!("backend webcodecs: not run, {missing}");
+            return;
+        }
+        Err(missing) => panic!("{missing}"),
     };
     let page = ProbePage::serve();
+    // The browser closes before the page stops serving, so no connection it
+    // holds open keeps the page's thread waiting.
     let report = {
-        let _browser = BrowserSession::open(&tool, &page.url());
-        evaluate(&tool, &probe_script())
+        let mut browser = Browser::launch(&chrome, Launch::default());
+        browser.navigate(&page.url());
+        browser.wait_for("document.title === \"webcodecs probe\"", READY);
+        browser.evaluate(&probe_script())
     };
 
+    let report = report
+        .as_str()
+        .unwrap_or_else(|| panic!("the probe returned {report}, which is not a string"));
     let report: serde_json::Value =
-        serde_json::from_str(&report).expect("the probe returns one JSON object");
+        serde_json::from_str(report).expect("the probe returns one JSON object");
     assert_eq!(
         report["secure"], true,
         "WebCodecs is gated on a secure context, so an insecure page would measure the harness \
@@ -170,62 +180,7 @@ fn respond(mut stream: TcpStream, body: &str) {
     let _ = stream.flush();
 }
 
-/// The browser, closed however the test leaves.
-///
-/// `agent-browser` keeps one browser alive between invocations, so a failing
-/// assertion that skipped the close would leave it running.
-struct BrowserSession<'a> {
-    tool: &'a Path,
-}
-
-impl<'a> BrowserSession<'a> {
-    fn open(tool: &'a Path, url: &str) -> Self {
-        run(tool, &["open", url]);
-        Self { tool }
-    }
-}
-
-impl Drop for BrowserSession<'_> {
-    fn drop(&mut self) {
-        let _ = Command::new(self.tool).arg("close").output();
-    }
-}
-
-fn evaluate(tool: &Path, script: &str) -> String {
-    let raw = run(tool, &["eval", script]);
-    // `eval` prints the value the way JavaScript would show it, so a string
-    // result arrives quoted and escaped. The probe returns one JSON string, so
-    // the outer layer is peeled here rather than in the page.
-    serde_json::from_str::<String>(raw.trim()).unwrap_or_else(|error| {
-        panic!("the probe returned {raw:?}, which is not a JSON string: {error}")
-    })
-}
-
-fn run(tool: &Path, args: &[&str]) -> String {
-    let output = Command::new(tool)
-        .args(args)
-        .output()
-        .unwrap_or_else(|error| panic!("run {} {:?}: {error}", tool.display(), args));
-    assert!(
-        output.status.success(),
-        "{} {:?} failed: {}",
-        tool.display(),
-        args,
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8_lossy(&output.stdout).into_owned()
-}
-
-fn browser_tool() -> Option<PathBuf> {
-    std::env::var_os("PATH")
-        .map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
-        .unwrap_or_default()
-        .into_iter()
-        .map(|directory| directory.join(BROWSER_TOOL))
-        .find(|candidate| candidate.is_file())
-}
-
-/// Asked in the page, because `isConfigSupported` is a promise and the tool
+/// Asked in the page, because `isConfigSupported` is a promise and the browser
 /// evaluates one expression.
 ///
 /// Built from the constants above so the profile the browser is asked about
