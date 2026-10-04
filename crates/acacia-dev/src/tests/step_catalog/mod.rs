@@ -28,6 +28,7 @@ pub(crate) fn fixture_test(name: &str, custom: bool) -> InventoryTarget {
         },
         required_features: BTreeSet::from(["gated".to_string()]),
         source_feature_gate: None,
+        module_feature_gates: BTreeMap::new(),
         tested_by_default: true,
         benched_by_default: false,
         uses_libtest_harness: !custom,
@@ -51,6 +52,7 @@ pub(crate) fn fixture_target(
         kind,
         required_features: BTreeSet::new(),
         source_feature_gate: None,
+        module_feature_gates: BTreeMap::new(),
         doctest: false,
     }
 }

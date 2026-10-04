@@ -61,7 +61,10 @@ pub(crate) struct CargoCommandSelection<'a> {
 #[derive(Debug, Default)]
 pub(crate) struct CommandSelection<'a> {
     pub(crate) cargo: CargoCommandSelection<'a>,
-    pub(crate) filter: Option<&'a str>,
+    /// The positional libtest filters, in order; a test runs if it matches
+    /// any of them.
+    pub(crate) filters: Vec<&'a str>,
+    /// Whether the first filter is Cargo's TESTNAME before `--`.
     pub(crate) filter_before_harness: bool,
     pub(crate) exact: bool,
     pub(crate) ignored_only: bool,
@@ -456,17 +459,19 @@ fn record_filter<'a>(
     if filter.is_empty() {
         return Err("libtest command contains an empty positional filter".to_owned());
     }
-    if let Some(previous) = selection.filter.replace(filter) {
-        if previous == filter {
-            return Err(format!(
-                "libtest command duplicates positional filter `{filter}`"
-            ));
-        }
+    if selection.filters.contains(&filter) {
         return Err(format!(
-            "libtest command contains multiple positional filters `{previous}` and `{filter}`"
+            "libtest command duplicates positional filter `{filter}`"
         ));
     }
-    selection.filter_before_harness = before_harness;
+    if before_harness && selection.filter_before_harness {
+        return Err(format!(
+            "libtest command contains multiple positional filters `{}` and `{filter}`",
+            selection.filters[0]
+        ));
+    }
+    selection.filters.push(filter);
+    selection.filter_before_harness |= before_harness;
     Ok(())
 }
 

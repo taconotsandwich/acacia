@@ -31,6 +31,9 @@ pub(crate) struct InventoryTarget {
     pub(crate) kind: InventoryKind,
     pub(crate) required_features: BTreeSet<String>,
     pub(crate) source_feature_gate: Option<FeaturePredicate>,
+    /// The feature gates of a libtest integration test's top-level modules,
+    /// by module name; empty for every other kind.
+    pub(crate) module_feature_gates: BTreeMap<String, FeaturePredicate>,
     pub(crate) tested_by_default: bool,
     pub(crate) benched_by_default: bool,
     pub(crate) uses_libtest_harness: bool,
@@ -457,12 +460,18 @@ fn inventory_target(
     let benched_by_default = settings.benched_by_default(&kind, &target.name);
     let uses_libtest_harness = settings.uses_libtest_harness(&kind, &target.name);
     let source_gate = FeaturePredicate::load(target.src_path.as_std_path(), package_features)?;
+    let module_feature_gates = if kind == InventoryKind::IntegrationTest {
+        FeaturePredicate::load_module_gates(target.src_path.as_std_path(), package_features)?
+    } else {
+        BTreeMap::new()
+    };
     Ok(InventoryTarget {
         name: target.name.clone(),
         target_kind,
         kind,
         required_features: target.required_features.iter().cloned().collect(),
         source_feature_gate: source_gate.predicate,
+        module_feature_gates,
         tested_by_default: target.test,
         benched_by_default,
         uses_libtest_harness,

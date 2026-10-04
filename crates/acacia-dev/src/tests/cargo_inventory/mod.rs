@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "live_module_cfg.rs"]
+mod live_module_cfg;
 #[path = "live_source_cfg.rs"]
 mod live_source_cfg;
 

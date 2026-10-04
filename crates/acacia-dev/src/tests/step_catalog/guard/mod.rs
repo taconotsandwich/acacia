@@ -1,7 +1,7 @@
 use super::*;
 use crate::cargo_inventory::{FeaturePredicate, InventoryKind, InventoryPackage};
 use crate::step_catalog::live_catalog_steps;
-use crate::step_catalog::omissions::target_omissions;
+use crate::step_catalog::omissions::{target_omissions, validate_deferred_target_ledger_text};
 use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_target, fixture_test};
 
 fn live_inventory() -> CargoInventory {
@@ -344,4 +344,88 @@ fn every_breadth_package_must_be_executed() {
         breadth_step("breadth.acacia-pkg.full", "acacia-pkg"),
     ];
     check(&complete).unwrap();
+}
+
+/// Package `fixture`: a library and an integration test `suite` whose module
+/// `gated_module` is gated on feature `gated`.
+fn gated_module_inventory() -> CargoInventory {
+    let mut suite = fixture_target("suite", "test", InventoryKind::IntegrationTest);
+    suite.module_feature_gates = BTreeMap::from([(
+        "gated_module".to_owned(),
+        FeaturePredicate::Feature("gated".to_owned()),
+    )]);
+    fixture_inventory(vec![
+        fixture_target("fixture", "lib", InventoryKind::Library),
+        suite,
+    ])
+}
+
+/// The module check over one step per entry, each running
+/// `cargo test -p fixture` with those arguments.
+fn module_check(commands: &[&[&str]]) -> Result<(), String> {
+    let inventory = gated_module_inventory();
+    let steps = commands
+        .iter()
+        .enumerate()
+        .map(|(index, args)| {
+            let command = [&["cargo", "test", "-p", "fixture"][..], args].concat();
+            catalog_step(&format!("fixture.step-{index}"), None, &command)
+        })
+        .collect::<Vec<_>>();
+    module_coverage(
+        &inventory,
+        &cargo_tests(&inventory, &steps).expect("cargo test steps"),
+    )
+}
+
+#[test]
+fn every_gated_module_of_an_executed_suite_must_be_reached() {
+    let unreached: &[&[&[&str]]] = &[
+        // The default features compile the module out.
+        &[&[]],
+        // A step that only builds the suite does not run it.
+        &[&[], &["--features", "gated", "--no-run"]],
+        // A filter reaches the module only if it starts with `gated_module::`.
+        &[&["--features", "gated", "--", "gated_module"]],
+        &[&["--features", "gated", "--", "suite::gated_module::"]],
+        // Without `--exact`, a skip excludes every test path containing it.
+        &[&["--features", "gated", "--", "--skip", "gated"]],
+    ];
+    for commands in unreached {
+        assert_eq!(
+            module_check(commands),
+            Err("feature-gated test modules that no test-bearing cargo test step reaches: [\"fixture test:suite module gated_module (+gated)\"]".to_owned()),
+            "{commands:?}"
+        );
+    }
+
+    let reached: &[&[&[&str]]] = &[
+        &[&["--features", "gated"]],
+        &[
+            &[],
+            &["--features", "gated", "--", "other::", "gated_module::case"],
+        ],
+        &[&["--features", "gated", "--", "--skip", "gated", "--exact"]],
+    ];
+    for commands in reached {
+        assert_eq!(module_check(commands), Ok(()), "{commands:?}");
+    }
+}
+
+#[test]
+fn a_deferred_suite_is_exempt_from_the_module_check() {
+    let inventory = gated_module_inventory();
+    let steps = [catalog_step(
+        "fixture.step",
+        None,
+        &["cargo", "test", "-p", "fixture", "--lib"],
+    )];
+    let tests = cargo_tests(&inventory, &steps).expect("cargo test steps");
+    assert!(validate_deferred_target_ledger_text(
+        &inventory,
+        &covered_targets(&inventory, &tests),
+        "fixture:test:suite\tDeferred until a step runs its gated module.\n",
+    )
+    .is_empty());
+    assert_eq!(module_coverage(&inventory, &tests), Ok(()));
 }

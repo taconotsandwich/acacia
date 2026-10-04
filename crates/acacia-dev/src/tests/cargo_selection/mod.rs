@@ -57,6 +57,7 @@ fn selection_target(
         kind,
         required_features: BTreeSet::new(),
         source_feature_gate: None,
+        module_feature_gates: BTreeMap::new(),
         tested_by_default,
         benched_by_default,
         uses_libtest_harness,

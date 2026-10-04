@@ -50,6 +50,7 @@ fn target(
             .map(|feature| (*feature).to_owned())
             .collect(),
         source_feature_gate: None,
+        module_feature_gates: BTreeMap::new(),
         tested_by_default: true,
         benched_by_default: false,
         uses_libtest_harness: true,

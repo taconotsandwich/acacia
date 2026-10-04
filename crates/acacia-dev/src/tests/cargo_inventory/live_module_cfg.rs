@@ -1,0 +1,51 @@
+use super::*;
+
+#[test]
+fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
+    let inventory =
+        CargoInventory::workspace(&crate::workspace_root().unwrap()).expect("live inventory");
+    let mut gates = inventory
+        .packages
+        .iter()
+        .flat_map(|(package, metadata)| {
+            metadata.targets.iter().flat_map(move |target| {
+                target
+                    .module_feature_gates
+                    .iter()
+                    .map(move |(module, predicate)| {
+                        (
+                            package.as_str(),
+                            target.name.as_str(),
+                            module.as_str(),
+                            predicate.canonical(),
+                        )
+                    })
+            })
+        })
+        .collect::<Vec<_>>();
+    gates.sort();
+    assert_eq!(
+        gates,
+        [
+            (
+                "acacia-dylib",
+                "phase_gate",
+                "native_importer_provenance",
+                "+native-importer",
+            ),
+            ("acacia-fbx", "import", "mesh_feature", "+mesh"),
+            ("acacia-fbx", "import", "no_mesh_feature", "-mesh"),
+            ("acacia-net", "rpc", "with_authority", "+authority"),
+            ("acacia-obj", "import", "mesh_feature", "+mesh"),
+            (
+                "acacia-script-cs",
+                "script_lifecycle",
+                "ui_presentation",
+                "+acacia-ui",
+            ),
+        ]
+        .map(|(package, target, module, canonical)| {
+            (package, target, module, canonical.to_owned())
+        })
+    );
+}

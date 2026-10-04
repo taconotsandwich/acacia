@@ -4,7 +4,7 @@ use acacia_validation::{ConfigurationIdentity, ConfigurationReachability};
 
 use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget};
 use crate::cargo_selection::{
-    cargo_command_selection, custom_harness_command_selection, enabled_features,
+    cargo_command_selection, custom_harness_command_selection, enabled_features, reaches_module,
     selects_custom_harness, target_selected_by, CargoSelectionCommand, CommandSelection,
 };
 use crate::step_catalog::CatalogStep;
@@ -46,6 +46,21 @@ pub(super) fn feature_configurations(
                     package_name,
                     target,
                     format!("source={}", predicate.canonical()),
+                    reachable,
+                )?);
+            }
+            for (module, predicate) in &target.module_feature_gates {
+                if predicate.is_implied_by_required_features(&target.required_features) {
+                    continue;
+                }
+                let reachable = reaches.iter().any(|reach| {
+                    reach.reaches(package_name, target)
+                        && reaches_module(&reach.selection, &reach.enabled, module, predicate)
+                });
+                configurations.push(configuration(
+                    package_name,
+                    target,
+                    format!("module={module};source={}", predicate.canonical()),
                     reachable,
                 )?);
             }

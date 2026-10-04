@@ -56,22 +56,6 @@ fn harness_grammar_rejects_unknown_or_unconsumed_arguments() {
         &["test", "-p", "fixture", "--", "--nocapture=true"],
         &["test", "-p", "fixture", "--", "--test-threads"],
         &["test", "-p", "fixture", "--", "--test-threads", "--exact"],
-        &[
-            "test",
-            "-p",
-            "fixture",
-            "--",
-            "first-filter",
-            "second-filter",
-        ],
-        &[
-            "test",
-            "-p",
-            "fixture",
-            "cargo-filter",
-            "--",
-            "harness-filter",
-        ],
     ];
 
     for args in cases {
@@ -247,7 +231,7 @@ fn package_scope_and_source_overrides_are_retained() {
 fn current_catalog_test_shapes_remain_modeled() {
     let cargo_filter =
         command_selection(&["test", "-p", "acacia-editor", "--lib", "protocol::tests::"]).unwrap();
-    assert_eq!(cargo_filter.filter, Some("protocol::tests::"));
+    assert_eq!(cargo_filter.filters, ["protocol::tests::"]);
     assert!(cargo_filter.filter_before_harness);
 
     let harness_filter = command_selection(&[
@@ -264,7 +248,7 @@ fn current_catalog_test_shapes_remain_modeled() {
         "--skip=known_flake",
     ])
     .unwrap();
-    assert_eq!(harness_filter.filter, Some("gpu_smoke"));
+    assert_eq!(harness_filter.filters, ["gpu_smoke"]);
     assert!(!harness_filter.filter_before_harness);
     assert!(harness_filter.exact);
     assert!(harness_filter.ignored_only);
@@ -284,6 +268,54 @@ fn current_catalog_test_shapes_remain_modeled() {
     ])
     .unwrap();
     assert_eq!(custom.tags, Some("@fixture-only"));
+}
+
+#[test]
+fn positional_filters_after_the_separator_are_kept_in_order() {
+    let two = command_selection(&["test", "-p", "fixture", "--", "first::", "second::"]).unwrap();
+    assert_eq!(two.filters, ["first::", "second::"]);
+    assert!(!two.filter_before_harness);
+
+    let three = command_selection(&[
+        "test", "-p", "fixture", "--", "c::", "--exact", "a::", "b::",
+    ])
+    .unwrap();
+    assert_eq!(three.filters, ["c::", "a::", "b::"]);
+    assert!(three.exact);
+
+    // Cargo's TESTNAME comes first and counts as one more filter.
+    let testname = command_selection(&[
+        "test",
+        "-p",
+        "fixture",
+        "cargo::",
+        "--",
+        "harness::",
+        "other::",
+    ])
+    .unwrap();
+    assert_eq!(testname.filters, ["cargo::", "harness::", "other::"]);
+    assert!(testname.filter_before_harness);
+}
+
+#[test]
+fn duplicate_filters_and_a_second_testname_fail_closed() {
+    for (args, expected) in [
+        (
+            &["test", "-p", "fixture", "--", "same", "other", "same"][..],
+            "libtest command duplicates positional filter `same`",
+        ),
+        (
+            &["test", "-p", "fixture", "same", "--", "same"],
+            "libtest command duplicates positional filter `same`",
+        ),
+        (
+            &["test", "-p", "fixture", "first", "second"],
+            "libtest command contains multiple positional filters `first` and `second`",
+        ),
+    ] {
+        assert_eq!(command_selection(args).unwrap_err(), expected, "{args:?}");
+    }
 }
 
 #[test]
@@ -333,7 +365,7 @@ fn modeled_libtest_value_options_do_not_become_filters() {
     ])
     .unwrap();
 
-    assert_eq!(selection.filter, None);
+    assert!(selection.filters.is_empty());
     assert!(selection.include_ignored);
     assert_eq!(selection.format, Some("pretty"));
     assert_eq!(selection.color, Some("never"));

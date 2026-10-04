@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::cargo_inventory::{CargoInventory, InventoryPackage};
 use crate::cargo_selection::{
     command_selection, custom_harness_command_selection, default_executing_targets,
-    enabled_features, explicitly_selected_targets, resolved_target, selects_custom_harness,
-    CargoCommandSelection, CargoTargetSelector, ExecutingTarget, ResolvedTargetSelection,
+    enabled_features, explicitly_selected_targets, reaches_module, resolved_target,
+    selects_custom_harness, CargoCommandSelection, CargoTargetSelector, CommandSelection,
+    ExecutingTarget, ResolvedTargetSelection,
 };
 
 use super::{
@@ -24,6 +25,9 @@ pub(crate) struct CargoTest {
     /// after `--` itself.
     pub(crate) custom: bool,
     pub(crate) targets: BTreeSet<ExecutingTarget>,
+    /// The feature-gated modules of its integration targets that it runs, as
+    /// (target, module).
+    pub(crate) modules: BTreeSet<(String, String)>,
 }
 
 /// What a cargo test step runs, or why the workspace cannot run it as
@@ -142,11 +146,56 @@ fn classify(
             return Err(errors);
         }
     }
+    let modules = reached_modules(package, &targets, &selection, &enabled)?;
     Ok(CargoTest {
         package: (*package_name).to_owned(),
         custom,
         targets,
+        modules,
     })
+}
+
+/// The gated modules of the integration targets a step executes that it
+/// runs, as (target, module). A filter that selects a module the enabled
+/// features compile out is an error.
+fn reached_modules(
+    package: &InventoryPackage,
+    targets: &BTreeSet<ExecutingTarget>,
+    selection: &CommandSelection<'_>,
+    enabled: &BTreeSet<String>,
+) -> Result<BTreeSet<(String, String)>, Vec<String>> {
+    let executed = package.targets.iter().filter(|metadata| {
+        targets
+            .iter()
+            .any(|target| target_matches(target, metadata))
+    });
+    let mut modules = BTreeSet::new();
+    let mut errors = Vec::new();
+    for target in executed {
+        for (module, predicate) in &target.module_feature_gates {
+            if reaches_module(selection, enabled, module, predicate) {
+                modules.insert((target.name.clone(), module.clone()));
+            } else if !predicate.matches(enabled) {
+                let prefix = format!("{module}::");
+                for filter in selection
+                    .filters
+                    .iter()
+                    .filter(|filter| filter.starts_with(&prefix))
+                {
+                    errors.push(format!(
+                        "suite test:{} module `{module}` selected by filter `{filter}` is disabled by source feature cfg `{}`, enabled features are {enabled:?}",
+                        target.name,
+                        predicate.canonical()
+                    ));
+                }
+            }
+        }
+    }
+    if errors.is_empty() {
+        Ok(modules)
+    } else {
+        Err(errors)
+    }
 }
 
 /// The targets named selectors execute. Each named selector must match a

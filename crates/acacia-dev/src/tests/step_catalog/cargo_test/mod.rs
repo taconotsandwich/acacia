@@ -1,5 +1,5 @@
 use super::*;
-use crate::cargo_inventory::InventoryKind;
+use crate::cargo_inventory::{FeaturePredicate, InventoryKind};
 use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_target, fixture_test};
 
 /// Package `fixture`: a library, an example, and a custom-harness test gated
@@ -28,6 +28,7 @@ fn runs(custom: bool, targets: &[ExecutingTarget]) -> Option<Result<CargoTest, V
         package: "fixture".to_owned(),
         custom,
         targets: targets.iter().cloned().collect(),
+        modules: BTreeSet::new(),
     }))
 }
 
@@ -233,5 +234,41 @@ fn named_selectors_must_reach_a_target() {
             &["cargo", "test", "-p", "fixture", "--bin", "tool", "--lib"]
         ),
         "fixture.step: Cargo metadata has no target matching bin:tool"
+    );
+}
+
+#[test]
+fn a_filter_cannot_select_a_module_the_enabled_features_compile_out() {
+    let mut suite = fixture_target("suite", "test", InventoryKind::IntegrationTest);
+    suite.module_feature_gates = BTreeMap::from([(
+        "gated_module".to_owned(),
+        FeaturePredicate::Feature("gated".to_owned()),
+    )]);
+    let inventory = fixture_inventory(vec![suite]);
+    let classified = |features: &[&str]| {
+        let command = [
+            &["cargo", "test", "-p", "fixture", "--test", "suite"][..],
+            features,
+            &["--", "gated_module::case"],
+        ]
+        .concat();
+        cargo_test(&inventory, &catalog_step("fixture.step", None, &command))
+    };
+
+    assert_eq!(
+        classified(&[]),
+        Some(Err(vec![
+            "fixture.step: suite test:suite module `gated_module` selected by filter `gated_module::case` is disabled by source feature cfg `+gated`, enabled features are {}"
+                .to_owned()
+        ]))
+    );
+    assert_eq!(
+        classified(&["--features", "gated"]),
+        Some(Ok(CargoTest {
+            package: "fixture".to_owned(),
+            custom: false,
+            targets: BTreeSet::from([ExecutingTarget::IntegrationTest("suite".to_owned())]),
+            modules: BTreeSet::from([("suite".to_owned(), "gated_module".to_owned())]),
+        }))
     );
 }

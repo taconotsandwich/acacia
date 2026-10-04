@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 
-use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryPackage, InventoryTarget};
+use crate::cargo_inventory::{
+    CargoInventory, FeaturePredicate, InventoryKind, InventoryPackage, InventoryTarget,
+};
 
 #[path = "cargo_selection/command.rs"]
 mod command;
@@ -152,6 +154,27 @@ pub(crate) fn default_executing_targets(
         }
     }
     selected
+}
+
+/// Whether a step that executes an integration target, with `selection`
+/// and the `enabled` features, runs that target's module `module` gated on
+/// `predicate`: the features build it, the step has no filter or one that
+/// starts with `module::`, and, unless `--exact`, no skip is a substring of
+/// `module::`. A filter that only might match the module does not count.
+pub(crate) fn reaches_module(
+    selection: &CommandSelection<'_>,
+    enabled: &BTreeSet<String>,
+    module: &str,
+    predicate: &FeaturePredicate,
+) -> bool {
+    let prefix = format!("{module}::");
+    predicate.matches(enabled)
+        && (selection.filters.is_empty()
+            || selection
+                .filters
+                .iter()
+                .any(|filter| filter.starts_with(&prefix)))
+        && (selection.exact || !selection.skips.iter().any(|skip| prefix.contains(skip)))
 }
 
 pub(crate) fn explicitly_selected_targets(
