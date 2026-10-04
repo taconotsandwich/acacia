@@ -4,9 +4,9 @@ use crate::system::function_system::IntoSystem;
 use crate::world_access::WorldAccess;
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicUsize, Ordering};
-#[cfg(feature = "std")]
+#[cfg(feature = "parallel")]
 use core::time::Duration;
-#[cfg(feature = "std")]
+#[cfg(feature = "parallel")]
 use std::sync::mpsc::sync_channel;
 use std::sync::Mutex;
 

@@ -45,7 +45,7 @@ fn ordinary_components_reject_both_toggle_values_and_preserve_every_instance() {
 fn a_dynamic_registration_cannot_grant_enableability_to_a_rust_type() {
     let mut world = World::new();
     let id = world.register_component::<Data>("Data");
-    let rejected = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    let rejected = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
         world
             .component_registry_mut()
             .register_dynamic_enablement(id);
