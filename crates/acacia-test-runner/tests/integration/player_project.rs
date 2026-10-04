@@ -1,5 +1,3 @@
-#![cfg(feature = "build")]
-
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -8,11 +6,8 @@ use std::{
 use acacia_test::{FailureKind, TestHost, TestStatus};
 use acacia_test_runner::{TestRunRequest, TestTarget};
 
-#[path = "support/project.rs"]
-mod project_support;
-
-#[path = "support/import_worker.rs"]
-mod import_worker;
+use crate::support::import_worker;
+use crate::support::project as project_support;
 
 #[test]
 #[ignore = "builds a real desktop Player bundle and executes its packed startup world"]

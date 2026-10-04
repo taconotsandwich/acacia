@@ -70,7 +70,7 @@ coreclr-runtime-api-probe:
 [env("CARGO_BUILD_JOBS", "3")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test managed_project -- --ignored --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_project:: --ignored --test-threads=1
 
 # managed authoring routes and rejected startup cleanup
 [group("test-framework"), group("all")]
@@ -78,4 +78,4 @@ coreclr-project-tests-managed:
 [env("CARGO_BUILD_JOBS", "3")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed-editor:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test managed_editor_project -- --ignored --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_editor_project:: --ignored --test-threads=1

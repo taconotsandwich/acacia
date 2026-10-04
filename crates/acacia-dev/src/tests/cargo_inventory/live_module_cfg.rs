@@ -253,6 +253,42 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "all(+physics-3d,+runtime-render)",
             ),
             (
+                "acacia-test-runner",
+                "integration",
+                "managed_editor_project",
+                "+build",
+            ),
+            (
+                "acacia-test-runner",
+                "integration",
+                "managed_player_project",
+                "+build",
+            ),
+            (
+                "acacia-test-runner",
+                "integration",
+                "managed_project",
+                "+build",
+            ),
+            (
+                "acacia-test-runner",
+                "integration",
+                "managed_web_project",
+                "+build",
+            ),
+            (
+                "acacia-test-runner",
+                "integration",
+                "native_project",
+                "+build",
+            ),
+            (
+                "acacia-test-runner",
+                "integration",
+                "player_project",
+                "+build",
+            ),
+            (
                 "acacia-tween",
                 "integration",
                 "ffi",

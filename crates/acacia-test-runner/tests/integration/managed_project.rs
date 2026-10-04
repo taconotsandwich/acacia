@@ -1,15 +1,11 @@
-#![cfg(feature = "build")]
-
 use std::{path::Path, process::Command, time::Instant};
 
 use acacia_scripting_build::{DotnetSdk, DotnetSdkControl};
 use acacia_test::TestHost;
 use acacia_test_runner::{TestRuntime, TestTarget};
 
-#[path = "support/managed_project.rs"]
-mod managed_project;
-#[path = "support/project.rs"]
-mod project_support;
+use crate::support::managed_project;
+use crate::support::project as project_support;
 
 #[test]
 #[ignore = "builds a managed project and isolated native play worker; run explicitly for qualification"]

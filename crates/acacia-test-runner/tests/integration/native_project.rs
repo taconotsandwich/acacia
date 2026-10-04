@@ -1,5 +1,3 @@
-#![cfg(feature = "build")]
-
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -8,8 +6,7 @@ use std::{
 use acacia_test::{FailureKind, TestEvent, TestLanguage, TestResult, TestStatus};
 use acacia_test_runner::TestRunRequest;
 
-#[path = "support/project.rs"]
-mod project_support;
+use crate::support::project as project_support;
 
 /// Exercises authoring, generated project linkage, IPC, and the real App schedule.
 #[test]

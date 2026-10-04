@@ -1,14 +1,9 @@
-#![cfg(feature = "build")]
-
 use acacia_test::TestHost;
 use acacia_test_runner::{TestRuntime, TestTarget};
 
-#[path = "support/import_worker.rs"]
-mod import_worker;
-#[path = "support/managed_project.rs"]
-mod managed_project;
-#[path = "support/project.rs"]
-mod project_support;
+use crate::support::import_worker;
+use crate::support::managed_project;
+use crate::support::project as project_support;
 
 #[test]
 #[ignore = "builds a real managed desktop Player and executes its packed startup world"]

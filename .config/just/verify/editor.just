@@ -81,4 +81,4 @@ editor-project-tests-authoring: import-fixture-worker
 [env("CARGO_BUILD_JOBS", "3")]
 [env("CARGO_INCREMENTAL", "0")]
 editor-project-tests-native:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test native_project -- --ignored --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- native_project:: --ignored --test-threads=1

@@ -1,17 +1,11 @@
-#![cfg(feature = "build")]
-
 use std::{fs, path::Path};
 
 use acacia_test::{FailureKind, TestHost, TestLanguage, TestStatus};
 use acacia_test_runner::TestRunRequest;
 
-#[path = "support/import_worker.rs"]
-mod import_worker;
-#[allow(dead_code)]
-#[path = "support/managed_project.rs"]
-mod managed_project;
-#[path = "support/project.rs"]
-mod project_support;
+use crate::support::import_worker;
+use crate::support::managed_project;
+use crate::support::project as project_support;
 
 #[test]
 #[ignore = "builds a managed project and exercises typed Editor routes over its loaded assembly"]

@@ -40,12 +40,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         "acacia-script-cs:nativeaot_hosting:+dotnet",
         "acacia-script-cs:script_lifecycle:+dotnet",
         "acacia-scripting-ffi:collections_ffi_smoke:+acacia-collections",
-        "acacia-test-runner:managed_editor_project:+build",
-        "acacia-test-runner:managed_player_project:+build",
-        "acacia-test-runner:managed_project:+build",
-        "acacia-test-runner:managed_web_project:+build",
-        "acacia-test-runner:native_project:+build",
-        "acacia-test-runner:player_project:+build",
         "acacia-tilemap:collision_integration:+physics-2d",
         "acacia-tilemap:headless_asset_server:all(+physics-2d,-render)",
     ]);

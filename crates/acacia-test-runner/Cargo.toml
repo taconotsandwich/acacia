@@ -22,27 +22,3 @@ acacia-validation = { path = "../acacia-validation" }
 [dev-dependencies]
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 image.workspace = true
-
-[[test]]
-name = "managed_project"
-required-features = ["build"]
-
-[[test]]
-name = "managed_editor_project"
-required-features = ["build"]
-
-[[test]]
-name = "managed_player_project"
-required-features = ["build"]
-
-[[test]]
-name = "managed_web_project"
-required-features = ["build"]
-
-[[test]]
-name = "native_project"
-required-features = ["build"]
-
-[[test]]
-name = "player_project"
-required-features = ["build"]
