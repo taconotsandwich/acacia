@@ -23,7 +23,8 @@ set -euo pipefail
 #   and the caller's fill any gaps.
 # - CARGO_BUILD_JOBS and RUST_TEST_THREADS, when the caller sets them.
 # - named volumes for what builds fetch: crates, NuGet packages, Gradle with
-#   AGP, ~/.android with the debug keystore, and the engine's own cache.
+#   AGP, ~/.android with the debug keystore, the engine's own cache, and the
+#   Miri sysroot.
 # - the Android device's network and ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID,
 #   while containers/android/run up has the device running.
 #
@@ -65,6 +66,7 @@ args=(
     --volume acacia-gradle:/root/.gradle
     --volume acacia-android-user:/root/.android
     --volume acacia-cache:/root/.cache/acacia
+    --volume acacia-miri:/root/.cache/miri
     --volume "$top:$top"
     --env CARGO_BUILD_JOBS
     --env RUST_TEST_THREADS

@@ -171,12 +171,13 @@ RUN set -eu \
         >>/etc/acacia-image.env \
     && rm -rf /root/.cargo/registry /root/.cargo/git /root/.rustup/downloads /root/.rustup/tmp
 
-# The miri nightly with miri and rust-src, and the sysroot `cargo miri setup`
-# builds for it into /root/.cache/miri.
+# The miri nightly with miri and rust-src. Its sysroot is built at run time,
+# into the acacia-miri volume containers/fedora/run mounts: an image layer
+# keeps file times only to the second, so a sysroot built here would never
+# match the source hash `cargo miri` computes at run time.
 RUN set -eu \
     && . /tmp/acacia/tools.env \
     && rustup toolchain install "$miri" --profile minimal --component miri --component rust-src \
-    && cargo +"$miri" miri setup \
     && printf 'ACACIA_IMAGE_MIRI=%s\n' "$miri" >>/etc/acacia-image.env \
     && rm -rf /tmp/acacia /root/.cargo/registry /root/.cargo/git /root/.rustup/downloads /root/.rustup/tmp
 
