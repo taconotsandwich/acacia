@@ -1,5 +1,3 @@
-#![cfg(all(feature = "mesh", not(feature = "animation")))]
-
 use acacia_api_desc::DescriptorKey;
 use acacia_core::AssetId;
 use acacia_model_import::{
@@ -8,6 +6,7 @@ use acacia_model_import::{
     PassthroughEncoder,
 };
 
+#[path = "support/mod.rs"]
 mod support;
 
 #[test]

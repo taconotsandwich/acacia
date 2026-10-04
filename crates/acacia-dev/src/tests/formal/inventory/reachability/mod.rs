@@ -296,7 +296,6 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
     assert_eq!(identities, [
         "acacia-import:integration-test:test:model_dirty_tracking:source=all(+import-worker-fixtures,any(+acacia-import-obj,all(+acacia-animation3d,+acacia-import-gltf)))",
         "acacia-input:integration-test:test:provider_conformance_feature:source=+test-support",
-        "acacia-model-import:integration-test:test:static_emit:source=all(+mesh,-animation)",
         "acacia-net:integration-test:test:authority:source=+authority",
         "acacia-net:integration-test:test:ffi:source=+ffi",
         "acacia-net:integration-test:test:integration:source=all(+authority,+interest,+interpolation,+prediction,+replication,+rpc)",

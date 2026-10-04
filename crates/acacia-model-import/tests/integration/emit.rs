@@ -1,11 +1,9 @@
 //! Integration tests for the shared emitter. These exercise mesh, skin, LOD,
 //! and morph output and so run under the `mesh` feature.
-#![cfg(all(feature = "mesh", feature = "animation"))]
 
-#[path = "emit/mesh_fixtures.rs"]
 mod mesh_fixtures;
-#[path = "emit/morph_binding.rs"]
 mod morph_binding;
+#[path = "support/mod.rs"]
 mod support;
 
 use std::collections::HashMap;

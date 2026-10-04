@@ -31,8 +31,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         "acacia-import:worker_process:+import-worker-fixtures",
         "acacia-input:provider_conformance_feature:+test-support",
         "acacia-light3d:shader_registry:+shader-authoring",
-        "acacia-model-import:emit:all(+animation,+mesh)",
-        "acacia-model-import:static_emit:all(+mesh,-animation)",
         "acacia-net:authority:+authority",
         "acacia-net:ffi:+ffi",
         "acacia-net:integration:all(+authority,+interest,+interpolation,+prediction,+replication,+rpc)",

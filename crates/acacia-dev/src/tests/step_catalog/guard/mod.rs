@@ -72,71 +72,135 @@ fn inventory_rejects_missing_required_features() {
 #[test]
 fn live_inverse_source_feature_gates_require_the_exact_enabled_set() {
     let inventory = live_inventory();
-    for (package, target, expected_gate, valid_args, invalid_args) in [
-        (
-            "acacia-tilemap",
+    assert_inverse_source_gate(
+        &inventory,
+        "acacia-tilemap",
+        "headless_asset_server",
+        "all(+physics-2d,-render)",
+        &[
+            "--test",
             "headless_asset_server",
-            "all(+physics-2d,-render)",
-            &[
-                "--test",
-                "headless_asset_server",
-                "--no-default-features",
-                "--features",
-                "physics-2d",
-            ][..],
-            &[
-                "--test",
-                "headless_asset_server",
-                "--features",
-                "physics-2d",
-            ][..],
-        ),
-        (
-            "acacia-model-import",
-            "static_emit",
-            "all(+mesh,-animation)",
-            &[
-                "--test",
-                "static_emit",
-                "--no-default-features",
-                "--features",
-                "mesh",
-            ][..],
-            &["--test", "static_emit", "--features", "mesh,animation"][..],
-        ),
-    ] {
-        let metadata_target = inventory.packages[package]
-            .targets
-            .iter()
-            .find(|candidate| candidate.name == target)
-            .expect("live source-gated target");
-        assert_eq!(
-            metadata_target
-                .source_feature_gate
-                .as_ref()
-                .map(FeaturePredicate::canonical)
-                .as_deref(),
-            Some(expected_gate)
-        );
+            "--no-default-features",
+            "--features",
+            "physics-2d",
+        ],
+        &[
+            "--test",
+            "headless_asset_server",
+            "--features",
+            "physics-2d",
+        ],
+    );
+}
 
-        let step = |id: &str, args: &[&str]| {
-            let mut command = vec!["cargo", "test", "-p", package];
-            command.extend_from_slice(args);
-            catalog_step(id, Some("libtest"), &command)
-        };
-        assert!(
-            cargo_tests(&inventory, &[step("fixture.source-valid", valid_args)]).is_ok(),
-            "{package}/{target} exact inverse configuration must be reachable"
-        );
-        let errors = cargo_tests(&inventory, &[step("fixture.source-disabled", invalid_args)])
-            .expect_err("a cfg-disabled suite is rejected");
-        assert!(
-            errors
-                .iter()
-                .any(|error| error.contains("disabled by source feature cfg")),
-            "no step can run cfg-disabled {package}/{target}: {errors:?}"
-        );
-    }
+#[test]
+fn live_inverse_module_feature_gates_require_the_exact_enabled_set() {
+    let inventory = live_inventory();
+    assert_inverse_module_gate(
+        &inventory,
+        "acacia-model-import",
+        "static_emit",
+        "all(+mesh,-animation)",
+        &[
+            "--test",
+            "integration",
+            "--no-default-features",
+            "--features",
+            "mesh",
+            "--",
+            "static_emit::",
+        ],
+        &[
+            "--test",
+            "integration",
+            "--features",
+            "mesh,animation",
+            "--",
+            "static_emit::",
+        ],
+    );
+}
+
+/// A live target whose source gate excludes a feature: the gate's canonical
+/// form, then the two steps of `assert_exact_inverse_steps`.
+fn assert_inverse_source_gate(
+    inventory: &CargoInventory,
+    package: &str,
+    target: &str,
+    expected_gate: &str,
+    valid_args: &[&str],
+    invalid_args: &[&str],
+) {
+    let metadata_target = inventory.packages[package]
+        .targets
+        .iter()
+        .find(|candidate| candidate.name == target)
+        .expect("live source-gated target");
+    assert_eq!(
+        metadata_target
+            .source_feature_gate
+            .as_ref()
+            .map(FeaturePredicate::canonical)
+            .as_deref(),
+        Some(expected_gate)
+    );
+    assert_exact_inverse_steps(inventory, package, target, valid_args, invalid_args);
+}
+
+/// A live `integration` test module whose gate excludes a feature: the
+/// gate's canonical form, then the two steps of `assert_exact_inverse_steps`.
+fn assert_inverse_module_gate(
+    inventory: &CargoInventory,
+    package: &str,
+    module: &str,
+    expected_gate: &str,
+    valid_args: &[&str],
+    invalid_args: &[&str],
+) {
+    let metadata_target = inventory.packages[package]
+        .targets
+        .iter()
+        .find(|candidate| candidate.name == "integration")
+        .expect("live integration target");
+    assert_eq!(
+        metadata_target
+            .module_feature_gates
+            .get(module)
+            .map(FeaturePredicate::canonical)
+            .as_deref(),
+        Some(expected_gate)
+    );
+    let suite = format!("integration::{module}");
+    assert_exact_inverse_steps(inventory, package, &suite, valid_args, invalid_args);
+}
+
+/// A step with exactly the gate's enabled set (`valid_args`) reaches the
+/// suite, and a step that also enables an excluded feature (`invalid_args`)
+/// is rejected as cfg-disabled.
+fn assert_exact_inverse_steps(
+    inventory: &CargoInventory,
+    package: &str,
+    suite: &str,
+    valid_args: &[&str],
+    invalid_args: &[&str],
+) {
+    let step = |id: &str, args: &[&str]| {
+        let mut command = vec!["cargo", "test", "-p", package];
+        command.extend_from_slice(args);
+        catalog_step(id, Some("libtest"), &command)
+    };
+    assert!(
+        cargo_tests(inventory, &[step("fixture.source-valid", valid_args)]).is_ok(),
+        "{package}/{suite} exact inverse configuration must be reachable"
+    );
+    let errors = cargo_tests(inventory, &[step("fixture.source-disabled", invalid_args)])
+        .expect_err("a cfg-disabled suite is rejected");
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("disabled by source feature cfg")),
+        "no step can run cfg-disabled {package}/{suite}: {errors:?}"
+    );
 }
 
 #[test]

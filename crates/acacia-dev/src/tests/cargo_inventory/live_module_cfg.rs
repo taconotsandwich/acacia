@@ -49,6 +49,18 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "lighting_ibl_variant",
                 "+shader-authoring",
             ),
+            (
+                "acacia-model-import",
+                "integration",
+                "emit",
+                "all(+animation,+mesh)",
+            ),
+            (
+                "acacia-model-import",
+                "integration",
+                "static_emit",
+                "all(+mesh,-animation)",
+            ),
             ("acacia-net", "rpc", "with_authority", "+authority"),
             ("acacia-obj", "import", "mesh_feature", "+mesh"),
             (

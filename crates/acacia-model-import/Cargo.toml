@@ -4,16 +4,6 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
-[[test]]
-name = "emit"
-path = "tests/emit.rs"
-required-features = ["mesh", "animation"]
-
-[[test]]
-name = "static_emit"
-path = "tests/static_emit.rs"
-required-features = ["mesh"]
-
 [features]
 default = []
 # Mesh geometry output (mesh assets, LODs, skins, morph targets). Off by
