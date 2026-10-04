@@ -148,6 +148,7 @@ pub(super) fn ios_pbxproj(
                 000000000000000000000067 /* AudioToolbox.framework */,
                 000000000000000000000068 /* CoreAudio.framework */,
                 000000000000000000000069 /* AVFAudio.framework */,
+                00000000000000000000006A /* CoreMIDI.framework */,
             );
             name = Frameworks;
             sourceTree = "<group>";
@@ -294,6 +295,13 @@ pub(super) fn ios_pbxproj(
             path = System/Library/Frameworks/AVFAudio.framework;
             sourceTree = SDKROOT;
         }};
+        00000000000000000000006A /* CoreMIDI.framework */ = {{
+            isa = PBXFileReference;
+            lastKnownFileType = wrapper.framework;
+            name = CoreMIDI.framework;
+            path = System/Library/Frameworks/CoreMIDI.framework;
+            sourceTree = SDKROOT;
+        }};
         000000000000000000000050 /* main.m in Sources */ = {{
             isa = PBXBuildFile;
             fileRef = 000000000000000000000040 /* main.m */;
@@ -351,6 +359,10 @@ pub(super) fn ios_pbxproj(
             isa = PBXBuildFile;
             fileRef = 000000000000000000000069 /* AVFAudio.framework */;
         }};
+        00000000000000000000007A /* CoreMIDI.framework in Frameworks */ = {{
+            isa = PBXBuildFile;
+            fileRef = 00000000000000000000006A /* CoreMIDI.framework */;
+        }};
         000000000000000000000010 /* Sources */ = {{
             isa = PBXSourcesBuildPhase;
             buildActionMask = 2147483647;
@@ -372,6 +384,7 @@ pub(super) fn ios_pbxproj(
                 000000000000000000000077 /* AudioToolbox.framework in Frameworks */,
                 000000000000000000000078 /* CoreAudio.framework in Frameworks */,
                 000000000000000000000079 /* AVFAudio.framework in Frameworks */,
+                00000000000000000000007A /* CoreMIDI.framework in Frameworks */,
             );
             runOnlyForDeploymentPostprocessing = 0;
         }};

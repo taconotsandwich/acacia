@@ -171,6 +171,7 @@ fn test_bundle_ios() {
         "AudioToolbox.framework",
         "CoreAudio.framework",
         "AVFAudio.framework",
+        "CoreMIDI.framework",
     ] {
         assert!(
             pbxproj.contains(&format!("{framework} in Frameworks")),
