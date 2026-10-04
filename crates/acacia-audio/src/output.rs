@@ -8,11 +8,11 @@ use std::time::Instant;
 use cpal::traits::DeviceTrait;
 #[cfg(target_arch = "wasm32")]
 use cpal::traits::HostTrait;
-#[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
-use cpal::traits::StreamTrait;
 mod convert;
 mod device;
 mod mode;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub(crate) mod phase;
 mod runtime;
 pub use mode::AudioOutputMode;
 pub(crate) use mode::OutputAccess;
@@ -199,7 +199,7 @@ struct BuiltOutput {
 
 #[allow(clippy::too_many_arguments)]
 fn build_output_attempt(
-    device: &cpal::Device,
+    device: &device::OutputDevice,
     stream_config: cpal::StreamConfig,
     sample_format: cpal::SampleFormat,
     config: &AudioConfig,
@@ -236,7 +236,7 @@ fn build_output_attempt(
         ..format.clone()
     };
     #[cfg(not(target_arch = "wasm32"))]
-    if sample_rate != stream_config.sample_rate {
+    if sample_rate != stream_config.sample_rate || stream.source_frames > max_callback_frames {
         consumer.prepare_callback(
             &mut access.producer.lock().expect("new output renderer"),
             stream.source_frames,

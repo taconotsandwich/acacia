@@ -139,6 +139,20 @@ impl AudioBackend {
         Self::ALL
             .into_iter()
             .map(|backend| {
+                #[cfg(any(target_os = "macos", target_os = "ios"))]
+                if backend == Self::Phase {
+                    return AudioBackendInfo {
+                        backend,
+                        compiled: true,
+                        available: crate::output::phase::available(),
+                        is_default: false,
+                        input: false,
+                        output: true,
+                        server_controls_rate_and_buffer: false,
+                        shared_duplex_rate_and_buffer: false,
+                        external_port_routing: false,
+                    };
+                }
                 let host = backend.host_id();
                 let compiled = host.is_some();
                 AudioBackendInfo {
@@ -237,6 +251,14 @@ pub(crate) fn host_for(
         backend
             .validate_device(device)
             .map_err(|error| error.to_string())?;
+    }
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    if backend.or_else(|| device.and_then(AudioBackend::from_device_id))
+        == Some(AudioBackend::Phase)
+    {
+        return Err(
+            "PHASE provides output only; select an input-capable backend for capture".into(),
+        );
     }
     let device_host = device
         .map(|id| {

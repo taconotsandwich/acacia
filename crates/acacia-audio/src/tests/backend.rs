@@ -88,10 +88,28 @@ fn inventory_reports_build_support_separately_from_host_availability() {
     assert_eq!(entries.len(), AudioBackend::ALL.len());
     assert_eq!(entries.iter().filter(|entry| entry.is_default).count(), 1);
     for entry in entries {
-        assert_eq!(entry.compiled, entry.backend.host_id().is_some());
+        let phase = cfg!(any(target_os = "macos", target_os = "ios"))
+            && entry.backend == AudioBackend::Phase;
+        assert_eq!(entry.compiled, entry.backend.host_id().is_some() || phase);
+        if phase {
+            assert!(entry.output);
+            assert!(!entry.input);
+            assert!(!entry.is_default);
+            assert!(!entry.server_controls_rate_and_buffer);
+            assert!(!entry.external_port_routing);
+        }
         assert!(!entry.available || entry.compiled);
         assert!(!entry.is_default || entry.compiled);
         assert!(!entry.input || entry.compiled);
         assert!(!entry.output || entry.compiled);
+    }
+}
+
+#[test]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn phase_capture_reports_its_output_only_capability() {
+    for backend in [None, Some(AudioBackend::Phase)] {
+        let error = host_for(backend, Some("phase:default")).err().unwrap();
+        assert!(error.contains("output only"), "{error}");
     }
 }

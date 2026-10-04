@@ -124,22 +124,26 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 [target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "ios"))'.dependencies]
 midir.workspace = true
 
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+mach2 = "=0.6.0"
+objc2-core-audio-types = { version = "=0.3.2", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 libc.workspace = true
 block2 = "=0.6.2"
 objc2 = "=0.6.5"
 objc2-core-audio = { version = "=0.3.2", default-features = false, features = ["std", "AudioHardware", "block2", "dispatch2"] }
-objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVAudioApplication", "block2", "std"] }
+objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVAudioApplication", "AVAudioFormat", "AVAudioChannelLayout", "AVAudioTypes", "objc2-core-audio-types", "block2", "std"] }
+
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSDictionary", "NSString", "NSError"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 coreaudio-rs = { version = "=0.14.2", default-features = false, features = ["core_audio", "audio_toolbox"] }
-mach2 = "=0.6.0"
 objc2-audio-toolbox = { version = "=0.3.2", default-features = false, features = ["std", "AUComponent", "AudioUnitProperties"] }
-objc2-core-audio-types = { version = "=0.3.2", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
 block2 = "=0.6.2"
 objc2 = "=0.6.5"
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSDictionary", "NSNotification", "NSValue", "NSString"] }
-objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVAudioSession", "AVAudioSessionTypes", "block2", "std"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSDictionary", "NSNotification", "NSValue", "NSString", "NSError"] }
+objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["AVAudioSession", "AVAudioSessionTypes", "AVAudioFormat", "AVAudioChannelLayout", "AVAudioTypes", "objc2-core-audio-types", "block2", "std"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "=0.22.4"

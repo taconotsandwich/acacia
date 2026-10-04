@@ -16,7 +16,7 @@ impl DeviceConsumer {
         )
     }
 
-    fn with_current(
+    pub(super) fn with_current(
         &self,
         port: u64,
         frames: usize,

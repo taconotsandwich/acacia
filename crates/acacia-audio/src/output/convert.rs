@@ -15,7 +15,7 @@ pub(super) struct OutputCursor {
 }
 
 impl OutputCursor {
-    #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn phase(&self, generation: u64) -> f64 {
         if self.generation == generation {
             self.phase
@@ -82,9 +82,21 @@ impl FormatAdapter {
         destination: AudioPcmFormat,
         layout: &crate::SpeakerLayout,
     ) -> Result<Self, String> {
+        let destination_layout = crate::SpeakerLayout::for_channels(destination.channels)
+            .map_err(|error| error.to_string())?;
+        Self::with_layout(source, destination, layout, &destination_layout)
+    }
+
+    pub(super) fn with_layout(
+        source: AudioPcmFormat,
+        destination: AudioPcmFormat,
+        layout: &crate::SpeakerLayout,
+        destination_layout: &crate::SpeakerLayout,
+    ) -> Result<Self, String> {
         if source.sample_rate == 0
             || destination.sample_rate == 0
             || layout.channels() != usize::from(source.channels)
+            || destination_layout.channels() != usize::from(destination.channels)
             || !(1..=64).contains(&source.channels)
             || !(1..=64).contains(&destination.channels)
         {
@@ -101,9 +113,7 @@ impl FormatAdapter {
         }
         let mut scratch = ResampleScratch::default();
         scratch.prepare_rate(source.sample_rate as f64 / destination.sample_rate as f64);
-        let destination_layout = crate::SpeakerLayout::for_channels(destination.channels)
-            .map_err(|error| error.to_string())?;
-        let matrix = crate::ChannelMixMatrix::for_layouts(layout, &destination_layout);
+        let matrix = crate::ChannelMixMatrix::for_layouts(layout, destination_layout);
         let identity = source.channels == destination.channels
             && matrix.gains().iter().enumerate().all(|(index, gain)| {
                 *gain

@@ -7,7 +7,11 @@ fn app() -> App {
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(AudioConfig {
         buffer_size: 8,
-        output_backend: Some(crate::AudioBackend::Phase),
+        output_backend: Some(if cfg!(target_os = "windows") {
+            crate::AudioBackend::CoreAudio
+        } else {
+            crate::AudioBackend::Wasapi
+        }),
         ..Default::default()
     });
     app.add_plugin(AudioPlugin::without_output());
@@ -65,7 +69,12 @@ fn a_failed_realtime_request_retains_the_manual_mixer_and_reports_its_failure() 
     let state = app.world.resource::<AudioState>();
     assert!(!state.output_mode_pending());
     assert_eq!(state.output_mode(), Some(AudioOutputMode::Manual));
-    assert!(state.output_error().unwrap().contains("phase"));
+    assert!(
+        state
+            .output_error()
+            .unwrap()
+            .contains(state.runtime_config().output_backend.unwrap().id())
+    );
     assert_eq!(state.clock_handle().current_samples(), 3);
     assert_eq!(state.render(3).unwrap(), before);
     assert_eq!(state.clock_handle().current_samples(), 6);

@@ -13,6 +13,10 @@ mod mode;
 #[path = "latency.rs"]
 mod latency;
 
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[path = "phase.rs"]
+mod phase;
+
 #[test]
 fn recoverable_notifications_do_not_kill_a_running_output() {
     for kind in [

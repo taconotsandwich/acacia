@@ -175,7 +175,8 @@ fn discover(previous: &[AudioDeviceInfo]) -> Result<Vec<AudioDeviceInfo>, AudioE
     let default = cpal::default_host().id();
     let mut hosts = cpal::ALL_HOSTS.to_vec();
     hosts.sort_by_key(|id| *id != default);
-    let probes = hosts
+    #[allow(unused_mut)]
+    let mut probes = hosts
         .into_iter()
         .map(|id| {
             let backend = crate::AudioBackend::from_host(id)?;
@@ -185,6 +186,28 @@ fn discover(previous: &[AudioDeviceInfo]) -> Result<Vec<AudioDeviceInfo>, AudioE
             Ok((backend, probe))
         })
         .collect::<Result<Vec<_>, AudioError>>()?;
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    if crate::output::phase::available() {
+        // PHASE has a system route, not independently selectable HAL devices.
+        // Its stream's PCM format is selected when opening the pull node.
+        probes.push((
+            crate::AudioBackend::Phase,
+            Ok(HostProbe {
+                backend: crate::AudioBackend::Phase,
+                devices: vec![DeviceProbe {
+                    id: crate::output::phase::DEVICE_ID.into(),
+                    name: crate::output::phase::DEVICE_NAME.into(),
+                    input: None,
+                    output: Some(Direction {
+                        channels: None,
+                        sample_rate: None,
+                    }),
+                }],
+                default_input: None,
+                default_output: Some(crate::output::phase::DEVICE_ID.into()),
+            }),
+        ));
+    }
     merge_probes(probes, previous)
 }
 
