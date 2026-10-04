@@ -13,6 +13,8 @@ mod backend_control;
 use backend_control::control;
 #[path = "support/backend_signal.rs"]
 mod backend_signal;
+#[path = "support/pulseaudio_timeout.rs"]
+mod timeout;
 
 static SERVER_TEST: Mutex<()> = Mutex::new(());
 

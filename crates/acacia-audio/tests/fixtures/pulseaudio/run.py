@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import signal
 import socket
 import subprocess
 import sys
@@ -154,6 +155,7 @@ class Server:
     def stop(self, crash=False):
         if self.process is not None:
             if self.process.poll() is None:
+                self.process.send_signal(signal.SIGCONT)
                 if crash:
                     self.process.kill()
                 else:
@@ -184,6 +186,18 @@ class Server:
             return self.move(request['pid'], request['name'], request.get('stream', 0))
         elif action == 'kill':
             return self.kill(request['pid'], request['stream'])
+        elif action == 'freeze':
+            self.process.send_signal(signal.SIGSTOP)
+            deadline = time.monotonic() + 2
+            while True:
+                state = next(line for line in Path(f'/proc/{self.process.pid}/status').read_text().splitlines()
+                             if line.startswith('State:'))
+                if state.split()[1] == 'T':
+                    break
+                assert time.monotonic() < deadline, state
+                time.sleep(0.005)
+        elif action == 'thaw':
+            self.process.send_signal(signal.SIGCONT)
         elif action == 'connect':
             state = self.inspect(request['pid'])
             assert len(state['outputs']) == len(state['inputs']) == 1, state
