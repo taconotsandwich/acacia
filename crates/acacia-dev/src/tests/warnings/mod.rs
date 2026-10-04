@@ -3,7 +3,24 @@ use std::{
     process::Command,
 };
 
+use crate::cargo_inventory::{CargoInventory, FeaturePredicate};
 use crate::workspace_root;
+
+/// Collects the features a gate names outside `not(...)`: the features that
+/// enable the gated code rather than disable it.
+fn enabling_features(predicate: &FeaturePredicate, features: &mut BTreeSet<String>) {
+    match predicate {
+        FeaturePredicate::Feature(feature) => {
+            features.insert(feature.clone());
+        }
+        FeaturePredicate::Not(_) => {}
+        FeaturePredicate::All(predicates) | FeaturePredicate::Any(predicates) => {
+            for predicate in predicates {
+                enabling_features(predicate, features);
+            }
+        }
+    }
+}
 
 fn arguments(recipe: &str) -> Vec<String> {
     let output = Command::new("just")
@@ -56,6 +73,8 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
         runtime.union(&editor).cloned().collect::<BTreeSet<_>>(),
         workspace
     );
+    let inventory = CargoInventory::workspace(&workspace_root().unwrap())
+        .expect("load the workspace Cargo target inventory");
     let names = metadata
         .packages
         .iter()
@@ -90,10 +109,33 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
                 })
             })
             .collect::<BTreeSet<_>>();
-        assert_eq!(
-            values(args, "--features"),
-            required,
-            "every feature-gated Cargo target must be linted"
+        let mut module_gated = BTreeSet::new();
+        for (name, package) in &inventory.packages {
+            if packages.contains(name) {
+                let mut features = BTreeSet::new();
+                for gate in package
+                    .targets
+                    .iter()
+                    .flat_map(|target| target.module_feature_gates.values())
+                {
+                    enabling_features(gate, &mut features);
+                }
+                module_gated.extend(features.iter().map(|feature| format!("{name}/{feature}")));
+            }
+        }
+        let listed = values(args, "--features");
+        let unlinted = required.difference(&listed).collect::<Vec<_>>();
+        assert!(
+            unlinted.is_empty(),
+            "every feature-gated Cargo target must be linted: {unlinted:?}"
+        );
+        let unexplained = listed
+            .iter()
+            .filter(|feature| !required.contains(*feature) && !module_gated.contains(*feature))
+            .collect::<Vec<_>>();
+        assert!(
+            unexplained.is_empty(),
+            "every linted feature must gate a Cargo target or an integration test module: {unexplained:?}"
         );
     }
 }
