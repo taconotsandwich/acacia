@@ -309,7 +309,6 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
         "acacia-script-cs:integration-test:test:dotnet_hosting:source=+dotnet",
         "acacia-script-cs:integration-test:test:nativeaot_hosting:source=+dotnet",
         "acacia-script-cs:integration-test:test:script_lifecycle:source=+dotnet",
-        "acacia-scripting-ffi:integration-test:test:collections_ffi_smoke:source=+acacia-collections",
         "acacia-tilemap:integration-test:test:headless_asset_server:source=all(+physics-2d,-render)",
     ], "source feature predicates not implied by Cargo required-features");
 }

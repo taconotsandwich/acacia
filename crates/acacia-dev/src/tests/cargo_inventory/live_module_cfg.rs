@@ -216,6 +216,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "+acacia-ui",
             ),
             (
+                "acacia-scripting-ffi",
+                "integration",
+                "collections_ffi_smoke",
+                "+acacia-collections",
+            ),
+            (
                 "acacia-shader",
                 "integration",
                 "graph_authoring",
