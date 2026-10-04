@@ -100,11 +100,46 @@ fn http_store_conflict_verification_never_creates_source_adjacent_temp() {
 }
 
 #[test]
+fn action_fetch_times_out_waiting_for_response_headers() {
+    let record = fixture_record(b"never served");
+    let action_path = format!("/actions/sha256/{}", record.action.sha256());
+    let (server, request_seen, release_server) = start_stalled_server("GET", action_path);
+    let transport = HttpActionCacheTransport::new(&server.endpoint, None).expect("cache transport");
+    let output_dir = tempfile::tempdir().expect("cache output root");
+    let fetch = std::thread::spawn(move || {
+        let started = Instant::now();
+        let result = transport.fetch(&record.action, &empty_manifest(), output_dir.path());
+        (started.elapsed(), result)
+    });
+    request_seen
+        .recv_timeout(Duration::from_secs(10))
+        .expect("action GET received");
+
+    let (elapsed, result) = fetch.join().expect("action fetch thread");
+    let error = result.expect_err("stalled action GET must time out");
+
+    assert!(elapsed >= Duration::from_secs(9));
+    assert!(elapsed < Duration::from_secs(15));
+    assert!(
+        matches!(
+            error,
+            ActionCacheError::Http {
+                operation: "action fetch",
+                source: ureq::Error::Timeout(ureq::Timeout::RecvResponse),
+            }
+        ),
+        "{error:?}"
+    );
+    release_server.send(()).expect("release stalled server");
+    server.finish();
+}
+
+#[test]
 fn zero_byte_object_put_times_out_waiting_for_response_headers() {
     let object = Vec::new();
     let record = fixture_record(&object);
     let object_path = format!("/objects/sha256/{}", hash_bytes(&object));
-    let (server, request_seen, release_server) = start_stalled_put_server(object_path);
+    let (server, request_seen, release_server) = start_stalled_server("PUT", object_path);
     let transport = HttpActionCacheTransport::new(&server.endpoint, None).expect("cache transport");
     let source_dir = tempfile::tempdir().expect("source object directory");
     let source_path = source_dir.path().join("empty.bin");
@@ -201,20 +236,24 @@ fn start_paused_conflict_server(
     AuditServer { endpoint, worker }
 }
 
-fn start_stalled_put_server(object_path: String) -> (AuditServer, Receiver<()>, Sender<()>) {
+/// Accepts one bodiless request and never answers it until released.
+fn start_stalled_server(
+    method: &'static str,
+    path: String,
+) -> (AuditServer, Receiver<()>, Sender<()>) {
     let (listener, endpoint) = bind_server();
     let (request_seen_tx, request_seen_rx) = mpsc::channel();
     let (release_tx, release_rx) = mpsc::channel();
     let worker = std::thread::spawn(move || {
-        let put_object = accept_before(&listener, Instant::now() + Duration::from_secs(10));
-        let request = read_request(&put_object);
-        assert_eq!(request.method, "PUT");
-        assert_eq!(request.path, object_path);
+        let stream = accept_before(&listener, Instant::now() + Duration::from_secs(10));
+        let request = read_request(&stream);
+        assert_eq!(request.method, method);
+        assert_eq!(request.path, path);
         assert!(request.body.is_empty());
-        request_seen_tx.send(()).expect("signal zero-byte PUT");
+        request_seen_tx.send(()).expect("signal stalled request");
         release_rx
             .recv_timeout(Duration::from_secs(15))
-            .expect("release stalled zero-byte PUT");
+            .expect("release stalled request");
     });
     (
         AuditServer { endpoint, worker },

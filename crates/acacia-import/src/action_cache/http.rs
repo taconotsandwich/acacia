@@ -30,6 +30,9 @@ use idle_timeout::IdleTimeoutConnector;
 
 const HTTP_SETUP_TIMEOUT: Duration = Duration::from_secs(10);
 const HTTP_IDLE_TIMEOUT: Duration = Duration::from_secs(10);
+// The idle-timeout connector keeps only deadlines within the idle timeout, so
+// a longer setup budget would be cut short and reported as a body timeout.
+const _: () = assert!(HTTP_SETUP_TIMEOUT.as_nanos() <= HTTP_IDLE_TIMEOUT.as_nanos());
 const IO_CHUNK_BYTES: usize = 64 * 1024;
 
 static NEXT_TEMP_FILE: AtomicU64 = AtomicU64::new(1);
@@ -62,6 +65,8 @@ impl HttpActionCacheTransport {
         let config = ureq::Agent::config_builder()
             .timeout_resolve(Some(HTTP_SETUP_TIMEOUT))
             .timeout_connect(Some(HTTP_SETUP_TIMEOUT))
+            .timeout_send_request(Some(HTTP_SETUP_TIMEOUT))
+            .timeout_recv_response(Some(HTTP_SETUP_TIMEOUT))
             .max_redirects(0)
             .http_status_as_error(false)
             .build();
@@ -92,10 +97,7 @@ impl HttpActionCacheTransport {
             .agent
             .get(url)
             .header(ACCEPT, accept)
-            .header(ACCEPT_ENCODING, "identity")
-            .config()
-            .timeout_send_request(Some(HTTP_SETUP_TIMEOUT))
-            .build();
+            .header(ACCEPT_ENCODING, "identity");
         if let Some(authorization) = &self.authorization {
             request = request.header(AUTHORIZATION, authorization.clone());
         }
@@ -116,10 +118,7 @@ impl HttpActionCacheTransport {
             .put(url)
             .header(CONTENT_TYPE, content_type)
             .header(IF_NONE_MATCH, "*")
-            .header(ACCEPT_ENCODING, "identity")
-            .config()
-            .timeout_recv_response(Some(HTTP_SETUP_TIMEOUT))
-            .build();
+            .header(ACCEPT_ENCODING, "identity");
         if let Some(authorization) = &self.authorization {
             request = request.header(AUTHORIZATION, authorization.clone());
         }
@@ -139,10 +138,7 @@ impl HttpActionCacheTransport {
             .put(url)
             .header(CONTENT_TYPE, "application/octet-stream")
             .header(IF_NONE_MATCH, "*")
-            .header(ACCEPT_ENCODING, "identity")
-            .config()
-            .timeout_recv_response(Some(HTTP_SETUP_TIMEOUT))
-            .build();
+            .header(ACCEPT_ENCODING, "identity");
         if let Some(authorization) = &self.authorization {
             request = request.header(AUTHORIZATION, authorization.clone());
         }
