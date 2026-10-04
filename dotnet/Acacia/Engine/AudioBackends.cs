@@ -7,7 +7,9 @@ public enum AudioBackend : byte
 }
 
 /// <summary>Build support and current host availability. Opening a device can still fail because of permissions, server state or device ownership.</summary>
-public readonly record struct AudioBackendInfo(AudioBackend Backend, bool Compiled, bool Available, bool IsDefault, bool Input, bool Output);
+public readonly record struct AudioBackendInfo(
+    AudioBackend Backend, bool Compiled, bool Available, bool IsDefault, bool Input, bool Output,
+    bool ServerControlsRateAndBuffer, bool SharedDuplexRateAndBuffer, bool ExternalPortRouting);
 
 public static unsafe class AudioBackends
 {
@@ -54,7 +56,10 @@ public static unsafe class AudioBackends
                 AudioGuards.ReadBoolByte(value.Available, nameof(value.Available)),
                 AudioGuards.ReadBoolByte(value.IsDefault, nameof(value.IsDefault)),
                 AudioGuards.ReadBoolByte(value.Input, nameof(value.Input)),
-                AudioGuards.ReadBoolByte(value.Output, nameof(value.Output)));
+                AudioGuards.ReadBoolByte(value.Output, nameof(value.Output)),
+                AudioGuards.ReadBoolByte(value.ServerControlsRateAndBuffer, nameof(value.ServerControlsRateAndBuffer)),
+                AudioGuards.ReadBoolByte(value.SharedDuplexRateAndBuffer, nameof(value.SharedDuplexRateAndBuffer)),
+                AudioGuards.ReadBoolByte(value.ExternalPortRouting, nameof(value.ExternalPortRouting)));
         }
         return result;
     }

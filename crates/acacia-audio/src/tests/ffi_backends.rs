@@ -18,6 +18,9 @@ fn backend_list_checks_storage_and_writes_a_complete_host_snapshot() {
             is_default: 0,
             input: 0,
             output: 0,
+            server_controls_rate_and_buffer: 0,
+            shared_duplex_rate_and_buffer: 0,
+            external_port_routing: 0,
         };
         count as usize + 1
     ];
@@ -40,9 +43,24 @@ fn backend_list_checks_storage_and_writes_a_complete_host_snapshot() {
             .count(),
         1
     );
-    for entry in &entries[..count as usize] {
+    for (entry, info) in entries[..count as usize]
+        .iter()
+        .zip(crate::AudioBackend::enumerate())
+    {
         let backend = crate::AudioBackend::try_from(entry.backend).unwrap();
         assert_eq!(entry.compiled, u8::from(backend.host_id().is_some()));
         assert!(entry.available <= entry.compiled);
+        assert_eq!(
+            entry.server_controls_rate_and_buffer,
+            u8::from(info.server_controls_rate_and_buffer)
+        );
+        assert_eq!(
+            entry.shared_duplex_rate_and_buffer,
+            u8::from(info.shared_duplex_rate_and_buffer)
+        );
+        assert_eq!(
+            entry.external_port_routing,
+            u8::from(info.external_port_routing)
+        );
     }
 }

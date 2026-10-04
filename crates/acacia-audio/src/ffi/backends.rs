@@ -33,6 +33,9 @@ pub unsafe extern "C" fn acacia_audio_backends_list(
             is_default: u8::from(info.is_default),
             input: u8::from(info.input),
             output: u8::from(info.output),
+            server_controls_rate_and_buffer: u8::from(info.server_controls_rate_and_buffer),
+            shared_duplex_rate_and_buffer: u8::from(info.shared_duplex_rate_and_buffer),
+            external_port_routing: u8::from(info.external_port_routing),
         });
     }
     count as i32

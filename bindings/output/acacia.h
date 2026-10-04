@@ -465,6 +465,9 @@ struct acacia_audio_backend_info {
     uint8_t is_default;
     uint8_t input;
     uint8_t output;
+    uint8_t server_controls_rate_and_buffer;
+    uint8_t shared_duplex_rate_and_buffer;
+    uint8_t external_port_routing;
 };
 
 struct acacia_audio_input_processing_capabilities {

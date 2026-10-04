@@ -58,6 +58,9 @@ fn jack_discovery_matches_server_availability_and_device_direction() {
         .find(|info| info.backend == AudioBackend::Jack)
         .unwrap();
     assert!(backend.compiled);
+    assert!(backend.server_controls_rate_and_buffer);
+    assert!(backend.shared_duplex_rate_and_buffer);
+    assert!(backend.external_port_routing);
     assert_eq!(backend.available, available);
     let devices: Vec<_> = AudioDevices::enumerate()
         .unwrap()

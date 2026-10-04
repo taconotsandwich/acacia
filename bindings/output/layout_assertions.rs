@@ -346,13 +346,16 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioTransitionStatus, late_policy) == 17);
     assert!(std::mem::offset_of!(FfiAudioTransitionStatus, has_start_sample) == 18);
     assert!(std::mem::offset_of!(FfiAudioTransitionStatus, cancellation_requested) == 19);
-    assert!(std::mem::size_of::<FfiAudioBackendInfo>() == 6);
+    assert!(std::mem::size_of::<FfiAudioBackendInfo>() == 9);
     assert!(std::mem::offset_of!(FfiAudioBackendInfo, backend) == 0);
     assert!(std::mem::offset_of!(FfiAudioBackendInfo, compiled) == 1);
     assert!(std::mem::offset_of!(FfiAudioBackendInfo, available) == 2);
     assert!(std::mem::offset_of!(FfiAudioBackendInfo, is_default) == 3);
     assert!(std::mem::offset_of!(FfiAudioBackendInfo, input) == 4);
     assert!(std::mem::offset_of!(FfiAudioBackendInfo, output) == 5);
+    assert!(std::mem::offset_of!(FfiAudioBackendInfo, server_controls_rate_and_buffer) == 6);
+    assert!(std::mem::offset_of!(FfiAudioBackendInfo, shared_duplex_rate_and_buffer) == 7);
+    assert!(std::mem::offset_of!(FfiAudioBackendInfo, external_port_routing) == 8);
     assert!(std::mem::size_of::<FfiAudioLatencyCompensationStatus>() == 12);
     assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, budget_frames) == 0);
     assert!(std::mem::offset_of!(FfiAudioLatencyCompensationStatus, required_frames) == 4);

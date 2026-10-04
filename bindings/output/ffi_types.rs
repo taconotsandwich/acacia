@@ -612,6 +612,9 @@ pub struct FfiAudioBackendInfo {
     pub is_default: u8,
     pub input: u8,
     pub output: u8,
+    pub server_controls_rate_and_buffer: u8,
+    pub shared_duplex_rate_and_buffer: u8,
+    pub external_port_routing: u8,
 }
 
 #[repr(C)]

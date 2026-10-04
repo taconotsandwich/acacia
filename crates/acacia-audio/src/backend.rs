@@ -34,6 +34,14 @@ pub struct AudioBackendInfo {
     pub is_default: bool,
     pub input: bool,
     pub output: bool,
+    /// Native stream rate and buffer size are chosen by an external server.
+    /// The mixer and capture reader can still resample to application rates.
+    pub server_controls_rate_and_buffer: bool,
+    /// Input and output on the same driver/server must share their native rate
+    /// and buffer size. This does not require equal channel counts.
+    pub shared_duplex_rate_and_buffer: bool,
+    /// Native stream ports can be connected by an external graph client.
+    pub external_port_routing: bool,
 }
 
 impl AudioBackend {
@@ -88,6 +96,11 @@ impl AudioBackend {
                     is_default: host == Some(default),
                     input: compiled,
                     output: compiled,
+                    server_controls_rate_and_buffer: compiled && backend == Self::Jack,
+                    shared_duplex_rate_and_buffer: compiled
+                        && matches!(backend, Self::Asio | Self::Jack),
+                    external_port_routing: compiled
+                        && matches!(backend, Self::Jack | Self::PipeWire),
                 }
             })
             .collect()

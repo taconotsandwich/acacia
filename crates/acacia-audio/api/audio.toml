@@ -3057,6 +3057,9 @@ fields = [
     { name = "is_default", type = "u8" },
     { name = "input", type = "u8" },
     { name = "output", type = "u8" },
+    { name = "server_controls_rate_and_buffer", type = "u8" },
+    { name = "shared_duplex_rate_and_buffer", type = "u8" },
+    { name = "external_port_routing", type = "u8" },
 ]
 
 [[functions]]

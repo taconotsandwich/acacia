@@ -619,6 +619,9 @@ internal struct FfiAudioBackendInfo
     public byte IsDefault;
     public byte Input;
     public byte Output;
+    public byte ServerControlsRateAndBuffer;
+    public byte SharedDuplexRateAndBuffer;
+    public byte ExternalPortRouting;
 }
 
 [StructLayout(LayoutKind.Sequential)]
