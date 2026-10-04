@@ -39,7 +39,3 @@ acacia-loader = { path = "../acacia-loader", features = ["development"] }
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
-
-[[test]]
-name = "shader_registry"
-required-features = ["shader-authoring"]

@@ -279,6 +279,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "system_tests",
                 "+dimension-3d",
             ),
+            (
+                "acacia-ui-paint",
+                "integration",
+                "shader_registry",
+                "+shader-authoring",
+            ),
         ]
         .map(|(package, target, module, canonical)| {
             (package, target, module, canonical.to_owned())

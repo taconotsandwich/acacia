@@ -182,7 +182,7 @@ gpu-ui-pixels:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-ui-layer-graph:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --features shader-authoring --test layer_graph --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --features shader-authoring --test integration -- layer_graph::
 
 # window frame capture GPU readback contracts
 [group("gpu"), group("mac"), group("all")]

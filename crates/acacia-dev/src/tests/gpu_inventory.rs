@@ -57,7 +57,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-shader-aot/tests/ui_pixels/world_text.rs",
     "crates/acacia-shader/src/tests/variant_cache/mod.rs",
     "crates/acacia-tilemap/src/tests/gpu_frame/mod.rs",
-    "crates/acacia-ui-paint/tests/layer_graph.rs",
+    "crates/acacia-ui-paint/tests/integration/layer_graph.rs",
     "crates/acacia-vfx/src/tests/gpu/buffers/mod.rs",
     "crates/acacia-winit/src/tests/capture/mod.rs",
 ];
@@ -121,7 +121,7 @@ const MAC_GPU_SOURCE_BINDINGS: &[(&str, &str)] = &[
     ("crates/acacia-shader-aot/tests/ui_pixels/world_text.rs", "gpu.ui-pixels"),
     ("crates/acacia-shader/src/tests/variant_cache/mod.rs", "gpu.shader-variant-cache"),
     ("crates/acacia-tilemap/src/tests/gpu_frame/mod.rs", "gpu.tilemap-frame-upload"),
-    ("crates/acacia-ui-paint/tests/layer_graph.rs", "gpu.ui-layer-graph"),
+    ("crates/acacia-ui-paint/tests/integration/layer_graph.rs", "gpu.ui-layer-graph"),
     ("crates/acacia-vfx/src/tests/gpu/buffers/mod.rs", "gpu.vfx-buffer-pool"),
     ("crates/acacia-winit/src/tests/capture/mod.rs", "gpu.window-frame-capture"),
 ];

@@ -205,7 +205,7 @@ gpu-software-ui-pixels:
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-ui-layer-graph:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --features shader-authoring --test layer_graph --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --features shader-authoring --test integration -- layer_graph::
 
 # window frame capture GPU readback contracts
 [group("gpu-software"), group("linux")]
