@@ -2,10 +2,10 @@ use acacia_graph::{
     GraphId, GraphSourceDocument, GraphSourceError, GRAPH_FORMAT_VERSION, GRAPH_SCHEMA,
 };
 
-const MINIMAL: &[u8] = include_bytes!("fixtures/minimal.acaciadata");
-const RICH: &[u8] = include_bytes!("fixtures/rich.acaciadata");
-const UNKNOWN: &[u8] = include_bytes!("fixtures/unknown.acaciadata");
-const CORRUPT: &[u8] = include_bytes!("fixtures/corrupt.acaciadata");
+const MINIMAL: &[u8] = include_bytes!("../fixtures/minimal.acaciadata");
+const RICH: &[u8] = include_bytes!("../fixtures/rich.acaciadata");
+const UNKNOWN: &[u8] = include_bytes!("../fixtures/unknown.acaciadata");
+const CORRUPT: &[u8] = include_bytes!("../fixtures/corrupt.acaciadata");
 
 #[test]
 fn opens_without_reformatting_source() {

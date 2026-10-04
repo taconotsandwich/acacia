@@ -4,7 +4,7 @@ use acacia_graph::{
 };
 use proptest::prelude::*;
 
-const RICH: &[u8] = include_bytes!("fixtures/rich.acaciadata");
+const RICH: &[u8] = include_bytes!("../fixtures/rich.acaciadata");
 
 fn fixture_graph() -> acacia_graph::GraphDocument {
     GraphSourceDocument::parse(RICH).unwrap().into_graph()

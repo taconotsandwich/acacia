@@ -3,7 +3,7 @@ use acacia_graph::{
     GraphValue, NodeId, PortCapacity, PortDirection, PortId,
 };
 
-const RICH: &[u8] = include_bytes!("fixtures/rich.acaciadata");
+const RICH: &[u8] = include_bytes!("../fixtures/rich.acaciadata");
 
 fn node(value: &str) -> NodeId {
     value.parse().unwrap()

@@ -1,6 +1,6 @@
 use acacia_graph::{GraphElementId, GraphFragment, GraphSourceDocument, GRAPH_CLIPBOARD_MIME};
 
-const RICH: &[u8] = include_bytes!("fixtures/rich.acaciadata");
+const RICH: &[u8] = include_bytes!("../fixtures/rich.acaciadata");
 
 #[test]
 fn clipboard_fragment_is_versioned_toml_with_domain_identity() {

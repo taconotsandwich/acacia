@@ -7,7 +7,7 @@ use acacia_graph::{
     GraphCompilerRegistryError, GraphSourceDocument, GraphTargetProfile,
 };
 
-const MINIMAL: &[u8] = include_bytes!("fixtures/minimal.acaciadata");
+const MINIMAL: &[u8] = include_bytes!("../fixtures/minimal.acaciadata");
 
 struct Resolver;
 
