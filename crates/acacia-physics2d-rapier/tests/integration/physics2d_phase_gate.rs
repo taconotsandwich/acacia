@@ -1,8 +1,9 @@
 //! Phase-gate integration tests for `acacia-physics2d`. Mirrors the 3D
-//! `crates/acacia-physics3d-rapier/tests/physics_phase_gate.rs` snapshot-style suite
-//! at the Slice A + B1 surface (Rigidbody2D / Collider2D / events / queries /
-//! layers / multi-world / interpolation / 2D-3D coexistence). Slice B2 adds
-//! coverage for the Capsule / Polygon / Edge `Collider2D` variants.
+//! `crates/acacia-physics3d-rapier/tests/integration/physics_phase_gate.rs`
+//! snapshot-style suite at the Slice A + B1 surface (Rigidbody2D / Collider2D /
+//! events / queries / layers / multi-world / interpolation / 2D-3D
+//! coexistence). Slice B2 adds coverage for the Capsule / Polygon / Edge
+//! `Collider2D` variants.
 //!
 //! Only features actually implemented on this branch are exercised — no
 //! joints, no character controller. Stage 6 adds compound-collider coverage

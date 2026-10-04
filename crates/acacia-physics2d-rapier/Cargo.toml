@@ -17,9 +17,10 @@ rapier2d.workspace = true
 hashbrown.workspace = true
 
 [dev-dependencies]
-# The gravity FFI case needs a live world, so it lives in `tests/ffi_gravity.rs`
-# because this crate already depends on the API crate normally; the reverse edge
-# would put a backend back under an API crate.
+# The gravity FFI case needs a live world, so it lives in
+# `tests/integration/ffi_gravity.rs` because this crate already depends on the
+# API crate normally; the reverse edge would put a backend back under an API
+# crate.
 acacia-physics2d = { path = "../acacia-physics2d", features = ["authoring", "ffi"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["managed", "dimension-2d"] }
 serde_json.workspace = true

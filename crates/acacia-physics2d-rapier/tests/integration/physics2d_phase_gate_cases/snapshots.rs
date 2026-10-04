@@ -2,7 +2,8 @@ use super::*;
 
 // -------------------------------------------------------------------------
 // 1. Gravity trace — snapshot y-positions per fixed tick over ~20 ticks.
-//    Mirrors `physics_phase_gate__gravity_trace_y_positions.snap` from 3D.
+//    Mirrors 3D's
+//    `integration__physics_phase_gate__events__gravity_trace_y_positions.snap`.
 // -------------------------------------------------------------------------
 
 #[test]
@@ -39,7 +40,8 @@ fn gravity_trace_snapshot() {
 // -------------------------------------------------------------------------
 // 2. Collision event sequence — circle (Dynamic) falling onto box (Static)
 //    under gravity. Snapshot the sequence of `CollisionEvent2D`
-//    (Enter / Stay / Exit). Mirrors `physics_phase_gate__collision_event_sequence.snap`.
+//    (Enter / Stay / Exit). Mirrors 3D's
+//    `integration__physics_phase_gate__events__collision_event_sequence.snap`.
 // -------------------------------------------------------------------------
 
 #[test]
