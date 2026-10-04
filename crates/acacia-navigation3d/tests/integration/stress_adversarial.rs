@@ -84,11 +84,8 @@ fn flat_quad_surface() -> BakeSurface {
 // find_path / sample_position / raycast / is_reachable adversarial inputs
 // ---------------------------------------------------------------------------
 
-#[path = "stress_adversarial/query.rs"]
 mod query;
 
-#[path = "stress_adversarial/bake.rs"]
 mod bake;
 
-#[path = "stress_adversarial/systems.rs"]
 mod systems;

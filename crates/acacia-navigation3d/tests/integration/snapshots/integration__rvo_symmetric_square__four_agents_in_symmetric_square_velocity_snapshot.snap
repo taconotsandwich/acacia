@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-navigation3d/tests/rvo_symmetric_square.rs
+source: crates/acacia-navigation3d/tests/integration/rvo_symmetric_square.rs
 expression: snapshot
 ---
 [

@@ -249,7 +249,7 @@ public class NavMeshStressTests
     // (`acacia_ffi` is built only when the full engine launches). Calling
     // through `NavMesh3D.FindPathAsync` would throw EntryPointNotFoundException.
     // The async / lifecycle scenarios live in the Rust integration tests
-    // (`crates/acacia-navigation3d/tests/stress_lifecycle.rs::
+    // (`crates/acacia-navigation3d/tests/integration/stress_lifecycle.rs::
     //  multiple_async_path_queries_in_parallel_all_resolve` etc.); the
     // C# side relies on the wrappers being thin (no extra state to leak).
     //
