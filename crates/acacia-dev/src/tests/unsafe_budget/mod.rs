@@ -111,7 +111,7 @@ fn acacia_ecs_non_test_sources_drop_its_tests_and_benches() {
     for path in [
         "crates/acacia-ecs/src/column/byte/tests.rs",
         "crates/acacia-ecs/src/tests/world/mod.rs",
-        "crates/acacia-ecs/tests/transform_2d.rs",
+        "crates/acacia-ecs/tests/integration/transform_2d.rs",
         "crates/acacia-ecs/benches/ecs_bench.rs",
     ] {
         assert!(

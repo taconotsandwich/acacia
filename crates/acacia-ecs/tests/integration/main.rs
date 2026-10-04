@@ -1,5 +1,9 @@
+//! The crate's one integration test binary.
+
 mod change_detection;
 mod phase_gate;
+#[cfg(feature = "dimension-2d")]
+mod transform_2d;
 
 #[cfg(not(feature = "std"))]
 static TEST_CONTEXT: std::sync::Mutex<()> = std::sync::Mutex::new(());

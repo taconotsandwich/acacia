@@ -67,9 +67,5 @@ name = "transform_scale"
 harness = false
 required-features = ["dimension-2d", "dimension-3d"]
 
-[[test]]
-name = "transform_2d"
-required-features = ["dimension-2d"]
-
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }

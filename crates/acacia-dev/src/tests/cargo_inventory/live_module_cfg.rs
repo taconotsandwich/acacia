@@ -34,6 +34,7 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "native_importer_provenance",
                 "+native-importer",
             ),
+            ("acacia-ecs", "integration", "transform_2d", "+dimension-2d"),
             ("acacia-fbx", "import", "mesh_feature", "+mesh"),
             ("acacia-fbx", "import", "no_mesh_feature", "-mesh"),
             ("acacia-http", "integration", "ffi", "+ffi"),
