@@ -280,7 +280,7 @@ half = "=2.7.1"
 meshopt = "=0.6.2"
 quinn = { version = "=0.11.11", default-features = false, features = ["runtime-tokio", "rustls-ring", "bloom"] }
 rcgen = "=0.14.10"
-rustls = { version = "=0.23.44", default-features = false, features = ["ring", "std"] }
+rustls = { version = "=0.23.45", default-features = false, features = ["ring", "std"] }
 bytes = "=1.12.1"
 http = "=1.5.0"
 http-body-util = "=0.1.5"
