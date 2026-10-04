@@ -43,13 +43,13 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let prepare = kind == "ui-authoring-action-row";
     let actions = kind == "inspector-actions";
     let ui_element = kind == "ui-element";
-    let field = !(section || ui_section || style_section || prepare || actions);
+    let field = !(section || ui_section || style_section || prepare || actions || ui_element);
     let array = kind == "array-header";
     let toggle = matches!(kind, "bool" | "toggle" | "node-asset-bool");
-    let picker = matches!(
-        kind,
-        "enum" | "asset" | "node" | "flags" | "reference-type" | "ui-style-enum"
-    );
+    let reference = matches!(kind, "asset" | "node");
+    let combo = matches!(kind, "enum" | "reference-type" | "ui-style-enum");
+    let picker = reference || combo || kind == "flags";
+    let structure = ArrayActions::new(row.array_index, row.fixed_size, row.editable, &row.value);
     let removable = section && cx.node && row.is_removable && !cx.multi;
     let check = section && cx.node && row.script;
     let invalid = feedback.stamp == row.stamp && !feedback.message.is_empty();
@@ -128,7 +128,25 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .text("w", &row.value_w)
         .flag("editable", row.editable)
         .flag("readonly", !row.editable)
-        .flag("digits-only", kind == "int")
+        .text(
+            "value-tone",
+            if kind == "none" {
+                "fixed"
+            } else if !row.editable {
+                "readonly"
+            } else {
+                ""
+            },
+        )
+        .text(
+            "value-tooltip",
+            if kind == "none" {
+                row.value.as_str()
+            } else {
+                ""
+            },
+        )
+        .flag("digits-only", matches!(kind, "int" | "node-asset-int"))
         .flag("section", section)
         .flag("accent", section && row.is_modified)
         .text(
@@ -187,25 +205,65 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         )
         .flag("ui-element", ui_element)
         .flag("ui-selectable", !row.field_key.is_empty())
+        .text(
+            "ui-element-state",
+            if row.is_modified { "selected" } else { "" },
+        )
+        .text(
+            "ui-element-depth",
+            format!("depth-{}", row.array_index.clamp(0, 16)),
+        )
+        .flag("ui-element-branch", row.fixed_size)
         .flag("toggle", toggle)
         .flag("checked", row.value == "true")
         .flag("picker", picker)
+        .text(
+            "picker-kind",
+            if combo {
+                "combo"
+            } else if reference {
+                "reference"
+            } else {
+                "flags"
+            },
+        )
+        .flag("picker-icon-visible", reference)
+        .text("picker-icon", reference_icon(kind, &row.icon_token))
+        .flag("has-open", kind == "asset" && !row.raw_value.is_empty())
         .flag("vector", channels > 0)
         .flag("z-visible", channels >= 3)
         .flag("w-visible", channels == 4)
         .flag("revert", row.is_overridden)
+        .text("revert-tooltip", format!("Revert {}", row.name))
         .flag("array-add", array)
         .text(
             "array-count",
             if array {
-                ArrayActions::new(row.array_index, row.fixed_size, row.editable, &row.value)
-                    .count_label
+                structure.count_label
             } else {
                 String::new()
             },
         )
         .text("array-add-tooltip", format!("Add {} element", row.name))
-        .flag("array-element", row.array_index >= 0 && !row.fixed_size)
+        .flag("array-element", field && structure.structure)
+        .flag("array-up", structure.move_up)
+}
+
+/// The glyph a reference field leads with, as Slint's field picks it: the
+/// accepted asset kind's icon, the untyped folder for an any-asset slot, or the
+/// info glyph for a node slot.
+fn reference_icon<'a>(kind: &str, token: &'a str) -> &'a str {
+    match (kind, token) {
+        ("node", _) => "info",
+        ("asset", "") => "folder",
+        (
+            "asset",
+            "circle-stack" | "photo" | "cube" | "musical-note" | "film" | "video-camera" | "swatch"
+            | "globe-alt" | "document-text" | "map" | "rectangle-group" | "light-bulb",
+        ) => token,
+        ("asset", _) => "document",
+        _ => "",
+    }
 }
 
 /// What hovering a field's control says, as Slint's field editors do: what

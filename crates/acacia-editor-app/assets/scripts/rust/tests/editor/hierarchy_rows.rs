@@ -350,7 +350,6 @@ fn hierarchy_panel_lays_out_like_the_slint_panel() {
     for (selector, weight) in [
         (".new-project-dialog > .panel-title", 700),
         ("#structure-panel > .panel-scope > label", 700),
-        ("#field-picker-popup > .panel-title", 400),
     ] {
         assert_eq!(style(selector).1, weight, "{selector}");
     }

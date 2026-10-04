@@ -118,6 +118,45 @@ fn filter(app: &mut App, entity: acacia_core::Entity, value: &str) {
     type_field(app, entity, &source, value);
 }
 
+fn named(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementId {
+    let store = app.world.resource::<UiDocumentStore>();
+    store.get(entity).unwrap().element_handle(id).unwrap()
+}
+
+fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+    [rect.x, rect.y, rect.width.get(), rect.height.get()]
+}
+
+fn focused(app: &App) -> Option<acacia_ui_api::UiElementId> {
+    app.world
+        .resource::<acacia_ui::script::UiPresentationSnapshot>()
+        .documents()[0]
+        .focused
+        .get()
+}
+
+/// The field popup and the field it opened from.
+fn popup_and_field(
+    app: &App,
+    entity: acacia_core::Entity,
+    field: &InspectorRow,
+) -> ([f32; 4], [f32; 4]) {
+    let anchor = item(
+        app,
+        entity,
+        "inspector-fields",
+        &field.stamp,
+        "field-picker",
+    );
+    (
+        rect(app, entity, named(app, entity, "field-picker-popup")),
+        rect(app, entity, anchor),
+    )
+}
+
 #[test]
 fn flags_picker_keeps_open_for_multiple_edits_and_escape_preserves_undo() {
     let (mut app, thread, entity) = fixture();
@@ -256,6 +295,89 @@ fn document_reload_discards_the_picker_and_restores_inspector_controls() {
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     open_field(&mut app, &thread, entity, "flags");
     assert!(is_open(&app, entity));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Slint's reference popup opens 4px under its field, 320 by 400 at least,
+/// with its search field focused and None listed first.
+#[test]
+fn reference_picker_opens_under_its_field_with_its_search_focused() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    attach(&thread, "UICanvas");
+    settle(&mut app);
+    let field = open_field(&mut app, &thread, entity, "asset");
+    let (popup, anchor) = popup_and_field(&app, entity, &field);
+    assert_eq!(popup[2], anchor[2].max(320.0));
+    assert_eq!(popup[3], 400.0);
+    assert!((popup[1] - (anchor[1] + anchor[3] + 4.0)).abs() < 0.5);
+    assert_eq!(focused(&app), Some(named(&app, entity, "picker-filter")));
+    let none = rect(
+        &app,
+        entity,
+        item(&app, entity, "field-options", "value\n", "field-option"),
+    );
+    let list = rect(&app, entity, named(&app, entity, "field-options"));
+    assert!((none[1] - list[1]).abs() < 0.5, "{none:?} {list:?}");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Slint's combo popup is as wide as its field, 120 at least, and as tall as
+/// its 24px choices, with no search field.
+#[test]
+fn combo_picker_fits_its_choices_without_a_search_field() {
+    let (mut app, thread, entity) = fixture();
+    attach(&thread, "UICanvas");
+    settle(&mut app);
+    let field = open_field(&mut app, &thread, entity, "enum");
+    let (popup, anchor) = popup_and_field(&app, entity, &field);
+    assert_eq!(popup[2], anchor[2].max(120.0));
+    assert_eq!(
+        popup[3],
+        (field.variants.len() as f32 * 24.0 + 2.0).min(260.0)
+    );
+    let filter = named(&app, entity, "picker-filter");
+    let shown = {
+        let store = app.world.resource::<UiDocumentStore>();
+        acacia_ui::presentation_visible(store.get(entity).unwrap(), filter).unwrap()
+    };
+    assert!(!shown);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Slint's asset field shows its asset in the Assets panel from the open
+/// button, without opening the picker.
+#[test]
+fn asset_field_open_button_shows_its_asset_without_opening_the_picker() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let asset = thread.handle().read().snapshot.selected_asset_id.clone();
+    attach(&thread, "UICanvas");
+    settle(&mut app);
+    let field = open_field(&mut app, &thread, entity, "asset");
+    filter(&mut app, entity, "Panel");
+    choose(&mut app, entity, &format!("value\n{asset}"));
+    assert!(!is_open(&app, entity));
+    assert!(!thread.handle().read().snapshot.selected_node_id.is_empty());
+    let row = panel(&thread)
+        .rows
+        .into_iter()
+        .find(|row| row.component == field.component && row.field_key == field.field_key)
+        .unwrap();
+    let open = item(
+        &app,
+        entity,
+        "inspector-fields",
+        &row.stamp,
+        "field-open-asset",
+    );
+    click_element(&mut app, entity, open);
+    settle(&mut app);
+    assert!(!is_open(&app, entity));
+    let snapshot = thread.handle().read().snapshot;
+    assert_eq!(snapshot.selected_asset_id, asset);
+    assert!(snapshot.selected_node_id.is_empty());
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

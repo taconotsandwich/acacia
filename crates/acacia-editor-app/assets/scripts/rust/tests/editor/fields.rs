@@ -431,3 +431,71 @@ fn css_color_fields_keep_the_swatch_in_sync_with_source_edits_and_undo() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn a_newly_selected_colour_field_draws_its_swatch_without_further_input() {
+    use acacia_api_desc::{
+        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
+    };
+    let (sent, tinted) = std::sync::mpsc::channel();
+    let thread = SessionThread::spawn(move || {
+        let (_, mut session) = empty_editor().unwrap();
+        let mut descriptor = acacia_api_desc::component_descriptor!(
+            DescriptorKey::new("acacia.test.Tint").unwrap(),
+            "Tint",
+            "Tint",
+            ComponentCategory::Custom("test".into()),
+            ComponentClassification::authoring(),
+            ComponentDimension::Any,
+        );
+        descriptor.fields.push(acacia_api_desc::field_descriptor!(
+            "tint",
+            "Tint",
+            FieldType::Color
+        ));
+        let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+        manifest.components.push(descriptor);
+        session.set_component_manifest(manifest);
+        assert!(session.new_world(None).is_success());
+        assert!(session.create_node().is_success());
+        let tinted = session.snapshot().selected_node_id;
+        assert!(session
+            .attach_component_to_node(&tinted, "Tint")
+            .is_success());
+        sent.send(tinted).unwrap();
+        assert!(session.create_node().is_success());
+        session
+    })
+    .unwrap();
+    let (mut app, thread, entity) = fixture_from(thread);
+    let tinted = tinted.recv().unwrap();
+    let demand = app.world.resource::<acacia_app::FrameDemand>().clone();
+    demand.set_update_mode(acacia_app::FrameUpdateMode::OnDemand);
+    demand.set_render_mode(acacia_app::FrameRenderMode::OnDemand);
+    demand.take_work();
+    assert!(thread
+        .handle()
+        .command(move |session| session.select_node(&tinted))
+        .is_some_and(|result| result.is_success()));
+    let row = panel(&thread)
+        .rows
+        .into_iter()
+        .find(|row| row.field_key == "tint")
+        .unwrap();
+    // The session wakes the host once for the change; every frame after that
+    // runs only because the editor asked for it.
+    app.update();
+    for _ in 0..30 {
+        if !demand.has_update_work() {
+            break;
+        }
+        demand.take_work();
+        app.world
+            .resource_mut::<acacia_window::WindowInputFrames>()
+            .begin_frame();
+        app.update();
+    }
+    assert_swatch(&app, entity, &row);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

@@ -4,8 +4,9 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::UiCollectionRows;
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui::script::{
+    UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
+};
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiValueData,
 };
@@ -78,6 +79,9 @@ pub struct Inspector {
     draft: Option<(UiElementId, Draft)>,
     picker: Option<picker::Picker>,
     picker_popup: Option<UiElementId>,
+    /// The field a field popup opened from, read for its width and marked
+    /// open while the popup shows.
+    picker_anchor: Option<UiElementId>,
     replacements: Vec<(UiElementId, String)>,
     reset_picker: bool,
     clear_focus: Option<u64>,
@@ -89,7 +93,7 @@ impl Inspector {
     }
 
     pub fn take_picker_build(&mut self, event: &UiActionEvent, session: &SessionHandle) -> bool {
-        if matches!(event.authored_id(), "picker-build" | "component-build")
+        if event.authored_id() == "component-build"
             && event.kind() == UiActionKind::Command
             && self
                 .picker
@@ -101,6 +105,19 @@ impl Inspector {
         } else {
             false
         }
+    }
+
+    /// Reads the viewport and the width of the field a popup opens from.
+    pub fn observe(
+        &mut self,
+        snapshot: &UiPresentationSnapshot,
+        elements: &crate::elements::Elements,
+    ) -> bool {
+        let measured = self
+            .picker
+            .as_mut()
+            .is_some_and(|picker| picker.measure(snapshot));
+        self.fields.observe(snapshot, elements) || measured
     }
 
     pub fn open_components(&mut self) {
@@ -127,6 +144,23 @@ impl Inspector {
             .is_some_and(|picker| !picker.matches(snapshot))
         {
             self.picker = None;
+        }
+        let anchor = self
+            .picker
+            .as_ref()
+            .filter(|picker| !picker.components_open())
+            .and_then(|picker| picker.anchor);
+        if self.picker_anchor != anchor {
+            if let Some(previous) = self.picker_anchor.take() {
+                commands.set_class(previous, "picker-open", false);
+                commands.release_access(previous);
+            }
+            if let Some(anchor) = anchor {
+                commands.declare_access(anchor);
+                // The field's width is read on the next frame.
+                commands.request_frame_after(std::time::Duration::ZERO);
+            }
+            self.picker_anchor = anchor;
         }
         let feedback = &snapshot.presentation.inspector.field_feedback;
         let field_error = if panel.rows.iter().any(|row| row.stamp == feedback.stamp) {
@@ -271,7 +305,11 @@ impl Inspector {
             } else {
                 ("field-picker-popup", "field-options", "picker-filter")
             };
-            if let Some(popup) = elements.get(popup) {
+            // A field popup waits for its field's width.
+            if let Some(popup) = elements
+                .get(popup)
+                .filter(|_| picker.components_open() || picker.popup_size().is_some())
+            {
                 if self.reset_picker || self.picker_popup != Some(popup) {
                     if let Some(open) = self.picker_popup.filter(|open| *open != popup) {
                         commands.close_popup(open);
@@ -280,6 +318,7 @@ impl Inspector {
                         .anchor
                         .or_else(|| self.fields.add_button())
                         .or_else(|| elements.get("inspector-fields"));
+                    picker.fit(commands, popup);
                     commands.open_popup(popup, anchor);
                     // Slint builds the popup's content anew on each show, so
                     // its list opens at the top with nothing selected.
@@ -287,7 +326,10 @@ impl Inspector {
                         commands.set_selected_keys(view, &[]);
                         commands.set_scroll_offset(view, [0.0, 0.0]);
                     }
-                    if let Some(filter) = elements.get(filter) {
+                    if let Some(filter) = elements
+                        .get(filter)
+                        .filter(|_| picker.components_open() || picker.searchable())
+                    {
                         commands.focus(filter);
                     }
                     self.picker_popup = Some(popup);
@@ -318,7 +360,9 @@ impl Inspector {
         if self.picker.is_some() {
             // The first Escape in the component search only leaves the search,
             // as Slint's picker does; the popup's own Escape closes it.
-            if event.authored_id() == "component-filter" && event.kind() == UiActionKind::Cancel {
+            if matches!(event.authored_id(), "component-filter" | "picker-filter")
+                && event.kind() == UiActionKind::Cancel
+            {
                 self.clear_focus = Some(event.window());
                 return Some(Ok(()));
             }
@@ -479,6 +523,11 @@ impl Inspector {
             .find(|row| Some(row.stamp.as_str()) == event.item_text_key())?
             .clone();
         match id {
+            "field-open-asset" => {
+                Some(actions::result(session.command(move |session| {
+                    session.select_asset(&row.raw_value)
+                })?))
+            }
             "field-picker" => {
                 self.picker = Some(picker::Picker::field(
                     row,

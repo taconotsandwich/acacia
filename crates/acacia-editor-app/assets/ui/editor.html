@@ -104,39 +104,53 @@
         <button id="inspector-open-asset" class="flat-button" data-action="inspector-open-asset" data-bind-visible="$item.asset-actions" data-bind-enabled="$item.asset-enabled" focusable="false"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><ui-use component="tooltip" text="Open the selected asset" side="top" variant="above"></ui-use></button>
         <button id="inspector-reimport-asset" class="flat-button" data-action="inspector-reimport-asset" data-bind-visible="$item.asset-actions" data-bind-enabled="$item.asset-enabled" focusable="false"><img src="project://assets/ui/icons/arrow-down-on-square.png"><ui-use component="tooltip" text="Reimport the selected asset" side="top" variant="above"></ui-use></button>
       </div>
+      <button id="field-ui-element" class="ui-element-row" data-action="ui-element" data-bind-visible="$item.ui-element" data-bind-enabled="$item.ui-selectable" data-bind-class="$item.ui-element-state" focusable="false">
+        <div class="ui-element-line" data-bind-class="$item.ui-element-depth">
+          <div class="ui-element-branch"><img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.ui-element-branch"></div>
+          <img class="ui-element-icon" src="project://assets/ui/icons/rectangle-group.png">
+          <label class="ui-element-name" data-bind-text="$item.name"></label>
+        </div>
+        <label class="ui-element-tag" data-bind-text="$item.x"></label>
+      </button>
       <div class="inspector-field" data-bind-visible="$item.field" data-bind-class="$item.field-state">
         <label class="field-name" data-bind-text="$item.name"></label>
         <div id="field-swatch" class="field-swatch" data-bind-class="$item.swatch-class" data-bind-visible="$item.color"></div>
-        <button id="field-ui-element" class="field-value" data-action="ui-element" data-bind-visible="$item.ui-element" data-bind-enabled="$item.ui-selectable" data-bind-text="$item.value"></button>
-        <input id="field-value" class="field-value" data-bind-visible="$item.scalar" data-bind-readonly="$item.readonly" data-bind-digits-only="$item.digits-only" data-bind-value="$item.value">
+        <input id="field-value" class="field-value" data-bind-class="$item.value-tone" data-bind-visible="$item.scalar" data-bind-readonly="$item.readonly" data-bind-digits-only="$item.digits-only" data-bind-value="$item.value">
+        <ui-use component="bound-tooltip" text="$item.value-tooltip" anchor="field-value" align="start"></ui-use>
         <toggle id="field-toggle" data-bind-visible="$item.toggle" data-bind-enabled="$item.editable" data-bind-checked="$item.checked"></toggle>
         <ui-use component="bound-tooltip" text="$item.tooltip" anchor="field-toggle" align="start"></ui-use>
-        <button id="field-picker" class="field-value" data-action="inspector-pick" data-bind-visible="$item.picker" data-bind-enabled="$item.editable" data-bind-text="$item.value" data-drop="asset"></button>
-        <ui-use component="bound-tooltip" text="$item.tooltip" anchor="field-picker"></ui-use>
+        <button id="field-picker" class="field-value" data-action="inspector-pick" data-bind-class="$item.picker-kind" data-bind-visible="$item.picker" data-bind-enabled="$item.editable" data-drop="asset">
+          <div class="asset-icon field-picker-icon" data-bind-class="$item.picker-icon" data-bind-visible="$item.picker-icon-visible"></div>
+          <label class="field-picker-value" data-bind-text="$item.value"></label>
+          <div id="field-open-asset" class="field-open-asset" data-action="inspector-open-reference" data-bind-visible="$item.has-open"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><ui-use component="tooltip" text="Show in Assets"></ui-use></div>
+          <img class="field-picker-chevron" src="project://assets/ui/icons/chevron-down.png">
+          <ui-use component="bound-tooltip" text="$item.tooltip"></ui-use>
+        </button>
         <div class="field-channels" data-bind-visible="$item.vector">
           <div class="field-channel"><label id="field-axis-0" data-bind-text="$item.axis-x"></label><input id="field-channel-0" data-bind-readonly="$item.readonly" data-bind-value="$item.x"></div>
           <div class="field-channel"><label id="field-axis-1" data-bind-text="$item.axis-y"></label><input id="field-channel-1" data-bind-readonly="$item.readonly" data-bind-value="$item.y"></div>
           <div class="field-channel" data-bind-visible="$item.z-visible"><label id="field-axis-2" data-bind-text="$item.axis-z"></label><input id="field-channel-2" data-bind-readonly="$item.readonly" data-bind-value="$item.z"></div>
           <div class="field-channel" data-bind-visible="$item.w-visible"><label id="field-axis-3" data-bind-text="$item.axis-w"></label><input id="field-channel-3" data-bind-readonly="$item.readonly" data-bind-value="$item.w"></div>
         </div>
-        <button id="field-revert" data-action="inspector-revert" data-bind-visible="$item.revert">Revert</button>
         <label class="field-array-count" data-bind-visible="$item.array-add" data-bind-text="$item.array-count"></label>
         <button id="field-array-add" class="flat-button prominent" data-action="inspector-array-add" data-bind-visible="$item.array-add" data-bind-enabled="$item.editable" focusable="false"><img src="project://assets/ui/icons/plus.png"><ui-use component="bound-tooltip" text="$item.array-add-tooltip"></ui-use></button>
         <div class="field-array-actions" data-bind-visible="$item.array-element">
-          <button id="field-array-up" data-action="inspector-array-up">Up</button>
-          <button id="field-array-down" data-action="inspector-array-down">Down</button>
-          <button id="field-array-remove" data-action="inspector-array-remove">-</button>
+          <button id="field-array-up" class="flat-button prominent" data-action="inspector-array-up" data-bind-enabled="$item.array-up" focusable="false"><img src="project://assets/ui/icons/chevron-up.png"><ui-use component="tooltip" text="Move up"></ui-use></button>
+          <button id="field-array-down" class="flat-button prominent" data-action="inspector-array-down" data-bind-enabled="$item.editable" focusable="false"><img src="project://assets/ui/icons/chevron-down.png"><ui-use component="tooltip" text="Move down"></ui-use></button>
+          <button id="field-array-remove" class="flat-button prominent destructive" data-action="inspector-array-remove" data-bind-enabled="$item.editable" focusable="false"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove"></ui-use></button>
         </div>
+        <button id="field-revert" class="field-revert" data-action="inspector-revert" data-bind-visible="$item.revert" focusable="false"><img src="project://assets/ui/icons/arrow-uturn-left.png"><ui-use component="bound-tooltip" text="$item.revert-tooltip"></ui-use></button>
         <div class="field-end"></div>
       </div>
     </div>
   </ui-template>
   <ui-template name="field-option">
-    <button id="field-option" class="picker-option" data-action="picker-select" data-item-key="$key">
-      <label class="picker-mark" data-bind-text="$item.mark"></label>
+    <button id="field-option" class="picker-option" data-action="picker-select" data-item-key="$key" data-bind-class="$item.state">
+      <div class="picker-indent" data-bind-class="$item.depth"></div>
+      <div class="picker-chevron" data-bind-visible="$item.folder"><img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed"><img src="project://assets/ui/icons/chevron-down.png" data-bind-visible="$item.expanded"></div>
+      <div class="asset-icon picker-icon" data-bind-class="$item.icon"></div>
       <label class="picker-name" data-bind-text="$item.name"></label>
       <label class="picker-path" data-bind-text="$item.path"></label>
-      <label class="picker-kind" data-bind-text="$item.kind"></label>
     </button>
   </ui-template>
   <ui-template name="component-option">
@@ -474,13 +488,11 @@
       <label id="status-context" data-bind-text="status-context"></label>
     </div>
     <div id="notifications" data-items="notifications" data-item-template="notification" data-bind-visible="main-window"></div>
-    <context-menu id="field-picker-popup" class="field-picker-dialog" data-bind-class="picker-class" popup-placement="bottom">
-      <label class="panel-title" data-bind-text="picker-title"></label>
-      <input id="picker-filter" type="search" placeholder="Search" data-bind-value="picker-filter">
+    <context-menu id="field-picker-popup" class="field-picker" data-bind-class="picker-class" popup-placement="bottom" popup-alignment="start" popup-offset="4" popup-flip="false">
+      <input id="picker-filter" data-bind-value="picker-filter" data-bind-visible="picker-searchable">
+      <label class="picker-placeholder" data-bind-visible="picker-placeholder-visible" data-bind-text="picker-placeholder"></label>
+      <div class="picker-divider" data-bind-visible="picker-searchable"></div>
       <list-view id="field-options" data-items="field-options" data-item-template="field-option" selection-mode="single" estimated-item-height="24" overscan="3"></list-view>
-      <label class="picker-empty" data-bind-visible="picker-empty" data-bind-text="picker-empty-message"></label>
-      <button id="picker-build" data-action="build-scripts" data-bind-visible="picker-can-build">Build Scripts</button>
-      <button id="picker-cancel" data-action="picker-cancel" data-shortcut="Escape">Cancel</button>
     </context-menu>
     <context-menu id="component-picker-popup" class="component-picker" popup-placement="top" popup-alignment="end" popup-offset="6" popup-flip="false">
       <img class="component-picker-plus" src="project://assets/ui/icons/plus.png">

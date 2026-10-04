@@ -8,8 +8,14 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
-use acacia_ui_api::{UiActionKind, UiDocumentInstanceId, UiElementId};
+use acacia_ui::script::{
+    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
+    UiPresentationSnapshot,
+};
+use acacia_ui_api::{
+    UiActionKind, UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiStyleValue,
+    UiStyleValueData,
+};
 
 use crate::{
     actions,
@@ -28,6 +34,9 @@ pub(super) struct Picker {
     target_stamp: String,
     view: TreeView,
     pub anchor: Option<UiElementId>,
+    /// The width of the field that opened the picker, measured the frame after
+    /// the click; the popup opens once it is known.
+    pub width: Option<f32>,
 }
 
 struct OptionRow {
@@ -35,7 +44,14 @@ struct OptionRow {
     label: String,
     kind: String,
     path: String,
-    mark: String,
+    icon: &'static str,
+    /// "current" for the field's value, "none" or "none-current" for the
+    /// leading None leaf, "checked" for a set layer bit, "folder" for a
+    /// folder branch.
+    state: &'static str,
+    depth: i32,
+    /// Whether a folder branch is expanded; `None` for a leaf.
+    folder: Option<bool>,
 }
 
 impl Picker {
@@ -45,6 +61,7 @@ impl Picker {
             target_stamp: stamp,
             view: TreeView::default(),
             anchor,
+            width: None,
         }
     }
 
@@ -54,6 +71,7 @@ impl Picker {
             target_stamp,
             view: TreeView::default(),
             anchor: Some(anchor),
+            width: None,
         }
     }
 
@@ -72,6 +90,72 @@ impl Picker {
 
     pub fn components_open(&self) -> bool {
         matches!(self.target, Target::Components)
+    }
+
+    /// What the field popup lists, as Slint picks its popup: a combo's
+    /// choices, the layer checklist, or the assets or nodes a reference takes.
+    fn class(&self) -> &'static str {
+        match &self.target {
+            Target::Components => "components",
+            Target::Field(row) => match row.editor_kind.as_str() {
+                "asset" => "assets",
+                "node" => "nodes",
+                "flags" => "flags",
+                _ => "choices",
+            },
+        }
+    }
+
+    /// Reads the width of the field that opened the picker once the snapshot
+    /// carries it. Returns whether it was newly measured.
+    pub fn measure(&mut self, snapshot: &UiPresentationSnapshot) -> bool {
+        if self.width.is_some() || self.components_open() {
+            return false;
+        }
+        self.width = self
+            .anchor
+            .and_then(|anchor| snapshot.element(anchor))
+            .and_then(|record| record.rect.get())
+            .map(|rect| rect.width.get());
+        self.width.is_some()
+    }
+
+    /// The field popup's size, as Slint sizes each popup against its field:
+    /// a reference list is 320x400 at least, the layer checklist 200 wide and
+    /// a combo list 120 wide, each with rows of 26 and 24 pixels.
+    pub fn popup_size(&self) -> Option<[f32; 2]> {
+        let width = self.width?;
+        let Target::Field(row) = &self.target else {
+            return None;
+        };
+        let count = row.variants.len() as f32;
+        Some(match self.class() {
+            "assets" | "nodes" => [width.max(320.0), 400.0],
+            "flags" => [width.max(200.0), (count * 26.0 + 12.0).min(360.0)],
+            _ => [width.max(120.0), (count * 24.0 + 2.0).min(260.0)],
+        })
+    }
+
+    /// Sizes a field popup to the field it opens from and marks that field
+    /// open, as Slint's field popups clear the field's hover border.
+    pub fn fit(&self, commands: &mut UiPresentationCommands, popup: UiElementId) {
+        let (Some(size), Some(anchor)) = (self.popup_size(), self.anchor) else {
+            return;
+        };
+        for (name, value) in [("width", size[0]), ("height", size[1])] {
+            commands.set_style(
+                popup,
+                acacia_ui::longhand_id(name).unwrap(),
+                UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
+                    value,
+                ))),
+            );
+        }
+        commands.set_class(anchor, "picker-open", true);
+    }
+
+    pub fn searchable(&self) -> bool {
+        matches!(self.class(), "assets" | "nodes")
     }
 
     pub fn can_build(&self, snapshot: &EditorPanelSnapshot) -> bool {
@@ -111,9 +195,16 @@ impl Picker {
                 .map(|row| OptionRow {
                     key: format!("{}\n{}", row.kind, row.value),
                     label: row.name,
+                    icon: if row.kind == "Script" {
+                        "document-text"
+                    } else {
+                        "document"
+                    },
                     kind: row.kind,
                     path: row.path,
-                    mark: String::new(),
+                    state: "",
+                    depth: 0,
+                    folder: None,
                 })
                 .collect(),
             Target::Field(row) if matches!(row.editor_kind.as_str(), "asset" | "node") => {
@@ -125,78 +216,76 @@ impl Picker {
                     &self.view.collapsed,
                 )
                 .into_iter()
-                .map(|option| OptionRow {
-                    key: if option.is_folder {
-                        format!("folder\n{}", option.value)
-                    } else {
-                        format!("value\n{}", option.value)
-                    },
-                    label: format!(
-                        "{}{}",
-                        "  ".repeat(option.depth.max(0) as usize),
-                        option.label
-                    ),
-                    kind: option.kind,
-                    path: option.path,
-                    mark: if option.is_folder {
-                        if option.expanded {
-                            "v"
+                .map(|option| {
+                    let none = !option.is_folder && option.value.is_empty();
+                    let current = !option.is_folder && option.value == row.raw_value;
+                    OptionRow {
+                        key: if option.is_folder {
+                            format!("folder\n{}", option.value)
                         } else {
-                            ">"
-                        }
-                    } else if option.value == row.raw_value {
-                        "*"
-                    } else {
-                        ""
+                            format!("value\n{}", option.value)
+                        },
+                        icon: if option.is_folder {
+                            "folder"
+                        } else if none {
+                            ""
+                        } else if !option.path.is_empty() || !option.kind.is_empty() {
+                            "document"
+                        } else {
+                            "info"
+                        },
+                        state: match (none, current) {
+                            _ if option.is_folder => "folder",
+                            (true, true) => "none-current",
+                            (true, false) => "none",
+                            (false, true) => "current",
+                            (false, false) => "",
+                        },
+                        label: option.label,
+                        kind: option.kind,
+                        path: option.path,
+                        depth: option.depth,
+                        folder: option.is_folder.then_some(option.expanded),
                     }
-                    .into(),
                 })
                 .collect()
             }
-            Target::Field(row) => row
-                .variants
-                .iter()
-                .enumerate()
-                .filter(|(_, label)| {
-                    label
-                        .to_lowercase()
-                        .contains(&self.view.filter.to_lowercase())
-                })
-                .map(|(index, label)| {
-                    let flags = row.editor_kind == "flags";
-                    let value = row.option_values.get(index).unwrap_or(label);
-                    let checked = if flags {
-                        acacia_editor::presentation::inspector::layer_mask_bit_set(
-                            &row.raw_value,
-                            index as i32,
-                        )
-                    } else {
-                        row.selected_index == index as i32
-                    };
-                    OptionRow {
-                        key: if flags {
-                            format!("bit\n{index}")
+            Target::Field(row) => {
+                let flags = row.editor_kind == "flags";
+                row.variants
+                    .iter()
+                    .enumerate()
+                    .map(|(index, label)| {
+                        let value = row.option_values.get(index).unwrap_or(label);
+                        let checked = if flags {
+                            acacia_editor::presentation::inspector::layer_mask_bit_set(
+                                &row.raw_value,
+                                index as i32,
+                            )
                         } else {
-                            format!("value\n{value}")
-                        },
-                        label: label.clone(),
-                        kind: String::new(),
-                        path: String::new(),
-                        mark: if flags {
-                            if checked {
-                                "[x]"
+                            row.selected_index == index as i32
+                        };
+                        OptionRow {
+                            key: if flags {
+                                format!("bit\n{index}")
                             } else {
-                                "[ ]"
-                            }
-                        } else if checked {
-                            "*"
-                        } else {
-                            ""
+                                format!("value\n{value}")
+                            },
+                            label: label.clone(),
+                            kind: String::new(),
+                            path: String::new(),
+                            icon: "",
+                            state: match (checked, flags) {
+                                (false, _) => "",
+                                (true, true) => "checked",
+                                (true, false) => "current",
+                            },
+                            depth: 0,
+                            folder: None,
                         }
-                        .into(),
-                    }
-                })
-                .collect(),
+                    })
+                    .collect()
+            }
         }
     }
 }
@@ -210,21 +299,24 @@ pub(super) fn publish(
 ) {
     let Some(picker) = picker else { return };
     let component = matches!(picker.target, Target::Components);
-    let reference = matches!(&picker.target, Target::Field(row) if matches!(row.editor_kind.as_str(), "asset" | "node"));
+    let searchable = picker.searchable();
+    text(commands, document, "picker-class", picker.class());
+    flag(commands, document, "picker-searchable", searchable);
     text(
         commands,
         document,
-        "picker-class",
-        if reference { "references" } else { "choices" },
-    );
-    text(
-        commands,
-        document,
-        "picker-title",
-        match &picker.target {
-            Target::Components => "Add Component",
-            Target::Field(row) => &row.name,
+        "picker-placeholder",
+        if picker.class() == "nodes" {
+            "Search nodes"
+        } else {
+            "Search assets"
         },
+    );
+    flag(
+        commands,
+        document,
+        "picker-placeholder-visible",
+        searchable && picker.view.filter.is_empty(),
     );
     text(commands, document, "picker-filter", &picker.view.filter);
     let options = picker.options(snapshot);
@@ -260,17 +352,16 @@ pub(super) fn publish(
     let rows = options
         .into_iter()
         .map(|option| {
-            let icon = if option.kind == "Script" {
-                "document-text"
-            } else {
-                "document"
-            };
             UiCollectionRow::new(option.key)
                 .text("name", option.label)
                 .text("kind", option.kind)
                 .text("path", option.path)
-                .text("mark", option.mark)
-                .text("icon", icon)
+                .text("icon", option.icon)
+                .text("state", option.state)
+                .text("depth", format!("depth-{}", option.depth.clamp(0, 16)))
+                .flag("folder", option.folder.is_some())
+                .flag("expanded", option.folder == Some(true))
+                .flag("collapsed", option.folder == Some(false))
         })
         .collect();
     collections.publish(
@@ -292,7 +383,7 @@ pub(super) fn handle(
 ) -> Option<Result<(), String>> {
     let current = picker.as_mut()?;
     let id = event.authored_id();
-    if (matches!(id, "picker-cancel" | "component-cancel") && event.kind() == UiActionKind::Command)
+    if (id == "component-cancel" && event.kind() == UiActionKind::Command)
         || (matches!(id, "field-picker-popup" | "component-picker-popup")
             && event.kind() == UiActionKind::PopupClosed)
     {

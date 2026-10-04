@@ -178,7 +178,7 @@ impl Update for EditorShell {
             .is_some_and(|snapshot| self.asset_preview.observe(&snapshot, &self.elements));
         changed |= cx
             .resource::<UiPresentationSnapshot>()
-            .is_some_and(|snapshot| self.inspector.fields.observe(&snapshot, &self.elements));
+            .is_some_and(|snapshot| self.inspector.observe(&snapshot, &self.elements));
         let mut cancel_dock = false;
         if let (Some(snapshot), Some(frames)) = (
             cx.resource::<UiPresentationSnapshot>(),
