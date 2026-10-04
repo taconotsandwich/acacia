@@ -6,7 +6,7 @@ use super::{
     count_runtime_marshalling_declarations, scan_blittable_types, validate_import_marshalling,
     validate_runtime_marshalling_disabled,
 };
-use crate::managed_imports::parse_managed_imports;
+use crate::managed_abi_contract::managed_imports::parse_managed_imports;
 
 const CDECL: &str = "[UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]";
 

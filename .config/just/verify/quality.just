@@ -34,7 +34,7 @@ quality-dependency-contract:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 quality-managed-abi-contract:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-bindgen --test managed_abi_contract
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-bindgen --test integration -- managed_abi_contract::
 
 # runtime and game package warnings
 [group("quality"), group("mac"), group("linux"), group("all")]

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::{validate_generated_retention, validate_retained_parity};
-use crate::managed_imports::parse_managed_imports;
+use crate::managed_abi_contract::managed_imports::parse_managed_imports;
 
 #[test]
 fn parity_validator_detects_missing_unexpected_and_duplicate_symbols() {
