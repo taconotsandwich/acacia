@@ -133,12 +133,23 @@ def main():
     parser.add_argument('--binary', required=True)
     parser.add_argument('--filter', default='')
     parser.add_argument('--expect-failure', action='store_true')
+    parser.add_argument('--activation-failure', action='store_true')
     arguments = parser.parse_args()
     os.environ['JACK_DEFAULT_SERVER'] = f'acacia-runtime-{os.getpid()}'
     with tempfile.TemporaryDirectory(prefix='acacia-jack-') as temporary:
         directory = Path(temporary)
         server = Server(arguments.jackd, directory)
-        run_fixture(server, arguments.binary, directory, arguments.filter, arguments.expect_failure)
+        environment = {}
+        if arguments.activation_failure:
+            if sys.platform != 'linux' or ctypes.sizeof(ctypes.c_void_p) != 8:
+                raise RuntimeError('activation fault injection requires 64-bit Linux with glibc')
+            library = directory / 'activation_failure.so'
+            subprocess.run([
+                'cc', '-shared', '-fPIC', '-std=c11', '-Wall', '-Wextra', '-Werror',
+                str(Path(__file__).with_name('activation_failure.c')), '-o', str(library),
+            ], check=True)
+            environment = {'LD_AUDIT': str(library), 'ACACIA_JACK_ACTIVATION_FAULTS': '2'}
+        run_fixture(server, arguments.binary, directory, arguments.filter, arguments.expect_failure, environment)
 
 
 if __name__ == '__main__':

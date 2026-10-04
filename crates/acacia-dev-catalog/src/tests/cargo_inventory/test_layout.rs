@@ -8,6 +8,7 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     ("acacia-audio", "asio_driver"),
     ("acacia-audio", "asio_runtime"),
     ("acacia-audio", "jack_driver"),
+    ("acacia-audio", "jack_failures"),
     ("acacia-audio", "jack_runtime"),
     ("acacia-audio", "pipewire_driver"),
     ("acacia-audio", "pipewire_runtime"),

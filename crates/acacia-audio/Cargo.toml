@@ -241,6 +241,11 @@ path = "tests/jack_runtime.rs"
 required-features = ["jack"]
 
 [[test]]
+name = "jack_failures"
+path = "tests/jack_failures.rs"
+required-features = ["jack"]
+
+[[test]]
 name = "pipewire_driver"
 path = "tests/pipewire_driver.rs"
 required-features = ["pipewire"]

@@ -22,6 +22,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             "acacia-audio:asio_driver:+asio",
             "acacia-audio:asio_runtime:+asio",
             "acacia-audio:jack_driver:+jack",
+            "acacia-audio:jack_failures:+jack",
             "acacia-audio:jack_runtime:+jack",
             "acacia-audio:pipewire_driver:+pipewire",
             "acacia-audio:pipewire_runtime:+pipewire",
