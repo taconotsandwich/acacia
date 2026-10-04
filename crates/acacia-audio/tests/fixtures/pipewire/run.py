@@ -10,6 +10,7 @@ import time
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from control import run_fixture
+from graph import Graph
 
 
 class Server:
@@ -19,6 +20,7 @@ class Server:
         self.process = None
         self.output = None
         self.name = 'pipewire-0'
+        self.graph = Graph(self)
 
     def command(self, name, *arguments):
         return subprocess.run(
@@ -27,11 +29,12 @@ class Server:
             capture_output=True, text=True, timeout=5,
         )
 
-    def start(self, name='pipewire-0'):
+    def start(self, name='pipewire-0', rate=48000):
         assert self.process is None
         self.name = name
         config = Path(__file__).with_name('server.conf').read_text()
         config = config.replace('core.name = pipewire-0', f'core.name = {json.dumps(name)}')
+        config = config.replace('default.clock.rate = 48000', f'default.clock.rate = {rate}')
         path = self.directory/'server.conf'
         path.write_text(config)
         self.output = (self.directory/'server.log').open('a')
@@ -70,9 +73,16 @@ class Server:
     def dispatch(self, request):
         action = request['action']
         if action == 'start':
-            self.start(request.get('name', 'pipewire-0'))
+            self.start(request.get('name', 'pipewire-0'), request.get('rate', 48000))
         elif action == 'stop':
             self.stop(request.get('crash', False))
+        elif action == 'inspect':
+            objects = self.graph.snapshot()
+            return {'nodes': self.graph.owned_nodes(objects, request['pid'])}
+        elif action == 'connect':
+            return self.graph.connect(request['pid'])
+        elif action == 'buffer':
+            self.graph.command('pw-metadata', '-n', 'settings', '0', 'clock.force-quantum', str(request['frames']))
         else:
             raise ValueError(f'unknown fixture action {action}')
         return {}
