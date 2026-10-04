@@ -74,3 +74,29 @@ pub fn prepare_assets(android_app: &AndroidApp) -> Option<std::path::PathBuf> {
     std::env::set_var("ACACIA_DATA_DIR", &data_dir);
     Some(data_dir)
 }
+
+/// Point `TMPDIR` at a `tmp` directory in the app's internal storage.
+///
+/// Android starts app processes without `TMPDIR`, so `std::env::temp_dir()`
+/// falls back to `/data/local/tmp`, which an app cannot write. The directory is
+/// emptied first, because a process that dies leaves its temporary files
+/// behind. A later activity in the same process finds `TMPDIR` already set and
+/// leaves it alone, since earlier threads may still use it.
+pub fn prepare_temp_dir(android_app: &AndroidApp) {
+    if std::env::var_os("TMPDIR").is_some() {
+        return;
+    }
+    let Some(base) = android_app.internal_data_path() else {
+        return;
+    };
+    let dir = base.join("tmp");
+    let _ = std::fs::remove_dir_all(&dir);
+    if let Err(err) = std::fs::create_dir_all(&dir) {
+        tracing::error!(
+            "failed to create Android temporary directory {}: {err}",
+            dir.display()
+        );
+        return;
+    }
+    std::env::set_var("TMPDIR", &dir);
+}

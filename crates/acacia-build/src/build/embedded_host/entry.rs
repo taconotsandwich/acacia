@@ -50,6 +50,7 @@ const ANDROID_TEST_ENTRY: &str = r#"extern crate acacia_test;
 #[no_mangle]
 fn android_main(android_app: acacia_runtime::android::AndroidApp) {
     acacia_runtime::init_logging();
+    acacia_runtime::android::prepare_temp_dir(&android_app);
     acacia_runtime::android::prepare_assets(&android_app);
     let worker = std::thread::spawn(|| acacia_test_host::run_packaged_player_tcp(40123));
     while !worker.is_finished() {

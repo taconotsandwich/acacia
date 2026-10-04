@@ -551,6 +551,7 @@ pub extern "C" fn acacia_runtime_run_native() -> i32 {
 #[no_mangle]
 fn android_main(android_app: acacia_winit::AndroidApp) {
     init_logging();
+    android::prepare_temp_dir(&android_app);
     // Extract APK-bundled assets to internal storage and point
     // `ACACIA_DATA_DIR` at them before `build_app()` boots the project, since
     // boot reads asset data and managed scripts from that directory.
