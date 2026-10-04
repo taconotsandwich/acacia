@@ -49,7 +49,7 @@ fn set_filter_2d(app: &mut App, entity: acacia_core::Entity, membership: u32, ma
     let mut props = app
         .world
         .get_component::<ColliderProps2D>(entity)
-        .map(|props| props.clone())
+        .map(|props| *props)
         .unwrap_or_default();
     props.filter = acacia_ecs::CollisionFilter { membership, mask };
     app.world.insert(entity, props);
