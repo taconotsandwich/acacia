@@ -124,7 +124,7 @@ fn build(
                 });
             },
             on_error,
-            None,
+            crate::backend::stream_creation_timeout(device),
         )?
     };
     #[cfg(target_os = "ios")]

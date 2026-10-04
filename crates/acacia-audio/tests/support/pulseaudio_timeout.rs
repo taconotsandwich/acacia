@@ -1,3 +1,4 @@
+use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
@@ -187,4 +188,139 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
     drop(output_device);
     drop(host);
     assert_released();
+}
+
+// Names the direction `creation_probe` opens through the gated server.
+const CREATION_PROBE: &str = "ACACIA_PULSEAUDIO_CREATION_PROBE";
+
+/// Holds stream creation commands sent through `server` until released.
+struct CreationGate {
+    server: String,
+}
+
+impl CreationGate {
+    fn new() -> Self {
+        let state = control(json!({"action": "gate_creation"}));
+        Self {
+            server: state["server"].as_str().unwrap().to_owned(),
+        }
+    }
+}
+
+impl Drop for CreationGate {
+    fn drop(&mut self) {
+        control(json!({"action": "close_creation_gate"}));
+    }
+}
+
+fn acacia_open_error(input: bool) -> Option<String> {
+    use acacia_audio::{
+        AudioBackend, AudioClock, AudioConfig, AudioInput, AudioInputOptions, AudioPlugin,
+        AudioState, DspClock,
+    };
+    if input {
+        let clock = AudioClock(Arc::new(DspClock::new(48000)));
+        AudioInput::new()
+            .open(
+                &AudioInputOptions {
+                    device: Some("pulseaudio:acacia_sink.monitor".into()),
+                    channels: 2,
+                    sample_rate: Some(48000),
+                    buffer_size: 256,
+                    ..Default::default()
+                },
+                &clock,
+            )
+            .err()
+            .map(|error| error.to_string())
+    } else {
+        let mut app = acacia_app::App::new();
+        app.add_plugin(acacia_loader::AssetLoaderPlugin);
+        app.add_resource(AudioConfig {
+            output_backend: Some(AudioBackend::PulseAudio),
+            output_device: Some("pulseaudio:acacia_sink".into()),
+            buffer_size: 256,
+            physical_voices: 2,
+            ..Default::default()
+        });
+        app.add_plugin(AudioPlugin);
+        app.world
+            .resource::<AudioState>()
+            .output_error()
+            .map(str::to_owned)
+    }
+}
+
+#[test]
+#[ignore = "runs as a child of the PulseAudio creation deadline scenario"]
+fn creation_probe() {
+    let Ok(direction) = std::env::var(CREATION_PROBE) else {
+        return;
+    };
+    let error = acacia_open_error(direction == "input");
+    assert!(
+        error
+            .as_deref()
+            .is_some_and(|error| error.contains("Stream creation timed out")),
+        "Acacia {direction} reported {error:?}"
+    );
+    assert_released();
+}
+
+#[test]
+#[ignore = "requires the isolated PulseAudio fixture"]
+fn acacia_stream_creation_has_a_deadline_after_successful_discovery() {
+    let _test = SERVER_TEST
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    for input in [false, true] {
+        let direction = if input { "input" } else { "output" };
+        let gate = CreationGate::new();
+        // The child selects the gated server through its own environment, so
+        // this process never changes PULSE_SERVER.
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "timeout::creation_probe",
+                "--ignored",
+                "--nocapture",
+            ])
+            .env("PULSE_SERVER", &gate.server)
+            .env(CREATION_PROBE, direction)
+            .spawn()
+            .unwrap();
+        let (send, receive) = mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            send.send(child.wait().unwrap()).unwrap();
+        });
+        // Opening a selected output may also try the host default. Each
+        // creation has a two-second deadline; allow both attempts and margin.
+        let result = receive.recv_timeout(Duration::from_secs(6));
+        let returned_before_release = result.is_ok();
+        let state = control(json!({"action": "release_creation"}));
+        // Release the delayed command before asserting so the baseline can
+        // finish and clean up even when the engine has no creation deadline.
+        let status =
+            result.unwrap_or_else(|_| receive.recv_timeout(Duration::from_secs(6)).unwrap());
+        worker.join().unwrap();
+        drop(gate);
+        assert!(
+            state["held"].as_u64().unwrap() > 0,
+            "creation was not reached"
+        );
+        assert!(
+            returned_before_release,
+            "Acacia {direction} blocked until the fixture released stream creation"
+        );
+        assert!(
+            status.success(),
+            "Acacia {direction} did not report a creation timeout and release its client"
+        );
+        assert_eq!(
+            acacia_open_error(input),
+            None,
+            "opening after timeout failed"
+        );
+        assert_released();
+    }
 }

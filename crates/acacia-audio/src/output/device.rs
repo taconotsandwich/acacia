@@ -396,7 +396,7 @@ pub(super) fn build_stream(
                 finish(frames, missing, stopwatch);
             },
             on_error,
-            None,
+            crate::backend::stream_creation_timeout(device),
         )?
     };
     #[cfg(target_os = "ios")]

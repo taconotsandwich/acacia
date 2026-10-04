@@ -13,6 +13,7 @@ import time
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from control import run_fixture
+from creation_gate import CreationGate
 
 
 class Server:
@@ -23,6 +24,7 @@ class Server:
         self.output = None
         self.name = 'native'
         self.modules = {}
+        self.creation_gate = None
         self.runtime = directory/'runtime'
         self.state = directory/'state'
         config = directory/'config'
@@ -153,6 +155,9 @@ class Server:
             time.sleep(0.02)
 
     def stop(self, crash=False):
+        if self.creation_gate is not None:
+            self.creation_gate.close()
+            self.creation_gate = None
         if self.process is not None:
             if self.process.poll() is None:
                 self.process.send_signal(signal.SIGCONT)
@@ -198,6 +203,15 @@ class Server:
                 time.sleep(0.005)
         elif action == 'thaw':
             self.process.send_signal(signal.SIGCONT)
+        elif action == 'gate_creation':
+            assert self.creation_gate is None
+            self.creation_gate = CreationGate(self.runtime/'creation-gate', self.runtime/self.name)
+            return {'server': f'unix:{self.creation_gate.path}'}
+        elif action == 'release_creation':
+            return {'held': self.creation_gate.release()}
+        elif action == 'close_creation_gate':
+            self.creation_gate.close()
+            self.creation_gate = None
         elif action == 'connect':
             state = self.inspect(request['pid'])
             assert len(state['outputs']) == len(state['inputs']) == 1, state

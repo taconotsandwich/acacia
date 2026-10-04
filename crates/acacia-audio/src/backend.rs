@@ -7,6 +7,27 @@ pub(crate) struct DeviceRoute {
 }
 
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
+pub(crate) fn stream_creation_timeout(device: &cpal::Device) -> Option<std::time::Duration> {
+    #[cfg(all(
+        feature = "pulseaudio",
+        any(
+            target_os = "linux",
+            target_os = "dragonfly",
+            target_os = "freebsd",
+            target_os = "netbsd"
+        )
+    ))]
+    if matches!(
+        device.as_inner(),
+        cpal::platform::DeviceInner::PulseAudio(_)
+    ) {
+        return Some(std::time::Duration::from_secs(2));
+    }
+    let _ = device;
+    None
+}
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
 pub(crate) fn stream_route(stream: &cpal::Stream) -> Option<DeviceRoute> {
     #[cfg(all(
         feature = "pulseaudio",
