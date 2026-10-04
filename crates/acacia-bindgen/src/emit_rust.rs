@@ -313,25 +313,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("acacia-animation3d");
     }
 
-    if name.starts_with("acacia_audio_clip")
-        || name.starts_with("acacia_audio_get")
-        || name.starts_with("acacia_audio_set")
-        || name.starts_with("acacia_audio_voice")
-        || name.starts_with("acacia_audio_mixer")
-        || name == "acacia_audio_play"
-    {
-        return Some("acacia-audio");
-    }
-    if name.starts_with("acacia_audio_listener2d")
-        || name.starts_with("acacia_audio_source2d")
-        || name == "acacia_audio_play_at_2d"
-    {
-        return Some("acacia-audio");
-    }
-    if name.starts_with("acacia_audio_listener3d")
-        || name.starts_with("acacia_audio_source3d")
-        || name == "acacia_audio_play_at"
-    {
+    if name.starts_with("acacia_audio_") {
         return Some("acacia-audio");
     }
 

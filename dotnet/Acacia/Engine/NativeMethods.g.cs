@@ -2367,6 +2367,7 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_bank_create_native(IntPtr name, int len, IntPtr id);
@@ -2388,6 +2389,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_unload")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_bank_unload_native(ulong id);
@@ -2409,6 +2412,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_set_pinned")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_bank_set_pinned_native(ulong id, byte pinned);
@@ -2430,6 +2435,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_get_info")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_bank_get_info_native(ulong id, IntPtr @out);
@@ -2451,6 +2458,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_get_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_bank_get_name_native(ulong id, IntPtr @out, int capacity);
@@ -2472,6 +2481,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_get_clip_names")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_bank_get_clip_names_native(ulong id, IntPtr @out, int capacity);
@@ -2493,6 +2504,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_list")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_bank_list_native(IntPtr ids, uint capacity, IntPtr count);
@@ -2514,6 +2527,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_insert_clip")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_bank_insert_clip_native(ulong id, IntPtr name, int len, ulong handle);
@@ -2535,6 +2550,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_get_clip")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_bank_get_clip_native(ulong id, IntPtr name, int len, IntPtr out_id, IntPtr out_handle);
@@ -2556,6 +2573,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_remove_clip")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_bank_remove_clip_native(ulong id, IntPtr name, int len);
@@ -2577,6 +2596,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_clip_reference")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_bank_clip_reference_native(ulong id, IntPtr name, int len, IntPtr @out, int capacity);
@@ -2598,6 +2619,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_load_file")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_bank_load_file_native(ulong id, IntPtr name, int len, IntPtr path, int path_len, byte codec, byte load_type, ulong max_frames);
@@ -2619,6 +2642,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_load_bytes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_bank_load_bytes_native(ulong id, IntPtr name, int len, IntPtr bytes, uint byte_count, byte codec, byte load_type, ulong max_frames);
@@ -2640,6 +2665,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sample_memory")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_sample_memory_native(IntPtr @out);
@@ -2661,6 +2688,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_sample_memory_limit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2684,6 +2712,7 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_trim")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_bank_trim_native(ulong target_bytes, IntPtr @out);
@@ -2705,6 +2734,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_sample_bytes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2728,6 +2758,7 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reverb_zone_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_reverb_zone_create_native(IntPtr zone, IntPtr id);
@@ -2749,6 +2780,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reverb_zone_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_reverb_zone_get_native(ulong id, IntPtr zone);
@@ -2770,6 +2803,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reverb_zone_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_reverb_zone_set_native(ulong id, IntPtr zone);
@@ -2791,6 +2826,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reverb_zone_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_reverb_zone_remove_native(ulong id);
@@ -2812,6 +2849,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_reverb_zone_list")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_reverb_zone_list_native(IntPtr ids, uint capacity, IntPtr count);
@@ -2833,6 +2872,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_reverb_level")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4713,6 +4753,7 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Set independent tempo (0.25..4) and transposition (-24..24 semitones). Choose quality 0/1/2 before starting; nested events retain leaf quality. Updates retry on queue backpressure.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_time_stretch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4735,6 +4776,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read desired local event processing options, before nested inheritance.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_time_stretch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4757,6 +4800,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_tempo")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_event_set_tempo_native(uint id, float tempo);
@@ -4778,6 +4823,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_transpose_semitones")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_event_set_transpose_semitones_native(uint id, float semitones);
@@ -4799,6 +4846,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Maximum native source frames read ahead by enabled tempo processing; zero when disabled. Buffered clips do not acquire an output delay.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_time_stretch_lookahead")]
@@ -6203,6 +6251,7 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Check that a speaker layout is valid.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_layout_validate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -6225,6 +6274,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Build a speaker layout from a WAVE channel mask; mask 0 picks the default layout for the channel count.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_layout_from_wave_mask")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -6247,6 +6298,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read the WAVE channel mask of a layout. Present is 0 for discrete or reordered layouts, which have none.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_layout_get_wave_mask")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -6269,6 +6322,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Write row-major gains, with output channels as rows and input channels as columns. Capacity must equal the product of channel counts.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mix_matrix_default")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -6291,6 +6346,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Convert complete interleaved frames without allocation. Input, output and gains may not overlap writable output. Validation precedes writes.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mix_matrix_process")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -6313,6 +6370,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Replace a live voice's channel mix matrix; a null matrix restores default mixing.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_mix_matrix")]
@@ -6504,6 +6562,7 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Set desired local event listener selection. Present=0 clears it; an explicit parent selection overrides the child. Voice commands retry on queue backpressure.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_listeners")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -6526,6 +6585,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read the desired local selection, before parent inheritance.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_listeners")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -6548,6 +6609,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read the effective selection after the latest event update, including parent inheritance.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effective_listeners")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -6570,6 +6633,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_cone")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12205,6 +12269,7 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Build a mono-to-first-order matrix. Format is ambiX ACN/SN3D (0) or FuMa (1). Direction axes are X forward, Y left, Z up. Count must be four.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_ambisonic_encoding_matrix")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12227,6 +12292,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Build a first-order channel-order and normalization conversion. Count must be sixteen.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_ambisonic_conversion_matrix")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12249,6 +12316,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Build an active soundfield rotation from a finite nonzero quaternion in Ambisonics axes. Count must be sixteen.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_ambisonic_rotation_matrix")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12271,6 +12340,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Decode first-order audio to named speakers. Mono uses W, stereo uses W/Y, other layouts use in-phase cardioid sampling with silent LFE. Count must equal four times output channels.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_ambisonic_decoding_matrix")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12293,6 +12364,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Copy complete interleaved PCM frames into a loaded clip. Outputs own a clip UUID and handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_buffered")]
@@ -13227,6 +13299,7 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_message_validate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_message_validate_native(IntPtr data, int length);
@@ -13248,6 +13321,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_release_native(ulong id);
@@ -13269,6 +13344,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_decoder_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_decoder_create_native(uint max_message_bytes, IntPtr @out);
@@ -13290,6 +13367,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_decoder_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_decoder_read_native(ulong id, IntPtr data, int length, IntPtr @out, int capacity, IntPtr result);
@@ -13311,6 +13390,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_decoder_status")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_decoder_status_native(ulong id, IntPtr @out);
@@ -13332,6 +13413,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_decoder_reset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_decoder_reset_native(ulong id);
@@ -13353,6 +13436,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_scheduler_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_scheduler_create_native(uint capacity, uint max_bytes, IntPtr @out);
@@ -13374,6 +13459,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_scheduler_schedule")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_scheduler_schedule_native(ulong id, byte time_kind, ulong time, IntPtr data, int length, IntPtr @out);
@@ -13395,6 +13482,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_scheduler_cancel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_audio_midi_scheduler_cancel_native(ulong id, ulong schedule);
@@ -13416,6 +13505,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_scheduler_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_midi_scheduler_clear_native(ulong id);
@@ -13437,6 +13528,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_scheduler_status")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_scheduler_status_native(ulong id, IntPtr @out);
@@ -13458,6 +13551,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_scheduler_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_midi_scheduler_read_native(ulong id, IntPtr @out, int capacity, IntPtr info);
@@ -13479,6 +13574,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_access_snapshot")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_access_snapshot_native(IntPtr @out, IntPtr snapshot);
@@ -13500,6 +13597,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_access_error")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_midi_access_error_native(ulong snapshot, IntPtr @out, int capacity);
@@ -13521,6 +13620,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_request_access")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_request_access_native(byte sysex);
@@ -13542,6 +13643,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_ports_snapshot")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_ports_snapshot_native(byte direction, IntPtr @out, IntPtr count);
@@ -13563,6 +13666,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_port_text")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_midi_port_text_native(ulong snapshot, uint index, byte field, IntPtr @out, int capacity);
@@ -13584,6 +13689,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_device_text")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_midi_device_text_native(ulong id, byte field, IntPtr @out, int capacity);
@@ -13605,6 +13712,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_device_close")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_device_close_native(ulong id);
@@ -13626,6 +13735,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_device_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_device_release_native(ulong id);
@@ -13647,6 +13758,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_input_open")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_input_open_native(IntPtr port, int length, uint capacity, uint max_message_bytes, IntPtr @out);
@@ -13668,6 +13781,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_input_status")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_input_status_native(ulong id, IntPtr @out);
@@ -13689,6 +13804,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_input_next_bytes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_midi_input_next_bytes_native(ulong id);
@@ -13710,6 +13827,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_input_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_midi_input_read_native(ulong id, IntPtr @out, int capacity, IntPtr info);
@@ -13731,6 +13850,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_output_open")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_output_open_native(IntPtr port, int length, uint capacity, uint max_bytes, IntPtr @out);
@@ -13752,6 +13873,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_output_status")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_output_status_native(ulong id, IntPtr @out);
@@ -13773,6 +13896,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_output_schedule")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_output_schedule_native(ulong id, byte time_kind, ulong time, IntPtr data, int length, IntPtr @out);
@@ -13794,6 +13919,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_output_send")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_output_send_native(ulong id, IntPtr data, int length, IntPtr @out);
@@ -13815,6 +13942,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_output_cancel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_audio_midi_output_cancel_native(ulong id, ulong schedule);
@@ -13836,6 +13965,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_output_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_midi_output_clear_native(ulong id);
@@ -13857,6 +13988,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_bank_from_dls")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_bank_from_dls_native(IntPtr data, uint length, IntPtr limits, IntPtr @out);
@@ -13878,6 +14011,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_bank_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_bank_create_native(IntPtr samples, uint sample_count, IntPtr instruments, uint instrument_count, IntPtr regions, uint region_count, IntPtr names, uint name_bytes, IntPtr limits, IntPtr @out);
@@ -13899,6 +14034,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_bank_info")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_bank_info_native(ulong id, IntPtr @out);
@@ -13920,6 +14057,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_bank_sample")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_bank_sample_native(ulong id, uint index, IntPtr out_id, IntPtr out_handle);
@@ -13941,6 +14080,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_bank_instrument")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_bank_instrument_native(ulong id, uint index, IntPtr @out);
@@ -13962,6 +14103,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_bank_find")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_bank_find_native(ulong id, ushort bank_number, byte program, byte drums, IntPtr @out);
@@ -13983,6 +14126,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_bank_instrument_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_midi_bank_instrument_name_native(ulong id, uint index, IntPtr @out, int capacity);
@@ -14004,6 +14149,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_bank_region")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_bank_region_native(ulong id, uint instrument, uint index, IntPtr @out);
@@ -14025,6 +14172,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_articulation_validate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_articulation_validate_native(IntPtr value);
@@ -14046,6 +14195,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_parse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_file_parse_native(IntPtr data, int length, uint max_bytes, uint max_events, ushort max_tracks, IntPtr @out);
@@ -14067,6 +14218,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_info")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_file_info_native(ulong id, IntPtr @out);
@@ -14088,6 +14241,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_track_info")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_file_track_info_native(ulong id, ushort track, IntPtr @out);
@@ -14109,6 +14264,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_event")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_midi_file_event_native(ulong id, ushort track, uint index, IntPtr @out, int capacity, IntPtr info);
@@ -14130,6 +14287,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_timeline_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_file_timeline_create_native(ulong id, ushort sequence, uint sample_rate, IntPtr @out);
@@ -14151,6 +14310,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_timeline_info")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_file_timeline_info_native(ulong id, IntPtr @out);
@@ -14172,6 +14333,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_timeline_event")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_midi_file_timeline_event_native(ulong id, uint index, IntPtr @out, int capacity, IntPtr info);
@@ -14193,6 +14356,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_playback_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_file_playback_create_native(ulong id, byte time_kind, ulong time, IntPtr @out);
@@ -14214,6 +14379,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_playback_timeline")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_file_playback_timeline_native(ulong id, IntPtr @out);
@@ -14235,6 +14402,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_playback_status")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_file_playback_status_native(ulong id, IntPtr @out);
@@ -14256,6 +14425,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_playback_seek")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_file_playback_seek_native(ulong id, ulong frame);
@@ -14277,6 +14448,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_playback_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_file_playback_pause_native(ulong id, byte paused);
@@ -14298,6 +14471,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_playback_loop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_file_playback_loop_native(ulong id, byte looping);
@@ -14319,6 +14494,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_playback_stop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_file_playback_stop_native(ulong id);
@@ -14340,6 +14517,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_playback_peek")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_midi_file_playback_peek_native(ulong id, IntPtr info);
@@ -14361,6 +14540,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_playback_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_audio_midi_file_playback_read_native(ulong id, IntPtr @out, int capacity, IntPtr info);
@@ -14382,6 +14563,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_midi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_play_midi_native(ulong bank, ulong timeline, IntPtr sampler, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, IntPtr mix_matrix, IntPtr ambisonic, IntPtr @out);
@@ -14403,6 +14586,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_midi_at")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_play_midi_at_native(ulong bank, ulong timeline, IntPtr sampler, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, IntPtr mix_matrix, IntPtr ambisonic, byte dimension, float x, float y, float z, IntPtr @out);
@@ -14424,6 +14609,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_midi_attached")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_play_midi_attached_native(ulong bank, ulong timeline, IntPtr sampler, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, IntPtr mix_matrix, IntPtr ambisonic, Entity entity, byte dimension, IntPtr @out);
@@ -14445,6 +14632,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_midi_sampler")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14491,6 +14679,7 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_monitor_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_midi_monitor_read_native(ulong id, IntPtr @out);
@@ -14512,6 +14701,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_send_midi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -47,6 +47,8 @@ _Static_assert(sizeof(acacia_ffi_ui_canvas) == 88, "UI canvas ABI size");
 _Static_assert(sizeof(acacia_audio_play_options) == 112, "audio playback ABI size");
 _Static_assert(offsetof(acacia_audio_play_options, tempo) == 96, "audio tempo offset");
 _Static_assert(offsetof(acacia_audio_play_options, time_stretch_quality) == 104, "audio quality offset");
+_Static_assert(offsetof(acacia_audio_play_options, listener_mask) == 105, "audio listener mask offset");
+_Static_assert(offsetof(acacia_audio_play_options, listener_blend) == 106, "audio listener blend offset");
 _Static_assert(sizeof(((acacia_ffi_ui_canvas *)0)->document_id) == 16, "document UUID width");
 _Static_assert(offsetof(acacia_ffi_ui_canvas, render_mode) == 16, "field after UUID");
 _Static_assert(offsetof(acacia_ffi_ui_canvas, target_window) == 24, "alignment after UUID");
