@@ -10,6 +10,7 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     ("acacia-audio", "jack_driver"),
     ("acacia-audio", "jack_runtime"),
     ("acacia-audio", "pipewire_driver"),
+    ("acacia-audio", "pipewire_runtime"),
     // Linux x86_64 only; net_impairment re-executes itself with `--exact`
     // inside a user and network namespace.
     ("acacia-cli", "backend_conformance"),

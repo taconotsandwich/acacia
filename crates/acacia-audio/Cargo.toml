@@ -244,6 +244,11 @@ name = "pipewire_driver"
 path = "tests/pipewire_driver.rs"
 required-features = ["pipewire"]
 
+[[test]]
+name = "pipewire_runtime"
+path = "tests/pipewire_runtime.rs"
+required-features = ["pipewire"]
+
 [lints]
 workspace = true
 
