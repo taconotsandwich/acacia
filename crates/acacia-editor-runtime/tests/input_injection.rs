@@ -258,12 +258,12 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
         "fast pointer click exposes a down edge"
     );
     assert!(
-        fbool(&s, "MouseLeftHeld"),
-        "fast pointer click remains held for the down frame"
+        !fbool(&s, "MouseLeftHeld"),
+        "fast pointer click is not held once its release is applied"
     );
     assert!(
-        !fbool(&s, "MouseLeftCanceled"),
-        "fast pointer release is deferred to the next frame"
+        fbool(&s, "MouseLeftCanceled"),
+        "fast pointer click exposes its release in the same frame"
     );
     assert!(
         (ffloat(&s, "MouseX") - 320.0).abs() < 1e-3,
@@ -276,12 +276,16 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
     backend.step(1).unwrap();
     let s = backend.snapshot().unwrap();
     assert!(
-        fbool(&s, "MouseLeftCanceled"),
-        "fast pointer click exposes release on the following frame"
+        !fbool(&s, "MouseLeftStarted"),
+        "fast pointer click does not repeat its down edge"
+    );
+    assert!(
+        !fbool(&s, "MouseLeftCanceled"),
+        "fast pointer click does not repeat its release"
     );
     assert!(
         !fbool(&s, "MouseLeftHeld"),
-        "fast pointer click is no longer held after release"
+        "fast pointer click stays released"
     );
 
     let s = drive_pointer(&mut backend, 100.0, 50.0, &[]);
