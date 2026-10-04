@@ -17,8 +17,8 @@
 //! `API_SOURCE_DIRS`; the eight flag entry points are declared in the central
 //! `manual_web.toml`, the cross-domain catalog of `skip_csharp` declarations,
 //! and stay there. The table below is the crate's side of the
-//! [`acacia_scripting_core::domain_ffi`] contract: `tests/ffi.rs` asserts it
-//! names every export this crate declares.
+//! [`acacia_scripting_core::domain_ffi`] contract: `tests/integration/ffi.rs`
+//! asserts it names every export this crate declares.
 
 use acacia_core::AssetId;
 use acacia_loader::AssetServer;

@@ -76,23 +76,3 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 toml = { workspace = true, features = ["parse", "display"] }
 proptest.workspace = true
 half.workspace = true
-
-[[test]]
-name = "ffi"
-path = "tests/ffi.rs"
-required-features = ["ffi"]
-
-[[test]]
-name = "pipeline_registration"
-path = "tests/pipeline_registration.rs"
-required-features = ["render"]
-
-[[test]]
-name = "shader_parse"
-path = "tests/shader_parse.rs"
-required-features = ["shader-authoring"]
-
-[[test]]
-name = "light2d_mrt"
-path = "tests/light2d_mrt.rs"
-required-features = ["lighting-2d"]

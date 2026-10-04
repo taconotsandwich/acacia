@@ -210,6 +210,25 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "shader_registry",
                 "+shader-authoring",
             ),
+            ("acacia-render2d", "integration", "ffi", "+ffi"),
+            (
+                "acacia-render2d",
+                "integration",
+                "light2d_mrt",
+                "+lighting-2d",
+            ),
+            (
+                "acacia-render2d",
+                "integration",
+                "pipeline_registration",
+                "+render",
+            ),
+            (
+                "acacia-render2d",
+                "integration",
+                "shader_parse",
+                "+shader-authoring",
+            ),
             (
                 "acacia-render3d",
                 "integration",

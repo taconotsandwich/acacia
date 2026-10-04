@@ -35,7 +35,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         "acacia-net:w45_review:all(+authority,+interest,+replication)",
         "acacia-play-child:project_play:+play-backend",
         "acacia-process-supervisor:process_tree:none",
-        "acacia-render2d:light2d_mrt:+lighting-2d",
         "acacia-script-cs:dotnet_hosting:+dotnet",
         "acacia-script-cs:nativeaot_hosting:+dotnet",
         "acacia-script-cs:script_lifecycle:+dotnet",

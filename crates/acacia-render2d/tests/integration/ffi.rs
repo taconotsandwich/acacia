@@ -30,10 +30,8 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiBool, StatusCode};
 
-#[path = "ffi/color.rs"]
 mod color;
 
-#[path = "ffi/lifecycle.rs"]
 mod lifecycle;
 
 /// The bool sentinel every reader returns when the entity is dead, missing the

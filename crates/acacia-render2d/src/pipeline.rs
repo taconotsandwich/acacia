@@ -46,7 +46,7 @@ pub const SPRITE_LIT_SHADER_SRC: &str =
 /// [`SPRITE_LIT_SHADER_SRC`]), so both register as single static variants:
 /// no includes, one empty define set.
 ///
-/// `tests/shader_parse.rs` validates every entry through
+/// `tests/integration/shader_parse.rs` validates every entry through
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates this
 /// registry to learn the crate's full shader surface without scanning
 /// source.
