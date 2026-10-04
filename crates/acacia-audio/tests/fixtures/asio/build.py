@@ -16,6 +16,44 @@ def build(sdk, output, compiler, label, guid, floating):
     directory.mkdir(parents=True, exist_ok=True)
     header = (sdk / "driver/asiosample/asiosmpl.h").read_text()
     source = (sdk / "driver/asiosample/asiosmpl.cpp").read_text()
+    # Tests write control values to files in the temporary directory; setting
+    # the process environment would race the test and driver threads.
+    source = '''#include <windows.h>
+#include <cstdio>
+#include <cstring>
+#include <cwchar>
+static bool acaciaControl(const wchar_t* name, char* value, size_t size) {
+    wchar_t path[MAX_PATH + 64] = {};
+    DWORD length = GetTempPathW(MAX_PATH + 1, path);
+    if (length == 0 || length > MAX_PATH)
+        return false;
+    std::wcscat(path, name);
+    FILE* file = _wfopen(path, L"rb");
+    if (!file)
+        return false;
+    value[std::fread(value, 1, size - 1, file)] = 0;
+    std::fclose(file);
+    return true;
+}
+static bool acaciaFailure(const char* mode) {
+    char value[32] = {};
+    return acaciaControl(L"acacia-asio-test-failure", value, sizeof(value))
+        && std::strcmp(value, mode) == 0;
+}
+''' + source
+    source = replace(source, "\tASIOBufferInfo *info = bufferInfos;", '''
+    bool hasInput = false, hasOutput = false;
+    for (long index = 0; index < numChannels; ++index) {
+        if (bufferInfos[index].isInput) hasInput = true;
+        else hasOutput = true;
+    }
+    if (acaciaFailure("restore") || (acaciaFailure("prepare") && hasInput && hasOutput))
+        return ASE_HWMalfunction;
+\tASIOBufferInfo *info = bufferInfos;''')
+    source = replace(source, "ASIOError AsioSample::start ()\n{", '''ASIOError AsioSample::start ()
+{
+    if (acaciaFailure("start") && activeInputs && activeOutputs)
+        return ASE_HWMalfunction;''')
     for before, after in [
         ("0x188135e1", guid),
         ("ASIOSample.dll", name + ".dll"),

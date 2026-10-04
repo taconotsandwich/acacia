@@ -1,5 +1,6 @@
 #![cfg(all(target_os = "windows", feature = "asio"))]
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -8,6 +9,39 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{BufferSize, DeviceId, SampleFormat, StreamConfig};
 
 static DRIVER_TEST: Mutex<()> = Mutex::new(());
+
+const FAILURE: &str = "acacia-asio-test-failure";
+
+/// A value the SDK fixture drivers read from a file in the temporary
+/// directory. Setting the process environment instead would race the libtest
+/// and driver threads.
+struct FixtureControl(PathBuf);
+
+impl FixtureControl {
+    fn new(name: &str) -> Self {
+        let control = Self(std::env::temp_dir().join(name));
+        control.clear();
+        control
+    }
+
+    fn set(&self, value: &str) {
+        std::fs::write(&self.0, value).unwrap();
+    }
+
+    fn clear(&self) {
+        // A missing file already means no value.
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+impl Drop for FixtureControl {
+    fn drop(&mut self) {
+        self.clear();
+    }
+}
+
+#[path = "asio_driver/rollback.rs"]
+mod rollback;
 
 fn wait_for_frames(frames: &AtomicUsize, failed: &AtomicBool) {
     let deadline = Instant::now() + Duration::from_secs(5);
