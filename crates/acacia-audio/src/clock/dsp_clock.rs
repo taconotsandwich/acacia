@@ -103,7 +103,8 @@ impl DspClock {
 
     /// The estimated frames between a sample the mixer renders now and the
     /// device playing it: the prepared blocks queued ahead of the device
-    /// callback plus the callback's own buffer. Zero without an output stream.
+    /// callback, the callback's own buffer, and the backend's playback delay
+    /// when available. All frames use the mixer rate. Zero without an output stream.
     pub fn output_latency_frames(&self) -> u64 {
         self.output_latency.load(Ordering::Relaxed)
     }

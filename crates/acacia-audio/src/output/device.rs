@@ -8,6 +8,8 @@ use cpal::Stream as PlatformStream;
 use std::sync::atomic::AtomicU64;
 use std::sync::{Mutex, PoisonError, TryLockError};
 
+mod callback;
+
 static NEXT_PORT: AtomicU64 = AtomicU64::new(1);
 static ACTIVE_OUTPUT: AtomicU64 = AtomicU64::new(0);
 
@@ -78,25 +80,6 @@ impl DeviceConsumer {
         })
     }
 
-    fn render(&self, port: u64, adapter: &mut convert::FormatAdapter, output: &mut [f32]) -> usize {
-        output.fill(0.0);
-        if !self.current(port) {
-            return 0;
-        }
-        let mut consumer = match self.consumer.try_lock() {
-            Ok(consumer) => consumer,
-            Err(TryLockError::Poisoned(error)) => error.into_inner(),
-            Err(TryLockError::WouldBlock) => {
-                return output.len() / usize::from(adapter.destination.channels);
-            }
-        };
-        if !self.current(port) {
-            return 0;
-        }
-        let Playback { consumer, cursor } = &mut *consumer;
-        adapter.render(consumer, cursor, output)
-    }
-
     fn current(&self, port: u64) -> bool {
         !self.clock.manual_output()
             && !self.manual_suspended.load(Ordering::Acquire)
@@ -105,7 +88,8 @@ impl DeviceConsumer {
     }
 
     fn activate(&self, port: u64, epoch: u64) {
-        let _consumer = self.consumer.lock().unwrap_or_else(PoisonError::into_inner);
+        let consumer = self.consumer.lock().unwrap_or_else(PoisonError::into_inner);
+        consumer.consumer.set_host_delay(Duration::ZERO);
         self.device_epoch.store(epoch, Ordering::Release);
         self.active.store(port << 1, Ordering::Release);
     }
@@ -356,7 +340,6 @@ pub(super) fn build_stream(
     #[cfg(target_os = "ios")]
     let session = consumer.session.clone();
     let diagnostics = consumer.diagnostics.clone();
-    let mut render = move |data: &mut [f32]| consumer.render(port, &mut adapter, data);
     let finish = move |frames: usize, missing: usize, stopwatch: Stopwatch| {
         let duration = Duration::from_secs_f64(frames as f64 / f64::from(sample_rate));
         if stopwatch.elapsed() > duration {
@@ -367,7 +350,7 @@ pub(super) fn build_stream(
     #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
     let render = move |data: &mut [f32]| {
         let stopwatch = Stopwatch::start();
-        let missing = render(data);
+        let missing = consumer.render(port, &mut adapter, data);
         finish(data.len() / channels, missing, stopwatch);
     };
     let on_error = move |error: cpal::Error| {
@@ -389,10 +372,11 @@ pub(super) fn build_stream(
         device.build_output_stream_raw(
             config,
             sample_format,
-            move |data: &mut cpal::Data, _info: &cpal::OutputCallbackInfo| {
+            move |data: &mut cpal::Data, info: &cpal::OutputCallbackInfo| {
                 let stopwatch = Stopwatch::start();
                 let frames = data.len() / channels;
-                let missing = pcm.output(data, &mut render);
+                let missing =
+                    consumer.render_pcm(port, &mut adapter, &mut pcm, data, info.timestamp());
                 finish(frames, missing, stopwatch);
             },
             on_error,

@@ -15,6 +15,15 @@ pub(super) struct OutputCursor {
 }
 
 impl OutputCursor {
+    #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
+    pub(super) fn phase(&self, generation: u64) -> f64 {
+        if self.generation == generation {
+            self.phase
+        } else {
+            0.0
+        }
+    }
+
     pub(super) fn new(channels: u16) -> Self {
         Self {
             phase: 0.0,
@@ -129,6 +138,19 @@ impl FormatAdapter {
         )
     }
 
+    pub(super) fn request_frames(&self, consumer: &PreparedConsumer, phase: f64, frames: usize) {
+        consumer.request_frames(
+            streaming_input_frames(
+                frames,
+                phase,
+                self.source.sample_rate as f64,
+                self.destination.sample_rate,
+            ),
+            (frames as f64 * self.source.sample_rate as f64 / self.destination.sample_rate as f64)
+                .ceil() as usize,
+        );
+    }
+
     pub(super) fn render(
         &mut self,
         consumer: &mut PreparedConsumer,
@@ -156,15 +178,7 @@ impl FormatAdapter {
         }
         let ratio = self.source.sample_rate as f64 / self.destination.sample_rate as f64;
         let frames = output.len() / device_channels;
-        consumer.request_frames(
-            streaming_input_frames(
-                frames,
-                cursor.phase,
-                self.source.sample_rate as f64,
-                self.destination.sample_rate,
-            ),
-            (frames as f64 * ratio).ceil() as usize,
-        );
+        self.request_frames(consumer, cursor.phase, frames);
         let mut missing = 0;
         for chunk in output.chunks_mut(CHUNK_FRAMES * device_channels) {
             let frames = chunk.len() / device_channels;

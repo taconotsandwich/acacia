@@ -35,6 +35,7 @@ impl RenderProducer {
         assert!(output.len().is_multiple_of(self.channels));
         output.fill(0.0);
         self.drain_manual_commands();
+        consumer.set_host_delay(std::time::Duration::ZERO);
         self.clock.set_output_latency_frames(0);
         if self.clock.is_paused() {
             return;

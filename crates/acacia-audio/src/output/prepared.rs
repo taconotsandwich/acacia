@@ -10,7 +10,7 @@ use crate::{
 };
 use std::sync::{
     Arc,
-    atomic::{AtomicUsize, Ordering},
+    atomic::{AtomicU64, AtomicUsize, Ordering},
 };
 
 const BLOCKS: usize = 2;
@@ -34,6 +34,7 @@ pub(super) struct PreparedConsumer {
     control: AudioRuntimeControl,
     requested_frames: Arc<AtomicUsize>,
     device_frames: Arc<AtomicUsize>,
+    host_delay_frames: Arc<AtomicU64>,
     channels: usize,
     min_frames: usize,
 }
@@ -55,6 +56,7 @@ pub(super) struct RenderProducer {
     clock: Arc<DspClock>,
     requested_frames: Arc<AtomicUsize>,
     device_frames: Arc<AtomicUsize>,
+    host_delay_frames: Arc<AtomicU64>,
     max_frames: usize,
     channels: usize,
     delivery: DeliveryQueue,
@@ -89,6 +91,7 @@ impl RenderProducer {
             (config.buffer_size as usize).clamp(1, max_frames),
         ));
         let device_frames = Arc::new(AtomicUsize::new(config.buffer_size.max(1) as usize));
+        let host_delay_frames = Arc::new(AtomicU64::new(0));
         let consumer = PreparedConsumer {
             mix_layout,
             ready: ready_rx,
@@ -98,6 +101,7 @@ impl RenderProducer {
             control: control.clone(),
             requested_frames: Arc::clone(&requested_frames),
             device_frames: Arc::clone(&device_frames),
+            host_delay_frames: Arc::clone(&host_delay_frames),
             channels,
             min_frames: config.buffer_size.max(1) as usize,
         };
@@ -125,6 +129,7 @@ impl RenderProducer {
             clock: Arc::clone(&clock),
             requested_frames,
             device_frames,
+            host_delay_frames,
             max_frames,
             channels,
             delivery,
@@ -221,7 +226,9 @@ impl RenderProducer {
             .current_samples()
             .saturating_sub(self.clock.current_samples());
         self.clock.set_output_latency_frames(
-            queued.saturating_add(self.device_frames.load(Ordering::Relaxed) as u64),
+            queued
+                .saturating_add(self.device_frames.load(Ordering::Relaxed) as u64)
+                .saturating_add(self.host_delay_frames.load(Ordering::Relaxed)),
         );
     }
 
@@ -327,6 +334,11 @@ impl PreparedConsumer {
         self.requested_frames
             .store(frames.max(self.min_frames), Ordering::Relaxed);
         self.device_frames.store(device_frames, Ordering::Relaxed);
+    }
+
+    pub(super) fn set_host_delay(&self, delay: std::time::Duration) {
+        let frames = (delay.as_secs_f64() * f64::from(self.clock.sample_rate())).ceil() as u64;
+        self.host_delay_frames.store(frames, Ordering::Relaxed);
     }
 
     /// Read filter lookahead without publishing playback or advancing the clock.

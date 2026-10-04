@@ -9,6 +9,10 @@ use crate::{
 #[path = "mode.rs"]
 mod mode;
 
+#[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
+#[path = "latency.rs"]
+mod latency;
+
 #[test]
 fn recoverable_notifications_do_not_kill_a_running_output() {
     for kind in [
