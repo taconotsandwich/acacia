@@ -118,38 +118,38 @@ pub(super) fn audio_listener_sync(
     let Some(state) = state else { return };
     let dt = time.map_or(0.0, |t| t.delta_secs());
 
+    // A 3D listener wins when both dimensions have one.
     #[cfg(feature = "dimension-3d")]
-    {
-        if let Some((_listener, transform)) = listeners_3d.iter().next() {
-            let forward = transform.rotation * glam::Vec3::Z;
-            let up = transform.rotation * glam::Vec3::Y;
-
-            send_listener_state(
-                &mut listener_state,
-                &mut velocity_cache,
-                &state,
-                transform.position,
-                forward,
-                up,
-                dt,
-            );
-            return;
-        }
-    }
-
+    let listener = listeners_3d.iter().next().map(|(_listener, transform)| {
+        (
+            transform.position,
+            transform.rotation * glam::Vec3::Z,
+            transform.rotation * glam::Vec3::Y,
+        )
+    });
+    #[cfg(not(feature = "dimension-3d"))]
+    let listener: Option<(glam::Vec3, glam::Vec3, glam::Vec3)> = None;
     #[cfg(feature = "dimension-2d")]
-    {
-        if let Some((_listener, transform)) = listeners_2d.iter().next() {
-            send_listener_state(
-                &mut listener_state,
-                &mut velocity_cache,
-                &state,
+    let listener = listener.or_else(|| {
+        listeners_2d.iter().next().map(|(_listener, transform)| {
+            (
                 glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
                 glam::Vec3::NEG_Z,
                 glam::Vec3::Y,
-                dt,
-            );
-        }
+            )
+        })
+    });
+
+    if let Some((position, forward, up)) = listener {
+        send_listener_state(
+            &mut listener_state,
+            &mut velocity_cache,
+            &state,
+            position,
+            forward,
+            up,
+            dt,
+        );
     }
 }
 
