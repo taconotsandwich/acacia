@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-physics3d-rapier/tests/physics_phase_gate_cases/events.rs
+source: crates/acacia-physics3d-rapier/tests/integration/physics_phase_gate_cases/events.rs
 assertion_line: 229
 expression: sequence
 ---
