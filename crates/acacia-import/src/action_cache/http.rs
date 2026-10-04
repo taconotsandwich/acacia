@@ -14,6 +14,8 @@ use ureq::http::header::{
     ACCEPT, ACCEPT_ENCODING, AUTHORIZATION, CONTENT_ENCODING, CONTENT_TYPE, IF_NONE_MATCH,
 };
 use ureq::http::{HeaderValue, Uri};
+use ureq::unversioned::resolver::DefaultResolver;
+use ureq::unversioned::transport::{Connector, DefaultConnector};
 
 use super::schema::{
     canonical_descriptor_bytes, local_objects, require_output_directory,
@@ -22,6 +24,9 @@ use super::schema::{
     MAX_OBJECT_BYTES,
 };
 use super::{ActionCacheError, ActionCacheTransport, CachedImport};
+
+mod idle_timeout;
+use idle_timeout::IdleTimeoutConnector;
 
 const HTTP_SETUP_TIMEOUT: Duration = Duration::from_secs(10);
 const HTTP_IDLE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -52,15 +57,16 @@ impl HttpActionCacheTransport {
             .map(str::to_string)
             .map(authorization_header)
             .transpose()?;
-        let agent: ureq::Agent = ureq::Agent::config_builder()
+        // No send-body or receive-body timeout: ureq would measure either over
+        // the whole body. The idle-timeout connector bounds each wait instead.
+        let config = ureq::Agent::config_builder()
             .timeout_resolve(Some(HTTP_SETUP_TIMEOUT))
             .timeout_connect(Some(HTTP_SETUP_TIMEOUT))
-            .timeout_send_body(Some(HTTP_IDLE_TIMEOUT))
-            .timeout_recv_body(Some(HTTP_IDLE_TIMEOUT))
             .max_redirects(0)
             .http_status_as_error(false)
-            .build()
-            .into();
+            .build();
+        let connector = DefaultConnector::new().chain(IdleTimeoutConnector(HTTP_IDLE_TIMEOUT));
+        let agent = ureq::Agent::with_parts(config, connector, DefaultResolver::default());
         Ok(Self {
             endpoint,
             authorization,
