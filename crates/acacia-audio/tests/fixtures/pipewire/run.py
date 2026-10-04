@@ -85,6 +85,8 @@ class Server:
             return self.graph.connect(request['pid'])
         elif action == 'buffer':
             self.graph.command('pw-metadata', '-n', 'settings', '0', 'clock.force-quantum', str(request['frames']))
+        elif action == 'rate':
+            return self.graph.set_rate(request['rate'])
         elif action == 'create_sink':
             self.graph.create_sink(request['name'])
         elif action == 'remove_sink':

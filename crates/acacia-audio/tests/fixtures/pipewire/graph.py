@@ -93,6 +93,19 @@ class Graph:
             'adapter.auto-port-config': {'mode': 'dsp', 'monitor': True, 'position': 'preserve'},
         }))
 
+    def set_rate(self, rate):
+        self.command('pw-metadata', '-n', 'settings', '0', 'clock.force-rate', str(rate))
+        deadline = time.monotonic() + 3
+        while True:
+            objects = json.loads(self.command('pw-dump'))
+            sink = next(item for item in objects
+                        if item.get('info', {}).get('props', {}).get('node.name') == 'acacia_sink')
+            formats = sink['info']['params']['Format']
+            if len(formats) == 1 and formats[0].get('rate') == rate:
+                return {'format': formats[0]}
+            assert time.monotonic() < deadline, f'sink did not negotiate {rate} Hz: {formats}'
+            time.sleep(0.01)
+
     def remove_sink(self, name):
         node = next(item for item in self.snapshot() if item['type'] == 'Node'
                     and item['props'].get('node.name') == name)

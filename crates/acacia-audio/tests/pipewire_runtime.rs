@@ -148,6 +148,44 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
 
 #[test]
 #[ignore = "requires the isolated PipeWire fixture"]
+fn acacia_live_graph_rate_changes_preserve_client_pcm_and_stream_identity() {
+    use acacia_audio::{AudioBackend, AudioClock, AudioState, PlaybackState};
+    let _test = SERVER_TEST
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let (mut app, mut capture, monitor) = backend_signal::duplex(
+        AudioBackend::PipeWire,
+        "pipewire:acacia_sink",
+        "pipewire:acacia_sink",
+    );
+    backend_signal::read_signal(&mut app, &mut capture);
+    let nodes = control(json!({"action": "inspect"}))["nodes"].clone();
+    for rate in [44100, 48000, 44100, 48000] {
+        let clock = app.world.resource::<AudioClock>().0.current_samples();
+        let position = monitor.played_seconds();
+        let negotiated = control(json!({"action": "rate", "rate": rate}));
+        assert_eq!(negotiated["format"]["rate"], rate);
+        assert_eq!(negotiated["format"]["channels"], 2);
+        backend_signal::read_signal(&mut app, &mut capture);
+        let state = app.world.resource::<AudioState>();
+        assert_eq!(state.output_format().unwrap().sample_rate, 48000);
+        assert_eq!(state.mix_format().unwrap().sample_rate, 48000);
+        assert!(state.output_error().is_none());
+        assert_eq!(capture.format().unwrap().sample_rate, 48000);
+        assert_eq!(capture.format().unwrap().device_sample_rate, 48000);
+        assert!(capture.error().is_none());
+        assert!(app.world.resource::<AudioClock>().0.current_samples() > clock);
+        assert!(monitor.played_seconds() >= position);
+        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert_eq!(control(json!({"action": "inspect"}))["nodes"], nodes);
+    }
+    drop(capture);
+    drop(app);
+    assert_eq!(control(json!({"action": "inspect"}))["nodes"], json!([]));
+}
+
+#[test]
+#[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_duplex_recovers_across_server_rates_without_restarting_the_voice() {
     use acacia_audio::{AudioBackend, AudioClock, AudioNotice, AudioState, PlaybackState};
     let _test = SERVER_TEST
