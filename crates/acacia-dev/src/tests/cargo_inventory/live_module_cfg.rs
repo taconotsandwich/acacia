@@ -351,6 +351,32 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "+build",
             ),
             (
+                "acacia-tilemap",
+                "integration",
+                "collision_integration",
+                "+physics-2d",
+            ),
+            (
+                "acacia-tilemap",
+                "integration",
+                "collision_invalidation",
+                "+physics-2d",
+            ),
+            ("acacia-tilemap", "integration", "end_to_end", "+render"),
+            ("acacia-tilemap", "integration", "ffi", "+ffi"),
+            (
+                "acacia-tilemap",
+                "integration",
+                "headless_asset_server",
+                "all(+physics-2d,-render)",
+            ),
+            (
+                "acacia-tilemap",
+                "integration",
+                "shader_parse",
+                "+shader-authoring",
+            ),
+            (
                 "acacia-tween",
                 "integration",
                 "ffi",

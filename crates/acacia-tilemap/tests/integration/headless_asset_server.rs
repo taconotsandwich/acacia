@@ -1,7 +1,5 @@
 //! End-to-end dependency loading for the dedicated-server tilemap slice.
 
-#![cfg(all(feature = "physics-2d", not(feature = "render")))]
-
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 

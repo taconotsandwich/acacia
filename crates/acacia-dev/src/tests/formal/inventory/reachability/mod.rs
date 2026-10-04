@@ -309,51 +309,51 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
         "acacia-script-cs:integration-test:test:dotnet_hosting:source=+dotnet",
         "acacia-script-cs:integration-test:test:nativeaot_hosting:source=+dotnet",
         "acacia-script-cs:integration-test:test:script_lifecycle:source=+dotnet",
-        "acacia-tilemap:integration-test:test:headless_asset_server:source=all(+physics-2d,-render)",
     ], "source feature predicates not implied by Cargo required-features");
 }
 
 #[test]
-fn live_inverse_source_gate_controls_formal_reachability() {
+fn live_inverse_module_gate_controls_formal_reachability() {
     let inventory =
         CargoInventory::workspace(&crate::workspace_root().unwrap()).expect("live inventory");
-    let target = inventory.packages["acacia-tilemap"]
-        .targets
-        .iter()
-        .find(|target| target.name == "headless_asset_server")
-        .expect("headless tilemap suite");
-    assert!(step_reaches_target(
-        &[
-            "cargo",
-            "test",
-            "-p",
-            "acacia-tilemap",
-            "--test",
-            "headless_asset_server",
-            "--no-default-features",
-            "--features",
-            "physics-2d",
-        ],
-        &inventory,
+    let headless_reachable = |command: &[&str]| {
+        feature_configurations(&[catalog_step("fixture.step", None, command)], &inventory)
+            .unwrap()
+            .into_iter()
+            .find(|configuration| {
+                let identity = configuration.identity();
+                identity.package() == "acacia-tilemap"
+                    && identity.target() == "integration-test:test:integration"
+                    && identity.configuration()
+                        == "module=headless_asset_server;source=all(+physics-2d,-render)"
+            })
+            .expect("headless tilemap module configuration")
+            .is_reachable()
+    };
+    assert!(headless_reachable(&[
+        "cargo",
+        "test",
+        "-p",
         "acacia-tilemap",
-        target
-    ));
+        "--test",
+        "integration",
+        "--no-default-features",
+        "--features",
+        "physics-2d",
+        "--",
+        "headless_asset_server::",
+    ]));
 
-    assert!(!step_reaches_target(
-        &[
-            "cargo",
-            "test",
-            "-p",
-            "acacia-tilemap",
-            "--test",
-            "headless_asset_server",
-            "--features",
-            "physics-2d",
-        ],
-        &inventory,
+    assert!(!headless_reachable(&[
+        "cargo",
+        "test",
+        "-p",
         "acacia-tilemap",
-        target
-    ));
+        "--test",
+        "integration",
+        "--features",
+        "physics-2d",
+    ]));
 }
 
 #[test]

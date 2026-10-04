@@ -82,28 +82,3 @@ proptest.workspace = true
 name = "collision_regeneration"
 harness = false
 required-features = ["physics-2d"]
-
-# The whole file is `#![cfg(feature = "physics-2d")]`, so without the feature it
-# builds to zero tests and a default `cargo test -p acacia-tilemap` silently
-# exercises nothing here. Declaring the requirement makes cargo skip the target
-# unless the feature is on, and the verifier's "tilemap collision integration
-# tests" step passes `--features physics-2d` so the tests actually run.
-[[test]]
-name = "collision_integration"
-required-features = ["physics-2d"]
-
-[[test]]
-name = "collision_invalidation"
-required-features = ["physics-2d"]
-
-[[test]]
-name = "end_to_end"
-required-features = ["render"]
-
-[[test]]
-name = "shader_parse"
-required-features = ["shader-authoring"]
-
-[[test]]
-name = "ffi"
-required-features = ["ffi"]

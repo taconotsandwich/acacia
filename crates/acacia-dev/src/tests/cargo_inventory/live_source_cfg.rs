@@ -38,8 +38,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         "acacia-script-cs:dotnet_hosting:+dotnet",
         "acacia-script-cs:nativeaot_hosting:+dotnet",
         "acacia-script-cs:script_lifecycle:+dotnet",
-        "acacia-tilemap:collision_integration:+physics-2d",
-        "acacia-tilemap:headless_asset_server:all(+physics-2d,-render)",
     ]);
     assert_eq!(
         roots

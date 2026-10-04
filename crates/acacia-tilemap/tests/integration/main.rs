@@ -1,0 +1,14 @@
+//! The crate's one integration test binary.
+
+#[cfg(feature = "physics-2d")]
+mod collision_integration;
+#[cfg(feature = "physics-2d")]
+mod collision_invalidation;
+#[cfg(feature = "render")]
+mod end_to_end;
+#[cfg(feature = "ffi")]
+mod ffi;
+#[cfg(all(feature = "physics-2d", not(feature = "render")))]
+mod headless_asset_server;
+#[cfg(feature = "shader-authoring")]
+mod shader_parse;

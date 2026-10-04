@@ -28,7 +28,7 @@ tilemap-isometric-picking:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-viewport-end-to-end:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test end_to_end --features render
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test integration --features render -- end_to_end::
 
 # tilemap collision integration tests
 [group("tilemap"), group("mac"), group("linux"), group("all")]
@@ -36,7 +36,7 @@ tilemap-viewport-end-to-end:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-collision-integration:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test collision_integration --features physics-2d
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test integration --features physics-2d -- collision_integration::
 
 # tilemap collision invalidation tests
 [group("tilemap"), group("mac"), group("linux"), group("all")]
@@ -44,7 +44,7 @@ tilemap-collision-integration:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-collision-invalidation:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test collision_invalidation --features physics-2d
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test integration --features physics-2d -- collision_invalidation::
 
 # tilemap shader parse tests
 [group("tilemap"), group("mac"), group("linux"), group("all")]
@@ -52,4 +52,4 @@ tilemap-collision-invalidation:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-shader-parse:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test shader_parse --features shader-authoring
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test integration --features shader-authoring -- shader_parse::

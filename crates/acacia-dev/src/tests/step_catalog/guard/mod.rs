@@ -70,30 +70,6 @@ fn inventory_rejects_missing_required_features() {
 }
 
 #[test]
-fn live_inverse_source_feature_gates_require_the_exact_enabled_set() {
-    let inventory = live_inventory();
-    assert_inverse_source_gate(
-        &inventory,
-        "acacia-tilemap",
-        "headless_asset_server",
-        "all(+physics-2d,-render)",
-        &[
-            "--test",
-            "headless_asset_server",
-            "--no-default-features",
-            "--features",
-            "physics-2d",
-        ],
-        &[
-            "--test",
-            "headless_asset_server",
-            "--features",
-            "physics-2d",
-        ],
-    );
-}
-
-#[test]
 fn live_inverse_module_feature_gates_require_the_exact_enabled_set() {
     let inventory = live_inventory();
     assert_inverse_module_gate(
@@ -119,32 +95,29 @@ fn live_inverse_module_feature_gates_require_the_exact_enabled_set() {
             "static_emit::",
         ],
     );
-}
-
-/// A live target whose source gate excludes a feature: the gate's canonical
-/// form, then the two steps of `assert_exact_inverse_steps`.
-fn assert_inverse_source_gate(
-    inventory: &CargoInventory,
-    package: &str,
-    target: &str,
-    expected_gate: &str,
-    valid_args: &[&str],
-    invalid_args: &[&str],
-) {
-    let metadata_target = inventory.packages[package]
-        .targets
-        .iter()
-        .find(|candidate| candidate.name == target)
-        .expect("live source-gated target");
-    assert_eq!(
-        metadata_target
-            .source_feature_gate
-            .as_ref()
-            .map(FeaturePredicate::canonical)
-            .as_deref(),
-        Some(expected_gate)
+    assert_inverse_module_gate(
+        &inventory,
+        "acacia-tilemap",
+        "headless_asset_server",
+        "all(+physics-2d,-render)",
+        &[
+            "--test",
+            "integration",
+            "--no-default-features",
+            "--features",
+            "physics-2d",
+            "--",
+            "headless_asset_server::",
+        ],
+        &[
+            "--test",
+            "integration",
+            "--features",
+            "physics-2d",
+            "--",
+            "headless_asset_server::",
+        ],
     );
-    assert_exact_inverse_steps(inventory, package, target, valid_args, invalid_args);
 }
 
 /// A live `integration` test module whose gate excludes a feature: the

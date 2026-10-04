@@ -25,14 +25,14 @@
 //!   per-tile `TileCollision::Shape` into `Collider2D::Polygon` children.
 //!   Opt-in via a `Rigidbody2D` on the tilemap entity.
 //! - End-to-end coverage:
-//!   * `tests/end_to_end.rs` drives plugin install → hydration → prep on
-//!     the CPU side without a GPU adapter.
+//!   * `tests/integration/end_to_end.rs` drives plugin install → hydration
+//!     → prep on the CPU side without a GPU adapter.
 //!   * `tests/pixel_snapshot.rs` exercises the full GPU path against a
 //!     headless `GpuDevice`: a 4×4 red atlas + 4×4 tile id 0 grid →
 //!     red centre pixel, dark corner. Skips when no adapter is present.
-//!   * `tests/collision_integration.rs` drives the full plugin schedule
-//!     against a hydrated tilemap with a `Rigidbody2D` and asserts the
-//!     generated collider children cover every solid cell and miss every
+//!   * `tests/integration/collision_integration.rs` drives the full plugin
+//!     schedule against a hydrated tilemap with a `Rigidbody2D` and asserts
+//!     the generated collider children cover every solid cell and miss every
 //!     empty cell, plus a runtime-edit triggering regeneration.
 
 #[cfg(feature = "render")]
@@ -128,7 +128,7 @@ pub const TILEMAP_SHADER_SRC: &str =
 /// shader variant sets: the single static tilemap shader, with no includes
 /// and one empty define set.
 ///
-/// `tests/shader_parse.rs` validates the registry through
+/// `tests/integration/shader_parse.rs` validates the registry through
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates it to
 /// learn the crate's full shader surface without scanning source.
 #[cfg(feature = "shader-authoring")]
