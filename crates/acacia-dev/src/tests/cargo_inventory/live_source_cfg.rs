@@ -36,7 +36,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
         "acacia-play-child:project_play:+play-backend",
         "acacia-process-supervisor:process_tree:none",
         "acacia-script-cs:dotnet_hosting:+dotnet",
-        "acacia-script-cs:nativeaot_hosting:+dotnet",
         "acacia-script-cs:script_lifecycle:+dotnet",
     ]);
     assert_eq!(

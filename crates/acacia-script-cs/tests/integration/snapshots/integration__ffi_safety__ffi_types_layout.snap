@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-script-cs/tests/ffi_safety.rs
+source: crates/acacia-script-cs/tests/integration/ffi_safety.rs
 expression: layout
 ---
 [

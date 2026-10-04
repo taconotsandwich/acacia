@@ -1,5 +1,3 @@
-#![cfg(feature = "dotnet")]
-
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 

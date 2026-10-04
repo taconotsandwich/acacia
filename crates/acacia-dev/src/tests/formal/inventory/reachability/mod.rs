@@ -307,7 +307,6 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
         "acacia-net:integration-test:test:w45_review:source=all(+authority,+interest,+replication)",
         "acacia-play-child:integration-test:test:project_play:source=+play-backend",
         "acacia-script-cs:integration-test:test:dotnet_hosting:source=+dotnet",
-        "acacia-script-cs:integration-test:test:nativeaot_hosting:source=+dotnet",
         "acacia-script-cs:integration-test:test:script_lifecycle:source=+dotnet",
     ], "source feature predicates not implied by Cargo required-features");
 }

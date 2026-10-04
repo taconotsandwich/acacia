@@ -250,6 +250,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             ),
             (
                 "acacia-script-cs",
+                "integration",
+                "nativeaot_hosting",
+                "+dotnet",
+            ),
+            (
+                "acacia-script-cs",
                 "script_lifecycle",
                 "ui_presentation",
                 "+acacia-ui",
