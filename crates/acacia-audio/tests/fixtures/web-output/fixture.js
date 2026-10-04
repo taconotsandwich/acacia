@@ -109,7 +109,6 @@ function end() {
   stopLoad();
   clearTimeout(stopTimer);
   end_session();
-  for (const context of contexts) if (context.state !== 'closed') context.close();
 }
 start();
 const read = () => ({
