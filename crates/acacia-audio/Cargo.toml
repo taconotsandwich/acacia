@@ -39,6 +39,7 @@ hrtf = []
 asio = ["cpal/asio"]
 jack = ["cpal/jack"]
 pipewire = ["cpal/pipewire"]
+pulseaudio = ["cpal/pulseaudio"]
 physics-2d = ["dep:acacia-physics2d", "dimension-2d"]
 physics-3d = ["dep:acacia-physics3d", "dimension-3d"]
 authoring = [
@@ -248,6 +249,11 @@ required-features = ["pipewire"]
 name = "pipewire_runtime"
 path = "tests/pipewire_runtime.rs"
 required-features = ["pipewire"]
+
+[[test]]
+name = "pulseaudio_driver"
+path = "tests/pulseaudio_driver.rs"
+required-features = ["pulseaudio"]
 
 [lints]
 workspace = true

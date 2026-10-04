@@ -112,6 +112,19 @@ fn audio_backends_are_opt_in_and_survive_runtime_feature_forwarding() {
                 TargetPlatform::Ubuntu,
             ][..],
         ),
+        (
+            "audio-pulseaudio",
+            BuildFeaturesSection {
+                audio_pulseaudio: true,
+                ..Default::default()
+            },
+            &[
+                TargetPlatform::Linux,
+                TargetPlatform::SteamOS,
+                TargetPlatform::Fedora,
+                TargetPlatform::Ubuntu,
+            ][..],
+        ),
     ] {
         for profile in [BuildProfile::Dev, BuildProfile::Release] {
             for target in targets {

@@ -24,6 +24,13 @@ fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
             "x86_64-unknown-linux-gnu",
             "pipewire-sys",
         ),
+        (
+            "audio-pulseaudio",
+            "pulseaudio",
+            TargetPlatform::Linux,
+            "x86_64-unknown-linux-gnu",
+            "pulseaudio",
+        ),
     ] {
         let directory = tempfile::tempdir().unwrap();
         let runtime = workspace_root().join("crates/acacia-runtime");
@@ -65,8 +72,10 @@ fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
                 .find(|package| package.name == name)
                 .unwrap_or_else(|| panic!("{feature} did not resolve {name}"))
         };
-        for name in ["cpal", "asio-sys"] {
-            if name == "asio-sys" && backend != "asio" {
+        for name in ["cpal", "asio-sys", "pulseaudio"] {
+            if (name == "asio-sys" && backend != "asio")
+                || (name == "pulseaudio" && backend != "pulseaudio")
+            {
                 continue;
             }
             assert!(

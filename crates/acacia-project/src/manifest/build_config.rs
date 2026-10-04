@@ -293,6 +293,8 @@ pub struct BuildFeaturesSection {
     pub audio_jack: bool,
     /// Compile the Linux PipeWire host. Requires PipeWire headers, pkg-config and libclang.
     pub audio_pipewire: bool,
+    /// Compile the PulseAudio protocol host. Requires a running audio server.
+    pub audio_pulseaudio: bool,
     /// Use AudioWorklet for web audio. Default `true`; builds select nightly
     /// build-std and require cross-origin-isolated hosting in every profile.
     pub audio_web_worklet: bool,
@@ -336,6 +338,7 @@ impl Default for BuildFeaturesSection {
             audio_asio: false,
             audio_jack: false,
             audio_pipewire: false,
+            audio_pulseaudio: false,
             audio_web_worklet: true,
             node_references: None,
             tracing_level: TracingLevel::default(),

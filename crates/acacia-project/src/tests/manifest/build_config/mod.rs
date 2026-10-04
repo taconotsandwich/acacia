@@ -328,6 +328,7 @@ fn features_defaults_keep_current_behavior() {
     assert!(!features.audio_asio);
     assert!(!features.audio_jack);
     assert!(!features.audio_pipewire);
+    assert!(!features.audio_pulseaudio);
     // Unset, not false: the build derives this one from the content it packs.
     assert_eq!(features.node_references, None);
     assert_eq!(features.tracing_level, TracingLevel::Trace);
@@ -360,6 +361,7 @@ audio_hrtf = true
 audio_asio = true
 audio_jack = true
 audio_pipewire = true
+audio_pulseaudio = true
 node_references = false
 tracing_level = "warn"
 "#,
@@ -389,6 +391,7 @@ tracing_level = "warn"
     assert!(features.audio_asio);
     assert!(features.audio_jack);
     assert!(features.audio_pipewire);
+    assert!(features.audio_pulseaudio);
     assert_eq!(features.node_references, Some(false));
     assert_eq!(features.tracing_level, TracingLevel::Warn);
 }
