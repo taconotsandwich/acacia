@@ -35,7 +35,8 @@ public readonly record struct AudioInputFormat(
     uint CaptureSampleRate,
     ushort CaptureChannels,
     uint SampleRate,
-    ushort Channels);
+    ushort Channels,
+    AudioStreamBuffering Buffering);
 
 /// <summary>Frames captured and consumed at CaptureSampleRate, and the output clock sample of the last capture.</summary>
 public readonly record struct AudioInputPosition(ulong Captured, ulong Consumed, ulong DspSample);

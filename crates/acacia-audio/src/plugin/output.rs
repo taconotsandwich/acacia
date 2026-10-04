@@ -269,6 +269,7 @@ fn refresh_output_route(world: &mut World) {
             let mut format = world.get_resource::<AudioState>()?.output_format()?.clone();
             format.device_id = route.id;
             format.device_name = route.name;
+            format.buffering = route.buffering;
             Some(format)
         })
     } else {

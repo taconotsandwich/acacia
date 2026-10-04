@@ -23,7 +23,8 @@ public class AudioInputTests
     [Fact]
     public void FfiAudioInputFormat_MatchesNativeLayout()
     {
-        Assert.Equal(24, Marshal.SizeOf<FfiAudioInputFormat>());
+        Assert.Equal(72, Marshal.SizeOf<FfiAudioInputFormat>());
+        Assert.Equal(24, Offset<FfiAudioInputFormat>(nameof(FfiAudioInputFormat.Buffering)));
         Assert.Equal(0, Offset<FfiAudioInputFormat>(nameof(FfiAudioInputFormat.DeviceSampleRate)));
         Assert.Equal(4, Offset<FfiAudioInputFormat>(nameof(FfiAudioInputFormat.DeviceChannels)));
         Assert.Equal(8, Offset<FfiAudioInputFormat>(nameof(FfiAudioInputFormat.CaptureSampleRate)));

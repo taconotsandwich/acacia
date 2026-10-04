@@ -129,6 +129,7 @@ impl CaptureShared {
         {
             device.id = route.id;
             device.name = route.name;
+            device.buffering = route.buffering;
         }
     }
 
@@ -143,6 +144,7 @@ impl CaptureShared {
             format.device_name.clone_from(&device.name);
             format.device_sample_rate = device.sample_rate;
             format.device_channels = device.channels;
+            format.buffering = device.buffering;
         }
     }
     pub(crate) fn report_discontinuity(&self, overrun: bool) {

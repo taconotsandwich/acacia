@@ -78,6 +78,7 @@ fn acacia_server_moves_report_effective_routes_without_restarting_duplex() {
         "pulseaudio:acacia_sink.monitor",
     );
     backend_signal::read_signal(&mut app, &mut capture);
+    buffering::assert_duplex(&app, &capture);
     for name in [
         "acacia_second",
         "acacia_sink",
@@ -89,6 +90,7 @@ fn acacia_server_moves_report_effective_routes_without_restarting_duplex() {
         control(json!({"action": "move", "name": name}));
         wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
         backend_signal::read_signal(&mut app, &mut capture);
+        buffering::assert_duplex(&app, &capture);
         let state = app.world.resource::<AudioState>();
         let output = state.output_format().unwrap();
         assert_eq!(output.device_id, format!("pulseaudio:{name}"));
@@ -120,6 +122,7 @@ fn acacia_duplex_preserves_stereo_and_releases_streams() {
             "pulseaudio:acacia_sink.monitor",
         );
         backend_signal::read_signal(&mut app, &mut capture);
+        buffering::assert_duplex(&app, &capture);
         assert_eq!(monitor.read().state, PlaybackState::Playing);
         assert!(capture.error().is_none());
         let state = control(json!({"action": "inspect"}));
@@ -151,6 +154,7 @@ fn acacia_duplex_recovers_after_server_restart_without_restarting_the_voice() {
         "pulseaudio:acacia_sink.monitor",
     );
     backend_signal::read_signal(&mut app, &mut capture);
+    buffering::assert_duplex(&app, &capture);
     for rate in [44100, 48000] {
         let before = app.world.resource::<AudioClock>().0.current_samples();
         let position = monitor.played_seconds();
@@ -160,6 +164,7 @@ fn acacia_duplex_recovers_after_server_restart_without_restarting_the_voice() {
         wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             backend_signal::read_signal(&mut app, &mut capture);
+            buffering::assert_duplex(&app, &capture);
         }));
         if let Err(error) = result {
             eprintln!(
@@ -246,6 +251,15 @@ fn stopped_server_invalidates_retained_stream_queries() {
         input.buffer_size().is_err(),
         "dead input still reports its old buffer"
     );
+    for stream in [&output, &input] {
+        let cpal::platform::StreamInner::PulseAudio(native) = stream.as_inner() else {
+            panic!("PulseAudio stream required");
+        };
+        assert!(
+            native.buffering().is_err(),
+            "dead stream reports stale buffering"
+        );
+    }
     assert!(output.play().is_err());
     assert!(input.play().is_err());
     drop(input);
@@ -468,10 +482,12 @@ fn acacia_removed_sink_moves_duplex_to_the_remaining_default() {
         "pulseaudio:acacia_auto_move.monitor",
     );
     backend_signal::read_signal(&mut app, &mut capture);
+    buffering::assert_duplex(&app, &capture);
     let before = app.world.resource::<AudioClock>().0.current_samples();
     control(json!({"action": "remove_sink", "name": "acacia_auto_move"}));
     wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
     backend_signal::read_signal(&mut app, &mut capture);
+    buffering::assert_duplex(&app, &capture);
     assert_eq!(
         app.world
             .resource::<AudioState>()
@@ -507,6 +523,7 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
         "pulseaudio:acacia_last.monitor",
     );
     backend_signal::read_signal(&mut app, &mut capture);
+    buffering::assert_duplex(&app, &capture);
     let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
     let before = clock.0.current_samples();
     let position = monitor.played_seconds();
@@ -547,6 +564,7 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
         )
         .unwrap();
     backend_signal::read_signal(&mut app, &mut capture);
+    buffering::assert_duplex(&app, &capture);
     assert!(clock.0.current_samples() > before);
     assert!(monitor.played_seconds() >= position);
     assert_eq!(monitor.read().state, PlaybackState::Playing);

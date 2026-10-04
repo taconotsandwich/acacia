@@ -1112,6 +1112,25 @@ params = [
 ]
 
 [[types]]
+name = "AudioStreamBuffering"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioStreamBuffering"
+doc = "Device-rate buffering. Present bits: 1=requested_frames, 2=requested_latency_nanos, 4=callback_frames, 8=maximum_frames, 16=target_frames, 32=prebuffer_frames, 64=minimum_request_frames, 128=fragment_frames, 256=device_latency_nanos. Unset fields are unknown or inapplicable; zero with its bit set is a known value."
+fields = [
+    { name = "present", type = "u32" },
+    { name = "requested_frames", type = "u32" },
+    { name = "requested_latency_nanos", type = "u64" },
+    { name = "callback_frames", type = "u32" },
+    { name = "maximum_frames", type = "u32" },
+    { name = "target_frames", type = "u32" },
+    { name = "prebuffer_frames", type = "u32" },
+    { name = "minimum_request_frames", type = "u32" },
+    { name = "fragment_frames", type = "u32" },
+    { name = "device_latency_nanos", type = "u64" },
+]
+
+[[types]]
 name = "AudioOutputFormat"
 kind = "struct"
 generate_ffi = true
@@ -1120,6 +1139,7 @@ fields = [
     { name = "sample_rate", type = "u32" },
     { name = "channels", type = "u16" },
     { name = "backend", type = "u8" },
+    { name = "buffering", type = "AudioStreamBuffering" },
 ]
 
 [[types]]
@@ -1134,6 +1154,7 @@ fields = [
     { name = "capture_channels", type = "u16" },
     { name = "sample_rate", type = "u32" },
     { name = "channels", type = "u16" },
+    { name = "buffering", type = "AudioStreamBuffering" },
 ]
 
 [[types]]

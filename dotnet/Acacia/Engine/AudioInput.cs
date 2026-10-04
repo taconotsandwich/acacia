@@ -168,7 +168,8 @@ public sealed unsafe class AudioInputSession : IDisposable
                 value.CaptureSampleRate,
                 value.CaptureChannels,
                 value.SampleRate,
-                value.Channels);
+                value.Channels,
+                AudioStreamBuffering.FromNative(value.Buffering));
         }
     }
 

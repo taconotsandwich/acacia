@@ -186,6 +186,7 @@ pub extern "C" fn acacia_audio_input_get_format(
 ) -> i32 {
     let format = read(session, |input| {
         input.format().map(|format| FfiAudioInputFormat {
+            buffering: format.buffering.into(),
             device_sample_rate: format.device_sample_rate,
             device_channels: format.device_channels,
             capture_sample_rate: format.capture_sample_rate,

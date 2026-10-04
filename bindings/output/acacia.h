@@ -45,6 +45,7 @@ typedef struct acacia_audio_diagnostics acacia_audio_diagnostics;
 typedef struct acacia_audio_notice acacia_audio_notice;
 typedef struct acacia_audio_device_info acacia_audio_device_info;
 typedef struct acacia_audio_device_list_change acacia_audio_device_list_change;
+typedef struct acacia_audio_stream_buffering acacia_audio_stream_buffering;
 typedef struct acacia_audio_output_format acacia_audio_output_format;
 typedef struct acacia_audio_input_format acacia_audio_input_format;
 typedef struct acacia_audio_input_position acacia_audio_input_position;
@@ -678,21 +679,6 @@ struct acacia_audio_device_info {
     uint8_t backend;
 };
 
-struct acacia_audio_output_format {
-    uint32_t sample_rate;
-    uint16_t channels;
-    uint8_t backend;
-};
-
-struct acacia_audio_input_format {
-    uint32_t device_sample_rate;
-    uint16_t device_channels;
-    uint32_t capture_sample_rate;
-    uint16_t capture_channels;
-    uint32_t sample_rate;
-    uint16_t channels;
-};
-
 struct acacia_audio_source {
     uint32_t bus_id;
     float volume;
@@ -1116,6 +1102,36 @@ struct acacia_audio_device_list_change {
     uint64_t generation;
     uint32_t previous_count;
     uint32_t current_count;
+};
+
+struct acacia_audio_stream_buffering {
+    uint32_t present;
+    uint32_t requested_frames;
+    uint64_t requested_latency_nanos;
+    uint32_t callback_frames;
+    uint32_t maximum_frames;
+    uint32_t target_frames;
+    uint32_t prebuffer_frames;
+    uint32_t minimum_request_frames;
+    uint32_t fragment_frames;
+    uint64_t device_latency_nanos;
+};
+
+struct acacia_audio_output_format {
+    uint32_t sample_rate;
+    uint16_t channels;
+    uint8_t backend;
+    acacia_audio_stream_buffering buffering;
+};
+
+struct acacia_audio_input_format {
+    uint32_t device_sample_rate;
+    uint16_t device_channels;
+    uint32_t capture_sample_rate;
+    uint16_t capture_channels;
+    uint32_t sample_rate;
+    uint16_t channels;
+    acacia_audio_stream_buffering buffering;
 };
 
 struct acacia_audio_input_position {

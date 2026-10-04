@@ -323,6 +323,21 @@ internal struct FfiAudioDeviceListChange
     public uint CurrentCount;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioStreamBuffering
+{
+    public uint Present;
+    public uint RequestedFrames;
+    public ulong RequestedLatencyNanos;
+    public uint CallbackFrames;
+    public uint MaximumFrames;
+    public uint TargetFrames;
+    public uint PrebufferFrames;
+    public uint MinimumRequestFrames;
+    public uint FragmentFrames;
+    public ulong DeviceLatencyNanos;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioOutputFormat
@@ -330,6 +345,7 @@ internal struct FfiAudioOutputFormat
     public uint SampleRate;
     public ushort Channels;
     public byte Backend;
+    public FfiAudioStreamBuffering Buffering;
 }
 
 #endif
@@ -343,6 +359,7 @@ internal struct FfiAudioInputFormat
     public ushort CaptureChannels;
     public uint SampleRate;
     public ushort Channels;
+    public FfiAudioStreamBuffering Buffering;
 }
 
 #endif

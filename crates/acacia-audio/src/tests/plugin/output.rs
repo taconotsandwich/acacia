@@ -149,6 +149,7 @@ fn a_queued_request_fails_between_frames_with_a_notice() {
 fn asking_for_the_open_device_changes_nothing() {
     let (mut app, control, generation, _rx) = app_with_dead_runtime();
     let format = AudioOutputFormat {
+        buffering: Default::default(),
         backend: crate::AudioBackend::CoreAudio,
         device_id: "acacia-test:open".into(),
         device_name: "Open".into(),
@@ -179,6 +180,7 @@ fn selecting_a_server_moved_device_must_apply_the_new_request() {
             crate::AudioBackend::CoreAudio,
         );
         state.set_output_format(Some(AudioOutputFormat {
+            buffering: Default::default(),
             backend: crate::AudioBackend::CoreAudio,
             device_id: "acacia-test:moved".into(),
             device_name: "Moved".into(),

@@ -2,6 +2,7 @@ use crate::AudioError;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct DeviceRoute {
+    pub(crate) buffering: crate::AudioStreamBuffering,
     pub(crate) id: String,
     pub(crate) name: String,
 }
@@ -38,10 +39,11 @@ pub(crate) fn stream_route(stream: &cpal::Stream) -> Option<DeviceRoute> {
             target_os = "netbsd"
         )
     ))]
-    if let cpal::platform::StreamInner::PulseAudio(stream) = stream.as_inner() {
+    if let cpal::platform::StreamInner::PulseAudio(native) = stream.as_inner() {
         use cpal::traits::DeviceTrait;
-        let device = stream.current_device().ok()?;
+        let device = native.current_device().ok()?;
         return Some(DeviceRoute {
+            buffering: crate::buffering::stream_buffering(stream, None),
             id: device.id().ok()?.to_string(),
             name: device.description().ok()?.name().to_owned(),
         });

@@ -6,6 +6,13 @@ fn effective_device_format_and_stable_capture_format_cross_the_abi_separately() 
     writer
         .shared()
         .set_device_format(crate::input::DeviceFormat {
+            buffering: crate::AudioStreamBuffering {
+                callback_frames: Some(120),
+                maximum_frames: Some(960),
+                fragment_frames: Some(120),
+                device_latency_nanos: Some(0),
+                ..Default::default()
+            },
             id: "new:mic".into(),
             name: "Replacement microphone".into(),
             sample_rate: 24_000,
@@ -26,6 +33,11 @@ fn effective_device_format_and_stable_capture_format_cross_the_abi_separately() 
             (RATE, 2)
         );
         assert_eq!((format.sample_rate, format.channels), (RATE, 2));
+        assert_eq!(format.buffering.present, 396);
+        assert_eq!(format.buffering.callback_frames, 120);
+        assert_eq!(format.buffering.maximum_frames, 960);
+        assert_eq!(format.buffering.fragment_frames, 120);
+        assert_eq!(format.buffering.device_latency_nanos, 0);
         assert_eq!(text(session, acacia_audio_input_get_device_id), "new:mic");
         assert_eq!(
             text(session, acacia_audio_input_get_device_name),

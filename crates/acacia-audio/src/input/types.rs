@@ -68,6 +68,7 @@ impl AudioInputOptions {
 /// The format of an open capture on both sides of the conversion.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioInputFormat {
+    pub buffering: crate::AudioStreamBuffering,
     pub device_id: String,
     pub device_name: String,
     pub device_sample_rate: u32,

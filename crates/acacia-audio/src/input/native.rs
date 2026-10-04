@@ -125,7 +125,7 @@ impl NativeInput {
         // Drop the old device before opening its replacement, while retaining
         // the writer, subscribers, monitor, counters and native PCM format.
         self.stream.take();
-        let (device, format, mut config, sample_format) =
+        let (device, mut format, mut config, sample_format) =
             select_device(&self.options, self.preferred_rate)?;
         self.capture.shared.report_discontinuity(false);
         self.stream = Some(
@@ -138,6 +138,11 @@ impl NativeInput {
             )
             .map_err(device_error)?,
         );
+        format.buffering = self
+            .stream
+            .as_ref()
+            .expect("rebuilt input stream")
+            .buffering();
         self.capture.shared.set_device_format(format);
         self.consecutive_rebuilds = consecutive_rebuilds;
         self.last_rebuild = Some(now);
@@ -217,7 +222,8 @@ fn open_stream(
     sample_rate: u32,
     wake: crossbeam_channel::Sender<()>,
 ) -> Result<StreamAndReader, AudioError> {
-    let (device, format, mut stream_config, sample_format) = select_device(options, sample_rate)?;
+    let (device, mut format, mut stream_config, sample_format) =
+        select_device(options, sample_rate)?;
     let capacity_frames =
         (u64::from(options.latency_ms) * u64::from(format.sample_rate) / 1000).max(1) as usize;
     let session = clock.session.clone();
@@ -228,7 +234,6 @@ fn open_stream(
         clock,
     );
     let capture = port::CapturePort::new(writer, session, wake);
-    capture.shared.set_device_format(format.clone());
     let stream = device::open(
         &device,
         &mut stream_config,
@@ -237,6 +242,8 @@ fn open_stream(
         options.processing,
     )
     .map_err(device_error)?;
+    format.buffering = stream.buffering();
+    capture.shared.set_device_format(format.clone());
     Ok((stream, reader, format, capture))
 }
 
@@ -284,6 +291,7 @@ fn select_device(
         requested_stream_buffer_size(options.buffer_size, supported_buffer)
     };
     let format = DeviceFormat {
+        buffering: Default::default(),
         id,
         name,
         channels: stream_config.channels,

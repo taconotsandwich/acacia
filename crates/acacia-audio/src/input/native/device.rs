@@ -6,12 +6,21 @@ use cpal::Stream as PlatformStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub(super) struct Stream {
+    #[cfg(not(target_os = "ios"))]
+    requested_frames: Option<u32>,
     stream: PlatformStream,
     capture: Arc<port::CapturePort>,
     id: u64,
 }
 
 impl Stream {
+    pub(super) fn buffering(&self) -> crate::AudioStreamBuffering {
+        #[cfg(not(target_os = "ios"))]
+        return crate::buffering::stream_buffering(&self.stream, self.requested_frames);
+        #[cfg(target_os = "ios")]
+        Default::default()
+    }
+
     pub(super) fn route(&self) -> Option<crate::backend::DeviceRoute> {
         #[cfg(not(target_os = "ios"))]
         return crate::backend::stream_route(&self.stream);
@@ -142,6 +151,11 @@ fn build(
         )?
     };
     let stream = Stream {
+        #[cfg(not(target_os = "ios"))]
+        requested_frames: match config.buffer_size {
+            cpal::BufferSize::Fixed(frames) => Some(frames),
+            cpal::BufferSize::Default => None,
+        },
         stream,
         capture,
         id,

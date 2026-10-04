@@ -59,6 +59,7 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
     let mut session = AudioInputSession::with_capture(
         reader,
         AudioInputFormat {
+            buffering: Default::default(),
             device_id: "original".into(),
             device_name: "Original input".into(),
             device_sample_rate: 48_000,
@@ -94,6 +95,7 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
     };
     let mut adapter = CaptureAdapter::new(hardware, port.format).unwrap();
     port.shared.set_device_format(DeviceFormat {
+        buffering: Default::default(),
         id: "replacement".into(),
         name: "Replacement input".into(),
         sample_rate: 24_000,

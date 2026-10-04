@@ -358,6 +358,7 @@
     <Compile Include="AudioNativeMethods.cs" />
     <Compile Include="AudioOcclusion.cs" />
     <Compile Include="AudioOutput.cs" />
+    <Compile Include="AudioStreamBuffering.cs" />
     <Compile Include="AudioRendering.cs" />
     <Compile Include="AudioSidechain.cs" />
     <Compile Include="AudioSnapshotAsset.cs" />

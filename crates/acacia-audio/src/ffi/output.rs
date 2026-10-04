@@ -109,6 +109,7 @@ fn copy_state_text(
 pub extern "C" fn acacia_audio_get_output_format(out: Out<'_, FfiAudioOutputFormat>) -> i32 {
     let format = status::read(|state| {
         state.output_format().map(|format| FfiAudioOutputFormat {
+            buffering: format.buffering.into(),
             sample_rate: format.sample_rate,
             channels: format.channels,
             backend: format.backend as u8,

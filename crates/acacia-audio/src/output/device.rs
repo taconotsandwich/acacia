@@ -180,6 +180,8 @@ impl DeviceConsumer {
 }
 
 pub(super) struct DeviceStream {
+    #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
+    requested_frames: Option<u32>,
     stream: Option<PlatformStream>,
     port: u64,
     pub(super) epoch: u64,
@@ -189,6 +191,18 @@ pub(super) struct DeviceStream {
 }
 
 impl DeviceStream {
+    pub(super) fn buffering(&self) -> crate::AudioStreamBuffering {
+        #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
+        return self
+            .stream
+            .as_ref()
+            .map_or_else(Default::default, |stream| {
+                crate::buffering::stream_buffering(stream, self.requested_frames)
+            });
+        #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
+        Default::default()
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn route(&self) -> Option<crate::backend::DeviceRoute> {
         #[cfg(not(target_os = "ios"))]
@@ -394,6 +408,11 @@ pub(super) fn build_stream(
         PlatformStream::open(config, render, on_error)?
     };
     Ok(DeviceStream {
+        #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
+        requested_frames: match config.buffer_size {
+            cpal::BufferSize::Fixed(frames) => Some(frames),
+            cpal::BufferSize::Default => None,
+        },
         stream: Some(stream),
         port,
         epoch,
@@ -463,6 +482,7 @@ impl DeviceSpec {
         }).or_else(|| select_stream_config(config.sample_rate, default, &supported))
             .ok_or_else(|| format!("output device has no supported PCM configuration at {} Hz or its default rate {} Hz", config.sample_rate, default.sample_rate()))?;
         let format = AudioOutputFormat {
+            buffering: Default::default(),
             backend: crate::AudioBackend::from_host(host.id())
                 .map_err(|error| error.to_string())?,
             device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
@@ -505,6 +525,7 @@ impl AudioOutputStream {
             },
         )
         .map_err(|error| format!("failed to build replacement audio output: {error}"))?;
+        let buffering = stream.buffering();
         if self.access.clock.manual_output() {
             stream.start(&self.consumer)?;
             {
@@ -525,6 +546,7 @@ impl AudioOutputStream {
             self.access.leave_manual();
             self.web_autoplay_resumed.store(true, Ordering::Release);
             return Ok(AudioOutputFormat {
+                buffering,
                 sample_rate: selected.sample_rate(),
                 channels: selected.channels(),
                 ..spec.format
@@ -557,6 +579,7 @@ impl AudioOutputStream {
         }
         self._stream = Some(stream);
         Ok(AudioOutputFormat {
+            buffering,
             sample_rate: selected.sample_rate(),
             channels: selected.channels(),
             ..spec.format

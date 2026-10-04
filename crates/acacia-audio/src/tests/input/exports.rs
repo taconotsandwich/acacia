@@ -147,6 +147,7 @@ pub(super) fn monitor_with(
 
 fn idle_format() -> FfiAudioInputFormat {
     FfiAudioInputFormat {
+        buffering: crate::AudioStreamBuffering::default().into(),
         device_sample_rate: 7,
         device_channels: 7,
         capture_sample_rate: 7,
@@ -272,6 +273,7 @@ fn a_capture_crosses_with_its_format_text_frames_and_counters() {
         assert_eq!(
             format,
             FfiAudioInputFormat {
+                buffering: crate::AudioStreamBuffering::default().into(),
                 device_sample_rate: RATE,
                 device_channels: 2,
                 capture_sample_rate: RATE,

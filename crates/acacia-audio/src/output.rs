@@ -56,6 +56,7 @@ use crate::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
 /// The device an open output runs on and the format it delivers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AudioOutputFormat {
+    pub buffering: crate::AudioStreamBuffering,
     pub backend: crate::AudioBackend,
     /// The host's id of the device, as `AudioDeviceInfo::id` lists it;
     /// empty when the host reports none.
@@ -230,6 +231,10 @@ fn build_output_attempt(
     let consumer = access.consumer.clone();
     access.leave_manual();
     let stream = device::build_stream(device, stream_config, sample_format, consumer.clone())?;
+    let format = AudioOutputFormat {
+        buffering: stream.buffering(),
+        ..format.clone()
+    };
     #[cfg(not(target_arch = "wasm32"))]
     if sample_rate != stream_config.sample_rate {
         consumer.prepare_callback(
@@ -244,7 +249,7 @@ fn build_output_attempt(
             clock: access.clock.clone(),
             commands: prepared.commands,
             reclaims: prepared.reclaims,
-            format: Some(format.clone()),
+            format: Some(format),
         },
         renderer,
         consumer,
@@ -368,6 +373,7 @@ impl AudioOutputStream {
                     runtime_control.clone(),
                     clock.clone(),
                     &AudioOutputFormat {
+                        buffering: Default::default(),
                         sample_rate: stream_config.sample_rate,
                         channels: stream_config.channels,
                         ..spec.format.clone()

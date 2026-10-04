@@ -1,8 +1,46 @@
 use std::time::Duration;
 
+use acacia_audio::{AudioInputSession, AudioState, AudioStreamBuffering};
 use cpal::traits::{DeviceTrait, HostTrait};
 
 use super::{SERVER_TEST, assert_released};
+
+pub(super) fn assert_duplex(app: &acacia_app::App, capture: &AudioInputSession) {
+    let output = app
+        .world
+        .resource::<AudioState>()
+        .output_format()
+        .unwrap()
+        .buffering;
+    let input = capture.format().unwrap();
+    for (value, playback) in [(output, true), (input.buffering, false)] {
+        eprintln!("Acacia playback {playback}: {value:?}");
+        assert_eq!(value.requested_frames, Some(256));
+        assert_eq!(
+            value.requested_latency_nanos,
+            Some(if playback { 10_666_666 } else { 5_333_333 })
+        );
+        assert!(value.callback_frames.is_none());
+        assert!(value.maximum_frames.unwrap() > 0);
+        assert!(value.device_latency_nanos.is_some());
+        assert_direction(value, playback);
+    }
+}
+
+fn assert_direction(value: AudioStreamBuffering, playback: bool) {
+    if playback {
+        assert!(value.target_frames.unwrap() >= value.minimum_request_frames.unwrap());
+        assert!(value.maximum_frames.unwrap() >= value.target_frames.unwrap());
+        assert!(value.prebuffer_frames.unwrap() <= value.target_frames.unwrap());
+        assert!(value.fragment_frames.is_none());
+    } else {
+        assert!(value.fragment_frames.unwrap() > 0);
+        assert!(value.maximum_frames.unwrap() >= value.fragment_frames.unwrap());
+        assert!(value.target_frames.is_none());
+        assert!(value.prebuffer_frames.is_none());
+        assert!(value.minimum_request_frames.is_none());
+    }
+}
 
 fn negotiated<T: cpal::SizedSample>() {
     for channels in [1, 2] {

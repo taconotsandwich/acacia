@@ -344,10 +344,26 @@ pub struct FfiAudioDeviceListChange {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioStreamBuffering {
+    pub present: u32,
+    pub requested_frames: u32,
+    pub requested_latency_nanos: u64,
+    pub callback_frames: u32,
+    pub maximum_frames: u32,
+    pub target_frames: u32,
+    pub prebuffer_frames: u32,
+    pub minimum_request_frames: u32,
+    pub fragment_frames: u32,
+    pub device_latency_nanos: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioOutputFormat {
     pub sample_rate: u32,
     pub channels: u16,
     pub backend: u8,
+    pub buffering: FfiAudioStreamBuffering,
 }
 
 #[repr(C)]
@@ -359,6 +375,7 @@ pub struct FfiAudioInputFormat {
     pub capture_channels: u16,
     pub sample_rate: u32,
     pub channels: u16,
+    pub buffering: FfiAudioStreamBuffering,
 }
 
 #[repr(C)]

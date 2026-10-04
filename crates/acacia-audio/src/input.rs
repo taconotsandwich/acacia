@@ -59,6 +59,7 @@ pub(crate) const MAX_CHANNELS: u16 = crate::MAX_AUDIO_CHANNELS as u16;
 /// The device as the backend opened it.
 #[derive(Clone)]
 struct DeviceFormat {
+    buffering: crate::AudioStreamBuffering,
     id: String,
     name: String,
     channels: u16,
@@ -207,6 +208,7 @@ impl AudioInput {
         let opened = backend::open(options, Arc::clone(&clock.0), sample_rate)?;
         let device = opened.device;
         let format = AudioInputFormat {
+            buffering: device.buffering,
             channels: if options.channels == 0 {
                 device.channels
             } else {

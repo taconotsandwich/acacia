@@ -198,6 +198,7 @@ impl Record {
         let identity = device::identity(env, self.object())?;
         let id = identity.as_ref().map_or(-1, |(id, _)| *id);
         let format = DeviceFormat {
+            buffering: Default::default(),
             id: cpal::DeviceId::new(cpal::HostId::AAudio, id.to_string()).to_string(),
             name: identity.map_or_else(|| "Default Android input".into(), |(_, name)| name),
             channels: self.channels,

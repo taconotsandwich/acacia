@@ -321,6 +321,7 @@ pub(super) fn refresh_output_route(
     let format = runtime.handles.output.as_mut()?;
     format.device_id = route.id;
     format.device_name = route.name;
+    format.buffering = route.buffering;
     Some(format.clone())
 }
 

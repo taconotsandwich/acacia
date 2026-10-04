@@ -49,6 +49,7 @@ fn format(
     channels: u16,
 ) -> AudioInputFormat {
     AudioInputFormat {
+        buffering: Default::default(),
         device_id: "test:mic".to_string(),
         device_name: "Test Microphone".to_string(),
         device_sample_rate,

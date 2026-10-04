@@ -149,6 +149,16 @@ fn backend_selection_and_actual_output_backend_cross_the_abi() {
     app.world
         .resource_mut::<AudioState>()
         .set_output_format(Some(AudioOutputFormat {
+            buffering: crate::AudioStreamBuffering {
+                requested_frames: Some(256),
+                requested_latency_nanos: Some(10_666_666),
+                maximum_frames: Some(512),
+                target_frames: Some(480),
+                prebuffer_frames: Some(0),
+                minimum_request_frames: Some(256),
+                device_latency_nanos: Some(5_000_000_123),
+                ..Default::default()
+            },
             backend,
             device_id: "alsa:device".into(),
             device_name: "Selected output".into(),
@@ -160,9 +170,19 @@ fn backend_selection_and_actual_output_backend_cross_the_abi() {
             sample_rate: 0,
             channels: 0,
             backend: 255,
+            buffering: crate::AudioStreamBuffering::default().into(),
         };
         assert_eq!(acacia_audio_get_output_format(Out::from(&mut format)), 1);
         assert_eq!(format.backend, backend as u8);
+        let buffering = format.buffering;
+        assert_eq!(buffering.present, 379);
+        assert_eq!(buffering.requested_frames, 256);
+        assert_eq!(buffering.requested_latency_nanos, 10_666_666);
+        assert_eq!(buffering.maximum_frames, 512);
+        assert_eq!(buffering.target_frames, 480);
+        assert_eq!(buffering.prebuffer_frames, 0);
+        assert_eq!(buffering.minimum_request_frames, 256);
+        assert_eq!(buffering.device_latency_nanos, 5_000_000_123);
         assert_eq!(
             // SAFETY: a null id with length 0 reads nothing.
             unsafe { acacia_audio_switch_output_device(null(), 0, backend as u8) },
@@ -274,6 +294,7 @@ fn format() -> Result<Option<(u32, u16)>, ()> {
         sample_rate: 0,
         channels: 0,
         backend: 0,
+        buffering: crate::AudioStreamBuffering::default().into(),
     };
     match acacia_audio_get_output_format(Out::from(&mut out)) {
         1 => Ok(Some((out.sample_rate, out.channels))),
@@ -348,6 +369,7 @@ fn mixer_format_is_available_offline_and_independent_of_the_hardware_format() {
             world
                 .resource_mut::<AudioState>()
                 .set_output_format(Some(AudioOutputFormat {
+                    buffering: Default::default(),
                     backend: crate::AudioBackend::CoreAudio,
                     device_id: "test:converted".into(),
                     device_name: "Converted output".into(),
@@ -422,6 +444,7 @@ fn a_missing_device_keeps_its_text_and_an_open_output_crosses_with_its_format() 
     app.world
         .resource_mut::<AudioState>()
         .set_output_format(Some(AudioOutputFormat {
+            buffering: Default::default(),
             backend: crate::AudioBackend::CoreAudio,
             device_id: "acacia-test:open".into(),
             device_name: "Open (ünïcode)".into(),

@@ -28,7 +28,7 @@ public enum AudioSessionRecovery : byte
 public readonly record struct AudioSessionChange(AudioSessionState State, AudioSessionReason Reason, AudioSessionRecovery Recovery);
 
 /// <summary>The device an open output runs on and the format it delivers; <see cref="DeviceId"/> is empty when the host reports none.</summary>
-public readonly record struct AudioOutputFormat(string DeviceId, AudioBackend Backend, string DeviceName, uint SampleRate, ushort Channels);
+public readonly record struct AudioOutputFormat(string DeviceId, AudioBackend Backend, string DeviceName, uint SampleRate, ushort Channels, AudioStreamBuffering Buffering);
 
 public static unsafe partial class Audio
 {
@@ -107,7 +107,7 @@ public static unsafe partial class Audio
                 return null;
             string deviceId = ReadOutputText(NativeMethods.acacia_audio_get_output_device_id);
             string deviceName = ReadOutputText(NativeMethods.acacia_audio_get_output_device_name);
-            return new AudioOutputFormat(deviceId, AudioBackends.Decode(value.Backend), deviceName, value.SampleRate, value.Channels);
+            return new AudioOutputFormat(deviceId, AudioBackends.Decode(value.Backend), deviceName, value.SampleRate, value.Channels, AudioStreamBuffering.FromNative(value.Buffering));
         }
     }
 

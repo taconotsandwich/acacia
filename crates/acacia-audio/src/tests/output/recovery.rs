@@ -2,6 +2,7 @@ use super::*;
 
 fn format() -> AudioOutputFormat {
     AudioOutputFormat {
+        buffering: Default::default(),
         backend: crate::AudioBackend::CoreAudio,
         device_id: "test:output".into(),
         device_name: "Output".into(),
@@ -26,6 +27,7 @@ fn recovery_defaults_to_the_requested_backend_when_a_device_disappears() {
             } else {
                 assert_eq!(requested.output_backend, Some(crate::AudioBackend::Wasapi));
                 Ok(AudioOutputFormat {
+                    buffering: Default::default(),
                     backend: crate::AudioBackend::Wasapi,
                     ..format()
                 })

@@ -194,6 +194,7 @@ pub(super) fn open(
         owner: Owner { id },
         reader,
         device: DeviceFormat {
+            buffering: Default::default(),
             id: options
                 .device
                 .clone()
