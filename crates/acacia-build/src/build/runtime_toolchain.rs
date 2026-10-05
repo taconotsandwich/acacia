@@ -13,6 +13,13 @@ pub(super) fn configure_runtime_build_env(
 ) -> Result<(), CliError> {
     match target {
         TargetPlatform::Android => configure_android_runtime_build_env(command),
+        TargetPlatform::Ios | TargetPlatform::IosSimulator => {
+            command.env(
+                "IPHONEOS_DEPLOYMENT_TARGET",
+                crate::platform::IOS_DEPLOYMENT_TARGET,
+            );
+            Ok(())
+        }
         TargetPlatform::Windows
             if windows_gnu_cross_toolchain_required(
                 target_triple,

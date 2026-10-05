@@ -116,3 +116,22 @@ fn write_executable(path: &std::path::Path) {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
 }
+
+#[test]
+fn ios_native_dependencies_use_the_bundle_deployment_target() {
+    for target in [TargetPlatform::Ios, TargetPlatform::IosSimulator] {
+        let mut command = std::process::Command::new("cargo");
+        command.env("IPHONEOS_DEPLOYMENT_TARGET", "27.0");
+        configure_runtime_build_env(target, target.fixed_rust_target().unwrap(), &mut command)
+            .unwrap();
+        let minimum = command
+            .get_envs()
+            .find(|(key, _)| *key == "IPHONEOS_DEPLOYMENT_TARGET")
+            .unwrap()
+            .1;
+        assert_eq!(
+            minimum,
+            Some(std::ffi::OsStr::new(crate::platform::IOS_DEPLOYMENT_TARGET))
+        );
+    }
+}

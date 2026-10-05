@@ -8,7 +8,7 @@ use acacia_project::bundle_staging::{
 };
 use acacia_project::manifest::BundleSection;
 
-use crate::platform::TargetPlatform;
+use crate::platform::{IOS_DEPLOYMENT_TARGET, TargetPlatform};
 
 use super::apple::{append_declared_info_plist, xml_escaped};
 use super::{find_named_or_ext, identifier_suffix};
@@ -27,10 +27,6 @@ const REQUIRED_INFO_PLIST_KEYS: [&str; 9] = [
     "UISupportedInterfaceOrientations",
     "UIApplicationSceneManifest",
 ];
-
-/// Oldest iOS the generated project targets. The window scene sizes its
-/// window from `UIWindowSceneGeometry.coordinateSpace`, which iOS 26 added.
-pub(super) const IOS_DEPLOYMENT_TARGET: &str = "26.0";
 
 pub fn bundle_ios(
     output_dir: &Path,

@@ -74,7 +74,7 @@ fn ios_bundles_pin_one_deployment_target_in_project_and_plist() {
     )
     .unwrap();
     let ios = output.join("TestGame-ios");
-    let floor = crate::bundle::ios::IOS_DEPLOYMENT_TARGET;
+    let floor = crate::platform::IOS_DEPLOYMENT_TARGET;
     let project = std::fs::read_to_string(ios.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
     assert_eq!(
         project
