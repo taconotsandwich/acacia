@@ -62,7 +62,7 @@ fn entry_bootstrap_registers_referenced_package_script_in_one_metadata_set() {
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path())
+        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
             .expect("run the single entry managed bootstrap")
     );
 

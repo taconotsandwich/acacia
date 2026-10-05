@@ -48,7 +48,7 @@ fn managed_reference_holds_a_generic_implementation_closed_from_the_field_type()
     .expect("load generic reference node");
     let source = load.root_entities[0];
     assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path())
+        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
             .expect("initialize managed play runtime")
     );
     let state = |world: &acacia_ecs::World, entity| {

@@ -379,8 +379,9 @@ impl RuntimePlayBackend {
     fn setup_scripting(
         app: &mut App,
         scripts_dir: &Path,
+        settings: &[acacia_app::settings::SettingsFile],
     ) -> Result<Option<ScriptingState>, String> {
-        app_stack::setup_scripting(app, scripts_dir)
+        app_stack::setup_scripting(app, scripts_dir, settings)
     }
 }
 

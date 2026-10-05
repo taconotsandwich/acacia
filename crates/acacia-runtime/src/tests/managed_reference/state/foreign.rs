@@ -179,7 +179,7 @@ impl ForeignPlay {
                 .expect("load foreign reference node");
         let source = load.root_entities[0];
         assert!(
-            crate::setup_managed_play(&mut app, scripts_dir.path())
+            crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
                 .expect("initialize managed play runtime")
         );
         Self {

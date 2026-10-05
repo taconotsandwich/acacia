@@ -32,7 +32,7 @@ fn reloaded_script_subscribes_again_from_awake() {
     )
     .expect("load input subscriber node");
     let entity = load.root_entities[0];
-    assert!(crate::setup_managed_play(&mut app, scripts_dir.path())
+    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
         .expect("initialize managed play runtime"));
     assert_eq!(script_i32(&app.world, entity, &layout, "AwakeCount"), 1);
 
@@ -254,7 +254,8 @@ fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
     .expect("load scheme subscriber");
     let entity = load.root_entities[0];
     assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path()).expect("initialize managed play")
+        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
+            .expect("initialize managed play")
     );
 
     app.update();
@@ -322,7 +323,8 @@ fn action_events_run_after_the_poll_and_before_update() {
     .expect("load input timing script");
     let entity = load.root_entities[0];
     assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path()).expect("initialize managed play")
+        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
+            .expect("initialize managed play")
     );
 
     app.update();
@@ -390,7 +392,8 @@ fn fixed_step_runs_before_fixed_update_on_every_step() {
     .expect("load input fixed-step script");
     let entity = load.root_entities[0];
     assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path()).expect("initialize managed play")
+        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
+            .expect("initialize managed play")
     );
     let read = |app: &acacia_app::App, field: &str| script_i32(&app.world, entity, &layout, field);
 

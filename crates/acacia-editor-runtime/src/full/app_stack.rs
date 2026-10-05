@@ -83,6 +83,7 @@ pub(super) fn install_scripting(app: &mut App) {
 pub(super) fn setup_scripting(
     app: &mut App,
     scripts_dir: &Path,
+    settings: &[acacia_app::settings::SettingsFile],
 ) -> Result<Option<ScriptingState>, String> {
     check_editor_managed_engine(scripts_dir)?;
 
@@ -91,7 +92,7 @@ pub(super) fn setup_scripting(
     let receiver = init_log_collector();
     app.world.insert_resource(LogReceiverResource(receiver));
 
-    match acacia_runtime::setup_managed_play(app, scripts_dir) {
+    match acacia_runtime::setup_managed_play(app, scripts_dir, settings) {
         Ok(true) => Ok(Some(ScriptingState::default())),
         Ok(false) => Ok(None),
         Err(err) => Err(err.to_string()),

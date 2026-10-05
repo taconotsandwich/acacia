@@ -13,7 +13,7 @@ pub use bridge::{
 };
 
 mod pre_cache;
-pub use pre_cache::{pre_cache_acaciadata, pre_cache_project_settings};
+pub use pre_cache::{pre_cache_acaciadata, pre_cache_project_settings, pre_cache_settings_tables};
 
 #[cfg(test)]
 #[path = "../tests/ffi/data_asset/mod.rs"]

@@ -1,0 +1,230 @@
+using Acacia.Engine.Serialization;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+public sealed class AudioMixerSettingsTests : IDisposable
+{
+    private static readonly AssetId Id = AssetId.FromStableName("settings://audio_mixer");
+
+    public AudioMixerSettingsTests() => DataBridge.ClearCache();
+    public void Dispose() => DataBridge.ClearCache();
+
+    [Fact]
+    public void EndingGameplaySessionReleasesCachedEngineSettings()
+    {
+        Load("type = \"AudioMixerSettings\"\nbuffer_size = 128\noutput_mode = \"manual\"");
+        Assert.Equal(128, ProjectSettings.Get<AudioMixerSettings>().buffer_size);
+        GameplayAssemblyLoader.Shutdown();
+        Assert.Null(DataBridge.GetCached(Id));
+        Assert.Equal(512, ProjectSettings.Get<AudioMixerSettings>().buffer_size);
+        Assert.Equal(AudioOutputMode.Realtime, ProjectSettings.Get<AudioMixerSettings>().output_mode);
+    }
+
+    [Fact]
+    public void BinarySettingsLoadAuthoredFormatsBackendsAndVoiceLimits()
+    {
+        Load("""
+            type = "AudioMixerSettings"
+            sample_rate = 44100
+            buffer_size = 256
+            physical_voices = 2
+            virtual_voices = 8
+            stream_ring_ms = 750
+            stream_decode_frames = 2048
+            max_stream_voices = 4
+            spatializer = "Hrtf"
+            output_device = "coreaudio:headphones"
+            output_backend = "coreaudio"
+            output_fallback_backend = "phase"
+            output_mode = "manual"
+            [mix_layout]
+            kind = "speakers"
+            speakers = ["front_right", "front_left"]
+            """);
+        var settings = ProjectSettings.Get<AudioMixerSettings>();
+        Assert.Equal(Id, settings.Id);
+        Assert.Equal(44100, settings.sample_rate);
+        Assert.Equal(256, settings.buffer_size);
+        Assert.Equal(2, settings.physical_voices);
+        Assert.Equal(8, settings.virtual_voices);
+        Assert.Equal(750, settings.stream_ring_ms);
+        Assert.Equal(2048, settings.stream_decode_frames);
+        Assert.Equal(4, settings.max_stream_voices);
+        Assert.Equal("coreaudio:headphones", settings.output_device);
+        Assert.Equal(AudioBackend.CoreAudio, settings.output_backend);
+        Assert.Equal(AudioBackend.Phase, settings.output_fallback_backend);
+        Assert.Equal(AudioOutputMode.Manual, settings.output_mode);
+        Assert.Equal(new[] { AudioSpeaker.FrontRight, AudioSpeaker.FrontLeft },
+            settings.mix_layout!.Speakers.ToArray());
+    }
+
+    [Fact]
+    public void FailedReloadKeepsTheCachedSettingsAndTheFailedValue()
+    {
+        Load("""
+            type = "AudioMixerSettings"
+            output_backend = "alsa"
+            """);
+        var settings = ProjectSettings.Get<AudioMixerSettings>();
+        var error = Assert.Throws<TreeValueException>(() => DataBridge.ReloadCachedDataAsset(Id, TestDataPayload.Encode("""
+            type = "AudioMixerSettings"
+            output_backend = "missing"
+            """)));
+        Assert.Equal("output_backend", error.Path);
+        Assert.Same(settings, ProjectSettings.Get<AudioMixerSettings>());
+        Assert.Equal(AudioBackend.Alsa, settings.output_backend);
+    }
+
+    [Theory]
+    [InlineData("[mix_layout]\nkind = \"discrete\"\nchannels = 0", "mix_layout")]
+    [InlineData("[mix_layout]\nkind = \"discrete\"\nchannels = 65", "mix_layout")]
+    [InlineData("[mix_layout]\nkind = \"speakers\"\nspeakers = [\"front_left\", \"front_left\"]", "mix_layout")]
+    [InlineData("[mix_layout]\nkind = \"speakers\"\nspeakers = [\"nonexistent\"]", "mix_layout")]
+    [InlineData("output_mode = \"unknown\"", "output_mode")]
+    public void InvalidAuthoredValuesDoNotEnterTheCache(string fields, string path)
+    {
+        byte[] payload = TestDataPayload.Encode("type = \"AudioMixerSettings\"\n" + fields);
+        Assert.Equal(path, Assert.Throws<TreeValueException>(() => DataBridge.CacheDataAsset(Id, payload)).Path);
+        Assert.Null(DataBridge.GetCached(Id));
+    }
+
+    private static void Load(string text) => Assert.Equal(0,
+        DataBridge.CacheDataAsset(Id, TestDataPayload.Encode(text)));
+
+    [Fact]
+    public void MixerGraphRetainsRoutingSidechainsAndExistingEffectPresets()
+    {
+        Load("""
+            type = "AudioMixerSettings"
+            [master]
+            volume_db = -3.0
+            [[master.effects]]
+            type = "Gain"
+            gain_db = -6.0
+            [[buses]]
+            name = "Music"
+            id = 7
+            parent = "Master"
+            vca = "Backing"
+            volume_db = -2.0
+            [buses.sidechain]
+            key_bus = "Vocal"
+            ratio = 2.0
+            [[buses.effects]]
+            type = "Reverb"
+            decay_seconds = 3.5
+            [[buses.effects]]
+            type = "ConvolutionReverb"
+            ir = "project://assets/hall.wav"
+            mix = 0.25
+            [[buses]]
+            name = "Vocal"
+            [[sends]]
+            source = "Vocal"
+            target = "Music"
+            level = 0.5
+            tap = "PreFader"
+            [[sends]]
+            source = "Music"
+            target = "Master"
+            level = 0.25
+            [[vcas]]
+            name = "Backing"
+            volume_db = -1.5
+            """);
+        var settings = ProjectSettings.Get<AudioMixerSettings>();
+        Assert.Equal(-3f, settings.master.volume_db);
+        var gain = Assert.Single(settings.master.effects);
+        Assert.Equal(AudioEffectType.Gain, gain.Type);
+        Assert.Equal(new AudioEffectParameter((int)AudioGainParam.GainDb, -6f), Assert.Single(gain.Parameters!));
+        var music = settings.buses[0];
+        Assert.Equal("Music", music.name);
+        Assert.Equal(7u, music.id);
+        Assert.Equal("Master", music.parent);
+        Assert.Equal("Backing", music.vca);
+        Assert.Equal(-2f, music.volume_db);
+        Assert.Equal("Vocal", music.sidechain!.key_bus);
+        Assert.Equal(2f, music.sidechain.ratio);
+        Assert.Equal(-24f, music.sidechain.threshold_db);
+        Assert.Equal(10f, music.sidechain.attack_ms);
+        Assert.Equal(100f, music.sidechain.release_ms);
+        Assert.Equal(new AudioEffectParameter((int)AudioReverbParam.DecaySeconds, 3.5f),
+            Assert.Single(music.effects[0].Parameters!));
+        Assert.Equal("project://assets/hall.wav", music.effects[1].ImpulseResponse);
+        Assert.Equal(new AudioEffectParameter((int)AudioConvolutionReverbParam.Mix, 0.25f),
+            Assert.Single(music.effects[1].Parameters!));
+        Assert.Null(settings.buses[1].id);
+        Assert.Null(settings.buses[1].parent);
+        Assert.Null(settings.buses[1].sidechain);
+        Assert.Empty(settings.buses[1].effects);
+        Assert.Equal(AudioSendTap.PreFader, settings.sends[0].tap);
+        Assert.Equal("Vocal", settings.sends[0].source);
+        Assert.Equal("Music", settings.sends[0].target);
+        Assert.Equal(0.5f, settings.sends[0].level);
+        Assert.Equal(AudioSendTap.PostFader, settings.sends[1].tap);
+        Assert.Equal("Backing", Assert.Single(settings.vcas).name);
+        Assert.Equal(-1.5f, settings.vcas[0].volume_db);
+    }
+
+    [Fact]
+    public void ExplicitEmptyBusGraphAndBlankDeviceMatchNativeDefaults()
+    {
+        Load("""
+            type = "AudioMixerSettings"
+            buses = []
+            output_device = "   "
+            """);
+        var settings = ProjectSettings.Get<AudioMixerSettings>();
+        Assert.Empty(settings.buses);
+        Assert.Null(settings.output_device);
+    }
+
+    [Fact]
+    public void MultibandConfigurationMapsBandsToTheRuntimeParameters()
+    {
+        Load("""
+            type = "AudioMixerSettings"
+            [[master.effects]]
+            type = "MultibandDynamics"
+            low_crossover_hz = 200.0
+            high_crossover_hz = 2500.0
+            [[master.effects.bands]]
+            upper_threshold_db = -12.0
+            [[master.effects.bands]]
+            lower_ratio = 0.5
+            [[master.effects.bands]]
+            gain_db = -4.0
+            """);
+        var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettings>().master.effects);
+        Assert.Equal(AudioEffectType.MultibandDynamics, effect.Type);
+        Assert.Equal(new[] {
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.LowCrossoverHz, 200f),
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.HighCrossoverHz, 2500f),
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.LowUpperThresholdDb, -12f),
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.MidLowerRatio, 0.5f),
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.HighGainDb, -4f),
+        }, effect.Parameters);
+    }
+
+    [Theory]
+    [InlineData("type = \"ConvolutionReverb\"")]
+    [InlineData("type = \"Custom\"")]
+    [InlineData("type = \"Gain\"\ngain_db = \"loud\"")]
+    [InlineData("type = \"Gain\"\ngain_db = 1.0e40")]
+    [InlineData("type = \"MultibandDynamics\"\n[[master.effects.bands]]\ngain_db = 0.0")]
+    public void InvalidEffectReloadPreservesTheOriginalGraph(string effectFields)
+    {
+        Load("""
+            type = "AudioMixerSettings"
+            [master]
+            volume_db = -4.0
+            """);
+        var settings = ProjectSettings.Get<AudioMixerSettings>();
+        var master = settings.master;
+        byte[] payload = TestDataPayload.Encode("type = \"AudioMixerSettings\"\n[[master.effects]]\n" + effectFields);
+        Assert.Throws<TreeValueException>(() => DataBridge.ReloadCachedDataAsset(Id, payload));
+        Assert.Same(master, settings.master);
+        Assert.Equal(-4f, settings.master.volume_db);
+    }
+}

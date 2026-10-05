@@ -56,6 +56,7 @@ use super::retry::ManagedScriptRetrySnapshot;
 pub fn setup_managed_play(
     app: &mut App,
     scripts_dir: &std::path::Path,
+    settings: &[acacia_app::settings::SettingsFile],
 ) -> Result<bool, acacia_script_cs::hosting::runtime::ScriptingError> {
     let Some(runtime_config) = coreclr_runtime_config(scripts_dir)
         .map_err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed)?
@@ -142,6 +143,8 @@ pub fn setup_managed_play(
         app.world.insert_resource(data_dispatcher);
 
         cache_play_data(&mut app.world)
+            .map_err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
+        acacia_script_cs::ffi::data_asset::pre_cache_settings_tables(&mut app.world, settings)
             .map_err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
 
         let attach = attach_pending_managed_scripts_report(&mut app.world);
