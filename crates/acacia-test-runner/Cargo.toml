@@ -22,6 +22,8 @@ serde_json.workspace = true
 acacia-validation = { path = "../acacia-validation" }
 
 [dev-dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-import = { path = "../acacia-import" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 image.workspace = true
 

@@ -120,6 +120,27 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     backend.enter(&world, project.path()).unwrap();
     backend.step(1).unwrap();
 
+    {
+        let world = &backend.session.as_ref().unwrap().app.world;
+        let server = world.resource::<acacia_loader::AssetServer>();
+        let imported = server
+            .load_key::<acacia_ui::CompiledUiDocument>("project://assets/ui/hud.html")
+            .expect("Play scripts can resolve imported assets by canonical key");
+        assert_eq!(imported.id(), asset_id);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while imported.state() == acacia_loader::HandleState::Loading {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "imported document load timed out"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        assert!(
+            imported.get().is_some(),
+            "the imported document loads through AssetServer"
+        );
+    }
+
     let snapshots = backend.ui_canvas_snapshots().unwrap();
     assert_eq!(snapshots.len(), 1);
     let mut mirrored = acacia_ui::MountedUiInstance::new(

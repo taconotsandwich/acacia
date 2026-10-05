@@ -9,11 +9,14 @@ internal static class ManagedProcessors
 
     internal static async Task Check(TestContext test, AudioVoice source)
     {
+        using var snapshotHandle = Assets.Load(Assets.Resolve<AudioSnapshotAsset>(
+            "project://assets/audio/managed_processor.audiosnapshot"));
+        AudioSnapshotAsset snapshot = await snapshotHandle.Ready;
         var dsp = new ProcessorCounts();
         var spatial = new ProcessorCounts();
         ulong[] registrations = AudioProcessors.List().Select(item => item.Id).Order().ToArray();
         for (int cycle = 0; cycle < Cycles; cycle++) {
-            await Dsp(test, source, dsp, cycle);
+            await Dsp(test, source, dsp, cycle, snapshot);
             await Spatializer(test, source, spatial);
         }
         Collect();
@@ -33,11 +36,12 @@ internal static class ManagedProcessors
             ["factory_roots_released"] = true, ["instance_roots_released"] = true,
             ["failed_registration_releases_factory"] = true,
             ["typed_parameters_verified"] = true, ["bypass_verified"] = true,
+            ["snapshot_overrides_verified"] = true,
             ["unregister_preserves_instances"] = true, ["callback_exception_contained"] = true,
         });
     }
 
-    private static async Task Dsp(TestContext test, AudioVoice source, ProcessorCounts counts, int cycle)
+    private static async Task Dsp(TestContext test, AudioVoice source, ProcessorCounts counts, int cycle, AudioSnapshotAsset snapshot)
     {
         const string name = "managed-acceptance-gain";
         var (processor, root) = ProcessorFactory.Register(name, counts);
@@ -76,7 +80,10 @@ internal static class ManagedProcessors
             busEffect.Bypass = false;
             bus.Value.SetBooleanParameter(2, true);
             RenderSignal(0.375f, -0.75f);
-            if (cycle == 0) Pressure(test);
+            if (cycle == 0) {
+                await Snapshot(test, snapshot, bus.Value);
+                Pressure(test);
+            }
             if (cycle == Cycles - 1) {
                 counts.Fail = true;
                 RenderSignal(0, 0);
@@ -142,6 +149,34 @@ internal static class ManagedProcessors
         }
         Collect();
         Expect.False(root.IsAlive);
+    }
+
+    private static async Task Snapshot(TestContext test, AudioSnapshotAsset snapshot, AudioEffect effect)
+    {
+        Expect.Equal(0, effect.Slot);
+        AudioMixer.ActivateSnapshot(snapshot, AudioFade.Immediate);
+        try {
+            // The continuation pump precedes LateUpdate's snapshot evaluation.
+            // Cross a complete update before inspecting rendered overrides.
+            await test.Wait.Frames(2);
+            Expect.True(AudioMixer.IsSnapshotActive(snapshot.Name));
+            RenderSignal(0.1875f, -0.375f);
+            effect.SetParameter(0, 0.125f);
+            RenderSignal(0.1875f, -0.375f);
+            effect.Bypass = true;
+            RenderSignal(0.125f, -0.25f);
+            effect.Bypass = false;
+            RenderSignal(0.1875f, -0.375f);
+        }
+        finally {
+            AudioMixer.DeactivateSnapshot(snapshot.Name, AudioFade.Immediate);
+            await test.Wait.Frames(2);
+        }
+        Expect.False(AudioMixer.IsSnapshotActive(snapshot.Name));
+        Expect.Equal(0.125f, effect.GetParameter(0));
+        RenderSignal(0.09375f, -0.1875f);
+        effect.SetParameter(0, 0.5f);
+        RenderSignal(0.375f, -0.75f);
     }
 
     private static void Configure(AudioEffect effect, float gain, int steps, byte factor)

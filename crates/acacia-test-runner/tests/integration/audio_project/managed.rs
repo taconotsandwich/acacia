@@ -42,12 +42,22 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
     super::write_project(project);
     add_to_project(project);
     let runner = super::project_support::runner();
-    if host == TestHost::Player {
-        let discovered = runner
-            .discover(project, Default::default())
-            .expect("discover audio acceptance cases before packaging");
-        assert_eq!(discovered.len(), 4, "{discovered:#?}");
-        import_worker::stage_fresh_import_worker(project);
+    let discovered = runner
+        .discover(project, Default::default())
+        .expect("discover audio acceptance cases before importing");
+    assert_eq!(discovered.len(), 4, "{discovered:#?}");
+    import_worker::stage_fresh_import_worker(project);
+    if host == TestHost::App {
+        let imports = acacia_import::ProjectImportService::open(
+            project,
+            acacia_import::HostPluginRole::Client,
+            &acacia_asset::ImportTarget::editor(),
+        )
+        .expect("open production import service for the App host");
+        let result = imports.import_all();
+        let shutdown = imports.shutdown();
+        shutdown.expect("stop acceptance import workers");
+        result.expect("import audio assets before entering the App host");
     }
     let mut request = TestRunRequest::new(project);
     request.host = Some(host);
@@ -102,6 +112,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
             ] {
                 assert_eq!(processors[field], true, "{field}: {processors}");
             }
+            assert_eq!(processors["snapshot_overrides_verified"], true);
             let pressure = &result
                 .observations
                 .iter()
@@ -143,6 +154,12 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
 }
 
 pub(super) fn add_to_project(project: &Path) {
+    fs::create_dir_all(project.join("assets/audio")).unwrap();
+    fs::write(
+        project.join("assets/audio/managed_processor.audiosnapshot"),
+        include_str!("managed_processor.audiosnapshot"),
+    )
+    .unwrap();
     let manifest = project.join("acacia.toml");
     let source = fs::read_to_string(&manifest).unwrap();
     // The custom spatializer probe uses the 3D placement API. Packaged players
