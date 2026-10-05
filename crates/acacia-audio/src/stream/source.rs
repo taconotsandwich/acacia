@@ -18,13 +18,56 @@ pub enum StreamSource {
     Path(PathBuf),
 }
 
+mod limit;
+use limit::LimitedReader;
+pub(crate) use limit::ReadLimit;
+
 impl StreamSource {
     pub fn open(&self) -> Result<StreamReader, AudioError> {
-        match self {
-            Self::Bytes(bytes) => Ok(Box::new(Cursor::new(Arc::clone(bytes)))),
-            Self::Path(path) => MeasuredReader::open(path)
-                .map(|file| Box::new(BufReader::new(file)) as StreamReader)
-                .map_err(|error| AudioError::Decode(format!("open audio stream: {error}"))),
+        DecoderSource::new(self.clone(), ReadLimit::default()).open()
+    }
+}
+
+/// A decoder's readers share one live I/O policy, including readers recreated
+/// for seeks. The raw asset source remains independent of playback policy.
+#[derive(Clone, Debug)]
+pub(crate) struct DecoderSource {
+    source: StreamSource,
+    limit: ReadLimit,
+}
+
+impl DecoderSource {
+    pub(crate) fn new(source: StreamSource, limit: ReadLimit) -> Self {
+        Self { source, limit }
+    }
+
+    fn file(
+        &self,
+        path: &std::path::Path,
+    ) -> Result<LimitedReader<MeasuredReader<std::fs::File>>, AudioError> {
+        MeasuredReader::open(path)
+            .map(|reader| LimitedReader {
+                reader,
+                limit: self.limit.clone(),
+            })
+            .map_err(|error| AudioError::Decode(format!("open audio stream: {error}")))
+    }
+
+    pub(crate) fn open(&self) -> Result<StreamReader, AudioError> {
+        match &self.source {
+            StreamSource::Bytes(bytes) => Ok(Box::new(Cursor::new(Arc::clone(bytes)))),
+            StreamSource::Path(path) => Ok(Box::new(BufReader::new(self.file(path)?))),
+        }
+    }
+
+    #[cfg(any(feature = "flac", feature = "mp3"))]
+    pub(crate) fn media_source(
+        &self,
+    ) -> Result<Box<dyn symphonia::core::io::MediaSource>, AudioError> {
+        match &self.source {
+            StreamSource::Bytes(bytes) => Ok(Box::new(Cursor::new(Arc::clone(bytes)))),
+            // Symphonia owns its parser buffer; cap reads beneath that buffer.
+            StreamSource::Path(path) => Ok(Box::new(self.file(path)?)),
         }
     }
 
@@ -46,3 +89,7 @@ impl StreamSource {
             })
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/stream/source.rs"]
+mod tests;

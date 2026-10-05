@@ -38,6 +38,8 @@ pub struct AudioConfig {
     pub stream_ring_ms: u32,
     #[serde(default = "crate::stream::buffers::default_decode_frames")]
     pub stream_decode_frames: u32,
+    /// Maximum bytes per filesystem read for encoded playback streams.
+    pub stream_read_chunk_bytes: u32,
     #[serde(default = "crate::stream::buffers::default_refill_percent")]
     pub stream_refill_percent: u32,
     #[serde(default = "crate::stream::buffers::default_prebuffer_percent")]
@@ -79,6 +81,7 @@ impl Default for AudioConfig {
             command_queue_capacity: 4096,
             stream_ring_ms: 1500,
             stream_decode_frames: crate::stream::buffers::default_decode_frames(),
+            stream_read_chunk_bytes: crate::stream::buffers::default_read_chunk_bytes(),
             stream_refill_percent: crate::stream::buffers::default_refill_percent(),
             stream_prebuffer_percent: crate::stream::buffers::default_prebuffer_percent(),
             max_stream_voices: 16,
@@ -189,6 +192,7 @@ impl AudioConfig {
         crate::StreamBufferOptions {
             ring_ms: self.stream_ring_ms,
             decode_frames: self.stream_decode_frames,
+            read_chunk_bytes: self.stream_read_chunk_bytes,
             refill_percent: self.stream_refill_percent,
             prebuffer_percent: self.stream_prebuffer_percent,
         }

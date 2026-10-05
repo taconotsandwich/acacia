@@ -12,7 +12,7 @@ use crate::clip::AudioClip;
 use crate::error::AudioError;
 use crate::stream::decoder::AudioDecoder;
 use crate::stream::probe::{OPUS_SAMPLE_RATE, OpusHead, parse_opus_head};
-use crate::stream::source::{StreamReader, StreamSource};
+use crate::stream::source::{DecoderSource, ReadLimit, StreamReader, StreamSource};
 use crate::stream::{decode_error, load_clip};
 
 /// Opus always decodes at this rate, regardless of its recorded input rate.
@@ -27,7 +27,7 @@ const SEEK_PREROLL_SAMPLES: u64 = 3_840;
 type Reader = ogg::PacketReader<StreamReader>;
 
 pub struct OpusDecoder {
-    source: StreamSource,
+    source: DecoderSource,
     reader: Reader,
     decoder: ropus::Decoder,
     serial: u32,
@@ -94,6 +94,10 @@ impl OpusDecoder {
     }
 
     pub fn from_source(source: StreamSource) -> Result<Self, AudioError> {
+        Self::from_configured_source(DecoderSource::new(source, ReadLimit::default()))
+    }
+
+    pub(crate) fn from_configured_source(source: DecoderSource) -> Result<Self, AudioError> {
         let mut reader = Reader::new(source.open()?);
         let head_packet = reader
             .read_packet()

@@ -1,6 +1,5 @@
 //! Shared PCM buffering and accurate seeking for Symphonia audio codecs.
 
-use std::io::Cursor;
 use std::sync::Arc;
 
 use ::symphonia::core::codecs::audio::AudioDecoder as SymphoniaAudioDecoder;
@@ -18,7 +17,7 @@ use crate::AudioCodec;
 use crate::clip::AudioClip;
 use crate::error::AudioError;
 use crate::stream::decoder::AudioDecoder;
-use crate::stream::source::StreamSource;
+use crate::stream::source::{DecoderSource, ReadLimit, StreamSource};
 use crate::stream::{decode_error, load_clip};
 
 pub struct SymphoniaDecoder {
@@ -53,13 +52,15 @@ impl SymphoniaDecoder {
     }
 
     pub fn from_source(codec: AudioCodec, source: StreamSource) -> Result<Self, AudioError> {
+        Self::from_configured_source(codec, DecoderSource::new(source, ReadLimit::default()))
+    }
+
+    pub(crate) fn from_configured_source(
+        codec: AudioCodec,
+        source: DecoderSource,
+    ) -> Result<Self, AudioError> {
         // MediaSourceStream owns buffering, so file inputs need no second buffer.
-        let source: Box<dyn MediaSource> = match source {
-            StreamSource::Bytes(bytes) => Box::new(Cursor::new(bytes)),
-            StreamSource::Path(path) => {
-                Box::new(super::io::MeasuredReader::open(&path).map_err(symphonia_error)?)
-            }
-        };
+        let source: Box<dyn MediaSource> = source.media_source()?;
         let reader: Box<dyn FormatReader> = match codec {
             #[cfg(feature = "flac")]
             AudioCodec::Flac => Box::new(

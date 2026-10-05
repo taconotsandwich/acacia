@@ -38,6 +38,7 @@ impl DecodedStream {
     }
 
     pub(crate) fn apply_policy(&mut self, policy: PreparedStreamPolicy) {
+        self.read_limit.set(policy.buffers.read_chunk_bytes);
         self.buffers = policy.buffers;
         self.requested_capacity = policy.capacity_frames;
         self.replacement = policy.replacement;

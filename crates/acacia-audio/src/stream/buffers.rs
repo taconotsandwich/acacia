@@ -14,11 +14,19 @@ pub struct StreamBufferOptions {
     pub ring_ms: u32,
     /// Maximum source frames decoded per job per worker round, in 128..=16384.
     pub decode_frames: u32,
+    /// Maximum bytes per filesystem read, in 256..=1048576. Parsers can request
+    /// less, and cached bytes remain valid after a live change. Memory sources
+    /// do not perform filesystem reads.
+    pub read_chunk_bytes: u32,
     /// Target ring occupancy for realtime decoding, in 1..=100 percent.
     /// Manual rendering refills to capacity to guarantee synchronous progress.
     pub refill_percent: u32,
     /// Ring occupancy required to start, in 0..=refill_percent. Zero starts immediately.
     pub prebuffer_percent: u32,
+}
+
+pub(crate) fn default_read_chunk_bytes() -> u32 {
+    131_072
 }
 
 pub(crate) fn default_decode_frames() -> u32 {
@@ -43,6 +51,7 @@ impl Default for StreamBufferOptions {
         Self {
             ring_ms: 1500,
             decode_frames: default_decode_frames(),
+            read_chunk_bytes: default_read_chunk_bytes(),
             refill_percent: default_refill_percent(),
             prebuffer_percent: default_prebuffer_percent(),
         }
@@ -66,6 +75,12 @@ impl StreamBufferOptions {
             return Err(AudioError::InvalidParameter {
                 name: "stream_decode_frames",
                 reason: "must be in 128..=16384",
+            });
+        }
+        if !(256..=1_048_576).contains(&self.read_chunk_bytes) {
+            return Err(AudioError::InvalidParameter {
+                name: "stream_read_chunk_bytes",
+                reason: "must be in 256..=1048576",
             });
         }
         if !(1..=100).contains(&self.refill_percent) {

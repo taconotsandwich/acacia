@@ -87,6 +87,7 @@ fn serde_round_trip() {
         command_queue_capacity: 128,
         stream_ring_ms: 750,
         stream_decode_frames: 2048,
+        stream_read_chunk_bytes: 512,
         stream_refill_percent: 73,
         stream_prebuffer_percent: 51,
         max_stream_voices: 8,
@@ -312,4 +313,21 @@ fn validation_rejects_a_blank_output_device() {
         config.validate(),
         Err(SettingsError::InvalidValue { field, .. }) if field == "output_device"
     ));
+}
+
+#[test]
+fn settings_validate_live_file_read_chunk_limits() {
+    for bytes in [256, 512, 131_072, 1_048_576] {
+        let table: Table = toml::from_str(&format!("stream_read_chunk_bytes = {bytes}")).unwrap();
+        let config = AudioConfig::from_value_table(&table).unwrap();
+        assert_eq!(config.stream_read_chunk_bytes, bytes);
+        assert_eq!(
+            AudioConfig::from_value_table(&config.to_value_table().unwrap()).unwrap(),
+            config
+        );
+    }
+    for bytes in [0, 255, 1_048_577, u32::MAX] {
+        let table: Table = toml::from_str(&format!("stream_read_chunk_bytes = {bytes}")).unwrap();
+        assert!(AudioConfig::from_value_table(&table).is_err());
+    }
 }

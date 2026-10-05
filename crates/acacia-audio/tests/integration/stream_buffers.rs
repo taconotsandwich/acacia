@@ -8,12 +8,13 @@ use super::support::kept;
 const BLANK: FfiAudioStreamBufferOptions = FfiAudioStreamBufferOptions {
     ring_ms: 0,
     decode_frames: 0,
+    read_chunk_bytes: 0,
     refill_percent: 0,
     prebuffer_percent: 0,
 };
 
 fn read() -> (StatusCode, (u32, u32, u32, u32)) {
-    let (status, value) = kept(BLANK, |out| acacia_audio_get_stream_buffers(out));
+    let (status, value) = read_options();
     (
         status,
         (
@@ -23,6 +24,10 @@ fn read() -> (StatusCode, (u32, u32, u32, u32)) {
             value.prebuffer_percent,
         ),
     )
+}
+
+fn read_options() -> (StatusCode, FfiAudioStreamBufferOptions) {
+    kept(BLANK, |out| acacia_audio_get_stream_buffers(out))
 }
 
 fn read_status() -> (StatusCode, FfiAudioStreamBufferStatus) {
@@ -55,6 +60,7 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
             let options = FfiAudioStreamBufferOptions {
                 ring_ms,
                 decode_frames,
+                read_chunk_bytes: 512,
                 refill_percent,
                 prebuffer_percent,
             };
@@ -70,12 +76,22 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
                 )
             );
         }
+        let (_, value) = read_options();
+        for read_chunk_bytes in [0, 255, 1_048_577, u32::MAX] {
+            let invalid = FfiAudioStreamBufferOptions {
+                read_chunk_bytes,
+                ..value
+            };
+            assert_eq!(
+                acacia_audio_set_stream_buffers(Some(&invalid)),
+                StatusCode::InvalidArgument
+            );
+        }
         for (refill_percent, prebuffer_percent) in [(0, 0), (101, 25), (50, 51), (100, 101)] {
             let invalid = FfiAudioStreamBufferOptions {
-                ring_ms: 25,
-                decode_frames: 2048,
                 refill_percent,
                 prebuffer_percent,
+                ..value
             };
             assert_eq!(
                 acacia_audio_set_stream_buffers(Some(&invalid)),
@@ -88,6 +104,7 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
                 acacia_audio_set_stream_buffers(Some(&FfiAudioStreamBufferOptions {
                     ring_ms,
                     decode_frames,
+                    read_chunk_bytes: 512,
                     refill_percent: 50,
                     prebuffer_percent: 25,
                 })),
@@ -103,6 +120,7 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
             StatusCode::InvalidArgument
         );
         assert_eq!(read(), (StatusCode::Ok, (25, 2048, 73, 51)));
+        assert_eq!(read_options().1.read_chunk_bytes, 512);
         let (status, value) = read_status();
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(

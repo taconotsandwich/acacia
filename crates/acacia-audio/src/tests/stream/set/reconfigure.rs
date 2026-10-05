@@ -4,6 +4,7 @@ fn options(ring_ms: u32) -> crate::StreamBufferOptions {
     crate::StreamBufferOptions {
         ring_ms,
         decode_frames: 128,
+        read_chunk_bytes: crate::stream::buffers::default_read_chunk_bytes(),
         refill_percent: 100,
         prebuffer_percent: 100,
     }
@@ -147,4 +148,57 @@ fn invalid_live_policy_leaves_all_decoders_and_their_pcm_unchanged() {
         ),
         (1000, 1000)
     );
+}
+
+#[test]
+fn live_file_read_policy_reaches_active_decoders_without_changing_pcm() {
+    let StreamSource::Bytes(bytes) = source(50_000, 48_000) else {
+        unreachable!()
+    };
+    let file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(file.path(), bytes).unwrap();
+    let mut set = StreamSet::new(1, AudioDiagnostics::default());
+    let count = Arc::new(AtomicUsize::new(0));
+    let (producer, consumer) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
+    set.open(StreamRequest {
+        restart: None,
+        buffers: crate::StreamBufferOptions::default(),
+        source: StreamSource::Path(file.path().into()),
+        codec: AudioCodec::Wav,
+        source_rate: 48_000,
+        start_frame: 0,
+        looping: false,
+        loop_region: None,
+        release: None,
+        producer,
+        permit: StreamPermit::acquire(&count, 1).unwrap(),
+    });
+    let mut stream = consumer.claim();
+    let mut position = 0;
+    for cap in [256, 1024, 512] {
+        set.configure_buffers(crate::StreamBufferOptions {
+            read_chunk_bytes: cap,
+            prebuffer_percent: 0,
+            ..options(100)
+        })
+        .unwrap();
+        let mut peak = 0;
+        for _ in 0..100 {
+            let scope = crate::stream::io::IoMeasure::start();
+            assert_eq!(set.pump_round(false), 128);
+            let cost = scope.finish();
+            peak = peak.max(cost.max_read_bytes);
+            assert!(cost.max_read_bytes <= u64::from(cap));
+            let mut output = [0.0; 128];
+            let read = stream.read_interleaved(&mut output, 128);
+            assert_eq!(read.frames_read, 128);
+            assert!(!read.generation_changed);
+            for (index, actual) in output.into_iter().enumerate() {
+                assert_eq!(actual, (position + index) as f32 / 50_000.0);
+            }
+            position += 128;
+        }
+        assert_eq!(peak, u64::from(cap));
+    }
+    assert_eq!(stream.underrun_frames(), 0);
 }

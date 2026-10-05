@@ -16,6 +16,7 @@ fn cost_reset_rejects_old_work_and_preserves_lifetime_counters() {
             elapsed: Duration::from_secs(1),
             calls: 3,
             bytes: 17,
+            max_read_bytes: 0,
         },
     );
     let empty = diagnostics.snapshot();
@@ -38,6 +39,7 @@ fn cost_reset_rejects_old_work_and_preserves_lifetime_counters() {
             elapsed: Duration::from_micros(20),
             calls: 1,
             bytes: 3,
+            max_read_bytes: 0,
         },
     );
     let current = diagnostics.snapshot();
@@ -68,6 +70,7 @@ fn snapshot_reports_each_counter() {
             elapsed: Duration::from_micros(80),
             calls: 3,
             bytes: u64::from(u32::MAX) + 9,
+            max_read_bytes: 0,
         },
     );
     diagnostics.record_output_underrun(11);

@@ -76,6 +76,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
             assert_eq!(cost["live_buffer_changes_verified"], true);
             assert_eq!(cost["refill_percent"], 73);
             assert_eq!(cost["prebuffer_percent"], 51);
+            assert_eq!(cost["read_chunk_bytes"], 512);
             let processors = &result
                 .observations
                 .iter()

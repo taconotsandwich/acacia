@@ -13,6 +13,7 @@ pub(crate) struct IoCost {
     pub elapsed: Duration,
     pub calls: u64,
     pub bytes: u64,
+    pub max_read_bytes: u64,
 }
 
 impl IoCost {
@@ -20,6 +21,7 @@ impl IoCost {
         self.elapsed = self.elapsed.saturating_add(other.elapsed);
         self.calls = self.calls.saturating_add(other.calls);
         self.bytes = self.bytes.saturating_add(other.bytes);
+        self.max_read_bytes = self.max_read_bytes.max(other.max_read_bytes);
     }
 }
 
@@ -79,10 +81,12 @@ fn measured<T>(
     let result = operation();
     let elapsed = watch.elapsed();
     CURRENT.set(CURRENT.get().map(|mut cost| {
+        let bytes = result.as_ref().map(bytes).unwrap_or(0);
         cost.add(IoCost {
             elapsed,
             calls: 1,
-            bytes: result.as_ref().map(bytes).unwrap_or(0),
+            bytes,
+            max_read_bytes: bytes,
         });
         cost
     }));

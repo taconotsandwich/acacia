@@ -1,5 +1,5 @@
 use super::decoder::AudioDecoder;
-use super::source::{StreamReader, StreamSource};
+use super::source::{DecoderSource, ReadLimit, StreamReader, StreamSource};
 use super::{decode_error, load_clip};
 use crate::error::AudioError;
 use crate::{AudioClip, AudioCodec};
@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 type Reader = lewton::inside_ogg::OggStreamReader<StreamReader>;
 pub struct VorbisDecoder {
-    source: StreamSource,
+    source: DecoderSource,
     reader: Reader,
     packet: Vec<i16>,
     packet_start: usize,
@@ -22,6 +22,10 @@ impl VorbisDecoder {
         Self::from_source(StreamSource::Bytes(Arc::from(bytes)))
     }
     pub fn from_source(source: StreamSource) -> Result<Self, AudioError> {
+        Self::from_configured_source(DecoderSource::new(source, ReadLimit::default()))
+    }
+
+    pub(crate) fn from_configured_source(source: DecoderSource) -> Result<Self, AudioError> {
         let reader =
             Reader::new(source.open()?).map_err(|error| AudioError::Decode(error.to_string()))?;
         if reader.ident_hdr.audio_channels == 0

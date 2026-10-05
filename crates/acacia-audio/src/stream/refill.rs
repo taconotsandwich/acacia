@@ -1,7 +1,7 @@
 use std::ops::Range;
 
-use super::decoder::{AudioDecoder, open_decoder};
-use super::source::StreamSource;
+use super::decoder::{AudioDecoder, open_with_read_limit};
+use super::source::{ReadLimit, StreamSource};
 use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::voice::stream::StreamingVoiceProducer;
 use crate::{AudioCodec, AudioError};
@@ -9,6 +9,7 @@ use crate::{AudioCodec, AudioError};
 mod configure;
 
 pub(super) struct DecodedStream {
+    read_limit: ReadLimit,
     decoded_frames: u64,
     refill_count: u64,
     requested_capacity: usize,
@@ -39,16 +40,18 @@ impl DecodedStream {
     ) -> Self {
         let channels = usize::from(producer.channels());
         producer.set_prebuffer_percent(buffers.prebuffer_percent);
-        let result = open_decoder(codec, source).and_then(|mut decoder| {
-            if decoder.sample_rate() != source_rate
-                || producer.sample_rate() != source_rate
-                || decoder.channels() != producer.channels()
-            {
-                return Err(AudioError::InvalidClipMetadata);
-            }
-            decoder.seek(start_frame)?;
-            Ok(decoder)
-        });
+        let read_limit = ReadLimit::new(buffers.read_chunk_bytes);
+        let result =
+            open_with_read_limit(codec, source, read_limit.clone()).and_then(|mut decoder| {
+                if decoder.sample_rate() != source_rate
+                    || producer.sample_rate() != source_rate
+                    || decoder.channels() != producer.channels()
+                {
+                    return Err(AudioError::InvalidClipMetadata);
+                }
+                decoder.seek(start_frame)?;
+                Ok(decoder)
+            });
         let decoder = match result {
             Ok(decoder) => Some(decoder),
             Err(_) => {
@@ -58,6 +61,7 @@ impl DecodedStream {
             }
         };
         Self {
+            read_limit,
             decoded_frames: 0,
             refill_count: 0,
             requested_capacity: producer.capacity_frames(),

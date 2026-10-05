@@ -19,6 +19,7 @@ pub extern "C" fn acacia_audio_get_stream_buffers(
         .map(|options| FfiAudioStreamBufferOptions {
             ring_ms: options.ring_ms,
             decode_frames: options.decode_frames,
+            read_chunk_bytes: options.read_chunk_bytes,
             refill_percent: options.refill_percent,
             prebuffer_percent: options.prebuffer_percent,
         })
@@ -40,6 +41,7 @@ pub extern "C" fn acacia_audio_set_stream_buffers(
     let options = StreamBufferOptions {
         ring_ms: options.ring_ms,
         decode_frames: options.decode_frames,
+        read_chunk_bytes: options.read_chunk_bytes,
         refill_percent: options.refill_percent,
         prebuffer_percent: options.prebuffer_percent,
     };

@@ -1,6 +1,6 @@
 use super::decoder::AudioDecoder;
 use super::load_clip;
-use super::source::{StreamReader, StreamSource};
+use super::source::{DecoderSource, ReadLimit, StreamReader, StreamSource};
 use super::wav_format::{WavFormat, io_error};
 use crate::error::AudioError;
 use crate::{AudioClip, AudioCodec};
@@ -20,6 +20,10 @@ impl WavDecoder {
         Self::from_source(StreamSource::Bytes(Arc::from(bytes)))
     }
     pub fn from_source(source: StreamSource) -> Result<Self, AudioError> {
+        Self::from_configured_source(DecoderSource::new(source, ReadLimit::default()))
+    }
+
+    pub(crate) fn from_configured_source(source: DecoderSource) -> Result<Self, AudioError> {
         let mut reader = source.open()?;
         let (format, data_start, total_frames) = WavFormat::read(&mut reader)?;
         Ok(Self {

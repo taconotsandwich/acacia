@@ -2,6 +2,8 @@ use super::*;
 
 #[path = "set/buffers.rs"]
 mod buffers;
+#[path = "set/bursts.rs"]
+mod bursts;
 #[path = "set/loops.rs"]
 mod loops;
 #[path = "set/playhead.rs"]

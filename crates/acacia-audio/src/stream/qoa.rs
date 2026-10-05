@@ -13,7 +13,7 @@ use crate::AudioCodec;
 use crate::clip::AudioClip;
 use crate::error::AudioError;
 use crate::stream::decoder::AudioDecoder;
-use crate::stream::source::{StreamReader, StreamSource};
+use crate::stream::source::{DecoderSource, ReadLimit, StreamReader, StreamSource};
 use crate::stream::{decode_error, load_clip};
 
 pub const QOA_MAGIC: &[u8; 4] = b"qoaf";
@@ -215,6 +215,10 @@ impl QoaDecoder {
     }
 
     pub fn from_source(source: StreamSource) -> Result<Self, AudioError> {
+        Self::from_configured_source(DecoderSource::new(source, ReadLimit::default()))
+    }
+
+    pub(crate) fn from_configured_source(source: DecoderSource) -> Result<Self, AudioError> {
         let mut reader = source.open()?;
         let length = reader
             .seek(SeekFrom::End(0))

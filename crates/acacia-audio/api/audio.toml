@@ -340,6 +340,7 @@ csharp_name = "FfiAudioStreamBufferOptions"
 fields = [
     { name = "ring_ms", type = "u32" },
     { name = "decode_frames", type = "u32" },
+    { name = "read_chunk_bytes", type = "u32" },
     { name = "refill_percent", type = "u32" },
     { name = "prebuffer_percent", type = "u32" },
 ]

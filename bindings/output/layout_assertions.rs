@@ -64,11 +64,12 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioBusCpuCost, exclusive_measurements) == 40);
     assert!(std::mem::offset_of!(FfiAudioBusCpuCost, inclusive_window) == 48);
     assert!(std::mem::offset_of!(FfiAudioBusCpuCost, inclusive_measurements) == 56);
-    assert!(std::mem::size_of::<FfiAudioStreamBufferOptions>() == 16);
+    assert!(std::mem::size_of::<FfiAudioStreamBufferOptions>() == 20);
     assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, ring_ms) == 0);
     assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, decode_frames) == 4);
-    assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, refill_percent) == 8);
-    assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, prebuffer_percent) == 12);
+    assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, read_chunk_bytes) == 8);
+    assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, refill_percent) == 12);
+    assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, prebuffer_percent) == 16);
     assert!(std::mem::size_of::<FfiAudioStreamBufferStatus>() == 48);
     assert!(std::mem::offset_of!(FfiAudioStreamBufferStatus, active_decoders) == 0);
     assert!(std::mem::offset_of!(FfiAudioStreamBufferStatus, pending_decoders) == 4);

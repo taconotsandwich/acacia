@@ -80,6 +80,7 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
                 elapsed: Duration::from_micros(80),
                 calls: 3,
                 bytes: u64::from(u32::MAX) + 9,
+                max_read_bytes: 0,
             },
         );
         let underrun = u64::from(u32::MAX) + 37;

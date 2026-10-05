@@ -10,9 +10,10 @@ internal static class StreamProfile
         try {
             AudioMixerSettings settings = ProjectSettings.Get<AudioMixerSettings>();
             Expect.Equal(settings.stream_refill_percent, (int)originalBuffers.RefillPercent);
+            Expect.Equal(settings.stream_read_chunk_bytes, (int)originalBuffers.ReadChunkBytes);
             Expect.Equal(settings.stream_prebuffer_percent, (int)originalBuffers.PrebufferPercent);
             var buffers = new AudioStreamBufferOptions {
-                RingMs = 1, DecodeFrames = 128, RefillPercent = 73, PrebufferPercent = 51,
+                RingMs = 1, DecodeFrames = 128, ReadChunkBytes = 512, RefillPercent = 73, PrebufferPercent = 51,
             };
             Audio.StreamBuffers = buffers;
             Expect.Equal(buffers, Audio.StreamBuffers);
@@ -44,6 +45,7 @@ internal static class StreamProfile
                 ["refill_percent"] = buffers.RefillPercent,
                 ["prebuffer_percent"] = buffers.PrebufferPercent,
                 ["ring_ms"] = buffers.RingMs,
+                ["read_chunk_bytes"] = buffers.ReadChunkBytes,
                 ["live_buffer_changes_verified"] = true,
             });
         }
@@ -97,7 +99,7 @@ internal static class StreamProfile
     {
         AudioStreamBufferOptions original = Audio.StreamBuffers;
         try {
-            Audio.StreamBuffers = original with { RingMs = 4, DecodeFrames = 256 };
+            Audio.StreamBuffers = original with { RingMs = 4, DecodeFrames = 256, ReadChunkBytes = 256 };
             AudioStreamBufferStatus grown = Audio.StreamBufferStatus;
             Expect.True(grown.ActiveDecoders > 0);
             Expect.Equal(grown.CapacityFrames, grown.RequestedCapacityFrames);

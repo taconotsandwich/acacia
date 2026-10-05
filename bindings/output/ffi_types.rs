@@ -125,6 +125,7 @@ pub struct FfiAudioBusCpuCost {
 pub struct FfiAudioStreamBufferOptions {
     pub ring_ms: u32,
     pub decode_frames: u32,
+    pub read_chunk_bytes: u32,
     pub refill_percent: u32,
     pub prebuffer_percent: u32,
 }

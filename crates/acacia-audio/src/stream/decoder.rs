@@ -1,4 +1,4 @@
-use super::source::StreamSource;
+use super::source::{DecoderSource, ReadLimit, StreamSource};
 use crate::AudioCodec;
 use crate::error::AudioError;
 
@@ -17,23 +17,40 @@ pub(crate) fn open_decoder(
     codec: AudioCodec,
     source: StreamSource,
 ) -> Result<Box<dyn AudioDecoder>, AudioError> {
+    open_with_read_limit(codec, source, ReadLimit::default())
+}
+
+pub(crate) fn open_with_read_limit(
+    codec: AudioCodec,
+    source: StreamSource,
+    limit: ReadLimit,
+) -> Result<Box<dyn AudioDecoder>, AudioError> {
+    let source = DecoderSource::new(source, limit);
     match codec {
         #[cfg(feature = "wav")]
-        AudioCodec::Wav => Ok(Box::new(super::wav::WavDecoder::from_source(source)?)),
+        AudioCodec::Wav => Ok(Box::new(super::wav::WavDecoder::from_configured_source(
+            source,
+        )?)),
         #[cfg(feature = "vorbis")]
-        AudioCodec::Vorbis => Ok(Box::new(super::vorbis::VorbisDecoder::from_source(source)?)),
+        AudioCodec::Vorbis => Ok(Box::new(
+            super::vorbis::VorbisDecoder::from_configured_source(source)?,
+        )),
         #[cfg(feature = "flac")]
-        AudioCodec::Flac => Ok(Box::new(super::symphonia::SymphoniaDecoder::from_source(
-            codec, source,
-        )?)),
+        AudioCodec::Flac => Ok(Box::new(
+            super::symphonia::SymphoniaDecoder::from_configured_source(codec, source)?,
+        )),
         #[cfg(feature = "mp3")]
-        AudioCodec::Mp3 => Ok(Box::new(super::symphonia::SymphoniaDecoder::from_source(
-            codec, source,
-        )?)),
+        AudioCodec::Mp3 => Ok(Box::new(
+            super::symphonia::SymphoniaDecoder::from_configured_source(codec, source)?,
+        )),
         #[cfg(feature = "opus")]
-        AudioCodec::Opus => Ok(Box::new(super::opus::OpusDecoder::from_source(source)?)),
+        AudioCodec::Opus => Ok(Box::new(super::opus::OpusDecoder::from_configured_source(
+            source,
+        )?)),
         #[cfg(feature = "qoa")]
-        AudioCodec::Qoa => Ok(Box::new(super::qoa::QoaDecoder::from_source(source)?)),
+        AudioCodec::Qoa => Ok(Box::new(super::qoa::QoaDecoder::from_configured_source(
+            source,
+        )?)),
         #[allow(unreachable_patterns)]
         _ => {
             let _ = source;

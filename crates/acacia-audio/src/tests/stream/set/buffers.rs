@@ -51,6 +51,7 @@ fn refill_and_prebuffer_thresholds_round_up_and_manual_rendering_fills_the_ring(
         let buffers = crate::StreamBufferOptions {
             ring_ms: 101,
             decode_frames: 128,
+            read_chunk_bytes: crate::stream::buffers::default_read_chunk_bytes(),
             refill_percent: 33,
             prebuffer_percent,
         };
@@ -108,6 +109,7 @@ fn reaching_eof_exactly_at_the_refill_target_publishes_completion_without_anothe
         buffers: crate::StreamBufferOptions {
             ring_ms: 101,
             decode_frames: 128,
+            read_chunk_bytes: crate::stream::buffers::default_read_chunk_bytes(),
             refill_percent: 33,
             prebuffer_percent: 33,
         },

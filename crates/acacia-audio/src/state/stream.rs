@@ -26,6 +26,7 @@ impl AudioState {
         crate::StreamBufferOptions {
             ring_ms: self.runtime_config.stream_ring_ms,
             decode_frames: self.runtime_config.stream_decode_frames,
+            read_chunk_bytes: self.runtime_config.stream_read_chunk_bytes,
             refill_percent: self.runtime_config.stream_refill_percent,
             prebuffer_percent: self.runtime_config.stream_prebuffer_percent,
         }
@@ -44,6 +45,7 @@ impl AudioState {
         }
         self.runtime_config.stream_ring_ms = options.ring_ms;
         self.runtime_config.stream_decode_frames = options.decode_frames;
+        self.runtime_config.stream_read_chunk_bytes = options.read_chunk_bytes;
         self.runtime_config.stream_refill_percent = options.refill_percent;
         self.runtime_config.stream_prebuffer_percent = options.prebuffer_percent;
         Ok(())

@@ -76,6 +76,7 @@ fn resetting_between_decoder_open_and_refill_preserves_counters_but_discards_old
         elapsed: Duration::from_secs(20),
         calls: 7,
         bytes: 33,
+        max_read_bytes: 0,
     };
     diagnostics.reset_costs();
     let started = std::time::Instant::now();
