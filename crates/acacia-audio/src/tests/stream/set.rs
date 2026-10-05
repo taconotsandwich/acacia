@@ -6,6 +6,8 @@ mod buffers;
 mod loops;
 #[path = "set/playhead.rs"]
 mod playhead;
+#[path = "set/profile.rs"]
+mod profile;
 use crate::test_allocation::measure_memory_operations;
 use crate::voice::stream::{
     StreamingReadStatus, StreamingVoiceConsumer, streaming_voice_with_latency,

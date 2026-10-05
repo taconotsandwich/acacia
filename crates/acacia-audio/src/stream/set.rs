@@ -7,6 +7,7 @@ use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::voice::stream::StreamingVoiceProducer;
 use crate::{AudioCodec, AudioError};
 
+use super::io::{IoCost, IoMeasure};
 use super::refill::DecodedStream;
 use super::source::StreamSource;
 
@@ -119,6 +120,7 @@ impl OpenStream {
 
 pub(crate) struct StreamSet {
     pending_open_cost: Duration,
+    pending_open_io: IoCost,
     slots: Box<[Option<OpenStream>]>,
     next: usize,
     diagnostics: AudioDiagnostics,
@@ -128,6 +130,7 @@ impl StreamSet {
     pub(crate) fn new(capacity: usize, diagnostics: AudioDiagnostics) -> Self {
         Self {
             pending_open_cost: Duration::ZERO,
+            pending_open_io: IoCost::default(),
             slots: (0..capacity.max(1)).map(|_| None).collect(),
             next: 0,
             diagnostics,
@@ -135,6 +138,7 @@ impl StreamSet {
     }
 
     pub(crate) fn open(&mut self, request: StreamRequest) {
+        let io = IoMeasure::start();
         let stopwatch = Stopwatch::start();
         if request.producer.consumer_released()
             && request
@@ -151,9 +155,11 @@ impl StreamSet {
             .expect("a stream permit reserves a slot before enqueueing");
         *slot = Some(OpenStream::open(request, &self.diagnostics));
         self.pending_open_cost = self.pending_open_cost.saturating_add(stopwatch.elapsed());
+        self.pending_open_io.add(io.finish());
     }
 
     pub(crate) fn pump(&mut self, mut budget_frames: usize, manual: bool) -> usize {
+        let io = IoMeasure::start();
         let stopwatch = Stopwatch::start();
         let had_work = !self.pending_open_cost.is_zero() || self.slots.iter().any(Option::is_some);
         let initial_budget = budget_frames;
@@ -179,8 +185,10 @@ impl StreamSet {
         self.next = (self.next + 1) % self.slots.len();
         if had_work {
             let opening = std::mem::take(&mut self.pending_open_cost);
-            self.diagnostics
-                .record_stream_cost(opening.saturating_add(stopwatch.elapsed()));
+            let elapsed = opening.saturating_add(stopwatch.elapsed());
+            let mut measured = std::mem::take(&mut self.pending_open_io);
+            measured.add(io.finish());
+            self.diagnostics.record_stream_cost(elapsed, measured);
         }
         initial_budget - budget_frames
     }

@@ -17,6 +17,10 @@ struct AudioDiagnosticsInner {
     render: CostMeter,
     render_budget: CostMeter,
     stream: CostMeter,
+    stream_processing: CostMeter,
+    stream_io: CostMeter,
+    stream_io_calls: AtomicU64,
+    stream_io_bytes: AtomicU64,
     output_starvations: AtomicU64,
     output_underrun_frames: AtomicU64,
     stream_starvations: AtomicU64,
@@ -49,6 +53,16 @@ pub struct AudioDiagnosticsSnapshot {
     /// On web this measures the stream pump on the game thread.
     pub stream_avg_micros: u64,
     pub stream_max_micros: u64,
+    /// Worker wall time outside measured filesystem calls. Includes scheduler
+    /// preemption; this is not a thread CPU-time measurement.
+    pub stream_processing_avg_micros: u64,
+    pub stream_processing_max_micros: u64,
+    /// Wall time inside file open/read/seek calls, including blocking and
+    /// scheduler delays. Buffered-reader cache hits are excluded.
+    pub stream_io_avg_micros: u64,
+    pub stream_io_max_micros: u64,
+    pub stream_io_calls: u64,
+    pub stream_io_bytes: u64,
 }
 
 impl AudioDiagnostics {
@@ -56,6 +70,8 @@ impl AudioDiagnostics {
         let render = self.inner.render.read();
         let budget = self.inner.render_budget.read();
         let stream = self.inner.stream.read();
+        let processing = self.inner.stream_processing.read();
+        let io = self.inner.stream_io.read();
         AudioDiagnosticsSnapshot {
             voices_rejected: self.inner.voices_rejected.load(Ordering::Relaxed),
             scheduled_rejected: self.inner.scheduled_rejected.load(Ordering::Relaxed),
@@ -72,6 +88,12 @@ impl AudioDiagnostics {
             render_max_percent: budget.max_micros as f64 / 10_000.0,
             stream_avg_micros: stream.avg_micros,
             stream_max_micros: stream.max_micros,
+            stream_processing_avg_micros: processing.avg_micros,
+            stream_processing_max_micros: processing.max_micros,
+            stream_io_avg_micros: io.avg_micros,
+            stream_io_max_micros: io.max_micros,
+            stream_io_calls: self.inner.stream_io_calls.load(Ordering::Relaxed),
+            stream_io_bytes: self.inner.stream_io_bytes.load(Ordering::Relaxed),
         }
     }
 
@@ -108,8 +130,18 @@ impl AudioDiagnostics {
         }
     }
 
-    pub(crate) fn record_stream_cost(&self, elapsed: Duration) {
+    pub(crate) fn record_stream_cost(&self, elapsed: Duration, io: crate::stream::io::IoCost) {
         self.inner.stream.record(elapsed);
+        self.inner
+            .stream_processing
+            .record(elapsed.saturating_sub(io.elapsed));
+        self.inner.stream_io.record(io.elapsed);
+        self.inner
+            .stream_io_calls
+            .fetch_add(io.calls, Ordering::Relaxed);
+        self.inner
+            .stream_io_bytes
+            .fetch_add(io.bytes, Ordering::Relaxed);
     }
 
     pub(crate) fn record_host_xrun(&self) {

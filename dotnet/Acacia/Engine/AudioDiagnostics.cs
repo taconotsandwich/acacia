@@ -15,7 +15,13 @@ public readonly record struct AudioDiagnostics(
     double RenderAvgPercent,
     double RenderMaxPercent,
     ulong StreamAvgMicros,
-    ulong StreamMaxMicros);
+    ulong StreamMaxMicros,
+    ulong StreamProcessingAvgMicros,
+    ulong StreamProcessingMaxMicros,
+    ulong StreamIoAvgMicros,
+    ulong StreamIoMaxMicros,
+    ulong StreamIoCalls,
+    ulong StreamIoBytes);
 
 public readonly record struct AudioCpuCost(ulong AvgMicros, ulong MaxMicros);
 

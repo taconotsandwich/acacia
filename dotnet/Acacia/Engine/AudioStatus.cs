@@ -18,7 +18,13 @@ public static partial class Audio
                 value.OutputStarvations, value.OutputUnderrunFrames, value.StreamStarvations,
                 value.StreamUnderrunFrames, value.ReclaimOverflow,
                 value.RenderAvgPercent, value.RenderMaxPercent,
-                value.StreamAvgMicros, value.StreamMaxMicros);
+                value.StreamAvgMicros, value.StreamMaxMicros,
+                value.StreamProcessingAvgMicros,
+                value.StreamProcessingMaxMicros,
+                value.StreamIoAvgMicros,
+                value.StreamIoMaxMicros,
+                value.StreamIoCalls,
+                value.StreamIoBytes);
         }
     }
 }

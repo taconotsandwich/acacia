@@ -307,6 +307,12 @@ pub struct FfiAudioDiagnostics {
     pub render_max_percent: f64,
     pub stream_avg_micros: u64,
     pub stream_max_micros: u64,
+    pub stream_processing_avg_micros: u64,
+    pub stream_processing_max_micros: u64,
+    pub stream_io_avg_micros: u64,
+    pub stream_io_max_micros: u64,
+    pub stream_io_calls: u64,
+    pub stream_io_bytes: u64,
 }
 
 #[repr(C)]

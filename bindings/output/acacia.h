@@ -1083,6 +1083,12 @@ struct acacia_audio_diagnostics {
     double render_max_percent;
     uint64_t stream_avg_micros;
     uint64_t stream_max_micros;
+    uint64_t stream_processing_avg_micros;
+    uint64_t stream_processing_max_micros;
+    uint64_t stream_io_avg_micros;
+    uint64_t stream_io_max_micros;
+    uint64_t stream_io_calls;
+    uint64_t stream_io_bytes;
 };
 
 struct acacia_audio_notice {

@@ -1,4 +1,3 @@
-use std::fs::File;
 #[cfg(any(feature = "vorbis", feature = "opus"))]
 use std::io::SeekFrom;
 use std::io::{BufReader, Cursor, Read, Seek};
@@ -6,6 +5,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::error::AudioError;
+
+use super::io::MeasuredReader;
 
 pub trait ReadSeek: Read + Seek + Send {}
 impl<T: Read + Seek + Send> ReadSeek for T {}
@@ -21,7 +22,7 @@ impl StreamSource {
     pub fn open(&self) -> Result<StreamReader, AudioError> {
         match self {
             Self::Bytes(bytes) => Ok(Box::new(Cursor::new(Arc::clone(bytes)))),
-            Self::Path(path) => File::open(path)
+            Self::Path(path) => MeasuredReader::open(path)
                 .map(|file| Box::new(BufReader::new(file)) as StreamReader)
                 .map_err(|error| AudioError::Decode(format!("open audio stream: {error}"))),
         }

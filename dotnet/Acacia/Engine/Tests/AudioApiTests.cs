@@ -351,11 +351,12 @@ public class AudioApiTests
     [Fact]
     public void CostLayouts_MatchTheNativeFieldOffsets()
     {
-        Assert.Equal(120, Marshal.SizeOf<FfiAudioDiagnostics>());
+        Assert.Equal(168, Marshal.SizeOf<FfiAudioDiagnostics>());
         Assert.Equal(32, Marshal.OffsetOf<FfiAudioDiagnostics>(nameof(FfiAudioDiagnostics.RenderAvgMicros)).ToInt32());
         Assert.Equal(40, Marshal.OffsetOf<FfiAudioDiagnostics>(nameof(FfiAudioDiagnostics.RenderMaxMicros)).ToInt32());
         Assert.Equal(88, Marshal.OffsetOf<FfiAudioDiagnostics>(nameof(FfiAudioDiagnostics.RenderAvgPercent)).ToInt32());
         Assert.Equal(112, Marshal.OffsetOf<FfiAudioDiagnostics>(nameof(FfiAudioDiagnostics.StreamMaxMicros)).ToInt32());
+        Assert.Equal(160, Marshal.OffsetOf<FfiAudioDiagnostics>(nameof(FfiAudioDiagnostics.StreamIoBytes)).ToInt32());
         Assert.Equal(16, Marshal.SizeOf<FfiAudioCpuCost>());
         Assert.Equal(32, Marshal.SizeOf<FfiAudioBusCpuCost>());
         Assert.Equal(8, Marshal.OffsetOf<FfiAudioCpuCost>(nameof(FfiAudioCpuCost.MaxMicros)).ToInt32());

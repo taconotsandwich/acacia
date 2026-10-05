@@ -284,6 +284,12 @@ internal struct FfiAudioDiagnostics
     public double RenderMaxPercent;
     public ulong StreamAvgMicros;
     public ulong StreamMaxMicros;
+    public ulong StreamProcessingAvgMicros;
+    public ulong StreamProcessingMaxMicros;
+    public ulong StreamIoAvgMicros;
+    public ulong StreamIoMaxMicros;
+    public ulong StreamIoCalls;
+    public ulong StreamIoBytes;
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO

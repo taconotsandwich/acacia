@@ -39,6 +39,12 @@ pub extern "C" fn acacia_audio_get_diagnostics(out: Out<'_, FfiAudioDiagnostics>
         render_max_percent: value.render_max_percent,
         stream_avg_micros: value.stream_avg_micros,
         stream_max_micros: value.stream_max_micros,
+        stream_processing_avg_micros: value.stream_processing_avg_micros,
+        stream_processing_max_micros: value.stream_processing_max_micros,
+        stream_io_avg_micros: value.stream_io_avg_micros,
+        stream_io_max_micros: value.stream_io_max_micros,
+        stream_io_calls: value.stream_io_calls,
+        stream_io_bytes: value.stream_io_bytes,
     });
     super::value::write(out, result)
 }

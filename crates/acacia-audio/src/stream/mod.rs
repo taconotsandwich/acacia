@@ -2,6 +2,7 @@ pub(crate) mod buffered;
 pub(crate) mod buffers;
 pub mod decoder;
 pub mod imported;
+pub(crate) mod io;
 mod mp3;
 #[cfg(feature = "opus")]
 pub mod opus;

@@ -8,7 +8,14 @@ fn snapshot_reports_each_counter() {
     diagnostics.drop_command();
     diagnostics.record_callback_deadline_miss();
     diagnostics.record_render_cost(Duration::from_micros(40), 480, 48_000);
-    diagnostics.record_stream_cost(Duration::from_micros(120));
+    diagnostics.record_stream_cost(
+        Duration::from_micros(120),
+        crate::stream::io::IoCost {
+            elapsed: Duration::from_micros(80),
+            calls: 3,
+            bytes: u64::from(u32::MAX) + 9,
+        },
+    );
     diagnostics.record_output_underrun(11);
     diagnostics.record_stream_underrun(7);
     diagnostics.record_reclaim_overflow();
@@ -31,6 +38,12 @@ fn snapshot_reports_each_counter() {
             render_max_percent: 0.4,
             stream_avg_micros: 120,
             stream_max_micros: 120,
+            stream_processing_avg_micros: 40,
+            stream_processing_max_micros: 40,
+            stream_io_avg_micros: 80,
+            stream_io_max_micros: 80,
+            stream_io_calls: 3,
+            stream_io_bytes: u64::from(u32::MAX) + 9,
         }
     );
 }

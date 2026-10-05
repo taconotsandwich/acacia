@@ -1022,6 +1022,12 @@ fields = [
     { name = "render_max_percent", type = "f64" },
     { name = "stream_avg_micros", type = "u64" },
     { name = "stream_max_micros", type = "u64" },
+    { name = "stream_processing_avg_micros", type = "u64" },
+    { name = "stream_processing_max_micros", type = "u64" },
+    { name = "stream_io_avg_micros", type = "u64" },
+    { name = "stream_io_max_micros", type = "u64" },
+    { name = "stream_io_calls", type = "u64" },
+    { name = "stream_io_bytes", type = "u64" },
 ]
 
 [[functions]]

@@ -138,6 +138,7 @@ public sealed class ManagedOfflineAudio
         Signal(CollectionsMarshal.AsSpan(expected));
         Expect.SequenceEqual(expected, WaveSamples.ReadFloatStereo(path, 48_000));
         test.Artifacts.AttachFile("capture.wav", path);
+        StreamProfile.Check(test, path);
     }
 
     [AfterEach]

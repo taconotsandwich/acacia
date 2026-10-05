@@ -59,6 +59,20 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
     super::check_report(&report, &[TestLanguage::Rust, TestLanguage::Csharp]);
     for result in &report.results {
         assert_eq!(result.descriptor.options.host, host);
+        if result.descriptor.language == TestLanguage::Csharp
+            && result.descriptor.name == "OfflineRecording"
+        {
+            let cost = &result
+                .observations
+                .iter()
+                .find(|item| item.name == "stream_profile")
+                .expect("managed file and memory streams report native I/O measurements")
+                .value;
+            assert!(cost["file_calls"].as_u64().unwrap() > 0);
+            assert!(cost["file_bytes"].as_u64().unwrap() > 0);
+            assert_eq!(cost["memory_calls"], 0);
+            assert_eq!(cost["memory_bytes"], 0);
+        }
     }
     if host == TestHost::Player {
         let target = acacia_build::TargetPlatform::detect_host();
@@ -90,6 +104,7 @@ pub(super) fn add_to_project(project: &Path) {
             include_str!("ManagedOfflineAudio.cs"),
         ),
         ("Tests/WaveSamples.cs", include_str!("WaveSamples.cs")),
+        ("Tests/StreamProfile.cs", include_str!("StreamProfile.cs")),
     ] {
         let path = project.join("assets/scripts/csharp").join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
