@@ -155,6 +155,7 @@ fn blocking_stream_over(
     (stream, gate, dropped, returned_frame)
 }
 
+#[cfg(feature = "ui")]
 pub(crate) fn gated_stream_for_clip(
     clip: Arc<VideoClip>,
     budget: &Arc<DecodeBudget>,

@@ -57,6 +57,7 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
             let id = surface_id(elements, element);
             scratch.seen_surfaces.insert(id.clone());
             scratch.elements.insert(id.clone(), element);
+            #[cfg_attr(not(feature = "audio"), allow(unused_variables))]
             let surface_key = scratch.key_for(&id);
             let visible = elements
                 .picture_is_visible(element, windows.as_deref())
