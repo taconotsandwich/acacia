@@ -1,9 +1,13 @@
 use crate::{AudioError, Waveform};
 use serde::{Deserialize, Serialize};
 
-/// A live oscillator rendered at the mixer rate. The nominal peak is 0.5,
-/// matching generated reference clips. Voice playback rate changes its frequency;
-/// effective frequencies are limited below Nyquist. Noise ignores frequency.
+#[path = "oscillator_tables.rs"]
+mod tables;
+
+/// A live oscillator rendered at the mixer rate. The nominal amplitude is 0.5;
+/// band-limiting square and saw waves can overshoot their nominal peak. Voice
+/// playback rate changes its frequency; effective frequencies are limited below
+/// Nyquist. Noise ignores frequency.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct OscillatorOptions {
@@ -43,6 +47,7 @@ pub struct Oscillator {
     options: OscillatorOptions,
     phase: f64,
     noise: u32,
+    tables: &'static tables::BandlimitedTables,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -53,6 +58,10 @@ struct Snapshot {
 }
 
 impl Oscillator {
+    pub(crate) fn prepare() {
+        tables::BandlimitedTables::shared();
+    }
+
     pub(crate) fn options(&self) -> OscillatorOptions {
         self.options
     }
@@ -114,6 +123,7 @@ impl Oscillator {
             options,
             phase: 0.0,
             noise: options.noise_seed.max(1),
+            tables: tables::BandlimitedTables::shared(),
         }
     }
 
@@ -127,35 +137,14 @@ impl Oscillator {
     pub(crate) fn sample(&mut self, sample_rate: u32, playback_rate: f32) -> f32 {
         let step = (self.options.frequency * f64::from(playback_rate) / f64::from(sample_rate))
             .clamp(0.0, 0.499);
-        let mut value = self.options.waveform.sample(self.phase, &mut self.noise);
-        // Correct the discontinuities of saw/square waves over one sample on
-        // each side of an edge. Sine, triangle, and white noise use their
-        // analytical shapes; triangle retains its high-frequency harmonics.
-        match self.options.waveform {
-            Waveform::Sawtooth => value -= poly_blep(self.phase, step),
-            Waveform::Square => {
-                value += poly_blep(self.phase, step);
-                value -= poly_blep((self.phase + 0.5).fract(), step);
+        let value = match self.options.waveform {
+            Waveform::Sawtooth | Waveform::Square | Waveform::Triangle => {
+                self.tables.sample(self.options.waveform, self.phase, step)
             }
-            _ => {}
-        }
+            waveform => waveform.sample(self.phase, &mut self.noise),
+        };
         self.phase = (self.phase + step).fract();
         (value * 0.5) as f32
-    }
-}
-
-fn poly_blep(phase: f64, step: f64) -> f64 {
-    if step == 0.0 {
-        return 0.0;
-    }
-    if phase < step {
-        let t = phase / step;
-        t + t - t * t - 1.0
-    } else if phase > 1.0 - step {
-        let t = (phase - 1.0) / step;
-        t * t + t + t + 1.0
-    } else {
-        0.0
     }
 }
 

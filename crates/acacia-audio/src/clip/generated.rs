@@ -6,7 +6,7 @@ use std::sync::Arc;
 use super::AudioClip;
 
 /// The shape of a generated tone. Buffered reference clips use plain shapes;
-/// live oscillators correct square and sawtooth discontinuities.
+/// live oscillators band-limit square, sawtooth and triangle harmonics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Waveform {

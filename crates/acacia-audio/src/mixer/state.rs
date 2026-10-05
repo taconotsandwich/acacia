@@ -315,6 +315,7 @@ impl MixerEngine {
     /// Later renders split oversized frame counts into chunks of `max_frames`.
     pub fn prepare_render(&mut self, limits: RenderLimits, sample_rate: u32) {
         crate::resample::prepare_resampling();
+        crate::voice::oscillator::Oscillator::prepare();
         let limits = limits.normalized();
         if self.mix_layout.channels() != limits.out_channels {
             self.mix_layout = Arc::new(

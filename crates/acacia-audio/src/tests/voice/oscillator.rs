@@ -32,48 +32,81 @@ fn live_retuning_preserves_phase_and_every_waveform_stays_finite() {
             });
             for _ in 0..1024 {
                 let sample = oscillator.sample(48_000, 4.0);
-                assert!(sample.is_finite() && sample.abs() <= 0.50001);
+                assert!(sample.is_finite() && sample.abs() <= 2.0 / std::f32::consts::PI + 1e-6);
             }
         }
     }
 }
 
-fn magnitude(samples: &[f32], bin: usize) -> f64 {
-    let (real, imaginary) =
-        samples
-            .iter()
-            .enumerate()
-            .fold((0.0, 0.0), |(real, imaginary), (index, sample)| {
-                let angle =
-                    std::f64::consts::TAU * bin as f64 * index as f64 / samples.len() as f64;
-                (
-                    real + f64::from(*sample) * angle.cos(),
-                    imaginary - f64::from(*sample) * angle.sin(),
-                )
-            });
-    real.hypot(imaginary) / samples.len() as f64
-}
+#[cfg(feature = "analysis")]
+#[path = "oscillator_quality.rs"]
+mod quality;
 
 #[test]
-fn edge_correction_reduces_aliasing_above_nyquist() {
-    let rate = 48_000;
-    let frequency = f64::from(rate) * 100.0 / 512.0;
-    for waveform in [Waveform::Square, Waveform::Sawtooth] {
+fn retuning_across_harmonic_boundaries_preserves_the_waveform() {
+    for waveform in [Waveform::Sawtooth, Waveform::Square, Waveform::Triangle] {
         let mut oscillator = Oscillator::new(OscillatorOptions {
-            frequency,
             waveform,
             ..Default::default()
         });
-        let corrected: Vec<_> = (0..512).map(|_| oscillator.sample(rate, 1.0)).collect();
-        let mut noise = 1;
-        let plain: Vec<_> = (0..512)
-            .map(|index| {
-                (waveform.sample((f64::from(index) * 100.0 / 512.0).fract(), &mut noise) * 0.5)
-                    as f32
-            })
-            .collect();
-        // The third harmonic (bin 300) folds down to bin 212.
-        assert!(magnitude(&corrected, 212) < magnitude(&plain, 212) * 0.5);
+        for level in 1..11 {
+            let boundary = 24_000.0 / f64::from(1 << level);
+            for phase in [0.0, 0.0001, 0.13, 0.25, 0.4999, 0.5, 0.731, 0.9999] {
+                let mut sample = |frequency| {
+                    oscillator.set_options(OscillatorOptions {
+                        waveform,
+                        frequency,
+                        ..Default::default()
+                    });
+                    oscillator.reset_phase(phase);
+                    oscillator.sample(48_000, 1.0)
+                };
+                let before = sample(boundary * (1.0 - 1e-9));
+                let after = sample(boundary * (1.0 + 1e-9));
+                assert!(
+                    (before - after).abs() < 1e-6,
+                    "{waveform:?}, level {level}, phase {phase}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
+    let (mut audio, mut mixer, rx) = controls();
+    let voice = audio
+        .play_oscillator(
+            OscillatorOptions {
+                waveform: Waveform::Sawtooth,
+                ..Default::default()
+            },
+            &PlayOptions::default(),
+        )
+        .unwrap();
+    let mut output = [0.0; 31];
+    let first = crate::test_allocation::measure_memory_operations(|| {
+        apply(&mut mixer, &rx);
+        mixer.render(&mut output, 31, 1, 48_000);
+    });
+    assert_eq!((first.allocations, first.deallocations), (0, 0));
+    for waveform in [Waveform::Square, Waveform::Triangle, Waveform::Sawtooth] {
+        audio
+            .set_oscillator(
+                voice,
+                OscillatorOptions {
+                    waveform,
+                    frequency: 9375.0,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let changed = crate::test_allocation::measure_memory_operations(|| {
+            apply(&mut mixer, &rx);
+            mixer.render(&mut output, 31, 1, 48_000);
+        });
+        assert_eq!((changed.allocations, changed.deallocations), (0, 0));
+        assert!(output.iter().any(|sample| sample.abs() > 0.1));
     }
 }
 
