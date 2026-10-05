@@ -124,9 +124,11 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
 pub(super) fn add_to_project(project: &Path) {
     let manifest = project.join("acacia.toml");
     let source = fs::read_to_string(&manifest).unwrap();
+    // The custom spatializer probe uses the 3D placement API. Packaged players
+    // derive their dimension features from this project's packages.
     let mut source = source.replace(
         "\"acacia-script-rs\"",
-        "\"acacia-script-rs\", \"acacia-script-cs\"",
+        "\"acacia-script-rs\", \"acacia-script-cs\", \"acacia-rendering3d\"",
     );
     source.push_str("\n[scripting]\nentry_assembly = \"AudioAcceptance\"\n");
     fs::write(manifest, source).unwrap();
