@@ -90,3 +90,74 @@ fn resetting_between_decoder_open_and_refill_preserves_counters_but_discards_old
     assert_eq!(read.frames_read, 64);
     assert_eq!(output, std::array::from_fn(|frame| frame as f32 / 64.0));
 }
+
+#[cfg(any(feature = "flac", feature = "mp3"))]
+#[test]
+fn symphonia_file_decoding_and_seeking_report_io_separately_from_memory() {
+    let fixtures: &[(AudioCodec, &[u8])] = &[
+        #[cfg(feature = "flac")]
+        (AudioCodec::Flac, include_bytes!("../fixtures/tone.flac")),
+        #[cfg(feature = "mp3")]
+        (
+            AudioCodec::Mp3,
+            include_bytes!("../fixtures/tone-vbr-id3.mp3"),
+        ),
+    ];
+    for &(codec, bytes) in fixtures {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(file.path(), bytes).unwrap();
+        let mut reference = None;
+        for from_file in [false, true] {
+            let diagnostics = AudioDiagnostics::default();
+            let mut set = StreamSet::new(1, diagnostics.clone());
+            let count = Arc::new(AtomicUsize::new(0));
+            let (producer, consumer) = streaming_voice_with_latency(44_100, 2, 100).unwrap();
+            set.open(StreamRequest {
+                restart: None,
+                decode_frames: 1024,
+                source: if from_file {
+                    StreamSource::Path(file.path().into())
+                } else {
+                    StreamSource::Bytes(bytes.into())
+                },
+                codec,
+                source_rate: 44_100,
+                start_frame: 12_345,
+                looping: false,
+                loop_region: None,
+                release: None,
+                producer,
+                permit: StreamPermit::acquire(&count, 1).unwrap(),
+            });
+            let mut source = consumer.claim().unwrap();
+            let mut pcm = Vec::new();
+            for _ in 0..128 {
+                while set.pump_round(false) > 0 {}
+                let mut block = [0.0; 2048];
+                let read = source.read_interleaved(&mut block, 1024);
+                pcm.extend_from_slice(&block[..read.frames_read * 2]);
+                if read.status == StreamingReadStatus::Ended {
+                    break;
+                }
+            }
+            assert_eq!(pcm.len(), (22_050 - 12_345) * 2, "{codec:?}");
+            let cost = diagnostics.snapshot();
+            if from_file {
+                assert_eq!(Some(pcm), reference, "{codec:?}");
+                assert!(
+                    cost.stream_io_calls > 0,
+                    "{codec:?} file I/O was not measured"
+                );
+                assert!(
+                    cost.stream_io_bytes > 0,
+                    "{codec:?} read bytes were not measured"
+                );
+                assert!(cost.stream_max_micros >= cost.stream_io_max_micros);
+            } else {
+                reference = Some(pcm);
+                assert_eq!((cost.stream_io_calls, cost.stream_io_bytes), (0, 0));
+                assert_eq!(cost.stream_avg_micros, cost.stream_processing_avg_micros);
+            }
+        }
+    }
+}

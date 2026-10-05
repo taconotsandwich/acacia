@@ -1,6 +1,5 @@
 //! Shared PCM buffering and accurate seeking for Symphonia audio codecs.
 
-use std::fs::File;
 use std::io::Cursor;
 use std::sync::Arc;
 
@@ -57,7 +56,9 @@ impl SymphoniaDecoder {
         // MediaSourceStream owns buffering, so file inputs need no second buffer.
         let source: Box<dyn MediaSource> = match source {
             StreamSource::Bytes(bytes) => Box::new(Cursor::new(bytes)),
-            StreamSource::Path(path) => Box::new(File::open(path).map_err(symphonia_error)?),
+            StreamSource::Path(path) => {
+                Box::new(super::io::MeasuredReader::open(&path).map_err(symphonia_error)?)
+            }
         };
         let reader: Box<dyn FormatReader> = match codec {
             #[cfg(feature = "flac")]

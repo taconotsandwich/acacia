@@ -97,6 +97,19 @@ impl MeasuredReader<File> {
     }
 }
 
+#[cfg(any(feature = "flac", feature = "mp3"))]
+impl symphonia::core::io::MediaSource for MeasuredReader<File> {
+    fn is_seekable(&self) -> bool {
+        measured(|| self.0.metadata(), |_| 0).is_ok_and(|metadata| metadata.is_file())
+    }
+
+    fn byte_len(&self) -> Option<u64> {
+        measured(|| self.0.metadata(), |_| 0)
+            .ok()
+            .map(|metadata| metadata.len())
+    }
+}
+
 impl<T: Read> Read for MeasuredReader<T> {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         measured(|| self.0.read(buffer), |count| *count as u64)
