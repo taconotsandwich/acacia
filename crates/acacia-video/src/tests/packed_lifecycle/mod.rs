@@ -411,6 +411,7 @@ impl PlayerHarness {
         while let Ok(command) = self.commands.try_recv() {
             self.mixer.apply_command(command).unwrap();
         }
+        self.mixer.drain_reclaims();
     }
 
     fn packed_clip_is_pathless(&self) -> bool {
