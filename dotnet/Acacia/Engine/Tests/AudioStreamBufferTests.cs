@@ -12,6 +12,10 @@ public class AudioStreamBufferTests
             new AudioStreamBufferOptions { RingMs = 10001 },
             new AudioStreamBufferOptions { DecodeFrames = 127 },
             new AudioStreamBufferOptions { DecodeFrames = 16385 },
+            new AudioStreamBufferOptions { RefillPercent = 0 },
+            new AudioStreamBufferOptions { RefillPercent = 101 },
+            new AudioStreamBufferOptions { PrebufferPercent = 51 },
+            new AudioStreamBufferOptions { PrebufferPercent = uint.MaxValue },
         })
             Assert.Throws<ArgumentOutOfRangeException>(() => Audio.StreamBuffers = options);
     }

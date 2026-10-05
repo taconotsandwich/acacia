@@ -8,7 +8,7 @@ use crate::{AudioCodec, AudioError};
 
 pub(super) struct DecodedStream {
     restart: Option<(std::sync::Arc<super::restart::RestartSignal>, u64, u64)>,
-    decode_frames: usize,
+    buffers: crate::StreamBufferOptions,
     producer: StreamingVoiceProducer,
     decoder: Option<Box<dyn AudioDecoder>>,
     looping: bool,
@@ -28,10 +28,11 @@ impl DecodedStream {
         looping: bool,
         loop_region: Option<Range<u64>>,
         mut producer: StreamingVoiceProducer,
-        decode_frames: usize,
+        buffers: crate::StreamBufferOptions,
         diagnostics: &AudioDiagnostics,
     ) -> Self {
         let channels = usize::from(producer.channels());
+        producer.set_prebuffer_percent(buffers.prebuffer_percent);
         let result = open_decoder(codec, source).and_then(|mut decoder| {
             if decoder.sample_rate() != source_rate
                 || producer.sample_rate() != source_rate
@@ -52,14 +53,14 @@ impl DecodedStream {
         };
         Self {
             restart: None,
-            decode_frames,
+            buffers,
             producer,
             decoder,
             looping,
             loop_region,
             source_position: start_frame,
             ended: false,
-            input: Vec::with_capacity(decode_frames * channels),
+            input: Vec::with_capacity(buffers.decode_frames as usize * channels),
         }
     }
 
@@ -69,7 +70,8 @@ impl DecodedStream {
 
     pub(super) fn ready(&self) -> bool {
         self.decoder.is_none()
-            || self.producer.buffered_frames() >= self.producer.capacity_frames().div_ceil(4)
+            || self.ended
+            || self.producer.buffered_frames() >= self.producer.prebuffer_frames()
     }
 
     pub(super) fn finish(&mut self) {
@@ -126,14 +128,21 @@ impl DecodedStream {
         let target = if manual {
             self.producer.capacity_frames()
         } else {
-            self.producer.capacity_frames().div_ceil(2)
+            super::buffers::threshold_frames(
+                self.producer.capacity_frames(),
+                self.buffers.refill_percent,
+            )
         };
-        if self.producer.buffered_frames() >= target {
+        let needed = target.saturating_sub(self.producer.buffered_frames());
+        if needed == 0 {
             return Ok(0);
         }
         let channels = usize::from(self.producer.channels());
         let old_frames = self.input.len() / channels;
-        let requested = self.decode_frames.saturating_sub(old_frames).min(budget);
+        let requested = (self.buffers.decode_frames as usize)
+            .saturating_sub(old_frames)
+            .min(needed.saturating_sub(old_frames))
+            .min(budget);
         let mut decoded = 0;
         let mut restarted = false;
         self.input.resize((old_frames + requested) * channels, 0.0);
@@ -165,6 +174,16 @@ impl DecodedStream {
                 break;
             }
             self.source_position = self.source_position.saturating_add(frames as u64);
+            // Exact refill targets may end precisely at EOF. Publish completion
+            // with the final PCM instead of waiting for space for another read.
+            let end = self
+                .loop_region
+                .as_ref()
+                .map(|region| region.end)
+                .or_else(|| decoder.total_frames());
+            if !self.looping && end.is_some_and(|end| self.source_position >= end) {
+                self.ended = true;
+            }
             restarted = false;
             decoded += frames;
         }
@@ -175,7 +194,9 @@ impl DecodedStream {
                 *sample = 0.0;
             }
         }
-        let written = self.producer.write_interleaved(&self.input);
+        let written = self
+            .producer
+            .write_interleaved(&self.input[..available.min(needed) * channels]);
         self.input.copy_within(written * channels.., 0);
         self.input.truncate((available - written) * channels);
         if self.ended && self.input.is_empty() {

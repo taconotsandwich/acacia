@@ -32,7 +32,7 @@ impl Drop for StreamPermit {
 
 pub(crate) struct StreamRequest {
     pub(crate) restart: Option<Arc<super::restart::RestartSignal>>,
-    pub(crate) decode_frames: usize,
+    pub(crate) buffers: crate::StreamBufferOptions,
     pub(crate) source: StreamSource,
     pub(crate) codec: AudioCodec,
     pub(crate) source_rate: u32,
@@ -66,7 +66,7 @@ impl OpenStream {
                 false,
                 None,
                 producer,
-                request.decode_frames,
+                request.buffers,
                 diagnostics,
             )
         });
@@ -79,12 +79,12 @@ impl OpenStream {
             request.looping,
             request.loop_region,
             request.producer,
-            request.decode_frames,
+            request.buffers,
             diagnostics,
         );
         body.set_restart(restart, request.start_frame);
         Self {
-            decode_frames: request.decode_frames,
+            decode_frames: request.buffers.decode_frames as usize,
             body,
             release,
             _permit: request.permit,

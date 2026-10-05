@@ -102,6 +102,8 @@ internal struct FfiAudioStreamBufferOptions
 {
     public uint RingMs;
     public uint DecodeFrames;
+    public uint RefillPercent;
+    public uint PrebufferPercent;
 }
 
 [StructLayout(LayoutKind.Sequential)]

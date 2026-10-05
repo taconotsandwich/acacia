@@ -53,7 +53,7 @@ impl StreamingVoiceProducer {
             .store(capacity_frames, Ordering::Release);
         self.resize_pending = true;
         self.ring.pending_buffer.put(Box::new(buffer));
-        if self.buffered_frames() >= capacity_frames.div_ceil(4) {
+        if self.buffered_frames() >= self.prebuffer_frames() {
             self.prime();
         }
         Ok(true)

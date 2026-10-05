@@ -122,12 +122,15 @@ fn wav_source() -> StreamSource {
 #[cfg(feature = "wav")]
 fn wav_open(source: StreamSource, looping: bool) -> StreamOpen {
     StreamOpen {
-        decode_frames: 1024,
         source,
         codec: AudioCodec::Wav,
         source_rate: 48_000,
         channels: 1,
-        latency_ms: 20,
+        buffers: crate::StreamBufferOptions {
+            ring_ms: 20,
+            decode_frames: 1024,
+            ..Default::default()
+        },
         start_frame: 0,
         looping,
         loop_region: None,
@@ -205,7 +208,10 @@ fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped()
     let (producer, consumer) = crate::streaming_voice_with_latency(48_000, 1, 1).unwrap();
     let request = StreamRequest {
         restart: None,
-        decode_frames: 128,
+        buffers: crate::StreamBufferOptions {
+            decode_frames: 128,
+            ..Default::default()
+        },
         source: wav_source(),
         codec: AudioCodec::Wav,
         source_rate: 48_000,

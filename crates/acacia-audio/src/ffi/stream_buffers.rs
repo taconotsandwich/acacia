@@ -19,6 +19,8 @@ pub extern "C" fn acacia_audio_get_stream_buffers(
         .map(|options| FfiAudioStreamBufferOptions {
             ring_ms: options.ring_ms,
             decode_frames: options.decode_frames,
+            refill_percent: options.refill_percent,
+            prebuffer_percent: options.prebuffer_percent,
         })
         .ok_or_else(|| {
             set_last_error("AudioState resource or world not found");
@@ -38,6 +40,8 @@ pub extern "C" fn acacia_audio_set_stream_buffers(
     let options = StreamBufferOptions {
         ring_ms: options.ring_ms,
         decode_frames: options.decode_frames,
+        refill_percent: options.refill_percent,
+        prebuffer_percent: options.prebuffer_percent,
     };
     super::voice::with_audio_state_mut(|audio| audio.set_stream_buffers(options))
 }

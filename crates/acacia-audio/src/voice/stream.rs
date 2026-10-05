@@ -151,6 +151,7 @@ pub struct StreamingVoiceProducer {
     ring: Arc<StreamingVoiceRing>,
     buffer: Arc<buffer::StreamBuffer>,
     resize_pending: bool,
+    prebuffer_percent: u32,
     write_position: u64,
     generation: u64,
     finished: bool,
@@ -207,7 +208,7 @@ impl StreamingVoiceProducer {
         self.buffer
             .write_position
             .store(self.write_position, Ordering::Release);
-        if self.buffered_frames() >= self.buffer.capacity_frames.div_ceil(4) {
+        if self.buffered_frames() >= self.prebuffer_frames() {
             self.prime();
         }
         frames_to_write

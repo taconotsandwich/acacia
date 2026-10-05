@@ -18,8 +18,7 @@ pub(crate) struct StreamOpen {
     pub(crate) codec: AudioCodec,
     pub(crate) source_rate: u32,
     pub(crate) channels: u16,
-    pub(crate) latency_ms: u32,
-    pub(crate) decode_frames: u32,
+    pub(crate) buffers: crate::StreamBufferOptions,
     pub(crate) start_frame: u64,
     pub(crate) looping: bool,
     pub(crate) loop_region: Option<std::ops::Range<u64>>,
@@ -132,11 +131,7 @@ impl StreamDriver {
         if self.stopped.load(Ordering::Acquire) {
             return Err(AudioError::CommandQueueFull);
         }
-        crate::StreamBufferOptions {
-            ring_ms: open.latency_ms,
-            decode_frames: open.decode_frames,
-        }
-        .validate()?;
+        open.buffers.validate()?;
         if !codec_enabled(open.codec) {
             return Err(AudioError::UnsupportedFormat(format!(
                 "{:?} decoder is disabled",
@@ -145,7 +140,7 @@ impl StreamDriver {
         }
         let permit = StreamPermit::acquire(&self.count, permit_cap)?;
         let ring_frames = usize::try_from(
-            (u64::from(open.source_rate) * u64::from(open.latency_ms)).div_ceil(1000),
+            (u64::from(open.source_rate) * u64::from(open.buffers.ring_ms)).div_ceil(1000),
         )
         .map_err(|_| AudioError::InvalidClipMetadata)?;
         let (producer, mut consumer) = streaming_voice_with_capacity(
@@ -177,7 +172,7 @@ impl StreamDriver {
         };
         self.enqueue(StreamRequest {
             restart,
-            decode_frames: open.decode_frames as usize,
+            buffers: open.buffers,
             source: open.source,
             codec: open.codec,
             source_rate: open.source_rate,

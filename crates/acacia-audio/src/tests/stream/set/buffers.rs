@@ -11,7 +11,10 @@ fn configured_stream(
     let (producer, consumer) = streaming_voice_with_latency(rate, 1, 1000).unwrap();
     set.open(StreamRequest {
         restart: None,
-        decode_frames,
+        buffers: crate::StreamBufferOptions {
+            decode_frames: decode_frames as u32,
+            ..Default::default()
+        },
         source: source(48_000, rate),
         codec: AudioCodec::Wav,
         source_rate: rate,
@@ -37,6 +40,97 @@ fn worker_round_honors_each_streams_decode_quantum_without_starving_its_neighbor
     assert_eq!(set.pump_round(false), 128 + 4096);
     assert_eq!(small.monitor().buffered_frames(), 256);
     assert_eq!(large.monitor().buffered_frames(), 8192);
+}
+
+#[test]
+fn refill_and_prebuffer_thresholds_round_up_and_manual_rendering_fills_the_ring() {
+    for prebuffer_percent in [0, 17, 33] {
+        let count = Arc::new(AtomicUsize::new(0));
+        let mut set = StreamSet::new(1, AudioDiagnostics::default());
+        let (producer, consumer) = streaming_voice_with_latency(1000, 1, 101).unwrap();
+        let buffers = crate::StreamBufferOptions {
+            ring_ms: 101,
+            decode_frames: 128,
+            refill_percent: 33,
+            prebuffer_percent,
+        };
+        buffers.validate().unwrap();
+        set.open(StreamRequest {
+            restart: None,
+            buffers,
+            source: source(2048, 1000),
+            codec: AudioCodec::Wav,
+            source_rate: 1000,
+            start_frame: 0,
+            looping: false,
+            loop_region: None,
+            release: None,
+            producer,
+            permit: StreamPermit::acquire(&count, 1).unwrap(),
+        });
+        let monitor = consumer.clone();
+        let mut stream = consumer.claim().unwrap();
+        let threshold = match prebuffer_percent {
+            0 => 0,
+            17 => 18,
+            _ => 34,
+        };
+        for frames in 0..34 {
+            assert_eq!(stream.is_primed(), frames >= threshold);
+            assert_eq!(set.pump(1, false), 1);
+        }
+        assert!(stream.is_primed());
+        assert_eq!(monitor.buffered_frames(), 34);
+        assert_eq!(set.pump_round(false), 0);
+        let mut first = [0.0; 13];
+        assert_eq!(stream.read_interleaved(&mut first, 13).frames_read, 13);
+        assert_eq!(first, std::array::from_fn(|frame| frame as f32 / 2048.0));
+        assert_eq!(set.pump_round(false), 13);
+        assert_eq!(monitor.buffered_frames(), 34);
+        assert_eq!(set.pump_round(true), 67);
+        assert_eq!(monitor.buffered_frames(), 101);
+        let mut rest = [0.0; 101];
+        assert_eq!(stream.read_interleaved(&mut rest, 101).frames_read, 101);
+        assert_eq!(
+            rest,
+            std::array::from_fn(|frame| (frame + 13) as f32 / 2048.0)
+        );
+    }
+}
+
+#[test]
+fn reaching_eof_exactly_at_the_refill_target_publishes_completion_without_another_round() {
+    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(1, AudioDiagnostics::default());
+    let (producer, consumer) = streaming_voice_with_latency(1000, 1, 101).unwrap();
+    set.open(StreamRequest {
+        restart: None,
+        buffers: crate::StreamBufferOptions {
+            ring_ms: 101,
+            decode_frames: 128,
+            refill_percent: 33,
+            prebuffer_percent: 33,
+        },
+        source: source(34, 1000),
+        codec: AudioCodec::Wav,
+        source_rate: 1000,
+        start_frame: 0,
+        looping: false,
+        loop_region: None,
+        release: None,
+        producer,
+        permit: StreamPermit::acquire(&count, 1).unwrap(),
+    });
+    let mut stream = consumer.claim().unwrap();
+    for _ in 0..34 {
+        assert_eq!(set.pump(1, false), 1);
+    }
+    let mut output = [0.0; 34];
+    let result = stream.read_interleaved(&mut output, 34);
+    assert_eq!(result.frames_read, 34);
+    assert_eq!(result.status, StreamingReadStatus::Ended);
+    assert_eq!(output, std::array::from_fn(|frame| frame as f32 / 34.0));
+    assert_eq!(stream.underrun_frames(), 0);
 }
 
 #[test]

@@ -72,8 +72,7 @@ impl AudioState {
                     codec: *codec,
                     source_rate: clip.sample_rate,
                     channels: clip.channels,
-                    latency_ms: self.runtime_config.stream_ring_ms,
-                    decode_frames: self.runtime_config.stream_decode_frames,
+                    buffers: self.stream_buffers(),
                     start_frame: start.start_frame,
                     looping: start.looping,
                     loop_region: start.loop_region.clone(),
@@ -111,10 +110,7 @@ impl AudioState {
             .as_deref()
             .map(|driver| crate::stream::restart::GraphStreamContext {
                 driver,
-                buffers: crate::StreamBufferOptions {
-                    ring_ms: self.runtime_config.stream_ring_ms,
-                    decode_frames: self.runtime_config.stream_decode_frames,
-                },
+                buffers: self.stream_buffers(),
             });
         let mut renderer = graph.0.instantiate(context)?;
         renderer

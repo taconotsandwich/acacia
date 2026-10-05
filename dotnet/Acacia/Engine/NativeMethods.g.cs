@@ -3223,7 +3223,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Set ring capacity (1..10000 ms) and decoder refill size (128..16384 frames) for future opens, seeks, and loop edits. Running decoders retain their buffers.</summary>
+    /// <summary>Set ring capacity, decode quantum, realtime refill target and prebuffer threshold for future opens, seeks and loop edits. Running decoders retain their policy.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_stream_buffers")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_set_stream_buffers_native(IntPtr options);

@@ -54,6 +54,7 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
         buffers: StreamBufferOptions {
             ring_ms: 100,
             decode_frames: 128,
+            ..Default::default()
         },
     };
     let (clip, expected) = clip(500, 1000);
@@ -115,6 +116,7 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
         buffers: StreamBufferOptions {
             ring_ms: 100,
             decode_frames: 128,
+            ..Default::default()
         },
     };
     for frames in [0, 7, 100, 213] {
@@ -246,6 +248,7 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
         buffers: StreamBufferOptions {
             ring_ms: 20,
             decode_frames: 128,
+            ..Default::default()
         },
     };
     let (streamed, samples) = clip(2000, 44_100);

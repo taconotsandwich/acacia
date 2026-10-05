@@ -93,6 +93,7 @@ pub(crate) fn streaming_voice_with_capacity(
         StreamingVoiceProducer {
             buffer: Arc::clone(&buffer),
             resize_pending: false,
+            prebuffer_percent: crate::stream::buffers::default_prebuffer_percent(),
             ring: Arc::clone(&ring),
             write_position: 0,
             generation: INITIAL_GENERATION,
@@ -108,4 +109,20 @@ pub(crate) fn streaming_voice_with_capacity(
             buffer: Box::new(buffer),
         },
     ))
+}
+
+impl StreamingVoiceProducer {
+    pub(crate) fn set_prebuffer_percent(&mut self, percent: u32) {
+        self.prebuffer_percent = percent;
+        if self.buffered_frames() >= self.prebuffer_frames() {
+            self.prime();
+        }
+    }
+
+    pub(crate) fn prebuffer_frames(&self) -> usize {
+        crate::stream::buffers::threshold_frames(
+            self.buffer.capacity_frames,
+            self.prebuffer_percent,
+        )
+    }
 }

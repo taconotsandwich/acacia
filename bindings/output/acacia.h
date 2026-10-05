@@ -599,6 +599,8 @@ struct acacia_audio_geometry_occlusion_options {
 struct acacia_audio_stream_buffer_options {
     uint32_t ring_ms;
     uint32_t decode_frames;
+    uint32_t refill_percent;
+    uint32_t prebuffer_percent;
 };
 
 struct acacia_audio_granular_options {

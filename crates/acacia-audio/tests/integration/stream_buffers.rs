@@ -8,35 +8,75 @@ use super::support::kept;
 const BLANK: FfiAudioStreamBufferOptions = FfiAudioStreamBufferOptions {
     ring_ms: 0,
     decode_frames: 0,
+    refill_percent: 0,
+    prebuffer_percent: 0,
 };
 
-fn read() -> (StatusCode, (u32, u32)) {
+fn read() -> (StatusCode, (u32, u32, u32, u32)) {
     let (status, value) = kept(BLANK, |out| acacia_audio_get_stream_buffers(out));
-    (status, (value.ring_ms, value.decode_frames))
+    (
+        status,
+        (
+            value.ring_ms,
+            value.decode_frames,
+            value.refill_percent,
+            value.prebuffer_percent,
+        ),
+    )
 }
 
 #[test]
 fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomically() {
     let (mut world, rx) = super::support::voice_world();
     enter_world(&mut world, |_| {
-        assert_eq!(read(), (StatusCode::Ok, (1500, 1024)));
-        for (ring_ms, decode_frames) in [(1, 128), (10_000, 16_384), (25, 2048)] {
+        let (status, (ring_ms, decode_frames, ..)) = read();
+        assert_eq!(
+            (status, ring_ms, decode_frames),
+            (StatusCode::Ok, 1500, 1024)
+        );
+        for (ring_ms, decode_frames, refill_percent, prebuffer_percent) in [
+            (1, 128, 1, 0),
+            (10_000, 16_384, 100, 100),
+            (25, 2048, 73, 51),
+        ] {
             let options = FfiAudioStreamBufferOptions {
                 ring_ms,
                 decode_frames,
+                refill_percent,
+                prebuffer_percent,
             };
             assert_eq!(
                 acacia_audio_set_stream_buffers(Some(&options)),
                 StatusCode::Ok
             );
-            assert_eq!(read(), (StatusCode::Ok, (ring_ms, decode_frames)));
+            assert_eq!(
+                read(),
+                (
+                    StatusCode::Ok,
+                    (ring_ms, decode_frames, refill_percent, prebuffer_percent)
+                )
+            );
+        }
+        for (refill_percent, prebuffer_percent) in [(0, 0), (101, 25), (50, 51), (100, 101)] {
+            let invalid = FfiAudioStreamBufferOptions {
+                ring_ms: 25,
+                decode_frames: 2048,
+                refill_percent,
+                prebuffer_percent,
+            };
+            assert_eq!(
+                acacia_audio_set_stream_buffers(Some(&invalid)),
+                StatusCode::InvalidArgument
+            );
         }
         for (ring_ms, decode_frames) in [(0, 128), (10_001, 128), (25, 0), (25, 127), (25, 16_385)]
         {
             assert_eq!(
                 acacia_audio_set_stream_buffers(Some(&FfiAudioStreamBufferOptions {
                     ring_ms,
-                    decode_frames
+                    decode_frames,
+                    refill_percent: 50,
+                    prebuffer_percent: 25,
                 })),
                 StatusCode::InvalidArgument
             );
@@ -49,7 +89,7 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
             acacia_audio_get_stream_buffers(Out::null()),
             StatusCode::InvalidArgument
         );
-        assert_eq!(read(), (StatusCode::Ok, (25, 2048)));
+        assert_eq!(read(), (StatusCode::Ok, (25, 2048, 73, 51)));
     })
     .expect("no world is bound");
     assert!(rx.is_empty());
@@ -77,6 +117,7 @@ fn changed_policy_applies_to_future_opens_and_seeks_without_resizing_old_streams
         .set_stream_buffers(StreamBufferOptions {
             ring_ms: 10,
             decode_frames: 128,
+            ..Default::default()
         })
         .unwrap();
     let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
@@ -91,6 +132,7 @@ fn changed_policy_applies_to_future_opens_and_seeks_without_resizing_old_streams
         .set_stream_buffers(StreamBufferOptions {
             ring_ms: 20,
             decode_frames: 4096,
+            ..Default::default()
         })
         .unwrap();
     audio.play(&clip, &PlayOptions::default()).unwrap();

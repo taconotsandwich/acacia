@@ -6,7 +6,16 @@ internal static class StreamProfile
     internal static void Check(TestContext test, string path)
     {
         AudioBank bank = AudioBanks.Create("stream-profile-acceptance");
+        AudioStreamBufferOptions originalBuffers = Audio.StreamBuffers;
         try {
+            AudioMixerSettings settings = ProjectSettings.Get<AudioMixerSettings>();
+            Expect.Equal(settings.stream_refill_percent, (int)originalBuffers.RefillPercent);
+            Expect.Equal(settings.stream_prebuffer_percent, (int)originalBuffers.PrebufferPercent);
+            var buffers = new AudioStreamBufferOptions {
+                RingMs = 1, DecodeFrames = 128, RefillPercent = 73, PrebufferPercent = 51,
+            };
+            Audio.StreamBuffers = buffers;
+            Expect.Equal(buffers, Audio.StreamBuffers);
             var options = new AudioBankLoadOptions(AudioCodec.Wav, AudioClipLoadType.Streaming, 0);
             bank.LoadClip("file", path, options);
             AudioDiagnostics beforeFile = Audio.Diagnostics;
@@ -32,9 +41,13 @@ internal static class StreamProfile
                 ["processing_max_micros"] = file.StreamProcessingMaxMicros,
                 ["io_max_micros"] = file.StreamIoMaxMicros,
                 ["cost_resets_verified"] = true,
+                ["refill_percent"] = buffers.RefillPercent,
+                ["prebuffer_percent"] = buffers.PrebufferPercent,
+                ["ring_ms"] = buffers.RingMs,
             });
         }
         finally {
+            Audio.StreamBuffers = originalBuffers;
             bank.Unload();
         }
     }

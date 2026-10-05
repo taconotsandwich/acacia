@@ -32,6 +32,8 @@ public sealed class AudioMixerSettingsTests : IDisposable
             virtual_voices = 8
             stream_ring_ms = 750
             stream_decode_frames = 2048
+            stream_refill_percent = 73
+            stream_prebuffer_percent = 51
             max_stream_voices = 4
             spatializer = "Hrtf"
             output_device = "coreaudio:headphones"
@@ -50,6 +52,8 @@ public sealed class AudioMixerSettingsTests : IDisposable
         Assert.Equal(8, settings.virtual_voices);
         Assert.Equal(750, settings.stream_ring_ms);
         Assert.Equal(2048, settings.stream_decode_frames);
+        Assert.Equal(73, settings.stream_refill_percent);
+        Assert.Equal(51, settings.stream_prebuffer_percent);
         Assert.Equal(4, settings.max_stream_voices);
         Assert.Equal("coreaudio:headphones", settings.output_device);
         Assert.Equal(AudioBackend.CoreAudio, settings.output_backend);

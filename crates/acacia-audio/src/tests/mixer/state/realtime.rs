@@ -164,12 +164,15 @@ fn mixed_plays(default_mix_matrix: Option<crate::ChannelMixMatrix>) {
             } else {
                 let (stream, release) = driver
                     .open(StreamOpen {
-                        decode_frames: 1024,
                         source: encoded.clone(),
                         codec: crate::AudioCodec::Wav,
                         source_rate: 44_100,
                         channels: 2,
-                        latency_ms: 1_500,
+                        buffers: crate::StreamBufferOptions {
+                            ring_ms: 1_500,
+                            decode_frames: 1024,
+                            ..Default::default()
+                        },
                         start_frame: 0,
                         looping: true,
                         loop_region: None,

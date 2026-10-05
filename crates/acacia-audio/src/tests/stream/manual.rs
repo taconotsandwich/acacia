@@ -18,6 +18,7 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
         buffers: StreamBufferOptions {
             ring_ms: 1,
             decode_frames: 128,
+            ..Default::default()
         },
     };
     let (streamed, samples) = clip(4096, 44_100);

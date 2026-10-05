@@ -14,7 +14,10 @@ fn file_decoding_reports_io_and_memory_decoding_does_not() {
         let (producer, consumer) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
         set.open(StreamRequest {
             restart: None,
-            decode_frames: 1024,
+            buffers: crate::StreamBufferOptions {
+                decode_frames: 1024,
+                ..Default::default()
+            },
             source: if from_file {
                 StreamSource::Path(file.path().into())
             } else {
@@ -114,7 +117,10 @@ fn symphonia_file_decoding_and_seeking_report_io_separately_from_memory() {
             let (producer, consumer) = streaming_voice_with_latency(44_100, 2, 100).unwrap();
             set.open(StreamRequest {
                 restart: None,
-                decode_frames: 1024,
+                buffers: crate::StreamBufferOptions {
+                    decode_frames: 1024,
+                    ..Default::default()
+                },
                 source: if from_file {
                     StreamSource::Path(file.path().into())
                 } else {

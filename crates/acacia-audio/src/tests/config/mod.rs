@@ -87,6 +87,8 @@ fn serde_round_trip() {
         command_queue_capacity: 128,
         stream_ring_ms: 750,
         stream_decode_frames: 2048,
+        stream_refill_percent: 73,
+        stream_prebuffer_percent: 51,
         max_stream_voices: 8,
         speed_of_sound: 340.0,
         buses: vec![BusConfig {
@@ -99,6 +101,31 @@ fn serde_round_trip() {
     let json = serde_json::to_string(&config).unwrap();
     let deserialized: AudioConfig = serde_json::from_str(&json).unwrap();
     assert_eq!(config, deserialized);
+}
+
+#[test]
+fn settings_preserve_stream_thresholds_and_reject_unreachable_prebuffering() {
+    let table: Table =
+        toml::from_str("stream_refill_percent = 73\nstream_prebuffer_percent = 51").unwrap();
+    let config = AudioConfig::from_value_table(&table).unwrap();
+    assert_eq!(
+        (
+            config.stream_refill_percent,
+            config.stream_prebuffer_percent
+        ),
+        (73, 51)
+    );
+    assert_eq!(
+        AudioConfig::from_value_table(&config.to_value_table().unwrap()).unwrap(),
+        config
+    );
+    for (refill, prebuffer) in [(0, 0), (101, 25), (50, 51), (100, 101)] {
+        let table: Table = toml::from_str(&format!(
+            "stream_refill_percent = {refill}\nstream_prebuffer_percent = {prebuffer}"
+        ))
+        .unwrap();
+        assert!(AudioConfig::from_value_table(&table).is_err());
+    }
 }
 
 #[test]

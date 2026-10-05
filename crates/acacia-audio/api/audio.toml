@@ -340,6 +340,8 @@ csharp_name = "FfiAudioStreamBufferOptions"
 fields = [
     { name = "ring_ms", type = "u32" },
     { name = "decode_frames", type = "u32" },
+    { name = "refill_percent", type = "u32" },
+    { name = "prebuffer_percent", type = "u32" },
 ]
 
 [[functions]]
@@ -354,7 +356,7 @@ name = "acacia_audio_set_stream_buffers"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [{ name = "options", type = "*const AudioStreamBufferOptions" }]
-doc = "Set ring capacity (1..10000 ms) and decoder refill size (128..16384 frames) for future opens, seeks, and loop edits. Running decoders retain their buffers."
+doc = "Set ring capacity, decode quantum, realtime refill target and prebuffer threshold for future opens, seeks and loop edits. Running decoders retain their policy."
 
 [[types]]
 name = "AudioGranularOptions"

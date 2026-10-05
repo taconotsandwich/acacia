@@ -26,6 +26,8 @@ public class AudioMixerSettings : AcaciaData, ISerializationCallbacks
     public int stream_ring_ms = 1500;
 
     public int stream_decode_frames = 1024;
+    public int stream_refill_percent = 50;
+    public int stream_prebuffer_percent = 25;
 
     public int max_stream_voices = 16;
 

@@ -41,7 +41,10 @@ fn enqueue(
     let permit = StreamPermit::acquire(count, 1).unwrap();
     set.open(StreamRequest {
         restart: None,
-        decode_frames: 1024,
+        buffers: crate::StreamBufferOptions {
+            decode_frames: 1024,
+            ..Default::default()
+        },
         source: source(frames, rate),
         codec: AudioCodec::Wav,
         source_rate: rate,

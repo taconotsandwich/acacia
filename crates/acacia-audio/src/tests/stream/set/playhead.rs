@@ -30,7 +30,13 @@ fn open(
     };
     set.open(StreamRequest {
         restart: None,
-        decode_frames: 1024,
+        buffers: crate::StreamBufferOptions {
+            decode_frames: 1024,
+            // The synchronous fixture refills between 64-frame callbacks; its
+            // 100-frame ring must target enough PCM to cover the whole callback.
+            refill_percent: 100,
+            ..Default::default()
+        },
         source: source(FRAMES, RATE),
         codec: AudioCodec::Wav,
         source_rate: RATE,

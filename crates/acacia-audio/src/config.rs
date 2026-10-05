@@ -38,6 +38,10 @@ pub struct AudioConfig {
     pub stream_ring_ms: u32,
     #[serde(default = "crate::stream::buffers::default_decode_frames")]
     pub stream_decode_frames: u32,
+    #[serde(default = "crate::stream::buffers::default_refill_percent")]
+    pub stream_refill_percent: u32,
+    #[serde(default = "crate::stream::buffers::default_prebuffer_percent")]
+    pub stream_prebuffer_percent: u32,
     pub max_stream_voices: u32,
     pub speed_of_sound: f32,
     #[serde(default)]
@@ -75,6 +79,8 @@ impl Default for AudioConfig {
             command_queue_capacity: 4096,
             stream_ring_ms: 1500,
             stream_decode_frames: crate::stream::buffers::default_decode_frames(),
+            stream_refill_percent: crate::stream::buffers::default_refill_percent(),
+            stream_prebuffer_percent: crate::stream::buffers::default_prebuffer_percent(),
             max_stream_voices: 16,
             speed_of_sound: 343.0,
             spatializer: Default::default(),
@@ -183,6 +189,8 @@ impl AudioConfig {
         crate::StreamBufferOptions {
             ring_ms: self.stream_ring_ms,
             decode_frames: self.stream_decode_frames,
+            refill_percent: self.stream_refill_percent,
+            prebuffer_percent: self.stream_prebuffer_percent,
         }
         .validate()
         .map_err(|error| SettingsError::InvalidValue {

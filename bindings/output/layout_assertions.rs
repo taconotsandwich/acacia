@@ -64,9 +64,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioBusCpuCost, exclusive_measurements) == 40);
     assert!(std::mem::offset_of!(FfiAudioBusCpuCost, inclusive_window) == 48);
     assert!(std::mem::offset_of!(FfiAudioBusCpuCost, inclusive_measurements) == 56);
-    assert!(std::mem::size_of::<FfiAudioStreamBufferOptions>() == 8);
+    assert!(std::mem::size_of::<FfiAudioStreamBufferOptions>() == 16);
     assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, ring_ms) == 0);
     assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, decode_frames) == 4);
+    assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, refill_percent) == 8);
+    assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, prebuffer_percent) == 12);
     assert!(std::mem::size_of::<FfiAudioGranularOptions>() == 56);
     assert!(std::mem::offset_of!(FfiAudioGranularOptions, grains_per_second) == 0);
     assert!(std::mem::offset_of!(FfiAudioGranularOptions, grain_seconds) == 4);
