@@ -74,6 +74,7 @@ impl EffectChain {
         for &index in self.order.slots() {
             let bypass = self.bypass[index];
             if let Some(effect) = &mut self.slots[index] {
+                let window = meters.map_or(0, |meters| meters[index].cost.window());
                 let stopwatch = Stopwatch::start();
                 if !bypass {
                     effect.process(
@@ -83,7 +84,7 @@ impl EffectChain {
                     );
                 }
                 if let Some(meters) = meters {
-                    meters[index].cost.record(stopwatch.elapsed());
+                    meters[index].cost.record(window, stopwatch.elapsed());
                     meters[index].report_latency(if bypass {
                         0
                     } else {

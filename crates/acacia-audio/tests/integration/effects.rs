@@ -6,7 +6,9 @@ use acacia_ecs::World;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiAudioCpuCost, FfiAudioEffectHandle, StatusCode};
+use acacia_scripting_core::{
+    FfiAudioBusCpuCost, FfiAudioCpuCost, FfiAudioEffectHandle, StatusCode,
+};
 
 use super::support::kept;
 
@@ -108,12 +110,51 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
         let untouched = FfiAudioCpuCost {
             avg_micros: 99,
             max_micros: 99,
+            window: 99,
+            measurements: 99,
         };
+        let (status, cost) = kept(untouched, |out| acacia_audio_effect_get_cost(effect, out));
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!((cost.window, cost.measurements), (0, 0));
+        assert_eq!(acacia_audio_effect_reset_cost(effect), StatusCode::Ok);
+        assert_eq!(acacia_audio_reset_costs(), StatusCode::Ok);
+        assert_eq!(acacia_audio_mixer_reset_costs(), StatusCode::Ok);
+        let (status, cost) = kept(untouched, |out| acacia_audio_effect_get_cost(effect, out));
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!((cost.window, cost.measurements), (2, 0));
+        assert_eq!(acacia_audio_mixer_reset_bus_cost(0), StatusCode::Ok);
         assert_eq!(
-            kept(untouched, |out| acacia_audio_effect_get_cost(effect, out)).0,
-            StatusCode::Ok
+            acacia_audio_mixer_reset_bus_cost(u32::MAX),
+            StatusCode::InvalidArgument
+        );
+        let marked = FfiAudioBusCpuCost {
+            exclusive_avg_micros: 99,
+            exclusive_max_micros: 99,
+            inclusive_avg_micros: 99,
+            inclusive_max_micros: 99,
+            exclusive_window: 99,
+            exclusive_measurements: 99,
+            inclusive_window: 99,
+            inclusive_measurements: 99,
+        };
+        let (status, bus_cost) = kept(marked, |out| acacia_audio_mixer_get_bus_cost(0, out));
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            (bus_cost.exclusive_window, bus_cost.inclusive_window),
+            (2, 2)
+        );
+        assert_eq!(
+            (
+                bus_cost.exclusive_measurements,
+                bus_cost.inclusive_measurements
+            ),
+            (0, 0)
         );
         assert_eq!(acacia_audio_effect_remove(effect), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_effect_reset_cost(effect),
+            StatusCode::InvalidArgument
+        );
         let (status, queried) = kept(blank, |out| {
             acacia_audio_voice_add_effect(voice.0, DspEffectKind::Gain as u8, out)
         });
@@ -303,6 +344,8 @@ fn effect_cost_reads_an_occupied_slot_and_refuses_the_rest_without_writing() {
     let untouched = FfiAudioCpuCost {
         avg_micros: 7,
         max_micros: 7,
+        window: 7,
+        measurements: 7,
     };
     let slot = enter_world(&mut world, |_| {
         let (status, slot) = kept(UNSET, |out| {
@@ -340,7 +383,9 @@ fn effect_cost_reads_an_occupied_slot_and_refuses_the_rest_without_writing() {
                 StatusCode::Ok,
                 FfiAudioCpuCost {
                     avg_micros: 0,
-                    max_micros: 0
+                    max_micros: 0,
+                    window: 0,
+                    measurements: 0,
                 }
             ),
             "nothing has rendered"
@@ -352,6 +397,16 @@ fn effect_cost_reads_an_occupied_slot_and_refuses_the_rest_without_writing() {
         kept(untouched, |out| acacia_audio_effect_get_cost(slot, out)),
         (StatusCode::InternalError, untouched)
     );
+    assert_eq!(
+        acacia_audio_effect_reset_cost(slot),
+        StatusCode::InternalError
+    );
+    assert_eq!(
+        acacia_audio_mixer_reset_bus_cost(0),
+        StatusCode::InternalError
+    );
+    assert_eq!(acacia_audio_reset_costs(), StatusCode::InternalError);
+    assert_eq!(acacia_audio_mixer_reset_costs(), StatusCode::InternalError);
 }
 
 #[test]

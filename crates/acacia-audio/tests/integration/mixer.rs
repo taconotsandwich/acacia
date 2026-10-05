@@ -20,6 +20,10 @@ fn bus_cost_reads_valid_buses_without_writing_on_failure() {
         exclusive_max_micros: 0,
         inclusive_avg_micros: 0,
         inclusive_max_micros: 0,
+        exclusive_window: 0,
+        exclusive_measurements: 0,
+        inclusive_window: 0,
+        inclusive_measurements: 0,
     };
     let marked = FfiAudioBusCpuCost {
         inclusive_max_micros: 123,

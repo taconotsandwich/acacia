@@ -17,6 +17,7 @@ pub struct BusCpuCost {
 
 #[derive(Debug)]
 pub(crate) struct RenderProfile {
+    windows: [(u64, u64); 64],
     reachable: [u64; 64],
     exclusive: [u64; 64],
     inclusive: [u64; 64],
@@ -27,6 +28,7 @@ pub(crate) struct RenderProfile {
 impl Default for RenderProfile {
     fn default() -> Self {
         Self {
+            windows: [(0, 0); 64],
             reachable: [0; 64],
             exclusive: [0; 64],
             inclusive: [0; 64],
@@ -37,13 +39,17 @@ impl Default for RenderProfile {
 }
 
 impl RenderProfile {
-    pub(crate) fn begin(&mut self, layout: &GraphLayout) {
+    pub(crate) fn begin(&mut self, layout: &GraphLayout, buses: &[Bus]) {
         self.recording = true;
         self.count = layout.routes.len();
         self.exclusive.fill(0);
         self.inclusive.fill(0);
-        for index in 0..self.count {
+        for (index, bus) in buses.iter().enumerate().take(self.count) {
             self.reachable[index] = 1 << index;
+            self.windows[index] = (
+                bus.meter.exclusive_cost.window(),
+                bus.meter.inclusive_cost.window(),
+            );
         }
         for &source in layout.order[..self.count].iter().rev() {
             let source = usize::from(source);
@@ -66,9 +72,9 @@ impl RenderProfile {
         }
     }
 
-    pub(crate) fn begin_if_needed(&mut self, layout: &GraphLayout) {
+    pub(crate) fn begin_if_needed(&mut self, layout: &GraphLayout, buses: &[Bus]) {
         if !self.recording {
-            self.begin(layout);
+            self.begin(layout, buses);
         }
     }
 
@@ -99,12 +105,14 @@ impl RenderProfile {
 
     pub(crate) fn publish(&mut self, buses: &[Bus]) {
         for (index, bus) in buses.iter().enumerate() {
-            bus.meter
-                .exclusive_cost
-                .record(Duration::from_nanos(self.exclusive[index]));
-            bus.meter
-                .inclusive_cost
-                .record(Duration::from_nanos(self.inclusive[index]));
+            bus.meter.exclusive_cost.record(
+                self.windows[index].0,
+                Duration::from_nanos(self.exclusive[index]),
+            );
+            bus.meter.inclusive_cost.record(
+                self.windows[index].1,
+                Duration::from_nanos(self.inclusive[index]),
+            );
         }
         self.recording = false;
     }

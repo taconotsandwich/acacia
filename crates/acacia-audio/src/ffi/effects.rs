@@ -237,6 +237,14 @@ pub unsafe extern "C" fn acacia_audio_effect_get_error(
     .unwrap_or(-1)
 }
 
+/// Start a new cost window for the effect.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_effect_reset_cost(effect: FfiAudioEffectHandle) -> StatusCode {
+    with_effect!(effect, read, |owner| owner
+        .reset_effect_cost(effect.try_into()?))
+    .map_or_else(|status| status, |()| StatusCode::Ok)
+}
+
 /// What the effect costs the render thread per block.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_cost(
@@ -250,6 +258,8 @@ pub extern "C" fn acacia_audio_effect_get_cost(
         Ok(FfiAudioCpuCost {
             avg_micros: cost.avg_micros,
             max_micros: cost.max_micros,
+            window: cost.window,
+            measurements: cost.measurements,
         })
     });
     value::write(out, result)

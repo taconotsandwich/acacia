@@ -15,6 +15,9 @@ public readonly record struct AudioLatencyCompensationStatus(
 /// <summary>Typed access to audio mixer buses.</summary>
 public static partial class AudioMixer
 {
+    /// <summary>Reset all bus and bus-effect costs without changing signal meters or DSP state.</summary>
+    public static void ResetCosts() => AudioInterop.Check(
+        NativeMethods.acacia_audio_mixer_reset_costs(), "Audio mixer cost reset failed");
     /// <summary>Align audio routes to a fixed total DSP delay. Zero disables compensation.</summary>
     public static void SetLatencyCompensation(uint frames) =>
         AudioInterop.Check(NativeMethods.acacia_audio_mixer_set_latency_compensation(frames),

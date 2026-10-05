@@ -132,6 +132,12 @@ impl BusInfo {
         }
     }
 
+    /// Start new exclusive and inclusive cost windows without changing levels or DSP.
+    pub fn reset_cost(&self) {
+        self.meter.exclusive_cost.reset();
+        self.meter.inclusive_cost.reset();
+    }
+
     pub fn meter(&self) -> BusMeterSnapshot {
         self.meter.read()
     }

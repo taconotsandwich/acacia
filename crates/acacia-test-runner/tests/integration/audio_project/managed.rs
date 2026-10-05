@@ -72,6 +72,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
             assert!(cost["file_bytes"].as_u64().unwrap() > 0);
             assert_eq!(cost["memory_calls"], 0);
             assert_eq!(cost["memory_bytes"], 0);
+            assert_eq!(cost["cost_resets_verified"], true);
         }
     }
     if host == TestHost::Player {

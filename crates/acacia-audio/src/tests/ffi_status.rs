@@ -36,6 +36,10 @@ const SENTINEL: FfiAudioDiagnostics = FfiAudioDiagnostics {
     stream_io_max_micros: 17,
     stream_io_calls: 17,
     stream_io_bytes: 17,
+    render_window: 17,
+    render_measurements: 17,
+    stream_window: 17,
+    stream_measurements: 17,
 };
 
 #[test]
@@ -68,8 +72,9 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
         diagnostics.reject_scheduled();
         diagnostics.drop_command();
         diagnostics.record_callback_deadline_miss();
-        diagnostics.record_render_cost(Duration::from_micros(40), 480, 48_000);
+        diagnostics.record_render_cost(0, Duration::from_micros(40), 480, 48_000);
         diagnostics.record_stream_cost(
+            0,
             Duration::from_micros(120),
             crate::stream::io::IoCost {
                 elapsed: Duration::from_micros(80),
@@ -107,6 +112,8 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
         assert_eq!(out.stream_io_max_micros, 80);
         assert_eq!(out.stream_io_calls, 3);
         assert_eq!(out.stream_io_bytes, u64::from(u32::MAX) + 9);
+        assert_eq!((out.render_window, out.stream_window), (0, 0));
+        assert_eq!((out.render_measurements, out.stream_measurements), (1, 1));
     })
     .expect("no world is bound");
 }

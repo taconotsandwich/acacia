@@ -123,13 +123,16 @@ public readonly partial record struct AudioEffect
         }
     }
 
+    public void ResetCost() => AudioInterop.Check(
+        NativeMethods.acacia_audio_effect_reset_cost(RequireHandle()), "Audio effect cost reset failed");
+
     public unsafe AudioCpuCost Cost
     {
         get
         {
             FfiAudioCpuCost value;
             AudioInterop.Check(NativeMethods.acacia_audio_effect_get_cost(RequireHandle(), (IntPtr)(&value)), "Audio effect cost read failed");
-            return new AudioCpuCost(value.AvgMicros, value.MaxMicros);
+            return new AudioCpuCost(value.AvgMicros, value.MaxMicros, value.Window, value.Measurements);
         }
     }
 

@@ -54,7 +54,7 @@ fn inclusive_cost_counts_shared_audio_and_sidechain_dependencies_once_without_al
     let graph = &mut engine.graph;
     let costs = [13, 2, 3, 7, 11];
     let operations = measure_memory_operations(|| {
-        graph.profile.begin(&graph.layout);
+        graph.profile.begin(&graph.layout, &graph.buses);
         for (id, micros) in [(1, 10), (2, 5)] {
             graph.profile.voice(
                 engine.active_voices.get(&VoiceId(id)).unwrap(),
@@ -76,7 +76,7 @@ fn inclusive_cost_counts_shared_audio_and_sidechain_dependencies_once_without_al
     }
 
     // Starting another block discards the previous block's voice contributions.
-    graph.profile.begin_if_needed(&graph.layout);
+    graph.profile.begin_if_needed(&graph.layout, &graph.buses);
     for index in 0..graph.buses.len() {
         graph.profile.bus(index, Duration::ZERO);
     }
@@ -98,7 +98,7 @@ fn sparse_bus_ids_and_the_last_bus_use_layout_indices_for_costs() {
     let mut engine = MixerEngine::new_from_config(&config);
     voice(&mut engine, 1, 1062);
     let graph = &mut engine.graph;
-    graph.profile.begin(&graph.layout);
+    graph.profile.begin(&graph.layout, &graph.buses);
     graph.profile.voice(
         engine.active_voices.get(&VoiceId(1)).unwrap(),
         &graph.layout,
@@ -110,16 +110,64 @@ fn sparse_bus_ids_and_the_last_bus_use_layout_indices_for_costs() {
     assert_eq!(graph.buses[0].meter.inclusive_cost.read().avg_micros, 20);
     assert_eq!(
         graph.buses[1].meter.inclusive_cost.read(),
-        CpuCost::default()
+        CpuCost {
+            measurements: 1,
+            ..CpuCost::default()
+        }
     );
     graph.buses[63].meter.reset();
     assert_eq!(
         graph.buses[63].meter.inclusive_cost.read(),
-        CpuCost::default()
+        CpuCost {
+            window: 1,
+            ..CpuCost::default()
+        }
     );
     assert_eq!(
         graph.buses[63].meter.exclusive_cost.read(),
-        CpuCost::default()
+        CpuCost {
+            window: 1,
+            ..CpuCost::default()
+        }
     );
     assert_eq!(BusCpuCost::default().exclusive, CpuCost::default());
+}
+
+#[test]
+fn resetting_bus_cost_while_a_block_is_in_flight_discards_that_whole_block() {
+    let mut engine = MixerEngine::new_from_config(&config(vec![bus("Music")]));
+    let graph = &mut engine.graph;
+    graph.profile.begin(&graph.layout, &graph.buses);
+    graph.profile.bus(1, Duration::from_micros(100));
+    graph.buses[1].meter.exclusive_cost.reset();
+    graph.buses[1].meter.inclusive_cost.reset();
+    graph.profile.publish(&graph.buses);
+    let meter = &graph.buses[1].meter;
+    assert_eq!(
+        meter.exclusive_cost.read(),
+        CpuCost {
+            window: 1,
+            ..Default::default()
+        }
+    );
+    assert_eq!(
+        meter.inclusive_cost.read(),
+        CpuCost {
+            window: 1,
+            ..Default::default()
+        }
+    );
+    graph.profile.begin(&graph.layout, &graph.buses);
+    graph.profile.bus(1, Duration::from_micros(40));
+    graph.profile.publish(&graph.buses);
+    let value = graph.buses[1].meter.inclusive_cost.read();
+    assert_eq!(
+        (
+            value.window,
+            value.measurements,
+            value.avg_micros,
+            value.max_micros
+        ),
+        (1, 1, 40, 40)
+    );
 }

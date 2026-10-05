@@ -91,6 +91,10 @@ internal struct FfiAudioBusCpuCost
     public ulong ExclusiveMaxMicros;
     public ulong InclusiveAvgMicros;
     public ulong InclusiveMaxMicros;
+    public ulong ExclusiveWindow;
+    public ulong ExclusiveMeasurements;
+    public ulong InclusiveWindow;
+    public ulong InclusiveMeasurements;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -290,6 +294,10 @@ internal struct FfiAudioDiagnostics
     public ulong StreamIoMaxMicros;
     public ulong StreamIoCalls;
     public ulong StreamIoBytes;
+    public ulong RenderWindow;
+    public ulong RenderMeasurements;
+    public ulong StreamWindow;
+    public ulong StreamMeasurements;
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
@@ -509,6 +517,8 @@ internal struct FfiAudioCpuCost
 {
     public ulong AvgMicros;
     public ulong MaxMicros;
+    public ulong Window;
+    public ulong Measurements;
 }
 
 #endif

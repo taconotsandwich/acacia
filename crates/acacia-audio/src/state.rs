@@ -405,6 +405,17 @@ impl AudioState {
         control.current_generation() != self.runtime_generation
     }
 
+    /// Reset render, stream and voice-effect costs. Lifetime diagnostic counters
+    /// are preserved. Reset the AudioMixer separately to include bus costs.
+    pub fn reset_costs(&self) {
+        self.diagnostics.reset_costs();
+        for voice in self.tracked_voices.values() {
+            for effect in voice.monitor.effect_meters() {
+                effect.cost.reset();
+            }
+        }
+    }
+
     pub fn diagnostics(&self) -> AudioDiagnosticsSnapshot {
         self.diagnostics.snapshot()
     }

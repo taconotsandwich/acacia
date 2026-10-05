@@ -1,7 +1,7 @@
 //! Wall time the render thread spends, kept in atomics a control thread
 //! reads, like the level meters.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering, fence};
 use std::time::Duration;
 
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
@@ -14,9 +14,12 @@ use std::time::Instant;
 pub struct CpuCost {
     /// Moving average over roughly the last sixteen runs.
     pub avg_micros: u64,
-    /// The longest single run since the output started, or since the
-    /// effect went into its slot.
+    /// The longest run in the current measurement window.
     pub max_micros: u64,
+    /// Advances on explicit reset and when the underlying processor is rebuilt.
+    pub window: u64,
+    /// Number of completed measurements in this window, including zero durations.
+    pub measurements: u64,
 }
 
 /// Measures one section of the render thread.
@@ -60,22 +63,125 @@ unsafe extern "C" {
     fn now_millis() -> f64;
 }
 
-/// The running cost of one section, written by the render thread. The
-/// average is kept in nanoseconds so a steady cost is reached exactly
-/// instead of stalling short of it in whole microseconds.
+/// One producer records completed measurements. Resetting only advances the
+/// requested window, so a control thread never clears fields under that producer.
+/// Readers retry publication; the producer never waits or allocates.
+#[derive(Debug)]
+pub(crate) struct CostGroup<const N: usize> {
+    requested: AtomicU64,
+    published: AtomicU64,
+    sequence: AtomicU64,
+    values: [CostValues; N],
+}
+
 #[derive(Debug, Default)]
-pub(crate) struct CostMeter {
+struct CostValues {
+    measurements: AtomicU64,
     avg_nanos: AtomicU64,
     max_nanos: AtomicU64,
 }
 
-impl CostMeter {
-    /// Fold in one run: the first that takes measurable time seeds the
-    /// average, and each later one moves it a sixteenth of the way.
-    pub(crate) fn record(&self, elapsed: Duration) {
+pub(crate) type CostMeter = CostGroup<1>;
+
+impl<const N: usize> Default for CostGroup<N> {
+    fn default() -> Self {
+        Self {
+            requested: AtomicU64::new(0),
+            published: AtomicU64::new(0),
+            sequence: AtomicU64::new(0),
+            values: std::array::from_fn(|_| CostValues::default()),
+        }
+    }
+}
+
+impl<const N: usize> CostGroup<N> {
+    pub(crate) fn window(&self) -> u64 {
+        self.requested.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn reset(&self) -> u64 {
+        self.requested
+            .fetch_add(1, Ordering::AcqRel)
+            .wrapping_add(1)
+    }
+
+    pub(crate) fn record_all(&self, window: u64, elapsed: [Option<Duration>; N]) {
+        if window != self.window() {
+            return;
+        }
+        // Exactly one producer publishes; reset only advances the request.
+        self.sequence.fetch_add(1, Ordering::AcqRel);
+        // Pair with the reader's acquire fence through the atomic data fields.
+        fence(Ordering::Release);
+        let same = self.published.load(Ordering::Relaxed) == window;
+        for (value, elapsed) in self.values.iter().zip(elapsed) {
+            value.record(elapsed, same);
+        }
+        self.published.store(window, Ordering::Relaxed);
+        self.sequence.fetch_add(1, Ordering::Release);
+    }
+
+    pub(crate) fn read_all(&self) -> [CpuCost; N] {
+        loop {
+            let window = self.window();
+            let before = self.sequence.load(Ordering::Acquire);
+            if before & 1 != 0 {
+                std::hint::spin_loop();
+                continue;
+            }
+            let published = self.published.load(Ordering::Relaxed);
+            let values = std::array::from_fn(|index| self.values[index].read(window));
+            fence(Ordering::Acquire);
+            if before == self.sequence.load(Ordering::Relaxed) && window == self.window() {
+                return if published == window {
+                    values
+                } else {
+                    [CpuCost {
+                        window,
+                        ..CpuCost::default()
+                    }; N]
+                };
+            }
+        }
+    }
+}
+
+impl CostGroup<1> {
+    pub(crate) fn record(&self, window: u64, elapsed: Duration) {
+        self.record_all(window, [Some(elapsed)]);
+    }
+
+    pub(crate) fn read(&self) -> CpuCost {
+        self.read_all()[0]
+    }
+}
+
+impl CostValues {
+    fn record(&self, elapsed: Option<Duration>, same: bool) {
+        let Some(elapsed) = elapsed else {
+            if !same {
+                self.avg_nanos.store(0, Ordering::Relaxed);
+                self.max_nanos.store(0, Ordering::Relaxed);
+                self.measurements.store(0, Ordering::Relaxed);
+            }
+            return;
+        };
+        let max = if same {
+            self.max_nanos.load(Ordering::Relaxed)
+        } else {
+            0
+        };
+        let avg = if same {
+            self.avg_nanos.load(Ordering::Relaxed)
+        } else {
+            0
+        };
+        let count = if same {
+            self.measurements.load(Ordering::Relaxed)
+        } else {
+            0
+        };
         let nanos = u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX);
-        let max = self.max_nanos.load(Ordering::Relaxed);
-        let avg = self.avg_nanos.load(Ordering::Relaxed);
         let avg = if max == 0 {
             nanos
         } else if nanos >= avg {
@@ -85,18 +191,17 @@ impl CostMeter {
         };
         self.avg_nanos.store(avg, Ordering::Relaxed);
         self.max_nanos.store(max.max(nanos), Ordering::Relaxed);
+        self.measurements
+            .store(count.saturating_add(1), Ordering::Relaxed);
     }
 
-    pub(crate) fn read(&self) -> CpuCost {
+    fn read(&self, window: u64) -> CpuCost {
         CpuCost {
+            window,
+            measurements: self.measurements.load(Ordering::Relaxed),
             avg_micros: micros(self.avg_nanos.load(Ordering::Relaxed)),
             max_micros: micros(self.max_nanos.load(Ordering::Relaxed)),
         }
-    }
-
-    pub(crate) fn reset(&self) {
-        self.avg_nanos.store(0, Ordering::Relaxed);
-        self.max_nanos.store(0, Ordering::Relaxed);
     }
 }
 

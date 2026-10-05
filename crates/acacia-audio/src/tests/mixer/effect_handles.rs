@@ -17,6 +17,10 @@ fn handles_do_not_survive_runtime_recreation_or_effect_replacement() {
     assert!(recreated.set_effect_bypass(initial, true).is_err());
     assert!(recreated.remove_effect(initial).is_err());
     assert!(recreated.effect_cost(initial).is_none());
+    assert!(recreated.reset_effect_cost(initial).is_err());
+    let before = recreated.effect_cost(current).unwrap().window;
+    recreated.reset_effect_cost(current).unwrap();
+    assert_eq!(recreated.effect_cost(current).unwrap().window, before + 1);
     assert!(rx.try_recv().is_err());
     assert_eq!(
         recreated

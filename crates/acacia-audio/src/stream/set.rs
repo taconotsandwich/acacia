@@ -119,6 +119,7 @@ impl OpenStream {
 }
 
 pub(crate) struct StreamSet {
+    pending_open_window: u64,
     pending_open_cost: Duration,
     pending_open_io: IoCost,
     slots: Box<[Option<OpenStream>]>,
@@ -129,6 +130,7 @@ pub(crate) struct StreamSet {
 impl StreamSet {
     pub(crate) fn new(capacity: usize, diagnostics: AudioDiagnostics) -> Self {
         Self {
+            pending_open_window: diagnostics.stream_window(),
             pending_open_cost: Duration::ZERO,
             pending_open_io: IoCost::default(),
             slots: (0..capacity.max(1)).map(|_| None).collect(),
@@ -138,6 +140,8 @@ impl StreamSet {
     }
 
     pub(crate) fn open(&mut self, request: StreamRequest) {
+        let window = self.diagnostics.stream_window();
+        self.advance_cost_window(window);
         let io = IoMeasure::start();
         let stopwatch = Stopwatch::start();
         if request.producer.consumer_released()
@@ -158,10 +162,22 @@ impl StreamSet {
         self.pending_open_io.add(io.finish());
     }
 
+    fn advance_cost_window(&mut self, window: u64) {
+        if self.pending_open_window != window {
+            self.pending_open_cost = Duration::ZERO;
+            self.pending_open_io.elapsed = Duration::ZERO;
+            self.pending_open_window = window;
+        }
+    }
+
     pub(crate) fn pump(&mut self, mut budget_frames: usize, manual: bool) -> usize {
+        let window = self.diagnostics.stream_window();
+        self.advance_cost_window(window);
         let io = IoMeasure::start();
         let stopwatch = Stopwatch::start();
-        let had_work = !self.pending_open_cost.is_zero() || self.slots.iter().any(Option::is_some);
+        let had_work = !self.pending_open_cost.is_zero()
+            || self.pending_open_io.calls != 0
+            || self.slots.iter().any(Option::is_some);
         let initial_budget = budget_frames;
         for offset in 0..self.slots.len() {
             let index = (self.next + offset) % self.slots.len();
@@ -188,7 +204,8 @@ impl StreamSet {
             let elapsed = opening.saturating_add(stopwatch.elapsed());
             let mut measured = std::mem::take(&mut self.pending_open_io);
             measured.add(io.finish());
-            self.diagnostics.record_stream_cost(elapsed, measured);
+            self.diagnostics
+                .record_stream_cost(window, elapsed, measured);
         }
         initial_budget - budget_frames
     }

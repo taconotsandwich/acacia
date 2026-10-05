@@ -31,11 +31,52 @@ internal static class StreamProfile
                 ["stream_max_micros"] = file.StreamMaxMicros,
                 ["processing_max_micros"] = file.StreamProcessingMaxMicros,
                 ["io_max_micros"] = file.StreamIoMaxMicros,
+                ["cost_resets_verified"] = true,
             });
         }
         finally {
             bank.Unload();
         }
+    }
+
+    private static void CheckCostResets(AudioVoice voice)
+    {
+        AudioEffect effect = voice.AddEffect(AudioEffectType.Gain);
+        AudioBus bus = AudioMixer.MasterBus;
+        double start = Audio.DspTime;
+        Expect.SequenceEqual(new float[] { 0.125f, -0.25f }, Audio.Render(1));
+        AudioCpuCost beforeEffect = effect.Cost;
+        Expect.True(beforeEffect.Measurements > 0);
+        effect.ResetCost();
+        Expect.Equal(new AudioCpuCost(0, 0, beforeEffect.Window + 1, 0), effect.Cost);
+        Expect.SequenceEqual(new float[] { 0.125f, -0.25f }, Audio.Render(1));
+        Expect.Equal(1ul, effect.Cost.Measurements);
+        AudioBusCpuCost beforeBus = bus.Cost;
+        bus.ResetCost();
+        Expect.Equal(new AudioCpuCost(0, 0, beforeBus.Exclusive.Window + 1, 0), bus.Cost.Exclusive);
+        Expect.Equal(new AudioCpuCost(0, 0, beforeBus.Inclusive.Window + 1, 0), bus.Cost.Inclusive);
+        AudioDiagnostics before = Audio.Diagnostics;
+        beforeEffect = effect.Cost;
+        Audio.ResetCosts();
+        AudioDiagnostics reset = Audio.Diagnostics;
+        Expect.Equal(before.RenderWindow + 1, reset.RenderWindow);
+        Expect.Equal(before.StreamWindow + 1, reset.StreamWindow);
+        Expect.Equal(0ul, reset.RenderMeasurements);
+        Expect.Equal(0ul, reset.StreamMeasurements);
+        Expect.Equal(before.StreamIoCalls, reset.StreamIoCalls);
+        Expect.Equal(before.StreamIoBytes, reset.StreamIoBytes);
+        Expect.Equal(before.CommandsDropped, reset.CommandsDropped);
+        Expect.Equal(new AudioCpuCost(0, 0, beforeEffect.Window + 1, 0), effect.Cost);
+        Expect.Equal(beforeBus.Exclusive.Window + 1, bus.Cost.Exclusive.Window);
+        AudioMixer.ResetCosts();
+        Expect.Equal(beforeBus.Exclusive.Window + 2, bus.Cost.Exclusive.Window);
+        Expect.Equal(0ul, bus.Cost.Exclusive.Measurements);
+        Expect.Equal(0f, effect.GetParameter(0));
+        Expect.Equal(0ul, effect.LatencyFrames);
+        Expect.SequenceEqual(new float[] { 0.125f, -0.25f }, Audio.Render(1));
+        Expect.Equal(1ul, effect.Cost.Measurements);
+        Expect.Equal(1ul, Audio.Diagnostics.RenderMeasurements);
+        Expect.Near(start + 3.0 / 48_000, Audio.DspTime, 1e-12);
     }
 
     private static void Drain(AudioBank bank, string name)
@@ -44,6 +85,7 @@ internal static class StreamProfile
         AudioVoice voice = Audio.Play(clip.Asset, new AudioPlayOptions { Volume = 0 });
         using AudioVoiceMonitor monitor = voice.GetMonitor();
         try {
+            CheckCostResets(voice);
             for (int block = 0; block < 128 && !monitor.Read().IsTerminal; block++)
                 Audio.Render(1024);
             Expect.Equal(AudioRenderState.Finished, monitor.Read().State);

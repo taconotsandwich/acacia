@@ -55,6 +55,7 @@ impl MixerEngine {
     /// Oversized callbacks are processed as consecutive `max_frames` chunks.
     /// A rendered block records its wall time in the diagnostics.
     pub fn render(&mut self, output: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+        let cost_window = self.diagnostics.render_window();
         let stopwatch = Stopwatch::start();
         self.reclaimer.retry_pending();
         output.fill(0.0);
@@ -121,8 +122,12 @@ impl MixerEngine {
             frame_offset += chunk_frames;
         }
         self.reclaimer.retry_pending();
-        self.diagnostics
-            .record_render_cost(stopwatch.elapsed(), render_frames, sample_rate);
+        self.diagnostics.record_render_cost(
+            cost_window,
+            stopwatch.elapsed(),
+            render_frames,
+            sample_rate,
+        );
         self.command_position.finish_render(ticket);
     }
 
@@ -145,7 +150,9 @@ impl MixerEngine {
         self.graph.solo =
             crate::mixer::solo::SoloRouting::prepare(&self.graph, &self.active_voices);
         let solo = self.graph.solo;
-        self.graph.profile.begin(&self.graph.layout);
+        self.graph
+            .profile
+            .begin(&self.graph.layout, &self.graph.buses);
         let sample_count = frames * channels;
         for bus in &mut self.graph.buses {
             bus.mix_buffer[..sample_count].fill(0.0);

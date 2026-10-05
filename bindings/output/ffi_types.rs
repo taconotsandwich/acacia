@@ -114,6 +114,10 @@ pub struct FfiAudioBusCpuCost {
     pub exclusive_max_micros: u64,
     pub inclusive_avg_micros: u64,
     pub inclusive_max_micros: u64,
+    pub exclusive_window: u64,
+    pub exclusive_measurements: u64,
+    pub inclusive_window: u64,
+    pub inclusive_measurements: u64,
 }
 
 #[repr(C)]
@@ -313,6 +317,10 @@ pub struct FfiAudioDiagnostics {
     pub stream_io_max_micros: u64,
     pub stream_io_calls: u64,
     pub stream_io_bytes: u64,
+    pub render_window: u64,
+    pub render_measurements: u64,
+    pub stream_window: u64,
+    pub stream_measurements: u64,
 }
 
 #[repr(C)]
@@ -507,6 +515,8 @@ pub struct FfiAudioBusMeter {
 pub struct FfiAudioCpuCost {
     pub avg_micros: u64,
     pub max_micros: u64,
+    pub window: u64,
+    pub measurements: u64,
 }
 
 #[repr(C)]

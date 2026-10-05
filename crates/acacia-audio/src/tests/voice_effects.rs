@@ -351,3 +351,24 @@ fn voice_convolution_loads_assets_preserves_handles_and_retries_queue_pressure()
         );
     }
 }
+
+#[test]
+fn cost_reset_preserves_voice_effect_delay_history_and_rejects_retired_handles() {
+    let mut h = Harness::new(32);
+    let voice = h.play(&[1.0], false);
+    let effect = h.audio.add_effect(voice, &delay(4.0)).unwrap();
+    assert_eq!(h.render::<2>(), [0.0, 0.0]);
+    let before = h.audio.effect_cost(effect).unwrap();
+    assert!(before.measurements > 0);
+    h.audio.reset_effect_cost(effect).unwrap();
+    assert_eq!(
+        h.audio.effect_cost(effect).unwrap(),
+        CpuCost {
+            window: before.window + 1,
+            ..Default::default()
+        }
+    );
+    assert_eq!(h.render::<3>(), [0.0, 0.0, 1.0]);
+    h.render::<4>();
+    assert!(h.audio.reset_effect_cost(effect).is_err());
+}

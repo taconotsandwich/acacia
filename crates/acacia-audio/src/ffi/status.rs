@@ -45,8 +45,18 @@ pub extern "C" fn acacia_audio_get_diagnostics(out: Out<'_, FfiAudioDiagnostics>
         stream_io_max_micros: value.stream_io_max_micros,
         stream_io_calls: value.stream_io_calls,
         stream_io_bytes: value.stream_io_bytes,
+        render_window: value.render_window,
+        render_measurements: value.render_measurements,
+        stream_window: value.stream_window,
+        stream_measurements: value.stream_measurements,
     });
     super::value::write(out, result)
+}
+
+/// Start new render and stream cost windows; lifetime counters keep counting.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_reset_costs() -> StatusCode {
+    read(AudioState::reset_costs).map_or_else(|status| status, |()| StatusCode::Ok)
 }
 
 #[cfg(test)]

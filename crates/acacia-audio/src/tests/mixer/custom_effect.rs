@@ -444,7 +444,15 @@ fn every_block_times_the_mix_and_each_effect() {
         .mixer
         .add_custom_effect(MASTER, |_, _, _| Box::new(Sleep))
         .unwrap();
-    assert_eq!(h.mixer.effect_cost(slot), Some(CpuCost::default()));
+    let unrendered = h.mixer.effect_cost(slot).unwrap();
+    assert_eq!(
+        (
+            unrendered.avg_micros,
+            unrendered.max_micros,
+            unrendered.measurements
+        ),
+        (0, 0, 0)
+    );
     let empty = EffectHandle { slot: 1, ..slot };
     assert_eq!(h.mixer.effect_cost(empty), None);
 
@@ -479,7 +487,10 @@ fn every_block_times_the_mix_and_each_effect() {
     let meter = &h.mixer.bus(MASTER).unwrap().meter;
     assert_eq!(
         meter.effects[slot.slot].cost.read(),
-        CpuCost::default(),
+        CpuCost {
+            window: cost.window + 1,
+            ..Default::default()
+        },
         "the next effect in the slot starts from zero"
     );
 }
@@ -493,7 +504,9 @@ fn an_installed_graph_starts_every_effect_cost_again() {
         .unwrap();
     h.render();
     let meter = Arc::clone(&h.mixer.bus(MASTER).unwrap().meter);
-    assert!(meter.effects[slot.slot].cost.read().max_micros >= 2_000);
+    let before_effect = meter.effects[slot.slot].cost.read();
+    let before_bus = meter.exclusive_cost.read();
+    assert!(before_effect.max_micros >= 2_000);
 
     // What re-entering the process runtime installs: the configured
     // effects, on the meters the control side already reads.
@@ -501,7 +514,25 @@ fn an_installed_graph_starts_every_effect_cost_again() {
     h.engine
         .apply_command(AudioCommand::SetBusGraph { graph })
         .unwrap();
-    assert_eq!(meter.effects[slot.slot].cost.read(), CpuCost::default());
-    assert_eq!(meter.exclusive_cost.read(), CpuCost::default());
-    assert_eq!(meter.inclusive_cost.read(), CpuCost::default());
+    assert_eq!(
+        meter.effects[slot.slot].cost.read(),
+        CpuCost {
+            window: before_effect.window + 1,
+            ..Default::default()
+        }
+    );
+    assert_eq!(
+        meter.exclusive_cost.read(),
+        CpuCost {
+            window: before_bus.window + 1,
+            ..Default::default()
+        }
+    );
+    assert_eq!(
+        meter.inclusive_cost.read(),
+        CpuCost {
+            window: before_bus.window + 1,
+            ..Default::default()
+        }
+    );
 }

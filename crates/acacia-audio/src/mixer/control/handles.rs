@@ -90,6 +90,25 @@ impl AudioMixer {
             .map(crate::dsp::DspValue::borrowed)
     }
 
+    /// Start new cost windows for every bus and its effects. Signal meters and
+    /// processor state are preserved; in-flight old measurements are discarded.
+    pub fn reset_costs(&self) {
+        for bus in &self.buses {
+            bus.reset_cost();
+            for effect in &bus.meter.effects {
+                effect.cost.reset();
+            }
+        }
+    }
+
+    pub fn reset_effect_cost(&self, handle: EffectHandle) -> Result<(), AudioError> {
+        let (bus, slot) = self.validate_effect_handle(handle)?;
+        self.bus(bus).expect("validated bus").meter.effects[slot]
+            .cost
+            .reset();
+        Ok(())
+    }
+
     pub fn effect_cost(&self, handle: EffectHandle) -> Option<CpuCost> {
         let (bus, slot) = self.validate_effect_handle(handle).ok()?;
         self.bus(bus)?.effect_cost(slot)

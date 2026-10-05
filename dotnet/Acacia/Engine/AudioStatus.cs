@@ -6,6 +6,10 @@ public static partial class Audio
     public static bool WebAutoplayResumed => AudioInterop.ReadBool(
         NativeMethods.acacia_audio_get_web_autoplay_resumed(), "Audio activation status failed");
 
+    /// <summary>Reset render, stream and voice-effect costs while preserving lifetime counters and DSP state.</summary>
+    public static void ResetCosts() => AudioInterop.Check(
+        NativeMethods.acacia_audio_reset_costs(), "Audio cost reset failed");
+
     public static unsafe AudioDiagnostics Diagnostics
     {
         get
@@ -24,7 +28,11 @@ public static partial class Audio
                 value.StreamIoAvgMicros,
                 value.StreamIoMaxMicros,
                 value.StreamIoCalls,
-                value.StreamIoBytes);
+                value.StreamIoBytes,
+                value.RenderWindow,
+                value.RenderMeasurements,
+                value.StreamWindow,
+                value.StreamMeasurements);
         }
     }
 }

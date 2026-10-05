@@ -1001,6 +1001,10 @@ struct acacia_audio_bus_cpu_cost {
     uint64_t exclusive_max_micros;
     uint64_t inclusive_avg_micros;
     uint64_t inclusive_max_micros;
+    uint64_t exclusive_window;
+    uint64_t exclusive_measurements;
+    uint64_t inclusive_window;
+    uint64_t inclusive_measurements;
 };
 
 struct acacia_audio_granular_status {
@@ -1089,6 +1093,10 @@ struct acacia_audio_diagnostics {
     uint64_t stream_io_max_micros;
     uint64_t stream_io_calls;
     uint64_t stream_io_bytes;
+    uint64_t render_window;
+    uint64_t render_measurements;
+    uint64_t stream_window;
+    uint64_t stream_measurements;
 };
 
 struct acacia_audio_notice {
@@ -1205,6 +1213,8 @@ struct acacia_audio_capture_status {
 struct acacia_audio_cpu_cost {
     uint64_t avg_micros;
     uint64_t max_micros;
+    uint64_t window;
+    uint64_t measurements;
 };
 
 struct acacia_audio_concurrency_decision {
@@ -3071,6 +3081,10 @@ acacia_status_code acacia_audio_clip_get_ambisonic_format(uint64_t handle, uint8
 acacia_status_code acacia_audio_clip_with_ambisonic_format(uint64_t handle, int32_t format, uint8_t* out_id, uint64_t* out_handle);
 acacia_status_code acacia_audio_voice_get_ambisonic_options(uint32_t voice, acacia_audio_ambisonic_options* options, uint8_t* present);
 acacia_status_code acacia_audio_voice_set_ambisonic_rotation(uint32_t voice, float x, float y, float z, float w);
+acacia_status_code acacia_audio_reset_costs(void);
+acacia_status_code acacia_audio_mixer_reset_costs(void);
+acacia_status_code acacia_audio_effect_reset_cost(acacia_audio_effect_handle effect);
+acacia_status_code acacia_audio_mixer_reset_bus_cost(uint32_t bus);
 acacia_status_code acacia_audio_command_capture_start(const acacia_audio_command_capture_options* options, uint64_t* out);
 acacia_status_code acacia_audio_command_capture_stop(uint64_t handle);
 acacia_status_code acacia_audio_command_capture_snapshot(uint64_t handle, uint64_t* out);

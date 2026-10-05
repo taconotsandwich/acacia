@@ -29,13 +29,18 @@ public sealed class AudioBus : IEquatable<AudioBus>
         return AudioModulation.FromNative(value);
     }
 
+    public void ResetCost() => AudioInterop.Check(
+        NativeMethods.acacia_audio_mixer_reset_bus_cost(Id.Value), "Audio bus cost reset failed");
+
     public unsafe AudioBusCpuCost Cost
     {
         get
         {
             FfiAudioBusCpuCost value;
             AudioInterop.Check(NativeMethods.acacia_audio_mixer_get_bus_cost(Id.Value, (IntPtr)(&value)), "Audio bus cost read failed");
-            return new AudioBusCpuCost(new(value.ExclusiveAvgMicros, value.ExclusiveMaxMicros), new(value.InclusiveAvgMicros, value.InclusiveMaxMicros));
+            return new AudioBusCpuCost(
+                new(value.ExclusiveAvgMicros, value.ExclusiveMaxMicros, value.ExclusiveWindow, value.ExclusiveMeasurements),
+                new(value.InclusiveAvgMicros, value.InclusiveMaxMicros, value.InclusiveWindow, value.InclusiveMeasurements));
         }
     }
 

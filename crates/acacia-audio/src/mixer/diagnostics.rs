@@ -1,7 +1,8 @@
-use super::cost::CostMeter;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
+
+use super::cost::CostGroup;
 
 #[derive(Clone, Debug, Default)]
 pub struct AudioDiagnostics {
@@ -14,11 +15,8 @@ struct AudioDiagnosticsInner {
     scheduled_rejected: AtomicU64,
     commands_dropped: AtomicU64,
     callback_deadline_misses: AtomicU64,
-    render: CostMeter,
-    render_budget: CostMeter,
-    stream: CostMeter,
-    stream_processing: CostMeter,
-    stream_io: CostMeter,
+    render: CostGroup<2>,
+    stream: CostGroup<3>,
     stream_io_calls: AtomicU64,
     stream_io_bytes: AtomicU64,
     output_starvations: AtomicU64,
@@ -61,17 +59,34 @@ pub struct AudioDiagnosticsSnapshot {
     /// scheduler delays. Buffered-reader cache hits are excluded.
     pub stream_io_avg_micros: u64,
     pub stream_io_max_micros: u64,
+    /// Lifetime filesystem activity; cost resets do not erase these counters.
     pub stream_io_calls: u64,
     pub stream_io_bytes: u64,
+    pub render_window: u64,
+    pub render_measurements: u64,
+    pub stream_window: u64,
+    pub stream_measurements: u64,
 }
 
 impl AudioDiagnostics {
+    /// Start new render and stream cost windows. Error and I/O counters remain
+    /// cumulative. Work started before its window reset cannot seed the new one.
+    pub(crate) fn reset_costs(&self) {
+        self.inner.render.reset();
+        self.inner.stream.reset();
+    }
+
+    pub(crate) fn render_window(&self) -> u64 {
+        self.inner.render.window()
+    }
+
+    pub(crate) fn stream_window(&self) -> u64 {
+        self.inner.stream.window()
+    }
+
     pub fn snapshot(&self) -> AudioDiagnosticsSnapshot {
-        let render = self.inner.render.read();
-        let budget = self.inner.render_budget.read();
-        let stream = self.inner.stream.read();
-        let processing = self.inner.stream_processing.read();
-        let io = self.inner.stream_io.read();
+        let [render, budget] = self.inner.render.read_all();
+        let [stream, processing, io] = self.inner.stream.read_all();
         AudioDiagnosticsSnapshot {
             voices_rejected: self.inner.voices_rejected.load(Ordering::Relaxed),
             scheduled_rejected: self.inner.scheduled_rejected.load(Ordering::Relaxed),
@@ -94,6 +109,10 @@ impl AudioDiagnostics {
             stream_io_max_micros: io.max_micros,
             stream_io_calls: self.inner.stream_io_calls.load(Ordering::Relaxed),
             stream_io_bytes: self.inner.stream_io_bytes.load(Ordering::Relaxed),
+            render_window: render.window,
+            render_measurements: render.measurements,
+            stream_window: stream.window,
+            stream_measurements: stream.measurements,
         }
     }
 
@@ -117,25 +136,43 @@ impl AudioDiagnostics {
             .fetch_add(1, Ordering::Relaxed);
     }
 
-    pub(crate) fn record_render_cost(&self, elapsed: Duration, frames: usize, sample_rate: u32) {
-        self.inner.render.record(elapsed);
-        if frames != 0 && sample_rate != 0 {
+    pub(crate) fn record_render_cost(
+        &self,
+        window: u64,
+        elapsed: Duration,
+        frames: usize,
+        sample_rate: u32,
+    ) {
+        let budget = if frames != 0 && sample_rate != 0 {
             // Normalize each measurement to one second of output before
             // averaging, so changing callback sizes does not distort load.
             let normalized =
                 elapsed.as_nanos().saturating_mul(u128::from(sample_rate)) / frames as u128;
-            self.inner.render_budget.record(Duration::from_nanos(
-                normalized.min(u128::from(u64::MAX)) as u64,
-            ));
-        }
+            Some(Duration::from_nanos(
+                normalized.min(u128::from(u64::MAX)) as u64
+            ))
+        } else {
+            None
+        };
+        self.inner
+            .render
+            .record_all(window, [Some(elapsed), budget]);
     }
 
-    pub(crate) fn record_stream_cost(&self, elapsed: Duration, io: crate::stream::io::IoCost) {
-        self.inner.stream.record(elapsed);
-        self.inner
-            .stream_processing
-            .record(elapsed.saturating_sub(io.elapsed));
-        self.inner.stream_io.record(io.elapsed);
+    pub(crate) fn record_stream_cost(
+        &self,
+        window: u64,
+        elapsed: Duration,
+        io: crate::stream::io::IoCost,
+    ) {
+        self.inner.stream.record_all(
+            window,
+            [
+                Some(elapsed),
+                Some(elapsed.saturating_sub(io.elapsed)),
+                Some(io.elapsed),
+            ],
+        );
         self.inner
             .stream_io_calls
             .fetch_add(io.calls, Ordering::Relaxed);

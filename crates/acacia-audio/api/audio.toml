@@ -299,6 +299,10 @@ fields = [
     { name = "exclusive_max_micros", type = "u64" },
     { name = "inclusive_avg_micros", type = "u64" },
     { name = "inclusive_max_micros", type = "u64" },
+    { name = "exclusive_window", type = "u64" },
+    { name = "exclusive_measurements", type = "u64" },
+    { name = "inclusive_window", type = "u64" },
+    { name = "inclusive_measurements", type = "u64" },
 ]
 
 [[functions]]
@@ -1028,6 +1032,10 @@ fields = [
     { name = "stream_io_max_micros", type = "u64" },
     { name = "stream_io_calls", type = "u64" },
     { name = "stream_io_bytes", type = "u64" },
+    { name = "render_window", type = "u64" },
+    { name = "render_measurements", type = "u64" },
+    { name = "stream_window", type = "u64" },
+    { name = "stream_measurements", type = "u64" },
 ]
 
 [[functions]]
@@ -1996,6 +2004,8 @@ csharp_name = "FfiAudioCpuCost"
 fields = [
     { name = "avg_micros", type = "u64" },
     { name = "max_micros", type = "u64" },
+    { name = "window", type = "u64" },
+    { name = "measurements", type = "u64" },
 ]
 
 [[functions]]
@@ -4982,3 +4992,33 @@ params = [
     { name = "w", type = "f32" },
 ]
 doc = "Rotate a playing soundfield in Acacia coordinates (+Z forward, +Y up, +X left). The finite nonzero quaternion is normalized."
+
+[[functions]]
+name = "acacia_audio_reset_costs"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+]
+
+[[functions]]
+name = "acacia_audio_mixer_reset_costs"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+]
+
+[[functions]]
+name = "acacia_audio_effect_reset_cost"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+]
+
+[[functions]]
+name = "acacia_audio_mixer_reset_bus_cost"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+]

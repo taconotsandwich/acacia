@@ -190,7 +190,7 @@ impl BusGraph {
         start_sample: u64,
         mut compensation: Option<&mut LatencyCompensation>,
     ) {
-        self.profile.begin_if_needed(&self.layout);
+        self.profile.begin_if_needed(&self.layout, &self.buses);
         let samples = frames * channels;
         for vca in &mut self.vcas {
             for gain in &mut vca.gains[..frames] {

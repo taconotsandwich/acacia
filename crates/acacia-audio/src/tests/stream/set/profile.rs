@@ -59,3 +59,34 @@ fn file_decoding_reports_io_and_memory_decoding_does_not() {
         assert!(cost.stream_max_micros >= cost.stream_processing_max_micros);
     }
 }
+
+#[test]
+fn resetting_between_decoder_open_and_refill_preserves_counters_but_discards_old_time() {
+    let diagnostics = AudioDiagnostics::default();
+    let mut set = StreamSet::new(1, diagnostics.clone());
+    let count = Arc::new(AtomicUsize::new(0));
+    let consumer = enqueue(&mut set, &count, 64, 48_000, false, 0);
+    let mut source = consumer.claim();
+    // Model a completed slow open awaiting publication, without sleeping.
+    set.pending_open_cost = Duration::from_secs(50);
+    set.pending_open_io = IoCost {
+        elapsed: Duration::from_secs(20),
+        calls: 7,
+        bytes: 33,
+    };
+    diagnostics.reset_costs();
+    let started = std::time::Instant::now();
+    assert_eq!(set.pump(0, false), 0);
+    let whole_call_micros = started.elapsed().as_micros() + 1;
+    let value = diagnostics.snapshot();
+    assert_eq!((value.stream_window, value.stream_measurements), (1, 1));
+    assert!(u128::from(value.stream_max_micros) <= whole_call_micros);
+    assert_eq!(value.stream_io_max_micros, 0);
+    assert_eq!(value.stream_processing_max_micros, value.stream_max_micros);
+    assert_eq!((value.stream_io_calls, value.stream_io_bytes), (7, 33));
+    assert_eq!(set.pump_round(false), 64);
+    let mut output = [0.0; 64];
+    let read = source.read_interleaved(&mut output, 64);
+    assert_eq!(read.frames_read, 64);
+    assert_eq!(output, std::array::from_fn(|frame| frame as f32 / 64.0));
+}

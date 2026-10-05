@@ -98,6 +98,14 @@ impl AudioState {
             .map(crate::dsp::DspValue::borrowed)
     }
 
+    pub fn reset_effect_cost(&self, handle: EffectHandle) -> Result<(), AudioError> {
+        let voice = self.validate_effect(handle)?;
+        self.tracked_voices[&voice].monitor.effect_meters()[handle.slot]
+            .cost
+            .reset();
+        Ok(())
+    }
+
     pub fn effect_cost(&self, handle: EffectHandle) -> Option<CpuCost> {
         let voice = self.validate_effect(handle).ok()?;
         Some(
