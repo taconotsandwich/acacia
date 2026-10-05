@@ -73,6 +73,41 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
             assert_eq!(cost["memory_calls"], 0);
             assert_eq!(cost["memory_bytes"], 0);
             assert_eq!(cost["cost_resets_verified"], true);
+            let processors = &result
+                .observations
+                .iter()
+                .find(|item| item.name == "managed_processors")
+                .expect("managed registrations render and reclaim in the actual application")
+                .value;
+            assert_eq!(processors["cycles"], 8);
+            assert_eq!(processors["dsp_instances"], 16);
+            assert_eq!(processors["spatializer_instances"], 64);
+            assert_eq!(processors["spatializer_instances_per_voice"], 8);
+            assert_eq!(processors["disposed_instances"], 80);
+            assert_eq!(processors["callback_allocated_bytes"], 0);
+            assert_eq!(processors["disposed_while_processing"], 0);
+            assert_eq!(processors["reclamation_mode"], "manual");
+            for field in [
+                "factory_roots_released",
+                "instance_roots_released",
+                "failed_registration_releases_factory",
+                "typed_parameters_verified",
+                "bypass_verified",
+                "unregister_preserves_instances",
+                "callback_exception_contained",
+            ] {
+                assert_eq!(processors[field], true, "{field}: {processors}");
+            }
+            let pressure = &result
+                .observations
+                .iter()
+                .find(|item| item.name == "managed_processor_gc_pressure")
+                .expect("managed real-time limitations are measured under GC pressure")
+                .value;
+            assert!(pressure["allocated_bytes"].as_u64().unwrap() > 0);
+            assert!(pressure["forced_collections"].as_u64().unwrap() > 0);
+            assert_eq!(pressure["blocks"], 1024);
+            assert_eq!(pressure["realtime_guarantee"], false);
         }
     }
     if host == TestHost::Player {
@@ -106,6 +141,14 @@ pub(super) fn add_to_project(project: &Path) {
         ),
         ("Tests/WaveSamples.cs", include_str!("WaveSamples.cs")),
         ("Tests/StreamProfile.cs", include_str!("StreamProfile.cs")),
+        (
+            "Tests/ManagedProcessors.cs",
+            include_str!("ManagedProcessors.cs"),
+        ),
+        (
+            "Tests/ProcessorCallbacks.cs",
+            include_str!("ProcessorCallbacks.cs"),
+        ),
     ] {
         let path = project.join("assets/scripts/csharp").join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();

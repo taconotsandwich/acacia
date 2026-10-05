@@ -119,9 +119,9 @@ public sealed class ManagedOfflineAudio
         });
     }
 
-    [AcaciaTest(Fixture = "assets/worlds/audio.acacia", MaxFrames = 30,
+    [AcaciaTest(Fixture = "assets/worlds/audio.acacia", MaxFrames = 120,
         Tags = new[] { "audio", "managed", "offline" })]
-    public void OfflineRecording(TestContext test)
+    public async Task OfflineRecording(TestContext test)
     {
         directory = Path.Combine(Path.GetTempPath(), "acacia-audio-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -148,6 +148,7 @@ public sealed class ManagedOfflineAudio
         Expect.SequenceEqual(expected, WaveSamples.ReadFloatStereo(path, 48_000));
         test.Artifacts.AttachFile("capture.wav", path);
         StreamProfile.Check(test, path);
+        await ManagedProcessors.Check(test, voice!.Value);
     }
 
     [AfterEach]
