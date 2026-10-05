@@ -1,5 +1,6 @@
 use std::{fs, path::Path, process::Command};
 
+use acacia_engine_identity::capture;
 use serde::Deserialize;
 
 use crate::dev_tools::{INSTALL_HINT, PINS};
@@ -120,7 +121,9 @@ fn run_diff(root: &Path, base: &str) -> Result<(), String> {
 
 fn run_scope(root: &Path, scope: &[&std::ffi::OsStr]) -> Result<(), String> {
     require_mutants()?;
-    let status = cargo_subcommand_command("mutants")
+    let mut command = cargo_subcommand_command("mutants");
+    hand_engine_identity(&mut command, root)?;
+    let status = command
         .current_dir(root)
         .args(scope)
         .args(["--output", "target/mutants", "--config", "mutants.toml"])
@@ -137,7 +140,9 @@ fn run_scope(root: &Path, scope: &[&std::ffi::OsStr]) -> Result<(), String> {
 }
 
 fn run_mutants(root: &Path) -> Result<(), String> {
-    let status = cargo_subcommand_command("mutants")
+    let mut command = cargo_subcommand_command("mutants");
+    hand_engine_identity(&mut command, root)?;
+    let status = command
         .current_dir(root)
         .args([
             "--package",
@@ -162,6 +167,20 @@ fn run_mutants(root: &Path) -> Result<(), String> {
             exit_status_label(status)
         ))
     }
+}
+
+// cargo-mutants builds a copy of the workspace without .git, where the
+// engine identity's build script cannot read Git, so it gets this checkout's
+// identity. Workspaces without the identity package need none.
+fn hand_engine_identity(command: &mut Command, root: &Path) -> Result<(), String> {
+    if root
+        .join("crates/acacia-engine-identity/Cargo.toml")
+        .is_file()
+    {
+        let identity = capture::from_source(root)?;
+        capture::configure(command, &identity)?;
+    }
+    Ok(())
 }
 
 fn enforce_mutation_score(root: &Path) -> Result<(), String> {
@@ -210,3 +229,7 @@ fn enforce_mutation_score(root: &Path) -> Result<(), String> {
     );
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "tests/mutants/mod.rs"]
+mod tests;
