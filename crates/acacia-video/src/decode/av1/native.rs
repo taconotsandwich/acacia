@@ -15,8 +15,10 @@ use rav1d::src::lib::{
 // These entry points belong to this Rust decoder. ELF consumers such as
 // libavcodec must resolve their dav1d calls through their own libdav1d ABI.
 // The assembly also addresses private Rust tables directly; they must
-// resolve locally when this decoder is linked into a shared library.
-#[cfg(target_os = "linux")]
+// resolve locally when this decoder is linked into a shared library. Kani
+// cannot compile global assembly, and symbol visibility does not affect its
+// proofs, so its builds leave the directive out.
+#[cfg(all(target_os = "linux", not(kani)))]
 core::arch::global_asm!(
     ".hidden dav1d_version, dav1d_version_api, dav1d_default_settings",
     ".hidden dav1d_get_frame_delay, dav1d_open, dav1d_parse_sequence_header",
