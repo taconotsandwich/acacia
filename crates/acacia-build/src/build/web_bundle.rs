@@ -236,7 +236,7 @@ pub(super) fn write_web_bundle_files(
         (
             "WebTestWorker",
             "const worker = new WebTestWorker(canvasId, \"data/\", \"scripts/\");\n  globalThis.__acaciaTestExchange = request => worker.exchange(request);",
-            "const dispatch = exportsRoot.Acacia?.Engine?.BrowserManagedExports?.BrowserDispatchTests;\n  if (typeof dispatch !== \"function\") throw new Error(\"managed Player test dispatcher is missing\");\n  globalThis.__acaciaManagedDispatchTests = request => dispatch(request);",
+            "\n  const dispatch = exportsRoot.Acacia?.Engine?.BrowserManagedExports?.BrowserDispatchTests;\n  if (typeof dispatch !== \"function\") throw new Error(\"managed Player test dispatcher is missing\");\n  globalThis.__acaciaManagedDispatchTests = request => dispatch(request);",
         )
     } else {
         (
@@ -339,8 +339,7 @@ async function installManagedScriptsIfPresent(rust) {{
     .withMainAssembly(managedConfig.mainAssemblyName)
     .create();
   const exportsRoot = await dotnetApi.getAssemblyExports(managedConfig.mainAssemblyName);
-  bridgeModule.installAcaciaManagedBridge(dotnetApi, exportsRoot, rust);
-  {install_tests}
+  bridgeModule.installAcaciaManagedBridge(dotnetApi, exportsRoot, rust);{install_tests}
 }}
 "#
     );
