@@ -44,6 +44,7 @@ internal static class StreamProfile
                 ["refill_percent"] = buffers.RefillPercent,
                 ["prebuffer_percent"] = buffers.PrebufferPercent,
                 ["ring_ms"] = buffers.RingMs,
+                ["live_buffer_changes_verified"] = true,
             });
         }
         finally {
@@ -92,6 +93,28 @@ internal static class StreamProfile
         Expect.Near(start + 3.0 / 48_000, Audio.DspTime, 1e-12);
     }
 
+    private static void CheckLiveBuffers()
+    {
+        AudioStreamBufferOptions original = Audio.StreamBuffers;
+        try {
+            Audio.StreamBuffers = original with { RingMs = 4, DecodeFrames = 256 };
+            AudioStreamBufferStatus grown = Audio.StreamBufferStatus;
+            Expect.True(grown.ActiveDecoders > 0);
+            Expect.Equal(grown.CapacityFrames, grown.RequestedCapacityFrames);
+            Expect.True(grown.CapacityFrames >= 192);
+            Audio.Render(1);
+            Audio.StreamBuffers = original;
+            for (int block = 0; block < 256 && Audio.StreamBufferStatus.PendingDecoders > 0; block++)
+                Audio.Render(16);
+            AudioStreamBufferStatus applied = Audio.StreamBufferStatus;
+            Expect.Equal(0u, applied.PendingDecoders);
+            Expect.Equal(applied.CapacityFrames, applied.RequestedCapacityFrames);
+            Expect.True(applied.DecodedFrames >= grown.DecodedFrames);
+            Expect.True(applied.RefillCount >= grown.RefillCount);
+        }
+        finally { Audio.StreamBuffers = original; }
+    }
+
     private static void Drain(AudioBank bank, string name)
     {
         using AssetHandle<AudioClipAsset> clip = bank.Clip(name);
@@ -99,6 +122,7 @@ internal static class StreamProfile
         using AudioVoiceMonitor monitor = voice.GetMonitor();
         try {
             CheckCostResets(voice);
+            CheckLiveBuffers();
             for (int block = 0; block < 128 && !monitor.Read().IsTerminal; block++)
                 Audio.Render(1024);
             Expect.Equal(AudioRenderState.Finished, monitor.Read().State);

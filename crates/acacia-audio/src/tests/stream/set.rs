@@ -8,6 +8,8 @@ mod loops;
 mod playhead;
 #[path = "set/profile.rs"]
 mod profile;
+#[path = "set/reconfigure.rs"]
+mod reconfigure;
 use crate::test_allocation::measure_memory_operations;
 use crate::voice::stream::{
     StreamingReadStatus, StreamingVoiceConsumer, streaming_voice_with_latency,

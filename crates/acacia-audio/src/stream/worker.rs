@@ -42,6 +42,7 @@ pub(crate) struct SharedDriver {
 }
 
 struct DriverState {
+    buffers: Option<crate::StreamBufferOptions>,
     receiver: Receiver<StreamRequest>,
     set: StreamSet,
     reclaim_rx: ReclaimReceiver,
@@ -64,6 +65,7 @@ impl StreamDriver {
         let shared = Arc::new(SharedDriver {
             clock,
             state: Mutex::new(DriverState {
+                buffers: None,
                 receiver,
                 set,
                 reclaim_rx,
@@ -139,10 +141,7 @@ impl StreamDriver {
             )));
         }
         let permit = StreamPermit::acquire(&self.count, permit_cap)?;
-        let ring_frames = usize::try_from(
-            (u64::from(open.source_rate) * u64::from(open.buffers.ring_ms)).div_ceil(1000),
-        )
-        .map_err(|_| AudioError::InvalidClipMetadata)?;
+        let ring_frames = open.buffers.capacity_frames(open.source_rate)?;
         let (producer, mut consumer) = streaming_voice_with_capacity(
             open.source_rate,
             open.channels,
@@ -190,12 +189,43 @@ impl StreamDriver {
         Ok((consumer, release_consumer))
     }
 
-    fn enqueue(&self, request: StreamRequest) -> Result<(), AudioError> {
-        // The receiver is shared with manual rendering and outlives worker
-        // shutdown. Admission must serialize with the final queue drain.
-        let _state = self.shared.state.lock().expect("audio stream admission");
+    pub(crate) fn configure_buffers(
+        &self,
+        options: crate::StreamBufferOptions,
+    ) -> Result<(), AudioError> {
+        options.validate()?;
+        let mut state = self
+            .shared
+            .state
+            .lock()
+            .expect("audio stream configuration");
         if self.stopped.load(Ordering::Acquire) {
             return Err(AudioError::CommandQueueFull);
+        }
+        while let Ok(request) = state.receiver.try_recv() {
+            state.set.open(request);
+        }
+        state.set.configure_buffers(options)?;
+        state.buffers = Some(options);
+        Ok(())
+    }
+
+    fn enqueue(&self, mut request: StreamRequest) -> Result<(), AudioError> {
+        // The receiver is shared with manual rendering and outlives worker
+        // shutdown. Admission must serialize with the final queue drain.
+        let state = self.shared.state.lock().expect("audio stream admission");
+        if self.stopped.load(Ordering::Acquire) {
+            return Err(AudioError::CommandQueueFull);
+        }
+        // Preparation can race a global policy change. Apply the latest policy
+        // before enqueueing; these consumers have not been handed to playback.
+        if let Some(buffers) = state.buffers {
+            let frames = buffers.capacity_frames(request.source_rate)?;
+            request.producer.try_resize_buffer(frames)?;
+            if let Some(release) = &mut request.release {
+                release.try_resize_buffer(frames)?;
+            }
+            request.buffers = buffers;
         }
         self.sender
             .try_send(request)

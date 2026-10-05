@@ -271,7 +271,7 @@ pub use spatial::{
 pub use state::{
     AudioClock, AudioSourceDomain, AudioSourceKey, AudioState, Placement, PlayOptions,
 };
-pub use stream::buffers::StreamBufferOptions;
+pub use stream::buffers::{StreamBufferOptions, StreamBufferStatus};
 pub use stream::decoder::AudioDecoder;
 pub use voice::{
     fade::{Fade, FadeShape},

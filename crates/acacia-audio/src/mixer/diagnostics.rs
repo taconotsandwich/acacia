@@ -17,6 +17,9 @@ struct AudioDiagnosticsInner {
     callback_deadline_misses: AtomicU64,
     render: CostGroup<2>,
     stream: CostGroup<3>,
+    // Only decoder/control threads access this snapshot. The realtime mixer
+    // never locks it, and readers cannot retain stream buffers or decoders.
+    stream_buffers: std::sync::Mutex<crate::StreamBufferStatus>,
     stream_io_calls: AtomicU64,
     stream_io_bytes: AtomicU64,
     output_starvations: AtomicU64,
@@ -82,6 +85,22 @@ impl AudioDiagnostics {
 
     pub(crate) fn stream_window(&self) -> u64 {
         self.inner.stream.window()
+    }
+
+    pub(crate) fn record_stream_buffers(&self, value: crate::StreamBufferStatus) {
+        *self
+            .inner
+            .stream_buffers
+            .lock()
+            .expect("stream buffer diagnostics") = value;
+    }
+
+    pub fn stream_buffers(&self) -> crate::StreamBufferStatus {
+        *self
+            .inner
+            .stream_buffers
+            .lock()
+            .expect("stream buffer diagnostics")
     }
 
     pub fn snapshot(&self) -> AudioDiagnosticsSnapshot {

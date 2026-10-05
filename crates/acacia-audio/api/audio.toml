@@ -349,14 +349,36 @@ name = "acacia_audio_get_stream_buffers"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [{ name = "out", type = "*mut AudioStreamBufferOptions" }]
-doc = "Read the buffer policy for future encoded clip streams."
+doc = "Read the requested encoded clip stream buffer policy."
 
 [[functions]]
 name = "acacia_audio_set_stream_buffers"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [{ name = "options", type = "*const AudioStreamBufferOptions" }]
-doc = "Set ring capacity, decode quantum, realtime refill target and prebuffer threshold for future opens, seeks and loop edits. Running decoders retain their policy."
+doc = "Prepare and apply encoded stream buffers while preserving unread PCM and source time. Shrinks may await consumption; read status for pending handoffs."
+
+[[types]]
+name = "AudioStreamBufferStatus"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioStreamBufferStatus"
+fields = [
+    { name = "active_decoders", type = "u32" },
+    { name = "pending_decoders", type = "u32" },
+    { name = "buffered_frames", type = "u64" },
+    { name = "capacity_frames", type = "u64" },
+    { name = "requested_capacity_frames", type = "u64" },
+    { name = "refill_count", type = "u64" },
+    { name = "decoded_frames", type = "u64" },
+]
+
+[[functions]]
+name = "acacia_audio_get_stream_buffer_status"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut AudioStreamBufferStatus" }]
+doc = "Read encoded decoder buffering and cumulative refill activity from the latest worker round. Excludes external PCM and device streams."
 
 [[types]]
 name = "AudioGranularOptions"

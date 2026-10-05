@@ -107,6 +107,18 @@ internal struct FfiAudioStreamBufferOptions
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioStreamBufferStatus
+{
+    public uint ActiveDecoders;
+    public uint PendingDecoders;
+    public ulong BufferedFrames;
+    public ulong CapacityFrames;
+    public ulong RequestedCapacityFrames;
+    public ulong RefillCount;
+    public ulong DecodedFrames;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioGranularOptions
 {
     public float GrainsPerSecond;

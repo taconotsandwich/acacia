@@ -1,7 +1,7 @@
 use acacia_audio::ffi::*;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiAudioStreamBufferOptions, StatusCode};
+use acacia_scripting_core::{FfiAudioStreamBufferOptions, FfiAudioStreamBufferStatus, StatusCode};
 
 use super::support::kept;
 
@@ -23,6 +23,19 @@ fn read() -> (StatusCode, (u32, u32, u32, u32)) {
             value.prebuffer_percent,
         ),
     )
+}
+
+fn read_status() -> (StatusCode, FfiAudioStreamBufferStatus) {
+    let blank = FfiAudioStreamBufferStatus {
+        active_decoders: 0,
+        pending_decoders: 0,
+        buffered_frames: 0,
+        capacity_frames: 0,
+        requested_capacity_frames: 0,
+        refill_count: 0,
+        decoded_frames: 0,
+    };
+    kept(blank, |out| acacia_audio_get_stream_buffer_status(out))
 }
 
 #[test]
@@ -90,15 +103,30 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
             StatusCode::InvalidArgument
         );
         assert_eq!(read(), (StatusCode::Ok, (25, 2048, 73, 51)));
+        let (status, value) = read_status();
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            (
+                value.active_decoders,
+                value.pending_decoders,
+                value.capacity_frames
+            ),
+            (0, 0, 0)
+        );
+        assert_eq!(
+            acacia_audio_get_stream_buffer_status(Out::null()),
+            StatusCode::InvalidArgument
+        );
     })
     .expect("no world is bound");
     assert!(rx.is_empty());
+    assert_eq!(read_status().0, StatusCode::InternalError);
     assert_eq!(read().0, StatusCode::InternalError);
 }
 
 #[cfg(feature = "wav")]
 #[test]
-fn changed_policy_applies_to_future_opens_and_seeks_without_resizing_old_streams() {
+fn changed_policy_resizes_live_streams_and_applies_to_future_opens_and_seeks() {
     use acacia_audio::{
         AudioClip, AudioCodec, AudioCommand, AudioState, PlayOptions, StreamBufferOptions,
     };
@@ -148,5 +176,5 @@ fn changed_policy_applies_to_future_opens_and_seeks_without_resizing_old_streams
         panic!("missing replacement")
     };
     assert_eq!(reopened.monitor().capacity_frames(), 960);
-    assert_eq!(original.monitor().capacity_frames(), 480);
+    assert_eq!(original.monitor().capacity_frames(), 960);
 }

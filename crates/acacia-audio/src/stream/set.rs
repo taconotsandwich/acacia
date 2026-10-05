@@ -102,6 +102,18 @@ impl OpenStream {
         }
     }
 
+    fn activity(&self) -> (u64, u64) {
+        let (refills, decoded) = self.body.activity();
+        let (tail_refills, tail_decoded) = self
+            .release
+            .as_ref()
+            .map_or((0, 0), DecodedStream::activity);
+        (
+            refills.saturating_add(tail_refills),
+            decoded.saturating_add(tail_decoded),
+        )
+    }
+
     fn pump(&mut self, budget: usize, manual: bool) -> Result<usize, AudioError> {
         if let Some(release) = &mut self.release
             && !release.ready()
@@ -119,6 +131,8 @@ impl OpenStream {
 }
 
 pub(crate) struct StreamSet {
+    refill_count: u64,
+    decoded_frames: u64,
     pending_open_window: u64,
     pending_open_cost: Duration,
     pending_open_io: IoCost,
@@ -130,6 +144,8 @@ pub(crate) struct StreamSet {
 impl StreamSet {
     pub(crate) fn new(capacity: usize, diagnostics: AudioDiagnostics) -> Self {
         Self {
+            refill_count: 0,
+            decoded_frames: 0,
             pending_open_window: diagnostics.stream_window(),
             pending_open_cost: Duration::ZERO,
             pending_open_io: IoCost::default(),
@@ -162,6 +178,60 @@ impl StreamSet {
         self.pending_open_io.add(io.finish());
     }
 
+    pub(crate) fn configure_buffers(
+        &mut self,
+        buffers: crate::StreamBufferOptions,
+    ) -> Result<(), AudioError> {
+        buffers.validate()?;
+        // Prepare every allocation first. A failure leaves the entire running
+        // set and the caller's configured policy untouched.
+        let prepared = self
+            .slots
+            .iter()
+            .enumerate()
+            .filter_map(|(index, slot)| {
+                slot.as_ref()
+                    .filter(|stream| !stream.released())
+                    .map(|stream| {
+                        Ok((
+                            index,
+                            stream.body.prepare_policy(buffers)?,
+                            stream
+                                .release
+                                .as_ref()
+                                .map(|release| release.prepare_policy(buffers))
+                                .transpose()?,
+                        ))
+                    })
+            })
+            .collect::<Result<Vec<_>, AudioError>>()?;
+        for (index, body, release) in prepared {
+            let stream = self.slots[index].as_mut().expect("prepared stream");
+            stream.decode_frames = buffers.decode_frames as usize;
+            stream.body.apply_policy(body);
+            if let (Some(stream), Some(policy)) = (&mut stream.release, release) {
+                stream.apply_policy(policy);
+            }
+        }
+        self.publish_buffer_status();
+        Ok(())
+    }
+
+    fn publish_buffer_status(&self) {
+        let mut status = crate::StreamBufferStatus {
+            refill_count: self.refill_count,
+            decoded_frames: self.decoded_frames,
+            ..Default::default()
+        };
+        for stream in self.slots.iter().flatten() {
+            stream.body.add_buffer_status(&mut status);
+            if let Some(release) = &stream.release {
+                release.add_buffer_status(&mut status);
+            }
+        }
+        self.diagnostics.record_stream_buffers(status);
+    }
+
     fn advance_cost_window(&mut self, window: u64) {
         if self.pending_open_window != window {
             self.pending_open_cost = Duration::ZERO;
@@ -189,6 +259,7 @@ impl StreamSet {
                 continue;
             }
             if budget_frames > 0 {
+                let before = stream.activity();
                 match stream.pump(budget_frames.min(stream.decode_frames), manual) {
                     Ok(decoded) => budget_frames -= decoded,
                     Err(_) => {
@@ -196,9 +267,17 @@ impl StreamSet {
                         stream.finish();
                     }
                 }
+                let after = stream.activity();
+                self.refill_count = self
+                    .refill_count
+                    .saturating_add(after.0.saturating_sub(before.0));
+                self.decoded_frames = self
+                    .decoded_frames
+                    .saturating_add(after.1.saturating_sub(before.1));
             }
         }
         self.next = (self.next + 1) % self.slots.len();
+        self.publish_buffer_status();
         if had_work {
             let opening = std::mem::take(&mut self.pending_open_cost);
             let elapsed = opening.saturating_add(stopwatch.elapsed());
@@ -228,6 +307,7 @@ impl StreamSet {
                 stream.finish();
             }
         }
+        self.publish_buffer_status();
     }
 
     #[cfg(all(test, feature = "wav"))]

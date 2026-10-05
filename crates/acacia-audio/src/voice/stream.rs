@@ -75,7 +75,7 @@ pub(crate) fn streaming_voice_with_drift(
 }
 
 mod buffer;
-mod resize;
+pub(crate) mod resize;
 pub(crate) use buffer::streaming_voice_with_capacity;
 
 struct StreamingVoiceRing {

@@ -3199,7 +3199,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Read the buffer policy for future encoded clip streams.</summary>
+    /// <summary>Read the requested encoded clip stream buffer policy.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_stream_buffers")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_get_stream_buffers_native(IntPtr @out);
@@ -3223,7 +3223,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Set ring capacity, decode quantum, realtime refill target and prebuffer threshold for future opens, seeks and loop edits. Running decoders retain their policy.</summary>
+    /// <summary>Prepare and apply encoded stream buffers while preserving unread PCM and source time. Shrinks may await consumption; read status for pending handoffs.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_stream_buffers")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_set_stream_buffers_native(IntPtr options);
@@ -3242,6 +3242,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_set_stream_buffers", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Read encoded decoder buffering and cumulative refill activity from the latest worker round. Excludes external PCM and device streams.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_stream_buffer_status")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_get_stream_buffer_status_native(IntPtr @out);
+
+    internal static StatusCode acacia_audio_get_stream_buffer_status(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_get_stream_buffer_status_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_get_stream_buffer_status_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_get_stream_buffer_status", __ffiStart);
         }
     }
 

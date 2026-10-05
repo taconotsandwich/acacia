@@ -1,9 +1,12 @@
+mod status;
+
 use serde::{Deserialize, Serialize};
+pub use status::StreamBufferStatus;
 
 use crate::AudioError;
 
-/// Buffer policy for subsequently opened or reopened encoded clip streams.
-/// Existing decoder jobs keep their original policy until a seek or loop edit.
+/// Buffer policy for encoded clip streams. Live changes preserve source time
+/// and unread PCM; a smaller ring waits for its unread frames to drain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct StreamBufferOptions {
@@ -47,6 +50,11 @@ impl Default for StreamBufferOptions {
 }
 
 impl StreamBufferOptions {
+    pub(crate) fn capacity_frames(self, source_rate: u32) -> Result<usize, AudioError> {
+        usize::try_from((u64::from(source_rate) * u64::from(self.ring_ms)).div_ceil(1000))
+            .map_err(|_| AudioError::InvalidClipMetadata)
+    }
+
     pub fn validate(self) -> Result<(), AudioError> {
         if !(1..=10_000).contains(&self.ring_ms) {
             return Err(AudioError::InvalidParameter {

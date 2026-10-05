@@ -148,6 +148,12 @@ impl AudioState {
                     limits,
                 )?));
             }
+            // A runtime controller may reuse its worker across play generations.
+            // Install this generation's policy before admitting its first stream.
+            self.streams
+                .as_ref()
+                .expect("stream driver initialized")
+                .configure_buffers(self.stream_buffers())?;
         }
         Ok(Arc::clone(
             self.streams.as_ref().expect("stream driver initialized"),

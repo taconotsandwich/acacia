@@ -69,6 +69,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, decode_frames) == 4);
     assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, refill_percent) == 8);
     assert!(std::mem::offset_of!(FfiAudioStreamBufferOptions, prebuffer_percent) == 12);
+    assert!(std::mem::size_of::<FfiAudioStreamBufferStatus>() == 48);
+    assert!(std::mem::offset_of!(FfiAudioStreamBufferStatus, active_decoders) == 0);
+    assert!(std::mem::offset_of!(FfiAudioStreamBufferStatus, pending_decoders) == 4);
+    assert!(std::mem::offset_of!(FfiAudioStreamBufferStatus, buffered_frames) == 8);
+    assert!(std::mem::offset_of!(FfiAudioStreamBufferStatus, capacity_frames) == 16);
+    assert!(std::mem::offset_of!(FfiAudioStreamBufferStatus, requested_capacity_frames) == 24);
+    assert!(std::mem::offset_of!(FfiAudioStreamBufferStatus, refill_count) == 32);
+    assert!(std::mem::offset_of!(FfiAudioStreamBufferStatus, decoded_frames) == 40);
     assert!(std::mem::size_of::<FfiAudioGranularOptions>() == 56);
     assert!(std::mem::offset_of!(FfiAudioGranularOptions, grains_per_second) == 0);
     assert!(std::mem::offset_of!(FfiAudioGranularOptions, grain_seconds) == 4);

@@ -31,18 +31,26 @@ impl AudioState {
         }
     }
 
-    /// Change the policy used by future clip stream opens, seeks, and loop edits.
-    /// Running decoders and external PCM writers retain their existing buffers.
+    /// Change encoded clip buffering without seeking or discarding unread PCM.
+    /// Replacement storage is prepared before admission. Shrinks can remain
+    /// pending until unread frames drain; external PCM writers are independent.
     pub fn set_stream_buffers(
         &mut self,
         options: crate::StreamBufferOptions,
     ) -> Result<(), AudioError> {
         options.validate()?;
+        if let Some(driver) = &self.streams {
+            driver.configure_buffers(options)?;
+        }
         self.runtime_config.stream_ring_ms = options.ring_ms;
         self.runtime_config.stream_decode_frames = options.decode_frames;
         self.runtime_config.stream_refill_percent = options.refill_percent;
         self.runtime_config.stream_prebuffer_percent = options.prebuffer_percent;
         Ok(())
+    }
+
+    pub fn stream_buffer_status(&self) -> crate::StreamBufferStatus {
+        self.diagnostics.stream_buffers()
     }
 
     pub fn play_pcm_stream(

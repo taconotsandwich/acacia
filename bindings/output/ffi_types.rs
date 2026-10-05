@@ -131,6 +131,18 @@ pub struct FfiAudioStreamBufferOptions {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioStreamBufferStatus {
+    pub active_decoders: u32,
+    pub pending_decoders: u32,
+    pub buffered_frames: u64,
+    pub capacity_frames: u64,
+    pub requested_capacity_frames: u64,
+    pub refill_count: u64,
+    pub decoded_frames: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioGranularOptions {
     pub grains_per_second: f32,
     pub grain_seconds: f32,

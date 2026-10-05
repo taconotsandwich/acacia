@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-/// <summary>Buffer policy for future encoded clip streams, including streams reopened by seeking or changing loops.</summary>
+/// <summary>Requested buffer policy for encoded clip streams, including live decoder updates.</summary>
 public readonly record struct AudioStreamBufferOptions
 {
     public AudioStreamBufferOptions() { }
@@ -19,9 +19,26 @@ public readonly record struct AudioStreamBufferOptions
     }
 }
 
+/// <summary>Encoded clip buffering at the latest worker round. Capacities sum source frames across decoders.</summary>
+public readonly record struct AudioStreamBufferStatus(
+    uint ActiveDecoders, uint PendingDecoders, ulong BufferedFrames,
+    ulong CapacityFrames, ulong RequestedCapacityFrames, ulong RefillCount, ulong DecodedFrames);
+
 public static partial class Audio
 {
-    /// <summary>Running decoders and external PCM writers retain their existing buffers.</summary>
+    /// <summary>Read aggregate encoded buffering without retaining decoders or audio buffers.</summary>
+    public static unsafe AudioStreamBufferStatus StreamBufferStatus
+    {
+        get
+        {
+            FfiAudioStreamBufferStatus value;
+            AudioInterop.Check(NativeMethods.acacia_audio_get_stream_buffer_status((IntPtr)(&value)), "Stream buffer status read failed");
+            return new(value.ActiveDecoders, value.PendingDecoders, value.BufferedFrames,
+                value.CapacityFrames, value.RequestedCapacityFrames, value.RefillCount, value.DecodedFrames);
+        }
+    }
+
+    /// <summary>Prepares live changes before admission. Unread PCM survives; shrinking may wait for consumption. External PCM writers are independent.</summary>
     public static unsafe AudioStreamBufferOptions StreamBuffers
     {
         get

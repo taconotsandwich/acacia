@@ -2,7 +2,7 @@ use super::*;
 use crate::mixer::{limits::RenderLimits, state::MixerEngine};
 use crate::{AudioCommand, AudioConfig, VoiceId, VoiceSource, VoiceStart};
 
-fn configured_stream(
+pub(super) fn configured_stream(
     set: &mut StreamSet,
     count: &Arc<AtomicUsize>,
     decode_frames: usize,

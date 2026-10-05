@@ -1,0 +1,86 @@
+use super::*;
+use crate::voice::stream::resize::PreparedStreamBuffer;
+
+pub(crate) struct PreparedStreamPolicy {
+    buffers: crate::StreamBufferOptions,
+    capacity_frames: usize,
+    replacement: Option<PreparedStreamBuffer>,
+    input: Vec<f32>,
+}
+
+impl DecodedStream {
+    pub(crate) fn prepare_policy(
+        &self,
+        buffers: crate::StreamBufferOptions,
+    ) -> Result<PreparedStreamPolicy, AudioError> {
+        let capacity_frames = buffers.capacity_frames(self.producer.sample_rate())?;
+        let replacement = (capacity_frames != self.producer.capacity_frames())
+            .then(|| self.producer.prepare_buffer(capacity_frames))
+            .transpose()?;
+        let mut input = Vec::new();
+        input
+            .try_reserve_exact(
+                self.input
+                    .len()
+                    .max(buffers.decode_frames as usize * usize::from(self.producer.channels())),
+            )
+            .map_err(|_| AudioError::InvalidParameter {
+                name: "stream_decode_frames",
+                reason: "could not allocate replacement decode storage",
+            })?;
+        input.extend_from_slice(&self.input);
+        Ok(PreparedStreamPolicy {
+            buffers,
+            capacity_frames,
+            replacement,
+            input,
+        })
+    }
+
+    pub(crate) fn apply_policy(&mut self, policy: PreparedStreamPolicy) {
+        self.buffers = policy.buffers;
+        self.requested_capacity = policy.capacity_frames;
+        self.replacement = policy.replacement;
+        self.input = policy.input;
+        self.producer
+            .set_prebuffer_percent(self.buffers.prebuffer_percent);
+        self.service_buffers();
+    }
+
+    pub(super) fn service_buffers(&mut self) {
+        self.producer.install_buffer(&mut self.replacement);
+        // A pending shrink must stop refilling the old larger target. Priming
+        // must also use the reachable target while a previous handoff awaits
+        // the first consumer read, or an unprimed stream could wait forever.
+        if self.producer.buffered_frames() >= self.prebuffer_frames() {
+            self.producer.prime();
+        }
+    }
+
+    pub(super) fn effective_target_capacity(&self) -> usize {
+        self.requested_capacity.min(self.producer.capacity_frames())
+    }
+
+    pub(super) fn prebuffer_frames(&self) -> usize {
+        super::super::buffers::threshold_frames(
+            self.effective_target_capacity(),
+            self.buffers.prebuffer_percent,
+        )
+    }
+
+    pub(crate) fn activity(&self) -> (u64, u64) {
+        (self.refill_count, self.decoded_frames)
+    }
+
+    pub(crate) fn add_buffer_status(&self, status: &mut crate::StreamBufferStatus) {
+        if self.released() {
+            return;
+        }
+        status.active_decoders += 1;
+        status.pending_decoders +=
+            u32::from(self.replacement.is_some() || self.producer.buffer_change_pending());
+        status.buffered_frames += self.producer.buffered_frames() as u64;
+        status.capacity_frames += self.producer.capacity_frames() as u64;
+        status.requested_capacity_frames += self.requested_capacity as u64;
+    }
+}
