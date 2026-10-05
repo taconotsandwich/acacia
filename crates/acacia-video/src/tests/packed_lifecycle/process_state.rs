@@ -5,6 +5,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+// The asset runtime fetches through `spawn_blocking`, and tokio keeps an idle
+// blocking thread alive for 10 s after its last task. A fetch just before
+// shutdown therefore leaves one thread for up to 10 s, so the deadline must
+// outlast that keep-alive; a leaked thread never exits and still fails.
+const RESTORE_DEADLINE: Duration = Duration::from_secs(20);
+
 #[derive(Debug)]
 pub(super) struct ProcessBaseline {
     threads: usize,
@@ -31,7 +37,7 @@ impl ProcessBaseline {
     }
 
     pub(super) fn assert_restored(&self, data_dir: &Path, boundary: &str) {
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + RESTORE_DEADLINE;
         loop {
             let threads = thread_count();
             let package_handles = package_open_handles(data_dir);
