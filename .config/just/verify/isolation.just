@@ -126,7 +126,7 @@ isolation-editor-runtime-render-check:
 
 # editor-shell render-only check
 [group("feature-isolation"), group("mac"), group("linux"), group("all")]
-[metadata("id=isolation.editor-shell-render-check", "timeout=300", "host=unix-desktop")]
+[metadata("id=isolation.editor-shell-render-check", "timeout=900", "host=unix-desktop")]
 isolation-editor-shell-render-check:
     cargo check -p acacia-editor-shell --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering
 

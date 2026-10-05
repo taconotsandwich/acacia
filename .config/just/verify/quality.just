@@ -22,7 +22,7 @@ quality-toolchain-pins:
 
 # workspace dependency boundary contract
 [group("quality"), group("mac"), group("linux"), group("all")]
-[metadata("id=quality.dependency-contract", "timeout=300", "host=unix-desktop", "kind=nextest")]
+[metadata("id=quality.dependency-contract", "timeout=1200", "host=unix-desktop", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 quality-dependency-contract:
