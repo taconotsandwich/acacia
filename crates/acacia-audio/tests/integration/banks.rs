@@ -48,6 +48,81 @@ fn text(read: impl FnOnce(*mut u8, i32) -> i32) -> Vec<u8> {
 }
 
 #[test]
+fn bank_leases_validate_before_retaining_and_release_without_the_original_world() {
+    let (mut world, _) = audio_world();
+    let (id, first, second) = enter_world(&mut world, |_| {
+        let asset = make_audio_handle();
+        let mut id = 0;
+        assert_eq!(create("leased", Out::from(&mut id)), StatusCode::Ok);
+        assert_eq!(insert(id, "tone", asset), StatusCode::Ok);
+        release_asset_handle(asset).unwrap();
+        assert_eq!(
+            acacia_audio_bank_retain(id, Out::null()),
+            StatusCode::InvalidArgument
+        );
+        let mut untouched = 777;
+        assert_eq!(
+            acacia_audio_bank_retain(0, Out::from(&mut untouched)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(untouched, 777);
+        let (mut first, mut second) = (0, 0);
+        assert_eq!(
+            acacia_audio_bank_retain(id, Out::from(&mut first)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_audio_bank_retain(id, Out::from(&mut second)),
+            StatusCode::Ok
+        );
+        assert_ne!(first, second);
+        assert_eq!(acacia_audio_bank_unload(id), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_bank_retain(id, Out::from(&mut untouched)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(untouched, 777);
+        (id, first, second)
+    })
+    .expect("no world is bound");
+    let retained = {
+        let audio = world.get_resource::<acacia_audio::AudioState>().unwrap();
+        let banks = audio.banks();
+        assert_eq!(
+            banks
+                .info(acacia_audio::AudioBankId(id))
+                .unwrap()
+                .residency_leases,
+            2
+        );
+        banks
+            .clip(acacia_audio::AudioBankId(id), "tone")
+            .unwrap()
+            .get()
+            .unwrap()
+    };
+    let acacia_audio::AudioClipData::Buffer(samples) = &retained.data else {
+        unreachable!()
+    };
+    let payload = std::sync::Arc::downgrade(samples);
+    drop(retained);
+    drop(world);
+    assert!(payload.upgrade().is_some());
+    assert_eq!(acacia_audio_bank_release_lease(first), StatusCode::Ok);
+    assert_eq!(
+        acacia_audio_bank_release_lease(first),
+        StatusCode::InvalidArgument
+    );
+    assert!(payload.upgrade().is_some());
+    assert_eq!(acacia_audio_bank_release_lease(second), StatusCode::Ok);
+    assert!(payload.upgrade().is_none());
+    assert_eq!(
+        acacia_audio_bank_release_lease(second),
+        StatusCode::InvalidArgument
+    );
+}
+
+#[test]
 fn banks_ffi_preserve_clip_ownership_after_unload_and_enforce_budget() {
     let (mut world, _) = audio_world();
     enter_world(&mut world, |_| {
@@ -63,6 +138,8 @@ fn banks_ffi_preserve_clip_ownership_after_unload_and_enforce_budget() {
             id: 0,
             clip_count: 0,
             pinned: 0,
+            residency_leases: 0,
+            unloading: 0,
         };
         assert_eq!(
             acacia_audio_bank_get_info(bank, Out::from(&mut info)),

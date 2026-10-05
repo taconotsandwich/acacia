@@ -51,7 +51,9 @@ pub struct FfiAudioSampleMemory {
 pub struct FfiAudioBankInfo {
     pub id: u64,
     pub clip_count: u32,
+    pub residency_leases: u32,
     pub pinned: u8,
+    pub unloading: u8,
 }
 
 #[repr(C)]

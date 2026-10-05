@@ -17,6 +17,7 @@ pub(super) struct GlobalParameter {
 }
 
 pub struct AudioEvents {
+    pub(super) banks: crate::AudioBanks,
     pub(super) concurrency: super::concurrency::SharedConcurrency,
     pub(super) instances: BTreeMap<AudioEventId, EventInstance>,
     pub(super) retired_definitions: BTreeMap<AudioEventId, Arc<AudioEventDefinition>>,
@@ -37,6 +38,7 @@ impl AudioEvents {
     /// Create an event controller bound to this engine. Update it with the same `AudioState`.
     pub fn new(audio: &crate::AudioState, capacity: usize, seed: u64) -> Self {
         Self {
+            banks: audio.banks().clone(),
             concurrency: audio.concurrency.clone(),
             instances: BTreeMap::new(),
             retired_definitions: BTreeMap::new(),
@@ -106,6 +108,15 @@ impl AudioEvents {
         id: AudioEventId,
         quantization: Quantization,
     ) -> Result<(), AudioError> {
+        self.start_with_residency(id, quantization, &[])
+    }
+
+    pub(super) fn start_with_residency(
+        &mut self,
+        id: AudioEventId,
+        quantization: Quantization,
+        inherited: &[Arc<crate::AudioBankLease>],
+    ) -> Result<(), AudioError> {
         if matches!(
             quantization,
             Quantization::NextBeatMultiple(0) | Quantization::NextNoteDivision(0)
@@ -119,8 +130,11 @@ impl AudioEvents {
         if !matches!(instance.state, EventState::Created | EventState::Stopped) {
             return Err(invalid("event already started"));
         }
+        let definition = Arc::clone(&instance.definition);
+        let leases = super::residency::retain(&self.banks, &definition, inherited)?;
         self.admit_event(id)?;
         let instance = self.instance_mut(id)?;
+        instance.bank_leases = leases;
         instance.state = EventState::Playing;
         instance.last_transition = None;
         instance.requested_start = Some(quantization);

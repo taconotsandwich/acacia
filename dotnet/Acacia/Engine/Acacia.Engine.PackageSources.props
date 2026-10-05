@@ -304,6 +304,7 @@
     <Compile Include="AudioGeometryOcclusion.cs" />
     <Compile Include="AudioReverbZoneOptions.cs" />
     <Compile Include="AudioBanks.cs" />
+    <Compile Include="AudioBankLease.cs" />
     <Compile Include="AudioInspection.cs" />
     <Compile Include="AudioInspectionReader.cs" />
     <Compile Include="AudioLiveEdit.cs" />

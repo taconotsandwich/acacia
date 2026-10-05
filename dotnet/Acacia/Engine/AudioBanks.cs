@@ -108,6 +108,17 @@ public readonly record struct AudioBank(ulong Id)
     }
 
     public uint ClipCount => Info.ClipCount;
+    public uint ResidencyLeases => Info.ResidencyLeases;
+    public bool Unloading => AudioInterop.ReadBool(Info.Unloading, "Invalid bank unload state");
+
+    /// <summary>Retain every bank entry until disposal, including across a
+    /// pending unload. Dispose outside audio processor callbacks.</summary>
+    public unsafe AudioBankLease Retain()
+    {
+        ulong lease;
+        AudioInterop.Check(NativeMethods.acacia_audio_bank_retain(RequireId(), (IntPtr)(&lease)), "Audio bank retain failed");
+        return new AudioBankLease(this, lease);
+    }
     public bool Pinned
     {
         get => Info.Pinned != 0;

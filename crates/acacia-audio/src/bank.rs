@@ -11,8 +11,10 @@ use crate::{AudioClip, AudioError};
 
 mod loading;
 mod memory;
+mod residency;
 pub use loading::AudioBankLoadOptions;
 pub use memory::AudioSampleMemory;
+pub use residency::AudioBankLease;
 
 pub const MAX_AUDIO_BANKS: usize = 128;
 pub const MAX_AUDIO_BANK_CLIPS: usize = 4096;
@@ -29,6 +31,8 @@ pub struct AudioBankInfo {
     pub name: String,
     pub pinned: bool,
     pub clip_count: usize,
+    pub residency_leases: u32,
+    pub unloading: bool,
 }
 
 struct Bank {
@@ -36,6 +40,8 @@ struct Bank {
     pinned: bool,
     clips: BTreeMap<String, Handle<AudioClip>>,
     last_used: u64,
+    residency_leases: u32,
+    unloading: bool,
 }
 
 #[derive(Default)]
@@ -79,6 +85,8 @@ impl AudioBanks {
                 pinned: true,
                 clips: BTreeMap::new(),
                 last_used,
+                residency_leases: 0,
+                unloading: false,
             },
         );
         Ok(id)
@@ -174,6 +182,9 @@ impl AudioBanks {
             .banks
             .get_mut(&id)
             .ok_or_else(|| invalid("unknown bank"))?;
+        if bank.residency_leases != 0 {
+            return Err(invalid("bank entries are retained by residency leases"));
+        }
         bank.clips
             .remove(name)
             .ok_or_else(|| invalid("unknown bank clip"))?;
@@ -181,7 +192,8 @@ impl AudioBanks {
         Ok(())
     }
 
-    /// Pinned banks are protected from trim; explicit unload still succeeds.
+    /// Pinned banks are protected from trim; explicit unload still succeeds,
+    /// waiting for existing residency leases when necessary.
     pub fn set_pinned(&self, id: AudioBankId, pinned: bool) -> Result<(), AudioError> {
         self.lock()
             .banks
@@ -191,12 +203,19 @@ impl AudioBanks {
         Ok(())
     }
 
+    /// Request unload. Existing leases retain the bank and its lookup entries
+    /// until their last owner releases them. New leases and inserts are refused.
     pub fn unload(&self, id: AudioBankId) -> Result<(), AudioError> {
         let mut registry = self.lock();
-        registry
+        let bank = registry
             .banks
-            .remove(&id)
+            .get_mut(&id)
             .ok_or_else(|| invalid("unknown bank"))?;
+        if bank.residency_leases != 0 {
+            bank.unloading = true;
+            return Ok(());
+        }
+        registry.banks.remove(&id);
         registry.memory.collect();
         Ok(())
     }
@@ -214,7 +233,7 @@ impl AudioBanks {
             let candidate = registry
                 .banks
                 .iter()
-                .filter(|(_, bank)| !bank.pinned)
+                .filter(|(_, bank)| !bank.pinned && bank.residency_leases == 0)
                 .min_by_key(|(id, bank)| (bank.last_used, **id))
                 .map(|(&id, _)| id);
             let Some(id) = candidate else {
@@ -273,10 +292,15 @@ impl Bank {
             name: self.name.clone(),
             pinned: self.pinned,
             clip_count: self.clips.len(),
+            residency_leases: self.residency_leases,
+            unloading: self.unloading,
         }
     }
 
     fn can_insert(&self, name: &str) -> Result<(), AudioError> {
+        if self.unloading {
+            return Err(invalid("bank unload is pending"));
+        }
         if self.clips.contains_key(name) {
             return Err(invalid("bank clip already exists"));
         }

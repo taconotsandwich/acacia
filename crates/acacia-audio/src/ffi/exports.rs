@@ -422,6 +422,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_live_status,
         acacia_audio_bank_create,
         acacia_audio_bank_unload,
+        acacia_audio_bank_retain,
+        acacia_audio_bank_release_lease,
         acacia_audio_bank_set_pinned,
         acacia_audio_bank_get_info,
         acacia_audio_bank_get_name,

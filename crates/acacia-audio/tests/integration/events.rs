@@ -11,6 +11,8 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 
+#[path = "event_banks.rs"]
+mod banks;
 #[path = "event_concurrency.rs"]
 mod concurrency;
 #[path = "event_effects.rs"]

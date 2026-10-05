@@ -465,6 +465,7 @@ impl AudioEvents {
         instance.timeline_actions.clear();
         instance.seek = None;
         instance.programmer_clip = None;
+        instance.bank_leases.clear();
         instance.reset_parameters();
         self.notices.push(AudioNotice::EventStopped { event: id });
     }

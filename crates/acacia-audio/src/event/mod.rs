@@ -26,6 +26,7 @@ mod parameter_value;
 mod parameters;
 mod progress;
 mod reference;
+mod residency;
 mod routing;
 pub mod runtime;
 mod selection;

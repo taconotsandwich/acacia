@@ -9,7 +9,7 @@ public sealed class AudioBankTests
     public void SampleMemoryFieldsAndOwnedClipPayloadSizesCrossTheNativeBoundary()
     {
         Assert.Equal(40, Marshal.SizeOf<FfiAudioSampleMemory>());
-        Assert.Equal(16, Marshal.SizeOf<FfiAudioBankInfo>());
+        Assert.Equal(24, Marshal.SizeOf<FfiAudioBankInfo>());
         var memory = AudioSampleMemory.FromNative(new() {
             LimitBytes = 1024, PcmBytes = 128, EncodedBytes = 64, PeakBytes = 256, RejectedAllocations = 2,
         });
@@ -31,6 +31,7 @@ public sealed class AudioBankTests
         Assert.Throws<ArgumentException>(() => AudioBanks.Create("a\nb"));
         Assert.Throws<ArgumentException>(() => AudioBanks.Create(new string('x', 257)));
         Assert.Throws<InvalidOperationException>(() => default(AudioBank).Unload());
+        Assert.Throws<InvalidOperationException>(() => default(AudioBank).Retain());
         var bank = new AudioBank(123);
         Assert.Throws<ArgumentOutOfRangeException>(() => bank.LoadClip("tone", "tone.wav", new(AudioCodec.Wav, AudioClipLoadType.Buffer, 0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => bank.LoadClip("tone", "tone.wav", new((AudioCodec)99, AudioClipLoadType.Streaming, 0)));
@@ -50,6 +51,9 @@ public sealed class AudioBankTests
         var bank = new AudioBank(1);
         Assert.Throws<InvalidOperationException>(() => bank.Name);
         Assert.Throws<InvalidOperationException>(() => bank.ClipCount);
+        Assert.Throws<InvalidOperationException>(() => bank.ResidencyLeases);
+        Assert.Throws<InvalidOperationException>(() => bank.Unloading);
+        Assert.Throws<InvalidOperationException>(() => bank.Retain());
         Assert.Throws<InvalidOperationException>(() => bank.Pinned);
         Assert.Throws<InvalidOperationException>(() => bank.Pinned = false);
         Assert.Throws<InvalidOperationException>(() => bank.ClipNames);

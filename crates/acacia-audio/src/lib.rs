@@ -5,8 +5,8 @@ mod buffering;
 pub use buffering::AudioStreamBuffering;
 mod bank;
 pub use bank::{
-    AudioBankId, AudioBankInfo, AudioBankLoadOptions, AudioBanks, AudioSampleMemory,
-    MAX_AUDIO_BANK_CLIPS, MAX_AUDIO_BANKS,
+    AudioBankId, AudioBankInfo, AudioBankLease, AudioBankLoadOptions, AudioBanks,
+    AudioSampleMemory, MAX_AUDIO_BANK_CLIPS, MAX_AUDIO_BANKS,
 };
 #[cfg(all(target_os = "android", not(test)))]
 mod android;

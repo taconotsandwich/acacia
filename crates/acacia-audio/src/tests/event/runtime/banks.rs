@@ -14,13 +14,195 @@ fn bank_clip_references_play_through_the_event_resolver_and_unload_keeps_running
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     banks.unload(bank).unwrap();
+    assert!(banks.info(bank).unwrap().unloading);
     assert!(h.render(64).iter().any(|sample| *sample > 0.0));
     assert_eq!(banks.sample_memory().pcm_bytes, 1920);
     let missing = h.events.create(definition).unwrap();
-    h.events.start(missing, Quantization::Immediate).unwrap();
-    h.tick();
-    assert!(h.events.instance(missing).unwrap().error().is_some());
+    assert!(h.events.start(missing, Quantization::Immediate).is_err());
+    assert_eq!(h.events.state(missing), EventState::Created);
     h.render(1024);
     h.tick();
+    assert!(banks.info(bank).is_err());
+    assert_eq!(banks.sample_memory().pcm_bytes, 0);
+}
+
+fn bank_clip(h: &Harness, name: &str, frames: usize) -> (AudioBankId, String) {
+    let banks = h.audio.banks();
+    let bank = banks.create(name).unwrap();
+    let clip = AudioClip::buffered(
+        vec![0.5; frames].into(),
+        48_000,
+        1,
+        frames as u64,
+        frames as f64 / 48_000.0,
+    );
+    banks.insert_clip(bank, "tone", &clip).unwrap();
+    (bank, banks.clip_reference(bank, "tone").unwrap())
+}
+
+#[test]
+fn scheduled_start_retains_one_lease_per_bank_before_any_voice_exists() {
+    let mut h = Harness::new(32);
+    let (bank, reference) = bank_clip(&h, "scheduled", 480);
+    let banks = h.audio.banks().clone();
+    let id = h
+        .events
+        .create(Arc::new(definition(Instrument::Layered {
+            layers: vec![
+                EventLayer {
+                    clip: reference.clone(),
+                    volume: 1.0,
+                    playback_rate: 1.0,
+                },
+                EventLayer {
+                    clip: reference,
+                    volume: 1.0,
+                    playback_rate: 1.0,
+                },
+            ],
+        })))
+        .unwrap();
+    h.engine.advance_clock(100);
+    h.events.start(id, Quantization::NextBeat).unwrap();
+    assert_eq!(banks.info(bank).unwrap().residency_leases, 1);
+    assert_eq!(h.audio.voice_pool.virtual_count(), 0);
+    banks.unload(bank).unwrap();
+    h.tick();
+    assert!(h.render(23_900).iter().all(|sample| *sample == 0.0));
+    assert!(banks.info(bank).unwrap().unloading);
+    assert!(h.render(481).iter().any(|sample| *sample > 0.0));
+    h.tick();
+    assert_eq!(h.events.state(id), EventState::Stopped);
+    assert!(banks.info(bank).is_err());
+    assert_eq!(banks.sample_memory().pcm_bytes, 0);
+}
+
+#[test]
+fn scatterer_can_resolve_later_emissions_after_unload_is_requested() {
+    let mut h = Harness::new(1);
+    let (bank, reference) = bank_clip(&h, "scatter", 4);
+    let banks = h.audio.banks().clone();
+    let id = h
+        .events
+        .create(Arc::new(definition(Instrument::Scatterer {
+            clips: vec![reference],
+            interval_seconds: (0.01, 0.01),
+            spread: 0.0,
+            count: 3,
+        })))
+        .unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    assert_eq!(h.events.instance(id).unwrap().spawned, 1);
+    banks.unload(bank).unwrap();
+    assert!(h.render(480).iter().any(|sample| *sample > 0.0));
+    h.tick();
+    assert_eq!(h.events.instance(id).unwrap().spawned, 2);
+    assert!(h.render(480).iter().any(|sample| *sample > 0.0));
+    h.tick();
+    assert_eq!(h.events.instance(id).unwrap().spawned, 3);
+    assert!(h.render(480).iter().any(|sample| *sample > 0.0));
+    h.tick();
+    assert_eq!(h.events.state(id), EventState::Stopped);
+    assert!(h.events.instance(id).unwrap().error().is_none());
+    assert!(banks.info(bank).is_err());
+}
+
+#[test]
+fn failed_start_rolls_back_leases_without_stealing_or_changing_state() {
+    let mut h = Harness::new(32);
+    let (bank, reference) = bank_clip(&h, "admission", 480);
+    let banks = h.audio.banks().clone();
+    let mut data = definition(Instrument::Single {
+        clip: reference.clone(),
+    });
+    data.max_instances = 1;
+    data.stealing = StealingMode::None;
+    let definition = Arc::new(data.clone());
+    let first = h.events.create(definition.clone()).unwrap();
+    let rejected = h.events.create(definition).unwrap();
+    h.events.start(first, Quantization::Immediate).unwrap();
+    assert!(h.events.start(rejected, Quantization::Immediate).is_err());
+    assert_eq!(h.events.state(rejected), EventState::Created);
+    assert_eq!(banks.info(bank).unwrap().residency_leases, 1);
+    data.stealing = StealingMode::Oldest;
+    data.instrument = Instrument::Multi {
+        clips: vec![reference, "bank:0/missing".into()],
+        selection: SelectionMode::Sequential,
+    };
+    let missing = h.events.create(Arc::new(data)).unwrap();
+    assert!(h.events.start(missing, Quantization::Immediate).is_err());
+    assert_eq!(h.events.state(first), EventState::Playing);
+    assert_eq!(banks.info(bank).unwrap().residency_leases, 1);
+    h.events.stop(first, Fade::NONE).unwrap();
+    h.tick();
+    assert_eq!(banks.info(bank).unwrap().residency_leases, 0);
+}
+
+#[test]
+fn command_child_shares_residency_and_outlives_its_parent() {
+    let mut h = Harness::new(32);
+    let (bank, reference) = bank_clip(&h, "family", 480);
+    let banks = h.audio.banks().clone();
+    let mut child = definition(Instrument::Single {
+        clip: reference.clone(),
+    });
+    child.name = "child".into();
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(child);
+    h.definitions.insert("child".into(), handle);
+    let mut parent = definition(Instrument::Single { clip: reference });
+    parent.timeline.actions.push(TimelineAction {
+        position_seconds: 0.005,
+        command: EventCommand::StartEvent {
+            event: "child".into(),
+            parameters: Default::default(),
+        },
+    });
+    let parent = h.events.create(Arc::new(parent)).unwrap();
+    h.events.start(parent, Quantization::Immediate).unwrap();
+    h.tick();
+    banks.unload(bank).unwrap();
+    h.render(241);
+    h.tick();
+    let child = *h
+        .events
+        .instances
+        .iter()
+        .find(|(_, instance)| instance.asset_reference() == "child")
+        .unwrap()
+        .0;
+    assert_eq!(h.events.state(child), EventState::Playing);
+    assert_eq!(banks.info(bank).unwrap().residency_leases, 1);
+    h.render(239);
+    h.tick();
+    assert_eq!(h.events.state(parent), EventState::Stopped);
+    assert_eq!(h.events.state(child), EventState::Playing);
+    assert!(banks.info(bank).unwrap().unloading);
+    h.render(481);
+    h.tick();
+    assert_eq!(h.events.state(child), EventState::Stopped);
+    assert!(banks.info(bank).is_err());
+    assert_eq!(banks.sample_memory().pcm_bytes, 0);
+}
+
+#[test]
+fn stop_before_update_and_controller_drop_release_pending_banks() {
+    let mut h = Harness::new(32);
+    let (bank, reference) = bank_clip(&h, "stop", 480);
+    let banks = h.audio.banks().clone();
+    let id = h
+        .events
+        .create(Arc::new(definition(Instrument::Single { clip: reference })))
+        .unwrap();
+    h.events.start(id, Quantization::NextBeat).unwrap();
+    h.events.stop(id, Fade::NONE).unwrap();
+    h.tick();
+    assert_eq!(banks.info(bank).unwrap().residency_leases, 0);
+    h.events.start(id, Quantization::Immediate).unwrap();
+    banks.unload(bank).unwrap();
+    drop(h.events);
+    assert!(banks.info(bank).is_err());
     assert_eq!(banks.sample_memory().pcm_bytes, 0);
 }

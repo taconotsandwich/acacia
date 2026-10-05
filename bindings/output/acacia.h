@@ -982,7 +982,9 @@ struct acacia_audio_sample_memory {
 struct acacia_audio_bank_info {
     uint64_t id;
     uint32_t clip_count;
+    uint32_t residency_leases;
     uint8_t pinned;
+    uint8_t unloading;
 };
 
 struct acacia_audio_cue {
@@ -2649,6 +2651,8 @@ acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
 int32_t acacia_asset_unload_label(const uint8_t* label_ptr, int32_t label_len);
+acacia_status_code acacia_audio_bank_retain(uint64_t id, uint64_t* out);
+acacia_status_code acacia_audio_bank_release_lease(uint64_t identity);
 acacia_status_code acacia_audio_bank_create(const uint8_t* name, int32_t len, uint64_t* id);
 acacia_status_code acacia_audio_bank_unload(uint64_t id);
 acacia_status_code acacia_audio_bank_set_pinned(uint64_t id, uint8_t pinned);

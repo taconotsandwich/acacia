@@ -28,7 +28,9 @@ internal struct FfiAudioBankInfo
 {
     public ulong Id;
     public uint ClipCount;
+    public uint ResidencyLeases;
     public byte Pinned;
+    public byte Unloading;
 }
 
 [StructLayout(LayoutKind.Sequential)]

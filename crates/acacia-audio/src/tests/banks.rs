@@ -1,6 +1,9 @@
 use crate::*;
 use std::sync::Arc;
 
+#[path = "banks/residency.rs"]
+mod residency;
+
 fn clip(frames: usize) -> AudioClip {
     AudioClip::buffered(
         vec![0.25; frames].into(),

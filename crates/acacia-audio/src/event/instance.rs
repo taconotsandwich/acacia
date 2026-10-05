@@ -41,6 +41,7 @@ pub(super) struct EventVoice {
 }
 
 pub struct EventInstance {
+    pub(super) bank_leases: Vec<Arc<crate::AudioBankLease>>,
     pub(super) listeners: Option<crate::ListenerSelection>,
     pub(super) timeline_actions: super::timeline_actions::TimelineActions,
     pub(super) time_stretch: crate::TimeStretchOptions,
@@ -109,6 +110,7 @@ impl EventInstance {
 
     pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
         Self {
+            bank_leases: Vec::new(),
             listeners: definition.listeners,
             timeline_actions: Default::default(),
             time_stretch: definition.time_stretch,

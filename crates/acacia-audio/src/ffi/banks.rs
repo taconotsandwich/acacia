@@ -12,6 +12,9 @@ use crate::{
     AudioSampleMemory, AudioState,
 };
 
+mod residency;
+pub use residency::*;
+
 fn read<T>(operation: impl FnOnce(&AudioBanks) -> Result<T, AudioError>) -> Result<T, StatusCode> {
     read_resource::<AudioState, _>(|audio| operation(audio.banks()))
         .and_then(|result| result.map_err(status_from_audio_error))
@@ -73,6 +76,8 @@ pub extern "C" fn acacia_audio_bank_get_info(
                 id: info.id.0,
                 clip_count: info.clip_count as u32,
                 pinned: u8::from(info.pinned),
+                residency_leases: info.residency_leases,
+                unloading: u8::from(info.unloading),
             })
         }),
     )

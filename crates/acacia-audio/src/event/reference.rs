@@ -88,9 +88,10 @@ impl AudioEvents {
             child.position = source.position;
             child.refresh_listener_builtins(&self.concurrency.lock().listeners, source.builtins[3]);
         }
-        if let Err(error) = self.start(
+        if let Err(error) = self.start_with_residency(
             child,
             source.requested_start.unwrap_or(Quantization::Immediate),
+            &source.bank_leases,
         ) {
             self.instances.remove(&child);
             for name in new_globals {

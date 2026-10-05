@@ -150,6 +150,50 @@ public sealed class ManagedOfflineAudio
         StreamProfile.Check(test, path);
         await ManagedProcessors.Check(test, voice!.Value);
         ManagedPcmBuffer.Check(test, voice!.Value);
+        BankResidency(test);
+    }
+
+    private static void BankResidency(TestContext test)
+    {
+        AudioBank bank = AudioBanks.Create("managed-residency");
+        using var clip = AudioClipAsset.Buffered([0.125f, -0.25f], channels: 1);
+        bank.InsertClip("tone", clip.Asset);
+        bank.Pinned = false;
+        using AudioBankLease first = bank.Retain();
+        using AudioBankLease second = bank.Retain();
+        bool unloaded = false;
+        try {
+            Expect.Equal(bank, first.Bank);
+            Expect.Equal(2u, bank.ResidencyLeases);
+            AudioBanks.Trim(0);
+            Expect.Equal(1u, bank.ClipCount);
+            bool removalRejected = false;
+            try { bank.RemoveClip("tone"); }
+            catch (InvalidOperationException) { removalRejected = true; }
+            Expect.True(removalRejected);
+            bank.Unload();
+            unloaded = true;
+            Expect.True(bank.Unloading);
+            bool retainRejected = false;
+            try { using var unexpected = bank.Retain(); }
+            catch (InvalidOperationException) { retainRejected = true; }
+            Expect.True(retainRejected);
+            using var retained = bank.Clip("tone");
+            first.Dispose();
+            Expect.Equal(1u, bank.ResidencyLeases);
+            second.Dispose();
+            Expect.False(AudioBanks.List().Contains(bank));
+            Expect.Equal(8ul, retained.Asset.SampleBytes);
+            test.Observe("bank_residency", new Dictionary<string, object?> {
+                ["lease_count"] = 2, ["trim_protected"] = true,
+                ["entry_removal_rejected"] = true, ["unload_deferred"] = true,
+                ["new_lease_rejected"] = true, ["final_release_unloaded"] = true,
+                ["retrieved_clip_preserved"] = true,
+            });
+        }
+        finally {
+            if (!unloaded) bank.Unload();
+        }
     }
 
     [AfterEach]
