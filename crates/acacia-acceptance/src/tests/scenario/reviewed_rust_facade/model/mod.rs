@@ -5,6 +5,8 @@ use tempfile::TempDir;
 
 use super::CargoMetadata;
 
+mod normal_features;
+
 #[test]
 fn dimension_closure_resolves_facade_features_to_differently_named_crates() {
     let metadata = CargoMetadata::parse(
@@ -214,6 +216,8 @@ fn package_with_features<const D: usize, const T: usize>(
                 "kind": null,
                 "optional": false,
                 "rename": null,
+                "features": [],
+                "uses_default_features": true,
             })
         })
         .collect::<Vec<_>>();

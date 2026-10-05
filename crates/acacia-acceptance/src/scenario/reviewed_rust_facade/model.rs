@@ -8,6 +8,7 @@ use serde::Deserialize;
 const PROBE_PACKAGE: &str = "acacia-rust-facade-probe";
 const FACADE_PACKAGE: &str = "acacia";
 
+mod normal_features;
 mod provenance;
 #[cfg(test)]
 #[path = "../../tests/scenario/reviewed_rust_facade/model/mod.rs"]
@@ -84,6 +85,8 @@ struct MetadataDependency {
     kind: Option<String>,
     optional: bool,
     rename: Option<String>,
+    features: Vec<String>,
+    uses_default_features: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -250,6 +253,7 @@ impl CargoMetadata {
     ) -> Result<(), String> {
         let mut violations = Vec::new();
         let root_id = self.root_package()?.id.as_str();
+        let normal_features = self.normal_edge_features(crates_root)?;
         for package in self.normal_closure_packages()? {
             if package.id.as_str() == root_id || !package.name.starts_with("acacia") {
                 continue;
@@ -260,8 +264,17 @@ impl CargoMetadata {
             if !package.manifest_path.starts_with(crates_root) {
                 continue;
             }
-            for feature in &self.node(&package.id)?.features {
-                if forbidden_feature(feature) {
+            // A package that only build-dependency features pull into the
+            // unified graph is not built for the runtime; its unified
+            // features stay checked, which can only over-report.
+            let features = match normal_features.get(&package.id) {
+                Some(features) => features.clone(),
+                None => self.node(&package.id)?.features.iter().cloned().collect(),
+            };
+            for feature in &features {
+                if forbidden_feature(feature)
+                    && !RUNTIME_AUTHORING_DATA.contains(&(package.name.as_str(), feature.as_str()))
+                {
                     violations.push(format!("{}/{}", package.name, feature));
                 }
             }
@@ -481,6 +494,11 @@ impl CargoMetadata {
         }
     }
 }
+
+// acacia-video's `ui` feature registers the package's `<video>` element
+// description, which its `authoring` feature carries as data only, with the
+// runtime UI package registry.
+const RUNTIME_AUTHORING_DATA: &[(&str, &str)] = &[("acacia-video", "authoring")];
 
 fn forbidden_package(package: &str) -> bool {
     package == "acacia-editor"
