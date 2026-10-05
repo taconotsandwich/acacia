@@ -9,6 +9,10 @@ use crate::support::project as project_support;
 #[path = "audio_project/live.rs"]
 mod live;
 
+#[cfg(target_os = "macos")]
+#[path = "audio_project/apple.rs"]
+mod apple;
+
 #[path = "audio_project/managed.rs"]
 mod managed;
 
