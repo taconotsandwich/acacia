@@ -194,7 +194,12 @@ impl PrerequisiteCase {
                 "acacia-ui",
                 "acacia-window",
             ],
-            Self::Timeline => &["acacia-animation3d", "acacia-audio", "acacia-core"],
+            Self::Timeline => &[
+                "acacia-animation3d",
+                "acacia-audio",
+                "acacia-core",
+                "acacia-tweening",
+            ],
         }
     }
 }

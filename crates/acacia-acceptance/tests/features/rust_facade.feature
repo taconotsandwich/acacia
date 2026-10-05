@@ -64,7 +64,7 @@ Feature: Rust facade consumption
       | cloth         | acacia-cloth         | acacia-core,acacia-physics3d,acacia-post,acacia-rendering,acacia-rendering3d                 |
       | graph         | acacia-graph         | acacia-core,acacia-input,acacia-rendering,acacia-ui,acacia-window                         |
       | video         | acacia-video         | acacia-audio,acacia-core,acacia-input,acacia-rendering,acacia-ui,acacia-window            |
-      | timeline      | acacia-timeline      | acacia-animation3d,acacia-audio,acacia-core                                            |
+      | timeline      | acacia-timeline      | acacia-animation3d,acacia-audio,acacia-core,acacia-tweening                            |
       | particles2d   | acacia-particles2d   | acacia-core,acacia-rendering,acacia-rendering2d                                              |
       | particles3d   | acacia-particles3d   | acacia-core,acacia-post,acacia-rendering,acacia-rendering3d                                  |
 
