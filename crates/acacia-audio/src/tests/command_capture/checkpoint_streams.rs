@@ -21,8 +21,11 @@ fn command_capture_checkpoint_preserves_stream_lookahead_flushes_underruns_and_e
             }
             run.audio.try_send(command).unwrap();
             run.render(37);
+            assert!(producer.try_resize_buffer(960).unwrap());
+            run.render(17);
             let capture = run.audio.capture_commands(Default::default()).unwrap();
             run.samples.clear();
+            assert!(producer.try_resize_buffer(1920).unwrap());
             run.render(19);
             run.audio
                 .try_send(AudioCommand::SetVoicePlaybackRate {
@@ -54,6 +57,22 @@ fn command_capture_checkpoint_preserves_stream_lookahead_flushes_underruns_and_e
             assert!(!initial.resample_history_bits.is_empty());
         }
     }
+}
+
+#[test]
+fn command_capture_replays_a_stream_grown_before_claim_and_again_while_playing() {
+    let mut run = Run::new();
+    let (mut producer, stream) = streaming_voice_with_latency(24000, 2, 20).unwrap();
+    assert!(producer.try_resize_buffer(960).unwrap());
+    assert_eq!(producer.write_interleaved(&pcm(700, 2)), 700);
+    let capture = run.audio.capture_commands(Default::default()).unwrap();
+    run.audio.try_send(start(41, stream)).unwrap();
+    run.render(71);
+    assert!(producer.try_resize_buffer(1920).unwrap());
+    producer.write_interleaved(&pcm(300, 2));
+    producer.finish();
+    run.render(2401);
+    finish(run, capture);
 }
 
 #[test]

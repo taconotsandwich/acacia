@@ -1,9 +1,10 @@
 use crate::input::drift::{
     AudioInputDriftOptions, AudioInputDriftStatus, DriftController, DriftMeter,
 };
+use crate::transport::Mailbox;
 use std::fmt;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 /// The fixed buffering budget for a streaming voice.
 ///
@@ -25,10 +26,10 @@ pub struct StreamingVoiceCursor {
 
 /// Creates the producer and one-shot consumer token for a streaming voice.
 ///
-/// This allocation and all producer methods (`write_interleaved`, `flush`,
-/// and `finish`) run off the audio thread. Claiming the token and pulling from
-/// the claimed source run on the audio thread; those operations only touch the
-/// fixed allocation and atomics, never allocate, lock, wait, or make syscalls.
+/// Allocation and all producer methods run off the audio thread. Claiming the
+/// token and pulling from the claimed source run on the audio thread; those
+/// operations only touch prepared storage and atomics, never allocate, lock,
+/// wait, or make syscalls. Resizing preserves the fixed resampler scratch space.
 /// The off-thread owner keeps the producer alive until the voice has finished,
 /// so that owner also performs the allocation's final reclamation.
 pub fn streaming_voice(
@@ -74,18 +75,18 @@ pub(crate) fn streaming_voice_with_drift(
 }
 
 mod buffer;
+mod resize;
 pub(crate) use buffer::streaming_voice_with_capacity;
 
 struct StreamingVoiceRing {
     drift: Option<DriftMeter>,
-    /// Interleaved samples as `f32` bits. The unique producer stores a frame
-    /// only while the read cursor marks it free, and the claimed consumer loads
-    /// it only after the write cursor publishes it, so the Release/Acquire
-    /// cursor pairs order these Relaxed accesses. During a flush,
-    /// CONTROL_ACTIVE keeps the producer from reusing a slot until the
-    /// consumer has finished its bulk read.
-    slots: Box<[AtomicU32]>,
-    capacity_frames: usize,
+    /// Replacement PCM storage the claimed source adopts at its next read,
+    /// and the storage it replaced, returned so that the producer thread
+    /// frees it. At most one replacement is in flight.
+    pending_buffer: Mailbox<Arc<buffer::StreamBuffer>>,
+    retired_buffer: Mailbox<Arc<buffer::StreamBuffer>>,
+    /// The capacity of the most recently published storage.
+    capacity_frames: AtomicUsize,
     sample_rate: u32,
     channels: u16,
     /// Frame positions count every frame the stream has carried. They are u64
@@ -113,20 +114,11 @@ impl StreamingVoiceRing {
         // snapshot; it cannot combine a newer read with an older write.
         let read_position = self.read_position.load(Ordering::Acquire);
         let write_position = self.write_position.load(Ordering::Acquire);
-        self.queued_frames(read_position, write_position)
-    }
-
-    /// Complete frames from `read` to `write`, capped at the capacity so a
-    /// stale pair never reports more than the ring holds.
-    fn queued_frames(&self, read: u64, write: u64) -> usize {
-        // The cap is a `usize`, so the capped count fits one.
-        write.wrapping_sub(read).min(self.capacity_frames as u64) as usize
-    }
-
-    /// The first sample slot of the frame at `position`.
-    fn slot_start(&self, position: u64) -> usize {
-        // The remainder is below the `usize` capacity, so it fits one.
-        (position % self.capacity_frames as u64) as usize * usize::from(self.channels)
+        // Capped at the newest capacity so a stale pair never reports more
+        // than the ring holds. The cap is a `usize`, so the count fits one.
+        write_position
+            .wrapping_sub(read_position)
+            .min(self.capacity_frames.load(Ordering::Acquire) as u64) as usize
     }
 
     fn cursor(&self) -> Option<StreamingVoiceCursor> {
@@ -157,6 +149,8 @@ impl StreamingVoiceRing {
 
 pub struct StreamingVoiceProducer {
     ring: Arc<StreamingVoiceRing>,
+    buffer: Arc<buffer::StreamBuffer>,
+    resize_pending: bool,
     write_position: u64,
     generation: u64,
     finished: bool,
@@ -175,10 +169,11 @@ impl StreamingVoiceProducer {
         !self.ring.consumer_active.load(Ordering::Acquire) && Arc::strong_count(&self.ring) == 1
     }
 
-    /// Writes as many complete interleaved frames as the fixed ring can hold.
+    /// Writes as many complete interleaved frames as the current ring can hold.
     /// The return value is a frame count; an incomplete trailing frame is not
     /// written.
     pub fn write_interleaved(&mut self, samples: &[f32]) -> usize {
+        self.reclaim_buffer();
         if self.finished {
             return 0;
         }
@@ -186,19 +181,21 @@ impl StreamingVoiceProducer {
         let channels = usize::from(self.ring.channels);
         let input_frames = samples.len() / channels;
         let read_position = self.ring.read_position.load(Ordering::Acquire);
-        let buffered_frames = self.ring.queued_frames(read_position, self.write_position);
-        let writable_frames = self.ring.capacity_frames - buffered_frames;
+        let buffered_frames = self
+            .buffer
+            .queued_frames(read_position, self.write_position);
+        let writable_frames = self.buffer.capacity_frames - buffered_frames;
         let frames_to_write = input_frames.min(writable_frames);
 
         for frame in 0..frames_to_write {
             let ring_start = self
-                .ring
+                .buffer
                 .slot_start(self.write_position.wrapping_add(frame as u64));
             let input_start = frame * channels;
             for channel in 0..channels {
                 // This frame is outside the consumer's published read range;
                 // the Release store of write_position publishes it.
-                self.ring.slots[ring_start + channel]
+                self.buffer.slots[ring_start + channel]
                     .store(samples[input_start + channel].to_bits(), Ordering::Relaxed);
             }
         }
@@ -207,7 +204,10 @@ impl StreamingVoiceProducer {
         self.ring
             .write_position
             .store(self.write_position, Ordering::Release);
-        if self.buffered_frames() >= self.ring.capacity_frames.div_ceil(4) {
+        self.buffer
+            .write_position
+            .store(self.write_position, Ordering::Release);
+        if self.buffered_frames() >= self.buffer.capacity_frames.div_ceil(4) {
             self.prime();
         }
         frames_to_write
@@ -227,6 +227,7 @@ impl StreamingVoiceProducer {
     }
 
     fn flush_after_publish(&mut self, published: impl FnOnce()) -> u64 {
+        self.reclaim_buffer();
         let next_generation = next_generation(self.generation);
 
         loop {
@@ -264,6 +265,7 @@ impl StreamingVoiceProducer {
 
     /// Marks the current generation as complete after its queued frames drain.
     pub fn finish(&mut self) {
+        self.reclaim_buffer();
         self.finished = true;
         self.ring
             .ended_generation
@@ -285,7 +287,7 @@ impl StreamingVoiceProducer {
 
     /// Returns a snapshot of complete frames the ring can currently accept.
     pub fn writable_frames(&self) -> usize {
-        self.ring
+        self.buffer
             .capacity_frames
             .saturating_sub(self.buffered_frames())
     }
@@ -299,7 +301,7 @@ impl StreamingVoiceProducer {
     }
 
     pub fn capacity_frames(&self) -> usize {
-        self.ring.capacity_frames
+        self.buffer.capacity_frames
     }
 
     pub fn sample_rate(&self) -> u32 {
@@ -312,7 +314,7 @@ impl StreamingVoiceProducer {
 
     #[cfg(test)]
     pub(crate) fn allocated_sample_bytes(&self) -> usize {
-        std::mem::size_of_val(&*self.ring.slots)
+        std::mem::size_of_val(&*self.buffer.slots)
     }
 
     /// Starts this empty, unclaimed ring at `position` instead of 0, as if
@@ -328,6 +330,9 @@ impl StreamingVoiceProducer {
         self.ring.read_position.store(position, Ordering::Relaxed);
         self.ring.flush_position.store(position, Ordering::Relaxed);
         self.ring.write_position.store(position, Ordering::Release);
+        self.buffer
+            .write_position
+            .store(position, Ordering::Release);
     }
 }
 
@@ -337,7 +342,7 @@ impl fmt::Debug for StreamingVoiceProducer {
             .debug_struct("StreamingVoiceProducer")
             .field("sample_rate", &self.ring.sample_rate)
             .field("channels", &self.ring.channels)
-            .field("capacity_frames", &self.ring.capacity_frames)
+            .field("capacity_frames", &self.buffer.capacity_frames)
             .field("generation", &self.generation)
             .field("finished", &self.finished)
             .finish()
@@ -353,6 +358,12 @@ pub struct StreamingVoiceConsumer {
     /// The claimed source's resample input, allocated with the ring so that
     /// claiming on the audio thread never allocates.
     decoded: Box<[f32]>,
+    /// The ring's first PCM storage, handed to the claimed source.
+    #[allow(
+        clippy::redundant_allocation,
+        reason = "The source swaps whole mailbox envelopes, never allocating on the audio thread."
+    )]
+    buffer: Box<Arc<buffer::StreamBuffer>>,
 }
 
 impl StreamingVoiceConsumer {
@@ -375,6 +386,7 @@ impl StreamingVoiceConsumer {
             ring,
             delivery,
             decoded,
+            buffer,
         } = self;
         ring.consumer_active.store(true, Ordering::Release);
         ring.consumer_claimed.store(true, Ordering::Release);
@@ -391,6 +403,7 @@ impl StreamingVoiceConsumer {
             (0, 0)
         };
         StreamingVoiceSource {
+            buffer,
             decoder,
             trace,
             read_started: false,
@@ -414,12 +427,20 @@ impl fmt::Debug for StreamingVoiceConsumer {
             .debug_struct("StreamingVoiceConsumer")
             .field("sample_rate", &self.ring.sample_rate)
             .field("channels", &self.ring.channels)
-            .field("capacity_frames", &self.ring.capacity_frames)
+            .field(
+                "capacity_frames",
+                &self.ring.capacity_frames.load(Ordering::Acquire),
+            )
             .finish_non_exhaustive()
     }
 }
 
 pub struct StreamingVoiceSource {
+    #[allow(
+        clippy::redundant_allocation,
+        reason = "The mailbox envelope must survive until off-thread reclamation."
+    )]
+    buffer: Box<Arc<buffer::StreamBuffer>>,
     decoder: Option<manual::DecoderRefill>,
     trace: Option<crate::command_capture::stream::StreamTrace>,
     read_started: bool,
@@ -458,7 +479,10 @@ impl fmt::Debug for StreamingVoiceSource {
             .debug_struct("StreamingVoiceSource")
             .field("sample_rate", &self.ring.sample_rate)
             .field("channels", &self.ring.channels)
-            .field("capacity_frames", &self.ring.capacity_frames)
+            .field(
+                "capacity_frames",
+                &self.ring.capacity_frames.load(Ordering::Acquire),
+            )
             .field("generation", &self.generation)
             .finish_non_exhaustive()
     }

@@ -158,6 +158,26 @@ pub extern "C" fn acacia_audio_pcm_stream_get_status(
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_pcm_stream_try_resize_buffer(
+    id: u64,
+    capacity_frames: u32,
+    resized: Out<'_, u8>,
+) -> StatusCode {
+    let resized = match value::output(resized) {
+        Ok(resized) => resized,
+        Err(status) => return status,
+    };
+    value::write(
+        resized,
+        change(id, |stream| {
+            stream
+                .try_resize_buffer(capacity_frames as usize)
+                .map(u8::from)
+        }),
+    )
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_flush(id: u64, generation: Out<'_, u64>) -> StatusCode {
     let generation = match value::output(generation) {
         Ok(generation) => generation,

@@ -88,6 +88,16 @@ public sealed unsafe class AudioPcmStream : IDisposable
         }
     }
 
+    /// <summary>Preserve unread PCM while resizing. Returns false while a prior resize is pending or unread frames do not fit.</summary>
+    public bool TryResizeBuffer(uint capacityFrames)
+    {
+        if (capacityFrames == 0 || capacityFrames > 1_048_576u / Format.Channels)
+            throw new ArgumentOutOfRangeException(nameof(capacityFrames));
+        byte resized;
+        AudioInterop.Check(NativeMethods.acacia_audio_pcm_stream_try_resize_buffer(RequireHandle(), capacityFrames, (IntPtr)(&resized)), "PCM stream resize failed");
+        return resized != 0;
+    }
+
     /// <summary>Discard queued PCM and begin a fresh generation. Finished streams cannot restart.</summary>
     public ulong Flush()
     {

@@ -128,6 +128,23 @@ impl AudioPcmStream {
         }
         self.producer.write_interleaved(samples)
     }
+    /// Preserve queued PCM while replacing its ring on the control thread.
+    /// Returns false if a previous resize is pending or unread frames do not
+    /// yet fit. The new capacity is used by the consumer at its next read.
+    pub fn try_resize_buffer(&mut self, capacity_frames: usize) -> Result<bool, AudioError> {
+        if self.finished || self.monitor.read().state.is_terminal() {
+            return Err(invalid("stream", "cannot resize a finished stream"));
+        }
+        if capacity_frames == 0
+            || capacity_frames > 1_048_576 / usize::from(self.producer.channels())
+        {
+            return Err(invalid(
+                "capacity_frames",
+                "requires 1..=1048576 buffered samples",
+            ));
+        }
+        self.producer.try_resize_buffer(capacity_frames)
+    }
     /// Discard buffered PCM and start a fresh generation. A voice that has
     /// already ended cannot restart; open another stream instead.
     pub fn flush(&mut self) -> Result<u64, AudioError> {

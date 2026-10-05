@@ -911,6 +911,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_pcm_stream_release();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_pcm_stream_try_resize_buffer();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_pcm_stream_write();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_play();
@@ -4100,6 +4102,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_pcm_stream_open as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_pcm_stream_release as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_pcm_stream_try_resize_buffer as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_pcm_stream_write as *const () as usize);
     #[cfg(feature = "acacia-audio")]

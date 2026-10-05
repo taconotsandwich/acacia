@@ -197,6 +197,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_pcm_stream_open,
         acacia_audio_pcm_stream_write,
         acacia_audio_pcm_stream_get_status,
+        acacia_audio_pcm_stream_try_resize_buffer,
         acacia_audio_pcm_stream_flush,
         acacia_audio_pcm_stream_finish,
         acacia_audio_pcm_stream_release,

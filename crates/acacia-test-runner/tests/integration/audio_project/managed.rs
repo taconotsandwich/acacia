@@ -108,6 +108,23 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
             assert!(pressure["forced_collections"].as_u64().unwrap() > 0);
             assert_eq!(pressure["blocks"], 1024);
             assert_eq!(pressure["realtime_guarantee"], false);
+            let resize = &result
+                .observations
+                .iter()
+                .find(|item| item.name == "pcm_buffer_resize")
+                .expect("managed PCM resizing preserves signal and stream identity")
+                .value;
+            assert_eq!(resize["frames"], 104);
+            assert_eq!(resize["final_capacity"], 16);
+            assert_eq!(resize["underrun_frames"], 0);
+            for field in [
+                "pending_resize_backpressure",
+                "shrink_backpressure",
+                "generation_preserved",
+                "samples_preserved",
+            ] {
+                assert_eq!(resize[field], true, "{field}: {resize}");
+            }
         }
     }
     if host == TestHost::Player {
@@ -143,6 +160,10 @@ pub(super) fn add_to_project(project: &Path) {
         ),
         ("Tests/WaveSamples.cs", include_str!("WaveSamples.cs")),
         ("Tests/StreamProfile.cs", include_str!("StreamProfile.cs")),
+        (
+            "Tests/ManagedPcmBuffer.cs",
+            include_str!("ManagedPcmBuffer.cs"),
+        ),
         (
             "Tests/ManagedProcessors.cs",
             include_str!("ManagedProcessors.cs"),

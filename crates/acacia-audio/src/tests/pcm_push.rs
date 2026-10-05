@@ -173,7 +173,8 @@ fn pcm_push_ffi_roundtrip(channels: u16) {
     use crate::ffi::{
         acacia_audio_pcm_stream_finish, acacia_audio_pcm_stream_flush,
         acacia_audio_pcm_stream_get_status, acacia_audio_pcm_stream_open,
-        acacia_audio_pcm_stream_release, acacia_audio_pcm_stream_write,
+        acacia_audio_pcm_stream_release, acacia_audio_pcm_stream_try_resize_buffer,
+        acacia_audio_pcm_stream_write,
     };
     use crate::pcm::ManagedSubscriptions;
 
@@ -225,6 +226,25 @@ fn pcm_push_ffi_roundtrip(channels: u16) {
         let mut written = 0;
         assert_eq!(write(handle, &first, &mut written), StatusCode::Ok);
         assert_eq!(written, 16);
+        let mut resized = 9;
+        assert_eq!(
+            acacia_audio_pcm_stream_try_resize_buffer(handle, 8, Out::from(&mut resized)),
+            StatusCode::Ok
+        );
+        assert_eq!(resized, 0);
+        assert_eq!(
+            acacia_audio_pcm_stream_try_resize_buffer(handle, 96, Out::from(&mut resized)),
+            StatusCode::Ok
+        );
+        assert_eq!(resized, 1);
+        assert_eq!(
+            acacia_audio_pcm_stream_try_resize_buffer(handle, 0, Out::from(&mut resized)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_pcm_stream_try_resize_buffer(handle, 96, Out::null()),
+            StatusCode::InvalidArgument
+        );
         let mut generation = 0;
         assert_eq!(
             acacia_audio_pcm_stream_flush(handle, Out::from(&mut generation)),
@@ -253,6 +273,10 @@ fn pcm_push_ffi_roundtrip(channels: u16) {
             (16, 48_000, channels)
         );
         assert_eq!(acacia_audio_pcm_stream_release(handle), StatusCode::Ok);
+        assert_eq!(
+            acacia_audio_pcm_stream_try_resize_buffer(handle, 96, Out::from(&mut resized)),
+            StatusCode::InvalidArgument
+        );
         assert_eq!(
             write(handle, &[], &mut written),
             StatusCode::InvalidArgument

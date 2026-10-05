@@ -33,7 +33,7 @@ impl StreamingVoiceSource {
         BorrowedStreamSnapshot(State {
             sample_rate: self.ring.sample_rate,
             channels: self.ring.channels,
-            capacity: self.ring.capacity_frames,
+            capacity: self.buffer.capacity_frames,
             generation: self.generation,
             consumed: self
                 .ring
@@ -55,7 +55,7 @@ impl StreamingVoiceSource {
             || !self.trace.as_ref().is_some_and(|trace| trace.is_replay())
             || saved.sample_rate != self.ring.sample_rate
             || saved.channels != self.ring.channels
-            || saved.capacity != self.ring.capacity_frames
+            || saved.capacity != self.buffer.capacity_frames
             || saved.generation >= 1 << 62
             || saved.decoded.len() > self.decoded.len()
             || !saved

@@ -690,6 +690,17 @@ params = [
 doc = "Read PCM stream format, buffer usage, underruns, generation, and playback cursor."
 
 [[functions]]
+name = "acacia_audio_pcm_stream_try_resize_buffer"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "id", type = "u64" },
+    { name = "capacity_frames", type = "u32" },
+    { name = "resized", type = "*mut u8", web_single_value = true },
+]
+doc = "Resize the PCM ring without dropping unread frames. Returns resized=0 while a prior resize is pending or unread frames do not fit."
+
+[[functions]]
 name = "acacia_audio_pcm_stream_flush"
 package = "acacia-audio"
 returns = "StatusCode"

@@ -152,7 +152,7 @@ impl StreamDriver {
             open.source_rate,
             open.channels,
             ring_frames,
-            self.decoded_frames,
+            self.decoded_frames.max(ring_frames),
             None,
         )
         .ok_or(AudioError::InvalidClipMetadata)?;
@@ -166,7 +166,7 @@ impl StreamDriver {
                 open.source_rate,
                 open.channels,
                 ring_frames,
-                self.decoded_frames,
+                self.decoded_frames.max(ring_frames),
                 None,
             )
             .ok_or(AudioError::InvalidClipMetadata)?;

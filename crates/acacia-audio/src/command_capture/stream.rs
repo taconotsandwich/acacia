@@ -296,7 +296,7 @@ impl RecordedStream {
             || usize::from(self.channels) > crate::MAX_AUDIO_CHANNELS
             || self.capacity_frames == 0
             || self.capacity_frames > 16 * 1024 * 1024 / usize::from(self.channels)
-            || self.decoded_capacity_frames < self.capacity_frames
+            || self.decoded_capacity_frames == 0
             || self.decoded_capacity_frames > 16 * 1024 * 1024 / usize::from(self.channels)
             || self
                 .claimed_cursor

@@ -149,6 +149,7 @@ public sealed class ManagedOfflineAudio
         test.Artifacts.AttachFile("capture.wav", path);
         StreamProfile.Check(test, path);
         await ManagedProcessors.Check(test, voice!.Value);
+        ManagedPcmBuffer.Check(test, voice!.Value);
     }
 
     [AfterEach]

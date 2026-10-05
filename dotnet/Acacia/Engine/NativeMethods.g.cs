@@ -3624,6 +3624,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Resize the PCM ring without dropping unread frames. Returns resized=0 while a prior resize is pending or unread frames do not fit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_pcm_stream_try_resize_buffer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_pcm_stream_try_resize_buffer_native(ulong id, uint capacity_frames, IntPtr resized);
+
+    internal static StatusCode acacia_audio_pcm_stream_try_resize_buffer(ulong id, uint capacity_frames, IntPtr resized)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_pcm_stream_try_resize_buffer_native(id, capacity_frames, resized);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_pcm_stream_try_resize_buffer_native(id, capacity_frames, resized);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_pcm_stream_try_resize_buffer", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Discard queued frames and return a fresh generation. Finished streams cannot be flushed.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_pcm_stream_flush")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

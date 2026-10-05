@@ -2689,6 +2689,7 @@ acacia_status_code acacia_audio_voice_get_oscillator(uint32_t voice, acacia_audi
 acacia_status_code acacia_audio_pcm_stream_open(const acacia_audio_pcm_stream_options* options, const acacia_audio_concurrency_options* concurrency, const acacia_audio_ambisonic_options* ambisonic, uint64_t* out, uint32_t* voice);
 acacia_status_code acacia_audio_pcm_stream_write(uint64_t id, const float* samples, int32_t len, uint32_t* written);
 acacia_status_code acacia_audio_pcm_stream_get_status(uint64_t id, acacia_audio_pcm_stream_status* out);
+acacia_status_code acacia_audio_pcm_stream_try_resize_buffer(uint64_t id, uint32_t capacity_frames, uint8_t* resized);
 acacia_status_code acacia_audio_pcm_stream_flush(uint64_t id, uint64_t* generation);
 acacia_status_code acacia_audio_pcm_stream_finish(uint64_t id);
 acacia_status_code acacia_audio_pcm_stream_release(uint64_t id);

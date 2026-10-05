@@ -252,6 +252,9 @@ impl StreamingVoiceSource {
         {
             return StreamingRead::flushed(true);
         }
+        // Acquire the current generation before the buffer handoff: a flush
+        // after publication may already have advanced beyond the old buffer.
+        resize::adopt_buffer(&self.ring, &mut self.buffer);
         let active_read = ActiveRead::new(&self.ring.control);
 
         let generation = control & GENERATION_MASK;
@@ -265,23 +268,23 @@ impl StreamingVoiceSource {
             }
         }
 
-        let published_write = self.ring.write_position.load(Ordering::Acquire);
+        let published_write = self.buffer.write_position.load(Ordering::Acquire);
         let available_frames = self
-            .ring
+            .buffer
             .queued_frames(self.read_position, published_write)
             .min(stored_frames);
 
         let mut after_first_frame = Some(after_first_frame);
         for frame in 0..available_frames {
             let ring_start = self
-                .ring
+                .buffer
                 .slot_start(self.read_position.wrapping_add(frame as u64));
             let output_start = frame * channels;
             for channel in 0..channels {
                 // The Acquire load published this frame and the active control
                 // bit keeps a flush from reclaiming it during the copy.
                 output[output_start + channel] =
-                    f32::from_bits(self.ring.slots[ring_start + channel].load(Ordering::Relaxed));
+                    f32::from_bits(self.buffer.slots[ring_start + channel].load(Ordering::Relaxed));
             }
             if let Some(after_first_frame) = after_first_frame.take() {
                 after_first_frame();

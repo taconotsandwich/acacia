@@ -17,7 +17,7 @@ impl StreamingVoiceMonitor {
     }
 
     pub fn capacity_frames(&self) -> usize {
-        self.ring.capacity_frames
+        self.ring.capacity_frames.load(Ordering::Acquire)
     }
 
     pub fn cursor(&self) -> Option<StreamingVoiceCursor> {
@@ -80,7 +80,10 @@ impl fmt::Debug for StreamingVoiceMonitor {
             .debug_struct("StreamingVoiceMonitor")
             .field("sample_rate", &self.ring.sample_rate)
             .field("channels", &self.ring.channels)
-            .field("capacity_frames", &self.ring.capacity_frames)
+            .field(
+                "capacity_frames",
+                &self.ring.capacity_frames.load(Ordering::Acquire),
+            )
             .finish()
     }
 }

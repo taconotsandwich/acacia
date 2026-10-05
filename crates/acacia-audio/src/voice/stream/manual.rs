@@ -81,7 +81,8 @@ impl StreamingVoiceSource {
             control & CONTROL_FLAGS == 0
                 && self.ring.primed.load(Ordering::Acquire)
                 && (self.ring.ended_generation.load(Ordering::Acquire) == control & GENERATION_MASK
-                    || self.ring.buffered_frames() >= frames.min(self.ring.capacity_frames))
+                    || self.ring.buffered_frames()
+                        >= frames.min(self.ring.capacity_frames.load(Ordering::Acquire)))
         });
     }
 
@@ -118,7 +119,8 @@ impl StreamingVoiceSource {
         // Each read releases the ring before the same decoder can refill it.
         // The decoded buffer covers a render block even with a one-ms ring.
         while result.frames_read < frames {
-            let chunk = (frames - result.frames_read).min(self.ring.capacity_frames);
+            let chunk = (frames - result.frames_read)
+                .min(self.ring.capacity_frames.load(Ordering::Acquire));
             self.refill_manual(chunk);
             let start = result.frames_read * channels;
             let read = self.read_interleaved_once(
