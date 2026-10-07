@@ -40,7 +40,7 @@ fn planar_callbacks_account_for_the_whole_quantum_without_allocating() {
         &consumer.memory,
     )
     .unwrap();
-    let mut planar = PlanarBuffer::new(1, 256).unwrap();
+    let mut planar = PlanarBuffer::new(1, 256, &consumer.memory).unwrap();
     consumer.prepare_callback(&mut producer, 3079);
     consumer.activate(201, clock.session.device_epoch());
     let mut samples = vec![0.0; 3079];
@@ -80,7 +80,7 @@ fn retired_busy_and_malformed_planar_callbacks_do_not_advance_the_clock() {
         &consumer.memory,
     )
     .unwrap();
-    let mut planar = PlanarBuffer::new(1, 3).unwrap();
+    let mut planar = PlanarBuffer::new(1, 3, &consumer.memory).unwrap();
     producer.pump();
     consumer.activate(202, clock.session.device_epoch());
     let mut samples = [5.0; 8];

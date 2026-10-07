@@ -15,8 +15,12 @@ fn render<T: cpal::SizedSample>(
     samples: &mut [T],
     timestamp: cpal::OutputStreamTimestamp,
 ) {
-    let mut pcm =
-        crate::device_pcm::DevicePcm::new(adapter.destination.channels, T::FORMAT, None).unwrap();
+    let mut pcm = crate::device_pcm::DevicePcm::new(
+        adapter.destination.channels,
+        T::FORMAT,
+        Some(&consumer.memory),
+    )
+    .unwrap();
     let len = samples.len();
     // SAFETY: the sample slice outlives the callback and determines its format
     // and length.
@@ -195,4 +199,36 @@ fn manual_rendering_clears_backend_delay_before_realtime_resumes() {
     clock.set_manual_output(false);
     producer.pump();
     assert_eq!(clock.output_latency_frames(), 20);
+}
+
+#[test]
+fn output_pcm_uses_the_runtime_budget_and_preserves_replacement_state_on_refusal() {
+    let (mut producer, consumer, _sender, control, clock) = bridge();
+    let mut adapter = convert::FormatAdapter::new(
+        consumer.format,
+        consumer.format,
+        &consumer.mix_layout,
+        &consumer.memory,
+    )
+    .unwrap();
+    let before = control.memory.usage(None).reserved_bytes;
+    control
+        .memory
+        .set_limit(Some(crate::AudioMemoryCategory::Streams), before)
+        .unwrap();
+    let error =
+        match crate::device_pcm::DevicePcm::new(1, cpal::SampleFormat::I16, Some(&consumer.memory))
+        {
+            Err(error @ crate::AudioError::MemoryBudget { .. }) => error,
+            _ => panic!("replacement conversion must use the runtime budget"),
+        };
+    assert_eq!(
+        build::preparation_error(error).kind(),
+        cpal::ErrorKind::BackendError
+    );
+    assert_eq!(control.memory.usage(None).reserved_bytes, before);
+    producer.pump();
+    consumer.activate(81, clock.session.device_epoch());
+    assert_eq!(consumer.render(81, &mut adapter, &mut [0.0; 8]), 0);
+    assert_eq!(clock.current_samples(), 8);
 }

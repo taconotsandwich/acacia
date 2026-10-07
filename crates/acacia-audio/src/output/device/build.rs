@@ -72,10 +72,12 @@ pub(in crate::output) fn build_stream(
     };
     #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
     let stream = {
-        let mut pcm = crate::device_pcm::DevicePcm::new(config.channels, sample_format, None)
-            .map_err(|error| {
-                cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error.to_string())
-            })?;
+        let mut pcm = crate::device_pcm::DevicePcm::new(
+            config.channels,
+            sample_format,
+            Some(&consumer.memory),
+        )
+        .map_err(preparation_error)?;
         device.build_output_stream_raw(
             config,
             sample_format,
@@ -115,10 +117,10 @@ pub(in crate::output) fn build_stream(
 }
 
 pub(super) fn preparation_error(error: crate::AudioError) -> cpal::Error {
-    let kind = if matches!(error, crate::AudioError::MemoryBudget { .. }) {
-        cpal::ErrorKind::BackendError
-    } else {
+    let kind = if matches!(error, crate::AudioError::InvalidParameter { .. }) {
         cpal::ErrorKind::UnsupportedConfig
+    } else {
+        cpal::ErrorKind::BackendError
     };
     cpal::Error::with_message(kind, error.to_string())
 }

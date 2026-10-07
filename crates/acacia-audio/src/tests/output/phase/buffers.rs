@@ -28,7 +28,7 @@ fn variable_callbacks_preserve_channel_order_and_buffer_boundaries() {
 }
 
 fn check_channels<const N: usize>() {
-    let mut adapter = PlanarBuffer::new(N as u16, 256).unwrap();
+    let mut adapter = PlanarBuffer::new(N as u16, 256, &AudioMemory::default()).unwrap();
     let mut clock = 0usize;
     for frames in [0, 1, 255, 256, 257, 1025, 3079] {
         let mut samples: [Vec<f32>; N] = std::array::from_fn(|_| vec![12345.0; frames + 8]);
@@ -63,7 +63,7 @@ fn check_channels<const N: usize>() {
 
 #[test]
 fn malformed_output_is_rejected_before_consuming_pcm() {
-    let mut adapter = PlanarBuffer::new(2, 256).unwrap();
+    let mut adapter = PlanarBuffer::new(2, 256, &AudioMemory::default()).unwrap();
     let mut left = [5.0; 256];
     let mut right = [6.0; 256];
     for invalid in 0..3 {
@@ -83,4 +83,53 @@ fn malformed_output_is_rejected_before_consuming_pcm() {
         assert_eq!(left, [5.0; 256]);
         assert_eq!(right, [6.0; 256]);
     }
+}
+
+#[test]
+fn phase_buffer_admission_precedes_allocation_and_follows_storage_lifetime() {
+    let memory = AudioMemory::default();
+    memory
+        .set_limit(Some(AudioMemoryCategory::Streams), 0)
+        .unwrap();
+    let bytes = (12 * 256 * size_of::<f32>()) as u64;
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        assert!(matches!(PlanarBuffer::new(12, 256, &memory),
+            Err(AudioError::MemoryBudget { requested, available: 0, .. }) if requested == bytes));
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    memory
+        .set_limit(Some(AudioMemoryCategory::Streams), bytes)
+        .unwrap();
+    let buffer = PlanarBuffer::new(12, 256, &memory).unwrap();
+    assert_eq!(memory.usage(None).reserved_bytes, bytes);
+    assert!(matches!(
+        PlanarBuffer::new(1, 1, &memory),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    drop(buffer);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn phase_buffer_invalid_capacity_refuses_without_allocation() {
+    let memory = AudioMemory::default();
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        for (channels, frames) in [
+            (0, 256),
+            (65, 256),
+            (2, 0),
+            (2, usize::MAX),
+            (1, isize::MAX as usize),
+        ] {
+            assert!(matches!(
+                PlanarBuffer::new(channels, frames, &memory),
+                Err(AudioError::InvalidParameter {
+                    name: "PHASE conversion capacity",
+                    ..
+                })
+            ));
+        }
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

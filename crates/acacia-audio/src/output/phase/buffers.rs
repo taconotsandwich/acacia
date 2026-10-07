@@ -2,26 +2,43 @@ use std::ptr::NonNull;
 
 use objc2_core_audio_types::{AudioBuffer, AudioBufferList};
 
+use crate::{AudioError, AudioMemory, AudioMemoryCategory};
+
 pub(crate) struct PlanarBuffer {
     channels: usize,
     interleaved: Box<[f32]>,
+    _reservation: crate::memory::MemoryReservation,
 }
 
 impl PlanarBuffer {
-    pub(crate) fn new(channels: u16, chunk_frames: usize) -> Result<Self, String> {
+    pub(crate) fn new(
+        channels: u16,
+        chunk_frames: usize,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let invalid = || AudioError::InvalidParameter {
+            name: "PHASE conversion capacity",
+            reason: "requires 1..=64 channels and a nonzero representable buffer size",
+        };
+        if !(1..=64).contains(&channels) {
+            return Err(invalid());
+        }
         let channels = usize::from(channels);
-        let samples = chunk_frames
-            .checked_mul(channels)
-            .filter(|samples| *samples != 0)
-            .ok_or("invalid PHASE conversion capacity")?;
+        let samples = chunk_frames.checked_mul(channels).ok_or_else(invalid)?;
+        let bytes = samples
+            .checked_mul(size_of::<f32>())
+            .filter(|bytes| *bytes != 0 && *bytes <= isize::MAX as usize)
+            .ok_or_else(invalid)?;
+        let reservation = memory.reserve(AudioMemoryCategory::Streams, bytes as u64)?;
         let mut interleaved = Vec::new();
         interleaved
             .try_reserve_exact(samples)
-            .map_err(|error| format!("PHASE conversion storage: {error}"))?;
+            .map_err(|error| AudioError::Device(format!("PHASE conversion storage: {error}")))?;
         interleaved.resize(samples, 0.0);
         Ok(Self {
             channels,
             interleaved: interleaved.into_boxed_slice(),
+            _reservation: reservation,
         })
     }
 

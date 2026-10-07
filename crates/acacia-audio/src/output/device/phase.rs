@@ -32,7 +32,8 @@ pub(super) fn build(
     // PHASE chooses its callback size; this is conversion storage, not a claim
     // that the framework accepted the application's preferred buffer size.
     let source_frames = adapter.source_frames(FALLBACK_MAX_CALLBACK_FRAMES);
-    let mut planar = PlanarBuffer::new(config.channels, 256).map_err(unsupported)?;
+    let mut planar = PlanarBuffer::new(config.channels, 256, &consumer.memory)
+        .map_err(super::build::preparation_error)?;
     let host_time = HostTime::new().map_err(unsupported)?;
     let failure = {
         let consumer = consumer.clone();
