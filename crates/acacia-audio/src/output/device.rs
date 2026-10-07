@@ -33,7 +33,7 @@ pub(super) struct DeviceConsumer {
     session: Arc<crate::session::Session>,
     clock: Arc<DspClock>,
     pub(super) format: crate::AudioPcmFormat,
-    memory: crate::AudioMemory,
+    pub(super) memory: crate::AudioMemory,
     mix_layout: Arc<crate::SpeakerLayout>,
     diagnostics: AudioDiagnostics,
     #[cfg(not(target_arch = "wasm32"))]
@@ -66,7 +66,7 @@ impl DeviceConsumer {
         session: Arc<crate::session::Session>,
         memory: &crate::AudioMemory,
     ) -> Result<Arc<Self>, crate::AudioError> {
-        let bytes = size_of::<Self>() + size_of::<[usize; 2]>();
+        let bytes = crate::memory::arc_storage_bytes::<Self>();
         let reservation = memory.reserve(crate::AudioMemoryCategory::Streams, bytes as u64)?;
         let cursor = convert::OutputCursor::new(format.channels, memory)?;
         let result = Arc::new(Self {

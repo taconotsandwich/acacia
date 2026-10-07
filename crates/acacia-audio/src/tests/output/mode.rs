@@ -23,7 +23,7 @@ fn access() -> (Arc<OutputAccess>, convert::FormatAdapter) {
     )
     .unwrap();
     consumer.activate(101, clock.session.device_epoch());
-    let access = OutputAccess::new(producer, consumer, clock);
+    let access = OutputAccess::new(producer, consumer, clock).unwrap();
     access.leave_manual();
     access.pump();
     (access, adapter)
@@ -87,4 +87,42 @@ fn manual_round_trip_preserves_partial_blocks_and_the_realtime_callback_contract
     assert_eq!(access.clock.current_samples(), 25);
     assert!(access.render_into(&mut output).is_err());
     assert_eq!(output, [20.0, 21.0, 22.0, 23.0, 24.0]);
+}
+
+#[test]
+fn output_control_refusal_releases_prepared_work_without_changing_clock_mode() {
+    let (producer, consumer, _sender, control, clock) = bridge();
+    let memory = control.memory.clone();
+    let before = memory.usage(None).reserved_bytes;
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Streams), before)
+        .unwrap();
+    let callback = consumer.clone();
+    assert!(!clock.manual_output());
+    assert!(matches!(
+        OutputAccess::new(producer, consumer, clock.clone()),
+        Err(crate::AudioError::MemoryBudget { available: 0, .. })
+    ));
+    assert!(!clock.manual_output());
+    assert!(memory.usage(None).reserved_bytes > 0);
+    drop(callback);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn output_control_storage_remains_charged_until_the_last_owner_releases_it() {
+    let (producer, consumer, _sender, control, clock) = bridge();
+    let memory = control.memory.clone();
+    let before = memory.usage(None).reserved_bytes;
+    let access = OutputAccess::new(producer, consumer, clock).unwrap();
+    let retained = access.clone();
+    let bytes = memory.usage(None).reserved_bytes;
+    assert_eq!(
+        bytes - before,
+        crate::memory::arc_storage_bytes::<OutputAccess>() as u64
+    );
+    drop(access);
+    assert_eq!(memory.usage(None).reserved_bytes, bytes);
+    drop(retained);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

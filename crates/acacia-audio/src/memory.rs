@@ -293,3 +293,12 @@ impl AudioMemory {
 #[cfg(test)]
 #[path = "tests/memory.rs"]
 mod tests;
+
+pub(crate) fn arc_storage_bytes<T>() -> usize {
+    std::alloc::Layout::new::<[usize; 2]>()
+        .extend(std::alloc::Layout::new::<T>())
+        .expect("fixed Arc layout fits")
+        .0
+        .pad_to_align()
+        .size()
+}

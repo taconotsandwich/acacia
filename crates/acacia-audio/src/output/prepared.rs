@@ -8,13 +8,11 @@ use crate::{
     transport::RuntimeReceiver,
     voice::monitor::delivery::DeliveryQueue,
 };
-use std::sync::{
-    Arc,
-    atomic::{AtomicU64, AtomicUsize, Ordering},
-};
+use std::sync::{Arc, atomic::Ordering};
 
 const BLOCKS: usize = 2;
 
+mod counters;
 mod manual;
 mod storage;
 
@@ -34,9 +32,7 @@ pub(super) struct PreparedConsumer {
     current: Option<Box<Block>>,
     clock: Arc<DspClock>,
     control: AudioRuntimeControl,
-    requested_frames: Arc<AtomicUsize>,
-    device_frames: Arc<AtomicUsize>,
-    host_delay_frames: Arc<AtomicU64>,
+    counters: Arc<counters::FrameCounters>,
     channels: usize,
     min_frames: usize,
     _queues: Arc<crate::memory::MemoryReservation>,
@@ -57,9 +53,7 @@ pub(super) struct RenderProducer {
     )]
     free: Vec<Box<Block>>,
     clock: Arc<DspClock>,
-    requested_frames: Arc<AtomicUsize>,
-    device_frames: Arc<AtomicUsize>,
-    host_delay_frames: Arc<AtomicU64>,
+    counters: Arc<counters::FrameCounters>,
     max_frames: usize,
     channels: usize,
     delivery: DeliveryQueue,
@@ -98,11 +92,11 @@ impl RenderProducer {
         mixer.defer_publications(delivery.clone());
         let (ready, ready_rx) = rtrb::RingBuffer::new(BLOCKS);
         let (recycled_tx, recycled) = rtrb::RingBuffer::new(BLOCKS);
-        let requested_frames = Arc::new(AtomicUsize::new(
-            (config.buffer_size as usize).clamp(1, max_frames),
-        ));
-        let device_frames = Arc::new(AtomicUsize::new(config.buffer_size.max(1) as usize));
-        let host_delay_frames = Arc::new(AtomicU64::new(0));
+        let counters = counters::FrameCounters::new(
+            config.buffer_size.max(1) as usize,
+            max_frames,
+            &control.memory,
+        )?;
         let consumer = PreparedConsumer {
             mix_layout,
             ready: ready_rx,
@@ -110,9 +104,7 @@ impl RenderProducer {
             current: None,
             clock: Arc::clone(&clock),
             control: control.clone(),
-            requested_frames: Arc::clone(&requested_frames),
-            device_frames: Arc::clone(&device_frames),
-            host_delay_frames: Arc::clone(&host_delay_frames),
+            counters: counters.clone(),
             channels,
             min_frames: config.buffer_size.max(1) as usize,
             _queues: storage.queues.clone(),
@@ -129,9 +121,7 @@ impl RenderProducer {
             recycled,
             free,
             clock: Arc::clone(&clock),
-            requested_frames,
-            device_frames,
-            host_delay_frames,
+            counters,
             max_frames,
             channels,
             delivery,
@@ -198,7 +188,7 @@ impl RenderProducer {
 
     pub(super) fn pump(&mut self) {
         self.drain();
-        let callback_frames = self.requested_frames.load(Ordering::Relaxed);
+        let callback_frames = self.counters.requested_frames.load(Ordering::Relaxed);
         let block_frames = callback_frames.clamp(1, self.max_frames);
         let target_blocks = callback_frames
             .saturating_mul(BLOCKS)
@@ -213,6 +203,7 @@ impl RenderProducer {
                 break;
             }
             let frames = self
+                .counters
                 .requested_frames
                 .load(Ordering::Relaxed)
                 .clamp(1, self.max_frames);
@@ -231,8 +222,8 @@ impl RenderProducer {
             .saturating_sub(self.clock.current_samples());
         self.clock.set_output_latency_frames(
             queued
-                .saturating_add(self.device_frames.load(Ordering::Relaxed) as u64)
-                .saturating_add(self.host_delay_frames.load(Ordering::Relaxed)),
+                .saturating_add(self.counters.device_frames.load(Ordering::Relaxed) as u64)
+                .saturating_add(self.counters.host_delay_frames.load(Ordering::Relaxed)),
         );
     }
 
@@ -289,7 +280,8 @@ impl RenderProducer {
             consumer._queues = storage.queues.clone();
             self._queues = storage.queues;
         }
-        self.requested_frames
+        self.counters
+            .requested_frames
             .store(frames.max(consumer.min_frames), Ordering::Relaxed);
         self.pump();
         Ok(())
@@ -297,7 +289,7 @@ impl RenderProducer {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn larger_callback(&self) -> Option<usize> {
-        let frames = self.requested_frames.load(Ordering::Relaxed);
+        let frames = self.counters.requested_frames.load(Ordering::Relaxed);
         (frames > self.max_frames
             && frames
                 .div_ceil(self.max_frames)
@@ -356,14 +348,19 @@ impl PreparedConsumer {
     }
 
     pub(super) fn request_frames(&self, frames: usize, device_frames: usize) {
-        self.requested_frames
+        self.counters
+            .requested_frames
             .store(frames.max(self.min_frames), Ordering::Relaxed);
-        self.device_frames.store(device_frames, Ordering::Relaxed);
+        self.counters
+            .device_frames
+            .store(device_frames, Ordering::Relaxed);
     }
 
     pub(super) fn set_host_delay(&self, delay: std::time::Duration) {
         let frames = (delay.as_secs_f64() * f64::from(self.clock.sample_rate())).ceil() as u64;
-        self.host_delay_frames.store(frames, Ordering::Relaxed);
+        self.counters
+            .host_delay_frames
+            .store(frames, Ordering::Relaxed);
     }
 
     /// Read filter lookahead without publishing playback or advancing the clock.

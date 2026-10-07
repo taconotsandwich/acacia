@@ -1,7 +1,6 @@
 use super::Block;
 use crate::memory::MemoryReservation;
 use crate::{AudioError, AudioMemory, AudioMemoryCategory};
-use std::alloc::Layout;
 use std::sync::Arc;
 
 /// Admission covers both replacement queues while the old queues still exist.
@@ -12,15 +11,6 @@ pub(super) struct Storage {
     blocks: MemoryReservation,
     block_bytes: usize,
     samples: usize,
-}
-
-fn arc_bytes<T>() -> usize {
-    Layout::new::<[usize; 2]>()
-        .extend(Layout::new::<T>())
-        .expect("fixed Arc layout fits")
-        .0
-        .pad_to_align()
-        .size()
 }
 
 impl Storage {
@@ -52,9 +42,13 @@ impl Storage {
             .checked_mul(size_of::<Box<Block>>())
             .ok_or_else(invalid)?;
         let queue_bytes = free_bytes
-            .checked_add(arc_bytes::<rtrb::RingBuffer<Box<Block>>>())
+            .checked_add(crate::memory::arc_storage_bytes::<
+                rtrb::RingBuffer<Box<Block>>,
+            >())
             .and_then(|bytes| bytes.checked_mul(2))
-            .and_then(|bytes| bytes.checked_add(arc_bytes::<MemoryReservation>()))
+            .and_then(|bytes| {
+                bytes.checked_add(crate::memory::arc_storage_bytes::<MemoryReservation>())
+            })
             .ok_or_else(invalid)?;
         let bytes = block_bytes
             .checked_mul(added_blocks)

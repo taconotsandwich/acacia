@@ -33,6 +33,7 @@ pub(crate) struct OutputAccess {
     pub(super) consumer: Arc<device::DeviceConsumer>,
     pub(super) clock: Arc<DspClock>,
     manual_requested: AtomicBool,
+    _reservation: crate::memory::MemoryReservation,
 }
 
 impl OutputAccess {
@@ -51,14 +52,21 @@ impl OutputAccess {
         producer: prepared::RenderProducer,
         consumer: Arc<device::DeviceConsumer>,
         clock: Arc<DspClock>,
-    ) -> Arc<Self> {
+    ) -> Result<Arc<Self>, crate::AudioError> {
+        let reservation = consumer.memory.reserve(
+            crate::AudioMemoryCategory::Streams,
+            crate::memory::arc_storage_bytes::<Self>() as u64,
+        )?;
         clock.set_manual_output(true);
-        Arc::new(Self {
+        let output = Arc::new(Self {
             producer: Mutex::new(producer),
             consumer,
             clock,
             manual_requested: AtomicBool::new(true),
-        })
+            _reservation: reservation,
+        });
+        drop(output.producer.try_lock());
+        Ok(output)
     }
 
     fn try_producer(&self) -> Result<Option<MutexGuard<'_, prepared::RenderProducer>>, String> {
