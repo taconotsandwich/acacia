@@ -104,7 +104,7 @@ fn conversion_reports_fractional_time_and_keeps_each_callbacks_clock() {
     writer.write_at(&[1.0; 128], host(1_000_000, 0));
     clock.advance(300);
     writer.write_at(&[1.0; 512], host(10_000_000, 0));
-    let mut converter = Converter::new(24_000, 48_000, 1, 1).unwrap();
+    let mut converter = Converter::new(24_000, 48_000, 1, 1, None).unwrap();
     let mut out = [0.0; 1];
     let first = converter.read(&mut reader, &mut out);
     assert_eq!(first.frames, 1);
@@ -134,7 +134,7 @@ fn conversion_flushes_the_old_span_and_resets_history_at_a_gap() {
             &crate::AudioMemory::default(),
         )
         .unwrap();
-        let mut converter = Converter::new(source_rate, output_rate, 1, 1).unwrap();
+        let mut converter = Converter::new(source_rate, output_rate, 1, 1, None).unwrap();
         writer.write(&[1.0; 576]);
         let mut out = [0.0; 2048];
         let first = converter.read(&mut reader, &mut out);

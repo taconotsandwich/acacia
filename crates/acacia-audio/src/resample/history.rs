@@ -6,6 +6,14 @@ pub struct PreparedResampleHistory {
 }
 
 impl PreparedResampleHistory {
+    pub(crate) const fn storage_bytes(channels: u16) -> usize {
+        if channels > 8 {
+            super::filter::HALF * channels as usize * size_of::<f32>()
+        } else {
+            0
+        }
+    }
+
     pub fn new(channels: u16) -> Result<Self, crate::AudioError> {
         if channels == 0 || usize::from(channels) > crate::MAX_AUDIO_CHANNELS {
             return Err(crate::channels::invalid(

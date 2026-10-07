@@ -107,6 +107,10 @@ impl Default for Scratch {
 }
 
 impl Scratch {
+    pub(crate) const fn storage_bytes() -> usize {
+        STRIDE * size_of::<f32>()
+    }
+
     pub(crate) fn prepare_rate(&mut self, ratio: f64) {
         let ratio = ratio.max(1.0);
         if self.ratio == ratio {

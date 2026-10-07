@@ -10,7 +10,7 @@ fn chunked_reads_match_one_conversion_and_the_signal() {
     let one_shot = {
         let (mut writer, mut reader) = ring(8_192, 1, &clock);
         writer.write(&input);
-        let mut converter = Converter::new(44_100, 48_000, 1, 1).unwrap();
+        let mut converter = Converter::new(44_100, 48_000, 1, 1, None).unwrap();
         let mut out = vec![0.0; 8_192];
         let frames = converter.read(&mut reader, &mut out).frames;
         out.truncate(frames);
@@ -19,7 +19,7 @@ fn chunked_reads_match_one_conversion_and_the_signal() {
 
     let chunked = {
         let (mut writer, mut reader) = ring(8_192, 1, &clock);
-        let mut converter = Converter::new(44_100, 48_000, 1, 1).unwrap();
+        let mut converter = Converter::new(44_100, 48_000, 1, 1, None).unwrap();
         let mut out = Vec::new();
         let mut block = [0.0; 37];
         for device_block in input.chunks(441) {
@@ -59,7 +59,7 @@ fn channels_fold_and_spread_without_resampling() {
 
     let (mut writer, mut reader) = ring(16, 2, &clock);
     writer.write(&[0.25, 0.75, -1.0, 1.0, 0.5, 0.5]);
-    let mut fold = Converter::new(48_000, 48_000, 2, 1).unwrap();
+    let mut fold = Converter::new(48_000, 48_000, 2, 1, None).unwrap();
     let mut out = [0.0; 4];
     assert_eq!(fold.read(&mut reader, &mut out).frames, 3);
     assert_eq!(out, [0.5, 0.0, 0.5, 0.0]);
@@ -69,7 +69,7 @@ fn channels_fold_and_spread_without_resampling() {
 
     let (mut writer, mut reader) = ring(16, 1, &clock);
     writer.write(&[0.25, -0.5]);
-    let mut spread = Converter::new(48_000, 48_000, 1, 2).unwrap();
+    let mut spread = Converter::new(48_000, 48_000, 1, 2, None).unwrap();
     let mut out = [0.0; 6];
     assert_eq!(spread.read(&mut reader, &mut out).frames, 2);
     assert_eq!(out, [0.25, 0.25, -0.5, -0.5, 0.0, 0.0]);
@@ -78,27 +78,27 @@ fn channels_fold_and_spread_without_resampling() {
 #[test]
 fn a_converter_is_needed_only_when_the_formats_differ() {
     assert!(
-        Converter::between(&format(48_000, 1, 48_000, 1))
+        Converter::between(&format(48_000, 1, 48_000, 1), None)
             .unwrap()
             .is_none()
     );
     assert!(
-        Converter::between(&format(48_000, 9, 48_000, 9))
+        Converter::between(&format(48_000, 9, 48_000, 9), None)
             .unwrap()
             .is_none()
     );
     assert!(
-        Converter::between(&format(44_100, 1, 48_000, 1))
+        Converter::between(&format(44_100, 1, 48_000, 1), None)
             .unwrap()
             .is_some()
     );
     assert!(
-        Converter::between(&format(48_000, 2, 48_000, 1))
+        Converter::between(&format(48_000, 2, 48_000, 1), None)
             .unwrap()
             .is_some()
     );
     assert!(
-        Converter::between(&format(48_000, 64, 48_000, 1))
+        Converter::between(&format(48_000, 64, 48_000, 1), None)
             .unwrap()
             .is_some()
     );
@@ -109,7 +109,7 @@ fn a_converter_is_needed_only_when_the_formats_differ() {
         format(48_000, 0, 48_000, 0),
         format(0, 1, 0, 1),
     ] {
-        assert!(Converter::between(&invalid).is_err());
+        assert!(Converter::between(&invalid, None).is_err());
     }
 }
 
@@ -133,10 +133,12 @@ fn wide_capture_reads_match_independent_channel_resampling() {
                 &crate::AudioMemory::default(),
             )
             .unwrap();
-            let mut converter =
-                Converter::between(&format(rate, channels as u16, 48_000, channels as u16))
-                    .unwrap()
-                    .unwrap();
+            let mut converter = Converter::between(
+                &format(rate, channels as u16, 48_000, channels as u16),
+                None,
+            )
+            .unwrap()
+            .unwrap();
             let mut actual = Vec::new();
             let mut block = vec![0.0; 37 * channels];
             for chunk in input.chunks(131 * channels) {
@@ -161,7 +163,7 @@ fn wide_capture_reads_match_independent_channel_resampling() {
                     capture_ring(4096, 1, rate, clock.clone(), &crate::AudioMemory::default())
                         .unwrap();
                 writer.write(&source);
-                let mut scalar = Converter::new(rate, 48_000, 1, 1).unwrap();
+                let mut scalar = Converter::new(rate, 48_000, 1, 1, None).unwrap();
                 let mut expected = vec![0.0; 4096];
                 let count = scalar.read(&mut reader, &mut expected).frames;
                 assert_eq!(actual.len() / channels, count);
@@ -188,7 +190,7 @@ fn conversion_prepares_storage_for_large_reads_and_single_frame_packets() {
             &crate::AudioMemory::default(),
         )
         .unwrap();
-        let mut converter = Converter::new(rate, 48_000, channels as u16, 2).unwrap();
+        let mut converter = Converter::new(rate, 48_000, channels as u16, 2, None).unwrap();
         let samples = vec![0.25; channels];
         for _ in 0..4096 {
             writer.write(&samples);
@@ -219,7 +221,7 @@ fn conversion_prepares_storage_for_large_reads_and_single_frame_packets() {
 #[test]
 fn large_converted_reads_end_before_an_upstream_gap() {
     let (mut writer, mut reader) = ring(4096, 1, &clock(48_000));
-    let mut converter = Converter::new(48_000, 48_000, 1, 2).unwrap();
+    let mut converter = Converter::new(48_000, 48_000, 1, 2, None).unwrap();
     writer.write(&[0.25; 600]);
     writer.skip_frames(13);
     writer.write(&[0.75; 600]);

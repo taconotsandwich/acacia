@@ -1,11 +1,12 @@
 //! Rate and channel conversion between the device format and the delivered
 //! format, driven from the ring the way streamed voices drive theirs.
 
+use crate::memory::MemoryReservation;
 use crate::resample::{
     self, PreparedResampleHistory, ResampleHistory, ResampleScratch, ResampleSpec,
     convert_source_format_into,
 };
-use crate::{AudioError, AudioPcmFormat};
+use crate::{AudioError, AudioMemory, AudioMemoryCategory, AudioPcmFormat};
 
 use super::ring::CaptureReader;
 use super::timestamp::CaptureBlock;
@@ -27,6 +28,7 @@ pub(crate) struct Converter {
     converted: Vec<f32>,
     stamps: VecDeque<CaptureBlock>,
     stamp_offset: usize,
+    _reservation: Option<MemoryReservation>,
 }
 
 impl Converter {
@@ -35,6 +37,7 @@ impl Converter {
         output_rate: u32,
         input_channels: u16,
         output_channels: u16,
+        memory: Option<&AudioMemory>,
     ) -> Result<Self, AudioError> {
         Self::validate(source_rate, output_rate, input_channels, output_channels)?;
         let capacity_frames = resample::streaming_input_frames(
@@ -50,6 +53,14 @@ impl Converter {
                 reason: "sample-rate ratio exceeds conversion capacity",
             });
         }
+        let bytes = capacity_frames
+            * (usize::from(input_channels) * size_of::<f32>() + size_of::<CaptureBlock>())
+            + CHUNK_FRAMES * usize::from(output_channels) * size_of::<f32>()
+            + ResampleScratch::storage_bytes()
+            + PreparedResampleHistory::storage_bytes(input_channels);
+        let reservation = memory
+            .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
+            .transpose()?;
         resample::prepare_resampling();
         let mut scratch = ResampleScratch::default();
         scratch.prepare_rate(f64::from(source_rate) / f64::from(output_rate));
@@ -65,6 +76,7 @@ impl Converter {
             converted: Vec::with_capacity(CHUNK_FRAMES * usize::from(output_channels)),
             stamps: VecDeque::with_capacity(capacity_frames),
             stamp_offset: 0,
+            _reservation: reservation,
         })
     }
 
@@ -88,7 +100,10 @@ impl Converter {
 
     /// The converter a capture needs, or `None` when the device already
     /// delivers the requested format and frames can pass straight through.
-    pub(crate) fn between(format: &AudioInputFormat) -> Result<Option<Self>, AudioError> {
+    pub(crate) fn between(
+        format: &AudioInputFormat,
+        memory: Option<&AudioMemory>,
+    ) -> Result<Option<Self>, AudioError> {
         Self::validate(
             format.capture_sample_rate,
             format.sample_rate,
@@ -105,6 +120,7 @@ impl Converter {
             format.sample_rate,
             format.capture_channels,
             format.channels,
+            memory,
         )
         .map(Some)
     }

@@ -209,7 +209,7 @@ impl SessionState {
         reader: CaptureReader,
         format: AudioInputFormat,
     ) -> Result<Self, AudioError> {
-        let converter = Converter::between(&format)?;
+        let converter = Converter::between(&format, reader.shared().memory())?;
         let shared = Arc::clone(reader.shared());
         Ok(Self {
             capture: Some(Capture {
