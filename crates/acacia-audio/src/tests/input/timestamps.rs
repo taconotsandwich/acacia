@@ -200,3 +200,34 @@ fn ffi_reads_preserve_timestamps_and_gap_metadata() {
     assert_eq!(read.timestamp_source, 1);
     assert_eq!(samples, [0.5; 4]);
 }
+
+#[test]
+fn upstream_drops_preserve_queued_pcm_and_advance_only_the_source_clock() {
+    let (mut writer, mut reader) = ring(4, 1, &clock(48_000));
+    writer.write(&[1.0; 6]);
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        writer.skip_frames(12);
+        writer.skip_frames(3);
+        writer.skip_frames(0);
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(reader.position().captured, 4);
+    assert_eq!(reader.diagnostics().overflow_frames, 17);
+    assert_eq!(reader.diagnostics().overflows, 3);
+    let mut out = [0.0; 4];
+    let first = reader.pop_frames(&mut out);
+    assert_eq!((first.frames, first.source_frame), (4, 0));
+    assert!(!first.discontinuous);
+    assert_eq!(out, [1.0; 4]);
+    writer.write(&[2.0; 4]);
+    let resumed = reader.pop_frames(&mut out[..1]);
+    assert_eq!((resumed.source_frame, resumed.dropped_frames), (21, 17));
+    assert_eq!(resumed.host_time_nanos, 437_500);
+    assert!(resumed.discontinuous);
+    assert_eq!(out[0], 2.0);
+    let rest = reader.pop_frames(&mut out);
+    assert_eq!((rest.source_frame, rest.dropped_frames), (22, 0));
+    assert!(!rest.discontinuous);
+    assert_eq!(reader.position().captured, 8);
+    assert_eq!(reader.position().consumed, 8);
+}

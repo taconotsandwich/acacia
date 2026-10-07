@@ -22,6 +22,7 @@ struct Session {
     scratch: Vec<f32>,
     frames_read: u64,
     discontinuities: u64,
+    dropped_frames: u64,
     samples_read: u64,
     peak: f32,
     /// Sum of squares over every sample read, for the running RMS.
@@ -62,6 +63,7 @@ pub fn boot(output_device: Option<String>, manual: bool) -> Result<(), JsValue> 
             scratch: vec![0.0; 16_384],
             frames_read: 0,
             discontinuities: 0,
+            dropped_frames: 0,
             samples_read: 0,
             peak: 0.0,
             energy: 0.0,
@@ -133,6 +135,7 @@ pub fn start_capture(
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
         session.frames_read = 0;
         session.discontinuities = 0;
+        session.dropped_frames = 0;
         session.samples_read = 0;
         session.peak = 0.0;
         session.energy = 0.0;
@@ -240,6 +243,7 @@ pub fn tick() {
                 Ok(read) if read.frames == 0 => break,
                 Ok(read) => {
                     session.discontinuities += u64::from(read.discontinuous);
+                    session.dropped_frames += read.dropped_frames;
                     let frames = read.frames;
                     let samples = frames * channels;
                     for &value in &session.scratch[..samples] {
@@ -320,7 +324,7 @@ pub fn status() -> String {
             (session.energy / session.samples_read as f64).sqrt()
         };
         format!(
-            "{{\"alive\":true,\"selectionSupported\":{selection_supported},\"outputHasError\":{output_has_error},\"outputId\":{output_id},\"outputName\":{output_name},\"outputError\":{output_error},\"outputChanged\":{output_changed},\"outputFailed\":{output_failed},\"deviceNames\":[{device_names}],\"deviceGeneration\":{device_generation},\"permission\":{permission},\"permissionError\":{permission_error},\"processing\":{processing},\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"discontinuities\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"sessionState\":{},\"paused\":{},\"clockSamples\":{},\"clockRate\":{}}}",
+            "{{\"alive\":true,\"selectionSupported\":{selection_supported},\"outputHasError\":{output_has_error},\"outputId\":{output_id},\"outputName\":{output_name},\"outputError\":{output_error},\"outputChanged\":{output_changed},\"outputFailed\":{output_failed},\"deviceNames\":[{device_names}],\"deviceGeneration\":{device_generation},\"permission\":{permission},\"permissionError\":{permission_error},\"processing\":{processing},\"capturing\":{},\"format\":{format},\"captured\":{},\"consumed\":{},\"dspSample\":{},\"overflowFrames\":{},\"overflows\":{},\"framesRead\":{},\"discontinuities\":{},\"droppedFrames\":{},\"peak\":{},\"rms\":{},\"error\":{},\"readError\":{},\"lostNotices\":{},\"sessionState\":{},\"paused\":{},\"clockSamples\":{},\"clockRate\":{}}}",
             input.is_some_and(AudioInputSession::is_capturing),
             position.captured,
             position.consumed,
@@ -329,6 +333,7 @@ pub fn status() -> String {
             diagnostics.overflows,
             session.frames_read,
             session.discontinuities,
+            session.dropped_frames,
             session.peak,
             rms,
             json_option(input.and_then(AudioInputSession::error).as_deref()),

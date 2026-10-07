@@ -97,6 +97,19 @@ try {
   const capturing = await granted.read();
   assertTone(capturing, rate, 1);
 
+  await granted.evaluate(`(() => {
+    const until = performance.now() + 900;
+    while (performance.now() < until) {}
+  })()`);
+  await granted.waitFor("globalThis.audioAcceptance.read().overflowFrames > 0 && globalThis.audioAcceptance.read().droppedFrames === globalThis.audioAcceptance.read().overflowFrames");
+  const stalled = await granted.read();
+  assert(number(stalled.discontinuities) > number(capturing.discontinuities));
+  assert.equal(stalled.capturing, true);
+  assert.equal(stalled.error, null);
+  assert.equal(stalled.readError, null);
+  assert.equal(stalled.lostNotices, 0);
+
+
   await granted.waitFor("globalThis.audioAcceptance.read().sessionState === 0");
   await granted.evaluate("globalThis.audioAcceptance.suspendOutput()");
   await granted.waitFor("globalThis.audioAcceptance.read().sessionState === 2");
@@ -303,7 +316,7 @@ try {
 
   assert.deepEqual(await denied.pageErrors(), []);
 
-  console.log(JSON.stringify({ initial, capturing, outputSuspended, outputResumed, suspended, resumed, muted, unmuted, closed, stopped, restarted, stereo, ended, processed, requiredRaw, unsupported, unconfirmed, refused, unavailable, blocked }));
+  console.log(JSON.stringify({ initial, capturing, stalled, outputSuspended, outputResumed, suspended, resumed, muted, unmuted, closed, stopped, restarted, stereo, ended, processed, requiredRaw, unsupported, unconfirmed, refused, unavailable, blocked }));
 } finally {
   await granted.close();
   await denied.close();

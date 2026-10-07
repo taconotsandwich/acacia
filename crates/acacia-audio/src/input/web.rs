@@ -36,50 +36,7 @@ const DEFAULT_CHUNK_FRAMES: u32 = 512;
 
 /// The processor gathers `chunkFrames` interleaved frames and posts them,
 /// reusing the buffers the main thread sends back.
-const PROCESSOR_JS: &str = r"
-class AcaciaCapture extends AudioWorkletProcessor {
-  constructor(options) {
-    super();
-    const { channels, chunkFrames } = options.processorOptions;
-    this.channels = channels;
-    this.chunkFrames = chunkFrames;
-    this.block = new Float32Array(chunkFrames * channels);
-    this.filled = 0;
-    this.free = [];
-    this.running = true;
-    this.epoch = 0;
-    this.port.onmessage = (event) => {
-      if (event.data === 'stop') this.running = false;
-      else if (event.data instanceof Float32Array) this.free.push(event.data);
-      else if (typeof event.data === 'number') {
-        this.epoch = event.data;
-        this.filled = 0;
-      }
-    };
-  }
-  process(inputs) {
-    if (!this.running) return false;
-    const input = inputs[0];
-    if (!input || input.length === 0) return true;
-    const channels = this.channels;
-    const frames = input[0].length;
-    for (let frame = 0; frame < frames; frame++) {
-      if (this.filled === 0) this.startFrame = currentFrame + frame;
-      const base = this.filled * channels;
-      for (let channel = 0; channel < channels; channel++) {
-        this.block[base + channel] = input[Math.min(channel, input.length - 1)][frame];
-      }
-      if (++this.filled === this.chunkFrames) {
-        this.port.postMessage({ block: this.block, time: this.startFrame / sampleRate, epoch: this.epoch }, [this.block.buffer]);
-        this.block = this.free.pop() ?? new Float32Array(this.chunkFrames * channels);
-        this.filled = 0;
-      }
-    }
-    return true;
-  }
-}
-registerProcessor('acacia-capture', AcaciaCapture);
-";
+const PROCESSOR_JS: &str = include_str!("web/processor.js");
 
 thread_local! {
     static CAPTURES: RefCell<HashMap<u64, WebCapture>> = RefCell::new(HashMap::new());
@@ -126,6 +83,7 @@ struct StreamRequest {
     device: Option<String>,
     channels: u16,
     chunk_frames: u32,
+    buffer_count: u32,
     processing: super::AudioInputProcessingOptions,
 }
 
@@ -187,6 +145,7 @@ pub(super) fn open(
         device: options.device.clone(),
         channels,
         chunk_frames,
+        buffer_count: capacity_frames.div_ceil(chunk_frames as usize).max(2) as u32,
         processing: options.processing,
     };
     wasm_bindgen_futures::spawn_local(connect(id, media, request, writer));
@@ -424,6 +383,7 @@ fn build_graph(
     for (key, value) in [
         ("channels", u32::from(request.channels)),
         ("chunkFrames", request.chunk_frames),
+        ("bufferCount", request.buffer_count),
     ] {
         js_sys::Reflect::set(&processor_options, &key.into(), &value.into())
             .map_err(|error| format!("capture processor options: {}", describe(&error)))?;
@@ -515,13 +475,20 @@ fn block_writer(
         else {
             return;
         };
-        let samples = block.length() as usize;
-        if scratch.len() < samples {
-            scratch.resize(samples, 0.0);
+        let Some(dropped_frames) = js_sys::Reflect::get(&data, &"droppedFrames".into())
+            .ok()
+            .and_then(|value| value.as_f64())
+            .filter(|value| value.is_finite() && *value >= 0.0 && value.fract() == 0.0)
+        else {
+            return;
+        };
+        if block.length() as usize != scratch.len() {
+            return;
         }
-        block.copy_to(&mut scratch[..samples]);
+        block.copy_to(&mut scratch);
+        writer.skip_frames(dropped_frames as u64);
         writer.write_at(
-            &scratch[..samples],
+            &scratch,
             CaptureTimestamp {
                 host_time_nanos: (time * 1_000_000_000.0) as u64,
                 callback_delay_nanos: ((context.current_time() - time).max(0.0) * 1_000_000_000.0)

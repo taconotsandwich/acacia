@@ -305,6 +305,20 @@ impl CaptureWriter {
         );
     }
 
+    /// Account for frames lost before reaching the ring, such as a stalled
+    /// browser receiver exhausting the worklet's transfer buffer pool.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(super) fn skip_frames(&mut self, frames: u64) {
+        if frames == 0 {
+            return;
+        }
+        self.device_frames = self.device_frames.saturating_add(frames);
+        self.shared
+            .overflow_frames
+            .fetch_add(frames, Ordering::Relaxed);
+        self.shared.report_discontinuity(true);
+    }
+
     pub(super) fn write_at(&mut self, block: &[f32], time: CaptureTimestamp) {
         if self.shared.suspended() {
             self.shared.report_discontinuity(false);
