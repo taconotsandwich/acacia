@@ -13,8 +13,8 @@ where
     let frames = CHUNK_FRAMES * 3 + 7;
     let channels = 3;
     let mut buffer = vec![T::EQUILIBRIUM; frames * channels];
-    let mut output = DevicePcm::new(channels as u16, T::FORMAT).unwrap();
-    let mut input = DevicePcm::new(channels as u16, T::FORMAT).unwrap();
+    let mut output = DevicePcm::new(channels as u16, T::FORMAT, None).unwrap();
+    let mut input = DevicePcm::new(channels as u16, T::FORMAT, None).unwrap();
     let mut rendered = 0;
     let mut captured = 0;
     let mut chunks = 0;
@@ -57,7 +57,7 @@ fn every_converted_pcm_format_preserves_channels_across_large_callbacks_without_
 }
 
 fn saturation<T: SizedSample + PartialEq + std::fmt::Debug>(minimum: T, maximum: T) {
-    let mut pcm = DevicePcm::new(1, T::FORMAT).unwrap();
+    let mut pcm = DevicePcm::new(1, T::FORMAT, None).unwrap();
     let mut samples = [T::EQUILIBRIUM; 9];
     pcm.output(&mut data(&mut samples), |out| {
         out.copy_from_slice(&[
@@ -101,7 +101,7 @@ fn integer_full_scale_saturates_and_nonfinite_values_do_not_wrap_or_break_unsign
 
 #[test]
 fn float32_passes_the_original_slice_once_without_changing_headroom() {
-    let mut pcm = DevicePcm::new(2, SampleFormat::F32).unwrap();
+    let mut pcm = DevicePcm::new(2, SampleFormat::F32, None).unwrap();
     assert!(pcm.scratch.is_empty());
     let mut samples = vec![0.0; CHUNK_FRAMES * 4];
     let pointer = samples.as_ptr();
@@ -130,7 +130,7 @@ fn float32_passes_the_original_slice_once_without_changing_headroom() {
 
 #[test]
 fn float64_preserves_float_headroom() {
-    let mut pcm = DevicePcm::new(1, SampleFormat::F64).unwrap();
+    let mut pcm = DevicePcm::new(1, SampleFormat::F64, None).unwrap();
     let mut samples = [0.0_f64; 2];
     pcm.output(&mut data(&mut samples), |out| {
         out.copy_from_slice(&[-2.5, 3.0]);
@@ -167,11 +167,43 @@ fn unsupported_dsd_and_invalid_channels_are_rejected_before_opening() {
         SampleFormat::DsdU16,
         SampleFormat::DsdU32,
     ] {
-        assert_eq!(
-            DevicePcm::new(2, format).err().unwrap().kind(),
-            cpal::ErrorKind::UnsupportedConfig
-        );
+        assert!(matches!(
+            DevicePcm::new(2, format, None),
+            Err(AudioError::InvalidParameter {
+                name: "device sample format",
+                ..
+            })
+        ));
     }
-    assert!(DevicePcm::new(0, SampleFormat::I16).is_err());
-    assert!(DevicePcm::new(65, SampleFormat::I16).is_err());
+    assert!(DevicePcm::new(0, SampleFormat::I16, None).is_err());
+    assert!(DevicePcm::new(65, SampleFormat::I16, None).is_err());
+}
+
+#[test]
+fn device_pcm_admission_precedes_integer_scratch_and_follows_its_lifetime() {
+    let memory = AudioMemory::default();
+    memory
+        .set_limit(Some(AudioMemoryCategory::Streams), 0)
+        .unwrap();
+    let bytes = (CHUNK_FRAMES * 64 * size_of::<f32>()) as u64;
+    let operations = measure_memory_operations(|| {
+        assert!(
+            matches!(DevicePcm::new(64, SampleFormat::I16, Some(&memory)),
+            Err(AudioError::MemoryBudget { requested, available: 0, .. }) if requested == bytes)
+        );
+        let _pass = DevicePcm::new(64, SampleFormat::F32, Some(&memory)).unwrap();
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Streams), bytes)
+        .unwrap();
+    let pcm = DevicePcm::new(64, SampleFormat::I16, Some(&memory)).unwrap();
+    assert_eq!(memory.usage(None).reserved_bytes, bytes);
+    assert!(matches!(
+        DevicePcm::new(64, SampleFormat::I16, Some(&memory)),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    drop(pcm);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

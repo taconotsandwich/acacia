@@ -36,6 +36,14 @@ impl Default for AudioInputOptions {
 }
 
 impl AudioInputOptions {
+    pub(super) fn capacity_frames(&self, sample_rate: u32) -> Result<usize, AudioError> {
+        let frames = (u64::from(self.latency_ms) * u64::from(sample_rate) / 1_000).max(1);
+        usize::try_from(frames).map_err(|_| AudioError::InvalidParameter {
+            name: "latency_ms",
+            reason: "capture ring capacity exceeds the platform address space",
+        })
+    }
+
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         if self.device.as_deref() == Some("") {
             return Err(AudioError::InvalidParameter {

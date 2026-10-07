@@ -25,9 +25,9 @@ fn replacement_formats_convert_without_allocation_or_callback_size_dependence() 
                 std::iter::repeat_n((frame as f32 * 0.03).sin() * 0.25, usize::from(channels))
             })
             .collect();
-        let mut whole = CaptureAdapter::new(source, destination).unwrap();
+        let mut whole = CaptureAdapter::new(source, destination, None).unwrap();
         let mut expected = Vec::with_capacity(32_768);
-        let mut split = CaptureAdapter::new(source, destination).unwrap();
+        let mut split = CaptureAdapter::new(source, destination, None).unwrap();
         let mut actual = Vec::with_capacity(32_768);
         let mut stamps = Vec::with_capacity(8192);
         let operations = measure_memory_operations(|| {
@@ -69,7 +69,7 @@ fn a_discontinuity_discards_filter_history_and_uses_the_new_host_time() {
         sample_rate: 44_100,
         channels: 1,
     };
-    let mut adapter = CaptureAdapter::new(source, format).unwrap();
+    let mut adapter = CaptureAdapter::new(source, format, None).unwrap();
     adapter.push(&[1.0; 512], timestamp(0, 44_100), |_, _| {});
     adapter.reset();
     let mut seen = false;
@@ -95,9 +95,11 @@ fn overlapping_host_blocks_keep_delivered_frame_timestamps_monotonic() {
                 sample_rate: 48_000,
                 channels: 1,
             },
+            None,
         )
         .unwrap();
-        let mut continuous = CaptureAdapter::new(adapter.source, adapter.destination).unwrap();
+        let mut continuous =
+            CaptureAdapter::new(adapter.source, adapter.destination, None).unwrap();
         let mut expected_frames = 0;
         continuous.push(&[0.25; 2048], timestamp(0, rate), |samples, _| {
             expected_frames += samples.len();
@@ -167,8 +169,8 @@ fn wide_replacement_capture_preserves_channels_without_callback_allocation() {
                     })
                 })
                 .collect();
-            let mut whole = CaptureAdapter::new(source, destination).unwrap();
-            let mut split = CaptureAdapter::new(source, destination).unwrap();
+            let mut whole = CaptureAdapter::new(source, destination, None).unwrap();
+            let mut split = CaptureAdapter::new(source, destination, None).unwrap();
             let mut expected = Vec::with_capacity(4096 * width);
             let mut actual = Vec::with_capacity(4096 * width);
             let mut stamps = Vec::with_capacity(4096);
@@ -213,4 +215,80 @@ fn wide_replacement_capture_preserves_channels_without_callback_allocation() {
             }
         }
     }
+}
+
+#[test]
+fn device_capture_conversion_admits_storage_before_allocating() {
+    for channels in [1, 9, 64] {
+        let memory = crate::AudioMemory::default();
+        memory
+            .set_limit(Some(crate::AudioMemoryCategory::Streams), 0)
+            .unwrap();
+        let source = AudioPcmFormat {
+            sample_rate: 44_100,
+            channels,
+        };
+        let destination = AudioPcmFormat {
+            sample_rate: 48_000,
+            channels: 2,
+        };
+        let mut bytes = 0;
+        let operations = crate::test_allocation::measure_memory_operations(|| {
+            match CaptureAdapter::new(source, destination, Some(&memory)) {
+                Err(crate::AudioError::MemoryBudget {
+                    category: Some(crate::AudioMemoryCategory::Streams),
+                    requested,
+                    available: 0,
+                }) => bytes = requested,
+                _ => panic!("capture adapter did not preserve its admission failure"),
+            }
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        assert!(bytes > 0);
+        memory
+            .set_limit(Some(crate::AudioMemoryCategory::Streams), bytes)
+            .unwrap();
+        let adapter = CaptureAdapter::new(source, destination, Some(&memory)).unwrap();
+        assert_eq!(memory.usage(None).reserved_bytes, bytes);
+        assert!(matches!(
+            CaptureAdapter::new(source, destination, Some(&memory)),
+            Err(crate::AudioError::MemoryBudget { .. })
+        ));
+        drop(adapter);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+}
+
+#[test]
+fn matching_device_capture_format_passes_through_without_storage() {
+    let memory = crate::AudioMemory::default();
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Streams), 0)
+        .unwrap();
+    let samples = [0.25; 128];
+    let mut captured = 0;
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        let format = AudioPcmFormat {
+            sample_rate: 48_000,
+            channels: 64,
+        };
+        let mut adapter = CaptureAdapter::new(format, format, Some(&memory)).unwrap();
+        adapter.push(
+            &samples,
+            CaptureTimestamp {
+                host_time_nanos: 10_000_000,
+                callback_delay_nanos: 0,
+                source: AudioTimestampSource::Host,
+            },
+            |block, _| {
+                assert_eq!(block.as_ptr(), samples.as_ptr());
+                captured += block.len();
+            },
+        );
+        adapter.reset();
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(captured, samples.len());
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert_eq!(memory.usage(None).rejected_allocations, 0);
 }

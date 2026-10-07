@@ -118,8 +118,7 @@ pub(super) fn open(
     } else {
         options.channels
     };
-    let capacity_frames =
-        (u64::from(options.latency_ms) * u64::from(device_rate) / 1000).max(1) as usize;
+    let capacity_frames = options.capacity_frames(device_rate)?;
     let chunk_frames = if options.buffer_size == 0 {
         DEFAULT_CHUNK_FRAMES
     } else {

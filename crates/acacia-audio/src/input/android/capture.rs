@@ -38,14 +38,16 @@ pub(super) fn run(
     }
     let record = Record::open(env, activity, options, rate, false)?;
     *status.lock().unwrap_or_else(PoisonError::into_inner) = record.status(env);
-    let capacity = (u64::from(options.latency_ms) * u64::from(record.rate) / 1000).max(1) as usize;
-    let (mut writer, reader) = match capture_ring(
-        capacity,
-        usize::from(record.channels),
-        record.rate,
-        clock,
-        memory,
-    ) {
+    let ring = options.capacity_frames(record.rate).and_then(|capacity| {
+        capture_ring(
+            capacity,
+            usize::from(record.channels),
+            record.rate,
+            clock,
+            memory,
+        )
+    });
+    let (mut writer, reader) = match ring {
         Ok(pair) => pair,
         Err(error) => {
             if let Some(ready) = ready.take() {

@@ -1,9 +1,10 @@
-use crate::AudioPcmFormat;
 use crate::input::AudioTimestampSource;
 use crate::input::timestamp::CaptureTimestamp;
+use crate::memory::MemoryReservation;
 use crate::resample::{
     self, PreparedResampleHistory, ResampleHistory, ResampleScratch, ResampleSpec,
 };
+use crate::{AudioError, AudioMemory, AudioMemoryCategory, AudioPcmFormat};
 
 const CHUNK: usize = 256;
 
@@ -16,12 +17,13 @@ pub(crate) struct CaptureAdapter {
     capacity_frames: usize,
     output: Vec<f32>,
     history: ResampleHistory,
-    scratch: ResampleScratch,
+    scratch: Option<ResampleScratch>,
     phase: f64,
     origin: Option<(u64, u64)>,
     consumed: u64,
     timestamp_source: AudioTimestampSource,
     output_time: OutputTime,
+    _reservation: Option<MemoryReservation>,
 }
 
 #[derive(Default)]
@@ -55,13 +57,20 @@ impl OutputTime {
 }
 
 impl CaptureAdapter {
-    pub(crate) fn new(source: AudioPcmFormat, destination: AudioPcmFormat) -> Result<Self, String> {
+    pub(crate) fn new(
+        source: AudioPcmFormat,
+        destination: AudioPcmFormat,
+        memory: Option<&AudioMemory>,
+    ) -> Result<Self, AudioError> {
         if source.sample_rate == 0
             || destination.sample_rate == 0
             || !(1..=super::super::MAX_CHANNELS).contains(&source.channels)
             || !(1..=super::super::MAX_CHANNELS).contains(&destination.channels)
         {
-            return Err("capture conversion requires a nonzero rate and 1..=64 channels".into());
+            return Err(AudioError::InvalidParameter {
+                name: "capture conversion",
+                reason: "requires a nonzero rate and 1..=64 channels",
+            });
         }
         let capacity_frames = resample::streaming_input_frames(
             CHUNK,
@@ -71,26 +80,54 @@ impl CaptureAdapter {
         )
         .saturating_add(CHUNK);
         if capacity_frames > 65_536 {
-            return Err("capture sample-rate ratio exceeds conversion capacity".into());
+            return Err(AudioError::InvalidParameter {
+                name: "capture conversion",
+                reason: "sample-rate ratio exceeds conversion capacity",
+            });
         }
-        resample::prepare_resampling();
-        let mut scratch = ResampleScratch::default();
-        scratch.prepare_rate(source.sample_rate as f64 / destination.sample_rate as f64);
+        let converting = source != destination;
+        let capacity_frames = if converting { capacity_frames } else { 0 };
+        let output_samples = if converting {
+            CHUNK * usize::from(destination.channels)
+        } else {
+            0
+        };
+        let bytes = if converting {
+            (capacity_frames * usize::from(source.channels) + output_samples) * size_of::<f32>()
+                + ResampleScratch::storage_bytes()
+                + PreparedResampleHistory::storage_bytes(source.channels)
+        } else {
+            0
+        };
+        let reservation = memory
+            .filter(|_| converting)
+            .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
+            .transpose()?;
+        let scratch = converting.then(|| {
+            let mut scratch = ResampleScratch::default();
+            scratch
+                .prepare_rate(f64::from(source.sample_rate) / f64::from(destination.sample_rate));
+            scratch
+        });
+        let history = if converting {
+            PreparedResampleHistory::new(source.channels)?
+        } else {
+            PreparedResampleHistory::default()
+        };
         Ok(Self {
             source,
             destination,
             capacity_frames,
             staged: Vec::with_capacity(capacity_frames * usize::from(source.channels)),
-            output: Vec::with_capacity(CHUNK * usize::from(destination.channels)),
-            history: ResampleHistory::new(
-                PreparedResampleHistory::new(source.channels).map_err(|error| error.to_string())?,
-            ),
+            output: Vec::with_capacity(output_samples),
+            history: ResampleHistory::new(history),
             scratch,
             phase: 0.0,
             origin: None,
             consumed: 0,
             timestamp_source: AudioTimestampSource::Estimated,
             output_time: OutputTime::default(),
+            _reservation: reservation,
         })
     }
 
@@ -195,7 +232,9 @@ impl CaptureAdapter {
                 max_output_frames: count,
             },
             &mut self.output,
-            &mut self.scratch,
+            self.scratch
+                .as_mut()
+                .expect("conversion scratch was prepared"),
         );
         let time = self.output_time.stamp(
             CaptureTimestamp {

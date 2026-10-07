@@ -101,7 +101,7 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
         sample_rate: 24_000,
         channels: 2,
     };
-    let mut adapter = CaptureAdapter::new(hardware, port.format).unwrap();
+    let mut adapter = CaptureAdapter::new(hardware, port.format, None).unwrap();
     port.shared.set_device_format(DeviceFormat {
         buffering: Default::default(),
         id: "replacement".into(),

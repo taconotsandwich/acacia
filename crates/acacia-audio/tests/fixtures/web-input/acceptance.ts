@@ -303,6 +303,25 @@ try {
   await granted.waitFor(reading);
   assert.equal((await granted.read()).permissionError, null);
 
+  await granted.run(["open", `${url}/?latency=4294967295&rate=48000`]);
+  await granted.waitFor(ready);
+  await granted.evaluate(`(() => {
+    globalThis.rejectedContexts = [];
+    const close = AudioContext.prototype.close;
+    AudioContext.prototype.close = function() {
+      globalThis.rejectedContexts.push(this);
+      return close.call(this);
+    };
+  })()`);
+  await granted.run(["click", "#start"]);
+  await granted.waitFor("globalThis.audioAcceptance.read().startError !== null");
+  const overflow = await granted.read();
+  assert.equal(overflow.capturing, false);
+  assert.equal(overflow.framesRead, 0);
+  assert.match(String(overflow.startError), /latency_ms.*platform address space/);
+  await granted.waitFor("globalThis.rejectedContexts.length === 1 && globalThis.rejectedContexts[0].state === 'closed'");
+  assert.deepEqual(await granted.pageErrors(), []);
+
   await denied.run(["open", url]);
   await denied.waitFor(ready);
   await denied.run(["click", "#start"]);
@@ -316,7 +335,7 @@ try {
 
   assert.deepEqual(await denied.pageErrors(), []);
 
-  console.log(JSON.stringify({ initial, capturing, stalled, outputSuspended, outputResumed, suspended, resumed, muted, unmuted, closed, stopped, restarted, stereo, ended, processed, requiredRaw, unsupported, unconfirmed, refused, unavailable, blocked }));
+  console.log(JSON.stringify({ initial, capturing, stalled, outputSuspended, outputResumed, suspended, resumed, muted, unmuted, closed, stopped, restarted, stereo, ended, processed, requiredRaw, unsupported, unconfirmed, refused, unavailable, overflow, blocked }));
 } finally {
   await granted.close();
   await denied.close();

@@ -230,3 +230,24 @@ fn captures_from_the_default_device() {
     input.stop();
     assert!(!input.is_capturing());
 }
+
+#[test]
+fn input_latency_preserves_frame_counts_and_rejects_platform_overflow() {
+    let mut options = AudioInputOptions::default();
+    assert_eq!(options.capacity_frames(48_000).unwrap(), 24_000);
+    assert_eq!(options.capacity_frames(44_100).unwrap(), 22_050);
+    options.latency_ms = 1;
+    assert_eq!(options.capacity_frames(48_000).unwrap(), 48);
+    assert_eq!(options.capacity_frames(1).unwrap(), 1);
+    options.latency_ms = u32::MAX;
+    #[cfg(target_pointer_width = "64")]
+    assert_eq!(options.capacity_frames(48_000).unwrap(), 206_158_430_160);
+    #[cfg(target_pointer_width = "32")]
+    assert!(matches!(
+        options.capacity_frames(48_000),
+        Err(AudioError::InvalidParameter {
+            name: "latency_ms",
+            ..
+        })
+    ));
+}

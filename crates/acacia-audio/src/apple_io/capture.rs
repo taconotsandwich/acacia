@@ -66,7 +66,12 @@ impl Capture {
             };
             sinks.push(Sink {
                 callback: callback.clone(),
-                adapter: CaptureAdapter::new(super::format(config), super::format(port.config))?,
+                adapter: CaptureAdapter::new(
+                    super::format(config),
+                    super::format(port.config),
+                    None,
+                )
+                .map_err(|error| error.to_string())?,
             });
         }
         // SAFETY: session properties are read outside the callback on its owner.

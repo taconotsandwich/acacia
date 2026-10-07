@@ -128,16 +128,13 @@ impl NativeInput {
         let (device, mut format, mut config, sample_format) =
             select_device(&self.options, self.preferred_rate)?;
         self.capture.shared.report_discontinuity(false);
-        self.stream = Some(
-            device::open(
-                &device,
-                &mut config,
-                sample_format,
-                self.capture.clone(),
-                self.options.processing,
-            )
-            .map_err(device_error)?,
-        );
+        self.stream = Some(device::open(
+            &device,
+            &mut config,
+            sample_format,
+            self.capture.clone(),
+            self.options.processing,
+        )?);
         format.buffering = self
             .stream
             .as_ref()
@@ -225,8 +222,7 @@ fn open_stream(
 ) -> Result<StreamAndReader, AudioError> {
     let (device, mut format, mut stream_config, sample_format) =
         select_device(options, sample_rate)?;
-    let capacity_frames =
-        (u64::from(options.latency_ms) * u64::from(format.sample_rate) / 1000).max(1) as usize;
+    let capacity_frames = options.capacity_frames(format.sample_rate)?;
     let session = clock.session.clone();
     let (writer, reader) = capture_ring(
         capacity_frames,
@@ -242,8 +238,7 @@ fn open_stream(
         sample_format,
         capture.clone(),
         options.processing,
-    )
-    .map_err(device_error)?;
+    )?;
     format.buffering = stream.buffering();
     capture.shared.set_device_format(format.clone());
     Ok((stream, reader, format, capture))

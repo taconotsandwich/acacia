@@ -16,7 +16,7 @@ fn render<T: cpal::SizedSample>(
     timestamp: cpal::OutputStreamTimestamp,
 ) {
     let mut pcm =
-        crate::device_pcm::DevicePcm::new(adapter.destination.channels, T::FORMAT).unwrap();
+        crate::device_pcm::DevicePcm::new(adapter.destination.channels, T::FORMAT, None).unwrap();
     let len = samples.len();
     // SAFETY: the sample slice outlives the callback and determines its format
     // and length.

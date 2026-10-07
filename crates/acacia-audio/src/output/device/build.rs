@@ -71,7 +71,10 @@ pub(in crate::output) fn build_stream(
     };
     #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
     let stream = {
-        let mut pcm = crate::device_pcm::DevicePcm::new(config.channels, sample_format)?;
+        let mut pcm = crate::device_pcm::DevicePcm::new(config.channels, sample_format, None)
+            .map_err(|error| {
+                cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error.to_string())
+            })?;
         device.build_output_stream_raw(
             config,
             sample_format,

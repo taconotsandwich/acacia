@@ -1,3 +1,5 @@
+use crate::memory::MemoryReservation;
+use crate::{AudioError, AudioMemory, AudioMemoryCategory};
 use cpal::{Data, FromSample, SampleFormat, SizedSample};
 
 const CHUNK_FRAMES: usize = 1024;
@@ -7,6 +9,7 @@ const CHUNK_FRAMES: usize = 1024;
 pub(crate) struct DevicePcm {
     scratch: Vec<f32>,
     channels: usize,
+    _reservation: Option<MemoryReservation>,
 }
 
 macro_rules! pcm_dispatch {
@@ -29,22 +32,37 @@ macro_rules! pcm_dispatch {
 }
 
 impl DevicePcm {
-    pub(crate) fn new(channels: u16, format: SampleFormat) -> Result<Self, cpal::Error> {
+    pub(crate) fn new(
+        channels: u16,
+        format: SampleFormat,
+        memory: Option<&AudioMemory>,
+    ) -> Result<Self, AudioError> {
         if !(1..=64).contains(&channels)
             || crate::device_config::sample_format_rank(format).is_none()
         {
-            return Err(cpal::Error::with_message(
-                cpal::ErrorKind::UnsupportedConfig,
-                "device conversion requires PCM with 1..=64 channels",
-            ));
+            return Err(AudioError::InvalidParameter {
+                name: "device sample format",
+                reason: "conversion requires PCM with 1..=64 channels",
+            });
         }
+        let samples = if format == SampleFormat::F32 {
+            0
+        } else {
+            CHUNK_FRAMES * usize::from(channels)
+        };
+        let reservation = memory
+            .filter(|_| samples != 0)
+            .map(|memory| {
+                memory.reserve(
+                    AudioMemoryCategory::Streams,
+                    (samples * size_of::<f32>()) as u64,
+                )
+            })
+            .transpose()?;
         Ok(Self {
-            scratch: if format == SampleFormat::F32 {
-                Vec::new()
-            } else {
-                vec![0.0; CHUNK_FRAMES * usize::from(channels)]
-            },
+            scratch: vec![0.0; samples],
             channels: usize::from(channels),
+            _reservation: reservation,
         })
     }
 

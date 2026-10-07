@@ -52,10 +52,10 @@ pub(super) fn open(
     sample_format: cpal::SampleFormat,
     capture: Arc<port::CapturePort>,
     processing: super::super::AudioInputProcessingOptions,
-) -> Result<Stream, cpal::Error> {
+) -> Result<Stream, AudioError> {
     match build(device, *config, sample_format, capture.clone(), processing) {
         Err(error)
-            if should_retry_with_default(&error)
+            if error.retry_default()
                 && matches!(config.buffer_size, cpal::BufferSize::Fixed(_)) =>
         {
             config.buffer_size = cpal::BufferSize::Default;
@@ -63,6 +63,7 @@ pub(super) fn open(
         }
         result => result,
     }
+    .map_err(OpenError::into_audio)
 }
 
 fn build(
@@ -71,7 +72,7 @@ fn build(
     sample_format: cpal::SampleFormat,
     capture: Arc<port::CapturePort>,
     processing: super::super::AudioInputProcessingOptions,
-) -> Result<Stream, cpal::Error> {
+) -> Result<Stream, OpenError> {
     #[cfg(not(target_os = "ios"))]
     let _ = processing;
     let id = capture.next_id();
@@ -82,8 +83,8 @@ fn build(
             channels: config.channels,
         },
         capture.format,
-    )
-    .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error))?;
+        capture.shared.memory(),
+    )?;
     let mut resume_epoch = capture.session.capture_epoch();
     let mut discontinuity_epoch = capture.shared.discontinuity_epoch();
     let writer = capture.clone();
@@ -113,7 +114,11 @@ fn build(
     };
     #[cfg(not(target_os = "ios"))]
     let stream = {
-        let mut pcm = crate::device_pcm::DevicePcm::new(config.channels, sample_format)?;
+        let mut pcm = crate::device_pcm::DevicePcm::new(
+            config.channels,
+            sample_format,
+            capture.shared.memory(),
+        )?;
         device.build_input_stream_raw(
             config,
             sample_format,
@@ -169,7 +174,38 @@ fn build(
         return Err(cpal::Error::with_message(
             cpal::ErrorKind::StreamInvalidated,
             "input stream failed during activation",
-        ));
+        )
+        .into());
     }
     Ok(stream)
+}
+
+enum OpenError {
+    Backend(cpal::Error),
+    Preparation(AudioError),
+}
+
+impl OpenError {
+    fn retry_default(&self) -> bool {
+        matches!(self, Self::Backend(error) if should_retry_with_default(error))
+    }
+
+    fn into_audio(self) -> AudioError {
+        match self {
+            Self::Backend(error) => device_error(error),
+            Self::Preparation(error) => error,
+        }
+    }
+}
+
+impl From<cpal::Error> for OpenError {
+    fn from(error: cpal::Error) -> Self {
+        Self::Backend(error)
+    }
+}
+
+impl From<AudioError> for OpenError {
+    fn from(error: AudioError) -> Self {
+        Self::Preparation(error)
+    }
 }
