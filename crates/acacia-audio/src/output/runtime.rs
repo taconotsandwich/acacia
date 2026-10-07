@@ -43,7 +43,9 @@ pub(super) fn prepare(
         },
         diagnostics,
         clock.session.clone(),
-    );
+        &control.memory,
+    )
+    .map_err(|error| error.to_string())?;
     let access = OutputAccess::new(producer, consumer, clock);
     control.set_output_access(&access);
     Ok(PreparedRuntime {

@@ -37,6 +37,7 @@ pub(super) struct DeviceConsumer {
     diagnostics: AudioDiagnostics,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) watch: crate::session::Watch,
+    _reservation: crate::memory::MemoryReservation,
 }
 
 struct Playback {
@@ -62,16 +63,17 @@ impl DeviceConsumer {
         format: crate::AudioPcmFormat,
         diagnostics: AudioDiagnostics,
         session: Arc<crate::session::Session>,
-    ) -> Arc<Self> {
-        Arc::new(Self {
+        memory: &crate::AudioMemory,
+    ) -> Result<Arc<Self>, crate::AudioError> {
+        let bytes = size_of::<Self>() + size_of::<[usize; 2]>();
+        let reservation = memory.reserve(crate::AudioMemoryCategory::Streams, bytes as u64)?;
+        let cursor = convert::OutputCursor::new(format.channels, memory)?;
+        let result = Arc::new(Self {
             #[cfg(not(target_arch = "wasm32"))]
             watch: session.watch(),
             clock: consumer.clock(),
             mix_layout: Arc::clone(&consumer.mix_layout),
-            consumer: Mutex::new(Playback {
-                consumer,
-                cursor: convert::OutputCursor::new(format.channels),
-            }),
+            consumer: Mutex::new(Playback { consumer, cursor }),
             active: AtomicU64::new(0),
             route_changed: AtomicU64::new(0),
             manual_suspended: AtomicBool::new(false),
@@ -79,7 +81,12 @@ impl DeviceConsumer {
             session,
             format,
             diagnostics,
-        })
+            _reservation: reservation,
+        });
+        // pthread-backed std mutexes allocate their platform state on first use.
+        // Initialize it here rather than in the first output callback.
+        drop(result.consumer.try_lock());
+        Ok(result)
     }
 
     fn current(&self, port: u64) -> bool {

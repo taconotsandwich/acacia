@@ -12,6 +12,7 @@ pub(super) struct OutputCursor {
     phase: f64,
     history: Vec<ResampleHistory>,
     generation: u64,
+    _reservation: crate::memory::MemoryReservation,
 }
 
 impl OutputCursor {
@@ -24,14 +25,26 @@ impl OutputCursor {
         }
     }
 
-    pub(super) fn new(channels: u16) -> Self {
-        Self {
+    pub(super) fn new(
+        channels: u16,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        if !(1..=64).contains(&channels) {
+            return Err(crate::AudioError::InvalidParameter {
+                name: "output history",
+                reason: "requires 1..=64 channels",
+            });
+        }
+        let bytes = usize::from(channels).div_ceil(8) * size_of::<ResampleHistory>();
+        let reservation = memory.reserve(crate::AudioMemoryCategory::Streams, bytes as u64)?;
+        Ok(Self {
             phase: 0.0,
             history: (0..usize::from(channels).div_ceil(8))
                 .map(|_| ResampleHistory::default())
                 .collect(),
             generation: 0,
-        }
+            _reservation: reservation,
+        })
     }
 
     fn advance(&mut self, input: &[f32], frames: usize, channels: usize) {
@@ -253,3 +266,7 @@ impl FormatAdapter {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "../tests/output/convert.rs"]
 mod tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "../tests/output/conversion_memory.rs"]
+mod memory_tests;

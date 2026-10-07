@@ -36,6 +36,22 @@ fn recoverable_notifications_do_not_kill_a_running_output() {
     }
 }
 
+#[test]
+fn output_consumer_retains_storage_until_the_last_callback_owner_releases_it() {
+    let (producer, consumer, _sender, control, _clock) = bridge();
+    let memory = control.memory.clone();
+    let category = Some(crate::AudioMemoryCategory::Streams);
+    let bytes = memory.usage(category).reserved_bytes;
+    assert!(bytes > size_of::<DeviceConsumer>() as u64);
+    let callback = consumer.clone();
+    drop(consumer);
+    assert_eq!(memory.usage(category).reserved_bytes, bytes);
+    drop(producer);
+    assert!(memory.usage(category).reserved_bytes > 0);
+    drop(callback);
+    assert_eq!(memory.usage(category).reserved_bytes, 0);
+}
+
 fn bridge() -> (
     prepared::RenderProducer,
     Arc<DeviceConsumer>,
@@ -64,7 +80,9 @@ fn bridge() -> (
         },
         diagnostics,
         clock.session.clone(),
-    );
+        &control.memory,
+    )
+    .unwrap();
     (producer, consumer, sender, control, clock)
 }
 

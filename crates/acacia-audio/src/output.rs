@@ -226,7 +226,7 @@ fn build_output_attempt(
         runtime_control,
         clock,
     )
-    .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error))?;
+    .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::BackendError, error))?;
     let access = prepared.access;
     let consumer = access.consumer.clone();
     access.leave_manual();

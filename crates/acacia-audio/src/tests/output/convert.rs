@@ -92,7 +92,8 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                 &layout,
             )
             .unwrap();
-            let mut cursor = OutputCursor::new(source.channels);
+            let mut cursor =
+                OutputCursor::new(source.channels, &crate::AudioMemory::default()).unwrap();
             let mut output = [0.0; 600];
             let memory = measure_memory_operations(|| {
                 assert_eq!(adapter.render(&mut consumer, &mut cursor, &mut output), 0);
@@ -194,7 +195,7 @@ fn rate_conversion_preserves_frequency_clock_and_publications_without_callback_a
             &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
         )
         .unwrap();
-        let mut cursor = OutputCursor::new(1);
+        let mut cursor = OutputCursor::new(1, &crate::AudioMemory::default()).unwrap();
         let mut output = [0.0; 254];
         let mut error = 0.0_f64;
         let mut count = 0;
@@ -239,7 +240,7 @@ fn device_changes_retain_fractional_phase_history_and_paused_position() {
         sample_rate: 48_000,
         channels: 1,
     };
-    let mut cursor = OutputCursor::new(1);
+    let mut cursor = OutputCursor::new(1, &crate::AudioMemory::default()).unwrap();
     let mut expected_position = 0.0;
     for rate in [44_100, 48_000, 96_000, 16_000, 44_100] {
         let mut adapter = FormatAdapter::new(
@@ -302,7 +303,7 @@ fn manual_frames_preserve_fractional_device_phase_and_advance_filter_history() {
         &crate::SpeakerLayout::mono(),
     )
     .unwrap();
-    let mut cursor = OutputCursor::new(1);
+    let mut cursor = OutputCursor::new(1, &crate::AudioMemory::default()).unwrap();
     adapter.render(&mut consumer, &mut cursor, &mut [0.0; 137]);
     let phase = cursor.phase;
     assert!(phase > 0.01 && phase < 0.99);
@@ -329,7 +330,7 @@ fn manual_frames_preserve_fractional_device_phase_and_advance_filter_history() {
 #[test]
 fn downsampling_filters_aliases_and_handles_more_than_eight_mixer_channels() {
     let (mut producer, mut consumer, _, _, _) = bridge(48_000, 12, 12_000.0);
-    let mut cursor = OutputCursor::new(12);
+    let mut cursor = OutputCursor::new(12, &crate::AudioMemory::default()).unwrap();
     let source = AudioPcmFormat {
         sample_rate: 48_000,
         channels: 12,
@@ -369,7 +370,7 @@ fn starved_conversion_inserts_silence_and_continues_on_the_device_timeline() {
         &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
     )
     .unwrap();
-    let mut cursor = OutputCursor::new(1);
+    let mut cursor = OutputCursor::new(1, &crate::AudioMemory::default()).unwrap();
     let mut output = [0.0; 8192];
     assert!(adapter.render(&mut consumer, &mut cursor, &mut output) > 0);
     assert_eq!(clock.current_samples(), 12_288);
@@ -407,8 +408,8 @@ fn different_callback_partitions_produce_the_same_pcm_and_playback_position() {
         &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
     )
     .unwrap();
-    let mut first_cursor = OutputCursor::new(2);
-    let mut second_cursor = OutputCursor::new(2);
+    let mut first_cursor = OutputCursor::new(2, &crate::AudioMemory::default()).unwrap();
+    let mut second_cursor = OutputCursor::new(2, &crate::AudioMemory::default()).unwrap();
     let mut expected = [0.0; 3600];
     let mut actual = [0.0; 3600];
     first.render(&mut whole, &mut first_cursor, &mut expected);
@@ -451,7 +452,7 @@ fn output_latency_counts_device_time_in_mixer_frames_without_double_counting_loo
         &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
     )
     .unwrap();
-    let mut cursor = OutputCursor::new(1);
+    let mut cursor = OutputCursor::new(1, &crate::AudioMemory::default()).unwrap();
     adapter.render(&mut consumer, &mut cursor, &mut [0.0; 512]);
     producer.pump();
     // The earlier, larger callback left 8192 prepared mix frames. Of these,
