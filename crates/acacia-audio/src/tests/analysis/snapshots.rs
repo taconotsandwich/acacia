@@ -340,6 +340,7 @@ fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
         format,
         crate::AudioRecordingOptions { max_frames: 13 },
         None,
+        None,
     )
     .unwrap();
     let before = save(&wrong);
@@ -357,11 +358,11 @@ fn analyzer_snapshots_preserve_recording_controls_and_reject_live_destination_bu
         sample_rate: 48000,
     };
     let options = crate::AudioRecordingOptions { max_frames: 97 };
-    let (mut original, reader) = crate::pcm::recording::start(format, options, None).unwrap();
+    let (mut original, reader) = crate::pcm::recording::start(format, options, None, None).unwrap();
     original.analyze(&signal(37, 2, 101), 2, 48000, 101);
     reader.set_paused(true).unwrap();
     let bytes = save(&original);
-    let (mut restored, actual) = crate::pcm::recording::start(format, options, None).unwrap();
+    let (mut restored, actual) = crate::pcm::recording::start(format, options, None, None).unwrap();
     restored.restore_snapshot(&bytes).unwrap();
     assert_eq!(save(&restored), bytes);
     assert_eq!(

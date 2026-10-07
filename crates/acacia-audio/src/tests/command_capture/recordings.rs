@@ -362,6 +362,7 @@ fn command_capture_checkpoint_restores_recording_discontinuities_and_pending_res
         },
         AudioRecordingOptions { max_frames: 1000 },
         None,
+        None,
     )
     .unwrap();
     tap.write_stamped(

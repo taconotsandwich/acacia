@@ -26,8 +26,9 @@ impl AudioState {
         let layout = self
             .mix_layout()
             .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));
+        let memory = self.memory();
         self.attach_pcm(voice, |format, _clock| {
-            crate::pcm::recording::start(format, options, Some(layout))
+            crate::pcm::recording::start(format, options, Some(layout), Some(&memory))
         })
     }
 

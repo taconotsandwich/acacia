@@ -129,6 +129,7 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
         consumer.format,
         AudioRecordingOptions { max_frames: 64 },
         None,
+        None,
     )
     .unwrap();
     for command in [

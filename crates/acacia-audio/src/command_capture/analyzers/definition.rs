@@ -145,6 +145,7 @@ impl RecordedAnalyzerDefinition {
                     *options,
                     Some(layout.clone()),
                     capacity.pcm_frames,
+                    None,
                 )?;
                 (Box::new(analyzer), AnalyzerReader::Recording(reader))
             }

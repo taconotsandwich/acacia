@@ -83,7 +83,7 @@ impl AudioInputSession {
         &self,
         options: crate::AudioRecordingOptions,
     ) -> Result<crate::AudioRecording, AudioError> {
-        self.attach_pcm(|format, _clock| crate::pcm::recording::start(format, options, None))
+        self.attach_pcm(|format, _clock| crate::pcm::recording::start(format, options, None, None))
     }
 
     fn attach_pcm<T>(

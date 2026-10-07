@@ -1,0 +1,243 @@
+use super::*;
+use crate::mixer::analysis::AudioAnalyzer;
+use crate::test_allocation::measure_memory_operations;
+use crate::{AudioMemory, AudioMemoryCategory};
+
+fn create(memory: &AudioMemory) -> (Tap, AudioRecording) {
+    start(
+        AudioPcmFormat {
+            sample_rate: 48_000,
+            channels: 2,
+        },
+        AudioRecordingOptions { max_frames: 4 },
+        None,
+        Some(memory),
+    )
+    .unwrap()
+}
+
+#[test]
+fn recording_budget_rejects_before_storage_allocation_and_rolls_back_export_admission() {
+    for category in [
+        None,
+        Some(AudioMemoryCategory::Recording),
+        Some(AudioMemoryCategory::Samples),
+    ] {
+        let memory = AudioMemory::default();
+        memory.set_limit(category, 0).unwrap();
+        let operations = measure_memory_operations(|| {
+            assert!(matches!(
+                memory::Reservations::new(Some(&memory), 8, 8),
+                Err(AudioError::MemoryBudget { .. })
+            ));
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+        assert_eq!(memory.usage(None).rejected_allocations, 1);
+    }
+    let memory = AudioMemory::default();
+    let (tap, recording) = create(&memory);
+    let needed = memory.usage(None).reserved_bytes;
+    drop(tap);
+    drop(recording);
+    memory.set_limit(None, needed - 1).unwrap();
+    let operations = measure_memory_operations(|| {
+        assert!(matches!(
+            memory::Reservations::new(Some(&memory), 8, 8),
+            Err(AudioError::MemoryBudget { .. })
+        ));
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn recording_finish_uses_reserved_export_space_and_retains_independent_owners() {
+    for writer_first in [false, true] {
+        let memory = AudioMemory::default();
+        let (mut tap, recording) = create(&memory);
+        let metadata = tap.shared();
+        let operations = measure_memory_operations(|| tap.analyze(&[0.25; 4], 2, 48_000, 0));
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        let mut tap = Some(tap);
+        if writer_first {
+            drop(tap.take());
+        }
+        let retained_recording = memory
+            .usage(Some(AudioMemoryCategory::Recording))
+            .reserved_bytes;
+        assert!(retained_recording > size_of::<Shared>() as u64);
+        for category in [
+            None,
+            Some(AudioMemoryCategory::Recording),
+            Some(AudioMemoryCategory::Samples),
+        ] {
+            memory
+                .set_limit(category, memory.usage(category).reserved_bytes)
+                .unwrap();
+        }
+        assert_eq!(
+            memory
+                .usage(Some(AudioMemoryCategory::Samples))
+                .reserved_bytes,
+            64
+        );
+        let recorded = recording.finish();
+        assert_eq!(recorded.status.frames, 2);
+        let crate::AudioClipData::Buffer(samples) = &recorded.clip.data else {
+            panic!("buffered clip")
+        };
+        assert_eq!(samples.as_ref(), [0.25; 4]);
+        assert_eq!(memory.samples().pcm_bytes, 16);
+        assert_eq!(
+            memory
+                .usage(Some(AudioMemoryCategory::Samples))
+                .reserved_bytes,
+            16
+        );
+        if !writer_first {
+            assert_eq!(
+                memory
+                    .usage(Some(AudioMemoryCategory::Recording))
+                    .reserved_bytes,
+                retained_recording
+            );
+        }
+        drop(tap);
+        assert_eq!(
+            memory
+                .usage(Some(AudioMemoryCategory::Recording))
+                .reserved_bytes,
+            size_of::<Shared>() as u64
+        );
+        drop(metadata);
+        assert_eq!(
+            memory
+                .usage(Some(AudioMemoryCategory::Recording))
+                .reserved_bytes,
+            0
+        );
+        let copy = recorded.clip.clone();
+        drop(recorded);
+        assert_eq!(memory.usage(None).reserved_bytes, 16);
+        drop(copy);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+}
+
+#[test]
+fn discarded_recording_releases_export_but_keeps_the_live_writer_ring_charged() {
+    let memory = AudioMemory::default();
+    let (tap, recording) = create(&memory);
+    let ring_bytes = memory
+        .usage(Some(AudioMemoryCategory::Recording))
+        .reserved_bytes;
+    drop(recording);
+    assert_eq!(
+        memory
+            .usage(Some(AudioMemoryCategory::Samples))
+            .reserved_bytes,
+        0
+    );
+    assert_eq!(memory.usage(None).reserved_bytes, ring_bytes);
+    drop(tap);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn recording_export_reservation_matches_the_deliverable_capacity() {
+    for capacity in [2, 10] {
+        let memory = AudioMemory::default();
+        let (mut tap, recording) = start_with_capacity(
+            AudioPcmFormat {
+                sample_rate: 48_000,
+                channels: 2,
+            },
+            AudioRecordingOptions { max_frames: 4 },
+            None,
+            capacity,
+            Some(&memory),
+        )
+        .unwrap();
+        assert_eq!(
+            memory
+                .usage(Some(AudioMemoryCategory::Samples))
+                .reserved_bytes,
+            capacity.min(4) as u64 * 16
+        );
+        tap.analyze(&[0.5; 20], 2, 48_000, 0);
+        memory
+            .set_limit(None, memory.usage(None).reserved_bytes)
+            .unwrap();
+        let recorded = recording.finish();
+        assert_eq!(recorded.status.frames, capacity.min(4) as u64);
+        assert_eq!(memory.samples().pcm_bytes, recorded.status.frames * 8);
+        drop(tap);
+        drop(recorded);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+}
+
+#[test]
+fn live_recording_admission_and_queue_failure_preserve_the_existing_take() {
+    for voice_tap in [false, true] {
+        for category in [
+            None,
+            Some(AudioMemoryCategory::Recording),
+            Some(AudioMemoryCategory::Samples),
+        ] {
+            let config = crate::AudioConfig {
+                buffer_size: 8,
+                ..Default::default()
+            };
+            let (sender, receiver) = crossbeam_channel::bounded(1);
+            let mut audio = crate::AudioState::new(sender.clone(), &config);
+            let mut mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+            let clip = AudioClip::buffered(Arc::from([0.25; 8]), 48_000, 1, 8, 8.0 / 48_000.0);
+            let voice = voice_tap.then(|| audio.play(&clip, &Default::default()).unwrap());
+            let _voice_command = receiver.try_recv().ok();
+            let memory = audio.memory();
+            let before = memory.usage(None).reserved_bytes;
+            let mut create = || match voice {
+                Some(voice) => {
+                    audio.start_voice_recording(voice, AudioRecordingOptions { max_frames: 4 })
+                }
+                None => {
+                    mixer.start_recording(crate::BusId(0), AudioRecordingOptions { max_frames: 4 })
+                }
+            };
+            memory
+                .set_limit(category, memory.usage(category).reserved_bytes)
+                .unwrap();
+            assert!(matches!(create(), Err(AudioError::MemoryBudget { .. })));
+            assert!(receiver.is_empty());
+            assert_eq!(memory.usage(None).reserved_bytes, before);
+            memory.set_limit(category, u64::MAX).unwrap();
+            let recording = create().unwrap();
+            let command = receiver.try_recv().unwrap();
+            let live = memory.usage(None).reserved_bytes;
+            assert!(live > before);
+            sender
+                .send(crate::AudioCommand::SetBusAnalyzer {
+                    bus: crate::BusId(0),
+                    slot: 0,
+                    analyzer: None,
+                })
+                .unwrap();
+            assert!(matches!(create(), Err(AudioError::CommandQueueFull)));
+            assert_eq!(memory.usage(None).reserved_bytes, live);
+            assert!(!recording.status().finished);
+            drop(receiver.try_recv().unwrap());
+            drop(command);
+            let recorded = recording.finish();
+            assert_eq!(recorded.status.frames, 0);
+            if voice_tap {
+                audio.reap_pcm();
+            } else {
+                mixer.reap_pcm();
+            }
+            drop(receiver.try_recv().unwrap());
+            assert_eq!(memory.usage(None).reserved_bytes, before);
+        }
+    }
+}

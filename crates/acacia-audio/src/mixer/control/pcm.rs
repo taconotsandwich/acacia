@@ -24,8 +24,9 @@ impl AudioMixer {
         options: crate::AudioRecordingOptions,
     ) -> Result<crate::AudioRecording, AudioError> {
         let layout = self.resources.mix_layout.as_ref().clone();
+        let memory = self.memory.clone();
         self.attach_pcm(bus, |format, _clock| {
-            crate::pcm::recording::start(format, options, Some(layout))
+            crate::pcm::recording::start(format, options, Some(layout), Some(&memory))
         })
     }
 

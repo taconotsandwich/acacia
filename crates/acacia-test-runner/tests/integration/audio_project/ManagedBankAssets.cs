@@ -8,6 +8,7 @@ internal static class ManagedBankAssets
         ManagedAudioMemory.Check(test);
         await ManagedAudioMemory.CheckStreams(test);
         await ManagedAudioMemory.CheckSubscriptions(test, background);
+        await ManagedRecordingMemory.Check(test, background);
         await ManagedAudioMemory.CheckOffline(test);
         using var clip = Assets.Load(Assets.Resolve<AudioClipAsset>("project://assets/audio/bank_tone.wav"));
         using var definition = Assets.Load(Assets.Resolve<AudioEventAsset>("project://assets/audio/bank_event.audioevent"));

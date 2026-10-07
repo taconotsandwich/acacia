@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use super::{AudioPcmFormat, Shared, Sink, Tap};
 use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition, RecordedClipWrite};
 use crate::{AudioClip, AudioError, AudioPcmRead};
+mod memory;
 mod snapshot;
 pub(super) use snapshot::Checkpoint;
 
@@ -39,17 +40,20 @@ struct Progress {
     limit_reached: AtomicBool,
     dropped_frames: AtomicU64,
     discontinuities: AtomicU64,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 /// An independent bounded take. Capture needs no game-frame pumping and no
 /// worker thread. Dropping it discards the take without stopping its source.
 pub struct AudioRecording {
+    output: Option<memory::Export>,
     consumer: rtrb::Consumer<f32>,
     format: AudioPcmFormat,
     layout: crate::SpeakerLayout,
     shared: Arc<Shared>,
     progress: Arc<Progress>,
     max_frames: u32,
+    _ring_reservation: Option<Arc<crate::memory::MemoryReservation>>,
 }
 
 pub struct AudioRecordedClip {
@@ -97,11 +101,13 @@ impl AudioRecording {
     pub fn finish(mut self) -> AudioRecordedClip {
         self.stop();
         let status = self.status();
-        let mut samples = vec![0.0; status.frames as usize * usize::from(self.format.channels)];
-        let (_, rest) = self.consumer.pop_partial_slice(&mut samples);
-        debug_assert!(rest.is_empty());
-        AudioRecordedClip {
-            clip: AudioClip::buffered(
+        let count = status.frames as usize * usize::from(self.format.channels);
+        let output = self.output.take();
+        let mut build = || {
+            let mut samples = vec![0.0; count];
+            let (_, rest) = self.consumer.pop_partial_slice(&mut samples);
+            debug_assert!(rest.is_empty());
+            AudioClip::buffered(
                 samples.into(),
                 self.format.sample_rate,
                 self.format.channels,
@@ -109,9 +115,12 @@ impl AudioRecording {
                 status.frames as f64 / f64::from(self.format.sample_rate),
             )
             .with_speaker_layout(self.layout.clone())
-            .expect("validated recording layout"),
-            status,
-        }
+        };
+        let clip = match output {
+            Some(output) => output.finish(count, build),
+            None => build().expect("validated recording layout"),
+        };
+        AudioRecordedClip { clip, status }
     }
 }
 
@@ -129,6 +138,7 @@ pub(super) struct Writer {
     next_frame: Option<u64>,
     written_frames: u64,
     max_frames: u32,
+    _ring_reservation: Option<Arc<crate::memory::MemoryReservation>>,
 }
 
 impl Writer {
@@ -228,8 +238,9 @@ pub(crate) fn start(
     format: AudioPcmFormat,
     options: AudioRecordingOptions,
     layout: Option<crate::SpeakerLayout>,
+    memory: Option<&crate::AudioMemory>,
 ) -> Result<(Tap, AudioRecording), AudioError> {
-    start_with_capacity(format, options, layout, options.max_frames as usize)
+    start_with_capacity(format, options, layout, options.max_frames as usize, memory)
 }
 
 pub(crate) fn start_with_capacity(
@@ -237,13 +248,25 @@ pub(crate) fn start_with_capacity(
     options: AudioRecordingOptions,
     layout: Option<crate::SpeakerLayout>,
     capacity: usize,
+    memory: Option<&crate::AudioMemory>,
 ) -> Result<(Tap, AudioRecording), AudioError> {
     super::validate_format(format)?;
     let layout = layout.map_or_else(|| crate::SpeakerLayout::for_channels(format.channels), Ok)?;
     let samples = validate(format, options, &layout, capacity)?;
+    let reservations = memory::Reservations::new(
+        memory,
+        samples,
+        samples.min(options.max_frames as usize * usize::from(format.channels)),
+    )?;
     let (producer, consumer) = rtrb::RingBuffer::new(samples);
-    let shared = Arc::new(Shared::default());
-    let progress = Arc::new(Progress::default());
+    let shared = Arc::new(Shared {
+        _reservation: reservations.shared,
+        ..Default::default()
+    });
+    let progress = Arc::new(Progress {
+        _reservation: reservations.progress,
+        ..Default::default()
+    });
     let writer = Writer {
         producer,
         channels: usize::from(format.channels),
@@ -252,6 +275,7 @@ pub(crate) fn start_with_capacity(
         next_frame: None,
         written_frames: 0,
         max_frames: options.max_frames,
+        _ring_reservation: reservations.ring.clone(),
     };
     Ok((
         Tap {
@@ -266,15 +290,17 @@ pub(crate) fn start_with_capacity(
             next_sample: None,
             reset: false,
             source_frames: 0,
-            _reservation: None,
+            _reservation: reservations.tap,
         },
         AudioRecording {
+            output: reservations.output,
             consumer,
             format,
             layout,
             shared,
             progress,
             max_frames: options.max_frames,
+            _ring_reservation: reservations.ring,
         },
     ))
 }
@@ -282,3 +308,7 @@ pub(crate) fn start_with_capacity(
 #[cfg(test)]
 #[path = "../tests/recording.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/recording_memory.rs"]
+mod memory_tests;

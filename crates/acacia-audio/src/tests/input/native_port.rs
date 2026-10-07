@@ -250,6 +250,7 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
                 format,
                 crate::AudioRecordingOptions { max_frames: 8 },
                 None,
+                None,
             )
         })
         .unwrap();
