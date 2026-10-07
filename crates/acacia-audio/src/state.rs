@@ -123,6 +123,7 @@ enum AudioCommandSender {
 
 #[derive(Clone)]
 pub(crate) struct AudioRuntimeControl {
+    pub(crate) memory: crate::AudioMemory,
     pub(crate) updates: Arc<RuntimeMailbox>,
     pub(crate) autoplay_resumed: Arc<AtomicBool>,
     pub(crate) output_selection_supported: Arc<AtomicBool>,
@@ -134,8 +135,9 @@ pub(crate) struct AudioRuntimeControl {
 }
 
 impl AudioRuntimeControl {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(memory: crate::AudioMemory) -> Self {
         Self {
+            memory,
             updates: Arc::new(RuntimeMailbox::default()),
             autoplay_resumed: Arc::new(AtomicBool::new(false)),
             output_selection_supported: Arc::new(AtomicBool::new(false)),
@@ -292,7 +294,12 @@ impl AudioState {
         Self {
             command_tx,
             command_capture: Arc::default(),
-            banks: Default::default(),
+            banks: crate::AudioBanks::new(
+                runtime_control
+                    .as_ref()
+                    .map(|control| control.memory.clone())
+                    .unwrap_or_default(),
+            ),
             reverb_zones: Default::default(),
             concurrency: crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock)),
             tracked_voices: HashMap::new(),
@@ -331,6 +338,7 @@ impl AudioState {
         runtime_config_frozen: bool,
         config: &AudioConfig,
     ) {
+        debug_assert!(self.memory().is_same(&runtime_control.memory));
         self.command_capture.retire();
         self.command_capture = Arc::default();
         self.retire_monitors();

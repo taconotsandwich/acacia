@@ -210,6 +210,10 @@ impl Drop for MemoryReservation {
 pub struct AudioMemory(Arc<Mutex<crate::bank::memory::SampleMemory>>);
 
 impl AudioMemory {
+    pub(crate) fn is_same(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, crate::bank::memory::SampleMemory> {
         self.0
             .lock()

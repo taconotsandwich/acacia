@@ -181,7 +181,7 @@ fn foreign_clocks_and_foreign_event_ids_do_not_affect_pending_work() {
 #[test]
 fn retired_runtime_refuses_dispatch_and_admission_but_allows_cancellation() {
     let config = AudioConfig::default();
-    let control = crate::state::AudioRuntimeControl::new();
+    let control = crate::state::AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (tx, _rx) = crate::transport::runtime_channel(4);
     let (_reclaim_tx, reclaim_rx) = crate::mixer::reclaim::reclaim_channel(4);

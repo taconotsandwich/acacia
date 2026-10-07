@@ -60,7 +60,7 @@ fn an_uncompiled_startup_backend_reports_the_failure_without_opening_a_default()
 /// the command channel connected.
 pub(crate) fn app_with_dead_runtime() -> (App, AudioRuntimeControl, u64, RuntimeReceiver) {
     let config = AudioConfig::default();
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, command_rx) = runtime_channel(4);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);

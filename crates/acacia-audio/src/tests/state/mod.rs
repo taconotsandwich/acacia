@@ -32,7 +32,7 @@ fn try_send_returns_original_command_when_queue_is_full() {
 #[test]
 fn retired_runtime_generation_rejects_commands_without_filling_the_queue() {
     let config = AudioConfig::default();
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(Default::default());
     let generation = runtime_control.begin_generation();
     let (command_tx, command_rx) = crate::transport::runtime_channel(1);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
@@ -66,7 +66,7 @@ fn request_stop_all_reports_whether_the_runtime_was_fenced() {
     let (direct_tx, _direct_rx) = crossbeam_channel::bounded(1);
     assert!(!AudioState::new(direct_tx, &config).request_stop_all());
 
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(Default::default());
     let generation = runtime_control.begin_generation();
     let (runtime_tx, _runtime_rx) = crate::transport::runtime_channel(1);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
@@ -114,7 +114,7 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     };
     let (new_tx, _new_rx) = crate::transport::runtime_channel(1);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(replacement_config.physical_voices as usize);
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(state.memory());
     let runtime_generation = runtime_control.begin_generation();
     state.replace_runtime(
         new_tx,

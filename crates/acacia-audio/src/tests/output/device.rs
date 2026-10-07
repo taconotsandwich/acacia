@@ -50,7 +50,7 @@ fn bridge() -> (
     };
     let (sender, receiver) = runtime_channel(32);
     let (reclaim_tx, reclaim_rx) = reclaim_channel(2);
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     control.begin_generation();
     let diagnostics = AudioDiagnostics::default();
     let mixer = MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim_tx);
@@ -315,7 +315,7 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
         physical_voices: 2,
         ..Default::default()
     };
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (mut stream, resources) =
         AudioOutputStream::open(&config, AudioDiagnostics::default(), control.clone(), None)

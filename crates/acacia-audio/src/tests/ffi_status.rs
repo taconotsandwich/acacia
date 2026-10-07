@@ -47,7 +47,7 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
     let config = AudioConfig::default();
     let (sender, _receiver) = crate::transport::runtime_channel(1);
     let (_reclaim_sender, reclaims) = reclaim_channel(1);
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let diagnostics = AudioDiagnostics::default();
     let state = AudioState::from_runtime(
         sender,

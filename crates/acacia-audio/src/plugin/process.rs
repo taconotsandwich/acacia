@@ -9,8 +9,32 @@ struct ProcessRuntime {
     recovery: super::recovery::Recovery,
 }
 
-pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRuntimeHandles {
+pub(super) fn process_lifetime_audio_runtime(
+    config: &AudioConfig,
+    memory: Option<crate::AudioMemory>,
+) -> AudioRuntimeHandles {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
+    prepare_process_runtime(config, memory, &mut process)
+}
+
+fn prepare_process_runtime(
+    config: &AudioConfig,
+    memory: Option<crate::AudioMemory>,
+    process: &mut Option<ProcessRuntime>,
+) -> AudioRuntimeHandles {
+    // Promotion of an existing application retains its bank and allocation
+    // owner. A process runtime belonging to another owner must be retired
+    // before installing it, just as its old command generation is retired.
+    if process.as_ref().is_some_and(|runtime| {
+        memory
+            .as_ref()
+            .is_some_and(|memory| !memory.is_same(&runtime.handles.runtime_control.memory))
+    }) {
+        let previous = process.take().expect("existing process runtime");
+        let control = previous.handles.runtime_control.clone();
+        control.retire(previous.handles.generation);
+        close_runtime(&control, previous);
+    }
     if let Some(runtime) = process.as_mut() {
         #[cfg(target_arch = "wasm32")]
         update_selection(runtime);
@@ -31,7 +55,7 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
         return runtime.clone();
     }
 
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(memory.unwrap_or_default());
     #[cfg(not(target_arch = "wasm32"))]
     runtime_control
         .output_selection_supported
@@ -168,7 +192,7 @@ pub(super) fn reopen_output(
         runtime.handles.effective_config.output_device = config.output_device.clone();
         return Ok(runtime.handles.clone());
     }
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(control.memory.clone());
     runtime_control
         .output_selection_supported
         .store(true, std::sync::atomic::Ordering::Release);
@@ -369,3 +393,7 @@ pub(super) fn retire_runtime(control: &AudioRuntimeControl, generation: u64) {
 #[cfg(all(test, target_os = "macos"))]
 #[path = "../tests/plugin/process_recovery.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/plugin/runtime_memory.rs"]
+mod memory_tests;

@@ -50,7 +50,7 @@ fn phase_owner_preserves_playback_through_session_recovery_and_explicit_fallback
         ..Default::default()
     };
     let diagnostics = AudioDiagnostics::default();
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (owner, resources) =
         OutputLifetime::open(config.clone(), diagnostics.clone(), control.clone(), None).unwrap();

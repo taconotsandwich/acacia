@@ -106,7 +106,7 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
         physical_voices: 2,
         ..Default::default()
     };
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (owner, resources) = OutputLifetime::open(
         config.clone(),

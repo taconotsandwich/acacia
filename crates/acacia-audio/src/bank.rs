@@ -62,6 +62,13 @@ struct Registry {
 pub struct AudioBanks(Arc<Mutex<Registry>>);
 
 impl AudioBanks {
+    pub(crate) fn new(memory: crate::AudioMemory) -> Self {
+        Self(Arc::new(Mutex::new(Registry {
+            memory,
+            ..Default::default()
+        })))
+    }
+
     fn lock(&self) -> MutexGuard<'_, Registry> {
         self.0
             .lock()

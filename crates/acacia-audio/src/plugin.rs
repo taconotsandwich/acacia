@@ -444,11 +444,16 @@ fn audio_runtime(
     output_mode: RuntimeOwnership,
 ) -> AudioRuntimeHandles {
     match output_mode {
-        RuntimeOwnership::ProcessLifetime => process_lifetime_audio_runtime(config),
+        RuntimeOwnership::ProcessLifetime => process_lifetime_audio_runtime(
+            config,
+            app.world
+                .get_resource::<AudioState>()
+                .map(|state| state.memory()),
+        ),
         RuntimeOwnership::Application => {
             let mut config = config.clone();
             config.output_mode = crate::AudioOutputMode::Manual;
-            let runtime_control = AudioRuntimeControl::new();
+            let runtime_control = AudioRuntimeControl::new(Default::default());
             #[cfg(not(target_arch = "wasm32"))]
             runtime_control
                 .output_selection_supported

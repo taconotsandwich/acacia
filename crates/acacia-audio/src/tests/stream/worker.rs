@@ -38,7 +38,7 @@ impl DspEffect for DropNotice {
 
 #[test]
 fn runtime_reuses_worker_and_reclaims_between_play_generations() {
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let (mut reclaim_tx, reclaim_rx) = reclaim_channel(2);
     let (notice_tx, notice_rx) = crossbeam_channel::bounded(4);
     let diagnostics = AudioDiagnostics::default();

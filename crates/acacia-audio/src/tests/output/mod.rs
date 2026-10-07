@@ -221,7 +221,7 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
     };
     let mut mixer = MixerEngine::new_from_config(&config);
     let (command_tx, mut command_rx) = runtime_channel(2);
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(Default::default());
     let generation = runtime_control.begin_generation();
     command_tx
         .try_send(RuntimeAudioCommand {
@@ -300,7 +300,7 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     let (command_tx, mut command_rx) = runtime_channel(3);
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(Default::default());
     let old_generation = runtime_control.begin_generation();
     runtime_control.retire(old_generation);
     let new_generation = runtime_control.begin_generation();
@@ -348,7 +348,7 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
 #[test]
 fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
     let config = AudioConfig::default();
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let mut active = control.begin_generation();
     let (old_sender, mut receiver) = runtime_channel(1);
     let samples: std::sync::Arc<[f32]> = std::sync::Arc::from([0.25]);
@@ -422,7 +422,7 @@ fn autoplay_status_is_shared_with_the_audio_resource() {
     let config = AudioConfig::default();
     let (sender, _receiver) = runtime_channel(1);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let state = crate::AudioState::from_runtime(
         sender,
@@ -452,7 +452,7 @@ fn a_stalled_reclaim_worker_backpressures_commands_without_callback_frees() {
     };
     let mut mixer = MixerEngine::new_from_config(&config);
     let (sender, mut receiver) = runtime_channel(200);
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     for _ in 0..200 {
         sender
@@ -515,7 +515,7 @@ fn audio_output_device_smoke_honors_requested_sample_rate() {
         ..AudioConfig::default()
     };
     let diagnostics = AudioDiagnostics::default();
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(Default::default());
     runtime_control.begin_generation();
     let (stream, resources) = AudioOutputStream::open(&config, diagnostics, runtime_control, None)
         .expect("44100 Hz default audio output stream should open");
@@ -548,7 +548,7 @@ fn a_missing_output_device_is_refused_by_id() {
 fn a_reopened_output_keeps_counting_on_the_inherited_clock() {
     let config = AudioConfig::default();
     let diagnostics = AudioDiagnostics::default();
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     control.begin_generation();
     let (owner, resources) =
         open_output(&config, diagnostics.clone(), control, None).expect("open the default device");
@@ -564,7 +564,7 @@ fn a_reopened_output_keeps_counting_on_the_inherited_clock() {
             .filter(|id| !id.is_empty()),
         ..config
     };
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     control.begin_generation();
     let (owner, reopened) = open_output(
         &config,

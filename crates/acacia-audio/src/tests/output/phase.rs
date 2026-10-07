@@ -179,7 +179,7 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
         ..Default::default()
     };
     let diagnostics = AudioDiagnostics::default();
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     control.begin_generation();
     let (mut stream, resources) =
         AudioOutputStream::open(&config, diagnostics.clone(), control.clone(), None).unwrap();

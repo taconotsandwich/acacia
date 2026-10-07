@@ -4,7 +4,7 @@ use crate::transport::runtime_channel;
 
 #[test]
 fn old_runtime_guard_cannot_retire_a_new_generation() {
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let old_generation = control.begin_generation();
     let guard = ProcessAudioRuntimeLifecycle {
         control: control.clone(),
@@ -20,7 +20,7 @@ fn old_runtime_guard_cannot_retire_a_new_generation() {
 #[test]
 fn registering_the_same_runtime_lifecycle_keeps_the_generation_live() {
     let config = AudioConfig::default();
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, mut command_rx) = runtime_channel(1);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
@@ -51,7 +51,7 @@ fn registering_the_same_runtime_lifecycle_keeps_the_generation_live() {
 #[test]
 fn audio_shutdown_retires_its_guard_without_state_and_only_once() {
     let config = AudioConfig::default();
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, _command_rx) = runtime_channel(1);
     let diagnostics = AudioDiagnostics::default();
@@ -102,7 +102,7 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
         },
         ..AudioConfig::default()
     };
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, _command_rx) = runtime_channel(1);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(runtime_config.physical_voices as usize);

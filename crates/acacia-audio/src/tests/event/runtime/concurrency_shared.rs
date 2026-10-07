@@ -244,7 +244,7 @@ fn runtime_replacement_preserves_remaining_cooldown_at_the_new_clock_rate() {
     let clock = Arc::new(DspClock::new(config.sample_rate));
     let (sender, _receiver) = crate::transport::runtime_channel(16);
     let (_, reclaim) = crate::mixer::reclaim::reclaim_channel(16);
-    let control = crate::state::AudioRuntimeControl::new();
+    let control = crate::state::AudioRuntimeControl::new(h.audio.memory());
     let generation = control.begin_generation();
     h.audio.replace_runtime(
         sender,

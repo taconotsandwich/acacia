@@ -32,7 +32,7 @@ fn bridge_with_callback(
     };
     let (sender, receiver) = runtime_channel(32);
     let (reclaim_tx, reclaim_rx) = reclaim_channel(2);
-    let control = AudioRuntimeControl::new();
+    let control = AudioRuntimeControl::new(Default::default());
     control.begin_generation();
     let mixer = MixerEngine::new_realtime(&config, AudioDiagnostics::default(), reclaim_tx);
     let (producer, consumer, _) = RenderProducer::new(

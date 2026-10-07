@@ -225,7 +225,7 @@ fn check_device_cycles(buffer_size: u32, check_deadlines: bool) {
             ..Default::default()
         };
         let diagnostics = AudioDiagnostics::default();
-        let control = AudioRuntimeControl::new();
+        let control = AudioRuntimeControl::new(Default::default());
         let generation = control.begin_generation();
         let (owner, resources) =
             crate::output::open_output(&config, diagnostics.clone(), control, None)

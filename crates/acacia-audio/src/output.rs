@@ -415,7 +415,7 @@ pub fn probe_default_audio_output_device() -> Result<(), String> {
         ..AudioConfig::default()
     };
     let diagnostics = AudioDiagnostics::default();
-    let runtime_control = AudioRuntimeControl::new();
+    let runtime_control = AudioRuntimeControl::new(Default::default());
     runtime_control.begin_generation();
     let (stream, resources) = AudioOutputStream::open(&config, diagnostics, runtime_control, None)
         .map_err(|err| {
