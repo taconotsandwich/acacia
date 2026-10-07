@@ -247,7 +247,7 @@ fn render_resources_keep_the_old_layout_budget_after_mixer_replacement_and_drop(
     let memory = AudioMemory::default();
     let mut mixer =
         MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
-    let resources = mixer.render_resources();
+    let resources = mixer.render_resources().unwrap();
     let cloned = resources.clone();
     mixer
         .prepare_render(RenderLimits::new(8, 2), 48_000)
@@ -260,5 +260,45 @@ fn render_resources_keep_the_old_layout_budget_after_mixer_replacement_and_drop(
     drop(resources);
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     drop(cloned);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn resource_snapshot_refusal_keeps_mixer_usable_and_clones_need_no_new_budget() {
+    let config = AudioConfig {
+        buffer_size: 8,
+        physical_voices: 1,
+        virtual_voices: 4,
+        ..Default::default()
+    };
+    let memory = AudioMemory::default();
+    let mut mixer =
+        MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
+    let retained = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, retained).unwrap();
+    let operations = measure_memory_operations(|| {
+        assert!(matches!(
+            mixer.render_resources(),
+            Err(AudioError::MemoryBudget { available: 0, .. })
+        ));
+        mixer.render(&mut [0.0; 16], 8, 2, 48_000);
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    memory.set_limit(None, u64::MAX).unwrap();
+    let resources = mixer.render_resources().unwrap();
+    let admitted = memory.usage(None).reserved_bytes;
+    assert!(admitted > retained);
+    memory.set_limit(None, admitted).unwrap();
+    let operations = measure_memory_operations(|| {
+        let copy = resources.clone();
+        assert!(Arc::ptr_eq(&copy.meters, &resources.meters));
+        assert_eq!(copy.limits, resources.limits);
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(memory.usage(None).reserved_bytes, admitted);
+    drop(mixer);
+    assert!(memory.usage(None).reserved_bytes > 0);
+    drop(resources);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

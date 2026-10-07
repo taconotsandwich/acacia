@@ -389,7 +389,7 @@ fn graph_replacement_retires_all_old_effects_without_callback_destruction() {
         ..bus("A")
     }]);
     let mut engine = MixerEngine::new_from_config(&config);
-    let resources = engine.render_resources();
+    let resources = engine.render_resources().unwrap();
     let replacement = AudioMixer::reset_graph(&config, &resources).unwrap();
     let operations = measure_memory_operations(|| {
         engine

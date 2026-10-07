@@ -42,7 +42,7 @@ impl Fixture {
             .prepare_render(crate::mixer::RenderLimits::new(64, 1), RATE)
             .unwrap();
         let runtime = crate::state::AudioRuntimeControl::new(Default::default());
-        runtime.set_render_resources(&engine);
+        runtime.set_render_resources(engine.render_resources().unwrap());
         audio.runtime_control = Some(runtime);
         engine.clock = audio.clock_handle();
         engine.advance_clock(ORIGIN);

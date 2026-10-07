@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 #[derive(Clone)]
 pub(crate) struct RenderResources {
-    pub meters: Arc<[Arc<BusMeter>]>,
+    pub meters: Arc<super::prepared_meters::PreparedMeters>,
     pub limits: RenderLimits,
     pub sample_rate: u32,
     pub mix_layout: Arc<crate::mixer::prepared_layout::PreparedLayout>,
@@ -205,9 +205,10 @@ impl AudioMixer {
                 let mix_layout =
                     super::prepared_layout::PreparedLayout::from_config(config, &state.memory())?;
                 RenderResources {
-                    meters: (0..layout.routes.len())
-                        .map(|_| Arc::new(BusMeter::default()))
-                        .collect(),
+                    meters: super::prepared_meters::PreparedMeters::new(
+                        (0..layout.routes.len()).map(|_| Arc::new(BusMeter::default())),
+                        &state.memory(),
+                    )?,
                     limits: RenderLimits::new(config.buffer_size as usize, mix_layout.channels()),
                     mix_layout,
                     sample_rate: config.sample_rate,

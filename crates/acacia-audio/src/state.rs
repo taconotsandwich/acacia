@@ -200,8 +200,8 @@ impl AudioRuntimeControl {
         }
     }
 
-    pub(crate) fn set_render_resources(&self, engine: &crate::mixer::MixerEngine) {
-        *self.render.lock().expect("audio render resources") = Some(engine.render_resources());
+    pub(crate) fn set_render_resources(&self, resources: crate::mixer::control::RenderResources) {
+        *self.render.lock().expect("audio render resources") = Some(resources);
     }
 
     pub(crate) fn begin_generation(&self) -> u64 {

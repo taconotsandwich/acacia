@@ -310,18 +310,18 @@ impl MixerEngine {
         Ok(())
     }
 
-    pub(crate) fn render_resources(&self) -> crate::mixer::control::RenderResources {
-        crate::mixer::control::RenderResources {
-            meters: self
-                .graph
-                .buses
-                .iter()
-                .map(|bus| Arc::clone(&bus.meter))
-                .collect(),
+    pub(crate) fn render_resources(
+        &self,
+    ) -> Result<crate::mixer::control::RenderResources, crate::AudioError> {
+        Ok(crate::mixer::control::RenderResources {
+            meters: super::prepared_meters::PreparedMeters::new(
+                self.graph.buses.iter().map(|bus| Arc::clone(&bus.meter)),
+                self.render_scratch.memory(),
+            )?,
             limits: self.render_limits,
             mix_layout: Arc::clone(&self.mix_layout),
             sample_rate: self.output_sample_rate,
-        }
+        })
     }
 
     #[cfg(any(test, feature = "test-support"))]

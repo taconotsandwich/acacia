@@ -41,6 +41,7 @@ pub(super) struct PreparedConsumer {
 pub(super) struct RenderProducer {
     activated: bool,
     mixer: MixerEngine,
+    resources: crate::mixer::control::RenderResources,
     commands: RuntimeReceiver,
     reclaims: ReclaimReceiver,
     control: AudioRuntimeControl,
@@ -85,7 +86,8 @@ impl RenderProducer {
             crate::RenderLimits::new(max_frames, channels),
             config.sample_rate,
         )?;
-        let mix_layout = mixer.render_resources().mix_layout;
+        let resources = mixer.render_resources()?;
+        let mix_layout = Arc::clone(&resources.mix_layout);
         let clock = mixer.clock_handle();
         mixer.clock = Arc::new(clock.render_clock());
         let delivery = DeliveryQueue::default();
@@ -113,6 +115,7 @@ impl RenderProducer {
         let producer = Self {
             activated: false,
             mixer,
+            resources,
             commands,
             reclaims,
             control,
@@ -138,7 +141,7 @@ impl RenderProducer {
 
     pub(super) fn publish_output(&mut self, output: &Arc<super::OutputAccess>) {
         self.activate();
-        self.control.set_render_resources(&self.mixer);
+        self.control.set_render_resources(self.resources.clone());
         self.control.set_output_access(output);
         if !self.clock.manual_output() {
             self.report_latency();
