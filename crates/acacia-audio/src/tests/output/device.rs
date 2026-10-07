@@ -9,6 +9,9 @@ use crate::{
 #[path = "mode.rs"]
 mod mode;
 
+#[path = "runtime.rs"]
+mod runtime;
+
 #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
 #[path = "latency.rs"]
 mod latency;

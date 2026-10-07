@@ -48,7 +48,6 @@ pub(super) fn prepare(
     )
     .map_err(|error| error.to_string())?;
     let access = OutputAccess::new(producer, consumer, clock).map_err(|error| error.to_string())?;
-    control.set_output_access(&access);
     Ok(PreparedRuntime {
         access,
         commands,

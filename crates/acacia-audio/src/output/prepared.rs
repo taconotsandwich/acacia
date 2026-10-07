@@ -84,7 +84,6 @@ impl RenderProducer {
             crate::RenderLimits::new(max_frames, channels),
             config.sample_rate,
         );
-        control.set_render_resources(&mixer);
         let mix_layout = mixer.render_resources().mix_layout;
         let clock = mixer.clock_handle();
         mixer.clock = Arc::new(clock.render_clock());
@@ -129,6 +128,11 @@ impl RenderProducer {
             _free_storage: storage.free,
         };
         Ok((producer, consumer, clock))
+    }
+
+    pub(super) fn publish_output(&self, output: &Arc<super::OutputAccess>) {
+        self.control.set_render_resources(&self.mixer);
+        self.control.set_output_access(output);
     }
 
     fn drain(&mut self) -> usize {

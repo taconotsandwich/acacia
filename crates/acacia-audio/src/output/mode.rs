@@ -69,6 +69,13 @@ impl OutputAccess {
         Ok(output)
     }
 
+    pub(super) fn publish(self: &Arc<Self>) {
+        self.producer
+            .lock()
+            .expect("new output renderer")
+            .publish_output(self);
+    }
+
     fn try_producer(&self) -> Result<Option<MutexGuard<'_, prepared::RenderProducer>>, String> {
         match self.producer.try_lock() {
             Ok(producer) => Ok(Some(producer)),

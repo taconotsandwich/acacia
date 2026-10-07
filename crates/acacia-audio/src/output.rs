@@ -338,6 +338,7 @@ impl AudioOutputStream {
                 clock,
             )?;
             let access = prepared.access;
+            access.publish();
             let resources = OutputResources {
                 clock: access.clock.clone(),
                 commands: prepared.commands,
@@ -388,6 +389,7 @@ impl AudioOutputStream {
         .0;
 
         stream.start(&consumer)?;
+        access.publish();
 
         web_autoplay_resumed.store(autoplay_resumed_at_open(), Ordering::Release);
         Ok((
