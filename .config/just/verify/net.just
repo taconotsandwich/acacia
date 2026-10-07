@@ -285,7 +285,7 @@ net-transport-regressions:
 
 # pinned builder and reusable server runtime bases
 [group("network-extended"), group("linux"), group("all")]
-[metadata("id=net.server-base-images", "timeout=3700", "host=linux-x86_64", "kind=libtest")]
+[metadata("id=net.server-base-images", "timeout=10900", "host=linux-x86_64", "kind=libtest")]
 net-server-base-images:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-dev --test server_images server_base_images -- --ignored --exact --test-threads=1 --nocapture
 

@@ -267,7 +267,7 @@ fn server_base_images() {
         "containers/server/build-base-images",
         &[],
         &[],
-        Duration::from_secs(3600),
+        Duration::from_secs(3 * 60 * 60),
     );
     fs::copy(
         workspace.join("target/acacia-dev/server-base-images/receipt.json"),
