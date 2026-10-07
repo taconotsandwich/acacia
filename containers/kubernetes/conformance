@@ -400,6 +400,10 @@ if cp -R -- "$fixture_dir" "$project_dir"; then
     # names.
     find "$project_dir" -type d \( -name bin -o -name obj -o -name build \
         -o -name .acacia-cache \) -prune -exec rm -rf -- {} +
+    if ! cp -- "$workspace_root/global.json" "$project_dir/global.json"; then
+        fail fixture-stage "could not stage the engine SDK pin"
+        finish
+    fi
     pass fixture-stage "$project_dir"
 else
     fail fixture-stage "could not stage the backend-conformance fixture"
