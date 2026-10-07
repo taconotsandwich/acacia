@@ -1,6 +1,68 @@
 use super::*;
 
 #[test]
+fn play_app_frames_complete_assets_with_loaded_dependencies() {
+    use acacia_loader::{
+        AssetServer, BinaryCatalog, Bytes, BytesLoader, CatalogEntry, Compression, GroupDescriptor,
+        GroupId, HandleState,
+    };
+
+    for scripting in [false, true] {
+        let mut app = if scripting {
+            RuntimePlayBackend::build_scripting_app()
+        } else {
+            RuntimePlayBackend::build_app()
+        };
+        let parent = AssetId::new();
+        let child = AssetId::new();
+        let group = GroupDescriptor {
+            id: GroupId(0),
+            file: "dependency-fixture".into(),
+            compression: Compression::None,
+            always_loaded: false,
+        };
+        let entries = [parent, child].map(|id| CatalogEntry {
+            asset_id: id,
+            type_name: "acacia.loader.bytes".into(),
+            content_group: group.id,
+            offset: 0,
+            compressed_size: 0,
+            uncompressed_size: 0,
+            dependencies: if id == parent {
+                vec![child]
+            } else {
+                Vec::new()
+            },
+            keys: vec![format!("project://assets/dependency-fixture/{id}.bytes")],
+            labels: Vec::new(),
+        });
+        let (parent_handle, child_handle) = {
+            let server = app.world.resource_mut::<AssetServer>();
+            // Register explicitly so this checks frame processing even when
+            // the app has only a bare server with no loader plugin installed.
+            server.register_loader(BytesLoader);
+            server.add_catalog(
+                BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &[group]).unwrap())
+                    .unwrap(),
+            );
+            let child = server.load_from_bytes::<Bytes>(child, b"child");
+            let parent = server.load_from_bytes::<Bytes>(parent, b"parent");
+            (parent, child)
+        };
+        assert_eq!(child_handle.state(), HandleState::Loaded);
+        assert_eq!(parent_handle.state(), HandleState::Loading);
+        app.update();
+        assert_eq!(
+            parent_handle.state(),
+            HandleState::Loaded,
+            "scripting={scripting}"
+        );
+        assert_eq!(parent_handle.get().unwrap().bytes, b"parent");
+        app.shutdown().unwrap();
+    }
+}
+
+#[test]
 fn enter_loads_world_and_reports_logs() {
     let project = physics_project();
     let world = falling_body_world(10.0);

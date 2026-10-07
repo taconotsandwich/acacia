@@ -1,0 +1,200 @@
+use std::collections::BTreeSet;
+
+use acacia_core::{Asset, AssetId};
+use acacia_loader::Handle;
+
+use super::{
+    AudioBankAsset, AudioBankAssetKind, AudioBankId, AudioBanks, Registry, invalid, validate_name,
+};
+use crate::AudioError;
+
+pub(super) struct ResidentAsset {
+    pub(super) value: AudioBankAsset,
+    pub(super) owners: BTreeSet<AudioBankId>,
+}
+
+impl AudioBanks {
+    /// Retain an immutable loaded asset version under its original identity.
+    /// Banks may share that version, but cannot publish conflicting versions
+    /// of one identity or use multiple entry names for the same identity.
+    pub fn insert(
+        &self,
+        id: AudioBankId,
+        name: &str,
+        asset: AudioBankAsset,
+    ) -> Result<(), AudioError> {
+        validate_name(name)?;
+        asset.validate()?;
+        self.lock().insert_asset(id, name, asset)
+    }
+
+    /// Return a loaded snapshot handle. Reloading or clearing it cannot change
+    /// the version retained by any bank.
+    pub fn asset<T: Asset>(&self, id: AudioBankId, name: &str) -> Result<Handle<T>, AudioError> {
+        self.entry(id, name)?.typed()
+    }
+
+    pub fn asset_kind(
+        &self,
+        id: AudioBankId,
+        name: &str,
+    ) -> Result<AudioBankAssetKind, AudioError> {
+        Ok(self.entry(id, name)?.kind())
+    }
+
+    pub fn asset_names(&self, id: AudioBankId) -> Result<Vec<String>, AudioError> {
+        Ok(self.lock().bank(id)?.entries.keys().cloned().collect())
+    }
+
+    /// Explicit bank reference for runtime-authored definitions. Imported
+    /// definitions may continue using their original asset UUIDs.
+    pub fn asset_reference(&self, id: AudioBankId, name: &str) -> Result<String, AudioError> {
+        self.entry(id, name)?;
+        Ok(format!("bank:{}/{}", id.0, name))
+    }
+
+    /// Resolve a bank entry or a resident original asset UUID. `None` leaves an
+    /// ordinary asset reference to the caller's asset server. Explicit missing
+    /// bank references and type mismatches are errors rather than fallbacks.
+    pub fn resolve<T: Asset>(&self, reference: &str) -> Option<Result<Handle<T>, AudioError>> {
+        let mut registry = self.lock();
+        let (asset, bank) = match registry.reference(reference)? {
+            Ok(value) => value,
+            Err(error) => return Some(Err(error)),
+        };
+        let value = registry.assets[&asset].value.clone();
+        let used = registry.touch();
+        if let Some(id) = bank {
+            registry
+                .banks
+                .get_mut(&id)
+                .expect("resolved bank")
+                .last_used = used;
+        } else {
+            let owners: Vec<_> = registry.assets[&asset].owners.iter().copied().collect();
+            for id in owners {
+                registry
+                    .banks
+                    .get_mut(&id)
+                    .expect("resident asset owner")
+                    .last_used = used;
+            }
+        }
+        drop(registry);
+        Some(value.typed())
+    }
+
+    pub fn remove_asset(&self, id: AudioBankId, name: &str) -> Result<(), AudioError> {
+        let mut registry = self.lock();
+        let bank = registry
+            .banks
+            .get_mut(&id)
+            .ok_or_else(|| invalid("unknown bank"))?;
+        if bank.residency_leases != 0 {
+            return Err(invalid("bank entries are retained by residency leases"));
+        }
+        let asset = bank
+            .entries
+            .remove(name)
+            .ok_or_else(|| invalid("unknown bank asset"))?;
+        registry.release_asset(id, asset);
+        registry.memory.collect();
+        Ok(())
+    }
+
+    pub(crate) fn entry(&self, id: AudioBankId, name: &str) -> Result<AudioBankAsset, AudioError> {
+        let mut registry = self.lock();
+        let asset = *registry
+            .bank(id)?
+            .entries
+            .get(name)
+            .ok_or_else(|| invalid("unknown bank asset"))?;
+        let value = registry.assets[&asset].value.clone();
+        let used = registry.touch();
+        registry
+            .banks
+            .get_mut(&id)
+            .expect("validated bank")
+            .last_used = used;
+        Ok(value)
+    }
+}
+
+impl Registry {
+    pub(super) fn insert_asset(
+        &mut self,
+        id: AudioBankId,
+        name: &str,
+        asset: AudioBankAsset,
+    ) -> Result<(), AudioError> {
+        self.bank(id)?.can_insert(name)?;
+        let identity = asset.id();
+        if let Some(resident) = self.assets.get(&identity) {
+            if !resident.value.same_version(&asset) {
+                return Err(invalid(
+                    "another version of this asset identity is resident",
+                ));
+            }
+            if resident.owners.contains(&id) {
+                return Err(invalid("bank already contains this asset identity"));
+            }
+        }
+        self.memory.admit(asset.clip())?;
+        let used = self.touch();
+        let bank = self.banks.get_mut(&id).expect("validated bank");
+        bank.last_used = used;
+        bank.entries.insert(name.to_owned(), identity);
+        self.assets
+            .entry(identity)
+            .or_insert_with(|| ResidentAsset {
+                value: asset,
+                owners: BTreeSet::new(),
+            })
+            .owners
+            .insert(id);
+        Ok(())
+    }
+
+    pub(super) fn remove_bank(&mut self, id: AudioBankId) {
+        let bank = self.banks.remove(&id).expect("validated bank");
+        for asset in bank.entries.into_values() {
+            self.release_asset(id, asset);
+        }
+    }
+
+    fn release_asset(&mut self, id: AudioBankId, asset: AssetId) {
+        let resident = self
+            .assets
+            .get_mut(&asset)
+            .expect("bank retains its assets");
+        assert!(resident.owners.remove(&id), "bank owns its asset");
+        if resident.owners.is_empty() {
+            self.assets.remove(&asset);
+        }
+    }
+
+    pub(super) fn reference(
+        &self,
+        reference: &str,
+    ) -> Option<Result<(AssetId, Option<AudioBankId>), AudioError>> {
+        if let Some(reference) = reference.strip_prefix("bank:") {
+            return Some((|| {
+                let (id, name) = reference
+                    .split_once('/')
+                    .ok_or_else(|| invalid("invalid bank asset reference"))?;
+                let id = AudioBankId(
+                    id.parse()
+                        .map_err(|_| invalid("invalid bank asset identity"))?,
+                );
+                let asset = *self
+                    .bank(id)?
+                    .entries
+                    .get(name)
+                    .ok_or_else(|| invalid("unknown bank asset"))?;
+                Ok((asset, Some(id)))
+            })());
+        }
+        let id = reference.parse::<AssetId>().ok()?;
+        self.assets.contains_key(&id).then_some(Ok((id, None)))
+    }
+}

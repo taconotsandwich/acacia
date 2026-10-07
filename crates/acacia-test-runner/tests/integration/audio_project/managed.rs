@@ -5,6 +5,9 @@ use acacia_test_runner::{TestRunRequest, TestRuntime};
 
 use crate::support::import_worker;
 
+#[path = "bank_assets.rs"]
+mod bank_assets;
+
 #[test]
 #[ignore = "compiles C# and runs both audio APIs in the production script host"]
 fn managed_offline_audio_matches_native_signals_clocks_recordings_and_cleanup() {
@@ -72,6 +75,25 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
         if result.descriptor.language == TestLanguage::Csharp
             && result.descriptor.name == "OfflineRecording"
         {
+            let banks = &result
+                .observations
+                .iter()
+                .find(|item| item.name == "bank_assets")
+                .expect("managed bank assets execute through the production runtime")
+                .value;
+            assert_eq!(banks["asset_count"], 4);
+            for field in [
+                "original_identities",
+                "wrong_type_rejected",
+                "automatic_retention",
+                "new_start_rejected",
+                "event_rendered_after_unload",
+                "final_release_unloaded",
+                "graph_rendered_after_unload",
+                "snapshot_preserved",
+            ] {
+                assert_eq!(banks[field], true, "{field}: {banks}");
+            }
             let cost = &result
                 .observations
                 .iter()
@@ -155,6 +177,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
 
 pub(super) fn add_to_project(project: &Path) {
     fs::create_dir_all(project.join("assets/audio")).unwrap();
+    bank_assets::add_to_project(project);
     fs::write(
         project.join("assets/audio/managed_processor.audiosnapshot"),
         include_str!("managed_processor.audiosnapshot"),
@@ -184,6 +207,10 @@ pub(super) fn add_to_project(project: &Path) {
         (
             "Tests/ManagedPcmBuffer.cs",
             include_str!("ManagedPcmBuffer.cs"),
+        ),
+        (
+            "Tests/ManagedBankAssets.cs",
+            include_str!("ManagedBankAssets.cs"),
         ),
         (
             "Tests/ManagedProcessors.cs",

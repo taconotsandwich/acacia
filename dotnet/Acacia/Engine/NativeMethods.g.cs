@@ -2529,24 +2529,24 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_get_clip_names")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_get_asset_names")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_bank_get_clip_names_native(ulong id, IntPtr @out, int capacity);
+    private static partial int acacia_audio_bank_get_asset_names_native(ulong id, IntPtr @out, int capacity);
 
-    internal static int acacia_audio_bank_get_clip_names(ulong id, IntPtr @out, int capacity)
+    internal static int acacia_audio_bank_get_asset_names(ulong id, IntPtr @out, int capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_bank_get_clip_names_native(id, @out, capacity);
+            return acacia_audio_bank_get_asset_names_native(id, @out, capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_bank_get_clip_names_native(id, @out, capacity);
+            return acacia_audio_bank_get_asset_names_native(id, @out, capacity);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_bank_get_clip_names", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_bank_get_asset_names", __ffiStart);
         }
     }
 
@@ -2575,93 +2575,93 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_insert_clip")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_insert_asset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_bank_insert_clip_native(ulong id, IntPtr name, int len, ulong handle);
+    private static partial StatusCode acacia_audio_bank_insert_asset_native(ulong id, IntPtr name, int len, ulong handle);
 
-    internal static StatusCode acacia_audio_bank_insert_clip(ulong id, IntPtr name, int len, ulong handle)
+    internal static StatusCode acacia_audio_bank_insert_asset(ulong id, IntPtr name, int len, ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_bank_insert_clip_native(id, name, len, handle);
+            return acacia_audio_bank_insert_asset_native(id, name, len, handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_bank_insert_clip_native(id, name, len, handle);
+            return acacia_audio_bank_insert_asset_native(id, name, len, handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_bank_insert_clip", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_bank_insert_asset", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_get_clip")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_get_asset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_bank_get_clip_native(ulong id, IntPtr name, int len, IntPtr out_id, IntPtr out_handle);
+    private static partial StatusCode acacia_audio_bank_get_asset_native(ulong id, IntPtr name, int len, byte kind, IntPtr out_id, IntPtr out_handle);
 
-    internal static StatusCode acacia_audio_bank_get_clip(ulong id, IntPtr name, int len, IntPtr out_id, IntPtr out_handle)
+    internal static StatusCode acacia_audio_bank_get_asset(ulong id, IntPtr name, int len, byte kind, IntPtr out_id, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_bank_get_clip_native(id, name, len, out_id, out_handle);
+            return acacia_audio_bank_get_asset_native(id, name, len, kind, out_id, out_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_bank_get_clip_native(id, name, len, out_id, out_handle);
+            return acacia_audio_bank_get_asset_native(id, name, len, kind, out_id, out_handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_bank_get_clip", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_bank_get_asset", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_remove_clip")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_remove_asset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_bank_remove_clip_native(ulong id, IntPtr name, int len);
+    private static partial StatusCode acacia_audio_bank_remove_asset_native(ulong id, IntPtr name, int len);
 
-    internal static StatusCode acacia_audio_bank_remove_clip(ulong id, IntPtr name, int len)
+    internal static StatusCode acacia_audio_bank_remove_asset(ulong id, IntPtr name, int len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_bank_remove_clip_native(id, name, len);
+            return acacia_audio_bank_remove_asset_native(id, name, len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_bank_remove_clip_native(id, name, len);
+            return acacia_audio_bank_remove_asset_native(id, name, len);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_bank_remove_clip", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_bank_remove_asset", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_clip_reference")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_asset_reference")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_bank_clip_reference_native(ulong id, IntPtr name, int len, IntPtr @out, int capacity);
+    private static partial int acacia_audio_bank_asset_reference_native(ulong id, IntPtr name, int len, IntPtr @out, int capacity);
 
-    internal static int acacia_audio_bank_clip_reference(ulong id, IntPtr name, int len, IntPtr @out, int capacity)
+    internal static int acacia_audio_bank_asset_reference(ulong id, IntPtr name, int len, IntPtr @out, int capacity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_bank_clip_reference_native(id, name, len, @out, capacity);
+            return acacia_audio_bank_asset_reference_native(id, name, len, @out, capacity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_bank_clip_reference_native(id, name, len, @out, capacity);
+            return acacia_audio_bank_asset_reference_native(id, name, len, @out, capacity);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_bank_clip_reference", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_bank_asset_reference", __ffiStart);
         }
     }
 
@@ -12952,6 +12952,29 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_mixer_reset_bus_cost", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_bank_get_asset_kind")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_bank_get_asset_kind_native(ulong id, IntPtr name, int len, IntPtr @out);
+
+    internal static StatusCode acacia_audio_bank_get_asset_kind(ulong id, IntPtr name, int len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_bank_get_asset_kind_native(id, name, len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_bank_get_asset_kind_native(id, name, len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_bank_get_asset_kind", __ffiStart);
         }
     }
 

@@ -1,14 +1,119 @@
 use super::*;
 
 #[test]
+fn imported_nested_event_ids_pin_the_transitive_banks_before_the_first_update() {
+    let mut h = Harness::new(32);
+    let banks = h.audio.banks().clone();
+    let clips = banks.create("clips").unwrap();
+    let definitions = banks.create("definitions").unwrap();
+    let source = Handle::new(AssetId::new());
+    source.set_loading();
+    source.set_loaded(AudioClip::buffered(
+        vec![0.5; 480].into(),
+        48_000,
+        1,
+        480,
+        0.01,
+    ));
+    let child = Handle::new(AssetId::new());
+    child.set_loading();
+    child.set_loaded(definition(Instrument::Single {
+        clip: source.id().to_string(),
+    }));
+    banks
+        .insert(clips, "tone", AudioBankAsset::try_from(&source).unwrap())
+        .unwrap();
+    banks
+        .insert(
+            definitions,
+            "child",
+            AudioBankAsset::try_from(&child).unwrap(),
+        )
+        .unwrap();
+    let parent = h
+        .events
+        .create(Arc::new(definition(Instrument::Nested {
+            event: child.id().to_string(),
+            parameters: Default::default(),
+            inherit_parameters: false,
+            inherit_bus: false,
+        })))
+        .unwrap();
+    source.set_missing();
+    child.set_missing();
+    h.events.start(parent, Quantization::Immediate).unwrap();
+    for bank in [clips, definitions] {
+        assert_eq!(banks.info(bank).unwrap().residency_leases, 1);
+        banks.unload(bank).unwrap();
+    }
+    h.tick();
+    assert!(h.render(64).iter().any(|sample| *sample > 0.0));
+    h.render(1024);
+    h.tick();
+    assert_eq!(h.events.state(parent), EventState::Stopped);
+    for bank in [clips, definitions] {
+        assert!(banks.info(bank).is_err());
+    }
+    assert_eq!(banks.sample_memory().pcm_bytes, 0);
+}
+
+#[test]
+fn shared_asset_uses_a_live_bank_when_another_owner_is_unloading() {
+    let mut h = Harness::new(32);
+    let banks = h.audio.banks().clone();
+    let first = banks.create("first").unwrap();
+    let second = banks.create("second").unwrap();
+    let identity = AssetId::new();
+    let asset = AudioBankAsset::Clip(
+        identity,
+        Arc::new(AudioClip::buffered(
+            vec![0.5; 480].into(),
+            48_000,
+            1,
+            480,
+            0.01,
+        )),
+    );
+    banks.insert(first, "tone", asset.clone()).unwrap();
+    banks.insert(second, "tone", asset).unwrap();
+    let hold = banks.retain(first).unwrap();
+    banks.unload(first).unwrap();
+    let event = h
+        .events
+        .create(Arc::new(definition(Instrument::Single {
+            clip: identity.to_string(),
+        })))
+        .unwrap();
+    h.events.start(event, Quantization::Immediate).unwrap();
+    assert_eq!(banks.info(first).unwrap().residency_leases, 1);
+    assert_eq!(banks.info(second).unwrap().residency_leases, 1);
+    drop(hold);
+    banks.unload(second).unwrap();
+    h.tick();
+    assert!(h.render(64).iter().any(|sample| *sample > 0.0));
+    h.render(1024);
+    h.tick();
+    assert!(banks.list().is_empty());
+}
+
+#[test]
 fn bank_clip_references_play_through_the_event_resolver_and_unload_keeps_running_voices() {
     let mut h = Harness::new(32);
     let banks = h.audio.banks().clone();
     let bank = banks.create("music").unwrap();
     let source = AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01);
-    banks.insert_clip(bank, "tone", &source).unwrap();
+    banks
+        .insert(
+            bank,
+            "tone",
+            crate::AudioBankAsset::Clip(
+                acacia_core::AssetId::new(),
+                std::sync::Arc::new(source.clone()),
+            ),
+        )
+        .unwrap();
     drop(source);
-    let reference = banks.clip_reference(bank, "tone").unwrap();
+    let reference = banks.asset_reference(bank, "tone").unwrap();
     let definition = Arc::new(definition(Instrument::Single { clip: reference }));
     let id = h.events.create(definition.clone()).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
@@ -36,8 +141,17 @@ fn bank_clip(h: &Harness, name: &str, frames: usize) -> (AudioBankId, String) {
         frames as u64,
         frames as f64 / 48_000.0,
     );
-    banks.insert_clip(bank, "tone", &clip).unwrap();
-    (bank, banks.clip_reference(bank, "tone").unwrap())
+    banks
+        .insert(
+            bank,
+            "tone",
+            crate::AudioBankAsset::Clip(
+                acacia_core::AssetId::new(),
+                std::sync::Arc::new(clip.clone()),
+            ),
+        )
+        .unwrap();
+    (bank, banks.asset_reference(bank, "tone").unwrap())
 }
 
 #[test]

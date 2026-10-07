@@ -56,6 +56,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
         // SAFETY: the caller passes each binding's key readable for its
         // `key_length` bytes, as this export's contract states.
         let clips = unsafe { super::source_graph::clip_bindings(bindings) }?;
+        let banks = super::source_graph::banks();
         let graph = definition
             .prepare(
                 sample_rate,
@@ -63,7 +64,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
                     tail_seconds,
                     control_capacity,
                 },
-                |key| clips.get(key).cloned(),
+                |key| super::source_graph::resolve(&clips, banks.as_ref(), key),
             )
             .map_err(|error| value::invalid(&error.to_string()))?;
         let handle = alloc_handle();

@@ -159,6 +159,8 @@ pub struct VcaInfo {
 
 pub struct AudioMixer {
     #[cfg(feature = "convolution")]
+    banks: crate::AudioBanks,
+    #[cfg(feature = "convolution")]
     pending_impulses: std::collections::BTreeMap<(u32, usize), impulse_response::PendingImpulse>,
     snapshots: super::snapshots::Snapshots,
     physical_voices: usize,
@@ -270,6 +272,8 @@ impl AudioMixer {
             .collect();
         #[allow(unused_mut)]
         let mut mixer = Self {
+            #[cfg(feature = "convolution")]
+            banks: state.banks().clone(),
             #[cfg(feature = "convolution")]
             pending_impulses: Default::default(),
             snapshots: Default::default(),

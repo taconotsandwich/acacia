@@ -44,6 +44,51 @@ fn load_state(mixer: &AudioMixer) -> &EffectLoadState {
 }
 
 #[test]
+fn bank_impulse_is_retained_before_its_deferred_preparation() {
+    let config = AudioConfig::default();
+    let (sender, receiver) = crossbeam_channel::bounded(8);
+    let audio = AudioState::new(sender, &config);
+    let banks = audio.banks().clone();
+    let bank = banks.create("room").unwrap();
+    let source = loaded(&[0.5, 0.25], 48_000);
+    banks
+        .insert(
+            bank,
+            "impulse",
+            crate::AudioBankAsset::try_from(&source).unwrap(),
+        )
+        .unwrap();
+    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    mixer
+        .add_effect(
+            BusId(0),
+            &DspEffectConfig::ConvolutionReverb {
+                ir: source.id().to_string(),
+                mix: 1.0,
+                gain_db: 0.0,
+            },
+        )
+        .unwrap();
+    drop(source);
+    banks.unload(bank).unwrap();
+    receiver.recv().unwrap();
+    mixer.update_impulse_responses(|_| panic!("bank impulse must already be retained"));
+    assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
+    let AudioCommand::SetBusEffect {
+        effect: Some(mut effect),
+        ..
+    } = receiver.recv().unwrap()
+    else {
+        panic!("prepared impulse");
+    };
+    let mut signal = [1.0, 1.0, 0.0, 0.0];
+    effect.processor.process(&mut signal, 2, 2, 48_000);
+    for (actual, expected) in signal.into_iter().zip([0.5, 0.5, 0.25, 0.25]) {
+        assert!((actual - expected).abs() < 1e-5);
+    }
+}
+
+#[test]
 fn configured_impulse_waits_for_loading_then_installs_audible_convolution() {
     let (mut mixer, receiver) = controls(8);
     let handle = Handle::new(AssetId::new());

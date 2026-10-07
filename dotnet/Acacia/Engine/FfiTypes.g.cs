@@ -27,7 +27,7 @@ internal struct FfiAudioSampleMemory
 internal struct FfiAudioBankInfo
 {
     public ulong Id;
-    public uint ClipCount;
+    public uint AssetCount;
     public uint ResidencyLeases;
     public byte Pinned;
     public byte Unloading;

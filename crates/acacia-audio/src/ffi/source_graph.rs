@@ -7,10 +7,11 @@ use acacia_loader::{Handle, UntypedHandle};
 use acacia_scripting_core::abi::{self, ArgError, IdOut, Out};
 use acacia_scripting_core::assets::{alloc_asset_handle, loaded_asset};
 use acacia_scripting_core::error_buffer::report;
+use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiAudioGraphClip, StatusCode};
 
 use super::value;
-use crate::{AudioClip, SourceGraphDefinition};
+use crate::{AudioBanks, AudioClip, AudioState, SourceGraphDefinition};
 
 const MAX_GRAPH_BYTES: usize = 4 * 1024 * 1024;
 const MAX_GRAPH_CLIPS: usize = 1024;
@@ -112,7 +113,8 @@ pub unsafe extern "C" fn acacia_audio_source_graph_validate(
         let layout = if sample_rate == 0 {
             definition.validate()
         } else {
-            definition.validate_assets(sample_rate, |key| assets.get(key).cloned())
+            let banks = banks();
+            definition.validate_assets(sample_rate, |key| resolve(&assets, banks.as_ref(), key))
         }
         .map_err(|error| value::invalid(&error.to_string()))?;
         let layout =
@@ -191,4 +193,19 @@ pub unsafe extern "C" fn acacia_audio_source_graph_read(
         .map_err(|error| value::invalid(&error.to_string()))
         .and_then(|bytes| copy_bytes(&bytes, out))
         .unwrap_or(-1)
+}
+
+pub(super) fn banks() -> Option<AudioBanks> {
+    read_resource::<AudioState, _>(|audio| audio.banks().clone()).ok()
+}
+
+pub(super) fn resolve(
+    bindings: &BTreeMap<String, Arc<AudioClip>>,
+    banks: Option<&AudioBanks>,
+    reference: &str,
+) -> Option<Arc<AudioClip>> {
+    bindings
+        .get(reference)
+        .cloned()
+        .or_else(|| banks?.resolve::<AudioClip>(reference)?.ok()?.get())
 }

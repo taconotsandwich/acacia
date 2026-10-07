@@ -981,7 +981,7 @@ struct acacia_audio_sample_memory {
 
 struct acacia_audio_bank_info {
     uint64_t id;
-    uint32_t clip_count;
+    uint32_t asset_count;
     uint32_t residency_leases;
     uint8_t pinned;
     uint8_t unloading;
@@ -2658,12 +2658,12 @@ acacia_status_code acacia_audio_bank_unload(uint64_t id);
 acacia_status_code acacia_audio_bank_set_pinned(uint64_t id, uint8_t pinned);
 acacia_status_code acacia_audio_bank_get_info(uint64_t id, acacia_audio_bank_info* out);
 int32_t acacia_audio_bank_get_name(uint64_t id, uint8_t* out, int32_t capacity);
-int32_t acacia_audio_bank_get_clip_names(uint64_t id, uint8_t* out, int32_t capacity);
+int32_t acacia_audio_bank_get_asset_names(uint64_t id, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_bank_list(uint64_t* ids, uint32_t capacity, uint32_t* count);
-acacia_status_code acacia_audio_bank_insert_clip(uint64_t id, const uint8_t* name, int32_t len, uint64_t handle);
-acacia_status_code acacia_audio_bank_get_clip(uint64_t id, const uint8_t* name, int32_t len, uint8_t* out_id, uint64_t* out_handle);
-acacia_status_code acacia_audio_bank_remove_clip(uint64_t id, const uint8_t* name, int32_t len);
-int32_t acacia_audio_bank_clip_reference(uint64_t id, const uint8_t* name, int32_t len, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_bank_insert_asset(uint64_t id, const uint8_t* name, int32_t len, uint64_t handle);
+acacia_status_code acacia_audio_bank_get_asset(uint64_t id, const uint8_t* name, int32_t len, uint8_t kind, uint8_t* out_id, uint64_t* out_handle);
+acacia_status_code acacia_audio_bank_remove_asset(uint64_t id, const uint8_t* name, int32_t len);
+int32_t acacia_audio_bank_asset_reference(uint64_t id, const uint8_t* name, int32_t len, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_bank_load_file(uint64_t id, const uint8_t* name, int32_t len, const uint8_t* path, int32_t path_len, uint8_t codec, uint8_t load_type, uint64_t max_frames);
 acacia_status_code acacia_audio_bank_load_bytes(uint64_t id, const uint8_t* name, int32_t len, const uint8_t* bytes, uint32_t byte_count, uint8_t codec, uint8_t load_type, uint64_t max_frames);
 acacia_status_code acacia_audio_sample_memory(acacia_audio_sample_memory_t* out);
@@ -3105,6 +3105,7 @@ acacia_status_code acacia_audio_reset_costs(void);
 acacia_status_code acacia_audio_mixer_reset_costs(void);
 acacia_status_code acacia_audio_effect_reset_cost(acacia_audio_effect_handle effect);
 acacia_status_code acacia_audio_mixer_reset_bus_cost(uint32_t bus);
+acacia_status_code acacia_audio_bank_get_asset_kind(uint64_t id, const uint8_t* name, int32_t len, uint8_t* out);
 acacia_status_code acacia_audio_command_capture_start(const acacia_audio_command_capture_options* options, uint64_t* out);
 acacia_status_code acacia_audio_command_capture_stop(uint64_t handle);
 acacia_status_code acacia_audio_command_capture_snapshot(uint64_t handle, uint64_t* out);

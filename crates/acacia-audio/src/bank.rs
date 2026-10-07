@@ -1,15 +1,18 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{
     Arc, Mutex, MutexGuard,
     atomic::{AtomicU64, Ordering},
 };
 
 use acacia_core::AssetId;
-use acacia_loader::Handle;
 
 use crate::{AudioClip, AudioError};
 
+mod asset;
+mod dependencies;
+mod entries;
 mod loading;
+pub use asset::{AudioBankAsset, AudioBankAssetKind};
 mod memory;
 mod residency;
 pub use loading::AudioBankLoadOptions;
@@ -17,7 +20,7 @@ pub use memory::AudioSampleMemory;
 pub use residency::AudioBankLease;
 
 pub const MAX_AUDIO_BANKS: usize = 128;
-pub const MAX_AUDIO_BANK_CLIPS: usize = 4096;
+pub const MAX_AUDIO_BANK_ASSETS: usize = 4096;
 static NEXT_BANK_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(
@@ -30,7 +33,7 @@ pub struct AudioBankInfo {
     pub id: AudioBankId,
     pub name: String,
     pub pinned: bool,
-    pub clip_count: usize,
+    pub asset_count: usize,
     pub residency_leases: u32,
     pub unloading: bool,
 }
@@ -38,7 +41,7 @@ pub struct AudioBankInfo {
 struct Bank {
     name: String,
     pinned: bool,
-    clips: BTreeMap<String, Handle<AudioClip>>,
+    entries: BTreeMap<String, AssetId>,
     last_used: u64,
     residency_leases: u32,
     unloading: bool,
@@ -47,6 +50,7 @@ struct Bank {
 #[derive(Default)]
 struct Registry {
     banks: BTreeMap<AudioBankId, Bank>,
+    assets: HashMap<AssetId, entries::ResidentAsset>,
     memory: memory::SampleMemory,
     usage: u64,
 }
@@ -83,7 +87,7 @@ impl AudioBanks {
             Bank {
                 name: name.to_owned(),
                 pinned: true,
-                clips: BTreeMap::new(),
+                entries: BTreeMap::new(),
                 last_used,
                 residency_leases: 0,
                 unloading: false,
@@ -104,92 +108,6 @@ impl AudioBanks {
             .iter()
             .map(|(&id, bank)| bank.info(id))
             .collect()
-    }
-
-    /// Retain a loaded clip without copying its samples. Duplicate entry names
-    /// are rejected; remove the previous entry explicitly before replacing it.
-    pub fn insert_clip(
-        &self,
-        id: AudioBankId,
-        name: &str,
-        clip: &AudioClip,
-    ) -> Result<(), AudioError> {
-        validate_name(name)?;
-        crate::state::validate_clip(clip, clip.sample_rate)?;
-        let mut registry = self.lock();
-        registry.bank(id)?.can_insert(name)?;
-        registry.memory.admit([clip])?;
-        let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(clip.clone());
-        let used = registry.touch();
-        let bank = registry.banks.get_mut(&id).expect("validated bank");
-        bank.last_used = used;
-        bank.clips.insert(name.to_owned(), handle);
-        Ok(())
-    }
-
-    /// Return a loaded snapshot handle sharing the sample payload. Reloading or
-    /// clearing that handle cannot mutate the bank and bypass its budget.
-    pub fn clip(&self, id: AudioBankId, name: &str) -> Result<Handle<AudioClip>, AudioError> {
-        let mut registry = self.lock();
-        let clip = registry
-            .bank(id)?
-            .clips
-            .get(name)
-            .ok_or_else(|| invalid("unknown bank clip"))?;
-        let snapshot = Handle::new(clip.id());
-        snapshot.set_loading();
-        snapshot.set_loaded((*clip.get().expect("bank retains a loaded clip")).clone());
-        let used = registry.touch();
-        registry
-            .banks
-            .get_mut(&id)
-            .expect("validated bank")
-            .last_used = used;
-        Ok(snapshot)
-    }
-
-    pub fn clip_names(&self, id: AudioBankId) -> Result<Vec<String>, AudioError> {
-        Ok(self.lock().bank(id)?.clips.keys().cloned().collect())
-    }
-
-    /// Reference accepted by the event layer's ordinary clip resolver.
-    pub fn clip_reference(&self, id: AudioBankId, name: &str) -> Result<String, AudioError> {
-        self.clip(id, name)?;
-        Ok(format!("bank:{}/{}", id.0, name))
-    }
-
-    pub(crate) fn resolve_clip(
-        &self,
-        reference: &str,
-    ) -> Option<Result<Handle<AudioClip>, AudioError>> {
-        let bank = reference.strip_prefix("bank:")?;
-        Some((|| {
-            let (id, name) = bank
-                .split_once('/')
-                .ok_or_else(|| invalid("invalid bank clip reference"))?;
-            let id = id
-                .parse::<u64>()
-                .map_err(|_| invalid("invalid bank clip identity"))?;
-            self.clip(AudioBankId(id), name)
-        })())
-    }
-
-    pub fn remove_clip(&self, id: AudioBankId, name: &str) -> Result<(), AudioError> {
-        let mut registry = self.lock();
-        let bank = registry
-            .banks
-            .get_mut(&id)
-            .ok_or_else(|| invalid("unknown bank"))?;
-        if bank.residency_leases != 0 {
-            return Err(invalid("bank entries are retained by residency leases"));
-        }
-        bank.clips
-            .remove(name)
-            .ok_or_else(|| invalid("unknown bank clip"))?;
-        registry.memory.collect();
-        Ok(())
     }
 
     /// Pinned banks are protected from trim; explicit unload still succeeds,
@@ -215,7 +133,7 @@ impl AudioBanks {
             bank.unloading = true;
             return Ok(());
         }
-        registry.banks.remove(&id);
+        registry.remove_bank(id);
         registry.memory.collect();
         Ok(())
     }
@@ -239,7 +157,7 @@ impl AudioBanks {
             let Some(id) = candidate else {
                 return memory;
             };
-            registry.banks.remove(&id);
+            registry.remove_bank(id);
         }
     }
 
@@ -291,7 +209,7 @@ impl Bank {
             id,
             name: self.name.clone(),
             pinned: self.pinned,
-            clip_count: self.clips.len(),
+            asset_count: self.entries.len(),
             residency_leases: self.residency_leases,
             unloading: self.unloading,
         }
@@ -301,11 +219,11 @@ impl Bank {
         if self.unloading {
             return Err(invalid("bank unload is pending"));
         }
-        if self.clips.contains_key(name) {
-            return Err(invalid("bank clip already exists"));
+        if self.entries.contains_key(name) {
+            return Err(invalid("bank asset name already exists"));
         }
-        if self.clips.len() >= MAX_AUDIO_BANK_CLIPS {
-            return Err(invalid("bank clip capacity exhausted"));
+        if self.entries.len() >= MAX_AUDIO_BANK_ASSETS {
+            return Err(invalid("bank asset capacity exhausted"));
         }
         Ok(())
     }

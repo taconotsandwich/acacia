@@ -16,7 +16,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioSampleMemory, rejected_allocations) == 32);
     assert!(std::mem::size_of::<FfiAudioBankInfo>() == 24);
     assert!(std::mem::offset_of!(FfiAudioBankInfo, id) == 0);
-    assert!(std::mem::offset_of!(FfiAudioBankInfo, clip_count) == 8);
+    assert!(std::mem::offset_of!(FfiAudioBankInfo, asset_count) == 8);
     assert!(std::mem::offset_of!(FfiAudioBankInfo, residency_leases) == 12);
     assert!(std::mem::offset_of!(FfiAudioBankInfo, pinned) == 16);
     assert!(std::mem::offset_of!(FfiAudioBankInfo, unloading) == 17);

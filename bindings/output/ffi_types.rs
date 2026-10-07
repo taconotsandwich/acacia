@@ -50,7 +50,7 @@ pub struct FfiAudioSampleMemory {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioBankInfo {
     pub id: u64,
-    pub clip_count: u32,
+    pub asset_count: u32,
     pub residency_leases: u32,
     pub pinned: u8,
     pub unloading: u8,

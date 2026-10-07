@@ -27,12 +27,12 @@ fn create(name: &str, id: Out<'_, u64>) -> StatusCode {
 
 fn insert(bank: u64, name: &str, asset: u64) -> StatusCode {
     // SAFETY: `name` is readable for its length.
-    unsafe { acacia_audio_bank_insert_clip(bank, name.as_ptr(), name.len() as i32, asset) }
+    unsafe { acacia_audio_bank_insert_asset(bank, name.as_ptr(), name.len() as i32, asset) }
 }
 
 fn remove(bank: u64, name: &str) -> StatusCode {
     // SAFETY: `name` is readable for its length.
-    unsafe { acacia_audio_bank_remove_clip(bank, name.as_ptr(), name.len() as i32) }
+    unsafe { acacia_audio_bank_remove_asset(bank, name.as_ptr(), name.len() as i32) }
 }
 
 fn list(ids: &mut [u64], count: &mut u32) -> StatusCode {
@@ -96,7 +96,7 @@ fn bank_leases_validate_before_retaining_and_release_without_the_original_world(
             2
         );
         banks
-            .clip(acacia_audio::AudioBankId(id), "tone")
+            .asset::<acacia_audio::AudioClip>(acacia_audio::AudioBankId(id), "tone")
             .unwrap()
             .get()
             .unwrap()
@@ -136,7 +136,7 @@ fn banks_ffi_preserve_clip_ownership_after_unload_and_enforce_budget() {
         assert_eq!(insert(bank, "tone", asset), StatusCode::Ok);
         let mut info = FfiAudioBankInfo {
             id: 0,
-            clip_count: 0,
+            asset_count: 0,
             pinned: 0,
             residency_leases: 0,
             unloading: 0,
@@ -145,7 +145,7 @@ fn banks_ffi_preserve_clip_ownership_after_unload_and_enforce_budget() {
             acacia_audio_bank_get_info(bank, Out::from(&mut info)),
             StatusCode::Ok
         );
-        assert_eq!((info.id, info.clip_count, info.pinned), (bank, 1, 1));
+        assert_eq!((info.id, info.asset_count, info.pinned), (bank, 1, 1));
         let name = text(|out, capacity| {
             // SAFETY: `out` is writable for `capacity` bytes.
             unsafe { acacia_audio_bank_get_name(bank, out, capacity) }
@@ -153,23 +153,24 @@ fn banks_ffi_preserve_clip_ownership_after_unload_and_enforce_budget() {
         assert_eq!(name, b"music");
         let clips = text(|out, capacity| {
             // SAFETY: `out` is writable for `capacity` bytes.
-            unsafe { acacia_audio_bank_get_clip_names(bank, out, capacity) }
+            unsafe { acacia_audio_bank_get_asset_names(bank, out, capacity) }
         });
         assert_eq!(clips, b"tone");
         let reference = text(|out, capacity| {
             // SAFETY: the name is readable for 4 bytes and `out` is writable
             // for `capacity` bytes.
-            unsafe { acacia_audio_bank_clip_reference(bank, b"tone".as_ptr(), 4, out, capacity) }
+            unsafe { acacia_audio_bank_asset_reference(bank, b"tone".as_ptr(), 4, out, capacity) }
         });
         assert_eq!(reference, format!("bank:{bank}/tone").as_bytes());
         let mut uuid = [0; 16];
         let mut retained = 0;
         // SAFETY: the name is readable for 4 bytes.
         let status = unsafe {
-            acacia_audio_bank_get_clip(
+            acacia_audio_bank_get_asset(
                 bank,
                 b"tone".as_ptr(),
                 4,
+                0,
                 Out::from(&mut uuid),
                 Out::from(&mut retained),
             )

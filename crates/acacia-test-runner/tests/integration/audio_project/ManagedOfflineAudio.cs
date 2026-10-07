@@ -151,13 +151,14 @@ public sealed class ManagedOfflineAudio
         await ManagedProcessors.Check(test, voice!.Value);
         ManagedPcmBuffer.Check(test, voice!.Value);
         BankResidency(test);
+        await ManagedBankAssets.Check(test, voice!.Value);
     }
 
     private static void BankResidency(TestContext test)
     {
         AudioBank bank = AudioBanks.Create("managed-residency");
         using var clip = AudioClipAsset.Buffered([0.125f, -0.25f], channels: 1);
-        bank.InsertClip("tone", clip.Asset);
+        bank.Insert("tone", clip.Asset);
         bank.Pinned = false;
         using AudioBankLease first = bank.Retain();
         using AudioBankLease second = bank.Retain();
@@ -166,9 +167,9 @@ public sealed class ManagedOfflineAudio
             Expect.Equal(bank, first.Bank);
             Expect.Equal(2u, bank.ResidencyLeases);
             AudioBanks.Trim(0);
-            Expect.Equal(1u, bank.ClipCount);
+            Expect.Equal(1u, bank.AssetCount);
             bool removalRejected = false;
-            try { bank.RemoveClip("tone"); }
+            try { bank.RemoveAsset("tone"); }
             catch (InvalidOperationException) { removalRejected = true; }
             Expect.True(removalRejected);
             bank.Unload();
@@ -178,7 +179,7 @@ public sealed class ManagedOfflineAudio
             try { using var unexpected = bank.Retain(); }
             catch (InvalidOperationException) { retainRejected = true; }
             Expect.True(retainRejected);
-            using var retained = bank.Clip("tone");
+            using var retained = bank.Asset<AudioClipAsset>("tone");
             first.Dispose();
             Expect.Equal(1u, bank.ResidencyLeases);
             second.Dispose();

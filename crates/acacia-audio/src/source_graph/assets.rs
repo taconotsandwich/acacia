@@ -27,6 +27,24 @@ impl SourceGraphDefinition {
         binary_value::encode(&value).map_err(|error| GraphError::new(None, None, error.to_string()))
     }
 
+    pub fn asset_references(&self) -> Vec<&str> {
+        let mut references = Vec::new();
+        for node in &self.nodes {
+            match &node.kind {
+                SourceGraphNodeKind::Clip { clip, .. }
+                | SourceGraphNodeKind::Granular { clip, .. } => references.push(clip.as_str()),
+                #[cfg(feature = "convolution")]
+                SourceGraphNodeKind::Effect { effect, .. } => {
+                    if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &effect.effect {
+                        references.push(ir.as_str());
+                    }
+                }
+                _ => {}
+            }
+        }
+        references
+    }
+
     pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
         let mut references = Vec::new();
         for node in &mut self.nodes {

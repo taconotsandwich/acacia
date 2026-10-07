@@ -16,9 +16,13 @@ impl AudioState {
             let state = if ir.is_empty() {
                 EffectLoadState::NeedsImpulse
             } else {
-                self.pending_voice_impulses
-                    .insert((voice.0, slot), PendingImpulse::new(config));
-                EffectLoadState::Loading
+                match PendingImpulse::new(config, self.banks()) {
+                    Ok(pending) => {
+                        self.pending_voice_impulses.insert((voice.0, slot), pending);
+                        EffectLoadState::Loading
+                    }
+                    Err(error) => EffectLoadState::Failed(error.to_string()),
+                }
             };
             self.set_voice_effect_load_state(voice, slot, state);
         }
@@ -28,6 +32,12 @@ impl AudioState {
         &mut self,
         mut resolve: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
     ) {
+        let banks = self.banks().clone();
+        let mut resolve = |reference: &str| {
+            banks
+                .resolve(reference)
+                .unwrap_or_else(|| resolve(reference))
+        };
         let keys: Vec<_> = self.pending_voice_impulses.keys().copied().collect();
         let (limits, rate) = self.effect_format();
         let layout = self

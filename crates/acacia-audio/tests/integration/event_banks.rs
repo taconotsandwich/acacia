@@ -5,7 +5,7 @@ use acacia_scripting_core::FfiAudioBankInfo;
 #[cfg(feature = "test-support")]
 const BLANK_INFO: FfiAudioBankInfo = FfiAudioBankInfo {
     id: 0,
-    clip_count: 0,
+    asset_count: 0,
     residency_leases: 0,
     pinned: 0,
     unloading: 0,
@@ -14,6 +14,64 @@ const BLANK_INFO: FfiAudioBankInfo = FfiAudioBankInfo {
 #[cfg(feature = "test-support")]
 fn info(bank: u64) -> (StatusCode, FfiAudioBankInfo) {
     kept(BLANK_INFO, |out| acacia_audio_bank_get_info(bank, out))
+}
+
+#[test]
+fn bank_asset_ffi_retains_original_event_identity_and_rejects_the_wrong_type() {
+    let (mut world, _) = audio_world();
+    let output = enter_world(&mut world, |_| {
+        let definition = asset();
+        let original =
+            acacia_scripting_core::assets::typed_asset_handle::<AudioEventDefinition>(definition)
+                .unwrap()
+                .id();
+        let bank = written(|out| {
+            // SAFETY: the name is readable for 11 bytes.
+            unsafe { acacia_audio_bank_create(b"definitions".as_ptr(), 11, out) }
+        })
+        .unwrap();
+        // SAFETY: the name is readable for 5 bytes.
+        let inserted =
+            unsafe { acacia_audio_bank_insert_asset(bank, b"event".as_ptr(), 5, definition) };
+        assert_eq!(inserted, StatusCode::Ok);
+        release_asset_handle(definition).unwrap();
+        let kind = kept(255, |out| {
+            // SAFETY: the name is readable for 5 bytes.
+            unsafe { acacia_audio_bank_get_asset_kind(bank, b"event".as_ptr(), 5, out) }
+        });
+        assert_eq!(kind, (StatusCode::Ok, 1));
+        let get = |kind: u8, identity: &mut [u8; 16], output: &mut u64| {
+            // SAFETY: the name is readable for 5 bytes.
+            unsafe {
+                acacia_audio_bank_get_asset(
+                    bank,
+                    b"event".as_ptr(),
+                    5,
+                    kind,
+                    Out::from(identity),
+                    Out::from(output),
+                )
+            }
+        };
+        let (mut identity, mut output) = ([99; 16], 777);
+        assert_eq!(
+            get(0, &mut identity, &mut output),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!((identity, output), ([99; 16], 777));
+        assert_eq!(get(1, &mut identity, &mut output), StatusCode::Ok);
+        assert_eq!(identity, *original.uuid().as_bytes());
+        assert_eq!(acacia_audio_bank_unload(bank), StatusCode::Ok);
+        output
+    })
+    .expect("no world is bound");
+    assert_eq!(
+        acacia_scripting_core::assets::loaded_asset::<AudioEventDefinition>(output)
+            .unwrap()
+            .name,
+        "dialogue"
+    );
+    release_asset_handle(output).unwrap();
 }
 
 #[test]
@@ -30,7 +88,7 @@ fn event_abi_retains_bank_after_caller_release_until_rendered_completion() {
         })
         .unwrap();
         // SAFETY: the name is readable for 4 bytes.
-        let inserted = unsafe { acacia_audio_bank_insert_clip(bank, b"tone".as_ptr(), 4, source) };
+        let inserted = unsafe { acacia_audio_bank_insert_asset(bank, b"tone".as_ptr(), 4, source) };
         assert_eq!(inserted, StatusCode::Ok);
         release_asset_handle(source).unwrap();
         let asset = configured_asset(|definition| {

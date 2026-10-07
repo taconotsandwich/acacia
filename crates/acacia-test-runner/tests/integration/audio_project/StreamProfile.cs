@@ -119,7 +119,7 @@ internal static class StreamProfile
 
     private static void Drain(AudioBank bank, string name)
     {
-        using AssetHandle<AudioClipAsset> clip = bank.Clip(name);
+        using AssetHandle<AudioClipAsset> clip = bank.Asset<AudioClipAsset>(name);
         AudioVoice voice = Audio.Play(clip.Asset, new AudioPlayOptions { Volume = 0 });
         using AudioVoiceMonitor monitor = voice.GetMonitor();
         try {

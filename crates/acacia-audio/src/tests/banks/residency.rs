@@ -4,21 +4,41 @@ use super::*;
 fn leases_protect_entries_and_defer_unload_until_the_last_release() {
     let banks = AudioBanks::default();
     let id = banks.create("retained").unwrap();
-    banks.insert_clip(id, "tone", &clip(16)).unwrap();
+    banks
+        .insert(
+            id,
+            "tone",
+            crate::AudioBankAsset::Clip(
+                acacia_core::AssetId::new(),
+                std::sync::Arc::new(clip(16).clone()),
+            ),
+        )
+        .unwrap();
     banks.set_pinned(id, false).unwrap();
     let first = banks.retain(id).unwrap();
     let second = banks.retain(id).unwrap();
     assert_eq!(first.bank(), id);
     assert_eq!(banks.info(id).unwrap().residency_leases, 2);
     assert_eq!(banks.trim(0).pcm_bytes, 64);
-    assert!(banks.remove_clip(id, "tone").is_err());
+    assert!(banks.remove_asset(id, "tone").is_err());
     banks.unload(id).unwrap();
     banks.unload(id).unwrap();
     assert!(banks.info(id).unwrap().unloading);
     assert!(banks.retain(id).is_err());
-    assert!(banks.insert_clip(id, "late", &clip(1)).is_err());
+    assert!(
+        banks
+            .insert(
+                id,
+                "late",
+                crate::AudioBankAsset::Clip(
+                    acacia_core::AssetId::new(),
+                    std::sync::Arc::new(clip(1).clone())
+                )
+            )
+            .is_err()
+    );
     assert!(banks.create("retained").is_err());
-    let external = banks.clip(id, "tone").unwrap();
+    let external = banks.asset::<AudioClip>(id, "tone").unwrap();
     drop(first);
     assert_eq!(banks.info(id).unwrap().residency_leases, 1);
     assert_eq!(banks.trim(0).pcm_bytes, 64);
@@ -40,7 +60,16 @@ fn lease_owns_residency_even_after_the_registry_owner_is_dropped() {
         unreachable!()
     };
     let payload = Arc::downgrade(samples);
-    banks.insert_clip(id, "tone", &source).unwrap();
+    banks
+        .insert(
+            id,
+            "tone",
+            crate::AudioBankAsset::Clip(
+                acacia_core::AssetId::new(),
+                std::sync::Arc::new(source.clone()),
+            ),
+        )
+        .unwrap();
     let lease = banks.retain(id).unwrap();
     drop(source);
     drop(banks);
@@ -53,7 +82,16 @@ fn lease_owns_residency_even_after_the_registry_owner_is_dropped() {
 fn cross_thread_release_preserves_other_leases_and_releases_the_pending_bank() {
     let banks = AudioBanks::default();
     let id = banks.create("threads").unwrap();
-    banks.insert_clip(id, "tone", &clip(4)).unwrap();
+    banks
+        .insert(
+            id,
+            "tone",
+            crate::AudioBankAsset::Clip(
+                acacia_core::AssetId::new(),
+                std::sync::Arc::new(clip(4).clone()),
+            ),
+        )
+        .unwrap();
     let first = banks.retain(id).unwrap();
     let second = banks.retain(id).unwrap();
     banks.unload(id).unwrap();

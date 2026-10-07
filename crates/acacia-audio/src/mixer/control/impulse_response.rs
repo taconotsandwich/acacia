@@ -39,14 +39,18 @@ impl AudioMixer {
                 self.set_effect_load_state(bus, slot, EffectLoadState::NeedsImpulse);
                 return;
             }
-            self.pending_impulses.insert(
-                (bus.0, slot),
-                PendingImpulse {
-                    config: config.clone(),
-                    handle: None,
-                    prepared: None,
-                },
-            );
+            let pending = match PendingImpulse::new(config, &self.banks) {
+                Ok(pending) => pending,
+                Err(error) => {
+                    self.set_effect_load_state(
+                        bus,
+                        slot,
+                        EffectLoadState::Failed(error.to_string()),
+                    );
+                    return;
+                }
+            };
+            self.pending_impulses.insert((bus.0, slot), pending);
             if let Some(effect) = self
                 .buses
                 .iter_mut()
@@ -75,6 +79,12 @@ impl AudioMixer {
         &mut self,
         mut resolve: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
     ) {
+        let banks = self.banks.clone();
+        let mut resolve = |reference: &str| {
+            banks
+                .resolve(reference)
+                .unwrap_or_else(|| resolve(reference))
+        };
         let keys: Vec<_> = self.pending_impulses.keys().copied().collect();
         for key @ (bus, slot) in keys {
             let mut pending = self
@@ -286,12 +296,20 @@ pub(crate) fn prepare_impulse_clip(
 }
 
 impl PendingImpulse {
-    pub(crate) fn new(config: &DspEffectConfig) -> Self {
-        Self {
+    pub(crate) fn new(
+        config: &DspEffectConfig,
+        banks: &crate::AudioBanks,
+    ) -> Result<Self, AudioError> {
+        let handle = if let DspEffectConfig::ConvolutionReverb { ir, .. } = config {
+            banks.resolve(ir).transpose()?
+        } else {
+            None
+        };
+        Ok(Self {
             config: config.clone(),
-            handle: None,
+            handle,
             prepared: None,
-        }
+        })
     }
 
     pub(crate) fn retry(&mut self, effect: PreparedEffect) {

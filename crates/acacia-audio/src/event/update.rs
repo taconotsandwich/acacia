@@ -18,10 +18,14 @@ impl AudioEvents {
         mut resolve_snapshot: impl FnMut(&str) -> Result<Handle<super::SnapshotData>, AudioError>,
     ) {
         let banks = audio.banks().clone();
-        let mut resolve_clip = |path: &str| {
+        let mut resolve_clip =
+            |path: &str| banks.resolve(path).unwrap_or_else(|| resolve_clip(path));
+        let mut resolve_event =
+            |path: &str| banks.resolve(path).unwrap_or_else(|| resolve_event(path));
+        let mut resolve_snapshot = |path: &str| {
             banks
-                .resolve_clip(path)
-                .unwrap_or_else(|| resolve_clip(path))
+                .resolve(path)
+                .unwrap_or_else(|| resolve_snapshot(path))
         };
         assert!(
             self.concurrency.is_same(&audio.concurrency),

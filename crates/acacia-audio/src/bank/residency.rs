@@ -5,8 +5,8 @@ use crate::AudioError;
 /// and takes the bank's control-thread lock; do not drop a lease in a DSP callback.
 #[must_use = "dropping the lease releases the bank's residency"]
 pub struct AudioBankLease {
-    banks: AudioBanks,
-    id: AudioBankId,
+    pub(super) banks: AudioBanks,
+    pub(super) id: AudioBankId,
 }
 
 impl AudioBankLease {
@@ -47,7 +47,7 @@ impl Drop for AudioBankLease {
             .expect("a lease retains its bank");
         bank.residency_leases -= 1;
         if bank.residency_leases == 0 && bank.unloading {
-            registry.banks.remove(&self.id);
+            registry.remove_bank(self.id);
             registry.memory.collect();
         }
     }

@@ -44,13 +44,13 @@ fn bank_loading_reserves_decode_peak_before_allocating_and_preserves_metadata() 
         banks.load_clip(id, "tone", StreamSource::Bytes(bytes.clone()), options),
         Err(AudioError::SampleMemoryBudget { .. })
     ));
-    assert!(banks.clip_names(id).unwrap().is_empty());
+    assert!(banks.asset_names(id).unwrap().is_empty());
     assert_eq!(banks.sample_memory().resident_bytes(), 0);
     banks.set_sample_memory_limit(working).unwrap();
     banks
         .load_clip(id, "tone", StreamSource::Bytes(bytes.clone()), options)
         .unwrap();
-    let clip = banks.clip(id, "tone").unwrap().get().unwrap();
+    let clip = banks.asset::<AudioClip>(id, "tone").unwrap().get().unwrap();
     assert_eq!(clip.frames, 4);
     let AudioClipData::Buffer(samples) = &clip.data else {
         panic!("buffered clip expected");
@@ -64,7 +64,7 @@ fn bank_loading_reserves_decode_peak_before_allocating_and_preserves_metadata() 
     assert_eq!(memory.pcm_bytes, 16);
     assert_eq!(memory.encoded_bytes, 0);
     assert_eq!(memory.peak_bytes, working);
-    banks.remove_clip(id, "tone").unwrap();
+    banks.remove_asset(id, "tone").unwrap();
     assert_eq!(banks.sample_memory().resident_bytes(), 16);
     drop(clip);
     assert_eq!(banks.sample_memory().resident_bytes(), 0);
@@ -109,7 +109,7 @@ fn bank_loading_rejects_bad_bounds_and_corruption_without_retaining_input() {
             )
             .is_err()
     );
-    assert!(banks.clip_names(id).unwrap().is_empty());
+    assert!(banks.asset_names(id).unwrap().is_empty());
     assert_eq!(banks.sample_memory().resident_bytes(), 0);
 }
 
@@ -130,7 +130,7 @@ fn bank_loading_streams_reuse_encoded_storage_and_disk_streams_need_no_sample_bu
             .unwrap();
     }
     assert_eq!(banks.sample_memory().encoded_bytes, bytes.len() as u64);
-    let clip = banks.clip(id, "a").unwrap().get().unwrap();
+    let clip = banks.asset::<AudioClip>(id, "a").unwrap().get().unwrap();
     let AudioClipData::Streaming {
         encoded: Some(encoded),
         ..
@@ -150,7 +150,7 @@ fn bank_loading_streams_reuse_encoded_storage_and_disk_streams_need_no_sample_bu
     disk.load_clip(id, "tone", StreamSource::Path(path), options)
         .unwrap();
     assert_eq!(disk.sample_memory().resident_bytes(), 0);
-    let clip = disk.clip(id, "tone").unwrap().get().unwrap();
+    let clip = disk.asset::<AudioClip>(id, "tone").unwrap().get().unwrap();
     assert_eq!(clip.frames, 4);
     assert_eq!(clip.metadata.cues[0].frame, 2);
 }
@@ -240,10 +240,10 @@ fn bank_loading_supports_each_enabled_codec_for_buffered_and_streamed_residency(
                     },
                 )
                 .unwrap_or_else(|error| panic!("{codec:?} {load_type:?}: {error}"));
-            let clip = banks.clip(id, "clip").unwrap().get().unwrap();
+            let clip = banks.asset::<AudioClip>(id, "clip").unwrap().get().unwrap();
             assert!(clip.frames > 0);
             assert_eq!(clip.load_type, load_type);
-            banks.remove_clip(id, "clip").unwrap();
+            banks.remove_asset(id, "clip").unwrap();
         }
     }
 }
@@ -292,7 +292,11 @@ fn bank_loading_unknown_stream_length_requires_and_obeys_its_scan_bound() {
     let value = banks.sample_memory();
     assert_eq!(value.pcm_bytes, 0);
     assert_eq!(value.encoded_bytes, bytes.len() as u64);
-    let clip = banks.clip(id, "bounded").unwrap().get().unwrap();
+    let clip = banks
+        .asset::<AudioClip>(id, "bounded")
+        .unwrap()
+        .get()
+        .unwrap();
     assert!(clip.frames > 1);
     assert_eq!(
         clip.duration,

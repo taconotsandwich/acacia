@@ -1,6 +1,8 @@
 use crate::*;
 use std::sync::Arc;
 
+#[path = "banks/assets.rs"]
+mod assets;
 #[path = "banks/residency.rs"]
 mod residency;
 
@@ -21,12 +23,28 @@ fn banks_count_shared_allocations_until_the_last_owner_is_released() {
     let first = banks.create("first").unwrap();
     let second = banks.create("second").unwrap();
     let source = clip(16);
-    banks.insert_clip(first, "tone", &source).unwrap();
     banks
-        .insert_clip(second, "same allocation", &source)
+        .insert(
+            first,
+            "tone",
+            crate::AudioBankAsset::Clip(
+                acacia_core::AssetId::new(),
+                std::sync::Arc::new(source.clone()),
+            ),
+        )
+        .unwrap();
+    banks
+        .insert(
+            second,
+            "same allocation",
+            crate::AudioBankAsset::Clip(
+                acacia_core::AssetId::new(),
+                std::sync::Arc::new(source.clone()),
+            ),
+        )
         .unwrap();
     assert_eq!(banks.sample_memory().pcm_bytes, 64);
-    let handle = banks.clip(first, "tone").unwrap();
+    let handle = banks.asset::<AudioClip>(first, "tone").unwrap();
     let external = handle.get().unwrap();
     drop(source);
     banks.unload(first).unwrap();
@@ -56,12 +74,43 @@ fn banks_reject_over_budget_inserts_without_partial_residency() {
         })
     ));
     assert_eq!(banks.sample_memory().resident_bytes(), 0);
-    banks.insert_clip(id, "a", &a).unwrap();
-    assert!(banks.insert_clip(id, "b", &b).is_err());
-    assert_eq!(banks.clip_names(id).unwrap(), ["a"]);
+    banks
+        .insert(
+            id,
+            "a",
+            crate::AudioBankAsset::Clip(
+                acacia_core::AssetId::new(),
+                std::sync::Arc::new(a.clone()),
+            ),
+        )
+        .unwrap();
+    assert!(
+        banks
+            .insert(
+                id,
+                "b",
+                crate::AudioBankAsset::Clip(
+                    acacia_core::AssetId::new(),
+                    std::sync::Arc::new(b.clone())
+                )
+            )
+            .is_err()
+    );
+    assert_eq!(banks.asset_names(id).unwrap(), ["a"]);
     assert_eq!(banks.sample_memory().resident_bytes(), 16);
     assert_eq!(banks.sample_memory().rejected_allocations, 2);
-    assert!(banks.insert_clip(id, "a", &b).is_err());
+    assert!(
+        banks
+            .insert(
+                id,
+                "a",
+                crate::AudioBankAsset::Clip(
+                    acacia_core::AssetId::new(),
+                    std::sync::Arc::new(b.clone())
+                )
+            )
+            .is_err()
+    );
     assert_eq!(banks.sample_memory().rejected_allocations, 2);
 }
 
@@ -70,12 +119,21 @@ fn banks_snapshot_handles_cannot_reload_or_clear_the_resident_entry() {
     let banks = AudioBanks::default();
     banks.set_sample_memory_limit(16).unwrap();
     let id = banks.create("snapshots").unwrap();
-    banks.insert_clip(id, "tone", &clip(4)).unwrap();
-    let snapshot = banks.clip(id, "tone").unwrap();
+    banks
+        .insert(
+            id,
+            "tone",
+            crate::AudioBankAsset::Clip(
+                acacia_core::AssetId::new(),
+                std::sync::Arc::new(clip(4).clone()),
+            ),
+        )
+        .unwrap();
+    let snapshot = banks.asset::<AudioClip>(id, "tone").unwrap();
     assert!(snapshot.reload_with(clip(1024)));
     assert_eq!(
         banks
-            .clip(id, "tone")
+            .asset::<AudioClip>(id, "tone")
             .unwrap()
             .get()
             .unwrap()
@@ -84,8 +142,14 @@ fn banks_snapshot_handles_cannot_reload_or_clear_the_resident_entry() {
     );
     assert_eq!(banks.sample_memory().resident_bytes(), 16);
     snapshot.set_missing();
-    assert!(banks.clip(id, "tone").unwrap().get().is_some());
-    assert_eq!(banks.info(id).unwrap().clip_count, 1);
+    assert!(
+        banks
+            .asset::<AudioClip>(id, "tone")
+            .unwrap()
+            .get()
+            .is_some()
+    );
+    assert_eq!(banks.info(id).unwrap().asset_count, 1);
 }
 
 #[test]
@@ -95,11 +159,20 @@ fn banks_trim_unpinned_banks_in_access_order_and_report_external_retention() {
     let b = banks.create("b").unwrap();
     let pinned = banks.create("pinned").unwrap();
     for id in [a, b, pinned] {
-        banks.insert_clip(id, "tone", &clip(16)).unwrap();
+        banks
+            .insert(
+                id,
+                "tone",
+                crate::AudioBankAsset::Clip(
+                    acacia_core::AssetId::new(),
+                    std::sync::Arc::new(clip(16).clone()),
+                ),
+            )
+            .unwrap();
     }
     banks.set_pinned(a, false).unwrap();
     banks.set_pinned(b, false).unwrap();
-    let retained = banks.clip(a, "tone").unwrap();
+    let retained = banks.asset::<AudioClip>(a, "tone").unwrap();
     assert_eq!(banks.trim(128).resident_bytes(), 128);
     assert!(banks.info(b).is_err());
     assert!(banks.info(a).is_ok());
@@ -126,13 +199,33 @@ fn banks_keep_encoded_payloads_distinct_from_pcm_and_reject_stale_handles() {
         100,
         100.0 / 48_000.0,
     );
-    banks.insert_clip(id, "encoded", &source).unwrap();
+    banks
+        .insert(
+            id,
+            "encoded",
+            crate::AudioBankAsset::Clip(
+                acacia_core::AssetId::new(),
+                std::sync::Arc::new(source.clone()),
+            ),
+        )
+        .unwrap();
     assert_eq!(banks.sample_memory().encoded_bytes, 128);
     assert_eq!(banks.sample_memory().pcm_bytes, 0);
     banks.unload(id).unwrap();
     let replacement = banks.create("stream").unwrap();
     assert_ne!(id, replacement);
-    assert!(banks.insert_clip(id, "old", &source).is_err());
+    assert!(
+        banks
+            .insert(
+                id,
+                "old",
+                crate::AudioBankAsset::Clip(
+                    acacia_core::AssetId::new(),
+                    std::sync::Arc::new(source.clone())
+                )
+            )
+            .is_err()
+    );
     drop(source);
     assert_eq!(banks.sample_memory().encoded_bytes, 128);
     drop(bytes);
@@ -152,8 +245,17 @@ fn banks_unload_preserves_queued_and_playing_samples_and_render_is_allocation_fr
     let banks = audio.banks().clone();
     banks.set_sample_memory_limit(1024).unwrap();
     let id = banks.create("playing").unwrap();
-    banks.insert_clip(id, "tone", &clip(256)).unwrap();
-    let handle = banks.clip(id, "tone").unwrap();
+    banks
+        .insert(
+            id,
+            "tone",
+            crate::AudioBankAsset::Clip(
+                acacia_core::AssetId::new(),
+                std::sync::Arc::new(clip(256).clone()),
+            ),
+        )
+        .unwrap();
+    let handle = banks.asset::<AudioClip>(id, "tone").unwrap();
     let source = handle.get().unwrap();
     audio.play(&*source, &PlayOptions::default()).unwrap();
     drop(source);

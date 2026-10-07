@@ -36,8 +36,8 @@ public sealed class AudioBankTests
         Assert.Throws<ArgumentOutOfRangeException>(() => bank.LoadClip("tone", "tone.wav", new(AudioCodec.Wav, AudioClipLoadType.Buffer, 0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => bank.LoadClip("tone", "tone.wav", new((AudioCodec)99, AudioClipLoadType.Streaming, 0)));
         Assert.Throws<ArgumentException>(() => bank.LoadClip("tone", ReadOnlySpan<byte>.Empty, new(AudioCodec.Wav, AudioClipLoadType.Streaming, 0)));
-        Assert.Throws<ArgumentException>(() => bank.Clip("a\0b"));
-        Assert.Throws<ArgumentNullException>(() => bank.InsertClip("tone", null!));
+        Assert.Throws<ArgumentException>(() => bank.Asset<AudioClipAsset>("a\0b"));
+        Assert.Throws<ArgumentNullException>(() => bank.Insert("tone", null!));
     }
 
     [Fact]
@@ -50,19 +50,19 @@ public sealed class AudioBankTests
         Assert.Throws<InvalidOperationException>(() => AudioBanks.Trim(0));
         var bank = new AudioBank(1);
         Assert.Throws<InvalidOperationException>(() => bank.Name);
-        Assert.Throws<InvalidOperationException>(() => bank.ClipCount);
+        Assert.Throws<InvalidOperationException>(() => bank.AssetCount);
         Assert.Throws<InvalidOperationException>(() => bank.ResidencyLeases);
         Assert.Throws<InvalidOperationException>(() => bank.Unloading);
         Assert.Throws<InvalidOperationException>(() => bank.Retain());
         Assert.Throws<InvalidOperationException>(() => bank.Pinned);
         Assert.Throws<InvalidOperationException>(() => bank.Pinned = false);
-        Assert.Throws<InvalidOperationException>(() => bank.ClipNames);
-        Assert.Throws<InvalidOperationException>(() => bank.Clip("tone"));
-        Assert.Throws<InvalidOperationException>(() => bank.RemoveClip("tone"));
-        Assert.Throws<InvalidOperationException>(() => bank.ClipReference("tone"));
+        Assert.Throws<InvalidOperationException>(() => bank.AssetNames);
+        Assert.Throws<InvalidOperationException>(() => bank.Asset<AudioClipAsset>("tone"));
+        Assert.Throws<InvalidOperationException>(() => bank.RemoveAsset("tone"));
+        Assert.Throws<InvalidOperationException>(() => bank.AssetReference("tone"));
         Assert.Throws<InvalidOperationException>(() => bank.Unload());
         using var clip = AudioClipAsset.Buffered([0.25f], 48_000, 1);
-        Assert.Throws<InvalidOperationException>(() => bank.InsertClip("tone", clip.Asset));
+        Assert.Throws<InvalidOperationException>(() => bank.Insert("tone", clip.Asset));
         Assert.Throws<InvalidOperationException>(() => bank.LoadClip("tone", "tone.wav", new(AudioCodec.Wav, AudioClipLoadType.Buffer, 4)));
         Assert.Throws<InvalidOperationException>(() => bank.LoadClip("tone", new byte[] { 1 }, new(AudioCodec.Wav, AudioClipLoadType.Buffer, 4)));
     }

@@ -83,7 +83,7 @@ public sealed class AudioInspection
     }
 }
 
-public sealed record AudioBankInspection(ulong Id, string Name, bool Pinned, int ClipCount, uint ResidencyLeases, bool Unloading);
+public sealed record AudioBankInspection(ulong Id, string Name, bool Pinned, int AssetCount, uint ResidencyLeases, bool Unloading);
 public sealed record AudioInputInspection(AudioInputPermission Permission, string? Error, IReadOnlyList<AudioInputSessionInspection> Sessions);
 public sealed record AudioInputSessionInspection(
     ulong Id, bool Capturing, bool Suspended, AudioInputFormat? Format, ulong AvailableFrames, AudioInputPosition Position,

@@ -25,6 +25,7 @@ use super::session::ScriptingState;
 pub(super) fn build_physics_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
+    app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(NodePlugin);
     #[cfg(feature = "editor-package-acacia-physics3d")]
     app.add_plugin(PhysicsPlugin3D);
@@ -57,6 +58,7 @@ pub(super) fn shader_library() -> std::sync::Arc<acacia_shader::ShaderLibrary> {
 pub(super) fn build_scripting_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
+    app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(NodePlugin);
     install_scripting(&mut app);
     app

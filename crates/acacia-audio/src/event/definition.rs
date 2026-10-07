@@ -65,6 +65,41 @@ impl Asset for AudioEventDefinition {
 }
 
 impl AudioEventDefinition {
+    pub fn asset_references(&self) -> Vec<&str> {
+        let mut references: Vec<_> = match &self.instrument {
+            Instrument::Single { clip } => vec![clip.as_str()],
+            Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => {
+                clips.iter().map(String::as_str).collect()
+            }
+            Instrument::Layered { layers } => {
+                layers.iter().map(|layer| layer.clip.as_str()).collect()
+            }
+            Instrument::Nested { event, .. } => vec![event.as_str()],
+            Instrument::Snapshot { snapshot, .. } => vec![snapshot.as_str()],
+            Instrument::Command { command } => command.event().into_iter().collect(),
+            Instrument::Programmer { .. } => Vec::new(),
+        };
+        references.extend(
+            self.timeline
+                .actions
+                .iter()
+                .filter_map(|action| action.command.event()),
+        );
+        references.extend(self.timeline.transitions.iter().filter_map(|transition| {
+            transition
+                .instrument
+                .as_ref()
+                .map(|instrument| instrument.clip.as_str())
+        }));
+        #[cfg(feature = "convolution")]
+        for effect in &self.effects {
+            if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &effect.effect {
+                references.push(ir);
+            }
+        }
+        references
+    }
+
     /// Asset references used by importers, including per-voice impulse responses.
     pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
         #[allow(unused_mut)]

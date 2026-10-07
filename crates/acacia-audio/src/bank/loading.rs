@@ -139,13 +139,10 @@ impl Registry {
             crate::state::validate_clip(&clip, rate)?;
             Ok(clip)
         })?;
-        let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(clip);
-        let used = registry.touch();
-        let bank = registry.banks.get_mut(&id).expect("validated bank");
-        bank.last_used = used;
-        bank.clips.insert(name.to_owned(), handle);
-        Ok(())
+        registry.insert_asset(
+            id,
+            name,
+            AudioBankAsset::Clip(AssetId::new(), Arc::new(clip)),
+        )
     }
 }

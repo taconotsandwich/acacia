@@ -1,4 +1,8 @@
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine;
+
+public enum AudioBankAssetKind : byte { Clip, Event, SourceGraph, Snapshot }
 
 public enum AudioCodec : byte { Wav, Vorbis, Opus, Flac, Qoa, Mp3 }
 
@@ -107,7 +111,7 @@ public readonly record struct AudioBank(ulong Id)
         }
     }
 
-    public uint ClipCount => Info.ClipCount;
+    public uint AssetCount => Info.AssetCount;
     public uint ResidencyLeases => Info.ResidencyLeases;
     public bool Unloading => AudioInterop.ReadBool(Info.Unloading, "Invalid bank unload state");
 
@@ -125,53 +129,95 @@ public readonly record struct AudioBank(ulong Id)
         set => AudioInterop.Check(NativeMethods.acacia_audio_bank_set_pinned(RequireId(), value ? (byte)1 : (byte)0), "Audio bank pin change failed");
     }
 
-    public IReadOnlyList<string> ClipNames
+    public IReadOnlyList<string> AssetNames
     {
         get
         {
             ulong id = RequireId();
-            string names = AudioInterop.ReadText(0, (_, buffer, length) => NativeMethods.acacia_audio_bank_get_clip_names(id, buffer, length));
+            string names = AudioInterop.ReadText(0, (_, buffer, length) => NativeMethods.acacia_audio_bank_get_asset_names(id, buffer, length));
             return Array.AsReadOnly(names.Length == 0 ? Array.Empty<string>() : names.Split('\n'));
         }
     }
 
-    public unsafe void InsertClip(string name, AudioClipAsset clip)
+    public unsafe void Insert(string name, Asset asset)
     {
         ulong id = RequireId();
-        ArgumentNullException.ThrowIfNull(clip);
+        ArgumentNullException.ThrowIfNull(asset);
+        ulong handle = asset switch
+        {
+            AudioClipAsset clip => clip.Handle,
+            AudioEventAsset audioEvent => audioEvent.Handle,
+            AudioSourceGraphAsset graph => graph.Handle,
+            AudioSnapshotAsset snapshot => snapshot.Handle,
+            _ => throw new ArgumentException("Asset is not an audio bank asset.", nameof(asset)),
+        };
         byte[] utf8 = AudioBanks.Name(name);
         fixed (byte* text = utf8)
-            AudioInterop.Check(NativeMethods.acacia_audio_bank_insert_clip(id, (IntPtr)text, utf8.Length, clip.Handle), "Audio bank clip insertion failed");
-        GC.KeepAlive(clip);
+            AudioInterop.Check(NativeMethods.acacia_audio_bank_insert_asset(id, (IntPtr)text, utf8.Length, handle), "Audio bank asset insertion failed");
+        GC.KeepAlive(asset);
     }
 
-    public unsafe AssetHandle<AudioClipAsset> Clip(string name)
+    public unsafe AssetHandle<T> Asset<T>(string name) where T : Asset
     {
         ulong bank = RequireId();
+        AudioBankAssetKind kind = typeof(T) == typeof(AudioClipAsset) ? AudioBankAssetKind.Clip
+            : typeof(T) == typeof(AudioEventAsset) ? AudioBankAssetKind.Event
+            : typeof(T) == typeof(AudioSourceGraphAsset) ? AudioBankAssetKind.SourceGraph
+            : typeof(T) == typeof(AudioSnapshotAsset) ? AudioBankAssetKind.Snapshot
+            : throw new ArgumentException("Type is not an audio bank asset.");
         byte[] utf8 = AudioBanks.Name(name);
-        byte* id = stackalloc byte[16];
+        byte* bytes = stackalloc byte[16];
         ulong handle;
         fixed (byte* text = utf8)
-            AudioInterop.Check(NativeMethods.acacia_audio_bank_get_clip(bank, (IntPtr)text, utf8.Length, (IntPtr)id, (IntPtr)(&handle)), "Audio bank clip lookup failed");
-        return AudioClipAsset.FromNative(id, handle);
+            AudioInterop.Check(NativeMethods.acacia_audio_bank_get_asset(bank, (IntPtr)text, utf8.Length, (byte)kind, (IntPtr)bytes, (IntPtr)(&handle)), "Audio bank asset lookup failed");
+        try
+        {
+            var id = AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(bytes, 16)));
+            Asset value = kind switch
+            {
+                AudioBankAssetKind.Clip => new AudioClipAsset(id, handle),
+                AudioBankAssetKind.Event => new AudioEventAsset(id, handle),
+                AudioBankAssetKind.SourceGraph => new AudioSourceGraphAsset(id, handle),
+                AudioBankAssetKind.Snapshot => new AudioSnapshotAsset(id, handle),
+                _ => throw new InvalidOperationException("Unknown bank asset kind."),
+            };
+            return new AssetHandle<T>(AssetRef<T>.From(id), handle, (T)value);
+        }
+        catch
+        {
+            NativeMethods.acacia_handle_release(handle);
+            throw;
+        }
     }
 
-    public unsafe void RemoveClip(string name)
+    public unsafe AudioBankAssetKind AssetKind(string name)
+    {
+        ulong id = RequireId();
+        byte[] utf8 = AudioBanks.Name(name);
+        byte kind;
+        fixed (byte* text = utf8)
+            AudioInterop.Check(NativeMethods.acacia_audio_bank_get_asset_kind(id, (IntPtr)text, utf8.Length, (IntPtr)(&kind)), "Audio bank asset kind read failed");
+        var result = (AudioBankAssetKind)kind;
+        if (!Enum.IsDefined(result)) throw new InvalidOperationException("Unknown bank asset kind.");
+        return result;
+    }
+
+    public unsafe void RemoveAsset(string name)
     {
         ulong id = RequireId();
         byte[] utf8 = AudioBanks.Name(name);
         fixed (byte* text = utf8)
-            AudioInterop.Check(NativeMethods.acacia_audio_bank_remove_clip(id, (IntPtr)text, utf8.Length), "Audio bank clip removal failed");
+            AudioInterop.Check(NativeMethods.acacia_audio_bank_remove_asset(id, (IntPtr)text, utf8.Length), "Audio bank clip removal failed");
     }
 
-    public unsafe string ClipReference(string name)
+    public unsafe string AssetReference(string name)
     {
         ulong id = RequireId();
         byte[] utf8 = AudioBanks.Name(name);
         return AudioInterop.ReadText(0, (_, buffer, length) =>
         {
             fixed (byte* text = utf8)
-                return NativeMethods.acacia_audio_bank_clip_reference(id, (IntPtr)text, utf8.Length, buffer, length);
+                return NativeMethods.acacia_audio_bank_asset_reference(id, (IntPtr)text, utf8.Length, buffer, length);
         });
     }
 

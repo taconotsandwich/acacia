@@ -139,19 +139,21 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_backends_list();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bank_clip_reference();
+        fn acacia_audio_bank_asset_reference();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bank_create();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bank_get_clip();
+        fn acacia_audio_bank_get_asset();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bank_get_clip_names();
+        fn acacia_audio_bank_get_asset_kind();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bank_get_asset_names();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bank_get_info();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bank_get_name();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bank_insert_clip();
+        fn acacia_audio_bank_insert_asset();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bank_list();
         #[cfg(feature = "acacia-audio")]
@@ -161,7 +163,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bank_release_lease();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_bank_remove_clip();
+        fn acacia_audio_bank_remove_asset();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bank_retain();
         #[cfg(feature = "acacia-audio")]
@@ -3337,19 +3339,21 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_backends_list as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bank_clip_reference as *const () as usize);
+    black_box(acacia_audio_bank_asset_reference as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bank_create as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bank_get_clip as *const () as usize);
+    black_box(acacia_audio_bank_get_asset as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bank_get_clip_names as *const () as usize);
+    black_box(acacia_audio_bank_get_asset_kind as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bank_get_asset_names as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bank_get_info as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bank_get_name as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bank_insert_clip as *const () as usize);
+    black_box(acacia_audio_bank_insert_asset as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bank_list as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -3359,7 +3363,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bank_release_lease as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_bank_remove_clip as *const () as usize);
+    black_box(acacia_audio_bank_remove_asset as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bank_retain as *const () as usize);
     #[cfg(feature = "acacia-audio")]
