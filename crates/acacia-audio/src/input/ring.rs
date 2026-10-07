@@ -84,7 +84,7 @@ pub(crate) struct CaptureShared {
 }
 
 impl CaptureShared {
-    pub(super) fn memory(&self) -> Option<&crate::AudioMemory> {
+    pub(crate) fn memory(&self) -> Option<&crate::AudioMemory> {
         self.memory.as_ref()
     }
 

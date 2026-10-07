@@ -7,7 +7,7 @@ use objc2_audio_toolbox::{
 };
 use objc2_avf_audio::AVAudioSession;
 
-use super::{Callback, Port, Processor, capture};
+use super::{Callback, Port, Processor, capture, device_error};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
@@ -27,7 +27,7 @@ impl Duplex {
         wake: crossbeam_channel::Sender<()>,
         owner: &Arc<crate::session::Session>,
         processor: Processor,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, crate::AudioError> {
         let config = output.or_else(|| inputs.first().copied()).unwrap().config;
         // SAFETY: session configuration runs only on the shared I/O owner.
         let session = unsafe { AVAudioSession::sharedInstance() };
@@ -46,14 +46,14 @@ impl Duplex {
             Processor::Voice { .. } => IOType::VoiceProcessingIO,
         };
         let mut unit = AudioUnit::new_uninitialized(kind)
-            .map_err(|error| format!("Apple {processor:?} creation: {error}"))?;
+            .map_err(|error| device_error(format!("Apple {processor:?} creation: {error}")))?;
         unit.set_property(
             kAudioOutputUnitProperty_EnableIO,
             Scope::Input,
             Element::Input,
             Some(&u32::from(!inputs.is_empty())),
         )
-        .map_err(|error| format!("Apple enable capture: {error}"))?;
+        .map_err(|error| device_error(format!("Apple enable capture: {error}")))?;
         // Keep the render side available for a common duplex clock and, when
         // enabled, the voice processor's playback reference. Capture alone emits silence.
         unit.set_property(
@@ -62,16 +62,16 @@ impl Duplex {
             Element::Output,
             Some(&1u32),
         )
-        .map_err(|error| format!("Apple enable output: {error}"))?;
+        .map_err(|error| device_error(format!("Apple enable output: {error}")))?;
         unit.set_property(
             kAudioUnitProperty_MaximumFramesPerSlice,
             Scope::Global,
             Element::Output,
             Some(&4096u32),
         )
-        .map_err(|error| format!("Apple slice capacity: {error}"))?;
+        .map_err(|error| device_error(format!("Apple slice capacity: {error}")))?;
         unit.set_stream_format(stream_format(config), Scope::Input, Element::Output)
-            .map_err(|error| format!("Apple output format: {error}"))?;
+            .map_err(|error| device_error(format!("Apple output format: {error}")))?;
         let callback = output.map(|port| match &port.callback {
             Callback::Output(callback) => callback.clone(),
             _ => unreachable!(),
@@ -90,10 +90,10 @@ impl Duplex {
             }
             Ok(())
         })
-        .map_err(|error| format!("Apple render callback: {error}"))?;
+        .map_err(|error| device_error(format!("Apple render callback: {error}")))?;
         if let Some(input) = inputs.first() {
             unit.set_stream_format(stream_format(input.config), Scope::Output, Element::Input)
-                .map_err(|error| format!("Apple input format: {error}"))?;
+                .map_err(|error| device_error(format!("Apple input format: {error}")))?;
         }
         let mut duplex = Self {
             processor,
@@ -112,8 +112,9 @@ impl Duplex {
             )?);
         }
         let unit = duplex.unit.as_mut().unwrap();
-        unit.initialize()
-            .map_err(|error| format!("Apple {processor:?} initialization: {error}"))?;
+        unit.initialize().map_err(|error| {
+            device_error(format!("Apple {processor:?} initialization: {error}"))
+        })?;
         if let Processor::Voice { gain } = processor {
             let _ = unit.set_property(
                 kAUVoiceIOProperty_BypassVoiceProcessing,
@@ -129,7 +130,7 @@ impl Duplex {
             );
         }
         unit.start()
-            .map_err(|error| format!("Apple {processor:?} start: {error}"))?;
+            .map_err(|error| device_error(format!("Apple {processor:?} start: {error}")))?;
         let status = duplex.status();
         super::verify(inputs, status)?;
         super::publish(inputs, status, processor == Processor::Remote);

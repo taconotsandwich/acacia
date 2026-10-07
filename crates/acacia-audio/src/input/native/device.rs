@@ -35,6 +35,8 @@ impl Stream {
             self.stream.play()
         };
         if let Err(error) = result {
+            #[cfg(target_os = "ios")]
+            let error = cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string());
             self.capture.error(self.id, error);
         }
     }

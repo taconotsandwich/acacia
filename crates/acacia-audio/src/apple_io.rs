@@ -3,20 +3,20 @@
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
-use crate::AudioPcmFormat;
 use crate::input::processing::apple::{Processor, candidates};
+use crate::input::shared::Input;
 use crate::input::timestamp::CaptureTimestamp;
 use crate::input::{AudioInputProcessingOptions, AudioInputProcessingStatus};
 use crate::output::ThreadOwner;
 use crate::session::Session;
+use crate::{AudioError, AudioPcmFormat};
 
 mod capture;
 mod unit;
 
 type Output = Arc<Mutex<Box<dyn FnMut(&mut [f32]) + Send>>>;
-type Input = Arc<Mutex<Box<dyn FnMut(&[f32], CaptureTimestamp) + Send>>>;
 type Error = Box<dyn FnMut(cpal::Error) + Send>;
-type Reply<T> = std::sync::mpsc::SyncSender<Result<T, String>>;
+type Reply<T> = std::sync::mpsc::SyncSender<Result<T, AudioError>>;
 
 #[derive(Clone)]
 enum Callback {
@@ -85,10 +85,10 @@ impl Controller {
         }))
     }
 
-    fn request<T>(&self, create: impl FnOnce(Reply<T>) -> Request) -> Result<T, cpal::Error> {
+    fn request<T>(&self, create: impl FnOnce(Reply<T>) -> Request) -> Result<T, AudioError> {
         let (reply, response) = std::sync::mpsc::sync_channel(1);
-        self.requests.send(create(reply)).map_err(error)?;
-        response.recv().map_err(error)?.map_err(error)
+        self.requests.send(create(reply)).map_err(device_error)?;
+        response.recv().map_err(device_error)?
     }
 }
 
@@ -106,13 +106,17 @@ impl Stream {
         callback: impl FnMut(&mut [f32]) + Send + 'static,
         failure: impl FnMut(cpal::Error) + Send + 'static,
     ) -> Result<Self, cpal::Error> {
+        let callback: Output = Arc::new(Mutex::new(Box::new(callback)));
+        // Initialize the pthread mutex before the output callback first runs.
+        drop(callback.try_lock());
         Self::open(
             session,
             config,
-            Callback::Output(Arc::new(Mutex::new(Box::new(callback)))),
+            Callback::Output(callback),
             Box::new(failure),
             None,
         )
+        .map_err(error)
     }
 
     pub(crate) fn input(
@@ -121,7 +125,7 @@ impl Stream {
         processing: Processing,
         callback: impl FnMut(&[f32], CaptureTimestamp) + Send + 'static,
         failure: impl FnMut(cpal::Error) + Send + 'static,
-    ) -> Result<Self, cpal::Error> {
+    ) -> Result<Self, AudioError> {
         Self::open(
             session,
             config,
@@ -137,20 +141,20 @@ impl Stream {
         callback: Callback,
         failure: Error,
         processing: Option<Processing>,
-    ) -> Result<Self, cpal::Error> {
+    ) -> Result<Self, AudioError> {
         if config.sample_rate == 0
             || !(1..=crate::MAX_AUDIO_CHANNELS).contains(&usize::from(config.channels))
         {
-            return Err(error(
+            return Err(device_error(
                 "Apple I/O requires a nonzero rate and 1..=64 channels",
             ));
         }
-        session.ensure_platform().map_err(error)?;
+        session.ensure_platform()?;
         let controller = session
             .apple_io
             .get_or_init(|| Controller::new(Arc::downgrade(session)))
             .as_ref()
-            .map_err(error)?
+            .map_err(device_error)?
             .clone();
         let port = Port {
             id: 0,
@@ -165,12 +169,12 @@ impl Stream {
         Ok(Self { controller, id })
     }
 
-    pub(crate) fn play(&self) -> Result<(), cpal::Error> {
+    pub(crate) fn play(&self) -> Result<(), AudioError> {
         self.controller
             .request(|reply| Request::Play(self.id, true, reply))
     }
 
-    pub(crate) fn pause(&self) -> Result<(), cpal::Error> {
+    pub(crate) fn pause(&self) -> Result<(), AudioError> {
         self.controller
             .request(|reply| Request::Play(self.id, false, reply))
     }
@@ -186,6 +190,10 @@ impl Drop for Stream {
 
 fn error(error: impl std::fmt::Display) -> cpal::Error {
     cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
+}
+
+fn device_error(error: impl std::fmt::Display) -> AudioError {
+    AudioError::Device(error.to_string())
 }
 
 fn format(config: cpal::StreamConfig) -> AudioPcmFormat {
@@ -221,7 +229,7 @@ impl Driver {
             }
             Request::Play(id, playing, reply) => {
                 let Some(index) = self.ports.iter().position(|port| port.id == id) else {
-                    let _ = reply.send(Err("Apple audio port closed".into()));
+                    let _ = reply.send(Err(device_error("Apple audio port closed")));
                     return;
                 };
                 let previous = self.ports[index].playing;
@@ -230,7 +238,7 @@ impl Driver {
                 if result.is_err() {
                     self.ports[index].playing = previous;
                     if let Err(error) = self.rebuild() {
-                        self.fail(error);
+                        self.fail(error.to_string());
                     }
                 }
                 let _ = reply.send(result);
@@ -244,15 +252,18 @@ impl Driver {
                 self.ports.retain(|port| port.id != id);
                 let result = self.rebuild();
                 if let Err(error) = &result {
-                    self.fail(error.clone());
+                    self.fail(error.to_string());
                 }
                 let _ = reply.send(result);
             }
         }
     }
 
-    fn rebuild(&mut self) -> Result<(), String> {
-        let session = self.session.upgrade().ok_or("audio session closed")?;
+    fn rebuild(&mut self) -> Result<(), AudioError> {
+        let session = self
+            .session
+            .upgrade()
+            .ok_or_else(|| device_error("audio session closed"))?;
         let epoch = session.device_epoch();
         let active: Vec<_> = self
             .ports
@@ -285,8 +296,7 @@ impl Driver {
             &options,
             hardware.echo_cancellation,
             crate::input::ios::processing::voice_allowed(),
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
         if desired == self.installed && choices == self.requested {
             if let Some(unit) = &self.unit {
                 let status = unit.status();
@@ -307,7 +317,7 @@ impl Driver {
             return Ok(());
         }
         self.failure.store(0, Ordering::Release);
-        let mut result = Err("no Apple I/O configuration available".into());
+        let mut result = Err(device_error("no Apple I/O configuration available"));
         for processor in &choices {
             self.failure.store(0, Ordering::Release);
             result = unit::Duplex::open(
@@ -318,13 +328,15 @@ impl Driver {
                 &session,
                 *processor,
             );
-            if result.is_ok() {
+            if result.is_ok() || matches!(result, Err(AudioError::MemoryBudget { .. })) {
                 break;
             }
         }
         let unit = result?;
         if session.suspended() || epoch != session.device_epoch() {
-            return Err("audio session changed while configuring shared I/O".into());
+            return Err(device_error(
+                "audio session changed while configuring shared I/O",
+            ));
         }
         self.unit = Some(unit);
         self.installed = desired;
@@ -337,7 +349,7 @@ impl Driver {
         if status != 0 {
             self.fail(format!("Apple I/O render failed: {status}"));
         } else if let Err(error) = self.rebuild() {
-            self.fail(error);
+            self.fail(error.to_string());
         }
     }
 
@@ -357,15 +369,9 @@ impl Driver {
     }
 }
 
-fn verify(inputs: &[&Port], status: AudioInputProcessingStatus) -> Result<(), String> {
+fn verify(inputs: &[&Port], status: AudioInputProcessingStatus) -> Result<(), AudioError> {
     for input in inputs {
-        input
-            .processing
-            .as_ref()
-            .unwrap()
-            .options
-            .verify(status)
-            .map_err(|error| error.to_string())?;
+        input.processing.as_ref().unwrap().options.verify(status)?;
     }
     Ok(())
 }

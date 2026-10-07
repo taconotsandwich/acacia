@@ -12,20 +12,15 @@ use objc2_audio_toolbox::{
 use objc2_avf_audio::AVAudioSession;
 use objc2_core_audio_types::{AudioBuffer, AudioBufferList, AudioTimeStamp, AudioTimeStampFlags};
 
-use super::{Callback, Input, Port};
+use super::{Callback, Port};
+use crate::AudioError;
+use crate::input::AudioTimestampSource;
+use crate::input::shared::{CaptureBuffers, Destination};
 use crate::input::timestamp::CaptureTimestamp;
-use crate::input::{AudioTimestampSource, CaptureAdapter};
-
-struct Sink {
-    callback: Input,
-    adapter: CaptureAdapter,
-}
 
 pub(super) struct Capture {
     unit: objc2_audio_toolbox::AudioUnit,
-    samples: Vec<f32>,
     channels: usize,
-    sinks: Vec<Sink>,
     numerator: u32,
     denominator: u32,
     latency: u64,
@@ -33,6 +28,7 @@ pub(super) struct Capture {
     failure: Arc<AtomicI32>,
     wake: crossbeam_channel::Sender<()>,
     ready: Arc<AtomicBool>,
+    buffers: CaptureBuffers,
 }
 
 impl Capture {
@@ -43,46 +39,54 @@ impl Capture {
         failure: Arc<AtomicI32>,
         wake: crossbeam_channel::Sender<()>,
         ready: Arc<AtomicBool>,
-    ) -> Result<Box<Self>, String> {
+    ) -> Result<Box<Self>, AudioError> {
         let frames: u32 = unit
             .get_property(
                 kAudioUnitProperty_MaximumFramesPerSlice,
                 Scope::Global,
                 Element::Output,
             )
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| AudioError::Device(error.to_string()))?;
         if frames == 0 || frames > 65_536 {
-            return Err("Apple capture slice capacity is invalid".into());
+            return Err(AudioError::Device(
+                "Apple capture slice capacity is invalid".into(),
+            ));
         }
         let mut timebase = mach_timebase_info_data_t { numer: 0, denom: 0 };
         // SAFETY: the timebase output is writable and remains live for this call.
         if unsafe { mach_timebase_info(&mut timebase) } != 0 || timebase.denom == 0 {
-            return Err("Apple capture host timebase unavailable".into());
+            return Err(AudioError::Device(
+                "Apple capture host timebase unavailable".into(),
+            ));
         }
-        let mut sinks = Vec::with_capacity(inputs.len());
-        for port in inputs {
-            let Callback::Input(callback) = &port.callback else {
-                unreachable!()
-            };
-            sinks.push(Sink {
-                callback: callback.clone(),
-                adapter: CaptureAdapter::new(
-                    super::format(config),
-                    super::format(port.config),
-                    None,
-                )
-                .map_err(|error| error.to_string())?,
-            });
-        }
+        let buffers = CaptureBuffers::new(
+            frames,
+            super::format(config),
+            inputs.iter().map(|port| {
+                let Callback::Input(callback) = &port.callback else {
+                    unreachable!()
+                };
+                Destination {
+                    format: super::format(port.config),
+                    callback,
+                    memory: port
+                        .processing
+                        .as_ref()
+                        .unwrap()
+                        .shared
+                        .memory()
+                        .expect("capture was opened with an audio memory owner"),
+                }
+            }),
+            size_of::<Self>(),
+        )?;
         // SAFETY: session properties are read outside the callback on its owner.
         let session = unsafe { AVAudioSession::sharedInstance() };
         // SAFETY: latency properties are read on the session owner, outside the callback.
         let latency = unsafe { session.inputLatency() + session.IOBufferDuration() };
         let mut capture = Box::new(Self {
             unit: *unit.as_ref(),
-            samples: vec![0.0; frames as usize * usize::from(config.channels)],
             channels: usize::from(config.channels),
-            sinks,
             numerator: timebase.numer,
             denominator: timebase.denom,
             latency: (latency.max(0.0) * 1_000_000_000.0) as u64,
@@ -90,6 +94,7 @@ impl Capture {
             failure,
             wake,
             ready,
+            buffers,
         });
         let callback = AURenderCallbackStruct {
             inputProc: Some(receive),
@@ -101,7 +106,7 @@ impl Capture {
             Element::Output,
             Some(&callback),
         )
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| AudioError::Device(error.to_string()))?;
         Ok(capture)
     }
 
@@ -132,7 +137,7 @@ unsafe extern "C-unwind" fn receive(
     // stops and disposes the unit before releasing it. No callback storage grows.
     let capture = unsafe { &mut *context.cast::<Capture>().as_ptr() };
     let samples = frames as usize * capture.channels;
-    if samples > capture.samples.len() {
+    if samples > capture.buffers.samples.len() {
         return capture.fail(-10874);
     }
     let mut buffers = AudioBufferList {
@@ -140,7 +145,7 @@ unsafe extern "C-unwind" fn receive(
         mBuffers: [AudioBuffer {
             mNumberChannels: capture.channels as u32,
             mDataByteSize: (samples * size_of::<f32>()) as u32,
-            mData: capture.samples.as_mut_ptr().cast(),
+            mData: capture.buffers.samples.as_mut_ptr().cast(),
         }],
     };
     // SAFETY: the buffer list describes preallocated interleaved f32 storage
@@ -184,12 +189,13 @@ unsafe extern "C-unwind" fn receive(
         callback_delay_nanos: now.saturating_sub(host_time_nanos),
         source,
     };
-    for sink in &mut capture.sinks {
+    for sink in &mut capture.buffers.sinks {
         if let Ok(mut callback) = sink.callback.try_lock() {
-            sink.adapter
-                .push(&capture.samples[..samples], time, |samples, time| {
-                    callback(samples, time)
-                });
+            sink.adapter.push(
+                &capture.buffers.samples[..samples],
+                time,
+                |samples, time| callback(samples, time),
+            );
         }
     }
     0

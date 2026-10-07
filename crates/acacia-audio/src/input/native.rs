@@ -21,6 +21,8 @@ pub(crate) mod convert;
 mod device;
 mod port;
 mod recovery;
+#[cfg(any(target_os = "ios", test))]
+pub(crate) mod shared;
 
 /// The thread that keeps the stream.
 pub(super) type Owner = ThreadOwner;
