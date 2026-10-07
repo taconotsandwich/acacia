@@ -14,7 +14,8 @@ impl AudioMixer {
         options: &SpectrumOptions,
     ) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
-        let analyzer = SpectrumAnalyzer::new(options, self.resources.sample_rate)?;
+        let analyzer =
+            SpectrumAnalyzer::new(options, self.resources.sample_rate, Some(&self.memory))?;
         let shared = analyzer.shared();
         self.sender.send(AudioCommand::SetBusAnalyzer {
             bus,

@@ -7,6 +7,14 @@ pub(super) struct AnalysisReservation {
 }
 
 impl AnalysisReservation {
+    #[cfg(feature = "analysis")]
+    pub(super) fn grow_analyzer(&mut self, bytes: usize) -> Result<(), AudioError> {
+        if let Some(reservation) = &mut self.analyzer {
+            reservation.grow_to(bytes as u64)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn new(
         memory: Option<&AudioMemory>,
         analyzer_bytes: usize,
@@ -32,3 +40,7 @@ impl AnalysisReservation {
 #[cfg(test)]
 #[path = "../tests/analysis/memory.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "analysis"))]
+#[path = "../tests/analysis/memory_spectral.rs"]
+mod spectral_tests;

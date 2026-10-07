@@ -60,7 +60,7 @@ fn a_sine_centered_on_a_bin_reads_its_amplitude_there_with_every_window() {
         SpectrumWindow::Triangle,
         SpectrumWindow::BlackmanHarris,
     ] {
-        let mut analyzer = SpectrumAnalyzer::new(&options(window), RATE).unwrap();
+        let mut analyzer = SpectrumAnalyzer::new(&options(window), RATE, None).unwrap();
         let shared = analyzer.shared();
         feed(&mut analyzer, &sine(BIN, 0.5, 4096, 2, 1.0), 2, 1000);
         let snapshot = read(&shared);
@@ -103,7 +103,7 @@ fn a_sine_centered_on_a_bin_reads_its_amplitude_there_with_every_window() {
 
 #[test]
 fn opposite_channels_cancel_in_the_mono_downmix() {
-    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Hann), RATE).unwrap();
+    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Hann), RATE, None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &sine(BIN, 0.5, WINDOW, 2, -1.0), 2, 0);
     let snapshot = read(&shared);
@@ -119,7 +119,7 @@ fn opposite_channels_cancel_in_the_mono_downmix() {
 
 #[test]
 fn nothing_is_published_before_the_first_hop_completes() {
-    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Hann), RATE).unwrap();
+    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Hann), RATE, None).unwrap();
     let shared = analyzer.shared();
     let mut snapshot = SpectrumSnapshot::default();
     assert!(!shared.read_into(&mut snapshot));
@@ -139,7 +139,7 @@ fn a_zero_hop_means_half_the_window() {
         hop_size: 0,
         ..Default::default()
     };
-    let mut analyzer = SpectrumAnalyzer::new(&options, RATE).unwrap();
+    let mut analyzer = SpectrumAnalyzer::new(&options, RATE, None).unwrap();
     let shared = analyzer.shared();
     let mut snapshot = SpectrumSnapshot::default();
     analyzer.analyze(&[0.0; 127], 1, RATE, 0);
@@ -153,7 +153,7 @@ fn a_zero_hop_means_half_the_window() {
 
 #[test]
 fn reset_forgets_the_window_but_keeps_counting() {
-    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Hann), RATE).unwrap();
+    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Hann), RATE, None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &sine(BIN, 0.5, WINDOW, 1, 1.0), 1, 0);
     assert!(read(&shared).peak().unwrap().1 > 0.4);
@@ -204,7 +204,7 @@ fn options_are_checked_before_anything_is_built() {
         ),
     ];
     for (options, expected) in rejected {
-        let error = SpectrumAnalyzer::new(&options, RATE)
+        let error = SpectrumAnalyzer::new(&options, RATE, None)
             .err()
             .expect("rejected options");
         assert!(
@@ -216,12 +216,13 @@ fn options_are_checked_before_anything_is_built() {
     assert_eq!(defaults.window_size, 2048);
     assert_eq!(defaults.window, SpectrumWindow::Hann);
     assert_eq!(defaults.hop_size, 0);
-    assert!(SpectrumAnalyzer::new(&defaults, RATE).is_ok());
+    assert!(SpectrumAnalyzer::new(&defaults, RATE, None).is_ok());
 }
 
 #[test]
 fn analyzing_resetting_and_reading_never_allocate() {
-    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Blackman), RATE).unwrap();
+    let mut analyzer =
+        SpectrumAnalyzer::new(&options(SpectrumWindow::Blackman), RATE, None).unwrap();
     let shared = analyzer.shared();
     let block = sine(BIN, 0.5, WINDOW, 2, 1.0);
     let none = MemoryOperations {
@@ -243,7 +244,7 @@ fn analyzing_resetting_and_reading_never_allocate() {
 
 #[test]
 fn readers_never_see_the_bins_of_two_analyses_mixed() {
-    let shared = Arc::new(SpectrumShared::new(128, 0..65));
+    let shared = Arc::new(SpectrumShared::new(128, 0..65, None));
     let gate = Arc::new(std::sync::Barrier::new(2));
     let writer = {
         let shared = Arc::clone(&shared);
@@ -317,7 +318,7 @@ fn selected_bins_keep_frequency_phase_and_weighted_centroid() {
         min_hz: bin_hz(7),
         max_hz: Some(bin_hz(25)),
     };
-    let mut analyzer = SpectrumAnalyzer::new(&options, RATE).unwrap();
+    let mut analyzer = SpectrumAnalyzer::new(&options, RATE, None).unwrap();
     let samples: Vec<_> = (0..WINDOW)
         .map(|frame| {
             let phase = 2.0 * PI * frame as f32 / WINDOW as f32;
@@ -350,7 +351,7 @@ fn single_dc_and_nyquist_bins_keep_edge_scaling() {
             min_hz: bin_hz(bin),
             max_hz: Some(bin_hz(bin)),
         };
-        let mut analyzer = SpectrumAnalyzer::new(&options, RATE).unwrap();
+        let mut analyzer = SpectrumAnalyzer::new(&options, RATE, None).unwrap();
         let samples: Vec<_> = (0..WINDOW)
             .map(|frame| {
                 if bin == 0 || frame % 2 == 0 {
@@ -388,7 +389,7 @@ fn invalid_or_unresolvable_frequency_ranges_are_rejected() {
             ..Default::default()
         };
         assert!(matches!(
-            SpectrumAnalyzer::new(&options, RATE),
+            SpectrumAnalyzer::new(&options, RATE, None),
             Err(AudioError::InvalidParameter {
                 name: "frequency_range",
                 ..

@@ -160,8 +160,8 @@ fn analyzer_snapshots_preserve_spectrum_windows_phases_and_partial_hops() {
             max_hz: Some(14000.0),
         };
         for warm in [0, 37, 1317] {
-            let mut original = SpectrumAnalyzer::new(&options, 48000).unwrap();
-            let mut restored = SpectrumAnalyzer::new(&options, 48000).unwrap();
+            let mut original = SpectrumAnalyzer::new(&options, 48000, None).unwrap();
+            let mut restored = SpectrumAnalyzer::new(&options, 48000, None).unwrap();
             original.analyze(&signal(warm, 2, 101), 2, 48000, 101);
             if warm == 1317 {
                 original.reset();
@@ -189,6 +189,7 @@ fn analyzer_snapshots_preserve_spectrum_windows_phases_and_partial_hops() {
                     ..options.clone()
                 },
                 48000,
+                None,
             )
             .unwrap();
             assert_eq!(
@@ -209,8 +210,8 @@ fn analyzer_snapshots_preserve_constant_q_windows_phases_and_partial_hops() {
         ..Default::default()
     };
     for warm in [0, 37, 3211] {
-        let mut original = ConstantQAnalyzer::new(&options, 48000).unwrap();
-        let mut restored = ConstantQAnalyzer::new(&options, 48000).unwrap();
+        let mut original = ConstantQAnalyzer::new(&options, 48000, None).unwrap();
+        let mut restored = ConstantQAnalyzer::new(&options, 48000, None).unwrap();
         original.analyze(&signal(warm, 2, 101), 2, 48000, 101);
         if warm == 3211 {
             original.reset();
@@ -238,6 +239,7 @@ fn analyzer_snapshots_preserve_constant_q_windows_phases_and_partial_hops() {
                 ..options.clone()
             },
             48000,
+            None,
         )
         .unwrap();
         assert_eq!(

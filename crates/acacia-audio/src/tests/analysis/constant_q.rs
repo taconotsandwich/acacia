@@ -17,7 +17,7 @@ fn logarithmic_bands_resolve_notes_with_correct_amplitude_and_phase() {
         let options = ConstantQOptions::default();
         let hz =
             f64::from(options.min_hz) * 2.0_f64.powf(band as f64 / options.bands_per_octave as f64);
-        let mut analyzer = ConstantQAnalyzer::new(&options, RATE).unwrap();
+        let mut analyzer = ConstantQAnalyzer::new(&options, RATE, None).unwrap();
         let samples = tone(hz, 16384);
         analyzer.analyze(&samples, 1, RATE, 200);
         let mut snapshot = ConstantQSnapshot::default();
@@ -44,7 +44,7 @@ fn logarithmic_bands_resolve_notes_with_correct_amplitude_and_phase() {
 #[test]
 fn windows_are_frequency_dependent_and_bounded_before_allocation() {
     let options = ConstantQOptions::default();
-    let analyzer = ConstantQAnalyzer::new(&options, RATE).unwrap();
+    let analyzer = ConstantQAnalyzer::new(&options, RATE, None).unwrap();
     assert!(
         analyzer
             .kernels
@@ -103,7 +103,7 @@ fn windows_are_frequency_dependent_and_bounded_before_allocation() {
         },
     ] {
         assert!(
-            ConstantQAnalyzer::new(&options, RATE).is_err(),
+            ConstantQAnalyzer::new(&options, RATE, None).is_err(),
             "{options:?}"
         );
     }
@@ -111,7 +111,7 @@ fn windows_are_frequency_dependent_and_bounded_before_allocation() {
 
 #[test]
 fn rendering_reading_and_reset_use_no_allocations() {
-    let mut analyzer = ConstantQAnalyzer::new(&ConstantQOptions::default(), RATE).unwrap();
+    let mut analyzer = ConstantQAnalyzer::new(&ConstantQOptions::default(), RATE, None).unwrap();
     let samples = tone(440.0, 16384);
     let none = MemoryOperations {
         allocations: 0,
@@ -141,8 +141,8 @@ fn chunking_and_stereo_downmix_preserve_the_result() {
         bands: 24,
         ..Default::default()
     };
-    let mut whole = ConstantQAnalyzer::new(&options, RATE).unwrap();
-    let mut chunked = ConstantQAnalyzer::new(&options, RATE).unwrap();
+    let mut whole = ConstantQAnalyzer::new(&options, RATE, None).unwrap();
+    let mut chunked = ConstantQAnalyzer::new(&options, RATE, None).unwrap();
     let samples = tone(110.0, 16384);
     whole.analyze(&samples, 1, RATE, 0);
     let stereo: Vec<_> = samples
@@ -161,7 +161,7 @@ fn chunking_and_stereo_downmix_preserve_the_result() {
 #[test]
 #[ignore = "measure constant-Q cost on the validation host"]
 fn default_cost() {
-    let mut analyzer = ConstantQAnalyzer::new(&ConstantQOptions::default(), RATE).unwrap();
+    let mut analyzer = ConstantQAnalyzer::new(&ConstantQOptions::default(), RATE, None).unwrap();
     let samples = tone(440.0, RATE as usize);
     let start = std::time::Instant::now();
     for second in 0..10 {
@@ -182,6 +182,7 @@ fn concurrent_readers_keep_phase_and_magnitude_from_one_publication() {
         },
         RATE,
         4096,
+        None,
     ));
     let writer = {
         let shared = Arc::clone(&shared);

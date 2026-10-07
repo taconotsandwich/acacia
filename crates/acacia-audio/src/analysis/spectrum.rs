@@ -226,10 +226,15 @@ pub(crate) struct SpectrumShared {
     bins: Box<[AtomicU32]>,
     phases: Box<[AtomicU32]>,
     first_bin: usize,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl SpectrumShared {
-    pub(super) fn new(window_size: usize, range: std::ops::Range<usize>) -> Self {
+    pub(super) fn new(
+        window_size: usize,
+        range: std::ops::Range<usize>,
+        reservation: Option<crate::memory::MemoryReservation>,
+    ) -> Self {
         Self {
             sequence: AtomicU64::new(0),
             dsp_sample: AtomicU64::new(0),
@@ -239,6 +244,7 @@ impl SpectrumShared {
             first_bin: range.start,
             bins: (0..range.len()).map(|_| AtomicU32::new(0)).collect(),
             phases: (0..range.len()).map(|_| AtomicU32::new(0)).collect(),
+            _reservation: reservation,
         }
     }
 
@@ -326,20 +332,41 @@ pub(crate) struct SpectrumAnalyzer {
     magnitudes: Box<[f32]>,
     phases: Box<[f32]>,
     range: std::ops::Range<usize>,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl SpectrumAnalyzer {
-    pub(crate) fn new(options: &SpectrumOptions, sample_rate: u32) -> Result<Self, AudioError> {
+    pub(crate) fn new(
+        options: &SpectrumOptions,
+        sample_rate: u32,
+        memory: Option<&crate::AudioMemory>,
+    ) -> Result<Self, AudioError> {
         let (hop, range) = options.validate(sample_rate)?;
         let size = options.window_size;
+        let private = size_of::<Self>()
+            + (3 * size + 2 * range.len()) * size_of::<f32>()
+            + (size / 2 + 1) * size_of::<Complex<f32>>();
+        let shared = size_of::<SpectrumShared>() + 2 * range.len() * size_of::<AtomicU32>();
+        let mut reservation = super::memory::AnalysisReservation::new(memory, private, shared)?;
+        // Scratch length depends on the selected FFT implementation. Its owned
+        // buffer is admitted before allocation; FFT-private tables are separate.
+        let fft = RealFftPlanner::<f32>::new().plan_fft_forward(size);
+        let scratch = fft
+            .get_scratch_len()
+            .checked_mul(size_of::<Complex<f32>>())
+            .and_then(|scratch| private.checked_add(scratch))
+            .ok_or(AudioError::InvalidParameter {
+                name: "spectrum memory",
+                reason: "FFT scratch capacity overflows",
+            })?;
+        reservation.grow_analyzer(scratch)?;
         let weights: Box<[f32]> = (0..size)
             .map(|index| options.window.weight(index, size))
             .collect();
         let weight_sum: f32 = weights.iter().sum();
-        let fft = RealFftPlanner::<f32>::new().plan_fft_forward(size);
         let spectrum = fft.make_output_vec().into_boxed_slice();
         Ok(Self {
-            shared: Arc::new(SpectrumShared::new(size, range.clone())),
+            shared: Arc::new(SpectrumShared::new(size, range.clone(), reservation.shared)),
             recording: crate::command_capture::AnalyzerRecording::new(
                 crate::command_capture::RecordedAnalyzerDefinition::Spectrum {
                     options: options.clone(),
@@ -359,6 +386,7 @@ impl SpectrumAnalyzer {
             range,
             spectrum,
             fft,
+            _reservation: reservation.analyzer,
         })
     }
 

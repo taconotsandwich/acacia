@@ -195,6 +195,7 @@ fn command_capture_checkpoint_accounts_for_analyzer_history_before_writing() {
             ..Default::default()
         },
         48000,
+        None,
     )
     .unwrap();
     analyzer.analyze(&[0.25; 74], 2, 48000, 0);

@@ -114,6 +114,7 @@ impl OnsetAnalyzer {
                 ..Default::default()
             },
             sample_rate,
+            None,
         )?;
         let history = (f64::from(options.history_ms) * f64::from(sample_rate)
             / 1000.0

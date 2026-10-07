@@ -146,7 +146,7 @@ impl RecordedAnalyzerDefinition {
                 options,
                 sample_rate,
             } => {
-                let analyzer = SpectrumAnalyzer::new(options, *sample_rate)?;
+                let analyzer = SpectrumAnalyzer::new(options, *sample_rate, None)?;
                 let reader = AnalyzerReader::Spectrum(analyzer.shared());
                 (Box::new(analyzer), reader)
             }
@@ -155,7 +155,7 @@ impl RecordedAnalyzerDefinition {
                 options,
                 sample_rate,
             } => {
-                let analyzer = ConstantQAnalyzer::new(options, *sample_rate)?;
+                let analyzer = ConstantQAnalyzer::new(options, *sample_rate, None)?;
                 let reader = AnalyzerReader::ConstantQ(analyzer.shared());
                 (Box::new(analyzer), reader)
             }

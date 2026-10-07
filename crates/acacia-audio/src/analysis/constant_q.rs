@@ -79,10 +79,16 @@ pub(crate) struct ConstantQShared {
     bands_per_octave: usize,
     sample_rate: u32,
     window_size: usize,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl ConstantQShared {
-    fn new(options: &ConstantQOptions, sample_rate: u32, window_size: usize) -> Self {
+    fn new(
+        options: &ConstantQOptions,
+        sample_rate: u32,
+        window_size: usize,
+        reservation: Option<crate::memory::MemoryReservation>,
+    ) -> Self {
         Self {
             sequence: AtomicU64::new(0),
             dsp_sample: AtomicU64::new(0),
@@ -92,6 +98,7 @@ impl ConstantQShared {
             bands_per_octave: options.bands_per_octave,
             sample_rate,
             window_size,
+            _reservation: reservation,
         }
     }
 
@@ -157,10 +164,15 @@ pub(crate) struct ConstantQAnalyzer {
     since_hop: usize,
     magnitudes: Box<[f32]>,
     phases: Box<[f32]>,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl ConstantQAnalyzer {
-    pub(crate) fn new(options: &ConstantQOptions, sample_rate: u32) -> Result<Self, AudioError> {
+    pub(crate) fn new(
+        options: &ConstantQOptions,
+        sample_rate: u32,
+        memory: Option<&crate::AudioMemory>,
+    ) -> Result<Self, AudioError> {
         let invalid = |reason| AudioError::InvalidParameter {
             name: "constant_q",
             reason,
@@ -177,9 +189,9 @@ impl ConstantQAnalyzer {
             ));
         }
         let q = 1.0 / (2.0_f64.powf(1.0 / options.bands_per_octave as f64) - 1.0);
-        let mut shape = Vec::with_capacity(options.bands);
+        let mut shape = [(0.0, 0); MAX_BANDS];
         let mut total = 0;
-        for band in 0..options.bands {
+        for (band, shape) in shape[..options.bands].iter_mut().enumerate() {
             let hz = f64::from(options.min_hz)
                 * 2.0_f64.powf(band as f64 / options.bands_per_octave as f64);
             if hz >= f64::from(sample_rate) * 0.5 {
@@ -195,11 +207,20 @@ impl ConstantQAnalyzer {
                     "combined analysis windows exceed 1048576 coefficients",
                 ));
             }
-            shape.push((hz, frames));
+            *shape = (hz, frames);
         }
         let window_size = shape[0].1;
-        let kernels = shape
-            .into_iter()
+        let reservation = super::memory::AnalysisReservation::new(
+            memory,
+            size_of::<Self>()
+                + total * size_of::<[f32; 2]>()
+                + options.bands * size_of::<Kernel>()
+                + (window_size + 2 * options.bands) * size_of::<f32>(),
+            size_of::<ConstantQShared>() + 2 * options.bands * size_of::<AtomicU32>(),
+        )?;
+        let kernels = shape[..options.bands]
+            .iter()
+            .copied()
             .map(|(hz, frames)| {
                 let sum: f32 = (0..frames).map(|i| options.window.weight(i, frames)).sum();
                 Kernel(
@@ -217,7 +238,12 @@ impl ConstantQAnalyzer {
             })
             .collect();
         Ok(Self {
-            shared: Arc::new(ConstantQShared::new(options, sample_rate, window_size)),
+            shared: Arc::new(ConstantQShared::new(
+                options,
+                sample_rate,
+                window_size,
+                reservation.shared,
+            )),
             recording: crate::command_capture::AnalyzerRecording::new(
                 crate::command_capture::RecordedAnalyzerDefinition::ConstantQ {
                     options: options.clone(),
@@ -231,6 +257,7 @@ impl ConstantQAnalyzer {
             since_hop: 0,
             magnitudes: vec![0.0; options.bands].into_boxed_slice(),
             phases: vec![0.0; options.bands].into_boxed_slice(),
+            _reservation: reservation.analyzer,
         })
     }
 

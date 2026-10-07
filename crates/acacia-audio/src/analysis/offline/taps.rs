@@ -36,13 +36,13 @@ impl Taps {
             spectrum: options
                 .spectrum
                 .as_ref()
-                .map(|options| SpectrumAnalyzer::new(options, rate))
+                .map(|options| SpectrumAnalyzer::new(options, rate, None))
                 .transpose()?,
             #[cfg(feature = "analysis")]
             constant_q: options
                 .constant_q
                 .as_ref()
-                .map(|options| ConstantQAnalyzer::new(options, rate))
+                .map(|options| ConstantQAnalyzer::new(options, rate, None))
                 .transpose()?,
             #[cfg(feature = "analysis")]
             onset: options

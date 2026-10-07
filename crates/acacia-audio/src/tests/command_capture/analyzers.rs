@@ -225,6 +225,7 @@ fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() 
             ..Default::default()
         },
         48000,
+        None,
     )
     .unwrap();
     let voice_read = analyzer.shared();

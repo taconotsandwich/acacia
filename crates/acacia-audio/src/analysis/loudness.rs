@@ -279,7 +279,7 @@ impl LoudnessAnalyzer {
     ) -> Result<Self, crate::AudioError> {
         let reservation = super::memory::AnalysisReservation::new(
             memory,
-            size_of::<Self>() + layout.channels() * size_of::<crate::Speaker>(),
+            size_of::<Self>() + layout.speakers().map_or(0, size_of_val),
             size_of::<LoudnessShared>(),
         )?;
         let mut analyzer = Self {
