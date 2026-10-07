@@ -104,16 +104,22 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
     memory
         .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
         .unwrap();
+    let replacement_memory = AudioMemory::default();
+    let replacement = RenderScratch::new(RenderLimits::new(128, 4), &replacement_memory).unwrap();
+    let replacement_bytes = replacement_memory.usage(None).reserved_bytes;
+    drop(replacement);
     mixer
         .prepare_render(RenderLimits::new(128, 4), 24_000)
         .unwrap();
     let next = memory.usage(None).reserved_bytes;
     assert!(next > retained);
+    // Growth retains the entire old mixer while admitting the replacement scratch.
+    // Unchanged storage, including voice tables, is not allocated a second time.
+    assert!(memory.usage(None).peak_bytes >= retained + replacement_bytes);
     // The previous layout is shared by this observer and already counted in next.
     let layout_bytes =
         crate::memory::arc_storage_bytes::<crate::mixer::prepared_layout::PreparedLayout>() as u64
             + layout.speakers().unwrap().len() as u64 * size_of::<crate::Speaker>() as u64;
-    assert!(memory.usage(None).peak_bytes >= retained + next - layout_bytes);
     drop(mixer);
     assert_eq!(memory.usage(None).reserved_bytes, layout_bytes);
     drop(layout);

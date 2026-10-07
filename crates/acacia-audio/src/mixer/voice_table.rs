@@ -1,5 +1,5 @@
-use crate::VoiceId;
 use crate::mixer::state::ActiveVoice;
+use crate::{AudioError, AudioMemory, AudioMemoryCategory, VoiceId, memory::MemoryReservation};
 
 pub(crate) const MAX_PHYSICAL_VOICES: usize = 256;
 pub(crate) const MAX_VIRTUAL_VOICES: usize = 4096;
@@ -12,22 +12,47 @@ pub(crate) enum TableInsert<T> {
     Rejected(T),
 }
 
-#[derive(Debug)]
 pub struct VoiceTable {
     slots: Box<[Option<ActiveVoice>]>,
     len: usize,
+    memory: AudioMemory,
+    _reservation: MemoryReservation,
 }
 
 impl VoiceTable {
-    pub(crate) fn restore_slots(&mut self, slots: Vec<Option<ActiveVoice>>) {
+    pub(crate) fn reserve_restore(&self) -> Result<MemoryReservation, AudioError> {
+        reserve_slots::<ActiveVoice>(&self.memory, self.slots.len())
+    }
+
+    pub(crate) fn restore_slots(
+        &mut self,
+        slots: Vec<Option<ActiveVoice>>,
+        reservation: MemoryReservation,
+    ) {
+        assert_eq!(
+            slots.len(),
+            self.slots.len(),
+            "validated checkpoint slot count"
+        );
+        assert_eq!(
+            slots.capacity(),
+            slots.len(),
+            "checkpoint uses admitted capacity"
+        );
         self.len = slots.iter().flatten().count();
         self.slots = slots.into_boxed_slice();
+        self._reservation = reservation;
     }
-    pub(crate) fn new(virtual_voices: usize) -> Self {
-        Self {
-            slots: empty_slots(virtual_voices),
+
+    pub(crate) fn new(virtual_voices: usize, memory: &AudioMemory) -> Result<Self, AudioError> {
+        let capacity = virtual_voices.clamp(1, MAX_VIRTUAL_VOICES);
+        let reservation = reserve_slots::<ActiveVoice>(memory, capacity)?;
+        Ok(Self {
+            slots: empty_slots(capacity),
             len: 0,
-        }
+            memory: memory.clone(),
+            _reservation: reservation,
+        })
     }
 
     pub(crate) fn insert(&mut self, voice: ActiveVoice) -> TableInsert<ActiveVoice> {
@@ -167,22 +192,47 @@ impl ScheduledVoice {
     }
 }
 
-#[derive(Debug)]
 pub struct ScheduledTable {
     slots: Box<[Option<ScheduledVoice>]>,
     len: usize,
+    memory: AudioMemory,
+    _reservation: MemoryReservation,
 }
 
 impl ScheduledTable {
-    pub(crate) fn restore_slots(&mut self, slots: Vec<Option<ScheduledVoice>>) {
+    pub(crate) fn reserve_restore(&self) -> Result<MemoryReservation, AudioError> {
+        reserve_slots::<ScheduledVoice>(&self.memory, self.slots.len())
+    }
+
+    pub(crate) fn restore_slots(
+        &mut self,
+        slots: Vec<Option<ScheduledVoice>>,
+        reservation: MemoryReservation,
+    ) {
+        assert_eq!(
+            slots.len(),
+            self.slots.len(),
+            "validated checkpoint slot count"
+        );
+        assert_eq!(
+            slots.capacity(),
+            slots.len(),
+            "checkpoint uses admitted capacity"
+        );
         self.len = slots.iter().flatten().count();
         self.slots = slots.into_boxed_slice();
+        self._reservation = reservation;
     }
-    pub(crate) fn new(virtual_voices: usize) -> Self {
-        Self {
-            slots: empty_slots(virtual_voices),
+
+    pub(crate) fn new(virtual_voices: usize, memory: &AudioMemory) -> Result<Self, AudioError> {
+        let capacity = virtual_voices.clamp(1, MAX_VIRTUAL_VOICES);
+        let reservation = reserve_slots::<ScheduledVoice>(memory, capacity)?;
+        Ok(Self {
+            slots: empty_slots(capacity),
             len: 0,
-        }
+            memory: memory.clone(),
+            _reservation: reservation,
+        })
     }
 
     pub(crate) fn insert(&mut self, scheduled: ScheduledVoice) -> TableInsert<ScheduledVoice> {
@@ -311,8 +361,45 @@ impl ScheduledTable {
 }
 
 fn empty_slots<T>(capacity: usize) -> Box<[Option<T>]> {
-    let capacity = capacity.clamp(1, MAX_VIRTUAL_VOICES);
     let mut slots = Vec::with_capacity(capacity);
     slots.resize_with(capacity, || None);
     slots.into_boxed_slice()
 }
+
+fn reserve_slots<T>(
+    memory: &AudioMemory,
+    capacity: usize,
+) -> Result<MemoryReservation, AudioError> {
+    let bytes = capacity
+        .checked_mul(size_of::<Option<T>>())
+        .filter(|bytes| *bytes <= isize::MAX as usize)
+        .ok_or(AudioError::InvalidParameter {
+            name: "voice table",
+            reason: "storage exceeds the addressable range",
+        })?;
+    memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)
+}
+
+impl std::fmt::Debug for VoiceTable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VoiceTable")
+            .field("slots", &self.slots)
+            .field("len", &self.len)
+            .field("storage", &self._reservation)
+            .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for ScheduledTable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ScheduledTable")
+            .field("slots", &self.slots)
+            .field("len", &self.len)
+            .field("storage", &self._reservation)
+            .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/mixer/voice_table_memory.rs"]
+mod memory_tests;

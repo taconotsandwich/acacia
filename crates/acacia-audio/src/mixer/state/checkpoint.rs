@@ -171,6 +171,9 @@ impl MixerEngine {
         {
             return Err(invalid());
         }
+        // Keep both old slot arrays charged until the complete checkpoint is ready.
+        let active_storage = self.active_voices.reserve_restore()?;
+        let scheduled_storage = self.scheduled_voices.reserve_restore()?;
         let mut ids = std::collections::HashSet::new();
         for (scheduled, voices) in [(false, &state.active), (true, &state.scheduled)] {
             for saved in voices.iter().flatten() {
@@ -243,20 +246,16 @@ impl MixerEngine {
                     })
                     .transpose()
             };
-        let active = state
-            .active
-            .into_iter()
-            .map(&mut restore)
-            .collect::<Result<Vec<_>, _>>()?;
-        let scheduled = state
-            .scheduled
-            .into_iter()
-            .map(|voice| {
-                restore(voice).map(|voice| {
-                    voice.map(|voice| crate::mixer::voice_table::ScheduledVoice { voice })
-                })
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let mut active = Vec::with_capacity(state.active.len());
+        for saved in state.active {
+            active.push(restore(saved)?);
+        }
+        let mut scheduled = Vec::with_capacity(state.scheduled.len());
+        for saved in state.scheduled {
+            scheduled.push(
+                restore(saved)?.map(|voice| crate::mixer::voice_table::ScheduledVoice { voice }),
+            );
+        }
         let mut pending = 0;
         for transition in state.transitions.iter().flatten() {
             for voice in &transition.voices {
@@ -308,8 +307,9 @@ impl MixerEngine {
         self.graph = graph;
         self.compensation = compensation;
         self.reverb_zones = reverb;
-        self.active_voices.restore_slots(active);
-        self.scheduled_voices.restore_slots(scheduled);
+        self.active_voices.restore_slots(active, active_storage);
+        self.scheduled_voices
+            .restore_slots(scheduled, scheduled_storage);
         self.spatial_voices = spatial.into_boxed_slice();
         self.transitions = transitions;
         self.master_id = state.master_id;
