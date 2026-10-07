@@ -12,8 +12,8 @@ pub(in crate::output) fn build_stream(
             value.checked_add(1).filter(|next| *next <= u64::MAX >> 1)
         })
         .expect("audio output identity space exhausted");
-    let failed = Arc::new(AtomicBool::new(false));
-    let error_flag = failed.clone();
+    let failure = DeviceFailure::new(&consumer.memory).map_err(preparation_error)?;
+    let error_flag = failure.clone();
     let error_consumer = consumer.clone();
     let channels = usize::from(config.channels);
     let sample_rate = config.sample_rate;
@@ -23,7 +23,7 @@ pub(in crate::output) fn build_stream(
     let device = match device {
         OutputDevice::Native(device) => device,
         OutputDevice::Phase(layout) => {
-            return super::phase::build(config, consumer, layout, port, epoch, failed);
+            return super::phase::build(config, consumer, layout, port, epoch, failure);
         }
     };
     let mut adapter = convert::FormatAdapter::new(
@@ -67,7 +67,7 @@ pub(in crate::output) fn build_stream(
             return;
         }
         eprintln!("audio stream error: {error}");
-        error_flag.store(true, Ordering::Release);
+        error_flag.failed.store(true, Ordering::Release);
         error_consumer.report_error(port);
     };
     #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
@@ -110,7 +110,7 @@ pub(in crate::output) fn build_stream(
         stream: Some(PlatformStream::Native(stream)),
         port,
         epoch,
-        failed,
+        failure,
         #[cfg(not(target_arch = "wasm32"))]
         source_frames,
     })

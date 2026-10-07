@@ -11,7 +11,7 @@ pub(super) fn build(
     layout: &crate::SpeakerLayout,
     port: u64,
     epoch: u64,
-    failed: Arc<AtomicBool>,
+    failure: Arc<DeviceFailure>,
 ) -> Result<DeviceStream, cpal::Error> {
     let unsupported = |error| cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error);
     consumer.session.ensure_platform().map_err(|error| {
@@ -35,11 +35,11 @@ pub(super) fn build(
     let mut planar = PlanarBuffer::new(config.channels, 256, &consumer.memory)
         .map_err(super::build::preparation_error)?;
     let host_time = HostTime::new().map_err(unsupported)?;
-    let failure = {
+    let on_failure = {
         let consumer = consumer.clone();
-        let failed = failed.clone();
+        let failure = failure.clone();
         move || {
-            failed.store(true, Ordering::Release);
+            failure.failed.store(true, Ordering::Release);
             consumer.report_error(port);
         }
     };
@@ -68,16 +68,16 @@ pub(super) fn build(
             // Silence is only a hint to PHASE. All buffers have already been filled.
             Ok(false)
         },
-        failure.clone(),
+        on_failure.clone(),
     );
-    let stream = Stream::open(&format, &callback, failure)
+    let stream = Stream::open(&format, &callback, on_failure)
         .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::BackendError, error))?;
     Ok(DeviceStream {
         requested_frames: None,
         stream: Some(PlatformStream::Phase(stream)),
         port,
         epoch,
-        failed,
+        failure,
         source_frames,
     })
 }

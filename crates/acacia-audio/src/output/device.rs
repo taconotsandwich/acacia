@@ -4,6 +4,8 @@ use std::sync::{Mutex, PoisonError, TryLockError};
 
 mod build;
 mod callback;
+mod failure;
+use failure::DeviceFailure;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod phase;
 mod spec;
@@ -199,7 +201,7 @@ pub(super) struct DeviceStream {
     stream: Option<PlatformStream>,
     port: u64,
     pub(super) epoch: u64,
-    failed: Arc<AtomicBool>,
+    failure: Arc<DeviceFailure>,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) source_frames: usize,
 }
@@ -233,24 +235,24 @@ impl DeviceStream {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn retire(&mut self, consumer: &DeviceConsumer) {
-        self.failed.store(true, Ordering::Release);
+        self.failure.failed.store(true, Ordering::Release);
         consumer.report_error(self.port);
         self.stream.take();
     }
 
     pub(super) fn has_failed(&self) -> bool {
-        self.failed.load(Ordering::Acquire)
+        self.failure.failed.load(Ordering::Acquire)
     }
 
     #[cfg(target_arch = "wasm32")]
     pub(super) fn fail(&self, consumer: &DeviceConsumer) {
-        self.failed.store(true, Ordering::Release);
+        self.failure.failed.store(true, Ordering::Release);
         consumer.report_error(self.port);
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn set_suspended(&self, suspended: bool, consumer: &DeviceConsumer) {
-        if self.failed.load(Ordering::Acquire) {
+        if self.failure.failed.load(Ordering::Acquire) {
             return;
         }
         let Some(stream) = &self.stream else { return };
@@ -261,7 +263,7 @@ impl DeviceStream {
         };
         if let Err(error) = result {
             eprintln!("audio stream lifecycle error: {error}");
-            self.failed.store(true, Ordering::Release);
+            self.failure.failed.store(true, Ordering::Release);
             consumer.report_error(self.port);
         }
     }
@@ -281,14 +283,14 @@ impl DeviceStream {
             .ok_or("audio output has been retired")?
             .play()
             .map_err(|e| format!("failed to start audio stream: {e}"))?;
-        if self.failed.load(Ordering::Acquire) {
+        if self.failure.failed.load(Ordering::Acquire) {
             return Err("audio stream failed during startup".into());
         }
         consumer.activate(self.port, self.epoch);
         if !consumer.manual_suspended.load(Ordering::Acquire) {
             ACTIVE_OUTPUT.store(self.port << 1, Ordering::Release);
         }
-        if self.failed.load(Ordering::Acquire) {
+        if self.failure.failed.load(Ordering::Acquire) {
             consumer.report_error(self.port);
             return Err("audio stream failed during activation".into());
         }
@@ -400,7 +402,7 @@ impl AudioOutputStream {
                 ._stream
                 .as_ref()
                 .expect("realtime output owns a device");
-            let previous = previous | u64::from(current.failed.load(Ordering::Acquire));
+            let previous = previous | u64::from(current.failure.failed.load(Ordering::Acquire));
             self.consumer
                 .device_epoch
                 .store(current.epoch, Ordering::Release);
