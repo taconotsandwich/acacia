@@ -453,8 +453,8 @@ public sealed partial class Animator3D : Component3D
         }
     }
 
-    /// <summary>Get the index of a bone by name. Returns -1 if not found.</summary>
-    public int GetBoneIndex(string name)
+    /// <summary>Resolve a bone by name. Returns false only when the loaded skeleton has no such bone.</summary>
+    public bool TryGetBoneIndex(string name, out BoneIndex bone)
     {
         RequireName(name, nameof(name));
         var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
@@ -467,9 +467,7 @@ public sealed partial class Animator3D : Component3D
                     NativeMethods.acacia_skeleton_get_bone_index(Entity.Inner, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Skeleton bone index read failed");
             }
-            if (result < -1)
-                throw new InvalidOperationException($"Skeleton bone index returned invalid value {result}.");
-            return result;
+            return BoneIndex.TryFromNative(result, out bone);
         }
     }
 

@@ -69,3 +69,7 @@ pub unsafe extern "C" fn acacia_skeleton_get_bone_index(
     )
     .unwrap_or_else(|status| status)
 }
+
+#[cfg(test)]
+#[path = "../../tests/ffi/animation/skeleton.rs"]
+mod tests;

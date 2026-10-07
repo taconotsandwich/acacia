@@ -144,7 +144,7 @@ public class AnimationGraphApiTests
         Assert.Throws<ArgumentException>(() => animator.StopMontage(default));
         Assert.Throws<ArgumentException>(() => animator.JumpToMontageSection(default, MontageSection.From("Intro")));
         Assert.Throws<ArgumentException>(() => animator.IsMontageActive(default));
-        Assert.Throws<ArgumentException>(() => animator.GetBoneIndex(""));
+        Assert.Throws<ArgumentException>(() => animator.TryGetBoneIndex("", out _));
     }
 
     [Fact]
