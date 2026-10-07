@@ -552,3 +552,32 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
     assert!(no_tests.needs_script_host(false));
     assert!(no_tests.needs_script_host(true));
 }
+
+#[test]
+fn both_image_modes_refresh_stale_generated_dependency_locks() {
+    if run_in_subprocess() {
+        return;
+    }
+    let project = tempfile::tempdir().unwrap();
+    for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
+        for tests in [false, true] {
+            let options = ProjectImageBuildOptions {
+                target: None,
+                release: false,
+                server: false,
+                mode,
+                tests,
+            };
+            let build =
+                ProjectImageBuild::generate(project.path(), &[], options, None, &|| false).unwrap();
+            let expected = std::fs::read(build.engine_root.join("Cargo.lock")).unwrap();
+            let source = build.root.join("source");
+            drop(build);
+            std::fs::write(source.join("Cargo.lock"), "stale dependency resolution").unwrap();
+            std::fs::remove_file(source.join("engine-lock.sha256")).unwrap();
+            let _rebuilt =
+                ProjectImageBuild::generate(project.path(), &[], options, None, &|| false).unwrap();
+            assert_eq!(std::fs::read(source.join("Cargo.lock")).unwrap(), expected);
+        }
+    }
+}

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use acacia_asset::{hash_file, Sha256Digest};
+use acacia_asset::{hash_bytes, hash_file, Sha256Digest};
 use acacia_engine_identity::{capture, EngineBuildIdentity};
 use serde::{Deserialize, Serialize};
 
@@ -169,11 +169,7 @@ impl ProjectImageBuild {
         let (manifest, main) = render(plugins, server, mode, tests)?;
         write_if_changed(&root.join("source/Cargo.toml"), manifest.as_bytes())?;
         write_if_changed(&source.join("main.rs"), main.as_bytes())?;
-        let cargo_lock = root.join("source/Cargo.lock");
-        if !cargo_lock.exists() {
-            std::fs::copy(engine_root.join("Cargo.lock"), &cargo_lock)
-                .map_err(|error| error.to_string())?;
-        }
+        refresh_cargo_lock(&engine_root.join("Cargo.lock"), &root.join("source"))?;
         let mut binary = root.join("target");
         if let Some(target) = target {
             binary.push(target);
@@ -391,6 +387,25 @@ fn publish_executable(
     Ok(())
 }
 
+fn refresh_cargo_lock(engine_lock: &Path, source: &Path) -> Result<(), String> {
+    let bytes = std::fs::read(engine_lock).map_err(|error| error.to_string())?;
+    let digest = hash_bytes(&bytes);
+    let receipt = source.join("engine-lock.sha256");
+    let cargo_lock = source.join("Cargo.lock");
+    // Cargo adds project dependencies and prunes unused engine packages. Keep
+    // those resolutions until the engine lockfile used to seed them changes.
+    if cargo_lock.is_file()
+        && std::fs::read_to_string(&receipt).ok().as_deref() == Some(digest.as_str())
+    {
+        return Ok(());
+    }
+    let pending = source.join("Cargo.lock.pending");
+    std::fs::write(&pending, bytes).map_err(|error| error.to_string())?;
+    std::fs::rename(pending, cargo_lock).map_err(|error| error.to_string())?;
+    std::fs::write(receipt, digest.as_str()).map_err(|error| error.to_string())?;
+    Ok(())
+}
+
 fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<(), String> {
     if std::fs::read(path).ok().as_deref() != Some(bytes) {
         std::fs::write(path, bytes).map_err(|error| error.to_string())?;
@@ -580,3 +595,7 @@ mod profile_tests;
 #[cfg(all(test, unix))]
 #[path = "../tests/native_plugins/play_image.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/play_image_lockfile.rs"]
+mod lockfile_tests;
