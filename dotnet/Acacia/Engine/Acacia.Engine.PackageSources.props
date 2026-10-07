@@ -248,8 +248,10 @@
     <Compile Include="Animation2D/Animator2D.cs" />
     <Compile Include="Enablement/Animator2D.g.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))))">
     <Compile Include="Animation/AnimationCurve.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
     <Compile Include="Animation3D/AnimationClip3D.cs" />
     <Compile Include="Animation3D/AnimationClipSource.cs" />
     <Compile Include="Animation3D/AnimationGraph.Binary.cs" />
@@ -339,7 +341,6 @@
     <Compile Include="Gameplay/AgentBrain.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS'))))">
-    <Compile Include="Cameras/AnimationCurve.cs" />
     <Compile Include="Cameras/CameraChannel.cs" />
     <Compile Include="Cameras/CinemachineGuards.cs" />
   </ItemGroup>

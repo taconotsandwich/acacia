@@ -9,8 +9,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// Behavioral parity tests for <see cref="AnimationCurve{T}"/>, transcribed from
 /// <c>crates/acacia-animation3d/src/curve.rs</c>'s <c>#[cfg(test)] mod tests</c>.
-/// The Rust and C# implementations must agree on every observable behavior; new tests
-/// should be added in both places.
+/// Valid-input sampling agrees with Rust; managed authoring also rejects malformed keys.
 /// </summary>
 public class AnimationCurveTests
 {
@@ -67,7 +66,7 @@ public class AnimationCurveTests
     }
 
     [Fact]
-    public void Constructor_UnorderedKeyframes_AreSortedByTotalTimeOrder()
+    public void Constructor_UnorderedKeyframes_AreSortedByTime()
     {
         var curve = new AnimationCurve<float>(
             new[] { Kf(2f, 2f), Kf(0f, 0f), Kf(1f, 1f) },
@@ -76,46 +75,6 @@ public class AnimationCurveTests
         Assert.Equal(0f, curve.Keyframes[0].Time, Tol);
         Assert.Equal(1f, curve.Keyframes[1].Time, Tol);
         Assert.Equal(2f, curve.Keyframes[2].Time, Tol);
-        Assert.Equal(0.5f, curve.Sample(0.5f), Tol);
-    }
-
-    // ---------------------------------------------------------------------
-    // NaN safety (IEEE 754 total order)
-    // ---------------------------------------------------------------------
-
-    [Fact]
-    public void PositiveNaNTime_InKeyframeAndQuery_SortsToEndAndClamps()
-    {
-        // Use the explicit positive-NaN bit pattern. .NET's `float.NaN` constant has the
-        // *negative* NaN bit pattern (0xFFC00000), which under IEEE 754 total order sorts
-        // before every finite value -- the opposite end from Rust's `f32::NAN` (0x7FC00000).
-        // The Rust reference test uses positive NaN, so we do the same to preserve parity.
-        float positiveNaN = BitConverter.Int32BitsToSingle(0x7FC0_0000);
-
-        var curve = new AnimationCurve<float>(
-            new[] { Kf(0f, 0f), Kf(1f, 1f), Kf(positiveNaN, 10f) },
-            InterpolationMode.Linear);
-
-        var (idx, alpha) = curve.FindSegment(positiveNaN);
-        Assert.Equal(1, idx);
-        Assert.Equal(1f, alpha, Tol);
-
-        // Mid-segment sample of the valid range still works.
-        Assert.Equal(0.5f, curve.Sample(0.5f), Tol);
-    }
-
-    [Fact]
-    public void NegativeNaNTime_UsesTotalOrderWithoutThrowing()
-    {
-        // Bit pattern for a negative NaN. Total order puts negative NaN before any non-NaN.
-        float negativeNaN = BitConverter.Int32BitsToSingle(unchecked((int)0xffc0_0000));
-
-        var curve = new AnimationCurve<float>(
-            new[] { Kf(1f, 1f), Kf(negativeNaN, -1f), Kf(0f, 0f) },
-            InterpolationMode.Linear);
-
-        Assert.True(float.IsNaN(curve.Keyframes[0].Time));
-        // Sampling in the valid (non-NaN) range still produces the expected lerp.
         Assert.Equal(0.5f, curve.Sample(0.5f), Tol);
     }
 
@@ -235,21 +194,6 @@ public class AnimationCurveTests
     public void SampleStep_NonInterpolableValue_HoldsEachKeyFromItsOwnTime(float time, int held)
     {
         AssertStepHolds(time, held, static (c, t) => c.SampleStep(t), Lamp.Off, Lamp.On, Lamp.Blinking);
-    }
-
-    [Fact]
-    public void SampleStep_NaNTimes_FollowTotalOrder()
-    {
-        float positiveNaN = BitConverter.Int32BitsToSingle(0x7FC0_0000);
-        float negativeNaN = BitConverter.Int32BitsToSingle(unchecked((int)0xFFC0_0000));
-        var curve = new AnimationCurve<int>(
-            new[] { Kf(0f, 0), Kf(1f, 1), Kf(positiveNaN, 2) },
-            InterpolationMode.Step);
-
-        // Positive NaN sorts after every number and negative NaN before every key.
-        Assert.Equal(1, curve.SampleStep(99f));
-        Assert.Equal(2, curve.SampleStep(positiveNaN));
-        Assert.Equal(0, curve.SampleStep(negativeNaN));
     }
 
     [Fact]

@@ -63,6 +63,5 @@ public class AnimationApiNamingTests
         }
 
         Assert.Equal("Acacia.Engine.Animation3D", typeof(AnimationClip3D).Namespace);
-        Assert.Equal("Acacia.Engine.Cameras", typeof(global::Acacia.Engine.Cameras.AnimationCurve).Namespace);
     }
 }

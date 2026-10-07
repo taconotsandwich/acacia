@@ -270,9 +270,14 @@ files = [
 ]
 
 [[projects.groups]]
-requirements = [["acacia-animation3d"]]
+requirements = [["acacia-animation3d", "acacia-cameras", "acacia-timeline"]]
 files = [
   "Animation/AnimationCurve.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation3d"]]
+files = [
   "Animation3D/AnimationClip3D.cs",
   "Animation3D/AnimationClipSource.cs",
   "Animation3D/AnimationGraph.Binary.cs",
@@ -374,7 +379,6 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-cameras"]]
 files = [
-  "Cameras/AnimationCurve.cs",
   "Cameras/CameraChannel.cs",
   "Cameras/CinemachineGuards.cs",
 ]
