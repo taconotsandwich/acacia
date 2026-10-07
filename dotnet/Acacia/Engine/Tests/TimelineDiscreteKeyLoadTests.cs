@@ -134,7 +134,7 @@ public sealed class TimelineDiscreteKeyLoadTests : IDisposable
     private static T LoadOnlyKey<T>(string trackType, string value, string clipSetting)
     {
         string toml = TimelineAuthoredDocuments.OneKeyframe(trackType, value, clipSetting);
-        using var handle = Assets.Load(AssetRef<TimelineDataAsset>.From(TimelineAuthoredDocuments.Cache(toml)));
+        using var handle = Assets.Load(AssetRef<TimelineAsset>.From(TimelineAuthoredDocuments.Cache(toml)));
         Assert.True(handle.IsLoaded, handle.Error);
         var baked = Assert.IsType<TimelineCurveClip<T>>(Assert.Single(Assert.Single(handle.Asset.Timeline!.Tracks).Clips));
 

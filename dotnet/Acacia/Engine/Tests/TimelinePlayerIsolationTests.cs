@@ -8,7 +8,7 @@ namespace Acacia.Engine.Tests;
 /// Regression coverage for per-player binder state. Tracks are shared authored data, so every
 /// <see cref="TimelinePlayer"/> creates its own binders: spawned prefabs, animation override
 /// snapshots, and validation of one player never leak into another player driving the same
-/// <see cref="TimelineAsset"/>.
+/// <see cref="TimelineDefinition"/>.
 /// </summary>
 /// <remarks>
 /// Spawning a prefab and reading an animator parameter need the live engine, so the control
@@ -27,7 +27,7 @@ public class TimelinePlayerIsolationTests
         public string? ValidateClip(TimelineClip clip) => Rejection;
     }
 
-    private static TimelinePlayer Player(TimelineAsset asset, TimelineBindingSet? bindings = null)
+    private static TimelinePlayer Player(TimelineDefinition asset, TimelineBindingSet? bindings = null)
     {
         var player = TimelineTestPlayers.Create();
         player.SetTimeline(asset, bindings ?? RootBindings());

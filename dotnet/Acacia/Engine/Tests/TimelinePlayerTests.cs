@@ -35,13 +35,13 @@ public class TimelinePlayerTests
         }
     }
 
-    private static TimelineAsset MakeAsset(
+    private static TimelineDefinition MakeAsset(
         float duration = 10f,
         IEnumerable<TimelineMarker>? markers = null,
         IEnumerable<TimelineTrack>? tracks = null) =>
         Asset(duration, tracks, markers);
 
-    private static TimelinePlayer MakePlayer(TimelineAsset asset, WrapMode wrap = WrapMode.Once)
+    private static TimelinePlayer MakePlayer(TimelineDefinition asset, WrapMode wrap = WrapMode.Once)
     {
         var player = TimelineTestPlayers.Create(wrapMode: wrap);
         player.SetTimeline(asset, RootBindings());

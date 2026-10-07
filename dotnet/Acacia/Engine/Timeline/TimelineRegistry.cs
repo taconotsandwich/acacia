@@ -155,9 +155,9 @@ public static class TimelineRegistry
 
     /// <summary>
     /// Construct one fresh binder per track of <paramref name="asset"/>, indexed like
-    /// <see cref="TimelineAsset.Tracks"/>. Entries are null for unbound or unregistered track types.
+    /// <see cref="TimelineDefinition.Tracks"/>. Entries are null for unbound or unregistered track types.
     /// </summary>
-    internal static ITrackBinder?[] CreateBinders(TimelineAsset asset)
+    internal static ITrackBinder?[] CreateBinders(TimelineDefinition asset)
     {
         var tracks = asset.Tracks;
         var binders = new ITrackBinder?[tracks.Count];

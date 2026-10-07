@@ -278,7 +278,7 @@ fn emit_validator_entry(namespace: &str) -> String {
          internal static class GeneratedTimelineValidator\n\
          {\n\
          \x20   /// <summary>Run timeline validation checks and return concrete diagnostics.</summary>\n\
-         \x20   internal static IReadOnlyList<TimelineValidationDiagnostic> Validate(TimelineAsset asset) =>\n\
+         \x20   internal static IReadOnlyList<TimelineValidationDiagnostic> Validate(TimelineDefinition asset) =>\n\
          \x20       TimelineValidator.Validate(asset);\n\
          }\n",
     );

@@ -6,7 +6,7 @@ fn sample_timeline_table_weight_blends_same_component_tracks() {
     // TimelineBlendCoordinator weight-averages them (y=3); the preview must
     // match that rather than last-write-wins (which would show y=4).
     let document = r#"
-type = "Timeline"
+type = "TimelineAsset"
 schema = "acacia.timeline.v1"
 duration = 4.0
 
@@ -390,7 +390,7 @@ fn timeline_add_track_preserves_existing_tracks_and_comments() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"Timeline\"\n\
+        "type = \"TimelineAsset\"\n\
          duration = 4.0\n\n\
          # keep this comment\n\
          [[tracks]]\n\

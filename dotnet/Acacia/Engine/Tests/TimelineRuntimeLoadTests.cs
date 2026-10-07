@@ -11,7 +11,7 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// An authored timeline document baked like the importer bakes it loads through the engine asset
-/// system into the same <see cref="TimelineAsset"/> the TOML text path builds.
+/// system into the same <see cref="TimelineDefinition"/> the TOML text path builds.
 /// </summary>
 public sealed class TimelineRuntimeLoadTests : IDisposable
 {
@@ -27,7 +27,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     [Fact]
     public void EditorAuthoredDocument_LoadsThroughAssetSystemLikeTomlText()
     {
-        TimelineAsset runtime = AssertLoadsLikeTomlText(TimelineAuthoredDocuments.EditorAuthored);
+        TimelineDefinition runtime = AssertLoadsLikeTomlText(TimelineAuthoredDocuments.EditorAuthored);
 
         Assert.Equal(4f, runtime.Duration);
         Assert.Equal(
@@ -40,7 +40,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     [Fact]
     public void FullSchemaDocument_LoadsThroughAssetSystemLikeTomlText()
     {
-        TimelineAsset runtime = AssertLoadsLikeTomlText(TimelineAuthoredDocuments.FullSchema);
+        TimelineDefinition runtime = AssertLoadsLikeTomlText(TimelineAuthoredDocuments.FullSchema);
 
         Assert.Equal(5, runtime.Bindings.Count);
         TimelineClip position = Assert.Single(runtime.Tracks[0].Clips);
@@ -54,7 +54,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     [Fact]
     public void PropertyTrackDocument_LoadsThroughAssetSystemLikeTomlText()
     {
-        TimelineAsset runtime = AssertLoadsLikeTomlText(TimelineAuthoredDocuments.PropertyTracks);
+        TimelineDefinition runtime = AssertLoadsLikeTomlText(TimelineAuthoredDocuments.PropertyTracks);
 
         Assert.Equal(
             new[]
@@ -71,7 +71,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     [Fact]
     public void DiscreteTrackDocument_LoadsSteppedThroughAssetSystemLikeTomlText()
     {
-        TimelineAsset runtime = AssertLoadsLikeTomlText(TimelineAuthoredDocuments.DiscreteTracks);
+        TimelineDefinition runtime = AssertLoadsLikeTomlText(TimelineAuthoredDocuments.DiscreteTracks);
 
         Assert.Equal(
             new[]
@@ -120,7 +120,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     [InlineData("")]
     public void AudioDocument_LoadsThroughAssetSystemLikeTomlText(string sound)
     {
-        TimelineAsset runtime = AssertLoadsLikeTomlText(AudioDocument(sound));
+        TimelineDefinition runtime = AssertLoadsLikeTomlText(AudioDocument(sound));
 
         var clip = Assert.IsType<TimelineAudioClip>(Assert.Single(runtime.Tracks[0].Clips));
         Assert.Equal(sound, clip.Sound.Id.ToString());
@@ -160,8 +160,8 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     public void Reload_RebuildsTimelineOnTheCachedAsset()
     {
         AssetId id = TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.EditorAuthored);
-        var cached = Assert.IsType<TimelineDataAsset>(DataBridge.GetCached(id));
-        TimelineAsset? before = cached.Timeline;
+        var cached = Assert.IsType<TimelineAsset>(DataBridge.GetCached(id));
+        TimelineDefinition? before = cached.Timeline;
 
         Assert.Equal(
             0,
@@ -193,7 +193,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         }
 
         Assert.Contains("TimelineTomlLoader.Load", methods);
-        Assert.Contains("TimelineDataAsset.FromAcaciaDataFields", methods);
+        Assert.Contains("TimelineAsset.FromAcaciaDataFields", methods);
         Assert.Contains("TimelineRegistry.ResetForPlayExit", methods);
         Assert.Contains("TimelineClipBuilderRegistry.ResetForPlayExit", methods);
         Assert.Contains("TimelinePlayer.Start", methods);
@@ -202,7 +202,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     }
 
     private static string AudioDocument(string sound) => $$"""
-        type = "Timeline"
+        type = "TimelineAsset"
         schema = "acacia.timeline.v1"
         duration = 2
 
@@ -225,22 +225,22 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         fade_out = 0.5
         """;
 
-    private static TimelineAsset AssertLoadsLikeTomlText(string toml)
+    private static TimelineDefinition AssertLoadsLikeTomlText(string toml)
     {
         AssetId id = TimelineAuthoredDocuments.Cache(toml);
-        using var handle = Assets.Load(AssetRef<TimelineDataAsset>.From(id));
+        using var handle = Assets.Load(AssetRef<TimelineAsset>.From(id));
         Assert.True(handle.IsLoaded, handle.Error);
-        TimelineAsset runtime = Assert.IsType<TimelineAsset>(handle.Asset.Timeline);
+        TimelineDefinition runtime = Assert.IsType<TimelineDefinition>(handle.Asset.Timeline);
 
         // The data-asset reader consumes the type tag before the loader sees the document.
         Dictionary<string, object?> document = TimelineTomlText.Parse(toml);
-        Assert.Equal(TimelineDataAsset.AcaciaDataTypeName, document["type"]);
+        Assert.Equal(TimelineAsset.AcaciaDataTypeName, document["type"]);
         document.Remove("type");
         AssertTimelineEqual(TimelineTomlLoader.Load(document), runtime);
         return runtime;
     }
 
-    private static void AssertTimelineEqual(TimelineAsset expected, TimelineAsset actual)
+    private static void AssertTimelineEqual(TimelineDefinition expected, TimelineDefinition actual)
     {
         Assert.Equal(expected.Schema, actual.Schema);
         Assert.Equal(expected.Duration, actual.Duration);

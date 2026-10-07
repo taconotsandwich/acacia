@@ -10,7 +10,7 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 /// <list type="number">
 /// <item><description>
-/// <strong>Deepest-without-FFI</strong> tests. Compose TOML text -&gt; <see cref="TimelineAsset"/>
+/// <strong>Deepest-without-FFI</strong> tests. Compose TOML text -&gt; <see cref="TimelineDefinition"/>
 /// -&gt; <see cref="TimelinePlayer"/> -&gt; <see cref="TimelineBlendCoordinator"/> -&gt; mock binder,
 /// asserting the value the binder receives. These run unconditionally and catch any
 /// regression in the C# layers that does not depend on live FFI.
@@ -49,7 +49,7 @@ public class TimelineLiveEngineTests
     {
         // Verifies the full chain that any production timeline traverses:
         //   1. TOML text is parsed by Tomlyn (TimelineTomlText).
-        //   2. The deserialized dict is folded into a TimelineAsset by TimelineTomlLoader.
+        //   2. The deserialized dict is folded into a TimelineDefinition by TimelineTomlLoader.
         //   3. The asset is assigned to a TimelinePlayer; the player resolves the binder
         //      via TimelineRegistry.
         //   4. Tick runs the sampler, posts to the blend coordinator.
@@ -226,7 +226,7 @@ public class TimelineLiveEngineTests
     // Helpers
     // ---------------------------------------------------------------------
 
-    private static TimelineAsset MakeSingleClipAsset(Vector3 constant)
+    private static TimelineDefinition MakeSingleClipAsset(Vector3 constant)
     {
         var curve = new AnimationCurve<Vector3>(
             new[]

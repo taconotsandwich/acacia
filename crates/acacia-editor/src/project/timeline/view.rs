@@ -98,7 +98,7 @@ pub(in crate::project) fn parse_timeline_tracks(
 
 /// Build the read-only "Timeline" inspector section for a timeline `.acaciadata`
 /// (an editable `duration` row plus track/clip/marker/group counts). The fields
-/// live at the top level of the data envelope, beside the `type = "Timeline"`
+/// live at the top level of the data envelope, beside the `type = "TimelineAsset"`
 /// header. Returns no rows for any non-timeline asset so the generic Asset/Data
 /// sections own those.
 pub(in crate::project) fn timeline_inspector_fields(

@@ -323,7 +323,7 @@ public static class DataBridge
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE
         if (IsTimelineType(typeName))
         {
-            asset = Timeline.TimelineDataAsset.FromAcaciaDataFields(fields!);
+            asset = Timeline.TimelineAsset.FromAcaciaDataFields(fields!);
             return true;
         }
 #endif
@@ -347,9 +347,9 @@ public static class DataBridge
         }
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE
-        if (instance is Timeline.TimelineDataAsset timeline && IsTimelineType(typeName))
+        if (instance is Timeline.TimelineAsset timeline && IsTimelineType(typeName))
         {
-            timeline.Timeline = Timeline.TimelineDataAsset.FromAcaciaDataFields(fields!).Timeline;
+            timeline.Timeline = Timeline.TimelineAsset.FromAcaciaDataFields(fields!).Timeline;
             return true;
         }
 #endif
@@ -369,7 +369,7 @@ public static class DataBridge
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE
     private static bool IsTimelineType(string typeName) =>
-        string.Equals(typeName, Timeline.TimelineDataAsset.AcaciaDataTypeName, StringComparison.Ordinal);
+        string.Equals(typeName, Timeline.TimelineAsset.AcaciaDataTypeName, StringComparison.Ordinal);
 #endif
 
     private sealed record DataTypeRegistration(

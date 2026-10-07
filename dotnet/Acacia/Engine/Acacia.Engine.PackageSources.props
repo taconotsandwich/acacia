@@ -743,7 +743,7 @@
     <Compile Include="Timeline/TimelineAdvancedBinders.cs" />
     <Compile Include="Timeline/TimelineAdvancedClips.cs" />
     <Compile Include="Timeline/TimelineAnimationOverrideClip.cs" />
-    <Compile Include="Timeline/TimelineAsset.cs" />
+    <Compile Include="Timeline/TimelineDefinition.cs" />
     <Compile Include="Timeline/TimelineAudioClip.cs" />
     <Compile Include="Timeline/TimelineBindingSet.cs" />
     <Compile Include="Timeline/TimelineBlendCoordinator.Ownership.cs" />
@@ -751,7 +751,7 @@
     <Compile Include="Timeline/TimelineClip.cs" />
     <Compile Include="Timeline/TimelineClipBuilderRegistry.cs" />
     <Compile Include="Timeline/TimelineCurveClip.cs" />
-    <Compile Include="Timeline/TimelineDataAsset.cs" />
+    <Compile Include="Timeline/TimelineAsset.cs" />
     <Compile Include="Timeline/TimelineIds.cs" />
     <Compile Include="Timeline/TimelineKeyReader.cs" />
     <Compile Include="Timeline/TimelineMarker.cs" />

@@ -13,14 +13,14 @@ internal static class TimelineTestHelpers
     internal static TimelineBindingSet RootBindings(EntityRef entity = default) =>
         new TimelineBindingSet().BindEntity(RootBindingId, entity);
 
-    internal static TimelineAsset Asset(
+    internal static TimelineDefinition Asset(
         float duration,
         IEnumerable<TimelineTrack>? tracks = null,
         IEnumerable<TimelineMarker>? markers = null,
         IEnumerable<TrackGroup>? groups = null,
         IEnumerable<TimelineBindingSlot>? bindings = null) =>
         new(
-            TimelineAsset.V1Schema,
+            TimelineDefinition.V1Schema,
             duration,
             bindings ?? new[] { RootBindingSlot },
             tracks ?? Array.Empty<TimelineTrack>(),

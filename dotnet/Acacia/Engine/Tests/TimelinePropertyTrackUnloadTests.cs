@@ -78,10 +78,10 @@ public sealed class TimelinePropertyTrackUnloadTests : IDisposable
         return assembly;
     }
 
-    private static TimelineAsset LoadTimeline()
+    private static TimelineDefinition LoadTimeline()
     {
         AssetId id = TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.OneKeyframe(TrackName, "1.0"));
-        return Assert.IsType<TimelineDataAsset>(DataBridge.GetCached(id)).Timeline!;
+        return Assert.IsType<TimelineAsset>(DataBridge.GetCached(id)).Timeline!;
     }
 
     private static byte[] CompileGameplayAssembly()

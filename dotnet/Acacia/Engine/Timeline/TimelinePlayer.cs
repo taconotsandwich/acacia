@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
-/// AcaciaScript that drives a <see cref="TimelineAsset"/> on its owning entity. Holds all
+/// AcaciaScript that drives a <see cref="TimelineDefinition"/> on its owning entity. Holds all
 /// per-entity playback state (current time, fired-marker set, fired-method-call set, entered-clip
 /// set, and one <see cref="ITrackBinder"/> per track) and invokes those binders through
 /// <see cref="TimelineSampler"/> each frame. Sole runtime entry point for timeline evaluation.
@@ -42,13 +42,13 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// <summary>Playback direction for PingPong mode. +1 forward, -1 backward.</summary>
     private int _direction = 1;
 
-    private TimelineAsset? _timeline;
+    private TimelineDefinition? _timeline;
 
     /// <summary>
     /// The timeline asset this player drives. Assign with <see cref="SetTimeline"/> so the
     /// required runtime binding set is supplied at the same time.
     /// </summary>
-    public TimelineAsset? Timeline
+    public TimelineDefinition? Timeline
     {
         get => _timeline;
         private set => _timeline = value;
@@ -59,7 +59,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 
     /// <summary>
     /// Binders this player created for the assigned timeline, indexed like
-    /// <see cref="TimelineAsset.Tracks"/>. Null entries mark track types with no registered binder.
+    /// <see cref="TimelineDefinition.Tracks"/>. Null entries mark track types with no registered binder.
     /// </summary>
     internal IReadOnlyList<ITrackBinder?> Binders => _binders;
 
@@ -71,7 +71,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// and then the binders release their assets; the new timeline's clips at the playback head
     /// enter on the next <see cref="Tick"/>.
     /// </summary>
-    public void SetTimeline(TimelineAsset asset, TimelineBindingSet bindings)
+    public void SetTimeline(TimelineDefinition asset, TimelineBindingSet bindings)
     {
         var failures = new CallbackFailures();
         AssignTimeline(asset, bindings, retainAuthoredSource: false, ref failures);
@@ -79,7 +79,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     }
 
     private void AssignTimeline(
-        TimelineAsset asset, TimelineBindingSet bindings, bool retainAuthoredSource,
+        TimelineDefinition asset, TimelineBindingSet bindings, bool retainAuthoredSource,
         ref CallbackFailures failures)
     {
         ArgumentNullException.ThrowIfNull(asset);
@@ -142,7 +142,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     }
 
     private static void ResolveMarkerHandlers(
-        TimelineAsset asset,
+        TimelineDefinition asset,
         Dictionary<MarkerTypeId, ITimelineMarkerHandler> handlers)
     {
         handlers.Clear();

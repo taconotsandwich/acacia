@@ -151,7 +151,7 @@ pub(super) fn timeline_with_clip(
 }
 
 /// Shared engine for the timeline structural-edit commands: open the
-/// `type = "Timeline"` asset `asset_id` and journal what `mutate` does to it.
+/// `type = "TimelineAsset"` asset `asset_id` and journal what `mutate` does to it.
 pub(super) fn edit_timeline_document_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,

@@ -38,7 +38,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         AssetId introId = TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.EditorAuthored);
         TimelinePlayer player = CreateAuthoredPlayer(timelineId);
 
-        StartWithSceneAssignments(player, _cube, AssetRef<TimelineDataAsset>.From(introId));
+        StartWithSceneAssignments(player, _cube, AssetRef<TimelineAsset>.From(introId));
 
         Assert.DoesNotContain(player.StartDiagnostics, IsError);
         Assert.Empty(_errors);
@@ -54,7 +54,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         Assert.Same(_director, director);
         Assert.True(bindings.TryGetAsset(new("Prop"), out AssetRef<NodeAsset> prop));
         Assert.Equal(_prop, prop);
-        Assert.True(bindings.TryGetTimeline(new("Intro"), out TimelineAsset intro));
+        Assert.True(bindings.TryGetTimeline(new("Intro"), out TimelineDefinition intro));
         Assert.Same(CachedTimeline(introId), intro);
     }
 
@@ -71,7 +71,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         Assert.Equal(2f, player.Speed);
         Assert.Equal(0.75f, player.InitialTime);
         Assert.Equal(0.3f, player.Weight);
-        player.SetTimeline(new TimelineAsset(TimelineAsset.V1Schema, 1f, [], []), new TimelineBindingSet());
+        player.SetTimeline(new TimelineDefinition(TimelineDefinition.V1Schema, 1f, [], []), new TimelineBindingSet());
         player.Play();
         player.Tick(0.25f);
         Assert.Equal(0.25f, player.CurrentTime);
@@ -87,7 +87,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         TimelinePlayer player = CreateAuthoredPlayer(timelineId);
 
         // A scene reference to a node that no longer exists loads as null.
-        StartWithSceneAssignments(player, cube: null, AssetRef<TimelineDataAsset>.From(introId));
+        StartWithSceneAssignments(player, cube: null, AssetRef<TimelineAsset>.From(introId));
 
         TimelineValidationDiagnostic missing = Assert.Single(player.StartDiagnostics, IsError);
         Assert.Equal("MissingBinding", missing.Code);
@@ -119,7 +119,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
     {
         AssetId authoredId = TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.FullSchema);
         AssetId codeId = TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.EditorAuthored);
-        TimelineAsset code = CachedTimeline(codeId);
+        TimelineDefinition code = CachedTimeline(codeId);
         TimelinePlayer player = CreateAuthoredPlayer(authoredId);
         player.SetTimeline(code, new TimelineBindingSet().BindEntity(new("Cube"), _cube.Entity));
 
@@ -146,7 +146,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
     private static TimelinePlayer CreateAuthoredPlayer(AssetId timeline)
     {
         TimelinePlayer player = TimelineTestPlayers.Create();
-        player.TimelineAssetRef = AssetRef<TimelineDataAsset>.From(timeline);
+        player.TimelineAssetRef = AssetRef<TimelineAsset>.From(timeline);
         player.PlayOnStart = true;
         Assert.Equal(timeline, player.TimelineAssetRef.Id);
         Assert.True(player.PlayOnStart);
@@ -156,15 +156,15 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
     private void StartWithSceneAssignments(
         TimelinePlayer player,
         Node? cube,
-        AssetRef<TimelineDataAsset> intro) =>
+        AssetRef<TimelineAsset> intro) =>
         player.StartWithAssignments(
             new Dictionary<string, Node?> { ["Cube"] = cube, ["Rig"] = _rig },
             new Dictionary<string, TimelinePlayer?> { ["Director"] = _director },
             new Dictionary<string, AssetRef<NodeAsset>> { ["Prop"] = _prop },
-            new Dictionary<string, AssetRef<TimelineDataAsset>> { ["Intro"] = intro });
+            new Dictionary<string, AssetRef<TimelineAsset>> { ["Intro"] = intro });
 
-    private static TimelineAsset CachedTimeline(AssetId id) =>
-        Assert.IsType<TimelineDataAsset>(DataBridge.GetCached(id)).Timeline!;
+    private static TimelineDefinition CachedTimeline(AssetId id) =>
+        Assert.IsType<TimelineAsset>(DataBridge.GetCached(id)).Timeline!;
 
     private static bool IsError(TimelineValidationDiagnostic diagnostic) =>
         diagnostic.Severity == TimelineDiagnosticSeverity.Error;

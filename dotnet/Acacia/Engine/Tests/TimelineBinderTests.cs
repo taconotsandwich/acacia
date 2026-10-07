@@ -14,7 +14,7 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class TimelineBinderTests
 {
-    private static TimelinePlayer Player(TimelineAsset asset, WrapMode wrapMode = WrapMode.Once)
+    private static TimelinePlayer Player(TimelineDefinition asset, WrapMode wrapMode = WrapMode.Once)
     {
         var player = TimelineTestPlayers.Create(wrapMode: wrapMode);
         player.SetTimeline(asset, RootBindings());

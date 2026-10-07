@@ -1,13 +1,13 @@
 /// The `type` header value that marks an `.acaciadata` file as a timeline.
 ///
 /// A timeline is a typed data asset (`.acaciadata`) whose `type` header is
-/// `Timeline`, mirroring how a material `.acaciadata` carries its shader id. The
-/// importer copies this header into the registry `type_name`, so a built timeline
-/// reports kind `Timeline` with no extra inference. The editor owns this type
-/// end-to-end (the C# runtime loads it via `TimelineTomlText`); it is never a
-/// `DataAssetGenerator`-harvested type, so the generic data inspector yields to
-/// the bespoke timeline path for it.
-pub(super) const TIMELINE_DATA_TYPE: &str = "Timeline";
+/// `TimelineAsset`, the simple name of the managed data class the runtime loads
+/// it into. The importer copies this header into the registry `type_name`, so a
+/// built timeline reports kind `TimelineAsset` with no extra inference. Its
+/// document is not field-shaped (the runtime builds it through
+/// `TimelineTomlLoader`), so the generic data inspector yields to the bespoke
+/// timeline path for it.
+pub(super) const TIMELINE_DATA_TYPE: &str = "TimelineAsset";
 pub(super) const ANIMATION_CLIP_2D_DATA_TYPE: &str = "acacia.animation2d.animationclip2d";
 pub(super) const ANIMATION_CLIP_3D_DATA_TYPE: &str = "acacia.animation3d.animationclip3d";
 

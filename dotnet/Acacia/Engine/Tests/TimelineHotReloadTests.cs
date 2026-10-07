@@ -41,7 +41,7 @@ public sealed class TimelineHotReloadTests : IDisposable
 
         Frame(player, 0.25f);
 
-        Assert.Same(((TimelineDataAsset)DataBridge.GetCached(id)!).Timeline, player.Timeline);
+        Assert.Same(((TimelineAsset)DataBridge.GetCached(id)!).Timeline, player.Timeline);
         Assert.Equal(0.5f, player.CurrentTime);
         Assert.Equal(PlaybackState.Playing, player.State);
         Assert.Equal(3f, _firstLamp.Intensity);
@@ -136,7 +136,7 @@ public sealed class TimelineHotReloadTests : IDisposable
     public void CodeAssignment_DetachesFromTheAuthoredReloadSource()
     {
         var (id, player) = Play();
-        var replacement = new TimelineAsset(TimelineAsset.V1Schema, 2f, [], []);
+        var replacement = new TimelineDefinition(TimelineDefinition.V1Schema, 2f, [], []);
         player.SetTimeline(replacement, new TimelineBindingSet());
         Reload(id, Document("20.0"));
 
@@ -151,7 +151,7 @@ public sealed class TimelineHotReloadTests : IDisposable
         AssetId id = TimelineAuthoredDocuments.Cache(Document("10.0"));
         var player = TimelineTestPlayers.Create();
         _players.Add(player);
-        player.TimelineAssetRef = AssetRef<TimelineDataAsset>.From(id);
+        player.TimelineAssetRef = AssetRef<TimelineAsset>.From(id);
         player.PlayOnStart = true;
         player.StartWithAssignments(
             new Dictionary<string, Node?> { ["Lamp"] = _first, ["Other"] = _second },

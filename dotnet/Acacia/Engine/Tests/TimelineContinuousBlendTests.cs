@@ -162,7 +162,7 @@ public class TimelineContinuousBlendTests
         return ((RecordingBinder<T>)playerA.Binders[0]!, (RecordingBinder<T>)playerB.Binders[0]!);
     }
 
-    private static TimelineAsset ConstantAsset<T>(TrackTypeId id, T value)
+    private static TimelineDefinition ConstantAsset<T>(TrackTypeId id, T value)
     {
         var curve = new AnimationCurve<T>(
             new[] { new Keyframe<T>(0f, value), new Keyframe<T>(2f, value) },

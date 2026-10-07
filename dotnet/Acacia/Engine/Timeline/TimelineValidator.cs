@@ -25,7 +25,7 @@ public readonly record struct TimelineValidationDiagnostic(
     TimelineGroupId? GroupId = null);
 
 /// <summary>
-/// Runtime-expressible checks for a <see cref="TimelineAsset"/>. The generated
+/// Runtime-expressible checks for a <see cref="TimelineDefinition"/>. The generated
 /// <c>GeneratedTimelineValidator</c> delegates here for checks that don't need the
 /// component-API model; binding-validity and method-existence checks require build-pipeline
 /// integration with the component registry.
@@ -67,7 +67,7 @@ public static partial class TimelineValidator
     /// fresh binders from <see cref="TimelineRegistry"/>; a <see cref="TimelinePlayer"/>
     /// validates with the binders it owns instead.
     /// </summary>
-    public static IReadOnlyList<TimelineValidationDiagnostic> Validate(TimelineAsset asset)
+    public static IReadOnlyList<TimelineValidationDiagnostic> Validate(TimelineDefinition asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
         return Validate(asset, TimelineRegistry.CreateBinders(asset));
@@ -75,7 +75,7 @@ public static partial class TimelineValidator
 
     /// <summary>Run asset validation plus binding-set completeness checks.</summary>
     public static IReadOnlyList<TimelineValidationDiagnostic> Validate(
-        TimelineAsset asset,
+        TimelineDefinition asset,
         TimelineBindingSet bindings)
     {
         ArgumentNullException.ThrowIfNull(asset);
@@ -85,11 +85,11 @@ public static partial class TimelineValidator
 
     /// <summary>
     /// Run every check against <paramref name="asset"/>, validating clips with the caller's
-    /// <paramref name="binders"/>, indexed like <see cref="TimelineAsset.Tracks"/>. A null
+    /// <paramref name="binders"/>, indexed like <see cref="TimelineDefinition.Tracks"/>. A null
     /// entry skips that track's binder clip checks.
     /// </summary>
     internal static IReadOnlyList<TimelineValidationDiagnostic> Validate(
-        TimelineAsset asset,
+        TimelineDefinition asset,
         IReadOnlyList<ITrackBinder?> binders)
     {
         ArgumentNullException.ThrowIfNull(asset);
@@ -109,7 +109,7 @@ public static partial class TimelineValidator
 
     /// <summary>Run binder-aware asset validation plus binding-set completeness checks.</summary>
     internal static IReadOnlyList<TimelineValidationDiagnostic> Validate(
-        TimelineAsset asset,
+        TimelineDefinition asset,
         TimelineBindingSet bindings,
         IReadOnlyList<ITrackBinder?> binders)
     {
@@ -120,7 +120,7 @@ public static partial class TimelineValidator
     }
 
     private static void ValidateBindingSlots(
-        TimelineAsset asset,
+        TimelineDefinition asset,
         List<TimelineValidationDiagnostic> diagnostics)
     {
         var bindingIds = new HashSet<TimelineBindingId>();
@@ -136,7 +136,7 @@ public static partial class TimelineValidator
     }
 
     private static void ValidateTracks(
-        TimelineAsset asset,
+        TimelineDefinition asset,
         IReadOnlyList<ITrackBinder?> binders,
         List<TimelineValidationDiagnostic> diagnostics)
     {
@@ -334,7 +334,7 @@ public static partial class TimelineValidator
             BindingId: bindingId));
     }
 
-    private static void ValidateMarkers(TimelineAsset asset, List<TimelineValidationDiagnostic> diagnostics)
+    private static void ValidateMarkers(TimelineDefinition asset, List<TimelineValidationDiagnostic> diagnostics)
     {
         var bindingIds = new HashSet<TimelineBindingId>(asset.Bindings.Select(static b => b.Id));
         var markerIds = new HashSet<TimelineMarkerId>();
@@ -377,7 +377,7 @@ public static partial class TimelineValidator
         }
     }
 
-    private static void ValidateGroups(TimelineAsset asset, List<TimelineValidationDiagnostic> diagnostics)
+    private static void ValidateGroups(TimelineDefinition asset, List<TimelineValidationDiagnostic> diagnostics)
     {
         var trackIds = new HashSet<TimelineTrackId>(asset.Tracks.Select(static t => t.Id));
         var groupIds = new HashSet<TimelineGroupId>();
@@ -406,7 +406,7 @@ public static partial class TimelineValidator
     }
 
     private static void ValidateBindings(
-        TimelineAsset asset,
+        TimelineDefinition asset,
         TimelineBindingSet bindings,
         List<TimelineValidationDiagnostic> diagnostics)
     {

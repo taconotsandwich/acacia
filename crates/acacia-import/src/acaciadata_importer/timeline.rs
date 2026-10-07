@@ -9,7 +9,7 @@ use super::registry::{FieldReference, TypedDataImporter, resolved_reference};
 use super::source::AcaciaDataSource;
 use super::typed::write_typed_acaciadata;
 
-pub(super) const TIMELINE_TYPE_NAME: &str = "Timeline";
+pub(super) const TIMELINE_TYPE_NAME: &str = "TimelineAsset";
 
 pub(super) struct TimelineImporter;
 

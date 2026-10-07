@@ -10,7 +10,7 @@ use super::{
 };
 
 /// The timeline document schema id the C# `TimelineTomlLoader` requires
-/// (`schema = "acacia.timeline.v1"`); mirrors `TimelineAsset.V1Schema`. Written
+/// (`schema = "acacia.timeline.v1"`); mirrors `TimelineDefinition.V1Schema`. Written
 /// on creation so an editor-authored timeline loads through the strict runtime
 /// loader without a separate migration step.
 #[cfg(feature = "editor-package-acacia-timeline")]
@@ -53,7 +53,7 @@ pub(super) use view::timeline_inspector_fields;
 
 /// Create an empty timeline asset at `assets/timelines/<name>.acaciadata`.
 ///
-/// The document is a typed data asset: a `type = "Timeline"` header followed by
+/// The document is a typed data asset: a `type = "TimelineAsset"` header followed by
 /// the timeline document fields (`schema` + `duration` plus explicit empty
 /// `bindings` / `tracks` / `markers` / `groups` arrays) at the top level, the
 /// shape consumed by `TimelineTomlText.LoadAsset`. The `schema` key is required
@@ -90,8 +90,9 @@ pub fn create_timeline_asset(
     );
     std::fs::write(&timeline_path, content)?;
     // Import through the copy pipeline (not a bare registry reconcile) so the
-    // `type = "Timeline"` header is stamped onto the registry `type_name`; that is
-    // what gives a built timeline kind `Timeline` rather than the generic `Data`.
+    // `type = "TimelineAsset"` header is stamped onto the registry `type_name`;
+    // that is what gives a built timeline kind `TimelineAsset` rather than the
+    // generic `Data`.
     if let Err(err) = import_project_asset(service, state, &relative_path, false) {
         let _ = std::fs::remove_file(&timeline_path);
         return Err(err);

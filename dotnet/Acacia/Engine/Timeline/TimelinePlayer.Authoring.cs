@@ -5,14 +5,14 @@ public partial class TimelinePlayer
     private AuthoredTimelineSource? _authoredSource;
 
     private sealed record AuthoredTimelineSource(
-        AssetHandle<TimelineDataAsset> Handle,
+        AssetHandle<TimelineAsset> Handle,
         IReadOnlyDictionary<string, Node?>? Nodes,
         IReadOnlyDictionary<string, TimelinePlayer?>? TimeControls,
         IReadOnlyDictionary<string, AssetRef<NodeAsset>>? Assets,
-        IReadOnlyDictionary<string, AssetRef<TimelineDataAsset>>? Timelines);
+        IReadOnlyDictionary<string, AssetRef<TimelineAsset>>? Timelines);
 
     [SerializeField]
-    private AssetRef<TimelineDataAsset> _timelineAsset;
+    private AssetRef<TimelineAsset> _timelineAsset;
 
     [SerializeField]
     private bool _playOnStart;
@@ -31,14 +31,14 @@ public partial class TimelinePlayer
     private Dictionary<string, AssetRef<NodeAsset>>? _assetBindings;
 
     [SerializeField]
-    private Dictionary<string, AssetRef<TimelineDataAsset>>? _timelineBindings;
+    private Dictionary<string, AssetRef<TimelineAsset>>? _timelineBindings;
 #pragma warning restore CS0649
 
     /// <summary>
     /// Authored timeline asset that <see cref="Start"/> loads and binds, unless code already
     /// assigned a timeline with <see cref="SetTimeline"/>.
     /// </summary>
-    public AssetRef<TimelineDataAsset> TimelineAssetRef
+    public AssetRef<TimelineAsset> TimelineAssetRef
     {
         get => _timelineAsset;
         set => _timelineAsset = value;
@@ -74,7 +74,7 @@ public partial class TimelinePlayer
         IReadOnlyDictionary<string, Node?>? nodes,
         IReadOnlyDictionary<string, TimelinePlayer?>? timeControls,
         IReadOnlyDictionary<string, AssetRef<NodeAsset>>? assets,
-        IReadOnlyDictionary<string, AssetRef<TimelineDataAsset>>? timelines)
+        IReadOnlyDictionary<string, AssetRef<TimelineAsset>>? timelines)
     {
         var diagnostics = new List<TimelineValidationDiagnostic>();
         if (!_timelineAsset.IsEmpty && Timeline is null)
@@ -152,11 +152,11 @@ public partial class TimelinePlayer
 
     // Binds only the assignments that resolve; the validator reports every required slot left unbound.
     private static TimelineBindingSet ResolveBindings(
-        TimelineAsset asset,
+        TimelineDefinition asset,
         IReadOnlyDictionary<string, Node?>? nodes,
         IReadOnlyDictionary<string, TimelinePlayer?>? timeControls,
         IReadOnlyDictionary<string, AssetRef<NodeAsset>>? assets,
-        IReadOnlyDictionary<string, AssetRef<TimelineDataAsset>>? timelines,
+        IReadOnlyDictionary<string, AssetRef<TimelineAsset>>? timelines,
         List<TimelineValidationDiagnostic> diagnostics)
     {
         var bindings = new TimelineBindingSet();
@@ -187,8 +187,8 @@ public partial class TimelinePlayer
         return bindings;
     }
 
-    private static TimelineAsset? LoadTimeline(
-        AssetRef<TimelineDataAsset> asset,
+    private static TimelineDefinition? LoadTimeline(
+        AssetRef<TimelineAsset> asset,
         TimelineBindingId? bindingId,
         List<TimelineValidationDiagnostic> diagnostics)
     {
@@ -196,8 +196,8 @@ public partial class TimelinePlayer
         return handle?.Asset.Timeline;
     }
 
-    private static AssetHandle<TimelineDataAsset>? OpenTimeline(
-        AssetRef<TimelineDataAsset> asset,
+    private static AssetHandle<TimelineAsset>? OpenTimeline(
+        AssetRef<TimelineAsset> asset,
         TimelineBindingId? bindingId,
         List<TimelineValidationDiagnostic> diagnostics)
     {

@@ -15,7 +15,7 @@ internal static class TimelineAuthoredDocuments
     /// each transform track type, in the exact text the editor's <c>toml_edit</c> writer produces.
     /// </summary>
     internal const string EditorAuthored = """
-        type = "Timeline"
+        type = "TimelineAsset"
         schema = "acacia.timeline.v1"
         duration = 4
         markers = []
@@ -78,7 +78,7 @@ internal static class TimelineAuthoredDocuments
     /// use the loader schema.
     /// </summary>
     internal const string FullSchema = """
-        type = "Timeline"
+        type = "TimelineAsset"
         schema = "acacia.timeline.v1"
         duration = 4
 
@@ -161,7 +161,7 @@ internal static class TimelineAuthoredDocuments
     /// Every clip covers [0, 2) with a linear curve between two keyframes.
     /// </summary>
     internal const string PropertyTracks = """
-        type = "Timeline"
+        type = "TimelineAsset"
         schema = "acacia.timeline.v1"
         duration = 2
         markers = []
@@ -269,7 +269,7 @@ internal static class TimelineAuthoredDocuments
     /// and leaves the interpolation mode out, as a discrete value only steps.
     /// </summary>
     internal const string DiscreteTracks = """
-        type = "Timeline"
+        type = "TimelineAsset"
         schema = "acacia.timeline.v1"
         duration = 2
         markers = []
@@ -346,7 +346,7 @@ internal static class TimelineAuthoredDocuments
     /// <paramref name="value"/>, and <paramref name="clipSetting"/> as one more line of its clip.
     /// </summary>
     internal static string OneKeyframe(string trackType, string value, string clipSetting = "") => $$"""
-        type = "Timeline"
+        type = "TimelineAsset"
         schema = "acacia.timeline.v1"
         duration = 1
 

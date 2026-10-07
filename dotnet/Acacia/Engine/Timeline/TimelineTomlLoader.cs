@@ -8,7 +8,7 @@ using static Acacia.Engine.Timeline.TimelineTomlReaders;
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
-/// Constructs a <see cref="TimelineAsset"/> from a pre-deserialized dictionary representation
+/// Constructs a <see cref="TimelineDefinition"/> from a pre-deserialized dictionary representation
 /// of the spec section 10 inline TOML schema. The caller is responsible for parsing the TOML
 /// string itself (engine deserializers hand over already-typed maps).
 /// </summary>
@@ -52,15 +52,15 @@ namespace Acacia.Engine.Timeline;
 /// </remarks>
 public static partial class TimelineTomlLoader
 {
-    /// <summary>Construct a <see cref="TimelineAsset"/> from the deserialized timeline block.</summary>
-    public static TimelineAsset Load(IReadOnlyDictionary<string, object?> timeline)
+    /// <summary>Construct a <see cref="TimelineDefinition"/> from the deserialized timeline block.</summary>
+    public static TimelineDefinition Load(IReadOnlyDictionary<string, object?> timeline)
     {
         ArgumentNullException.ThrowIfNull(timeline);
         RejectUnknownKeys(timeline, "schema", "duration", "bindings", "tracks", "markers", "groups");
         string schema = ReadString(timeline, "schema");
-        if (!string.Equals(schema, TimelineAsset.V1Schema, StringComparison.Ordinal))
+        if (!string.Equals(schema, TimelineDefinition.V1Schema, StringComparison.Ordinal))
             throw new FormatException(
-                $"timeline TOML: schema must be '{TimelineAsset.V1Schema}'");
+                $"timeline TOML: schema must be '{TimelineDefinition.V1Schema}'");
         float duration = ReadFloat(timeline, "duration");
 
         var bindings = new List<TimelineBindingSlot>();
@@ -91,7 +91,7 @@ public static partial class TimelineTomlLoader
                 groups.Add(LoadGroup(entry));
         }
 
-        return new TimelineAsset(schema, duration, bindings, tracks, markers, groups);
+        return new TimelineDefinition(schema, duration, bindings, tracks, markers, groups);
     }
 
     private static TimelineBindingSlot LoadBinding(IReadOnlyDictionary<string, object?> entry)

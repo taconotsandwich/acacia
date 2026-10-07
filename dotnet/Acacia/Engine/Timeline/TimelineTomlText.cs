@@ -47,11 +47,11 @@ public static class TimelineTomlText
     }
 
     /// <summary>
-    /// Parse a timeline TOML string and immediately construct the <see cref="TimelineAsset"/>.
+    /// Parse a timeline TOML string and immediately construct the <see cref="TimelineDefinition"/>.
     /// The <paramref name="sectionPath"/> identifies which sub-table to treat as the
     /// timeline root, defaulting to <c>"timeline"</c> for the node-TOML embedding.
     /// </summary>
-    public static TimelineAsset LoadAsset(string toml, string sectionPath = "timeline")
+    public static TimelineDefinition LoadAsset(string toml, string sectionPath = "timeline")
     {
         var root = Parse(toml);
         if (!TryNavigate(root, sectionPath, out var section)

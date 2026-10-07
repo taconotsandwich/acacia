@@ -273,7 +273,7 @@ public class TimelineBlendCoordinatorTests
     /// at every time during the clip range. Using a constant curve sidesteps the lerp math so
     /// the test asserts purely on the blend formula.
     /// </summary>
-    private static TimelineAsset MakeVec3Asset(TrackTypeId id, Vector3 constantValue)
+    private static TimelineDefinition MakeVec3Asset(TrackTypeId id, Vector3 constantValue)
     {
         var curve = new AnimationCurve<Vector3>(
             new[]

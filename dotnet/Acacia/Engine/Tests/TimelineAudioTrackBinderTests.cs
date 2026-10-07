@@ -163,7 +163,7 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
         return player;
     }
 
-    private static TimelineAsset AudioTimeline(params TimelineAudioClip[] clips)
+    private static TimelineDefinition AudioTimeline(params TimelineAudioClip[] clips)
     {
         var track = Track("Cue", BuiltinTrackTypeId.Audio.AsHandle());
         foreach (var clip in clips)

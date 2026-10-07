@@ -91,7 +91,7 @@ public sealed class TimelinePropertyTrackTests : IDisposable
         return lamp;
     }
 
-    private TimelinePlayer Play(TimelineAsset timeline)
+    private TimelinePlayer Play(TimelineDefinition timeline)
     {
         var player = TimelineTestPlayers.Create();
         player.SetTimeline(timeline, new TimelineBindingSet().BindEntity(new TimelineBindingId("Lamp"), _lampEntity));
@@ -99,12 +99,12 @@ public sealed class TimelinePropertyTrackTests : IDisposable
         return player;
     }
 
-    private static TimelineAsset LoadPropertyTracks()
+    private static TimelineDefinition LoadPropertyTracks()
     {
         AssetId id = TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.PropertyTracks);
-        using var handle = Assets.Load(AssetRef<TimelineDataAsset>.From(id));
+        using var handle = Assets.Load(AssetRef<TimelineAsset>.From(id));
         Assert.True(handle.IsLoaded, handle.Error);
-        return Assert.IsType<TimelineAsset>(handle.Asset.Timeline);
+        return Assert.IsType<TimelineDefinition>(handle.Asset.Timeline);
     }
 
     // Every clip of the document runs linearly from time 0 to 2.

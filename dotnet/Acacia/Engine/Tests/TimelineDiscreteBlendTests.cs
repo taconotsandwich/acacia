@@ -221,7 +221,7 @@ public class TimelineDiscreteBlendTests
         return Play(Asset(2f, new[] { track }), weight);
     }
 
-    private static TimelinePlayer Play(TimelineAsset timeline, float weight)
+    private static TimelinePlayer Play(TimelineDefinition timeline, float weight)
     {
         var player = TimelineTestPlayers.Create(weight: weight);
         player.SetTimeline(timeline, RootBindings());

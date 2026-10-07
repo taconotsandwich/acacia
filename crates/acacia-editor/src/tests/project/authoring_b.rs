@@ -424,7 +424,7 @@ fn timeline_inspector_duration_preserves_authored_precision() {
     let relative_path = "assets/timelines/Precise.acaciadata";
     let source = project_dir.join(relative_path);
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
-    std::fs::write(&source, "type = \"Timeline\"\nduration = 1234.5678\n").unwrap();
+    std::fs::write(&source, "type = \"TimelineAsset\"\nduration = 1234.5678\n").unwrap();
     import_project_asset(&service, &mut state, relative_path, false).unwrap();
 
     let asset = state
@@ -481,7 +481,7 @@ fn read_timeline_tracks(source_file: &Path) -> (Vec<TimelineTrackView>, Vec<Time
 #[test]
 fn sample_timeline_table_evaluates_transform_position_curve() {
     let document = r#"
-type = "Timeline"
+type = "TimelineAsset"
 schema = "acacia.timeline.v1"
 duration = 4.0
 bindings = [{ id = "Cube", kind = "Entity", required = true }]
@@ -536,7 +536,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
 #[test]
 fn sample_timeline_table_skips_muted_and_unbound_tracks() {
     let document = r#"
-type = "Timeline"
+type = "TimelineAsset"
 schema = "acacia.timeline.v1"
 duration = 2.0
 
@@ -575,7 +575,7 @@ keyframes = [{ time = 0.0, value = [1.0, 1.0, 1.0] }, { time = 2.0, value = [2.0
 #[test]
 fn sample_timeline_table_evaluates_rotation_quaternion() {
     let document = r#"
-type = "Timeline"
+type = "TimelineAsset"
 schema = "acacia.timeline.v1"
 duration = 2.0
 

@@ -13,7 +13,7 @@ const CUE: &str = "project://audio/cue.wav";
 const MUSIC: &str = "project://audio/music.ogg";
 const GLOW: &str = "project://textures/glow.png";
 
-const AUDIO: &str = r#"type = "Timeline"
+const AUDIO: &str = r#"type = "TimelineAsset"
 schema = "acacia.timeline.v1"
 duration = 4
 markers = []
@@ -60,7 +60,7 @@ name = "Music"
 tracks = ["track-music"]
 "#;
 
-const PLAIN: &str = r#"type = "Timeline"
+const PLAIN: &str = r#"type = "TimelineAsset"
 schema = "acacia.timeline.v1"
 duration = 4
 
@@ -123,7 +123,7 @@ tracks = ["track-position", "track-mode"]
 
 fn keyframes(spark: &str) -> String {
     format!(
-        r#"type = "Timeline"
+        r#"type = "TimelineAsset"
 schema = "acacia.timeline.v1"
 duration = 2
 
@@ -302,7 +302,7 @@ fn audio_clip_sounds_bake_as_asset_ids_and_dependencies() {
 
     assert_eq!(
         analysis.action_variant(),
-        format!("{ACACIADATA_IMPORTER_ALGORITHM}|type:Timeline")
+        format!("{ACACIADATA_IMPORTER_ALGORITHM}|type:TimelineAsset")
     );
     assert_eq!(
         analysis_dependencies(&analysis),
@@ -413,7 +413,7 @@ fn timelines_without_references_bake_like_generic_typed_data() {
 
     assert_eq!(
         analysis.action_variant(),
-        format!("{ACACIADATA_IMPORTER_ALGORITHM}|type:Timeline")
+        format!("{ACACIADATA_IMPORTER_ALGORITHM}|type:TimelineAsset")
     );
     assert!(analysis.asset_dependencies().is_empty());
     assert!(analysis.resolved_asset_references().is_empty());

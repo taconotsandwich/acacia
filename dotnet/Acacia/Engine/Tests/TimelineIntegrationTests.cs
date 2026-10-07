@@ -55,7 +55,7 @@ public class TimelineIntegrationTests
     private static AnimationCurve<Vector3> LinearVec3(Vector3 a, Vector3 b, float duration = 1f) =>
         new(new[] { new Keyframe<Vector3>(0f, a), new Keyframe<Vector3>(duration, b) }, InterpolationMode.Linear);
 
-    private static TimelinePlayer Player(TimelineAsset asset, WrapMode wrapMode = WrapMode.Once)
+    private static TimelinePlayer Player(TimelineDefinition asset, WrapMode wrapMode = WrapMode.Once)
     {
         var player = TimelineTestPlayers.Create(wrapMode: wrapMode);
         player.SetTimeline(asset, RootBindings());

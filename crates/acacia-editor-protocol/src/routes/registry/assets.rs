@@ -97,7 +97,7 @@ route_group! {
         result: "string path",
         requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-timeline")],
         refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["The created file is a typed data asset (type = \"Timeline\") with empty bindings, tracks, markers, and groups.", "The Timeline inspector exposes duration editing and read-only counts."],
+        notes: ["The created file is a typed data asset (type = \"TimelineAsset\") with empty bindings, tracks, markers, and groups.", "The Timeline inspector exposes duration editing and read-only counts."],
     }
     ASSETS_ASSET_IMPORTER_REGISTRY_GET_IMPORTERS => AssetsAssetImporterRegistryGetImporters {
         api: "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",

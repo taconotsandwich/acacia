@@ -119,7 +119,7 @@ public class TimelineDataModelTests
     }
 
     // ---------------------------------------------------------------------
-    // TimelineAsset
+    // TimelineDefinition
     // ---------------------------------------------------------------------
 
     [Fact]
@@ -138,7 +138,7 @@ public class TimelineDataModelTests
             },
             groups: new[] { Group("CameraGroup", "Camera", new[] { new TimelineTrackId("Pos") }) });
 
-        Assert.Equal(TimelineAsset.V1Schema, asset.Schema);
+        Assert.Equal(TimelineDefinition.V1Schema, asset.Schema);
         Assert.Equal(new TimelineBindingId("Root"), asset.Bindings[0].Id);
         Assert.Equal(10f, asset.Duration);
         Assert.Single(asset.Tracks);

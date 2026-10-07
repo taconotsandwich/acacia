@@ -238,7 +238,7 @@ fn create_timeline_asset_exposes_timeline_inspector_section() {
     let relative_path = create_timeline_asset(&service, &mut state, "Opening", 8.5).unwrap();
     assert_eq!(relative_path, "assets/timelines/Opening.acaciadata");
     let source = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
-    assert!(source.contains("type = \"Timeline\""));
+    assert!(source.contains("type = \"TimelineAsset\""));
     assert!(source.contains("duration = 8.5"));
 
     let asset = state
@@ -247,7 +247,7 @@ fn create_timeline_asset_exposes_timeline_inspector_section() {
         .into_iter()
         .find(|asset| asset.path == relative_path)
         .unwrap();
-    assert_eq!(asset.kind, "Timeline");
+    assert_eq!(asset.kind, "TimelineAsset");
     let rows = asset
         .inspector_fields
         .iter()
@@ -428,7 +428,7 @@ fn selected_timeline_view_parses_tracks_and_clips() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"Timeline\"\n\
+        "type = \"TimelineAsset\"\n\
          duration = 4.0\n\n\
          [[tracks]]\n\
          id = \"t0\"\n\
