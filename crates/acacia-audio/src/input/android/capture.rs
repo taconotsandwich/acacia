@@ -25,6 +25,7 @@ pub(super) fn run(
     clock: Arc<DspClock>,
     rate: u32,
     memory: &crate::AudioMemory,
+    buffers: &mut Option<crate::memory::MemoryReservation>,
     stop: &AtomicBool,
     status: &Mutex<AudioInputProcessingStatus>,
     ready: &mut Option<Ready>,
@@ -57,6 +58,20 @@ pub(super) fn run(
         }
     };
     let samples = record.chunk * usize::from(record.channels);
+    // Record::open bounds chunks to 1048576 frames and mono/stereo. These
+    // two payloads are the Java transfer array and the Rust read buffer.
+    *buffers = match memory.reserve(
+        crate::AudioMemoryCategory::Streams,
+        (samples * size_of::<f32>() * 2) as u64,
+    ) {
+        Ok(reservation) => Some(reservation),
+        Err(error) => {
+            if let Some(ready) = ready.take() {
+                let _ = ready.send(Err(error));
+            }
+            return Ok(());
+        }
+    };
     let array = call(env, |env| env.new_float_array(samples))?;
     let timestamp = call(env, |env| {
         env.new_object(

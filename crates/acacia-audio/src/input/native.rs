@@ -231,7 +231,7 @@ fn open_stream(
         clock,
         memory,
     )?;
-    let capture = port::CapturePort::new(writer, session, wake);
+    let capture = port::CapturePort::new(writer, session, wake)?;
     let stream = device::open(
         &device,
         &mut stream_config,

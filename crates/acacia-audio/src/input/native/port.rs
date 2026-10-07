@@ -1,3 +1,5 @@
+use crate::memory::MemoryReservation;
+use crate::{AudioError, AudioMemoryCategory};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -18,6 +20,7 @@ pub(super) struct CapturePort {
     errors: crossbeam_channel::Sender<(u64, cpal::Error)>,
     pending_errors: crossbeam_channel::Receiver<(u64, cpal::Error)>,
     wake: crossbeam_channel::Sender<()>,
+    _reservation: Option<MemoryReservation>,
 }
 
 impl CapturePort {
@@ -25,10 +28,20 @@ impl CapturePort {
         writer: CaptureWriter,
         session: Arc<crate::session::Session>,
         wake: crossbeam_channel::Sender<()>,
-    ) -> Arc<Self> {
+    ) -> Result<Arc<Self>, AudioError> {
+        let shared = writer.shared();
+        // Admit the port and bounded slot array; crossbeam's private channel
+        // bookkeeping is not part of this owned payload calculation.
+        let bytes = size_of::<Self>()
+            + size_of::<[std::sync::atomic::AtomicUsize; 2]>()
+            + 8 * size_of::<(AtomicU64, (u64, cpal::Error))>();
+        let reservation = shared
+            .memory()
+            .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
+            .transpose()?;
         let (errors, pending_errors) = crossbeam_channel::bounded(8);
-        Arc::new(Self {
-            shared: writer.shared(),
+        Ok(Arc::new(Self {
+            shared,
             format: writer.format(),
             writer: Mutex::new((writer, session.capture_epoch())),
             device_epoch: AtomicU64::new(session.device_epoch()),
@@ -39,7 +52,8 @@ impl CapturePort {
             errors,
             pending_errors,
             wake,
-        })
+            _reservation: reservation,
+        }))
     }
 
     pub(super) fn next_id(&self) -> u64 {

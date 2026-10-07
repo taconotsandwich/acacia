@@ -69,6 +69,9 @@ pub(super) fn open(
         .name("acacia-audio-input".into())
         .spawn(move || {
             let mut ready = Some(ready);
+            // Keep the transfer reservation until leaving the JNI scope has
+            // released its local array references, including startup failures.
+            let mut buffers = None;
             let result = with_activity(|env, activity| {
                 Ok(capture::run(
                     env,
@@ -77,6 +80,7 @@ pub(super) fn open(
                     clock,
                     sample_rate,
                     &memory,
+                    &mut buffers,
                     &worker_stop,
                     &worker_status,
                     &mut ready,
