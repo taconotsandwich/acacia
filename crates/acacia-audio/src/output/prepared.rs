@@ -26,7 +26,7 @@ struct Block {
 }
 
 pub(super) struct PreparedConsumer {
-    pub(super) mix_layout: Arc<crate::SpeakerLayout>,
+    pub(super) mix_layout: Arc<crate::mixer::prepared_layout::PreparedLayout>,
     ready: rtrb::Consumer<Box<Block>>,
     recycled: rtrb::Producer<Box<Block>>,
     current: Option<Box<Block>>,

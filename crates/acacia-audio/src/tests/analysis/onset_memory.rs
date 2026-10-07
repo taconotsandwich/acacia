@@ -74,6 +74,7 @@ fn onset_replacement_preserves_the_live_tap_on_budget_or_queue_failure() {
     let state = AudioState::new(sender.clone(), &config);
     let memory = state.memory();
     let mut mixer = AudioMixer::new(&state, &config).unwrap();
+    let baseline = memory.usage(None).reserved_bytes;
     let options = OnsetOptions::default();
     mixer.start_onset(BusId(0), &options).unwrap();
     let old = receiver.try_recv().unwrap();
@@ -110,5 +111,7 @@ fn onset_replacement_preserves_the_live_tap_on_budget_or_queue_failure() {
     assert!(!mixer.onset_running(BusId(0)));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     drop(replacement);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    drop(mixer);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

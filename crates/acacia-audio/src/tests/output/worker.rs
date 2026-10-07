@@ -19,7 +19,7 @@ fn worker_refusal_keeps_manual_output_usable_and_retry_releases_its_context() {
         None,
     )
     .unwrap();
-    let memory = &control.memory;
+    let memory = control.memory.clone();
     let before = memory.usage(None).reserved_bytes;
     memory.set_limit(None, before).unwrap();
     assert!(
@@ -38,5 +38,8 @@ fn worker_refusal_keeps_manual_output_usable_and_retry_releases_its_context() {
     stream.access.render_into(&mut [0.0; 16]).unwrap();
     assert_eq!(stream.access.clock.current_samples(), 16);
     drop(stream);
+    let retained = memory.usage(None).reserved_bytes;
+    assert!(retained > 0 && retained < before);
+    drop(control);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

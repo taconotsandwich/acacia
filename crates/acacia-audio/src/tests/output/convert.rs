@@ -62,7 +62,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
             )
             .unwrap();
             producer.activate();
-            assert_eq!(*consumer.mix_layout, layout);
+            assert_eq!(**consumer.mix_layout, layout);
             sender
                 .try_send(RuntimeAudioCommand {
                     generation,

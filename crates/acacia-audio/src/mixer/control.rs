@@ -15,7 +15,7 @@ pub(crate) struct RenderResources {
     pub meters: Arc<[Arc<BusMeter>]>,
     pub limits: RenderLimits,
     pub sample_rate: u32,
-    pub mix_layout: Arc<crate::SpeakerLayout>,
+    pub mix_layout: Arc<crate::mixer::prepared_layout::PreparedLayout>,
 }
 
 #[derive(Debug, Clone)]
@@ -199,17 +199,21 @@ impl AudioMixer {
 
     pub fn new(state: &AudioState, config: &AudioConfig) -> Result<Self, AudioError> {
         let layout = GraphLayout::from_config(config)?;
-        let resources = state.render_resources().unwrap_or_else(|| RenderResources {
-            meters: (0..layout.routes.len())
-                .map(|_| Arc::new(BusMeter::default()))
-                .collect(),
-            limits: RenderLimits::new(
-                config.buffer_size as usize,
-                config.resolved_mix_layout(2).channels(),
-            ),
-            mix_layout: Arc::new(config.resolved_mix_layout(2)),
-            sample_rate: config.sample_rate,
-        });
+        let resources = match state.render_resources() {
+            Some(resources) => resources,
+            None => {
+                let mix_layout =
+                    super::prepared_layout::PreparedLayout::from_config(config, &state.memory())?;
+                RenderResources {
+                    meters: (0..layout.routes.len())
+                        .map(|_| Arc::new(BusMeter::default()))
+                        .collect(),
+                    limits: RenderLimits::new(config.buffer_size as usize, mix_layout.channels()),
+                    mix_layout,
+                    sample_rate: config.sample_rate,
+                }
+            }
+        };
         let buses = layout
             .routes
             .iter()

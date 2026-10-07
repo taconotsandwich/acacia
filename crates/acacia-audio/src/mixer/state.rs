@@ -144,7 +144,7 @@ pub struct MixerEngine {
     pub scheduled_voices: ScheduledTable,
     render_limits: RenderLimits,
     output_sample_rate: u32,
-    mix_layout: Arc<crate::SpeakerLayout>,
+    mix_layout: Arc<crate::mixer::prepared_layout::PreparedLayout>,
     render_scratch: RenderScratch,
     spatial_voices: Box<[crate::spatial::voice::SpatialVoiceState]>,
     voice_ranking: Vec<(usize, f32)>,
@@ -213,7 +213,7 @@ impl MixerEngine {
         local_reclaim_rx: Option<ReclaimReceiver>,
         memory: &crate::AudioMemory,
     ) -> Result<Self, crate::AudioError> {
-        let mix_layout = Arc::new(config.resolved_mix_layout(2));
+        let mix_layout = super::prepared_layout::PreparedLayout::from_config(config, memory)?;
         let limits = RenderLimits::new(config.buffer_size as usize, mix_layout.channels());
         let render_scratch = RenderScratch::new(limits, memory)?;
         let master_id = BusId(0);
@@ -276,10 +276,10 @@ impl MixerEngine {
         let limits = limits.normalized();
         let change_layout = self.mix_layout.channels() != limits.out_channels;
         let mix_layout = if change_layout {
-            Arc::new(
-                crate::SpeakerLayout::for_channels(limits.out_channels as u16)
-                    .expect("bounded mixer channels"),
-            )
+            super::prepared_layout::PreparedLayout::for_channels(
+                limits.out_channels as u16,
+                self.render_scratch.memory(),
+            )?
         } else {
             Arc::clone(&self.mix_layout)
         };

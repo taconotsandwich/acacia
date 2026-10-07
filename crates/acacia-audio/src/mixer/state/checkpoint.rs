@@ -154,7 +154,7 @@ impl MixerEngine {
     ) -> Result<(), AudioError> {
         if state.limits != self.render_limits
             || state.sample_rate != self.output_sample_rate
-            || state.layout != *self.mix_layout
+            || state.layout != **self.mix_layout
             || state.spatializer != self.spatializer
             || state.active.len() != self.active_voices.slots().len()
             || state.scheduled.len() != self.scheduled_voices.slots().len()

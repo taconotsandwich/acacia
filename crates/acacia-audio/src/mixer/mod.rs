@@ -12,6 +12,7 @@ pub(crate) mod effect_meter;
 pub(crate) mod graph;
 pub mod limits;
 pub mod meter;
+pub(crate) mod prepared_layout;
 mod profile;
 pub(crate) mod reclaim;
 pub(crate) mod sidechain;

@@ -119,6 +119,7 @@ fn spectral_replacement_needs_overlap_headroom_and_queue_failure_preserves_the_l
         let state = AudioState::new(sender.clone(), &config);
         let memory = state.memory();
         let mut mixer = AudioMixer::new(&state, &config).unwrap();
+        let baseline = memory.usage(None).reserved_bytes;
         start(&mut mixer, constant_q).unwrap();
         let old = receiver.try_recv().unwrap();
         let retained = memory.usage(None).reserved_bytes;
@@ -155,6 +156,8 @@ fn spectral_replacement_needs_overlap_headroom_and_queue_failure_preserves_the_l
         assert!(!running(&mixer, constant_q));
         assert_eq!(memory.usage(None).reserved_bytes, retained);
         drop(replacement);
+        assert_eq!(memory.usage(None).reserved_bytes, baseline);
+        drop(mixer);
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
 }

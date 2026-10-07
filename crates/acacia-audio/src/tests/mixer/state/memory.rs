@@ -109,8 +109,14 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
         .unwrap();
     let next = memory.usage(None).reserved_bytes;
     assert!(next > retained);
-    assert!(memory.usage(None).peak_bytes >= retained + next);
+    // The previous layout is shared by this observer and already counted in next.
+    let layout_bytes =
+        crate::memory::arc_storage_bytes::<crate::mixer::prepared_layout::PreparedLayout>() as u64
+            + layout.speakers().unwrap().len() as u64 * size_of::<crate::Speaker>() as u64;
+    assert!(memory.usage(None).peak_bytes >= retained + next - layout_bytes);
     drop(mixer);
+    assert_eq!(memory.usage(None).reserved_bytes, layout_bytes);
+    drop(layout);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
 
@@ -206,9 +212,12 @@ fn mixer_layout_candidates_release_storage_when_later_scratch_admission_fails() 
     mixer.prepare_render(limits, config.sample_rate).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     let temporary = AudioMemory::default();
-    let candidate = SpeakerOutput::new(&crate::SpeakerLayout::stereo(), &temporary).unwrap();
+    let candidate_layout =
+        crate::mixer::prepared_layout::PreparedLayout::for_channels(2, &temporary).unwrap();
+    let candidate = SpeakerOutput::new(&candidate_layout, &temporary).unwrap();
     let headroom = temporary.usage(None).peak_bytes;
     drop(candidate);
+    drop(candidate_layout);
     assert_eq!(temporary.usage(None).reserved_bytes, 0);
     memory
         .set_limit(Some(AudioMemoryCategory::Dsp), retained + headroom)
@@ -221,6 +230,35 @@ fn mixer_layout_candidates_release_storage_when_later_scratch_admission_fails() 
     assert_eq!(mixer.render_limits, limits);
     assert!(Arc::ptr_eq(&mixer.mix_layout, &layout));
     assert_eq!(mixer.render_scratch.decoded.as_ptr(), decoded);
+    drop(layout);
     drop(mixer);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn render_resources_keep_the_old_layout_budget_after_mixer_replacement_and_drop() {
+    let config = AudioConfig {
+        buffer_size: 8,
+        physical_voices: 1,
+        virtual_voices: 4,
+        mix_layout: Some(crate::SpeakerLayout::mono()),
+        ..Default::default()
+    };
+    let memory = AudioMemory::default();
+    let mut mixer =
+        MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
+    let resources = mixer.render_resources();
+    let cloned = resources.clone();
+    mixer
+        .prepare_render(RenderLimits::new(8, 2), 48_000)
+        .unwrap();
+    assert_eq!(resources.mix_layout.layout(), &crate::SpeakerLayout::mono());
+    assert_eq!(mixer.mix_layout.layout(), &crate::SpeakerLayout::stereo());
+    drop(mixer);
+    let retained = memory.usage(None).reserved_bytes;
+    assert!(retained > 0);
+    drop(resources);
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    drop(cloned);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

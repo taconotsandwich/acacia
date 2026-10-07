@@ -24,8 +24,12 @@ fn refused_output_replacement_preserves_published_resources_and_playback() {
     )
     .unwrap();
     let required = probe.memory.usage(None).reserved_bytes;
+    let probe_memory = probe.memory.clone();
     drop(measured);
-    assert_eq!(probe.memory.usage(None).reserved_bytes, 0);
+    let retained = probe_memory.usage(None).reserved_bytes;
+    assert!(retained > 0 && retained < required);
+    drop(probe);
+    assert_eq!(probe_memory.usage(None).reserved_bytes, 0);
 
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
@@ -98,7 +102,10 @@ fn refused_output_replacement_preserves_published_resources_and_playback() {
     assert_eq!(resources.clock.current_samples(), 6);
     drop(next);
     drop(stream);
-    assert_eq!(control.memory.usage(None).reserved_bytes, 0);
+    let memory = control.memory.clone();
+    assert!(memory.usage(None).reserved_bytes > 0);
+    drop((previous, retained, published, control));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
 
 #[test]

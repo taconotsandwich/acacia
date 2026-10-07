@@ -105,7 +105,7 @@ impl AudioState {
 
     pub fn mix_layout(&self) -> Option<crate::SpeakerLayout> {
         self.render_resources()
-            .map(|resources| resources.mix_layout.as_ref().clone())
+            .map(|resources| resources.mix_layout.layout().clone())
     }
 
     /// The renderer's fixed rate and channel count, including offline output.

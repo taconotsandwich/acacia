@@ -77,21 +77,26 @@ fn fixed_tap_admission_and_replacement_roll_back_without_disturbing_the_live_tap
             let state = AudioState::new(sender.clone(), &config);
             let mut mixer = AudioMixer::new(&state, &config).unwrap();
             let memory = state.memory();
-            memory.set_limit(category, 0).unwrap();
+            let baseline = memory.usage(None).reserved_bytes;
+            memory
+                .set_limit(category, memory.usage(category).reserved_bytes)
+                .unwrap();
             assert!(matches!(
                 start(&mut mixer, loudness),
                 Err(AudioError::MemoryBudget { .. })
             ));
             assert!(receiver.is_empty());
             assert!(!running(&mixer, loudness));
-            assert_eq!(memory.usage(None).reserved_bytes, 0);
+            assert_eq!(memory.usage(None).reserved_bytes, baseline);
 
             memory.set_limit(category, u64::MAX).unwrap();
             start(&mut mixer, loudness).unwrap();
             let command = receiver.try_recv().unwrap();
             let retained = memory.usage(None).reserved_bytes;
-            assert!(retained > 0);
-            memory.set_limit(category, retained).unwrap();
+            assert!(retained > baseline);
+            memory
+                .set_limit(category, memory.usage(category).reserved_bytes)
+                .unwrap();
             assert!(matches!(
                 start(&mut mixer, loudness),
                 Err(AudioError::MemoryBudget { .. })
@@ -123,6 +128,8 @@ fn fixed_tap_admission_and_replacement_roll_back_without_disturbing_the_live_tap
             assert!(!running(&mixer, loudness));
             assert_eq!(memory.usage(None).reserved_bytes, retained);
             drop(command);
+            assert_eq!(memory.usage(None).reserved_bytes, baseline);
+            drop(mixer);
             assert_eq!(memory.usage(None).reserved_bytes, 0);
         }
     }

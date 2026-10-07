@@ -48,7 +48,7 @@ impl Serialize for BorrowedMixerState<'_> {
             groups: &[] as &[crate::RecordedGroupCheckpoint],
             transitions: Transitions(mixer),
             limits: mixer.render_limits,
-            layout: mixer.mix_layout.as_ref(),
+            layout: mixer.mix_layout.layout(),
             sample_rate: mixer.output_sample_rate,
             spatializer: mixer.spatializer,
             master_id: mixer.master_id,

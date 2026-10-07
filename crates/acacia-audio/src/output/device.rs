@@ -36,7 +36,7 @@ pub(super) struct DeviceConsumer {
     clock: Arc<DspClock>,
     pub(super) format: crate::AudioPcmFormat,
     pub(super) memory: crate::AudioMemory,
-    mix_layout: Arc<crate::SpeakerLayout>,
+    mix_layout: Arc<crate::mixer::prepared_layout::PreparedLayout>,
     diagnostics: AudioDiagnostics,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) watch: crate::session::Watch,
