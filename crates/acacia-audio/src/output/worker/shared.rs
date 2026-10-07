@@ -1,4 +1,4 @@
-use super::OutputAccess;
+use super::{OutputAccess, control::WorkerControl};
 use crossbeam_utils::atomic::AtomicCell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -36,7 +36,8 @@ unsafe extern "C" {
 /// What a render worker pumps until its owner stops it.
 struct ProducerState {
     output: Arc<OutputAccess>,
-    stopped: Arc<AtomicBool>,
+    control: Arc<WorkerControl>,
+    _reservation: crate::memory::MemoryReservation,
 }
 
 /// Render workers that may still enter WASM, at most one per slot.
@@ -66,12 +67,23 @@ fn release(slot: usize) {
 
 pub(crate) struct RenderWorker {
     producer: AudioProducer,
-    stopped: Arc<AtomicBool>,
-    failed: Arc<AtomicBool>,
+    control: Arc<WorkerControl>,
 }
 
 impl RenderWorker {
     pub(in crate::output) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
+        let preparation_error = |error: crate::AudioError| {
+            cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
+        };
+        let reservation = output
+            .consumer
+            .memory
+            .reserve(
+                crate::AudioMemoryCategory::Streams,
+                size_of::<ProducerState>() as u64,
+            )
+            .map_err(preparation_error)?;
+        let control = WorkerControl::new(&output.consumer.memory).map_err(preparation_error)?;
         output.pump();
         let Some(slot) = PRODUCERS.iter().position(|slot| {
             slot.claimed
@@ -85,10 +97,10 @@ impl RenderWorker {
                 ),
             ));
         };
-        let stopped = Arc::new(AtomicBool::new(false));
         PRODUCERS[slot].producer.store(Some(Box::new(ProducerState {
             output,
-            stopped: Arc::clone(&stopped),
+            control: Arc::clone(&control),
+            _reservation: reservation,
         })));
         let worker = match run_audio_producer(
             &IMPORT_META.with(ImportMeta::url),
@@ -108,30 +120,27 @@ impl RenderWorker {
             }
         };
         let done = worker.done();
-        let failed = Arc::new(AtomicBool::new(false));
-        let failure = failed.clone();
-        let closing = stopped.clone();
+        let closing = control.clone();
         wasm_bindgen_futures::spawn_local(async move {
             // JS settles this promise only once the worker can no longer enter
             // WASM. Keep the slot claimed until then.
             let result = wasm_bindgen_futures::JsFuture::from(done).await;
             release(slot);
-            if !closing.load(Ordering::Acquire)
+            if !closing.stopped.load(Ordering::Acquire)
                 && let Err(error) = result
             {
-                failure.store(true, Ordering::Release);
+                closing.failed.store(true, Ordering::Release);
                 web_sys::console::error_1(&format!("audio producer stopped: {error:?}").into());
             }
         });
         Ok(Self {
             producer: worker,
-            stopped,
-            failed,
+            control,
         })
     }
 
     pub(in crate::output) fn has_failed(&self) -> bool {
-        self.failed.load(Ordering::Acquire)
+        self.control.failed.load(Ordering::Acquire)
     }
 
     pub(in crate::output) fn startup_ready(&self) -> js_sys::Promise {
@@ -139,7 +148,7 @@ impl RenderWorker {
     }
 
     pub(in crate::output) fn shutdown(&mut self) {
-        self.stopped.store(true, Ordering::Release);
+        self.control.stopped.store(true, Ordering::Release);
         self.producer.stop();
     }
 }
@@ -156,7 +165,7 @@ pub fn pump_audio_producer(slot: usize) -> bool {
     let Some(state) = slot.producer.take() else {
         return false;
     };
-    let running = !state.stopped.load(Ordering::Acquire);
+    let running = !state.control.stopped.load(Ordering::Acquire);
     if running {
         state.output.pump();
     }

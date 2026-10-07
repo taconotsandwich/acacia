@@ -1,9 +1,15 @@
 use super::OutputAccess;
 use std::sync::Arc;
 
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(feature = "web-worklet", target_feature = "atomics")
+))]
+mod control;
+
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) struct RenderWorker {
-    stopped: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    control: Arc<control::WorkerControl>,
     thread: Option<std::thread::JoinHandle<()>>,
     output: Arc<OutputAccess>,
 }
@@ -11,13 +17,12 @@ pub(super) struct RenderWorker {
 #[cfg(not(target_arch = "wasm32"))]
 impl RenderWorker {
     pub(super) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
-        use std::sync::{
-            Arc,
-            atomic::{AtomicBool, Ordering},
-        };
+        use std::sync::atomic::Ordering;
+        let control = control::WorkerControl::new(&output.consumer.memory).map_err(|error| {
+            cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
+        })?;
         output.pump();
-        let stopped = Arc::new(AtomicBool::new(false));
-        let closing = Arc::clone(&stopped);
+        let closing = Arc::clone(&control);
         let rendering = Arc::clone(&output);
         let thread = std::thread::Builder::new()
             .name("acacia-audio-render".into())
@@ -37,7 +42,7 @@ impl RenderWorker {
                         eprintln!("audio render worker QoS request failed: {status}");
                     }
                 }
-                while !closing.load(Ordering::Acquire) {
+                while !closing.stopped.load(Ordering::Acquire) {
                     rendering.pump();
                     std::thread::sleep(std::time::Duration::from_millis(1));
                 }
@@ -46,7 +51,7 @@ impl RenderWorker {
                 cpal::Error::with_message(cpal::ErrorKind::Other, error.to_string())
             })?;
         Ok(Self {
-            stopped,
+            control,
             thread: Some(thread),
             output,
         })
@@ -68,7 +73,8 @@ impl RenderWorker {
     }
 
     pub(super) fn shutdown(&mut self) {
-        self.stopped
+        self.control
+            .stopped
             .store(true, std::sync::atomic::Ordering::Release);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
@@ -150,3 +156,7 @@ impl Drop for RenderWorker {
         self.shutdown();
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "../tests/output/worker.rs"]
+mod tests;
