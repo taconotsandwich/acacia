@@ -55,6 +55,7 @@ fn an_existing_capture_follows_manual_mode_and_retains_pause_semantics() {
             buffer_ms: 1,
             ..float_options()
         },
+        None,
     )
     .unwrap();
     let block = clip(BLOCK);

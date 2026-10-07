@@ -6,8 +6,6 @@
 //! Real-time rendering never allocates or blocks: a full ring drops frames
 //! and counts them. Manual rendering waits for the writer to free capacity.
 
-use std::fs::File;
-use std::io::BufWriter;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -19,6 +17,7 @@ use crate::AudioError;
 use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition, RecordedFileWrite};
 
 mod manual;
+mod memory;
 mod replay;
 mod snapshot;
 mod wave;
@@ -80,6 +79,7 @@ struct CaptureShared {
     stop: AtomicBool,
     finished: AtomicBool,
     error: Mutex<Option<String>>,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl CaptureShared {
@@ -107,6 +107,8 @@ pub(crate) struct CaptureTap {
     sample_rate: u32,
     shared: Arc<CaptureShared>,
     manual: Option<manual::WriterWait>,
+    _ring_reservation: Option<Arc<crate::memory::MemoryReservation>>,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl AudioAnalyzer for CaptureTap {
@@ -241,20 +243,40 @@ pub(crate) fn start(
     layout: &crate::SpeakerLayout,
     clock: Arc<crate::DspClock>,
     options: &AudioCaptureOptions,
+    memory: Option<&crate::AudioMemory>,
 ) -> Result<(CaptureTap, CaptureHandle), AudioError> {
     let sample_rate = clock.sample_rate();
     validate(options, sample_rate)?;
-    let (writer, order) = wave::create(path, layout, sample_rate, options.format)?;
+    wave::byte_rate(layout, sample_rate, options.format)?;
     let capacity = usize::try_from(u64::from(options.buffer_ms) * u64::from(sample_rate) / 1000)
         .map_err(|_| storage_error())?;
-    let (mut tap, consumer) = pair(layout, sample_rate, options, capacity)?;
+    let samples = capacity
+        .max(1)
+        .checked_mul(layout.channels())
+        .ok_or_else(storage_error)?;
+    let mut worker_reservation = memory::writer(memory, samples, layout.channels())?;
+    let (mut tap, consumer) = pair(layout, sample_rate, options, capacity, memory)?;
+    let (writer, order) = wave::create(
+        path,
+        layout,
+        sample_rate,
+        options.format,
+        worker_reservation
+            .as_mut()
+            .map(|reservation| reservation.split(wave::BUFFER_BYTES as u64)),
+    )?;
+    let buffers = memory::WriterBuffers {
+        samples: vec![0.0; samples],
+        order,
+        _reservation: worker_reservation,
+    };
     let shared = Arc::clone(&tap.shared);
     let format = options.format;
     let thread_shared = Arc::clone(&shared);
     let (progress, ready) = std::sync::mpsc::sync_channel(1);
     let writer = std::thread::Builder::new()
         .name("acacia-audio-capture".into())
-        .spawn(move || write_all(writer, consumer, &thread_shared, format, &order, progress))?;
+        .spawn(move || write_all(writer, consumer, &thread_shared, format, buffers, progress))?;
     tap.manual = Some(manual::WriterWait::new(
         clock,
         writer.thread().clone(),
@@ -274,7 +296,8 @@ fn pair(
     sample_rate: u32,
     options: &AudioCaptureOptions,
     capacity: usize,
-) -> Result<(CaptureTap, rtrb::Consumer<f32>), AudioError> {
+    memory: Option<&crate::AudioMemory>,
+) -> Result<(CaptureTap, memory::Consumer), AudioError> {
     validate(options, sample_rate)?;
     let channels = layout.channels();
     let samples = capacity
@@ -282,6 +305,7 @@ fn pair(
         .checked_mul(channels)
         .filter(|samples| *samples <= isize::MAX as usize / size_of::<f32>())
         .ok_or_else(storage_error)?;
+    let reservations = memory::Pair::new(memory, samples)?;
     let (producer, consumer) = rtrb::RingBuffer::new(samples);
     Ok((
         CaptureTap {
@@ -293,10 +317,18 @@ fn pair(
             producer,
             channels,
             sample_rate,
-            shared: Arc::new(CaptureShared::default()),
+            shared: Arc::new(CaptureShared {
+                _reservation: reservations.shared,
+                ..Default::default()
+            }),
             manual: None,
+            _ring_reservation: reservations.ring.clone(),
+            _reservation: reservations.tap,
         },
-        consumer,
+        memory::Consumer {
+            inner: consumer,
+            _reservation: reservations.ring,
+        },
     ))
 }
 
@@ -333,15 +365,14 @@ fn wav_error(error: hound::Error) -> AudioError {
 /// The writer thread: drain the ring into the file until told to stop or
 /// the tap is gone, then write the header.
 fn write_all(
-    mut writer: hound::WavWriter<BufWriter<File>>,
-    mut consumer: rtrb::Consumer<f32>,
+    mut writer: wave::Writer,
+    mut consumer: memory::Consumer,
     shared: &CaptureShared,
     format: AudioCaptureFormat,
-    order: &[usize],
+    mut buffers: memory::WriterBuffers,
     progress: std::sync::mpsc::SyncSender<()>,
 ) {
-    let channels = order.len();
-    let mut scratch = vec![0.0_f32; consumer.buffer().capacity()];
+    let channels = buffers.order.len();
     let mut frames = 0_u64;
     let written = loop {
         let stopping = shared.stop.load(Ordering::Acquire);
@@ -353,9 +384,9 @@ fn write_all(
             std::thread::park_timeout(WRITER_NAP);
             continue;
         }
-        let (popped, _) = consumer.pop_partial_slice(&mut scratch[..samples]);
+        let (popped, _) = consumer.pop_partial_slice(&mut buffers.samples[..samples]);
         let _ = progress.try_send(());
-        if let Err(error) = write_samples(&mut writer, popped, format, order) {
+        if let Err(error) = write_samples(&mut writer, popped, format, &buffers.order) {
             break Err(error);
         }
         frames += (samples / channels) as u64;
@@ -368,7 +399,7 @@ fn write_all(
 }
 
 fn write_samples(
-    writer: &mut hound::WavWriter<BufWriter<File>>,
+    writer: &mut wave::Writer,
     samples: &[f32],
     format: AudioCaptureFormat,
     order: &[usize],

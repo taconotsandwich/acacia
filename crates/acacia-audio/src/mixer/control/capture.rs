@@ -36,6 +36,7 @@ impl AudioMixer {
             &self.resources.mix_layout,
             Arc::clone(&self.clock),
             options,
+            Some(&self.memory),
         )?;
         let sent = self.sender.send(AudioCommand::SetBusAnalyzer {
             bus,

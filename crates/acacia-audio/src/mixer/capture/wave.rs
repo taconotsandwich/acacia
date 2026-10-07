@@ -1,5 +1,5 @@
-use std::fs::File;
-use std::io::{BufWriter, Write};
+use std::fs::{File, OpenOptions};
+use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use super::{AudioCaptureFormat, wav_error};
@@ -10,20 +10,15 @@ pub(super) fn create(
     layout: &SpeakerLayout,
     rate: u32,
     format: AudioCaptureFormat,
-) -> Result<(hound::WavWriter<BufWriter<File>>, Vec<usize>), AudioError> {
+    reservation: Option<crate::memory::MemoryReservation>,
+) -> Result<(Writer, Vec<usize>), AudioError> {
     let channels = layout.channels() as u16;
     let (bits, encoding) = match format {
         AudioCaptureFormat::Int16 => (16u16, 1u32),
         AudioCaptureFormat::Float32 => (32, 3),
     };
     let block_align = channels * (bits / 8);
-    let byte_rate = rate
-        .checked_mul(u32::from(block_align))
-        .filter(|_| rate > 0)
-        .ok_or(AudioError::InvalidParameter {
-            name: "sample_rate",
-            reason: "must fit the WAVE byte rate",
-        })?;
+    let byte_rate = byte_rate(layout, rate, format)?;
     let mut order: Vec<usize> = (0..usize::from(channels)).collect();
     let mask = layout.speakers().map_or(0u32, |speakers| {
         order.sort_unstable_by_key(|index| speakers[*index] as u8);
@@ -51,6 +46,67 @@ pub(super) fn create(
     header[44..48].copy_from_slice(&encoding.to_le_bytes());
     header[48..60].copy_from_slice(&[0, 0, 16, 0, 128, 0, 0, 170, 0, 56, 155, 113]);
     header[60..64].copy_from_slice(b"data");
-    File::create(path)?.write_all(&header)?;
-    Ok((hound::WavWriter::append(path).map_err(wav_error)?, order))
+    let mut file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(path)?;
+    file.write_all(&header)?;
+    file.seek(SeekFrom::Start(0))?;
+    let stream = Stream {
+        writer: BufWriter::with_capacity(BUFFER_BYTES, file),
+        _reservation: reservation,
+    };
+    Ok((
+        hound::WavWriter::new_append(stream).map_err(wav_error)?,
+        order,
+    ))
+}
+
+pub(super) const BUFFER_BYTES: usize = 8192;
+pub(super) type Writer = hound::WavWriter<Stream>;
+
+pub(super) fn byte_rate(
+    layout: &SpeakerLayout,
+    rate: u32,
+    format: AudioCaptureFormat,
+) -> Result<u32, AudioError> {
+    let sample_bytes = match format {
+        AudioCaptureFormat::Int16 => 2,
+        AudioCaptureFormat::Float32 => 4,
+    };
+    rate.checked_mul(layout.channels() as u32 * sample_bytes)
+        .filter(|_| rate > 0)
+        .ok_or(AudioError::InvalidParameter {
+            name: "sample_rate",
+            reason: "must fit the WAVE byte rate",
+        })
+}
+
+pub(super) struct Stream {
+    writer: BufWriter<File>,
+    _reservation: Option<crate::memory::MemoryReservation>,
+}
+
+impl Read for Stream {
+    fn read(&mut self, output: &mut [u8]) -> std::io::Result<usize> {
+        self.writer.flush()?;
+        self.writer.get_mut().read(output)
+    }
+}
+
+impl Write for Stream {
+    fn write(&mut self, input: &[u8]) -> std::io::Result<usize> {
+        self.writer.write(input)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.writer.flush()
+    }
+}
+
+impl Seek for Stream {
+    fn seek(&mut self, position: SeekFrom) -> std::io::Result<u64> {
+        self.writer.seek(position)
+    }
 }

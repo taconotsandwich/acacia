@@ -1,7 +1,7 @@
 use super::*;
 
 pub(crate) struct ReplayCapture {
-    consumer: rtrb::Consumer<f32>,
+    consumer: memory::Consumer,
     shared: Arc<CaptureShared>,
     layout: crate::SpeakerLayout,
     sample_rate: u32,
@@ -15,7 +15,7 @@ impl ReplayCapture {
         options: &AudioCaptureOptions,
         capacity: usize,
     ) -> Result<(CaptureTap, Self), AudioError> {
-        let (tap, consumer) = pair(layout, sample_rate, options, capacity)?;
+        let (tap, consumer) = pair(layout, sample_rate, options, capacity, None)?;
         let output = Self {
             consumer,
             shared: Arc::clone(&tap.shared),
@@ -27,7 +27,8 @@ impl ReplayCapture {
     }
 
     pub(crate) fn export(&mut self, path: &Path) -> Result<AudioCaptureStatus, AudioError> {
-        let (mut writer, order) = wave::create(path, &self.layout, self.sample_rate, self.format)?;
+        let (mut writer, order) =
+            wave::create(path, &self.layout, self.sample_rate, self.format, None)?;
         let count = self.consumer.slots();
         let chunk = self
             .consumer

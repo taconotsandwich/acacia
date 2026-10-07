@@ -334,6 +334,7 @@ fn paused_and_finished_taps_do_not_allocate_or_accept_more_audio() {
         &crate::SpeakerLayout::stereo(),
         Arc::new(crate::DspClock::new(RATE)),
         &float_options(),
+        None,
     )
     .unwrap();
     let block = clip(BLOCK);
@@ -412,6 +413,7 @@ fn the_tap_never_allocates_on_the_callback() {
         &crate::SpeakerLayout::stereo(),
         Arc::new(crate::DspClock::new(RATE)),
         &options,
+        None,
     )
     .unwrap();
     let block = clip(BLOCK);
@@ -441,6 +443,7 @@ fn a_block_of_another_shape_is_dropped() {
         &crate::SpeakerLayout::stereo(),
         Arc::new(crate::DspClock::new(RATE)),
         &float_options(),
+        None,
     )
     .unwrap();
     tap.analyze(&[0.5; 6], 3, RATE, 0);

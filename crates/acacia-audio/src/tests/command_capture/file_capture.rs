@@ -179,6 +179,7 @@ fn command_capture_replays_empty_stopped_paused_and_mismatched_file_taps() {
             &layout,
             run.audio.clock_handle(),
             &AudioCaptureOptions::default(),
+            None,
         )
         .unwrap();
         crate::mixer::analysis::AudioAnalyzer::reset(&mut tap);
@@ -228,6 +229,7 @@ fn command_capture_rejects_invalid_file_recipes_and_incomplete_write_decisions()
         &SpeakerLayout::stereo(),
         run.audio.clock_handle(),
         &AudioCaptureOptions::default(),
+        None,
     )
     .unwrap();
     run.audio
@@ -333,6 +335,7 @@ fn command_capture_file_observation_exhaustion_preserves_native_writing() {
             buffer_ms: 1,
             ..Default::default()
         },
+        None,
     )
     .unwrap();
     run.audio
@@ -367,6 +370,7 @@ fn command_capture_file_start_validates_wave_rate_before_allocating_the_ring() {
                     format,
                     buffer_ms: u32::MAX
                 },
+                None,
             ),
             Err(AudioError::InvalidParameter {
                 name: "sample_rate",
