@@ -90,6 +90,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                     channels: 2,
                 },
                 &layout,
+                &crate::AudioMemory::default(),
             )
             .unwrap();
             let mut cursor =
@@ -193,6 +194,7 @@ fn rate_conversion_preserves_frequency_clock_and_publications_without_callback_a
                 channels: 2,
             },
             &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
+            &crate::AudioMemory::default(),
         )
         .unwrap();
         let mut cursor = OutputCursor::new(1, &crate::AudioMemory::default()).unwrap();
@@ -250,6 +252,7 @@ fn device_changes_retain_fractional_phase_history_and_paused_position() {
                 channels: 1,
             },
             &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
+            &crate::AudioMemory::default(),
         )
         .unwrap();
         let mut output = [0.0; 137];
@@ -279,6 +282,7 @@ fn device_changes_retain_fractional_phase_history_and_paused_position() {
         source,
         source,
         &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let mut output = [1.0; 8];
@@ -301,6 +305,7 @@ fn manual_frames_preserve_fractional_device_phase_and_advance_filter_history() {
             channels: 1,
         },
         &crate::SpeakerLayout::mono(),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let mut cursor = OutputCursor::new(1, &crate::AudioMemory::default()).unwrap();
@@ -342,6 +347,7 @@ fn downsampling_filters_aliases_and_handles_more_than_eight_mixer_channels() {
             channels: 1,
         },
         &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let mut output = [0.0; 512];
@@ -368,6 +374,7 @@ fn starved_conversion_inserts_silence_and_continues_on_the_device_timeline() {
             channels: 2,
         },
         &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let mut cursor = OutputCursor::new(1, &crate::AudioMemory::default()).unwrap();
@@ -400,12 +407,14 @@ fn different_callback_partitions_produce_the_same_pcm_and_playback_position() {
         source,
         destination,
         &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let mut second = FormatAdapter::new(
         source,
         destination,
         &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let mut first_cursor = OutputCursor::new(2, &crate::AudioMemory::default()).unwrap();
@@ -450,6 +459,7 @@ fn output_latency_counts_device_time_in_mixer_frames_without_double_counting_loo
             channels: 2,
         },
         &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let mut cursor = OutputCursor::new(1, &crate::AudioMemory::default()).unwrap();
@@ -467,6 +477,7 @@ fn output_latency_counts_device_time_in_mixer_frames_without_double_counting_loo
             channels: 2,
         },
         &crate::SpeakerLayout::for_channels(source.channels).unwrap(),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     adapter.render(&mut consumer, &mut cursor, &mut [0.0; 512]);

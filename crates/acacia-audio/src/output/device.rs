@@ -33,6 +33,7 @@ pub(super) struct DeviceConsumer {
     session: Arc<crate::session::Session>,
     clock: Arc<DspClock>,
     pub(super) format: crate::AudioPcmFormat,
+    memory: crate::AudioMemory,
     mix_layout: Arc<crate::SpeakerLayout>,
     diagnostics: AudioDiagnostics,
     #[cfg(not(target_arch = "wasm32"))]
@@ -80,6 +81,7 @@ impl DeviceConsumer {
             device_epoch: AtomicU64::new(session.device_epoch()),
             session,
             format,
+            memory: memory.clone(),
             diagnostics,
             _reservation: reservation,
         });

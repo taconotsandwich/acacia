@@ -89,9 +89,13 @@ fn bridge() -> (
 #[test]
 fn route_changes_coalesce_without_stopping_pcm_or_allocating() {
     let (mut producer, consumer, _sender, _control, clock) = bridge();
-    let mut adapter =
-        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout)
-            .unwrap();
+    let mut adapter = convert::FormatAdapter::new(
+        consumer.format,
+        consumer.format,
+        &consumer.mix_layout,
+        &consumer.memory,
+    )
+    .unwrap();
     producer.pump();
     consumer.activate(50, clock.session.device_epoch());
     let memory = measure_memory_operations(|| {
@@ -138,9 +142,13 @@ fn route_changes_from_retired_failed_or_suspended_outputs_are_discarded() {
 #[test]
 fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
     let (mut producer, consumer, sender, control, clock) = bridge();
-    let mut adapter =
-        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout)
-            .unwrap();
+    let mut adapter = convert::FormatAdapter::new(
+        consumer.format,
+        consumer.format,
+        &consumer.mix_layout,
+        &consumer.memory,
+    )
+    .unwrap();
     let generation = control.current_generation();
     let monitor = VoiceMonitor::default();
     let (tap, recording) = crate::pcm::recording::start(
@@ -234,9 +242,13 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
 #[test]
 fn device_callback_never_waits_for_activation_or_advances_an_inactive_clock() {
     let (mut producer, consumer, _sender, _control, clock) = bridge();
-    let mut adapter =
-        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout)
-            .unwrap();
+    let mut adapter = convert::FormatAdapter::new(
+        consumer.format,
+        consumer.format,
+        &consumer.mix_layout,
+        &consumer.memory,
+    )
+    .unwrap();
     producer.pump();
     consumer.activate(20, clock.session.device_epoch());
     let held = consumer.consumer.lock().unwrap();
@@ -256,9 +268,13 @@ fn device_callback_never_waits_for_activation_or_advances_an_inactive_clock() {
 fn failed_reset_or_rerouted_devices_cannot_consume_queued_pcm_before_replacement() {
     for failure in 0..3 {
         let (mut producer, consumer, _sender, _control, clock) = bridge();
-        let mut adapter =
-            convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout)
-                .unwrap();
+        let mut adapter = convert::FormatAdapter::new(
+            consumer.format,
+            consumer.format,
+            &consumer.mix_layout,
+            &consumer.memory,
+        )
+        .unwrap();
         producer.pump();
         consumer.activate(40, clock.session.device_epoch());
         match failure {
@@ -302,9 +318,13 @@ fn larger_device_buffers_preserve_partial_blocks_without_growing_the_dsp_block()
             },
         })
         .unwrap();
-    let mut adapter =
-        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout)
-            .unwrap();
+    let mut adapter = convert::FormatAdapter::new(
+        consumer.format,
+        consumer.format,
+        &consumer.mix_layout,
+        &consumer.memory,
+    )
+    .unwrap();
     producer.pump();
     consumer.activate(30, clock.session.device_epoch());
     consumer.render(30, &mut adapter, &mut [0.0; 3]);

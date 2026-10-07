@@ -26,8 +26,9 @@ pub(super) fn build(
         },
         &consumer.mix_layout,
         layout,
+        &consumer.memory,
     )
-    .map_err(unsupported)?;
+    .map_err(super::build::preparation_error)?;
     // PHASE chooses its callback size; this is conversion storage, not a claim
     // that the framework accepted the application's preferred buffer size.
     let source_frames = adapter.source_frames(FALLBACK_MAX_CALLBACK_FRAMES);

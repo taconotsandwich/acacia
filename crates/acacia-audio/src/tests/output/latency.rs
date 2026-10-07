@@ -41,6 +41,7 @@ fn playback_timestamps_add_backend_delay_in_mixer_frames() {
                 channels: 1,
             },
             &consumer.mix_layout,
+            &consumer.memory,
         )
         .unwrap();
         // Prepare enough PCM for the resampler's filter lookahead.
@@ -69,9 +70,13 @@ fn playback_timestamps_add_backend_delay_in_mixer_frames() {
 
 fn large_callbacks<T: cpal::SizedSample>() -> Vec<u64> {
     let (mut producer, consumer, _sender, _control, clock) = bridge();
-    let mut adapter =
-        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout)
-            .unwrap();
+    let mut adapter = convert::FormatAdapter::new(
+        consumer.format,
+        consumer.format,
+        &consumer.mix_layout,
+        &consumer.memory,
+    )
+    .unwrap();
     consumer.prepare_callback(&mut producer, 3079);
     consumer.activate(72, clock.session.device_epoch());
     let mut output = vec![T::EQUILIBRIUM; 3079];
@@ -102,9 +107,13 @@ fn converted_chunks_count_the_entire_device_callback_and_refill_it() {
 #[test]
 fn replacement_discards_latency_from_the_old_callback() {
     let (mut producer, consumer, _sender, _control, clock) = bridge();
-    let mut adapter =
-        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout)
-            .unwrap();
+    let mut adapter = convert::FormatAdapter::new(
+        consumer.format,
+        consumer.format,
+        &consumer.mix_layout,
+        &consumer.memory,
+    )
+    .unwrap();
     producer.pump();
     consumer.activate(73, clock.session.device_epoch());
     render(
@@ -141,9 +150,13 @@ fn replacement_discards_latency_from_the_old_callback() {
 #[test]
 fn past_playback_timestamp_uses_zero_backend_delay() {
     let (mut producer, consumer, _sender, _control, clock) = bridge();
-    let mut adapter =
-        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout)
-            .unwrap();
+    let mut adapter = convert::FormatAdapter::new(
+        consumer.format,
+        consumer.format,
+        &consumer.mix_layout,
+        &consumer.memory,
+    )
+    .unwrap();
     producer.pump();
     consumer.activate(75, clock.session.device_epoch());
     let mut time = timestamp(Duration::ZERO);
@@ -156,9 +169,13 @@ fn past_playback_timestamp_uses_zero_backend_delay() {
 #[test]
 fn manual_rendering_clears_backend_delay_before_realtime_resumes() {
     let (mut producer, consumer, _sender, _control, clock) = bridge();
-    let mut adapter =
-        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout)
-            .unwrap();
+    let mut adapter = convert::FormatAdapter::new(
+        consumer.format,
+        consumer.format,
+        &consumer.mix_layout,
+        &consumer.memory,
+    )
+    .unwrap();
     producer.pump();
     consumer.activate(76, clock.session.device_epoch());
     render(

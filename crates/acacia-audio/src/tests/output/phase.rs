@@ -37,6 +37,7 @@ fn planar_callbacks_account_for_the_whole_quantum_without_allocating() {
         consumer.format,
         &consumer.mix_layout,
         &consumer.mix_layout,
+        &consumer.memory,
     )
     .unwrap();
     let mut planar = PlanarBuffer::new(1, 256).unwrap();
@@ -72,9 +73,13 @@ fn planar_callbacks_account_for_the_whole_quantum_without_allocating() {
 #[test]
 fn retired_busy_and_malformed_planar_callbacks_do_not_advance_the_clock() {
     let (mut producer, consumer, _sender, _control, clock) = bridge();
-    let mut adapter =
-        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout)
-            .unwrap();
+    let mut adapter = convert::FormatAdapter::new(
+        consumer.format,
+        consumer.format,
+        &consumer.mix_layout,
+        &consumer.memory,
+    )
+    .unwrap();
     let mut planar = PlanarBuffer::new(1, 3).unwrap();
     producer.pump();
     consumer.activate(202, clock.session.device_epoch());

@@ -15,9 +15,13 @@ fn access() -> (Arc<OutputAccess>, convert::FormatAdapter) {
             },
         })
         .unwrap();
-    let adapter =
-        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout)
-            .unwrap();
+    let adapter = convert::FormatAdapter::new(
+        consumer.format,
+        consumer.format,
+        &consumer.mix_layout,
+        &consumer.memory,
+    )
+    .unwrap();
     consumer.activate(101, clock.session.device_epoch());
     let access = OutputAccess::new(producer, consumer, clock);
     access.leave_manual();

@@ -87,6 +87,7 @@ pub(super) struct FormatAdapter {
     converted: Vec<f32>,
     mixed: Vec<f32>,
     scratch: ResampleScratch,
+    _reservation: crate::memory::MemoryReservation,
 }
 
 impl FormatAdapter {
@@ -94,26 +95,50 @@ impl FormatAdapter {
         source: AudioPcmFormat,
         destination: AudioPcmFormat,
         layout: &crate::SpeakerLayout,
-    ) -> Result<Self, String> {
-        let destination_layout = crate::SpeakerLayout::for_channels(destination.channels)
-            .map_err(|error| error.to_string())?;
-        Self::with_layout(source, destination, layout, &destination_layout)
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        Self::prepare(source, destination, layout, None, memory)
     }
 
+    #[cfg(any(target_os = "macos", target_os = "ios", test))]
     pub(super) fn with_layout(
         source: AudioPcmFormat,
         destination: AudioPcmFormat,
         layout: &crate::SpeakerLayout,
         destination_layout: &crate::SpeakerLayout,
-    ) -> Result<Self, String> {
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        Self::prepare(
+            source,
+            destination,
+            layout,
+            Some(destination_layout),
+            memory,
+        )
+    }
+
+    fn prepare(
+        source: AudioPcmFormat,
+        destination: AudioPcmFormat,
+        layout: &crate::SpeakerLayout,
+        destination_layout: Option<&crate::SpeakerLayout>,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        let invalid = |reason| crate::AudioError::InvalidParameter {
+            name: "output conversion",
+            reason,
+        };
         if source.sample_rate == 0
             || destination.sample_rate == 0
             || layout.channels() != usize::from(source.channels)
-            || destination_layout.channels() != usize::from(destination.channels)
+            || destination_layout
+                .is_some_and(|layout| layout.channels() != usize::from(destination.channels))
             || !(1..=64).contains(&source.channels)
             || !(1..=64).contains(&destination.channels)
         {
-            return Err("output conversion requires a nonzero rate and 1..=64 channels".into());
+            return Err(invalid(
+                "requires a nonzero rate and matching 1..=64 channel layouts",
+            ));
         }
         let frames = streaming_input_frames(
             CHUNK_FRAMES,
@@ -122,31 +147,60 @@ impl FormatAdapter {
             destination.sample_rate,
         );
         if frames > 65_536 {
-            return Err("output sample-rate ratio exceeds conversion capacity".into());
+            return Err(invalid("sample-rate ratio exceeds conversion capacity"));
         }
-        let mut scratch = ResampleScratch::default();
-        scratch.prepare_rate(source.sample_rate as f64 / destination.sample_rate as f64);
+        let channels = usize::from(source.channels);
+        let matrix_bytes = channels * usize::from(destination.channels) * size_of::<f32>();
+        let layout_bytes = if destination_layout.is_none() && destination.channels <= 2 {
+            usize::from(destination.channels) * size_of::<crate::Speaker>()
+        } else {
+            0
+        };
+        let pcm_bytes =
+            (frames * (channels + 8) + CHUNK_FRAMES * (channels + 8)) * size_of::<f32>();
+        let mut reservation = memory.reserve(
+            crate::AudioMemoryCategory::Streams,
+            (pcm_bytes + ResampleScratch::storage_bytes() + matrix_bytes + layout_bytes) as u64,
+        )?;
+        let generated_layout = if destination_layout.is_none() {
+            Some(crate::SpeakerLayout::for_channels(destination.channels)?)
+        } else {
+            None
+        };
+        let destination_layout = destination_layout
+            .or(generated_layout.as_ref())
+            .expect("destination layout is prepared");
         let matrix = crate::ChannelMixMatrix::for_layouts(layout, destination_layout);
         let identity = source.channels == destination.channels
             && matrix.gains().iter().enumerate().all(|(index, gain)| {
                 *gain
-                    == if index / usize::from(source.channels)
-                        == index % usize::from(source.channels)
-                    {
+                    == if index / channels == index % channels {
                         1.0
                     } else {
                         0.0
                     }
             });
+        let mix_matrix = if identity {
+            drop(matrix);
+            drop(reservation.split(matrix_bytes as u64));
+            None
+        } else {
+            Some(matrix)
+        };
+        drop(generated_layout);
+        drop(reservation.split(layout_bytes as u64));
+        let mut scratch = ResampleScratch::default();
+        scratch.prepare_rate(source.sample_rate as f64 / destination.sample_rate as f64);
         Ok(Self {
             source,
-            mix_matrix: (!identity).then_some(matrix),
+            mix_matrix,
             destination,
-            source_pcm: vec![0.0; frames * usize::from(source.channels)],
+            source_pcm: vec![0.0; frames * channels],
             bank_pcm: Vec::with_capacity(frames * 8),
             converted: Vec::with_capacity(CHUNK_FRAMES * 8),
-            mixed: vec![0.0; CHUNK_FRAMES * usize::from(source.channels)],
+            mixed: vec![0.0; CHUNK_FRAMES * channels],
             scratch,
+            _reservation: reservation,
         })
     }
 

@@ -33,8 +33,9 @@ pub(in crate::output) fn build_stream(
             sample_rate,
         },
         &consumer.mix_layout,
+        &consumer.memory,
     )
-    .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::UnsupportedConfig, error))?;
+    .map_err(preparation_error)?;
     #[cfg(not(target_arch = "wasm32"))]
     let source_frames = adapter.source_frames(match config.buffer_size {
         cpal::BufferSize::Fixed(frames) => frames as usize,
@@ -111,4 +112,13 @@ pub(in crate::output) fn build_stream(
         #[cfg(not(target_arch = "wasm32"))]
         source_frames,
     })
+}
+
+pub(super) fn preparation_error(error: crate::AudioError) -> cpal::Error {
+    let kind = if matches!(error, crate::AudioError::MemoryBudget { .. }) {
+        cpal::ErrorKind::BackendError
+    } else {
+        cpal::ErrorKind::UnsupportedConfig
+    };
+    cpal::Error::with_message(kind, error.to_string())
 }
