@@ -43,6 +43,7 @@ pub(super) fn build(
             consumer.report_error(port);
         }
     };
+    let memory = consumer.memory.clone();
     let callback = block(
         move |timestamp, frames, output| {
             let stopwatch = Stopwatch::start();
@@ -69,8 +70,10 @@ pub(super) fn build(
             Ok(false)
         },
         on_failure.clone(),
-    );
-    let stream = Stream::open(&format, &callback, on_failure)
+        &memory,
+    )
+    .map_err(super::build::preparation_error)?;
+    let stream = Stream::open(&format, &callback, on_failure, &memory)
         .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::BackendError, error))?;
     Ok(DeviceStream {
         requested_frames: None,

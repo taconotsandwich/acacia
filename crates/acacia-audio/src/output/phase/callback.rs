@@ -10,14 +10,16 @@ use objc2_core_audio_types::{AudioBufferList, AudioTimeStamp};
 
 use super::framework::RenderHandler;
 
-struct Callback<F> {
+struct Callback<F, G> {
     busy: AtomicBool,
     render: UnsafeCell<F>,
+    failure: G,
+    _reservation: crate::memory::MemoryReservation,
 }
 
 // SAFETY: access to render requires acquiring busy. A concurrent or recursive
 // invocation returns an error immediately; it never touches the UnsafeCell.
-unsafe impl<F: Send> Sync for Callback<F> {}
+unsafe impl<F: Send, G: Send + Sync> Sync for Callback<F, G> {}
 
 struct Guard<'a>(&'a AtomicBool);
 
@@ -27,22 +29,32 @@ impl Drop for Guard<'_> {
     }
 }
 
-pub(crate) fn block(
-    render: impl FnMut(&AudioTimeStamp, u32, NonNull<AudioBufferList>) -> Result<bool, ()>
-    + Send
-    + 'static,
-    failure: impl Fn() + Send + Sync + 'static,
-) -> RcBlock<RenderHandler> {
+pub(crate) fn block<F, G>(
+    render: F,
+    failure: G,
+    memory: &crate::AudioMemory,
+) -> Result<RcBlock<RenderHandler>, crate::AudioError>
+where
+    F: FnMut(&AudioTimeStamp, u32, NonNull<AudioBufferList>) -> Result<bool, ()> + Send + 'static,
+    G: Fn() + Send + Sync + 'static,
+{
+    let reservation = memory.reserve(
+        crate::AudioMemoryCategory::Streams,
+        crate::memory::arc_storage_bytes::<Callback<F, G>>() as u64,
+    )?;
     let callback = Arc::new(Callback {
         busy: AtomicBool::new(false),
         render: UnsafeCell::new(render),
+        failure,
+        _reservation: reservation,
     });
-    RcBlock::new(
+    super::storage::block(memory, |reservation| {
         move |silence: *mut Bool,
               timestamp: *const AudioTimeStamp,
               frames: u32,
               output: *mut AudioBufferList|
               -> i32 {
+            let _reservation = &reservation;
             let result = catch_unwind(AssertUnwindSafe(|| {
                 let output = NonNull::new(output).ok_or(())?;
                 // SAFETY: PHASE supplies these pointers for the callback's
@@ -65,11 +77,11 @@ pub(crate) fn block(
             } else {
                 // Failure only wakes the output owner; the supplied callback
                 // must not allocate, block, or unwind on this render thread.
-                failure();
+                (callback.failure)();
                 -50 // kAudio_ParamError: PHASE must discard invalid output.
             }
-        },
-    )
+        }
+    })
 }
 
 #[cfg(test)]

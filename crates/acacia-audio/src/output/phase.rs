@@ -2,6 +2,8 @@ mod buffers;
 mod callback;
 mod format;
 mod framework;
+mod status;
+mod storage;
 mod timestamp;
 
 pub(super) use buffers::PlanarBuffer;

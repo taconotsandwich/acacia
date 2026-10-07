@@ -1,17 +1,19 @@
 use std::cell::Cell;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use acacia_dylib::DynamicLibrary;
-use block2::{Block, RcBlock};
+use block2::Block;
 use objc2::msg_send;
 use objc2::rc::{Allocated, Retained};
 use objc2::runtime::{AnyClass, AnyObject, Bool};
 use objc2_avf_audio::AVAudioFormat;
 use objc2_core_audio_types::{AudioBufferList, AudioTimeStamp};
 use objc2_foundation::{NSDictionary, NSError, NSString, ns_string};
+
+use super::status::{Notifications, Status};
 
 pub(crate) type RenderHandler =
     dyn Fn(*mut Bool, *const AudioTimeStamp, u32, *mut AudioBufferList) -> i32;
@@ -46,30 +48,11 @@ fn class(name: &std::ffi::CStr) -> Result<&'static AnyClass, String> {
     AnyClass::get(name).ok_or_else(|| format!("PHASE class {name:?} unavailable on this OS"))
 }
 
-struct Status {
-    live: AtomicBool,
-    prepared: AtomicI32,
-    failed: AtomicI32,
-    wake_failure: Box<dyn Fn() + Send + Sync>,
-}
-
-impl Status {
-    fn fail(&self, reason: i32) {
-        if self.live.load(Ordering::Acquire)
-            && self
-                .failed
-                .compare_exchange(0, reason, Ordering::AcqRel, Ordering::Acquire)
-                .is_ok()
-        {
-            (self.wake_failure)();
-        }
-    }
-}
-
 pub(crate) struct Stream {
     engine: Retained<AnyObject>,
     event: Retained<AnyObject>,
     status: Arc<Status>,
+    notifications: Notifications,
     started: Cell<bool>,
 }
 
@@ -78,6 +61,7 @@ impl Stream {
         format: &AVAudioFormat,
         render: &RenderBlock,
         wake_failure: impl Fn() + Send + Sync + 'static,
+        memory: &crate::AudioMemory,
     ) -> Result<Self, String> {
         objc2::rc::autoreleasepool(|_| {
             load()?;
@@ -89,6 +73,9 @@ impl Stream {
             // SAFETY: as above, a read of the immutable format's layout.
             let layout = unsafe { format.channelLayout() }
                 .ok_or("PHASE channel mixer requires an explicit channel layout")?;
+            let status = Status::new(wake_failure, memory).map_err(|error| error.to_string())?;
+            let notifications =
+                Notifications::new(&status, memory).map_err(|error| error.to_string())?;
             let engine_class = class(c"PHASEEngine")?;
             let mixer_class = class(c"PHASEChannelMixerDefinition")?;
             let event_class = class(c"PHASESoundEvent")?;
@@ -148,12 +135,8 @@ impl Stream {
             Ok(Self {
                 engine,
                 event,
-                status: Arc::new(Status {
-                    live: AtomicBool::new(true),
-                    prepared: AtomicI32::new(-1),
-                    failed: AtomicI32::new(0),
-                    wake_failure: Box::new(wake_failure),
-                }),
+                status,
+                notifications,
                 started: Cell::new(false),
             })
         })
@@ -172,26 +155,11 @@ impl Stream {
                 return Err(format!("PHASE engine start failed: {error:?}"));
             }
             if !self.started.replace(true) {
-                let prepared_status = self.status.clone();
-                let prepared = RcBlock::new(move |reason: isize| {
-                    prepared_status
-                        .prepared
-                        .store(reason as i32, Ordering::Release);
-                    if reason != 1 {
-                        prepared_status.fail(1);
-                    }
-                });
-                let completion_status = self.status.clone();
-                let completion = RcBlock::new(move |_: isize| {
-                    // A pull stream is indefinite. Any unsolicited completion means
-                    // that the live output no longer consumes the mixer.
-                    completion_status.fail(2);
-                });
                 // SAFETY: owner-serialized lifecycle calls; PHASE copies both
                 // completion blocks before returning.
                 unsafe {
-                    let _: () = msg_send![&*self.event, prepareWithCompletion: &*prepared];
-                    let _: () = msg_send![&*self.event, startWithCompletion: &*completion];
+                    let _: () = msg_send![&*self.event, prepareWithCompletion: &*self.notifications.prepared];
+                    let _: () = msg_send![&*self.event, startWithCompletion: &*self.notifications.completed];
                 }
             }
             let deadline = Instant::now() + Duration::from_secs(2);
