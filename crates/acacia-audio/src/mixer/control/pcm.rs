@@ -11,8 +11,9 @@ impl AudioMixer {
         bus: BusId,
         options: AudioPcmOptions,
     ) -> Result<AudioPcmSubscription, AudioError> {
+        let memory = self.memory.clone();
         self.attach_pcm(bus, |format, clock| {
-            crate::pcm::subscribe(format, clock, options)
+            crate::pcm::subscribe(format, clock, options, Some(&memory))
         })
     }
 

@@ -17,6 +17,7 @@ fn pair(capacity: u32) -> (Tap, AudioPcmSubscription) {
         AudioPcmOptions {
             capacity_frames: capacity,
         },
+        None,
     )
     .unwrap()
 }

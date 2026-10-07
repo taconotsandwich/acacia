@@ -11,8 +11,9 @@ impl AudioState {
         voice: VoiceId,
         options: AudioPcmOptions,
     ) -> Result<AudioPcmSubscription, AudioError> {
+        let memory = self.memory();
         self.attach_pcm(voice, |format, clock| {
-            crate::pcm::subscribe(format, clock, options)
+            crate::pcm::subscribe(format, clock, options, Some(&memory))
         })
     }
 

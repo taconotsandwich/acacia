@@ -79,6 +79,7 @@ pub(crate) struct CaptureShared {
     monitor_overflow_frames: AtomicU64,
     /// Underruns of monitors already taken back, so the count survives them.
     retired_monitor_underrun_frames: AtomicU64,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl CaptureShared {
@@ -275,6 +276,7 @@ pub(crate) struct CaptureWriter {
     last_source_frame: Option<u64>,
     shared: Arc<CaptureShared>,
     clock: Arc<DspClock>,
+    _ring_reservation: Option<Arc<crate::memory::MemoryReservation>>,
 }
 
 impl CaptureWriter {
@@ -412,6 +414,7 @@ pub(crate) struct CaptureReader {
     channels: usize,
     consumed: u64,
     shared: Arc<CaptureShared>,
+    _ring_reservation: Option<Arc<crate::memory::MemoryReservation>>,
 }
 
 impl CaptureReader {
@@ -490,93 +493,5 @@ impl CaptureReader {
     }
 }
 
-/// A ring holding `capacity_frames` frames of `channels` interleaved
-/// samples, stamped with `clock`.
-pub(crate) fn capture_ring(
-    capacity_frames: usize,
-    channels: usize,
-    sample_rate: u32,
-    clock: Arc<DspClock>,
-) -> (CaptureWriter, CaptureReader) {
-    ring(
-        capacity_frames,
-        capacity_frames,
-        channels,
-        sample_rate,
-        clock,
-        true,
-    )
-}
-
-pub(crate) fn pcm_ring(
-    capacity_frames: usize,
-    capacity_blocks: usize,
-    channels: usize,
-    sample_rate: u32,
-    clock: Arc<DspClock>,
-) -> (CaptureWriter, CaptureReader) {
-    ring(
-        capacity_frames,
-        capacity_blocks,
-        channels,
-        sample_rate,
-        clock,
-        false,
-    )
-}
-
-fn ring(
-    capacity_frames: usize,
-    capacity_blocks: usize,
-    channels: usize,
-    sample_rate: u32,
-    clock: Arc<DspClock>,
-    subscribable: bool,
-) -> (CaptureWriter, CaptureReader) {
-    let channels = channels.max(1);
-    let (producer, consumer) = rtrb::RingBuffer::new(capacity_frames.max(1) * channels);
-    let (block_tx, block_rx) = rtrb::RingBuffer::new(capacity_blocks.max(1));
-    let (control, subscriptions) = if subscribable {
-        let (control, writer) = crate::pcm::input::channel(
-            crate::AudioPcmFormat {
-                sample_rate,
-                channels: channels as u16,
-            },
-            Arc::clone(&clock),
-        );
-        (Some(Mutex::new(control)), Some(writer))
-    } else {
-        (None, None)
-    };
-    let shared = Arc::new(CaptureShared {
-        capture_clock: subscribable.then(|| Arc::clone(&clock)),
-        subscriptions: control,
-        ..Default::default()
-    });
-    let writer = CaptureWriter {
-        capture_epoch: shared.capture_epoch(),
-        subscriptions,
-        producer,
-        blocks: block_tx,
-        device_frames: 0,
-        #[cfg(any(test, all(not(target_arch = "wasm32"), not(target_os = "android"))))]
-        sample_rate: sample_rate.max(1),
-        channels,
-        captured: 0,
-        last_source_frame: None,
-        shared: Arc::clone(&shared),
-        clock,
-    };
-    let reader = CaptureReader {
-        consumer,
-        blocks: block_rx,
-        pending: None,
-        offset: 0,
-        next_source_frame: None,
-        sample_rate: sample_rate.max(1),
-        channels,
-        consumed: 0,
-        shared,
-    };
-    (writer, reader)
-}
+mod construction;
+pub(crate) use construction::{capture_ring, pcm_ring};

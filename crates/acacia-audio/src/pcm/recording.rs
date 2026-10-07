@@ -266,6 +266,7 @@ pub(crate) fn start_with_capacity(
             next_sample: None,
             reset: false,
             source_frames: 0,
+            _reservation: None,
         },
         AudioRecording {
             consumer,

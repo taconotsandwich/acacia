@@ -100,6 +100,53 @@ internal static class ManagedAudioMemory
         }
     }
 
+    internal static async Task CheckSubscriptions(TestContext test, AudioVoice background)
+    {
+        using var memory = AudioMemory.FromRuntime();
+        var before = memory.Usage(AudioMemoryCategory.Analysis);
+        var options = new AudioPcmOptions { CapacityFrames = 16 };
+        foreach (bool voice in new[] { false, true }) {
+            AudioPcmSubscription? subscription = null;
+            AudioPcmSubscription Create() => voice
+                ? background.SubscribePcm(options)
+                : AudioMixer.SubscribePcm(AudioBusId.Master, options);
+            try {
+                memory.SetLimit(before.ReservedBytes, AudioMemoryCategory.Analysis);
+                bool refused = false;
+                try { using var rejected = Create(); }
+                catch (InvalidOperationException) { refused = true; }
+                Expect.True(refused);
+                Expect.Equal(before.ReservedBytes, memory.Usage(AudioMemoryCategory.Analysis).ReservedBytes);
+                memory.SetLimit(before.LimitBytes, AudioMemoryCategory.Analysis);
+                subscription = Create();
+                Expect.True(memory.Usage(AudioMemoryCategory.Analysis).ReservedBytes > before.ReservedBytes);
+                Audio.Render(8);
+                Expect.Equal(8ul, subscription.Status.AvailableFrames);
+                subscription.Stop();
+                await test.Wait.Frames(2);
+                Audio.Render(8);
+                Expect.True(memory.Usage(AudioMemoryCategory.Analysis).ReservedBytes > before.ReservedBytes);
+                float[] samples = new float[16];
+                Expect.Equal(8, subscription.Read(samples).Frames);
+                Expect.True(samples.Any(sample => sample != 0));
+                subscription.Dispose();
+                subscription = null;
+                await test.Wait.Frames(2);
+                Audio.Render(8);
+                Expect.Equal(before.ReservedBytes, memory.Usage(AudioMemoryCategory.Analysis).ReservedBytes);
+            }
+            finally {
+                subscription?.Dispose();
+                memory.SetLimit(before.LimitBytes, AudioMemoryCategory.Analysis);
+            }
+        }
+        test.Observe("pcm_subscription_memory_budget", new Dictionary<string, object?> {
+            ["bus_admission_rejected"] = true, ["voice_admission_rejected"] = true,
+            ["stopped_reader_retains_storage"] = true, ["queued_pcm_preserved"] = true,
+            ["final_release_reclaimed"] = true,
+        });
+    }
+
     internal static async Task CheckOffline(TestContext test)
     {
         using var memory = AudioMemory.FromRuntime();

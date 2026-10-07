@@ -155,6 +155,7 @@ impl RecordedAnalyzerDefinition {
                     Arc::new(crate::DspClock::new(format.sample_rate)),
                     *options,
                     capacity,
+                    None,
                 )?;
                 (Box::new(analyzer), AnalyzerReader::Pcm(reader))
             }

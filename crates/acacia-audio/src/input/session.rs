@@ -75,7 +75,7 @@ impl AudioInputSession {
         &self,
         options: crate::AudioPcmOptions,
     ) -> Result<crate::AudioPcmSubscription, AudioError> {
-        self.attach_pcm(|format, clock| crate::pcm::subscribe(format, clock, options))
+        self.attach_pcm(|format, clock| crate::pcm::subscribe(format, clock, options, None))
     }
 
     /// Record PCM at the stable capture format independently of reads and monitoring.

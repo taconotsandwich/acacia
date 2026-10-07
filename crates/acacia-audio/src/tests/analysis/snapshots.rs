@@ -315,12 +315,13 @@ fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
     let options = crate::AudioPcmOptions {
         capacity_frames: 13,
     };
-    let (mut original, mut reader) = crate::pcm::subscribe(format, clock.clone(), options).unwrap();
+    let (mut original, mut reader) =
+        crate::pcm::subscribe(format, clock.clone(), options, None).unwrap();
     original.analyze(&signal(37, 2, 101), 2, 48000, 101);
     reader.read(&mut [0.0; 26]).unwrap();
     original.reset();
     let bytes = save(&original);
-    let (mut restored, mut actual) = crate::pcm::subscribe(format, clock, options).unwrap();
+    let (mut restored, mut actual) = crate::pcm::subscribe(format, clock, options, None).unwrap();
     restored.restore_snapshot(&bytes).unwrap();
     assert_eq!(save(&restored), bytes);
     assert_eq!(actual.status(), reader.status());

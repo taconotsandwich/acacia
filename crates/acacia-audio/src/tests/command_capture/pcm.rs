@@ -306,6 +306,7 @@ fn command_capture_replays_pcm_readers_closed_before_writing_or_by_format_change
             AudioPcmOptions {
                 capacity_frames: 17,
             },
+            None,
         )
         .unwrap();
         run.audio

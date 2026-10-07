@@ -239,6 +239,7 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
                 crate::AudioPcmOptions {
                     capacity_frames: 16,
                 },
+                None,
             )
         })
         .unwrap();

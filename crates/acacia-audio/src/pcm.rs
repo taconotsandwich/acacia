@@ -42,6 +42,7 @@ pub struct AudioPcmStatus {
 pub(crate) struct Shared {
     closed: AtomicBool,
     finished: AtomicBool,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl Shared {
@@ -114,6 +115,7 @@ pub(crate) struct Tap {
     next_sample: Option<u64>,
     reset: bool,
     source_frames: u64,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl Tap {
@@ -235,6 +237,7 @@ pub(crate) fn subscribe(
     format: AudioPcmFormat,
     clock: Arc<DspClock>,
     options: AudioPcmOptions,
+    memory: Option<&crate::AudioMemory>,
 ) -> Result<(Tap, AudioPcmSubscription), AudioError> {
     subscribe_with_capacity(
         format,
@@ -244,6 +247,7 @@ pub(crate) fn subscribe(
             options.capacity_frames as usize,
             options.capacity_frames as usize,
         ),
+        memory,
     )
 }
 
@@ -252,6 +256,7 @@ pub(crate) fn subscribe_with_capacity(
     clock: Arc<DspClock>,
     options: AudioPcmOptions,
     capacity: (usize, usize),
+    memory: Option<&crate::AudioMemory>,
 ) -> Result<(Tap, AudioPcmSubscription), AudioError> {
     options.validate(format)?;
     if capacity
@@ -264,14 +269,29 @@ pub(crate) fn subscribe_with_capacity(
             reason: "PCM storage size overflow",
         });
     }
+    let mut reservation = memory
+        .map(|memory| {
+            memory.reserve(
+                crate::AudioMemoryCategory::Analysis,
+                (size_of::<Tap>() + size_of::<Shared>()) as u64,
+            )
+        })
+        .transpose()?;
+    let shared_reservation = reservation
+        .as_mut()
+        .map(|reservation| reservation.split(size_of::<Shared>() as u64));
     let (writer, reader) = pcm_ring(
         capacity.0.max(1),
         capacity.1.max(1),
         usize::from(format.channels),
         format.sample_rate,
         clock,
-    );
-    let shared = Arc::new(Shared::default());
+        memory,
+    )?;
+    let shared = Arc::new(Shared {
+        _reservation: shared_reservation,
+        ..Default::default()
+    });
     Ok((
         Tap {
             recording: crate::command_capture::AnalyzerRecording::new(
@@ -283,6 +303,7 @@ pub(crate) fn subscribe_with_capacity(
             next_sample: None,
             reset: false,
             source_frames: 0,
+            _reservation: reservation,
         },
         AudioPcmSubscription {
             reader,
@@ -341,3 +362,7 @@ impl ManagedSubscriptions {
 #[cfg(test)]
 #[path = "tests/pcm.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/pcm_memory.rs"]
+mod memory_tests;
