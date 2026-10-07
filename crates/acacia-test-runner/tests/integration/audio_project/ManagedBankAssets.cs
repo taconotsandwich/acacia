@@ -6,6 +6,7 @@ internal static class ManagedBankAssets
     internal static async Task Check(TestContext test, AudioVoice background)
     {
         ManagedAudioMemory.Check(test);
+        await ManagedAudioMemory.CheckStreams(test);
         using var clip = Assets.Load(Assets.Resolve<AudioClipAsset>("project://assets/audio/bank_tone.wav"));
         using var definition = Assets.Load(Assets.Resolve<AudioEventAsset>("project://assets/audio/bank_event.audioevent"));
         using var snapshot = Assets.Load(Assets.Resolve<AudioSnapshotAsset>("project://assets/audio/managed_processor.audiosnapshot"));

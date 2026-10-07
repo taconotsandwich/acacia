@@ -170,6 +170,7 @@ fn command_capture_checkpoint_records_existing_drift_correction() {
             response_seconds: 0.1,
             max_correction_ppm: 5000.0,
         }),
+        None,
     )
     .unwrap();
     producer.prime();

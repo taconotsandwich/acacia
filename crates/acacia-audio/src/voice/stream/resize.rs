@@ -44,9 +44,15 @@ impl StreamingVoiceProducer {
         &self,
         capacity_frames: usize,
     ) -> Result<PreparedStreamBuffer, AudioError> {
-        validate_capacity(capacity_frames, self.ring.channels)?;
+        let samples = validate_capacity(capacity_frames, self.ring.channels)?;
+        let bytes = buffer::sample_bytes(samples)?;
+        let reservation = self
+            .memory
+            .as_ref()
+            .map(|memory| memory.reserve(crate::AudioMemoryCategory::Streams, bytes))
+            .transpose()?;
         let buffer = Arc::new(
-            buffer::StreamBuffer::new(capacity_frames, self.ring.channels, 0).ok_or(
+            buffer::StreamBuffer::new(capacity_frames, self.ring.channels, 0, reservation).ok_or(
                 AudioError::InvalidParameter {
                     name: "stream capacity",
                     reason: "could not allocate replacement storage",

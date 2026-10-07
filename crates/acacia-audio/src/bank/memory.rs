@@ -77,24 +77,17 @@ impl SampleMemory {
             .map_or(0, |_| clip.sample_bytes())
     }
 
-    pub(crate) fn allocate_clip(
+    pub(crate) fn admit_reserved(
         &mut self,
+        clip: &AudioClip,
         working_bytes: u64,
-        initial: Option<crate::memory::MemoryReservation>,
-        build: impl FnOnce() -> Result<AudioClip, AudioError>,
-    ) -> Result<AudioClip, AudioError> {
+        reservation: &mut crate::memory::MemoryReservation,
+    ) -> Result<(), AudioError> {
         self.collect();
-        let mut reservation = if let Some(mut initial) = initial {
-            initial.grow_to(working_bytes)?;
-            initial
-        } else {
-            self.reserve_working(working_bytes)?
-        };
-        let clip = build()?;
-        if self.untracked_bytes(&clip) > working_bytes {
+        if self.untracked_bytes(clip) > working_bytes {
             return Err(super::invalid("clip exceeded its memory reservation"));
         }
-        if let Some(payload) = Payload::from_clip(&clip) {
+        if let Some(payload) = Payload::from_clip(clip) {
             self.allocations
                 .entry(payload.key())
                 .or_insert_with(|| Allocation {
@@ -103,7 +96,7 @@ impl SampleMemory {
                     _reservation: reservation.split(clip.sample_bytes()),
                 });
         }
-        Ok(clip)
+        Ok(())
     }
 
     pub(crate) fn reserve_working(

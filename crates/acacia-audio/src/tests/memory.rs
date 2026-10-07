@@ -218,3 +218,40 @@ fn concurrent_admission_never_exceeds_the_shared_limit() {
     assert_eq!(usage.peak_bytes, 16);
     assert_eq!(budget.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn bank_decoding_does_not_block_admission_in_other_categories() {
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+    let memory = AudioMemory::default();
+    memory.set_limit(None, 164).unwrap();
+    let (entered_tx, entered_rx) = channel();
+    let (resume_tx, resume_rx) = channel();
+    let decoding = memory.clone();
+    let decoder = std::thread::spawn(move || {
+        decoding.allocate_clip(100, None, || {
+            entered_tx.send(()).unwrap();
+            resume_rx.recv().unwrap();
+            Ok(clip())
+        })
+    });
+    entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    let other = memory.clone();
+    let (admitted_tx, admitted_rx) = channel();
+    let worker = std::thread::spawn(move || {
+        let reserved = other.reserve(AudioMemoryCategory::Streams, 64);
+        let _ = admitted_tx.send(reserved);
+    });
+    let admitted = admitted_rx.recv_timeout(Duration::from_secs(2));
+    // Always unblock the decoder before asserting, including the negative control.
+    resume_tx.send(()).unwrap();
+    let samples = decoder.join().unwrap().unwrap();
+    worker.join().unwrap();
+    let stream = admitted
+        .expect("stream admission must not wait for bank decoding")
+        .unwrap();
+    assert_eq!(memory.usage(None).reserved_bytes, 128);
+    assert_eq!(memory.usage(None).peak_bytes, 164);
+    drop((stream, samples));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}

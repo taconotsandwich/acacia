@@ -155,6 +155,7 @@ fn command_capture_replays_input_clock_drift_without_a_live_capture_device() {
             response_seconds: 0.1,
             max_correction_ppm: 5000.0,
         }),
+        None,
     )
     .unwrap();
     producer.prime();

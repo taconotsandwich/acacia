@@ -122,6 +122,7 @@ fn wav_source() -> StreamSource {
 #[cfg(feature = "wav")]
 fn wav_open(source: StreamSource, looping: bool) -> StreamOpen {
     StreamOpen {
+        memory: crate::AudioMemory::default(),
         source,
         codec: AudioCodec::Wav,
         source_rate: 48_000,
@@ -230,4 +231,45 @@ fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped()
     assert_eq!(driver.count.load(Ordering::Acquire), 0);
     assert!(driver.shared.state.lock().unwrap().receiver.is_empty());
     drop(consumer);
+}
+
+#[cfg(feature = "wav")]
+#[test]
+fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
+    let driver = StreamDriver::new(
+        1,
+        AudioDiagnostics::default(),
+        reclaim_rx,
+        Arc::new(crate::DspClock::new(48_000)),
+        crate::RenderLimits::new(256, 2),
+    )
+    .unwrap();
+    let memory = crate::AudioMemory::default();
+    let mut request = wav_open(wav_source(), true);
+    request.memory = memory.clone();
+    request.loop_region = Some(0..64);
+    let ring_frames = request
+        .buffers
+        .capacity_frames(request.source_rate)
+        .unwrap();
+    let bytes = (ring_frames + driver.decoded_frames.max(ring_frames)) as u64 * 4;
+    memory.set_limit(None, bytes).unwrap();
+    assert!(matches!(
+        driver.open(request),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(driver.count.load(Ordering::Acquire), 0);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert!(driver.shared.state.lock().unwrap().receiver.is_empty());
+    memory.set_limit(None, bytes * 2).unwrap();
+    let mut request = wav_open(wav_source(), true);
+    request.memory = memory.clone();
+    request.loop_region = Some(0..64);
+    let consumers = driver.open(request).unwrap();
+    driver.shutdown();
+    assert_eq!(driver.count.load(Ordering::Acquire), 0);
+    assert_eq!(memory.usage(None).reserved_bytes, bytes * 2);
+    drop(consumers);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

@@ -346,3 +346,34 @@ fn the_mixer_converts_a_device_at_another_rate_and_width() {
     assert!(rig.mixer.active_voices.contains_key(&voice));
     assert_eq!(rig.input.diagnostics().monitor_underrun_frames, 0);
 }
+
+#[test]
+fn monitor_budget_rejection_preserves_the_previous_monitor_and_retires_after_reclamation() {
+    let mut rig = rig(RATE, 1);
+    let first = rig.monitor(LATENCY_MS);
+    let memory = rig.audio.memory();
+    let bytes = memory
+        .usage(Some(crate::AudioMemoryCategory::Streams))
+        .reserved_bytes;
+    assert!(bytes > 0);
+    memory.set_limit(None, bytes).unwrap();
+    let options = AudioInputMonitorOptions {
+        latency_ms: LATENCY_MS,
+        ..Default::default()
+    };
+    assert!(matches!(
+        rig.input.monitor(&mut rig.audio, &options),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(rig.input.monitor_voice(), Some(first));
+    assert!(rig.commands.is_empty());
+    rig.writer.write(&[0.25; LATENCY_FRAMES]);
+    assert_eq!(rig.render(BLOCK, 1), vec![0.25; BLOCK]);
+    rig.input.stop_monitor(&mut rig.audio, Fade::NONE).unwrap();
+    rig.apply_commands();
+    rig.input.lock().reap_monitor();
+    assert_eq!(memory.usage(None).reserved_bytes, bytes);
+    rig.mixer.drain_reclaims();
+    rig.input.lock().reap_monitor();
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}

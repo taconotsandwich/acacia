@@ -6,6 +6,8 @@ mod buffers;
 mod bursts;
 #[path = "set/loops.rs"]
 mod loops;
+#[path = "set/memory.rs"]
+mod memory;
 #[path = "set/playhead.rs"]
 mod playhead;
 #[path = "set/profile.rs"]

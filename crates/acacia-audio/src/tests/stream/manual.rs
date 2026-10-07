@@ -14,6 +14,7 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
     )
     .unwrap();
     let context = GraphStreamContext {
+        memory: &crate::AudioMemory::default(),
         driver: &driver,
         buffers: StreamBufferOptions {
             ring_ms: 1,

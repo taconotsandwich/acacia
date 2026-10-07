@@ -68,6 +68,7 @@ impl AudioState {
                     None => StreamSource::Path(path.clone()),
                 };
                 let open = StreamOpen {
+                    memory: self.memory(),
                     source,
                     codec: *codec,
                     source_rate: clip.sample_rate,
@@ -106,10 +107,12 @@ impl AudioState {
             .has_streams()
             .then(|| self.stream_driver())
             .transpose()?;
+        let memory = self.memory();
         let context = driver
             .as_deref()
             .map(|driver| crate::stream::restart::GraphStreamContext {
                 driver,
+                memory: &memory,
                 buffers: self.stream_buffers(),
             });
         let mut renderer = graph.0.instantiate(context)?;

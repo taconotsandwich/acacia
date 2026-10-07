@@ -1,6 +1,60 @@
 use super::*;
 use std::sync::atomic::AtomicU32;
 
+/// Creates the producer and one-shot consumer token for a streaming voice.
+///
+/// Allocation and all producer methods run off the audio thread. Claiming the
+/// token and pulling from the claimed source run on the audio thread; those
+/// operations only touch prepared storage and atomics, never allocate, lock,
+/// wait, or make syscalls. Resizing preserves the fixed resampler scratch space.
+/// The off-thread owner keeps the producer alive until the voice has finished,
+/// so that owner also performs the allocation's final reclamation.
+pub fn streaming_voice(
+    sample_rate: u32,
+    channels: u16,
+) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
+    let (producer, consumer) =
+        streaming_voice_with_latency(sample_rate, channels, STREAMING_VOICE_LATENCY_MS)?;
+    producer.prime();
+    Some((producer, consumer))
+}
+
+pub fn streaming_voice_with_latency(
+    sample_rate: u32,
+    channels: u16,
+    latency_ms: u32,
+) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
+    streaming_voice_with_drift(sample_rate, channels, latency_ms, None, None).ok()
+}
+
+pub(crate) fn streaming_voice_with_drift(
+    sample_rate: u32,
+    channels: u16,
+    latency_ms: u32,
+    drift: Option<AudioInputDriftOptions>,
+    memory: Option<&crate::AudioMemory>,
+) -> Result<(StreamingVoiceProducer, StreamingVoiceConsumer), crate::AudioError> {
+    if sample_rate == 0 || channels == 0 || latency_ms == 0 {
+        return Err(storage_error());
+    }
+
+    let capacity_frames_u64 = u64::from(sample_rate)
+        .checked_mul(u64::from(latency_ms))
+        .and_then(|frames| frames.checked_add(999))
+        .ok_or_else(storage_error)?
+        / 1_000;
+    let capacity_frames =
+        usize::try_from(capacity_frames_u64.max(1)).map_err(|_| storage_error())?;
+    streaming_voice_with_capacity(
+        sample_rate,
+        channels,
+        capacity_frames,
+        capacity_frames,
+        drift,
+        memory,
+    )
+}
+
 /// PCM storage for one ring capacity.
 pub(super) struct StreamBuffer {
     /// Interleaved samples as `f32` bits. The unique producer stores a frame
@@ -12,6 +66,8 @@ pub(super) struct StreamBuffer {
     /// copies unread frames while both sides only load the old storage, then
     /// stores only to the new storage.
     pub(super) slots: Box<[AtomicU32]>,
+    /// Released after `slots` is freed.
+    _reservation: Option<crate::memory::MemoryReservation>,
     pub(super) capacity_frames: usize,
     channels: usize,
     /// This storage's own publication cursor. It stops advancing once the
@@ -21,12 +77,18 @@ pub(super) struct StreamBuffer {
 }
 
 impl StreamBuffer {
-    pub(super) fn new(capacity_frames: usize, channels: u16, write_position: u64) -> Option<Self> {
+    pub(super) fn new(
+        capacity_frames: usize,
+        channels: u16,
+        write_position: u64,
+        reservation: Option<crate::memory::MemoryReservation>,
+    ) -> Option<Self> {
         let channels = usize::from(channels);
         Some(Self {
             slots: allocate(capacity_frames.checked_mul(channels)?, || {
                 AtomicU32::new(0.0f32.to_bits())
             })?,
+            _reservation: reservation,
             capacity_frames,
             channels,
             write_position: AtomicU64::new(write_position),
@@ -53,13 +115,38 @@ pub(crate) fn streaming_voice_with_capacity(
     capacity_frames: usize,
     decoded_frames: usize,
     drift: Option<AudioInputDriftOptions>,
-) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
+    memory: Option<&crate::AudioMemory>,
+) -> Result<(StreamingVoiceProducer, StreamingVoiceConsumer), crate::AudioError> {
     if sample_rate == 0 || channels == 0 || capacity_frames == 0 || decoded_frames == 0 {
-        return None;
+        return Err(storage_error());
     }
+    let capacity_samples = capacity_frames
+        .checked_mul(usize::from(channels))
+        .ok_or_else(storage_error)?;
+    let decoded_samples = decoded_frames
+        .checked_mul(usize::from(channels))
+        .ok_or_else(storage_error)?;
+    let ring_bytes = sample_bytes(capacity_samples)?;
+    let decoded_bytes = sample_bytes(decoded_samples)?;
+    let bytes = ring_bytes
+        .checked_add(decoded_bytes)
+        .ok_or_else(storage_error)?;
+    let mut reservation = memory
+        .map(|memory| memory.reserve(crate::AudioMemoryCategory::Streams, bytes))
+        .transpose()?;
 
-    let buffer = Arc::new(StreamBuffer::new(capacity_frames, channels, 0)?);
-    let decoded = allocate(decoded_frames.checked_mul(usize::from(channels))?, || 0.0)?;
+    let buffer = Arc::new(
+        StreamBuffer::new(
+            capacity_frames,
+            channels,
+            0,
+            reservation
+                .as_mut()
+                .map(|reservation| reservation.split(ring_bytes)),
+        )
+        .ok_or_else(storage_error)?,
+    );
+    let decoded = allocate(decoded_samples, || 0.0).ok_or_else(storage_error)?;
 
     let ring = Arc::new(StreamingVoiceRing {
         drift: drift.map(|options| {
@@ -70,6 +157,7 @@ pub(crate) fn streaming_voice_with_capacity(
         }),
         pending_buffer: Mailbox::default(),
         retired_buffer: Mailbox::default(),
+        _decoded_reservation: reservation,
         capacity_frames: AtomicUsize::new(capacity_frames),
         sample_rate,
         channels,
@@ -89,8 +177,9 @@ pub(crate) fn streaming_voice_with_capacity(
         primed: Arc::new(AtomicBool::new(false)),
     });
 
-    Some((
+    Ok((
         StreamingVoiceProducer {
+            memory: memory.cloned(),
             buffer: Arc::clone(&buffer),
             resize_pending: false,
             prebuffer_percent: crate::stream::buffers::default_prebuffer_percent(),
@@ -126,3 +215,22 @@ impl StreamingVoiceProducer {
         )
     }
 }
+
+pub(super) fn sample_bytes(samples: usize) -> Result<u64, crate::AudioError> {
+    samples
+        .checked_mul(std::mem::size_of::<f32>())
+        .filter(|bytes| *bytes <= isize::MAX as usize)
+        .map(|bytes| bytes as u64)
+        .ok_or_else(storage_error)
+}
+
+fn storage_error() -> crate::AudioError {
+    crate::AudioError::InvalidParameter {
+        name: "stream capacity",
+        reason: "must have a valid format and representable, allocatable storage",
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/stream/memory.rs"]
+mod memory_tests;

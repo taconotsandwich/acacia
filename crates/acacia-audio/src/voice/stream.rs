@@ -24,59 +24,10 @@ pub struct StreamingVoiceCursor {
     pub consumed_frames: u64,
 }
 
-/// Creates the producer and one-shot consumer token for a streaming voice.
-///
-/// Allocation and all producer methods run off the audio thread. Claiming the
-/// token and pulling from the claimed source run on the audio thread; those
-/// operations only touch prepared storage and atomics, never allocate, lock,
-/// wait, or make syscalls. Resizing preserves the fixed resampler scratch space.
-/// The off-thread owner keeps the producer alive until the voice has finished,
-/// so that owner also performs the allocation's final reclamation.
-pub fn streaming_voice(
-    sample_rate: u32,
-    channels: u16,
-) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
-    let (producer, consumer) =
-        streaming_voice_with_latency(sample_rate, channels, STREAMING_VOICE_LATENCY_MS)?;
-    producer.prime();
-    Some((producer, consumer))
-}
-
-pub fn streaming_voice_with_latency(
-    sample_rate: u32,
-    channels: u16,
-    latency_ms: u32,
-) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
-    streaming_voice_with_drift(sample_rate, channels, latency_ms, None)
-}
-
-pub(crate) fn streaming_voice_with_drift(
-    sample_rate: u32,
-    channels: u16,
-    latency_ms: u32,
-    drift: Option<AudioInputDriftOptions>,
-) -> Option<(StreamingVoiceProducer, StreamingVoiceConsumer)> {
-    if sample_rate == 0 || channels == 0 || latency_ms == 0 {
-        return None;
-    }
-
-    let capacity_frames_u64 = u64::from(sample_rate)
-        .checked_mul(u64::from(latency_ms))?
-        .checked_add(999)?
-        / 1_000;
-    let capacity_frames = usize::try_from(capacity_frames_u64.max(1)).ok()?;
-    streaming_voice_with_capacity(
-        sample_rate,
-        channels,
-        capacity_frames,
-        capacity_frames,
-        drift,
-    )
-}
-
 mod buffer;
 pub(crate) mod resize;
-pub(crate) use buffer::streaming_voice_with_capacity;
+pub use buffer::{streaming_voice, streaming_voice_with_latency};
+pub(crate) use buffer::{streaming_voice_with_capacity, streaming_voice_with_drift};
 
 struct StreamingVoiceRing {
     drift: Option<DriftMeter>,
@@ -85,6 +36,10 @@ struct StreamingVoiceRing {
     /// frees it. At most one replacement is in flight.
     pending_buffer: Mailbox<Arc<buffer::StreamBuffer>>,
     retired_buffer: Mailbox<Arc<buffer::StreamBuffer>>,
+    /// The stream budget charge for the decoded scratch that the consumer and
+    /// then its claimed source carry. Each holds this ring, so the charge lasts
+    /// as long as the scratch.
+    _decoded_reservation: Option<crate::memory::MemoryReservation>,
     /// The capacity of the most recently published storage.
     capacity_frames: AtomicUsize,
     sample_rate: u32,
@@ -148,6 +103,7 @@ impl StreamingVoiceRing {
 }
 
 pub struct StreamingVoiceProducer {
+    memory: Option<crate::AudioMemory>,
     ring: Arc<StreamingVoiceRing>,
     buffer: Arc<buffer::StreamBuffer>,
     resize_pending: bool,

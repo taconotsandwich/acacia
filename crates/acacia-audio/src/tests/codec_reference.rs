@@ -198,6 +198,7 @@ fn measure_flac_seek(rate: u32, channels: u16) {
     .unwrap();
     let (steady, _) = driver
         .open(StreamOpen {
+            memory: crate::AudioMemory::default(),
             source: StreamSource::Path(steady_clip),
             codec: AudioCodec::Wav,
             source_rate: 48_000,
@@ -223,6 +224,7 @@ fn measure_flac_seek(rate: u32, channels: u16) {
     let started = Instant::now();
     let (seeked, _) = driver
         .open(StreamOpen {
+            memory: crate::AudioMemory::default(),
             source: StreamSource::Path(long_clip),
             codec: AudioCodec::Flac,
             source_rate: rate,

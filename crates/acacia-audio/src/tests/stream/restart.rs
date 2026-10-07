@@ -50,6 +50,7 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
     )
     .unwrap();
     let context = GraphStreamContext {
+        memory: &crate::AudioMemory::default(),
         driver: &driver,
         buffers: StreamBufferOptions {
             ring_ms: 100,
@@ -112,6 +113,7 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
     )
     .unwrap();
     let context = GraphStreamContext {
+        memory: &crate::AudioMemory::default(),
         driver: &driver,
         buffers: StreamBufferOptions {
             ring_ms: 100,
@@ -244,6 +246,7 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
     )
     .unwrap();
     let context = GraphStreamContext {
+        memory: &crate::AudioMemory::default(),
         driver: &driver,
         buffers: StreamBufferOptions {
             ring_ms: 20,

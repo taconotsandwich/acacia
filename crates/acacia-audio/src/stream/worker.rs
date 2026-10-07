@@ -14,6 +14,7 @@ use super::source::StreamSource;
 
 /// Everything a stream needs to start decoding a clip for one voice.
 pub(crate) struct StreamOpen {
+    pub(crate) memory: crate::AudioMemory,
     pub(crate) source: StreamSource,
     pub(crate) codec: AudioCodec,
     pub(crate) source_rate: u32,
@@ -148,8 +149,8 @@ impl StreamDriver {
             ring_frames,
             self.decoded_frames.max(ring_frames),
             None,
-        )
-        .ok_or(AudioError::InvalidClipMetadata)?;
+            Some(&open.memory),
+        )?;
         consumer.set_decoder(Arc::downgrade(&self.shared), Arc::clone(&self.shared.clock));
         let (release, release_consumer) = if open
             .loop_region
@@ -162,8 +163,8 @@ impl StreamDriver {
                 ring_frames,
                 self.decoded_frames.max(ring_frames),
                 None,
-            )
-            .ok_or(AudioError::InvalidClipMetadata)?;
+                Some(&open.memory),
+            )?;
             consumer.set_decoder(Arc::downgrade(&self.shared), Arc::clone(&self.shared.clock));
             (Some(producer), Some(consumer))
         } else {

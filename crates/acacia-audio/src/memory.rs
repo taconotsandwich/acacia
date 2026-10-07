@@ -253,7 +253,20 @@ impl AudioMemory {
         initial: Option<MemoryReservation>,
         build: impl FnOnce() -> Result<crate::AudioClip, AudioError>,
     ) -> Result<crate::AudioClip, AudioError> {
-        self.lock().allocate_clip(working_bytes, initial, build)
+        let mut reservation = {
+            let mut samples = self.lock();
+            samples.collect();
+            if let Some(mut initial) = initial {
+                initial.grow_to(working_bytes)?;
+                initial
+            } else {
+                samples.reserve_working(working_bytes)?
+            }
+        };
+        let clip = build()?;
+        self.lock()
+            .admit_reserved(&clip, working_bytes, &mut reservation)?;
+        Ok(clip)
     }
 
     pub(crate) fn admit<'a>(

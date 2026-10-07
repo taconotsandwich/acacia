@@ -147,10 +147,8 @@ impl StreamReplayRegistry {
             format.capacity_frames,
             format.decoded_capacity_frames,
             None,
-        )
-        .ok_or_else(|| {
-            super::super::replay::invalid("could not allocate recorded stream buffers")
-        })?;
+            None,
+        )?;
         consumer.capture_reads(trace);
         Ok(consumer)
     }

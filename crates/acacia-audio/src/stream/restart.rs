@@ -45,6 +45,7 @@ impl RestartSignal {
 #[derive(Clone, Copy)]
 pub(crate) struct GraphStreamContext<'a> {
     pub driver: &'a StreamDriver,
+    pub memory: &'a crate::AudioMemory,
     pub buffers: StreamBufferOptions,
 }
 
@@ -103,6 +104,7 @@ impl GraphStreamContext<'_> {
         let request = signal.request();
         let (consumer, _) = self.driver.open_restartable(
             StreamOpen {
+                memory: self.memory.clone(),
                 source,
                 codec: *codec,
                 source_rate: clip.sample_rate,

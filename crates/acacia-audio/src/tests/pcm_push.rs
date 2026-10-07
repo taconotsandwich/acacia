@@ -302,3 +302,39 @@ fn pcm_push_ffi_roundtrip(channels: u16) {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn pcm_memory_rejection_does_not_queue_a_voice_and_reclamation_keeps_live_owners_charged() {
+    let (mut audio, mut mixer, rx) = setup(1, 1);
+    let memory = audio.memory();
+    let bytes = 48 * 2 * std::mem::size_of::<f32>() as u64;
+    memory.set_limit(None, bytes - 1).unwrap();
+    assert!(matches!(
+        audio.play_pcm_stream(options()),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert!(rx.is_empty());
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    memory.set_limit(None, bytes).unwrap();
+    audio.set_master_volume(1.0).unwrap();
+    assert!(matches!(
+        audio.play_pcm_stream(options()),
+        Err(AudioError::CommandQueueFull)
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    apply(&mut mixer, &rx);
+    let stream = audio.play_pcm_stream(options()).unwrap();
+    assert_eq!(
+        memory
+            .usage(Some(crate::AudioMemoryCategory::Streams))
+            .reserved_bytes,
+        bytes
+    );
+    apply(&mut mixer, &rx);
+    audio.stop(stream.voice(), Fade::NONE).unwrap();
+    apply(&mut mixer, &rx);
+    mixer.drain_reclaims();
+    assert_eq!(memory.usage(None).reserved_bytes, bytes);
+    drop(stream);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}

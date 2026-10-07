@@ -107,11 +107,8 @@ impl SessionState {
             capture.format.capture_channels,
             latency_ms.saturating_mul(RING_LATENCY_FACTOR),
             options.drift,
-        )
-        .ok_or(AudioError::InvalidParameter {
-            name: "latency_ms",
-            reason: "is too long for the device rate",
-        })?;
+            Some(&audio.memory()),
+        )?;
         let (voice, status) = audio.play_stream(
             consumer,
             StreamPlay {

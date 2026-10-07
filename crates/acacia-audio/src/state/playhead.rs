@@ -176,6 +176,7 @@ impl AudioState {
             reason: "is not playing",
         })?;
         let (stream, release) = streams.reopen(StreamOpen {
+            memory: self.memory(),
             source,
             codec: *codec,
             source_rate: clip.sample_rate,

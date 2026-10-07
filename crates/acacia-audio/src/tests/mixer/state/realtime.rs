@@ -164,6 +164,7 @@ fn mixed_plays(default_mix_matrix: Option<crate::ChannelMixMatrix>) {
             } else {
                 let (stream, release) = driver
                     .open(StreamOpen {
+                        memory: crate::AudioMemory::default(),
                         source: encoded.clone(),
                         codec: crate::AudioCodec::Wav,
                         source_rate: 44_100,

@@ -68,15 +68,13 @@ impl AudioState {
         if options.bus.0 as usize > self.runtime_config.buses.len() {
             return Err(AudioError::InvalidBus(options.bus.0.to_string()));
         }
-        let (producer, consumer) = crate::streaming_voice_with_latency(
+        let (producer, consumer) = crate::voice::stream::streaming_voice_with_drift(
             options.sample_rate,
             options.channels,
             options.latency_ms,
-        )
-        .ok_or(AudioError::InvalidParameter {
-            name: "stream",
-            reason: "PCM buffer allocation failed",
-        })?;
+            None,
+            Some(&self.memory()),
+        )?;
         let (voice, monitor) = self.play_stream(
             consumer,
             StreamPlay {
