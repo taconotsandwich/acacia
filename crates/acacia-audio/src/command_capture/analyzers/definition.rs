@@ -168,6 +168,7 @@ impl RecordedAnalyzerDefinition {
                     options,
                     *sample_rate,
                     capacity.map_or(options.event_capacity, |capacity| capacity.events),
+                    None,
                 )?;
                 let reader = AnalyzerReader::Onset(analyzer.shared());
                 (Box::new(analyzer), reader)

@@ -5,7 +5,7 @@ const RATE: u32 = 48000;
 
 #[test]
 fn a_same_volume_pitch_change_can_trigger_an_onset() {
-    let mut analyzer = OnsetAnalyzer::new(&OnsetOptions::default(), RATE).unwrap();
+    let mut analyzer = OnsetAnalyzer::new(&OnsetOptions::default(), RATE, None).unwrap();
     let pcm: Vec<f32> = (0..RATE * 2)
         .map(|index| {
             let hz = if index < RATE { 1000.0 } else { 3000.0 };
@@ -20,7 +20,7 @@ fn a_same_volume_pitch_change_can_trigger_an_onset() {
 
 #[test]
 fn a_sustained_tone_does_not_repeat_and_discontinuity_discards_old_events() {
-    let mut analyzer = OnsetAnalyzer::new(&OnsetOptions::default(), RATE).unwrap();
+    let mut analyzer = OnsetAnalyzer::new(&OnsetOptions::default(), RATE, None).unwrap();
     let pcm: Vec<f32> = (0..RATE * 2)
         .map(|index| {
             if index < RATE {
@@ -47,7 +47,7 @@ fn a_sustained_tone_does_not_repeat_and_discontinuity_discards_old_events() {
 #[test]
 fn onset_readers_get_counters_and_levels_from_one_publication() {
     let (_, receiver) = crossbeam_channel::bounded(1);
-    let shared = Arc::new(OnsetShared::new(receiver));
+    let shared = Arc::new(OnsetShared::new(receiver, None));
     let writer = {
         let shared = Arc::clone(&shared);
         std::thread::spawn(move || {
@@ -86,7 +86,7 @@ fn onset_readers_get_counters_and_levels_from_one_publication() {
     assert_eq!(shared.read().unwrap().sequence, 100_000);
 }
 
-fn bursts(gain: f32) -> Vec<f32> {
+pub(super) fn bursts(gain: f32) -> Vec<f32> {
     let mut pcm = vec![0.0; RATE as usize * 2];
     for start in [9600, 28800, 48000, 67200] {
         for (i, sample) in pcm[start..start + 1920].iter_mut().enumerate() {
@@ -104,7 +104,7 @@ fn events(shared: &OnsetShared) -> Vec<OnsetEvent> {
 fn several_attacks_in_one_callback_are_all_queued_with_their_clocks() {
     let options = OnsetOptions::default();
     let pcm = bursts(0.5);
-    let mut analyzer = OnsetAnalyzer::new(&options, RATE).unwrap();
+    let mut analyzer = OnsetAnalyzer::new(&options, RATE, None).unwrap();
     let shared = analyzer.shared();
     assert_eq!(shared.read(), None);
     let operations = measure_memory_operations(|| analyzer.analyze(&pcm, 1, RATE, 1000));
@@ -137,8 +137,8 @@ fn several_attacks_in_one_callback_are_all_queued_with_their_clocks() {
 fn callback_partitioning_does_not_change_detection() {
     let options = OnsetOptions::default();
     let pcm = bursts(0.5);
-    let mut whole = OnsetAnalyzer::new(&options, RATE).unwrap();
-    let mut split = OnsetAnalyzer::new(&options, RATE).unwrap();
+    let mut whole = OnsetAnalyzer::new(&options, RATE, None).unwrap();
+    let mut split = OnsetAnalyzer::new(&options, RATE, None).unwrap();
     whole.analyze(&pcm, 1, RATE, 0);
     for (index, block) in pcm.chunks(37).enumerate() {
         split.analyze(block, 1, RATE, (index * 37) as u64);
@@ -150,7 +150,7 @@ fn callback_partitioning_does_not_change_detection() {
 #[test]
 fn silence_gate_interval_and_overflow_are_observable() {
     let pcm = bursts(0.5);
-    let mut quiet = OnsetAnalyzer::new(&OnsetOptions::default(), RATE).unwrap();
+    let mut quiet = OnsetAnalyzer::new(&OnsetOptions::default(), RATE, None).unwrap();
     quiet.analyze(&bursts(0.00001), 1, RATE, 0);
     assert_eq!(quiet.shared.read().unwrap().onset_count, 0);
     let mut sparse = OnsetAnalyzer::new(
@@ -159,6 +159,7 @@ fn silence_gate_interval_and_overflow_are_observable() {
             ..Default::default()
         },
         RATE,
+        None,
     )
     .unwrap();
     sparse.analyze(&pcm, 1, RATE, 0);
@@ -171,6 +172,7 @@ fn silence_gate_interval_and_overflow_are_observable() {
             ..Default::default()
         },
         RATE,
+        None,
     )
     .unwrap();
     bounded.analyze(&pcm, 1, RATE, 0);
@@ -229,6 +231,6 @@ fn invalid_options_do_not_prepare_unbounded_work() {
             ..Default::default()
         },
     ] {
-        assert!(OnsetAnalyzer::new(&options, RATE).is_err());
+        assert!(OnsetAnalyzer::new(&options, RATE, None).is_err());
     }
 }

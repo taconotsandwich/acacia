@@ -76,17 +76,23 @@ pub(crate) struct OnsetAnalyzer {
     shared: Arc<OnsetShared>,
     sample_rate: u32,
     next_sample: Option<u64>,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl OnsetAnalyzer {
-    pub(crate) fn new(options: &OnsetOptions, sample_rate: u32) -> Result<Self, AudioError> {
-        Self::with_event_capacity(options, sample_rate, options.event_capacity)
+    pub(crate) fn new(
+        options: &OnsetOptions,
+        sample_rate: u32,
+        memory: Option<&crate::AudioMemory>,
+    ) -> Result<Self, AudioError> {
+        Self::with_event_capacity(options, sample_rate, options.event_capacity, memory)
     }
 
     pub(crate) fn with_event_capacity(
         options: &OnsetOptions,
         sample_rate: u32,
         event_capacity: usize,
+        memory: Option<&crate::AudioMemory>,
     ) -> Result<Self, AudioError> {
         let invalid = || AudioError::InvalidParameter {
             name: "onset",
@@ -106,16 +112,13 @@ impl OnsetAnalyzer {
         {
             return Err(invalid());
         }
-        let spectrum = SpectrumAnalyzer::new(
-            &SpectrumOptions {
-                window_size: options.window_size,
-                hop_size: options.hop_size,
-                window: SpectrumWindow::Hann,
-                ..Default::default()
-            },
-            sample_rate,
-            None,
-        )?;
+        let spectrum_options = SpectrumOptions {
+            window_size: options.window_size,
+            hop_size: options.hop_size,
+            window: SpectrumWindow::Hann,
+            ..Default::default()
+        };
+        spectrum_options.validate(sample_rate)?;
         let history = (f64::from(options.history_ms) * f64::from(sample_rate)
             / 1000.0
             / options.hop_size as f64)
@@ -126,14 +129,36 @@ impl OnsetAnalyzer {
                 reason: "onset history must fit 1..=4096 hops",
             });
         }
-        let (sender, receiver) = crossbeam_channel::bounded(event_capacity.max(1));
-        let shared = Arc::new(OnsetShared::new(receiver));
+        // crossbeam-channel 0.5.17 stores one stamp beside each queued event.
+        // This covers its bounded slot array; private channel bookkeeping is separate.
+        #[cfg(target_has_atomic = "64")]
+        type Stamp = std::sync::atomic::AtomicU64;
+        #[cfg(not(target_has_atomic = "64"))]
+        type Stamp = std::sync::atomic::AtomicUsize;
+        let event_capacity = event_capacity.max(1);
+        let shared_bytes = event_capacity
+            .checked_mul(size_of::<(Stamp, OnsetEvent)>())
+            .and_then(|bytes| bytes.checked_add(size_of::<OnsetShared>()))
+            .ok_or(AudioError::InvalidParameter {
+                name: "onset memory",
+                reason: "event storage capacity overflows",
+            })?;
+        let reservation = super::memory::AnalysisReservation::new(
+            memory,
+            size_of::<Self>() - size_of::<SpectrumAnalyzer>()
+                + (options.window_size / 2 + 1 + history) * size_of::<f32>(),
+            shared_bytes,
+        )?;
+        let spectrum = SpectrumAnalyzer::new(&spectrum_options, sample_rate, memory)?;
+        let (sender, receiver) = crossbeam_channel::bounded(event_capacity);
+        let shared = Arc::new(OnsetShared::new(receiver, reservation.shared));
         Ok(Self {
             spectrum,
             detector: Detector::new(options, sample_rate, history, sender, Arc::clone(&shared)),
             shared,
             sample_rate,
             next_sample: None,
+            _reservation: reservation.analyzer,
         })
     }
 
@@ -221,3 +246,7 @@ impl AudioAnalyzer for OnsetAnalyzer {
 #[cfg(test)]
 #[path = "../tests/analysis/onset.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/analysis/onset_memory.rs"]
+mod memory_tests;

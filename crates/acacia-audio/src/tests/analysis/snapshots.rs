@@ -260,8 +260,8 @@ fn analyzer_snapshots_preserve_onset_windows_candidates_and_pending_resets() {
         ..Default::default()
     };
     for warm in [0, 37, 817, 5317] {
-        let mut original = OnsetAnalyzer::new(&options, 48000).unwrap();
-        let mut restored = OnsetAnalyzer::new(&options, 48000).unwrap();
+        let mut original = OnsetAnalyzer::new(&options, 48000, None).unwrap();
+        let mut restored = OnsetAnalyzer::new(&options, 48000, None).unwrap();
         if warm != 0 {
             original.analyze(&signal(warm, 1, 101), 1, 48000, 101);
         }
@@ -295,6 +295,7 @@ fn analyzer_snapshots_preserve_onset_windows_candidates_and_pending_resets() {
                 ..options.clone()
             },
             48000,
+            None,
         )
         .unwrap();
         assert_eq!(

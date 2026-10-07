@@ -89,7 +89,10 @@ impl Default for SpectrumOptions {
 
 impl SpectrumOptions {
     /// The hop the options mean, once they check out.
-    fn validate(&self, sample_rate: u32) -> Result<(usize, std::ops::Range<usize>), AudioError> {
+    pub(super) fn validate(
+        &self,
+        sample_rate: u32,
+    ) -> Result<(usize, std::ops::Range<usize>), AudioError> {
         let window_range = MIN_SPECTRUM_WINDOW..=MAX_SPECTRUM_WINDOW;
         if !self.window_size.is_power_of_two() || !window_range.contains(&self.window_size) {
             return Err(AudioError::InvalidParameter {

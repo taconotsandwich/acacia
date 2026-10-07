@@ -9,6 +9,7 @@ pub(crate) struct OnsetShared {
     counters: [AtomicU64; 4],
     pub(super) reset: AtomicBool,
     events: crossbeam_channel::Receiver<OnsetEvent>,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -67,7 +68,10 @@ impl OnsetShared {
         self.reset.store(state.reset, Ordering::Release);
     }
 
-    pub(super) fn new(events: crossbeam_channel::Receiver<OnsetEvent>) -> Self {
+    pub(super) fn new(
+        events: crossbeam_channel::Receiver<OnsetEvent>,
+        reservation: Option<crate::memory::MemoryReservation>,
+    ) -> Self {
         Self {
             sequence: AtomicU64::new(0),
             levels: std::array::from_fn(|_| AtomicU32::new(0)),
@@ -75,6 +79,7 @@ impl OnsetShared {
             counters: std::array::from_fn(|_| AtomicU64::new(0)),
             reset: AtomicBool::new(false),
             events,
+            _reservation: reservation,
         }
     }
 

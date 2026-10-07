@@ -48,7 +48,7 @@ impl Taps {
             onset: options
                 .onset
                 .as_ref()
-                .map(|options| OnsetAnalyzer::new(options, rate))
+                .map(|options| OnsetAnalyzer::new(options, rate, None))
                 .transpose()?,
         })
     }

@@ -19,6 +19,7 @@ fn attach(run: &Run, capacity: usize) -> Arc<OnsetShared> {
             ..Default::default()
         },
         48000,
+        None,
     )
     .unwrap();
     let shared = analyzer.shared();

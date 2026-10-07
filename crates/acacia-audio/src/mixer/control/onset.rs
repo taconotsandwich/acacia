@@ -7,7 +7,7 @@ impl AudioMixer {
     /// Analyze post-fader audio downmixed to mono, with a bounded queue of detected attacks.
     pub fn start_onset(&mut self, bus: BusId, options: &OnsetOptions) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
-        let analyzer = OnsetAnalyzer::new(options, self.resources.sample_rate)?;
+        let analyzer = OnsetAnalyzer::new(options, self.resources.sample_rate, Some(&self.memory))?;
         let shared = analyzer.shared();
         self.sender.send(AudioCommand::SetBusAnalyzer {
             bus,
