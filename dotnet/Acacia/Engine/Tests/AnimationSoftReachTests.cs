@@ -15,7 +15,7 @@ public class AnimationSoftReachTests
         var graph = AnimationGraph.Create("SoftReach");
         var target = graph.Vector3("target");
         var weight = graph.Float("weight", 1f);
-        var source = graph.Clip(AssetRef<AnimationClip3DAsset>.From(AssetId.New()));
+        var source = graph.Clip(AssetRef<AnimationClip3D>.From(AssetId.New()));
         BoneIndex[] chain = [0, 1, 2];
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             graph.IKChain(source, chain, target, weight, softReach: fraction));

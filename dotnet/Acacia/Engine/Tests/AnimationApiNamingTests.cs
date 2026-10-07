@@ -35,7 +35,7 @@ public class AnimationApiNamingTests
         var id = AssetId.FromStableName("clip:test");
 
         var clip2D = new AnimationClip2D(id, handle: 1);
-        var clip3D = new AnimationClip3DAsset(id, handle: 2);
+        var clip3D = new AnimationClip3D(id, handle: 2);
 
         Assert.Equal(id, clip2D.Id);
         Assert.Equal(id, clip3D.Id);
@@ -54,7 +54,7 @@ public class AnimationApiNamingTests
             (typeof(InterpolationMode), "Acacia.Engine.Animation"),
             (typeof(AnimationCurveExtensions), "Acacia.Engine.Animation"),
         };
-        var engineAssembly = typeof(AnimationClip3DAsset).Assembly;
+        var engineAssembly = typeof(AnimationClip3D).Assembly;
 
         foreach ((Type type, string expectedNamespace) in movedTypes)
         {
@@ -62,7 +62,7 @@ public class AnimationApiNamingTests
             Assert.Null(engineAssembly.GetType($"Acacia.Engine.{type.Name}", throwOnError: false));
         }
 
-        Assert.Equal("Acacia.Engine", typeof(AnimationClip3DAsset).Namespace);
+        Assert.Equal("Acacia.Engine.Animation3D", typeof(AnimationClip3D).Namespace);
         Assert.Equal("Acacia.Engine.Cameras", typeof(global::Acacia.Engine.Cameras.AnimationCurve).Namespace);
     }
 }

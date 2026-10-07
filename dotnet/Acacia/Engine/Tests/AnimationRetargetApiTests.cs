@@ -10,14 +10,14 @@ public class AnimationRetargetApiTests
     [InlineData(true)]
     public void ClipSourceWritesAnExplicitOptionalTypedMap(bool retargeted)
     {
-        var clip = AssetRef<AnimationClip3DAsset>.From(new AssetId(Guid.Parse("12345678-1234-5678-9abc-123456789abc")));
+        var clip = AssetRef<AnimationClip3D>.From(new AssetId(Guid.Parse("12345678-1234-5678-9abc-123456789abc")));
         var map = AssetRef<RetargetMapAsset>.From(new AssetId(Guid.Parse("abcdef01-2345-6789-abcd-ef0123456789")));
         var source = new AnimationClipSource(clip, retargeted ? map : null);
         var graph = AnimationGraph.Create("Retargeted");
         var pose = graph.Clip(source);
         graph.Output(pose);
         var descriptor = graph.Build();
-        Assert.Equal(source, Assert.IsType<AnimationClipNodeDescriptor3D>(Assert.Single(descriptor.Nodes)).Clip);
+        Assert.Equal(source, Assert.IsType<AnimationClipNodeDescriptor>(Assert.Single(descriptor.Nodes)).Clip);
 
         using var reader = new BinaryReader(new MemoryStream(new AnimationGraphAsset { Descriptor = descriptor }.ToRuntimeBytes()));
         Assert.Equal("ACAG", System.Text.Encoding.ASCII.GetString(reader.ReadBytes(4)));
@@ -41,7 +41,7 @@ public class AnimationRetargetApiTests
     [Fact]
     public void BlendSpacesRetainTypedMapsAndRejectAssignedEmptyMaps()
     {
-        var clip = AssetRef<AnimationClip3DAsset>.From(AssetId.FromStableName("clip:test"));
+        var clip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:test"));
         var map = AssetRef<RetargetMapAsset>.From(AssetId.FromStableName("map:test"));
         var source = new AnimationClipSource(clip, map);
         var graph = AnimationGraph.Create("BlendSpaces");

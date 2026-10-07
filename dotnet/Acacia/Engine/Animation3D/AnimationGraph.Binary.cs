@@ -99,7 +99,7 @@ internal static class AnimationGraphBinary
 
         switch (node)
         {
-            case AnimationClipNodeDescriptor3D clip:
+            case AnimationClipNodeDescriptor clip:
                 WriteClipSource(writer, clip.Clip);
                 WriteOptionalParameter(writer, clip.SpeedParameter);
                 break;
