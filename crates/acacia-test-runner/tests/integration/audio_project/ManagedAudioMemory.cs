@@ -116,12 +116,16 @@ internal static class ManagedAudioMemory
             Expect.True(refused);
             Expect.Equal(before.ReservedBytes, memory.Usage().ReservedBytes);
             memory.SetLimit(analysisBefore.LimitBytes, AudioMemoryCategory.Analysis);
-            var prepared = await Task.Run(() => AudioClipAnalysis.Create(clip.Asset, memory));
+            var preparing = Task.Run(() => AudioClipAnalysis.Create(clip.Asset, memory));
+            while (!preparing.IsCompleted) await test.Wait.Frames(1);
+            var prepared = preparing.GetAwaiter().GetResult();
             job = prepared;
             Expect.True(observer.Usage(AudioMemoryCategory.Analysis).ReservedBytes > analysisBefore.ReservedBytes);
             clip.Dispose();
             memory.Dispose();
-            var progress = await Task.Run(() => prepared.Step(2));
+            var processing = Task.Run(() => prepared.Step(2));
+            while (!processing.IsCompleted) await test.Wait.Frames(1);
+            var progress = processing.GetAwaiter().GetResult();
             Expect.Equal(AudioClipAnalysisState.Finished, progress.State);
             Expect.Equal(0.25f, progress.Rms);
             job.Dispose();
