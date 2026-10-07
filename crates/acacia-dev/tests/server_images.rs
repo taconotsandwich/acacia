@@ -110,7 +110,7 @@ fn server_images() {
         "containers/server/build-base-images",
         &["--runtime-only".into()],
         &[],
-        Duration::from_secs(600),
+        Some(Duration::from_secs(600)),
     );
     let bases_path = workspace.join("target/acacia-dev/server-base-images/receipt.json");
     let runtime_bases: serde_json::Value =
@@ -147,7 +147,7 @@ fn server_images() {
             "containers/server/build-image",
             &[project.into_os_string(), tag.clone().into()],
             &[("ACACIA_RUNTIME_IMAGE", runtime_image.to_owned())],
-            Duration::from_secs(3600),
+            Some(Duration::from_secs(3600)),
         );
         let inspected_id = output(
             &workspace,
@@ -187,7 +187,7 @@ fn server_images() {
                     (*client_language).into(),
                 ],
                 &[],
-                Duration::from_secs(240),
+                Some(Duration::from_secs(240)),
             );
             clients.push(json!({"language": client_language, "image_id": image_id,
                 "passed": true, "log": logs.join(format!("{name}.stdout.log"))}));
@@ -267,7 +267,7 @@ fn server_base_images() {
         "containers/server/build-base-images",
         &[],
         &[],
-        Duration::from_secs(3 * 60 * 60),
+        None,
     );
     fs::copy(
         workspace.join("target/acacia-dev/server-base-images/receipt.json"),
@@ -295,7 +295,7 @@ fn server_kubernetes() {
         "containers/kubernetes/conformance",
         &[logs.clone().into_os_string()],
         &[],
-        Duration::from_secs(3600),
+        Some(Duration::from_secs(3600)),
     );
 }
 
@@ -324,7 +324,7 @@ fn run(
     executable: &str,
     arguments: &[OsString],
     environment: &[(&str, String)],
-    timeout: Duration,
+    timeout: Option<Duration>,
 ) {
     let temporary = tempfile::Builder::new()
         .prefix("tmp-")
@@ -340,7 +340,10 @@ fn run(
         name,
         &environment,
     );
-    let status = process.wait_timeout(timeout);
+    let status = match timeout {
+        Some(timeout) => process.wait_timeout(timeout),
+        None => Some(process.wait()),
+    };
     if status.is_none() {
         process.terminate(Duration::from_secs(30));
     }

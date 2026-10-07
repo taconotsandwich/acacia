@@ -9,6 +9,7 @@
 # that many steps at once, one by default.
 #
 # A step is a public recipe with [metadata("id=<id>", "timeout=<seconds>")].
+# A timeout of 0 waits without a deadline; INT and TERM still stop the step.
 # Its [group("<tier>")] attributes are its tiers and its doc comment is its
 # name. More metadata keys:
 #   host=<gate>[,<gate>]   every gate must hold: unix-desktop, macos-aarch64,
@@ -72,14 +73,14 @@ def recipe_step($steps):
   | [.dependencies[].recipe | resolve($namepath)] as $deps
   | {
       id: $m.id, name: (.doc // $namepath), recipe: $namepath, command: null, family: null,
-      timeout: (($m.timeout // "") | if test("^[1-9][0-9]*$") then tonumber else null end),
+      timeout: (($m.timeout // "") | if test("^(0|[1-9][0-9]*)$") then tonumber else null end),
       tiers: groups, env: {}, unset: [], host: ($m.host | list), probe: ($m.probe | list),
       resource: ($m.resource | list), kind: $m.kind, optional: ($m.optional == "true"),
       exclusive: ($m.exclusive == "true"), after: [$deps[] | $steps[.] // empty],
       errors: [
         $meta.errors[],
         (($m | keys) - step_keys | .[] | "\($what): unknown metadata key `\(.)`"),
-        (if ($m.timeout // "") | test("^[1-9][0-9]*$") then empty
+        (if ($m.timeout // "") | test("^(0|[1-9][0-9]*)$") then empty
          else "\($what): timeout must be a whole number of seconds" end),
         ("optional", "exclusive" | select($m[.] != null and ($m[.] | IN("true", "false") | not))
          | "\($what): \(.) must be true or false"),
@@ -103,7 +104,7 @@ def row_step($where; $family; $groups):
         (if .name == null or (.name | type == "string") then empty else "\($where): name must be a string" end),
         (if (.command | text_list) and (.command | length) > 0 then empty
          else "\($where): command must be a non-empty array of strings" end),
-        (if .timeout | type == "number" and . > 0 and . == floor then empty
+        (if .timeout | type == "number" and . >= 0 and . == floor then empty
          else "\($where): timeout must be a whole number of seconds" end),
         (if .tiers | text_list then (.tiers - $groups)[] | "\($where): tier `\(.)` is not a group of its rows recipe"
          else "\($where): tiers must be an array of strings" end),
@@ -201,7 +202,7 @@ def tiers_label: if length == 1 then "tier \(.[0])" else "tiers \(join(", "))" e
 def plan_text($tiers):
   "\($tiers | tiers_label): \(length) step\(if length == 1 then "" else "s" end)",
   (.[] | "\(.id)  \(.name)  (\([
-      "timeout \(.timeout)s",
+      (if .timeout == 0 then "no timeout" else "timeout \(.timeout)s" end),
       (.host | select(. != []) | "host \(join(","))"),
       (.probe | select(. != []) | "probe \(join(","))"),
       (.resource | select(. != []) | "resource \(join(","))"),

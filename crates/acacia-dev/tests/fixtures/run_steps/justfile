@@ -188,7 +188,7 @@ rows:
 
 # Waits until the runner is stopped
 [group("signal")]
-[metadata("id=signal.wait", "timeout=60")]
+[metadata("id=signal.wait", "timeout=0")]
 signal-wait:
     #!/bin/sh
     sleep 60 &
@@ -338,3 +338,11 @@ adapter-slow:
 [group("adapter")]
 [metadata("id=adapter.pass", "timeout=30", "probe=adapter")]
 adapter-pass:
+
+# Waits without a deadline
+[group("unlimited")]
+[metadata("id=unlimited.finish", "timeout=0", "probe=ready")]
+unlimited-finish:
+    #!/bin/sh
+    sleep 3
+    echo finished > "$RUN_STEPS_STATE/unlimited"

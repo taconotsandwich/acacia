@@ -258,6 +258,20 @@ fn a_step_past_its_timeout_is_stopped_with_its_whole_process_group() {
 }
 
 #[test]
+fn a_step_without_a_timeout_waits_for_completion() {
+    let catalog = Catalog::new();
+    let plan = catalog.run(&["plan", "unlimited"]);
+    assert_exit(&plan, 0);
+    assert!(stdout(&plan).contains("(no timeout; probe ready)"));
+    let started = Instant::now();
+    let output = catalog.run(&["check", "unlimited"]);
+    assert_exit(&output, 0);
+    assert_step(&output, "unlimited.finish", "passed", "");
+    assert!(started.elapsed() >= Duration::from_secs(3));
+    assert_eq!(catalog.state("unlimited").as_deref(), Some("finished\n"));
+}
+
+#[test]
 fn a_test_runner_step_that_runs_no_test_or_skips_a_dotnet_test_fails() {
     let catalog = Catalog::new();
     let output = catalog.run(&["check", "empty", "--keep-going"]);
@@ -493,7 +507,7 @@ fn plan_lists_the_selected_steps_in_the_order_they_run() {
     assert_eq!(ids, ["rows.env", "rows.after"]);
     assert_eq!(steps[0]["name"], "Row with its own environment");
     assert_eq!(steps[0]["command"][0], "sh");
-    assert_eq!(steps[0]["timeout"], 30);
+    assert_eq!(steps[0]["timeout"], 0);
     assert_eq!(steps[0]["env"], json!({ "ROW_VALUE": "two words" }));
     assert_eq!(steps[0]["unset"], json!(["RUN_STEPS_GONE"]));
     assert_eq!(steps[1]["after"], json!(["rows.env"]));
@@ -507,7 +521,7 @@ fn tiers_counts_the_steps_of_each_tier() {
         stdout(&output),
         "adapter 4\nall 2\nbasic 2\nblocked 1\ndeps 3\nempty 9\nexclusive 3\ngap 1\n\
          gap-optional 1\ngates 5\njobs 3\nkeep 2\nlock 4\nprobes 4\nrows 2\nsignal 2\nslow 1\n\
-         stubborn 2\n"
+         stubborn 2\nunlimited 1\n"
     );
 }
 
@@ -521,7 +535,7 @@ fn an_unknown_tier_or_an_unmatched_filter_is_a_usage_error() {
         stderr(&unknown),
         "run-steps: unknown tier `nope`; known tiers: adapter, all, basic, blocked, deps, \
          empty, exclusive, gap, gap-optional, gates, jobs, keep, lock, probes, rows, signal, \
-         slow, stubborn\n"
+         slow, stubborn, unlimited\n"
     );
 
     let several = catalog.run(&["check", "nope", "basic", "zip"]);
@@ -530,7 +544,7 @@ fn an_unknown_tier_or_an_unmatched_filter_is_a_usage_error() {
         stderr(&several),
         "run-steps: unknown tiers `nope`, `zip`; known tiers: adapter, all, basic, blocked, deps, \
          empty, exclusive, gap, gap-optional, gates, jobs, keep, lock, probes, rows, signal, \
-         slow, stubborn\n"
+         slow, stubborn, unlimited\n"
     );
 
     let unmatched = catalog.run(&["plan", "deps", "--only", "nothing"]);

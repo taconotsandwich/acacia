@@ -129,6 +129,7 @@ watch() {
 
 # Stops the watchdog, or waits for it to finish stopping the group.
 unwatch() {
+    [ -n "$dog" ] || return 0
     kill -TERM -- -"$dog" 2>/dev/null
     while kill -0 "$dog" 2>/dev/null; do
         wait "$dog" 2>/dev/null
@@ -150,12 +151,13 @@ reap() {
 # step's log. Leaves the exit status in $status and how the script ended in
 # $ended: exited, timed-out or interrupted.
 run_group() {
-    local remaining=$((deadline + $(lock_waits) - SECONDS))
+    local remaining=0
+    [ "$deadline" -eq 0 ] || remaining=$((deadline + $(lock_waits) - SECONDS))
     status=
     if [ -n "$interrupted" ]; then
         ended=interrupted
         return
-    elif [ "$remaining" -le 0 ]; then
+    elif [ "$deadline" -ne 0 ] && [ "$remaining" -le 0 ]; then
         ended=timed-out
         return
     fi
@@ -168,7 +170,7 @@ run_group() {
     ) </dev/null >>"$log" 2>&1 3>&- &
     job=$!
     set +m
-    watch "$remaining"
+    [ "$deadline" -eq 0 ] || watch "$remaining"
     [ -n "$interrupted" ] || wait "$job" 2>/dev/null
     status=$?
     ended=exited
@@ -303,7 +305,8 @@ start() {
         # SECONDS counts whole seconds, and its next tick may come a moment
         # after the step starts, so the step's time counts from that tick: it
         # is never stopped before its timeout is up.
-        deadline=$((SECONDS + 1 + timeouts[$1]))
+        deadline=0
+        [ "${timeouts[$1]}" -eq 0 ] || deadline=$((SECONDS + 1 + timeouts[$1]))
         run_step "$1"
         waited=$(lock_waits)
         [ "$waited" = 0 ] || printf 'run-steps: %ss waiting for a cargo file lock did not count toward the %ss timeout\n' \
