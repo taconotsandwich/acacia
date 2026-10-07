@@ -294,11 +294,11 @@ fn command_capture_graph_stream_import_rejects_missing_extra_or_mismatched_nodes
     let log = super::streams::finish(run, capture);
     let mut broken = log.clone();
     recipe(&mut broken).clip_nodes.clear();
-    assert!(AudioCommandReplay::new(broken).is_err());
+    assert!(AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err());
     let mut broken = log.clone();
     let graph = recipe(&mut broken);
     graph.clip_nodes.push((99, graph.clip_nodes[0].1.clone()));
-    assert!(AudioCommandReplay::new(broken).is_err());
+    assert!(AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err());
     for invalid_claim in [false, true] {
         let mut broken = log.clone();
         let RecordedGraphClipSource::Stream { stream } = &mut recipe(&mut broken).clip_nodes[0].1
@@ -310,7 +310,7 @@ fn command_capture_graph_stream_import_rejects_missing_extra_or_mismatched_nodes
         } else {
             stream.channels = 2;
         }
-        assert!(AudioCommandReplay::new(broken).is_err());
+        assert!(AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err());
     }
 }
 
@@ -385,7 +385,7 @@ fn command_capture_graph_stream_exhaustion_keeps_playback_and_refuses_incomplete
     assert_eq!(log.status.unavailable, 0);
     assert!(log.status.missed_input_observations > 0);
     assert!(run.samples.iter().any(|sample| sample.abs() > 0.01));
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]

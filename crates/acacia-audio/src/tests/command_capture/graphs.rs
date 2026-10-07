@@ -188,7 +188,7 @@ fn command_capture_graph_inputs_share_capture_budget_and_exclude_refused_writes(
     assert_eq!(log.status.missed_graph_inputs, 1);
     assert_eq!(log.status.missed_commands, 1);
     assert_eq!(log.graph_inputs.len(), 2);
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]
@@ -309,24 +309,24 @@ fn command_capture_graph_pending_controls_and_imported_receipts_are_checked() {
         .as_mut()
         .unwrap()
         .order = 0;
-    assert!(AudioCommandReplay::new(duplicate).is_err());
+    assert!(AudioCommandReplay::new(duplicate, &crate::AudioMemory::default()).is_err());
     assert_eq!(replay(settled, &[3]), captured_samples);
     let mut changed = log.clone();
     changed.graph_inputs[0].input = usize::MAX;
-    assert!(AudioCommandReplay::new(changed).is_err());
+    assert!(AudioCommandReplay::new(changed, &crate::AudioMemory::default()).is_err());
     let mut changed = log.clone();
     changed.graph_inputs[0].disposition = GraphInputDisposition::Queued;
-    assert!(AudioCommandReplay::new(changed).is_err());
+    assert!(AudioCommandReplay::new(changed, &crate::AudioMemory::default()).is_err());
     let mut changed = log.clone();
     changed.graph_inputs[0].graph_id = u64::MAX;
-    assert!(AudioCommandReplay::new(changed).is_err());
+    assert!(AudioCommandReplay::new(changed, &crate::AudioMemory::default()).is_err());
     let mut changed = log;
     changed.graph_inputs[0]
         .application
         .as_mut()
         .unwrap()
         .dsp_sample += 1;
-    let mut replay = AudioCommandReplay::new(changed).unwrap();
+    let mut replay = AudioCommandReplay::new(changed, &crate::AudioMemory::default()).unwrap();
     assert!(replay.render(&mut [0.0; 32]).is_err());
     assert!(replay.render(&mut [0.0; 32]).is_err());
 }

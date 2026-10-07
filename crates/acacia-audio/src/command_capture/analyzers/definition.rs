@@ -119,6 +119,7 @@ impl RecordedAnalyzerDefinition {
     pub(super) fn build(
         &self,
         capacity: super::replay::ReplayCapacity,
+        memory: &crate::AudioMemory,
     ) -> Result<(Box<dyn AudioAnalyzer>, AnalyzerReader), AudioError> {
         Ok(match self {
             #[cfg(feature = "wav")]
@@ -132,6 +133,7 @@ impl RecordedAnalyzerDefinition {
                     *sample_rate,
                     options,
                     capacity.pcm_frames,
+                    memory,
                 )?;
                 (Box::new(analyzer), AnalyzerReader::FileCapture(reader))
             }
@@ -145,7 +147,7 @@ impl RecordedAnalyzerDefinition {
                     *options,
                     Some(layout.clone()),
                     capacity.pcm_frames,
-                    None,
+                    Some(memory),
                 )?;
                 (Box::new(analyzer), AnalyzerReader::Recording(reader))
             }
@@ -156,7 +158,7 @@ impl RecordedAnalyzerDefinition {
                     Arc::new(crate::DspClock::new(format.sample_rate)),
                     *options,
                     capacity,
-                    None,
+                    Some(memory),
                 )?;
                 (Box::new(analyzer), AnalyzerReader::Pcm(reader))
             }
@@ -164,7 +166,7 @@ impl RecordedAnalyzerDefinition {
                 options,
                 sample_rate,
             } => {
-                let analyzer = EnvelopeAnalyzer::new(options, *sample_rate, None)?;
+                let analyzer = EnvelopeAnalyzer::new(options, *sample_rate, Some(memory))?;
                 let reader = AnalyzerReader::Envelope(analyzer.shared());
                 (Box::new(analyzer), reader)
             }
@@ -172,7 +174,7 @@ impl RecordedAnalyzerDefinition {
                 layout,
                 sample_rate,
             } => {
-                let analyzer = LoudnessAnalyzer::new(*sample_rate, layout, None)?;
+                let analyzer = LoudnessAnalyzer::new(*sample_rate, layout, Some(memory))?;
                 let reader = AnalyzerReader::Loudness(analyzer.shared());
                 (Box::new(analyzer), reader)
             }
@@ -181,7 +183,7 @@ impl RecordedAnalyzerDefinition {
                 options,
                 sample_rate,
             } => {
-                let analyzer = SpectrumAnalyzer::new(options, *sample_rate, None)?;
+                let analyzer = SpectrumAnalyzer::new(options, *sample_rate, Some(memory))?;
                 let reader = AnalyzerReader::Spectrum(analyzer.shared());
                 (Box::new(analyzer), reader)
             }
@@ -190,7 +192,7 @@ impl RecordedAnalyzerDefinition {
                 options,
                 sample_rate,
             } => {
-                let analyzer = ConstantQAnalyzer::new(options, *sample_rate, None)?;
+                let analyzer = ConstantQAnalyzer::new(options, *sample_rate, Some(memory))?;
                 let reader = AnalyzerReader::ConstantQ(analyzer.shared());
                 (Box::new(analyzer), reader)
             }
@@ -203,7 +205,7 @@ impl RecordedAnalyzerDefinition {
                     options,
                     *sample_rate,
                     capacity.events,
-                    None,
+                    Some(memory),
                 )?;
                 let reader = AnalyzerReader::Onset(analyzer.shared());
                 (Box::new(analyzer), reader)

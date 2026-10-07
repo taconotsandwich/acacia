@@ -23,15 +23,20 @@ pub(super) fn with_replay<T>(
 /// Creates independent offline replay. The log may be released afterward;
 /// playback assets and a world are not required. Incomplete logs are rejected.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_command_replay_create(log: u64, out: Out<'_, u64>) -> StatusCode {
+pub extern "C" fn acacia_audio_command_replay_create(
+    memory: u64,
+    log: u64,
+    out: Out<'_, u64>,
+) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
     };
-    let result = get(&LOGS, log).and_then(|bytes| {
+    let result = crate::ffi::memory::resolve(memory).and_then(|memory| {
+        let bytes = get(&LOGS, log)?;
         let log: AudioCommandCaptureLog =
             serde_json::from_slice(&bytes).map_err(|error| value::invalid(&error.to_string()))?;
-        let replay = AudioCommandReplay::new(log).map_err(status_from_audio_error)?;
+        let replay = AudioCommandReplay::new(log, &memory).map_err(status_from_audio_error)?;
         Ok(insert(&REPLAYS, Mutex::new(replay)))
     });
     value::write(out, result)

@@ -112,7 +112,7 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
                 2 => bytes.push(0),
                 _ => unreachable!(),
             }
-            assert!(AudioCommandReplay::new(invalid).is_err());
+            assert!(AudioCommandReplay::new(invalid, &crate::AudioMemory::default()).is_err());
         }
     }
 }
@@ -237,7 +237,7 @@ fn command_capture_checkpoint_rejects_oversized_delay_history_without_disturbing
     );
     assert_eq!(log.status.checkpoint_bytes, 65536);
     assert!(log.checkpoint.is_none());
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
     drop(capture);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.samples.clear();

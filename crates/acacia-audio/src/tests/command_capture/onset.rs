@@ -39,7 +39,11 @@ fn replay_finished(log: AudioCommandCaptureLog, expected: &[f32]) -> (AudioComma
     assert_eq!(log.status.missed_input_observations, 0);
     let id = log.analyzer_observations[0].analyzer;
     let serialized = serde_json::to_vec(&log).unwrap();
-    let mut replay = AudioCommandReplay::new(serde_json::from_slice(&serialized).unwrap()).unwrap();
+    let mut replay = AudioCommandReplay::new(
+        serde_json::from_slice(&serialized).unwrap(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let mut actual = Vec::new();
     while !replay.is_finished() {
         let mut output = [0.0; 674];
@@ -180,7 +184,10 @@ fn command_capture_validates_onset_recipes_and_runtime_decisions() {
                 *sample_rate = 0;
             }
         }
-        assert!(AudioCommandReplay::new(malformed).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
     for fault in 0..4 {
         let mut malformed = log.clone();
@@ -211,7 +218,8 @@ fn command_capture_validates_onset_recipes_and_runtime_decisions() {
             }
             _ => unreachable!(),
         }
-        let mut replay = AudioCommandReplay::new(malformed).unwrap();
+        let mut replay =
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).unwrap();
         assert!(
             replay
                 .render(&mut vec![0.0; run.samples.len() + 2])
@@ -244,7 +252,7 @@ fn command_capture_onset_observation_exhaustion_preserves_live_queue_pressure() 
     let log = capture.snapshot();
     assert!(log.status.missed_input_observations > 0);
     assert!(log.status.input_bytes <= 256);
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]
@@ -281,7 +289,7 @@ fn command_capture_checkpoint_preserves_onset_history_and_prior_queue_pressure()
             .next()
             .unwrap()
             .id;
-        let initial = AudioCommandReplay::new(log.clone()).unwrap();
+        let initial = AudioCommandReplay::new(log.clone(), &crate::AudioMemory::default()).unwrap();
         assert_eq!(initial.onset(id), before);
         assert!(initial.poll_onset(id).is_none());
         let (replay, replay_id) = replay_finished(log.clone(), &run.samples);
@@ -307,7 +315,7 @@ fn command_capture_checkpoint_preserves_onset_history_and_prior_queue_pressure()
                     _ => analyzer.history.as_mut().unwrap().push(0),
                 }
             }
-            assert!(AudioCommandReplay::new(broken).is_err());
+            assert!(AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err());
         }
     }
 }
@@ -351,7 +359,7 @@ fn command_capture_checkpoint_keeps_onset_resets_and_repeated_capture_ownership(
             .next()
             .unwrap()
             .id;
-        let initial = AudioCommandReplay::new(log.clone()).unwrap();
+        let initial = AudioCommandReplay::new(log.clone(), &crate::AudioMemory::default()).unwrap();
         assert_eq!(initial.onset(id), before);
         let (replay, _) = replay_finished(log, &run.samples);
         assert_eq!(replay.onset(id), shared.read());

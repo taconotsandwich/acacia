@@ -9,9 +9,11 @@ public sealed unsafe partial class AudioCommandReplay : IDisposable
     private int _disposed;
     private AudioCommandReplay(ulong handle) => _handle = handle;
 
-    public static AudioCommandReplay Create(AudioCommandCaptureLog log)
+    public static AudioCommandReplay Create(AudioCommandCaptureLog log, AudioMemory memory)
     {
         ArgumentNullException.ThrowIfNull(log);
+        ArgumentNullException.ThrowIfNull(memory);
+        ulong memoryHandle = memory.RequireHandle();
         ulong nativeLog;
         fixed (byte* bytes = log.Json)
         {
@@ -21,7 +23,7 @@ public sealed unsafe partial class AudioCommandReplay : IDisposable
         try
         {
             ulong handle;
-            AudioInterop.Check(NativeMethods.acacia_audio_command_replay_create(nativeLog, (IntPtr)(&handle)),
+            AudioInterop.Check(NativeMethods.acacia_audio_command_replay_create(memoryHandle, nativeLog, (IntPtr)(&handle)),
                 "Command replay creation failed");
             return new(handle);
         }

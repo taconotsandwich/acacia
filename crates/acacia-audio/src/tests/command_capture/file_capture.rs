@@ -50,7 +50,11 @@ fn replay_finished(
         .next()
         .unwrap();
     let encoded = serde_json::to_vec(&log).unwrap();
-    let mut replay = AudioCommandReplay::new(serde_json::from_slice(&encoded).unwrap()).unwrap();
+    let mut replay = AudioCommandReplay::new(
+        serde_json::from_slice(&encoded).unwrap(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     assert!(
         replay
             .export_capture(id, scratch.path("early.wav"))
@@ -281,7 +285,10 @@ fn command_capture_rejects_invalid_file_recipes_and_incomplete_write_decisions()
                 _ => unreachable!(),
             }
         }
-        assert!(AudioCommandReplay::new(malformed).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
     for fault in 0..3 {
         let mut malformed = log.clone();
@@ -304,7 +311,8 @@ fn command_capture_rejects_invalid_file_recipes_and_incomplete_write_decisions()
             }
             _ => unreachable!(),
         }
-        let mut replay = AudioCommandReplay::new(malformed).unwrap();
+        let mut replay =
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).unwrap();
         assert!(replay.render(&mut [0.0; 1024]).is_err(), "fault {fault}");
         assert!(replay.render(&mut [0.0; 2]).is_err());
         assert!(
@@ -354,7 +362,7 @@ fn command_capture_file_observation_exhaustion_preserves_native_writing() {
     capture.stop();
     let log = capture.snapshot();
     assert!(log.status.missed_input_observations > 0);
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]

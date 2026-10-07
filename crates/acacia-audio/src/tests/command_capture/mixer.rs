@@ -317,7 +317,10 @@ fn command_capture_rejects_malformed_mixer_resource_recipes_before_render() {
             8 => zones.fades[0] = f32::NAN,
             _ => {}
         }
-        assert!(AudioCommandReplay::new(malformed).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
 }
 
@@ -399,5 +402,5 @@ fn command_capture_bounds_large_mixer_resources_without_suppressing_installation
     let log = capture.snapshot();
     assert_eq!(log.status.missed_commands, 1);
     assert!(log.status.payload_bytes <= 256);
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }

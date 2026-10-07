@@ -81,6 +81,11 @@ fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released()
     }
     let mut world = acacia_ecs::World::new();
     world.insert_resource(audio);
+    let mut memory = 0;
+    assert_eq!(
+        crate::ffi::memory::acacia_audio_memory_create(Out::from(&mut memory)),
+        StatusCode::Ok
+    );
     let mut expected = Vec::new();
     let (bytes, decoded) = enter_world(&mut world, |scope| {
         let mut capture = 0;
@@ -104,7 +109,7 @@ fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released()
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_audio_command_replay_create(pending, Out::from(&mut duplicate)),
+            acacia_audio_command_replay_create(memory, pending, Out::from(&mut duplicate)),
             StatusCode::InvalidArgument
         );
         let pending_bytes = read_log(pending);
@@ -163,8 +168,31 @@ fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released()
     };
     assert_eq!(status, StatusCode::Ok);
     let mut replay = 0;
+    let mut rejected = 99;
     assert_eq!(
-        acacia_audio_command_replay_create(imported, Out::from(&mut replay)),
+        acacia_audio_command_replay_create(0, imported, Out::from(&mut rejected)),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(rejected, 99);
+    assert_eq!(
+        crate::ffi::memory::acacia_audio_set_memory_limit(memory, 1, 0),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_audio_command_replay_create(memory, imported, Out::from(&mut rejected)),
+        StatusCode::PoolFull
+    );
+    assert_eq!(rejected, 99);
+    assert_eq!(
+        crate::ffi::memory::acacia_audio_set_memory_limit(memory, 1, u64::MAX),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_audio_command_replay_create(memory, imported, Out::from(&mut replay)),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        crate::ffi::memory::acacia_audio_memory_release(memory),
         StatusCode::Ok
     );
     assert_eq!(acacia_audio_command_log_release(imported), StatusCode::Ok);

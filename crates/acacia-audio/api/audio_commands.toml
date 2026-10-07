@@ -96,6 +96,7 @@ name = "acacia_audio_command_replay_create"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [
+    { name = "memory", type = "u64" },
     { name = "log", type = "u64" },
     { name = "out", type = "*mut u64", web_single_value = true },
 ]

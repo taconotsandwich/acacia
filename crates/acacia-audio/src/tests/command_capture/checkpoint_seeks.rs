@@ -213,6 +213,9 @@ fn command_capture_checkpoint_rejects_incomplete_pending_stream_history() {
             4 => *offset_seconds = f64::NAN,
             _ => unreachable!(),
         }
-        assert!(AudioCommandReplay::new(invalid).is_err(), "field {field}");
+        assert!(
+            AudioCommandReplay::new(invalid, &crate::AudioMemory::default()).is_err(),
+            "field {field}"
+        );
     }
 }

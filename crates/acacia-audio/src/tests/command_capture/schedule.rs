@@ -207,7 +207,7 @@ fn command_capture_replay_rejects_invalid_musical_identity_and_snapshot_weights(
         panic!("musical time")
     };
     deadline.id = 0;
-    assert!(AudioCommandReplay::new(invalid).is_err());
+    assert!(AudioCommandReplay::new(invalid, &crate::AudioMemory::default()).is_err());
     let mut invalid = log;
     let RecordedAudioCommand::Timed { command } = &mut invalid.commands[1].command else {
         panic!("timed command")
@@ -216,5 +216,5 @@ fn command_capture_replay_rejects_invalid_musical_identity_and_snapshot_weights(
         panic!("snapshot")
     };
     mix.layers[0].ramps[0].to_weight = 2.0;
-    assert!(AudioCommandReplay::new(invalid).is_err());
+    assert!(AudioCommandReplay::new(invalid, &crate::AudioMemory::default()).is_err());
 }

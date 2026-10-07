@@ -194,8 +194,11 @@ fn manual_encoded_reads_replay_with_a_small_ring_and_larger_decoded_buffer() {
     let output = render(&app, 5000);
     capture.stop();
     let bytes = serde_json::to_vec(&capture.snapshot()).unwrap();
-    let mut replay =
-        crate::AudioCommandReplay::new(serde_json::from_slice(&bytes).unwrap()).unwrap();
+    let mut replay = crate::AudioCommandReplay::new(
+        serde_json::from_slice(&bytes).unwrap(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let mut actual = Vec::new();
     while !replay.is_finished() {
         let mut block = vec![0.0; 74];

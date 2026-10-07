@@ -275,7 +275,7 @@ fn command_capture_reports_stream_buffer_exhaustion_without_interrupting_playbac
     assert!(run.samples.iter().any(|value| value.abs() > 0.001));
     assert!(log.status.missed_input_observations > 0);
     assert!(log.status.input_bytes <= 256);
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]
@@ -338,7 +338,7 @@ fn command_capture_replay_rejects_missing_or_mismatched_stream_observations() {
                 broken.stream_observations.push(extra);
             }
         }
-        if let Ok(mut replay) = AudioCommandReplay::new(broken) {
+        if let Ok(mut replay) = AudioCommandReplay::new(broken, &crate::AudioMemory::default()) {
             assert!(replay.render(&mut [0.0; 254]).is_err(), "change {change}");
             assert!(replay.render(&mut [0.0; 254]).is_err());
         }

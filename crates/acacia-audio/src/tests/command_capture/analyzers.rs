@@ -10,7 +10,11 @@ fn block(observation: &mut RecordedAnalyzerObservation) -> &mut RecordedAnalyzer
 
 pub(super) fn replay_finished(log: AudioCommandCaptureLog, expected: &[f32]) -> AudioCommandReplay {
     let serialized = serde_json::to_vec(&log).unwrap();
-    let mut replay = AudioCommandReplay::new(serde_json::from_slice(&serialized).unwrap()).unwrap();
+    let mut replay = AudioCommandReplay::new(
+        serde_json::from_slice(&serialized).unwrap(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let mut actual = Vec::new();
     while !replay.is_finished() {
         let mut output = vec![0.0; 674];
@@ -181,7 +185,10 @@ fn command_capture_replays_analyzer_measurements_resets_pauses_and_retirement() 
             }
             _ => unreachable!(),
         }
-        assert!(AudioCommandReplay::new(malformed).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
 }
 
@@ -266,7 +273,8 @@ fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() 
                 .analyzer_observations
                 .push(malformed.analyzer_observations.last().copied().unwrap());
         }
-        let mut replay = AudioCommandReplay::new(malformed).unwrap();
+        let mut replay =
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).unwrap();
         assert!(
             replay
                 .render(&mut vec![0.0; run.samples.len() + 2])
@@ -318,7 +326,7 @@ fn command_capture_bounds_analyzer_observations_without_interrupting_analysis() 
     let log = capture.snapshot();
     assert!(log.status.input_bytes <= 256);
     assert!(log.status.missed_input_observations > 0);
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]
@@ -476,5 +484,5 @@ fn command_capture_command_budget_failure_detaches_analyzer_observations() {
     assert_eq!(log.status.missed_commands, 1);
     assert_eq!(log.status.input_bytes, 0);
     assert!(log.analyzer_observations.is_empty());
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }

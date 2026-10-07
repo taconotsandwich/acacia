@@ -93,13 +93,22 @@ fn replay(log: &AudioCommandCaptureLog) -> u64 {
     let bytes = serde_json::to_vec(log).unwrap();
     let mut stored = 0;
     let mut replay = 0;
+    let mut memory = 0;
+    assert_eq!(
+        crate::ffi::memory::acacia_audio_memory_create(Out::from(&mut memory)),
+        StatusCode::Ok
+    );
     // SAFETY: `bytes` is readable for its length.
     let status = unsafe {
         acacia_audio_command_log_import(bytes.as_ptr(), bytes.len() as u64, Out::from(&mut stored))
     };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(
-        acacia_audio_command_replay_create(stored, Out::from(&mut replay)),
+        acacia_audio_command_replay_create(memory, stored, Out::from(&mut replay)),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        crate::ffi::memory::acacia_audio_memory_release(memory),
         StatusCode::Ok
     );
     assert_eq!(acacia_audio_command_log_release(stored), StatusCode::Ok);

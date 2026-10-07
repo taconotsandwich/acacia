@@ -132,7 +132,10 @@ fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cance
             }
             _ => unreachable!(),
         }
-        assert!(AudioCommandReplay::new(malformed).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
 }
 
@@ -231,7 +234,10 @@ fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replace
             3 => graph.buses[2].gain_automation[0].value = -1.0,
             _ => unreachable!(),
         }
-        assert!(AudioCommandReplay::new(malformed).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
 }
 
@@ -320,6 +326,9 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
             6 => voice.seek_ramp.target = f32::NEG_INFINITY,
             _ => unreachable!(),
         }
-        assert!(AudioCommandReplay::new(malformed).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
 }

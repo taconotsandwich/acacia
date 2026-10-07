@@ -194,7 +194,8 @@ fn command_capture_keeps_a_delay_tail_when_a_processed_effect_is_installed() {
             4 => effect.parameters[0] = 2.0,
             _ => unreachable!(),
         }
-        let mut replay = AudioCommandReplay::new(malformed).unwrap();
+        let mut replay =
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).unwrap();
         let mut output = [99.0; 64];
         assert!(replay.render(&mut output).is_err(), "fault {fault}");
         assert!(output.iter().all(|sample| *sample == 0.0));
@@ -235,7 +236,7 @@ fn command_capture_limits_processor_snapshots_without_losing_the_live_command() 
             .kind(),
         DspEffectKind::Delay
     );
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]
@@ -256,7 +257,7 @@ fn command_capture_rejects_processed_effects_without_a_reconstruction_recipe() {
     capture.stop();
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 1);
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]

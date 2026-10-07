@@ -48,7 +48,11 @@ fn replay_finished(
         )
         .collect::<Vec<_>>();
     let encoded = serde_json::to_vec(&log).unwrap();
-    let mut replay = AudioCommandReplay::new(serde_json::from_slice(&encoded).unwrap()).unwrap();
+    let mut replay = AudioCommandReplay::new(
+        serde_json::from_slice(&encoded).unwrap(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     assert!(replay.take_recording(ids[0]).is_err());
     let mut pcm = Vec::new();
     while !replay.is_finished() {
@@ -205,7 +209,10 @@ fn command_capture_validates_recording_recipes_and_write_observations() {
                 _ => unreachable!(),
             }
         }
-        assert!(AudioCommandReplay::new(malformed).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
     for fault in 0..4 {
         let mut malformed = log.clone();
@@ -232,7 +239,8 @@ fn command_capture_validates_recording_recipes_and_write_observations() {
             }
             _ => unreachable!(),
         }
-        let mut replay = AudioCommandReplay::new(malformed).unwrap();
+        let mut replay =
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).unwrap();
         assert!(replay.render(&mut [0.0; 256]).is_err(), "fault {fault}");
         assert!(replay.render(&mut [0.0; 2]).is_err());
         assert!(replay.take_recording(1).is_err());
@@ -258,7 +266,7 @@ fn command_capture_recording_storage_exhaustion_preserves_live_take_and_limit() 
     capture.stop();
     let log = capture.snapshot();
     assert!(log.status.missed_input_observations > 0);
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]
@@ -324,7 +332,7 @@ fn command_capture_checkpoint_preserves_recording_progress_and_exports_only_inte
             .next()
             .unwrap()
             .id;
-        let initial = AudioCommandReplay::new(log.clone()).unwrap();
+        let initial = AudioCommandReplay::new(log.clone(), &crate::AudioMemory::default()).unwrap();
         assert_eq!(
             initial.recording_status(id),
             Some(AudioRecordingStatus {
@@ -427,6 +435,6 @@ fn command_capture_checkpoint_enforces_the_recordings_remaining_frame_budget() {
         .unwrap();
     assert!(write.accepted < write.frames);
     write.accepted += 1;
-    let mut replay = AudioCommandReplay::new(log).unwrap();
+    let mut replay = AudioCommandReplay::new(log, &crate::AudioMemory::default()).unwrap();
     assert!(replay.render(&mut [0.0; 512]).is_err());
 }

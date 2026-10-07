@@ -14,6 +14,7 @@ pub(super) struct ReplayCapacity {
 }
 
 pub(crate) struct AnalyzerReplayRegistry {
+    memory: crate::AudioMemory,
     traces: BTreeMap<u64, (RecordedAnalyzerDefinition, Arc<AnalyzerReplay>)>,
     progress: Vec<Arc<AnalyzerReplay>>,
     readers: BTreeMap<u64, AnalyzerReader>,
@@ -25,6 +26,7 @@ impl AnalyzerReplayRegistry {
         commands: &[AudioCommandRecord],
         observations: Vec<RecordedAnalyzerObservation>,
         initial: Option<&crate::RecordedMixerState>,
+        memory: &crate::AudioMemory,
     ) -> Result<Self, AudioError> {
         let mut definitions = BTreeMap::new();
         let mut register = |recorded: &RecordedAnalyzer| -> Result<(), AudioError> {
@@ -112,6 +114,7 @@ impl AnalyzerReplayRegistry {
             .map(|(_, trace)| Arc::clone(trace))
             .collect();
         Ok(Self {
+            memory: memory.clone(),
             traces,
             progress,
             readers: BTreeMap::new(),
@@ -179,7 +182,7 @@ impl AnalyzerReplayRegistry {
                 _ => {}
             }
         }
-        let (mut analyzer, reader) = definition.build(capacity)?;
+        let (mut analyzer, reader) = definition.build(capacity, &self.memory)?;
         if let Some(history) = recorded.history {
             analyzer
                 .restore_snapshot(&history)

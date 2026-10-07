@@ -227,7 +227,7 @@ fn command_capture_checkpoint_rejects_missing_mismatched_or_corrupt_generator_hi
                 _ => unreachable!(),
             }
             assert!(
-                AudioCommandReplay::new(invalid).is_err(),
+                AudioCommandReplay::new(invalid, &crate::AudioMemory::default()).is_err(),
                 "granular {granular}, fault {fault}"
             );
         }

@@ -286,7 +286,10 @@ fn command_capture_checkpoint_rejects_incomplete_stream_history() {
             }
             _ => unreachable!(),
         }
-        assert!(AudioCommandReplay::new(invalid).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(invalid, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
 }
 
@@ -379,7 +382,7 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
                 voice.release_snapshot = None;
                 voice.stream_routes = [Some(RecordedStreamRoute::Release), None];
             }
-            assert!(AudioCommandReplay::new(invalid).is_err());
+            assert!(AudioCommandReplay::new(invalid, &crate::AudioMemory::default()).is_err());
         }
     }
 }

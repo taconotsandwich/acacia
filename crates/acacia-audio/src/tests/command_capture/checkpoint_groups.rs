@@ -302,6 +302,9 @@ fn command_capture_checkpoint_rejects_missing_or_inconsistent_group_state() {
                 }
             }
         }
-        assert!(AudioCommandReplay::new(broken).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
 }

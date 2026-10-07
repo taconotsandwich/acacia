@@ -337,7 +337,10 @@ fn midi_checkpoint_rejects_invalid_assets_decoder_notes_cursors_and_queue_state(
         }
         if let Ok(replacement) = serde_json::from_value(value) {
             *sampler = replacement;
-            assert!(AudioCommandReplay::new(broken).is_err(), "fault {fault}");
+            assert!(
+                AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err(),
+                "fault {fault}"
+            );
         }
     }
 }

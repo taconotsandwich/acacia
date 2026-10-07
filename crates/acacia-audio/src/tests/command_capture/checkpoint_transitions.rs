@@ -197,7 +197,10 @@ fn command_capture_checkpoint_rejects_invalid_pending_transition_state() {
             3 => transition.voices[0].playback.voice_id = old,
             _ => transition.readiness.first_true = Some(u64::MAX),
         }
-        assert!(AudioCommandReplay::new(broken).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
 }
 

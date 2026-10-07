@@ -98,7 +98,8 @@ fn command_capture_checkpoint_preserves_idle_rendering_and_no_render_captures() 
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     begin(&run.rx, &mut run.mixer);
     capture.stop();
-    let replay = AudioCommandReplay::new(capture.snapshot()).unwrap();
+    let replay =
+        AudioCommandReplay::new(capture.snapshot(), &crate::AudioMemory::default()).unwrap();
     assert!(replay.is_finished());
     assert_eq!(replay.total_frames(), 0);
 }
@@ -286,7 +287,7 @@ fn command_capture_checkpoint_bounds_storage() {
     assert_eq!(log.status.checkpoint_bytes, 256);
     assert!(log.checkpoint.is_none());
     assert!(run.samples.iter().any(|value| value.abs() > 0.01));
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]
@@ -355,6 +356,9 @@ fn command_capture_checkpoint_rejects_invalid_slots_filters_formats_and_position
             11 => state.position.render_block += 1,
             _ => unreachable!(),
         }
-        assert!(AudioCommandReplay::new(invalid).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(invalid, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
 }

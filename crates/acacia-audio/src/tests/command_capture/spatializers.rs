@@ -212,6 +212,6 @@ fn command_capture_spatializer_payload_limit_does_not_suppress_live_playback() {
         assert!(run.samples.iter().any(|sample| sample.abs() > 0.01));
         assert_eq!(log.status.missed_commands, 1);
         assert!(log.status.payload_bytes <= 256);
-        assert!(AudioCommandReplay::new(log).is_err());
+        assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
     }
 }

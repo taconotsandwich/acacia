@@ -116,7 +116,7 @@ fn command_capture_replay_preserves_preset_replacement_and_sparse_chain_order() 
         panic!("playback")
     };
     playback.start.effects.order = vec![2, 2];
-    assert!(AudioCommandReplay::new(invalid).is_err());
+    assert!(AudioCommandReplay::new(invalid, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]
@@ -265,5 +265,5 @@ fn command_capture_replay_owns_resampled_impulses_and_preserves_reload_automatio
             impulse.channels = 0;
         }
     }
-    assert!(AudioCommandReplay::new(invalid).is_err());
+    assert!(AudioCommandReplay::new(invalid, &crate::AudioMemory::default()).is_err());
 }

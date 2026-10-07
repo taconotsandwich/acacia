@@ -28,11 +28,23 @@ pub struct AudioCommandReplay {
     layout: crate::SpeakerLayout,
     rate: u32,
     failed: bool,
+    _buffer_reservation: crate::memory::MemoryReservation,
 }
 
 impl AudioCommandReplay {
-    pub fn new(mut log: AudioCommandCaptureLog) -> Result<Self, AudioError> {
+    pub fn new(
+        mut log: AudioCommandCaptureLog,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, AudioError> {
         let (channels, total_frames, max_frames) = validation::log(&log)?;
+        let samples = max_frames
+            .checked_mul(channels)
+            .filter(|samples| *samples <= isize::MAX as usize / size_of::<f32>())
+            .ok_or_else(|| invalid("replay PCM buffer exceeds the addressable range"))?;
+        let buffer_reservation = memory.reserve(
+            crate::AudioMemoryCategory::Streams,
+            (samples * size_of::<f32>()) as u64,
+        )?;
         let graphs = super::graph_replay::GraphReplayRegistry::new(&log)?;
         let initial = log.checkpoint.take().expect("validated checkpoint");
         let base = initial.position;
@@ -40,6 +52,7 @@ impl AudioCommandReplay {
             &log.commands,
             std::mem::take(&mut log.analyzer_observations),
             Some(&initial),
+            memory,
         )?;
         let streams = super::stream::StreamReplayRegistry::new(
             &log.commands,
@@ -90,7 +103,7 @@ impl AudioCommandReplay {
             context,
             commands,
             blocks: log.render_blocks.into(),
-            block_buffer: vec![0.0; max_frames * channels],
+            block_buffer: vec![0.0; samples],
             buffered_samples: 0,
             read_sample: 0,
             next_block: base.render_block,
@@ -101,6 +114,7 @@ impl AudioCommandReplay {
             layout,
             rate,
             failed: false,
+            _buffer_reservation: buffer_reservation,
         })
     }
 

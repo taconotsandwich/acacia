@@ -178,7 +178,7 @@ fn command_capture_replays_prepared_graph_replacements_including_unreclaimed_com
                     panic!()
                 };
                 graph.history = None;
-                assert!(AudioCommandReplay::new(broken).is_err());
+                assert!(AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err());
             }
             let saved = if checkpoint {
                 replacement(&mut log)
@@ -362,7 +362,10 @@ fn command_capture_checkpoint_rejects_inconsistent_graph_replacement_state() {
                 8 => saved.graph.id = 0,
                 _ => saved.fade.shape = FadeShape::EaseIn,
             }
-            assert!(AudioCommandReplay::new(broken).is_err(), "fault {fault}");
+            assert!(
+                AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err(),
+                "fault {fault}"
+            );
         }
     }
 }

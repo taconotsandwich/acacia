@@ -276,10 +276,13 @@ fn command_capture_rejects_conflicting_pending_input_identity_and_missing_order(
             "value" => altered.graph_inputs[0].value = Some(GraphValue::Float(0.9)),
             _ => altered.graph_inputs[1].id = altered.graph_inputs[0].id,
         }
-        assert!(AudioCommandReplay::new(altered).is_err(), "{field}");
+        assert!(
+            AudioCommandReplay::new(altered, &crate::AudioMemory::default()).is_err(),
+            "{field}"
+        );
     }
     let mut altered = log;
     altered.graph_inputs[1].application.as_mut().unwrap().order += 1;
-    let mut replay = AudioCommandReplay::new(altered).unwrap();
+    let mut replay = AudioCommandReplay::new(altered, &crate::AudioMemory::default()).unwrap();
     assert!(replay.render(&mut [0.0; 128]).is_err());
 }

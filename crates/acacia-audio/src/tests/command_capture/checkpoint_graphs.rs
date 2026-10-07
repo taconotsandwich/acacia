@@ -367,6 +367,6 @@ fn command_capture_checkpoint_charges_graph_pcm_before_copying_and_keeps_playbac
             2 => graph.id = 0,
             _ => unreachable!(),
         }
-        assert!(AudioCommandReplay::new(broken).is_err());
+        assert!(AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err());
     }
 }

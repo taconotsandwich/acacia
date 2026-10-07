@@ -87,7 +87,7 @@ fn command_capture_restores_prepared_time_stretch_pcm_and_source_mapping() {
             2 => stretch.options.quality = TimeStretchQuality::HighQuality,
             _ => unreachable!(),
         }
-        let mut replay = AudioCommandReplay::new(invalid).unwrap();
+        let mut replay = AudioCommandReplay::new(invalid, &crate::AudioMemory::default()).unwrap();
         let mut output = [99.0; 64];
         assert!(replay.render(&mut output).is_err());
         assert!(output.iter().all(|sample| *sample == 0.0));
@@ -134,5 +134,5 @@ fn command_capture_bounds_prepared_time_stretch_state_without_losing_live_instal
             .time_stretch
             .is_some()
     );
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }

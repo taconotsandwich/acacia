@@ -342,13 +342,13 @@ fn command_capture_transition_replay_rejects_missing_or_reversed_runtime_observa
         panic!("transition")
     };
     transition.readiness.reversed = true;
-    assert!(AudioCommandReplay::new(broken).is_err());
+    assert!(AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err());
     let mut broken = log;
     let RecordedAudioCommand::Transition { transition } = &mut broken.commands[1].command else {
         panic!("transition")
     };
     transition.readiness = Default::default();
-    let mut replay = AudioCommandReplay::new(broken).unwrap();
+    let mut replay = AudioCommandReplay::new(broken, &crate::AudioMemory::default()).unwrap();
     assert!(replay.render(&mut [0.0; 128]).is_err());
     assert!(replay.render(&mut [0.0; 128]).is_err());
     let trace = crate::command_capture::decision::DecisionTrace::default();

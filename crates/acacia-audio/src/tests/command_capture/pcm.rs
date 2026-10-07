@@ -40,7 +40,11 @@ fn finished(
         )
         .collect();
     let serialized = serde_json::to_vec(&log).unwrap();
-    let mut replay = AudioCommandReplay::new(serde_json::from_slice(&serialized).unwrap()).unwrap();
+    let mut replay = AudioCommandReplay::new(
+        serde_json::from_slice(&serialized).unwrap(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let mut actual = Vec::new();
     while !replay.is_finished() {
         let mut output = vec![0.0; chunk * 2];
@@ -225,7 +229,10 @@ fn command_capture_rejects_invalid_pcm_recipes_and_incomplete_decisions() {
                 *frames = usize::MAX;
             }
         }
-        assert!(AudioCommandReplay::new(malformed).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
     for fault in 0..4 {
         let mut malformed = log.clone();
@@ -255,7 +262,8 @@ fn command_capture_rejects_invalid_pcm_recipes_and_incomplete_decisions() {
             }
             _ => unreachable!(),
         }
-        let mut replay = AudioCommandReplay::new(malformed).unwrap();
+        let mut replay =
+            AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).unwrap();
         assert!(replay.render(&mut [0.0; 128]).is_err(), "fault {fault}");
         assert!(replay.render(&mut [0.0; 2]).is_err());
     }
@@ -288,7 +296,7 @@ fn command_capture_pcm_budget_exhaustion_does_not_change_native_output() {
     capture.stop();
     let log = capture.snapshot();
     assert!(log.status.missed_input_observations > 0);
-    assert!(AudioCommandReplay::new(log).is_err());
+    assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]
@@ -343,7 +351,8 @@ fn command_capture_replays_pcm_readers_closed_before_writing_or_by_format_change
                 closed: false,
                 finished: true,
             };
-            let mut replay = AudioCommandReplay::new(malformed).unwrap();
+            let mut replay =
+                AudioCommandReplay::new(malformed, &crate::AudioMemory::default()).unwrap();
             assert!(replay.render(&mut [0.0; 256]).is_err());
         }
     }
@@ -408,7 +417,7 @@ fn command_capture_checkpoint_preserves_pcm_gaps_counters_and_closed_readers() {
             .analyzers()
             .map(|a| a.id)
             .collect();
-        let initial = AudioCommandReplay::new(log.clone()).unwrap();
+        let initial = AudioCommandReplay::new(log.clone(), &crate::AudioMemory::default()).unwrap();
         for index in 0..2 {
             assert_eq!(initial.pcm_status(ids[index]), Some(before[index]));
         }
@@ -442,7 +451,7 @@ fn command_capture_checkpoint_preserves_pcm_gaps_counters_and_closed_readers() {
                     _ => analyzer.history.as_mut().unwrap().push(0),
                 }
             }
-            assert!(AudioCommandReplay::new(broken).is_err());
+            assert!(AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err());
         }
     }
 }

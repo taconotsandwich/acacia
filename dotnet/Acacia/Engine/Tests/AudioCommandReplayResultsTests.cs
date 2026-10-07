@@ -36,11 +36,13 @@ public sealed class AudioCommandReplayResultsTests
     [Fact]
     public void EveryAnalyzerRetainsItsRecordedReadingsAndQueueDrops()
     {
+        using var memory = AudioMemory.Create();
         var (log, expected) = Fixture("analysis");
         ulong[] ids = expected.GetProperty("ids").EnumerateArray().Select(value => value.GetUInt64()).ToArray();
-        using var replay = AudioCommandReplay.Create(log);
+        using var replay = AudioCommandReplay.Create(log, memory);
         Assert.Null(replay.Envelope(ids[0]));
         Finish(replay);
+        Assert.True(memory.Usage(AudioMemoryCategory.Analysis).ReservedBytes > 0);
         var envelope = replay.Envelope(ids[0])!.Value;
         Assert.Equal(expected.GetProperty("envelope").GetSingle(), envelope.Level);
         Assert.Equal(expected.GetProperty("envelope_sequence").GetUInt64(), envelope.Sequence);
@@ -78,6 +80,7 @@ public sealed class AudioCommandReplayResultsTests
         Assert.Null(replay.Onset(ulong.MaxValue));
         Assert.False(replay.ReadLoudnessHistogram(ulong.MaxValue, histogram));
         replay.Dispose();
+        Assert.Equal(0ul, memory.Usage().ReservedBytes);
         Assert.Throws<ObjectDisposedException>(() => replay.Envelope(ids[0]));
         Assert.Throws<ObjectDisposedException>(() => replay.ReadSpectrum(ids[2], spectrum));
     }
@@ -85,11 +88,12 @@ public sealed class AudioCommandReplayResultsTests
     [Fact]
     public void PcmReadsPreserveTimestampsAndDropsAndTakenClipsOutliveReplay()
     {
+        using var memory = AudioMemory.Create();
         using var analysisMemory = AudioMemory.Create();
         var (log, expected) = Fixture("recordings");
         ulong pcm = expected.GetProperty("ids")[0].GetUInt64();
         ulong recording = expected.GetProperty("ids")[1].GetUInt64();
-        using var replay = AudioCommandReplay.Create(log);
+        using var replay = AudioCommandReplay.Create(log, memory);
         Assert.Throws<InvalidOperationException>(() => replay.TakeRecording(recording));
         Finish(replay);
         Assert.Equal(new AudioPcmFormat(48000, 2), replay.PcmFormat(pcm));
@@ -114,6 +118,8 @@ public sealed class AudioCommandReplayResultsTests
         Assert.Equal(0ul, replay.PcmStatus(pcm)!.Value.AvailableFrames);
         Assert.Equal(initial.DroppedFrames, replay.PcmStatus(pcm)!.Value.DroppedFrames);
         Assert.Equal(0, replay.ReadPcm(pcm, samples).Frames);
+        Assert.True(memory.Usage(AudioMemoryCategory.Recording).ReservedBytes > 0);
+        memory.SetLimit(memory.Usage().ReservedBytes);
         var recorded = replay.TakeRecording(recording);
         using var clip = recorded.Clip;
         Assert.Equal(31ul, recorded.Status.Frames);
@@ -122,6 +128,8 @@ public sealed class AudioCommandReplayResultsTests
         Assert.Null(replay.RecordingStatus(recording));
         Assert.Throws<InvalidOperationException>(() => replay.TakeRecording(recording));
         replay.Dispose();
+        Assert.Equal(0ul, memory.Usage(AudioMemoryCategory.Recording).ReservedBytes);
+        Assert.True(memory.Usage(AudioMemoryCategory.Samples).ReservedBytes > 0);
         Assert.Equal(31ul * 2 * sizeof(float), clip.Asset.SampleBytes);
         using var original = AudioClipAsset.Buffered(Samples(expected, "recording"));
         using var actualAnalysis = AudioClipAnalysis.Create(clip.Asset, analysisMemory);
@@ -133,6 +141,7 @@ public sealed class AudioCommandReplayResultsTests
     [Fact]
     public void FileExportMatchesOriginalWaveAndCanRetryAfterIoFailure()
     {
+        using var memory = AudioMemory.Create();
         var (log, expected) = Fixture("file");
         ulong analyzer = expected.GetProperty("analyzer").GetUInt64();
         byte[] wave = expected.GetProperty("wave").EnumerateArray().Select(value => value.GetByte()).ToArray();
@@ -141,11 +150,19 @@ public sealed class AudioCommandReplayResultsTests
         string path = Path.Combine(directory, "capture.wav");
         try
         {
-            using var replay = AudioCommandReplay.Create(log);
+            using var replay = AudioCommandReplay.Create(log, memory);
             Assert.Throws<InvalidOperationException>(() => replay.ExportCapture(analyzer, path));
             Assert.False(File.Exists(path));
             Finish(replay);
             Assert.Throws<InvalidOperationException>(() => replay.ExportCapture(analyzer, Path.Combine(directory, "missing", "capture.wav")));
+            byte[] sentinel = [1, 2, 3, 4];
+            File.WriteAllBytes(path, sentinel);
+            ulong recordingBytes = memory.Usage(AudioMemoryCategory.Recording).ReservedBytes;
+            memory.SetLimit(recordingBytes, AudioMemoryCategory.Recording);
+            Assert.Throws<InvalidOperationException>(() => replay.ExportCapture(analyzer, path));
+            Assert.Equal(sentinel, File.ReadAllBytes(path));
+            Assert.Equal(recordingBytes, memory.Usage(AudioMemoryCategory.Recording).ReservedBytes);
+            memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Recording);
             for (int i = 0; i < 2; i++)
             {
                 var status = replay.ExportCapture(analyzer, path);

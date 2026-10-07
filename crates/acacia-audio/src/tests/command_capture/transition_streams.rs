@@ -253,14 +253,14 @@ fn command_capture_transition_stream_replay_rejects_missing_claim_and_invalid_ge
     let log = finish(run, capture);
     let mut broken = log.clone();
     recorded_stream(&mut broken).claimed_cursor = None;
-    assert!(AudioCommandReplay::new(broken).is_err());
+    assert!(AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err());
     let mut broken = log;
     recorded_stream(&mut broken)
         .claimed_cursor
         .as_mut()
         .unwrap()
         .generation = 1 << 62;
-    assert!(AudioCommandReplay::new(broken).is_err());
+    assert!(AudioCommandReplay::new(broken, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]

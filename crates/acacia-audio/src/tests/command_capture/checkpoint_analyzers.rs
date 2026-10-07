@@ -136,7 +136,7 @@ fn command_capture_checkpoint_restores_analyzer_publications_histories_and_pendi
             .map(|a| a.id)
             .collect();
         assert_eq!(ids.len(), 4);
-        let replay = AudioCommandReplay::new(log.clone()).unwrap();
+        let replay = AudioCommandReplay::new(log.clone(), &crate::AudioMemory::default()).unwrap();
         before.assert_replay(&replay, &ids);
         drop(replay);
         let replay = analyzers::replay_finished(log.clone(), &run.samples);
@@ -181,7 +181,10 @@ fn command_capture_checkpoint_requires_valid_analyzer_history_and_unique_identit
                 _ => unreachable!(),
             }
         }
-        assert!(AudioCommandReplay::new(invalid).is_err(), "fault {fault}");
+        assert!(
+            AudioCommandReplay::new(invalid, &crate::AudioMemory::default()).is_err(),
+            "fault {fault}"
+        );
     }
 }
 
@@ -285,7 +288,7 @@ fn command_capture_checkpoint_keeps_analyzers_on_active_scheduled_and_pending_vo
     assert_eq!(saved.transitions.iter().flatten().count(), 1);
     let ids: Vec<_> = saved.analyzers().map(|analyzer| analyzer.id).collect();
     assert_eq!(ids.len(), 3);
-    let mut replay = AudioCommandReplay::new(log).unwrap();
+    let mut replay = AudioCommandReplay::new(log, &crate::AudioMemory::default()).unwrap();
     for (id, expected) in ids.iter().zip(before) {
         assert_eq!(replay.envelope(*id), expected);
     }
@@ -315,7 +318,7 @@ fn command_capture_checkpoint_retains_fresh_analyzers_without_rendering() {
         .analyzers()
         .map(|a| a.id)
         .collect();
-    let replay = AudioCommandReplay::new(log).unwrap();
+    let replay = AudioCommandReplay::new(log, &crate::AudioMemory::default()).unwrap();
     assert!(replay.is_finished());
     before.assert_replay(&replay, &ids);
 }

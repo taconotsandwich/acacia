@@ -52,6 +52,8 @@ mod graph_streams;
 mod graphs;
 #[path = "groups.rs"]
 mod groups;
+#[path = "memory.rs"]
+mod memory;
 #[path = "midi.rs"]
 mod midi;
 #[path = "mixer.rs"]
@@ -136,7 +138,7 @@ impl Run {
 fn replay(log: AudioCommandCaptureLog, chunks: &[usize]) -> Vec<f32> {
     let serialized = serde_json::to_vec(&log).unwrap();
     let restored = serde_json::from_slice(&serialized).unwrap();
-    let mut replay = AudioCommandReplay::new(restored).unwrap();
+    let mut replay = AudioCommandReplay::new(restored, &crate::AudioMemory::default()).unwrap();
     let mut samples = Vec::new();
     let mut index = 0;
     while !replay.is_finished() {
@@ -398,11 +400,11 @@ fn command_capture_replay_rejects_incomplete_timeline_and_restores_initial_contr
         .play_oscillator(Default::default(), &PlayOptions::default())
         .unwrap();
     run.render(32);
-    assert!(AudioCommandReplay::new(capture.snapshot()).is_err());
+    assert!(AudioCommandReplay::new(capture.snapshot(), &crate::AudioMemory::default()).is_err());
     run.render(32);
     capture.stop();
     assert_eq!(capture.snapshot().status.missed_render_blocks, 1);
-    assert!(AudioCommandReplay::new(capture.snapshot()).is_err());
+    assert!(AudioCommandReplay::new(capture.snapshot(), &crate::AudioMemory::default()).is_err());
     let mut run = Run::new();
     run.audio.set_master_volume(0.5).unwrap();
     run.mixer.apply_command(run.rx.recv().unwrap()).unwrap();
@@ -425,20 +427,20 @@ fn command_capture_replay_validates_imported_boundaries_and_resource_shapes() {
     let log = capture.snapshot();
     let mut altered = log.clone();
     altered.render_blocks[0].frames = usize::MAX;
-    assert!(AudioCommandReplay::new(altered).is_err());
+    assert!(AudioCommandReplay::new(altered, &crate::AudioMemory::default()).is_err());
     let mut altered = log.clone();
     altered.commands[0].sequence = 99;
-    assert!(AudioCommandReplay::new(altered).is_err());
+    assert!(AudioCommandReplay::new(altered, &crate::AudioMemory::default()).is_err());
     let mut altered = log.clone();
     altered.commands[0].application.as_mut().unwrap().mixer += 1;
-    assert!(AudioCommandReplay::new(altered).is_err());
+    assert!(AudioCommandReplay::new(altered, &crate::AudioMemory::default()).is_err());
     let mut altered = log.clone();
     altered.commands[0].command = RecordedAudioCommand::MoveEffect {
         target: EffectTarget::Bus(BusId(0)),
         slot: usize::MAX,
         position: 0,
     };
-    assert!(AudioCommandReplay::new(altered).is_err());
+    assert!(AudioCommandReplay::new(altered, &crate::AudioMemory::default()).is_err());
     let mut altered = log;
     let RecordedAudioCommand::Playback { playback } = &mut altered.commands[0].command else {
         panic!("playback recipe")
@@ -447,7 +449,7 @@ fn command_capture_replay_validates_imported_boundaries_and_resource_shapes() {
         panic!("buffer recipe")
     };
     *channels = 0;
-    assert!(AudioCommandReplay::new(altered).is_err());
+    assert!(AudioCommandReplay::new(altered, &crate::AudioMemory::default()).is_err());
 }
 
 #[test]
@@ -473,7 +475,7 @@ fn command_capture_replay_does_not_repair_a_start_rejected_by_the_original_mixer
     unavailable.commands[0].command = RecordedAudioCommand::Unavailable {
         command: "transition_group".into(),
     };
-    assert!(AudioCommandReplay::new(unavailable).is_err());
+    assert!(AudioCommandReplay::new(unavailable, &crate::AudioMemory::default()).is_err());
     assert_eq!(
         log.commands[0].disposition,
         AudioCommandDisposition::Rejected

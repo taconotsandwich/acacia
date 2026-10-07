@@ -1,0 +1,183 @@
+use super::*;
+
+fn captured_envelope(initial: bool) -> (AudioCommandCaptureLog, Vec<f32>) {
+    let mut run = Run::new();
+    let mut control = AudioMixer::new(&run.audio, &AudioConfig::default()).unwrap();
+    if initial {
+        control
+            .start_envelope(BusId(0), &EnvelopeOptions::default())
+            .unwrap();
+        run.render(64);
+        run.samples.clear();
+    }
+    let capture = run.audio.capture_commands(Default::default()).unwrap();
+    if !initial {
+        control
+            .start_envelope(BusId(0), &EnvelopeOptions::default())
+            .unwrap();
+    }
+    run.audio.play(&clip(), &PlayOptions::default()).unwrap();
+    run.render(32);
+    capture.stop();
+    (capture.snapshot(), run.samples)
+}
+
+#[test]
+fn replay_buffer_admission_uses_the_supplied_owner_and_rolls_back_rejected_creation() {
+    let (log, expected) = captured_envelope(false);
+    let memory = AudioMemory::default();
+    memory
+        .set_limit(Some(AudioMemoryCategory::Streams), 0)
+        .unwrap();
+    assert!(matches!(
+        AudioCommandReplay::new(log.clone(), &memory),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Streams), u64::MAX)
+        .unwrap();
+    let mut first = AudioCommandReplay::new(log.clone(), &memory).unwrap();
+    let reserved = memory
+        .usage(Some(AudioMemoryCategory::Streams))
+        .reserved_bytes;
+    assert!(reserved > 0);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Streams), reserved)
+        .unwrap();
+    assert!(matches!(
+        AudioCommandReplay::new(log, &memory),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(
+        memory
+            .usage(Some(AudioMemoryCategory::Streams))
+            .reserved_bytes,
+        reserved
+    );
+    let observer = memory.clone();
+    drop(memory);
+    let mut actual = [0.0; 64];
+    assert_eq!(first.render(&mut actual).unwrap(), 32);
+    assert_eq!(actual.as_slice(), expected);
+    assert!(
+        observer
+            .usage(Some(AudioMemoryCategory::Analysis))
+            .reserved_bytes
+            > 0
+    );
+    drop(first);
+    assert_eq!(observer.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn replay_checkpoint_analyzers_share_admission_and_release_partial_initialization() {
+    let (log, expected) = captured_envelope(true);
+    let memory = AudioMemory::default();
+    memory
+        .set_limit(Some(AudioMemoryCategory::Analysis), 0)
+        .unwrap();
+    assert!(matches!(
+        AudioCommandReplay::new(log.clone(), &memory),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Analysis), u64::MAX)
+        .unwrap();
+    let mut replay = AudioCommandReplay::new(log, &memory).unwrap();
+    assert!(
+        memory
+            .usage(Some(AudioMemoryCategory::Analysis))
+            .reserved_bytes
+            > 0
+    );
+    let mut actual = [0.0; 64];
+    assert_eq!(replay.render(&mut actual).unwrap(), 32);
+    assert_eq!(actual.as_slice(), expected);
+    drop(replay);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn replay_late_analyzer_admission_failure_stops_rendering_without_leaking_its_budget() {
+    let (log, _) = captured_envelope(false);
+    let memory = AudioMemory::default();
+    let mut replay = AudioCommandReplay::new(log, &memory).unwrap();
+    memory
+        .set_limit(Some(AudioMemoryCategory::Analysis), 0)
+        .unwrap();
+    assert!(matches!(
+        replay.render(&mut [0.0; 64]),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(replay.position_frames(), 0);
+    assert_eq!(
+        memory
+            .usage(Some(AudioMemoryCategory::Analysis))
+            .reserved_bytes,
+        0
+    );
+    assert!(replay.render(&mut [0.0; 64]).is_err());
+    drop(replay);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn replay_recording_exports_keep_the_original_budget_until_the_clip_is_released() {
+    let mut run = Run::new();
+    let mut control = AudioMixer::new(&run.audio, &AudioConfig::default()).unwrap();
+    let capture = run.audio.capture_commands(Default::default()).unwrap();
+    let recording = control
+        .start_recording(BusId(0), AudioRecordingOptions { max_frames: 16 })
+        .unwrap();
+    run.audio.play(&clip(), &PlayOptions::default()).unwrap();
+    run.render(32);
+    let original = recording.finish();
+    capture.stop();
+    let log = capture.snapshot();
+    let id = log
+        .commands
+        .iter()
+        .find_map(|record| match &record.command {
+            RecordedAudioCommand::Analyzer { command } => {
+                command.analyzer.as_ref().map(|analyzer| analyzer.id)
+            }
+            _ => None,
+        })
+        .unwrap();
+    let memory = AudioMemory::default();
+    let mut replay = AudioCommandReplay::new(log, &memory).unwrap();
+    replay.render(&mut [0.0; 64]).unwrap();
+    assert!(
+        memory
+            .usage(Some(AudioMemoryCategory::Recording))
+            .reserved_bytes
+            > 0
+    );
+    let reserved = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, reserved).unwrap();
+    let recorded = replay.take_recording(id).unwrap();
+    assert_eq!(recorded.status, original.status);
+    let (AudioClipData::Buffer(actual), AudioClipData::Buffer(expected)) =
+        (&recorded.clip.data, &original.clip.data)
+    else {
+        panic!("recorded buffers")
+    };
+    assert_eq!(actual, expected);
+    drop(replay);
+    assert_eq!(
+        memory
+            .usage(Some(AudioMemoryCategory::Recording))
+            .reserved_bytes,
+        0
+    );
+    assert!(
+        memory
+            .usage(Some(AudioMemoryCategory::Samples))
+            .reserved_bytes
+            > 0
+    );
+    drop(recorded);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
