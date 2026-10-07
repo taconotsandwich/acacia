@@ -6,14 +6,14 @@ use crate::mixer::analysis::AudioAnalyzer;
 use crate::{AudioError, EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot};
 
 pub(super) struct Taps {
-    loudness: Option<LoudnessAnalyzer>,
-    envelope: Option<EnvelopeAnalyzer>,
+    loudness: Option<Box<LoudnessAnalyzer>>,
+    envelope: Option<Box<EnvelopeAnalyzer>>,
     #[cfg(feature = "analysis")]
-    spectrum: Option<SpectrumAnalyzer>,
+    spectrum: Option<Box<SpectrumAnalyzer>>,
     #[cfg(feature = "analysis")]
-    constant_q: Option<ConstantQAnalyzer>,
+    constant_q: Option<Box<ConstantQAnalyzer>>,
     #[cfg(feature = "analysis")]
-    onset: Option<OnsetAnalyzer>,
+    onset: Option<Box<OnsetAnalyzer>>,
 }
 
 impl Taps {
@@ -21,34 +21,35 @@ impl Taps {
         options: &AudioClipAnalysisOptions,
         rate: u32,
         layout: &crate::SpeakerLayout,
+        memory: &crate::AudioMemory,
     ) -> Result<Self, AudioError> {
         Ok(Self {
             loudness: options
                 .loudness
-                .then(|| LoudnessAnalyzer::new(rate, layout, None))
+                .then(|| LoudnessAnalyzer::new(rate, layout, Some(memory)).map(Box::new))
                 .transpose()?,
             envelope: options
                 .envelope
                 .as_ref()
-                .map(|options| EnvelopeAnalyzer::new(options, rate, None))
+                .map(|options| EnvelopeAnalyzer::new(options, rate, Some(memory)).map(Box::new))
                 .transpose()?,
             #[cfg(feature = "analysis")]
             spectrum: options
                 .spectrum
                 .as_ref()
-                .map(|options| SpectrumAnalyzer::new(options, rate, None))
+                .map(|options| SpectrumAnalyzer::new(options, rate, Some(memory)).map(Box::new))
                 .transpose()?,
             #[cfg(feature = "analysis")]
             constant_q: options
                 .constant_q
                 .as_ref()
-                .map(|options| ConstantQAnalyzer::new(options, rate, None))
+                .map(|options| ConstantQAnalyzer::new(options, rate, Some(memory)).map(Box::new))
                 .transpose()?,
             #[cfg(feature = "analysis")]
             onset: options
                 .onset
                 .as_ref()
-                .map(|options| OnsetAnalyzer::new(options, rate, None))
+                .map(|options| OnsetAnalyzer::new(options, rate, Some(memory)).map(Box::new))
                 .transpose()?,
         })
     }

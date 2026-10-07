@@ -47,6 +47,7 @@ fn progress(value: AudioClipAnalysisProgress) -> FfiAudioClipAnalysisProgress {
 /// releasing the source asset does not invalidate it. Release with analysis_release.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_analysis_create(
+    memory: u64,
     clip: u64,
     options: In<'_, FfiAudioClipAnalysisOptions>,
     out: Out<'_, u64>,
@@ -59,6 +60,10 @@ pub extern "C" fn acacia_audio_analysis_create(
         Ok(out) => out,
         Err(status) => return status,
     };
+    let memory = match super::memory::resolve(memory) {
+        Ok(memory) => memory,
+        Err(error) => return error,
+    };
     let options = match options::decode(options) {
         Ok(options) => options,
         Err(error) => return error,
@@ -67,7 +72,7 @@ pub extern "C" fn acacia_audio_analysis_create(
         Ok(clip) => clip,
         Err(error) => return error,
     };
-    let analysis = match AudioClipAnalysis::new(&clip, &options) {
+    let analysis = match AudioClipAnalysis::new(&clip, &options, &memory) {
         Ok(analysis) => analysis,
         Err(error) => return status_from_audio_error(error),
     };

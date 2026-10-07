@@ -26,6 +26,7 @@ fn bounded_steps_keep_exact_statistics_and_flush_the_final_sample() {
             }),
             ..Default::default()
         },
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     assert_eq!(analysis.progress().state, AudioClipAnalysisState::Ready);
@@ -56,11 +57,19 @@ fn bounded_steps_keep_exact_statistics_and_flush_the_final_sample() {
 fn malformed_clips_and_nonfinite_pcm_fail_without_corrupting_progress() {
     let mut bad = clip(vec![0.0; 4], 1);
     bad.channels = 0;
-    assert!(AudioClipAnalysis::new(&bad, &Default::default()).is_err());
+    assert!(
+        AudioClipAnalysis::new(&bad, &Default::default(), &crate::AudioMemory::default()).is_err()
+    );
     bad.channels = 3;
-    assert!(AudioClipAnalysis::new(&bad, &Default::default()).is_err());
-    let mut analysis =
-        AudioClipAnalysis::new(&clip(vec![0.5, f32::NAN], 1), &Default::default()).unwrap();
+    assert!(
+        AudioClipAnalysis::new(&bad, &Default::default(), &crate::AudioMemory::default()).is_err()
+    );
+    let mut analysis = AudioClipAnalysis::new(
+        &clip(vec![0.5, f32::NAN], 1),
+        &Default::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     assert!(analysis.step(0).is_err());
     assert_eq!(analysis.progress().state, AudioClipAnalysisState::Ready);
     analysis.step(1).unwrap();
@@ -74,7 +83,12 @@ fn malformed_clips_and_nonfinite_pcm_fail_without_corrupting_progress() {
 
 #[test]
 fn an_empty_clip_finishes_and_a_job_can_move_to_a_worker() {
-    let mut analysis = AudioClipAnalysis::new(&clip(Vec::new(), 2), &Default::default()).unwrap();
+    let mut analysis = AudioClipAnalysis::new(
+        &clip(Vec::new(), 2),
+        &Default::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let progress = std::thread::spawn(move || analysis.step(32).unwrap())
         .join()
         .unwrap();
@@ -107,7 +121,8 @@ fn all_taps_flush_partial_hops_at_the_same_source_clock() {
         onset: Some(crate::OnsetOptions::default()),
         ..Default::default()
     };
-    let mut analysis = AudioClipAnalysis::new(&source, &options).unwrap();
+    let mut analysis =
+        AudioClipAnalysis::new(&source, &options, &crate::AudioMemory::default()).unwrap();
     analysis.step(65536).unwrap();
     let mut spectrum = crate::SpectrumSnapshot::default();
     let mut constant_q = crate::ConstantQSnapshot::default();
@@ -161,7 +176,9 @@ fn streaming_bytes_and_disk_match_buffered_analysis() {
     ];
     let mut results = Vec::new();
     for source in &sources {
-        let mut analysis = AudioClipAnalysis::new(source, &Default::default()).unwrap();
+        let mut analysis =
+            AudioClipAnalysis::new(source, &Default::default(), &crate::AudioMemory::default())
+                .unwrap();
         while analysis.step(777).unwrap().state != AudioClipAnalysisState::Finished {}
         results.push((analysis.progress(), analysis.loudness()));
     }

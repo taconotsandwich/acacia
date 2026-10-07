@@ -3021,7 +3021,7 @@ acacia_status_code acacia_audio_mixer_reset_onset(uint32_t bus);
 uint8_t acacia_audio_mixer_is_onset_running(uint32_t bus);
 int32_t acacia_audio_mixer_get_onset(uint32_t bus, acacia_audio_onset_snapshot* out);
 int32_t acacia_audio_mixer_poll_onset(uint32_t bus, acacia_audio_onset_event* out);
-acacia_status_code acacia_audio_analysis_create(uint64_t clip, const acacia_audio_clip_analysis_options* options, uint64_t* out);
+acacia_status_code acacia_audio_analysis_create(uint64_t memory, uint64_t clip, const acacia_audio_clip_analysis_options* options, uint64_t* out);
 acacia_status_code acacia_audio_analysis_step(uint64_t id, uint32_t max_frames, acacia_audio_clip_analysis_progress* out);
 acacia_status_code acacia_audio_analysis_get_progress(uint64_t id, acacia_audio_clip_analysis_progress* out);
 int32_t acacia_audio_analysis_get_error(uint64_t id, uint8_t* out, int32_t capacity);

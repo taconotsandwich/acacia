@@ -4129,6 +4129,7 @@ name = "acacia_audio_analysis_create"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [
+    { name = "memory", type = "u64" },
     { name = "clip", type = "u64" },
     { name = "options", type = "*const AudioClipAnalysisOptions", web_single_value = true },
     { name = "out", type = "*mut u64", web_single_value = true },

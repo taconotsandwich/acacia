@@ -55,8 +55,13 @@ const NO_PROGRESS: FfiAudioClipAnalysisProgress = FfiAudioClipAnalysisProgress {
     rms: -1.0,
 };
 
-fn create(clip: u64, options: &FfiAudioClipAnalysisOptions, id: &mut u64) -> StatusCode {
-    acacia_audio_analysis_create(clip, Some(options), Out::from(id))
+fn create(
+    memory: u64,
+    clip: u64,
+    options: &FfiAudioClipAnalysisOptions,
+    id: &mut u64,
+) -> StatusCode {
+    acacia_audio_analysis_create(memory, clip, Some(options), Out::from(id))
 }
 
 /// Read the job's loudness histogram into `header` and `counts`.
@@ -80,9 +85,10 @@ fn read_histogram(
 
 #[test]
 fn jobs_own_sources_and_can_step_on_a_worker_without_a_world() {
+    let memory = MemoryHandle::new();
     let clip = asset(vec![0.0, 0.5, -1.0, 0.5]);
     let mut id = 0;
-    assert_eq!(create(clip, &options(), &mut id), StatusCode::Ok);
+    assert_eq!(create(memory.0, clip, &options(), &mut id), StatusCode::Ok);
     release_asset_handle(clip).unwrap();
     assert_eq!(
         acacia_audio_analysis_step(id, 4, Out::null()),
@@ -139,19 +145,23 @@ fn jobs_own_sources_and_can_step_on_a_worker_without_a_world() {
 
 #[test]
 fn failed_jobs_retain_their_error_and_bad_create_does_not_publish_a_handle() {
+    let memory = MemoryHandle::new();
     let clip = asset(vec![f32::NAN]);
     let mut id = 0;
     let mut invalid = options();
     invalid.flags = 32;
-    assert_eq!(create(clip, &invalid, &mut id), StatusCode::InvalidArgument);
+    assert_eq!(
+        create(memory.0, clip, &invalid, &mut id),
+        StatusCode::InvalidArgument
+    );
     assert_eq!(id, 0);
     assert_eq!(
-        acacia_audio_analysis_create(clip, None, Out::from(&mut id)),
+        acacia_audio_analysis_create(memory.0, clip, None, Out::from(&mut id)),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "options: null pointer");
     assert_eq!(id, 0);
-    assert_eq!(create(clip, &options(), &mut id), StatusCode::Ok);
+    assert_eq!(create(memory.0, clip, &options(), &mut id), StatusCode::Ok);
     let mut progress = NO_PROGRESS;
     assert_ne!(
         acacia_audio_analysis_step(id, 1, Out::from(&mut progress)),
@@ -181,6 +191,7 @@ fn spectral_results_and_onset_events_cross_the_offline_abi() {
         FfiAudioConstantQSnapshot, FfiAudioOnsetEvent, FfiAudioSpectrumSnapshot,
     };
 
+    let memory = MemoryHandle::new();
     let clip = asset(
         (0..1500)
             .map(|i| (std::f32::consts::TAU * 1500.0 * i as f32 / 48000.0).sin())
@@ -206,7 +217,7 @@ fn spectral_results_and_onset_events_cross_the_offline_abi() {
     config.onset_silence_db = -60.0;
     config.onset_event_capacity = 4;
     let mut id = 0;
-    assert_eq!(create(clip, &config, &mut id), StatusCode::Ok);
+    assert_eq!(create(memory.0, clip, &config, &mut id), StatusCode::Ok);
     let mut progress = NO_PROGRESS;
     assert_eq!(
         acacia_audio_analysis_step(id, 2000, Out::from(&mut progress)),
@@ -286,4 +297,61 @@ fn spectral_results_and_onset_events_cross_the_offline_abi() {
     assert!(event.strength > 0.0);
     release_asset_handle(clip).unwrap();
     assert_eq!(acacia_audio_analysis_release(id), StatusCode::Ok);
+}
+
+/// An independent budget, released on drop.
+struct MemoryHandle(u64);
+
+impl MemoryHandle {
+    fn new() -> Self {
+        let mut handle = 0;
+        assert_eq!(
+            crate::ffi::acacia_audio_memory_create(Out::from(&mut handle)),
+            StatusCode::Ok
+        );
+        Self(handle)
+    }
+}
+
+impl Drop for MemoryHandle {
+    fn drop(&mut self) {
+        assert_eq!(
+            crate::ffi::acacia_audio_memory_release(self.0),
+            StatusCode::Ok
+        );
+    }
+}
+
+#[test]
+fn offline_budget_failure_does_not_publish_a_job_and_releasing_the_budget_keeps_the_job_valid() {
+    let memory = MemoryHandle::new();
+    let clip = asset(vec![0.25; 128]);
+    let mut id = 777;
+    assert_eq!(
+        crate::ffi::acacia_audio_set_memory_limit(memory.0, 2, 0),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        create(memory.0, clip, &options(), &mut id),
+        StatusCode::PoolFull
+    );
+    assert_eq!(id, 777);
+    assert_eq!(
+        crate::ffi::acacia_audio_set_memory_limit(memory.0, 2, u64::MAX),
+        StatusCode::Ok
+    );
+    assert_eq!(create(memory.0, clip, &options(), &mut id), StatusCode::Ok);
+    drop(memory);
+    release_asset_handle(clip).unwrap();
+    std::thread::spawn(move || {
+        let mut progress = NO_PROGRESS;
+        assert_eq!(
+            acacia_audio_analysis_step(id, 128, Out::from(&mut progress)),
+            StatusCode::Ok
+        );
+        assert_eq!(progress.processed_frames, 128);
+        assert_eq!(acacia_audio_analysis_release(id), StatusCode::Ok);
+    })
+    .join()
+    .unwrap();
 }

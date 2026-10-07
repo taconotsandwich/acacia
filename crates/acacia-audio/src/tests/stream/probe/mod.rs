@@ -198,16 +198,22 @@ fn mp3_probe_rejects_corrupt_frames_and_accepts_id3v1_footer() {
 #[test]
 fn mp3_decode_opt_out_keeps_metadata_probe_available() {
     use crate::stream::{
-        decoder::{codec_enabled, open_decoder},
+        decoder::{codec_enabled, storage::PreparedDecoder},
         source::StreamSource,
     };
     use std::sync::Arc;
     let source = include_bytes!("../fixtures/tone-cbr.mp3");
     assert_eq!(probe(source).unwrap().codec, AudioCodec::Mp3);
     assert!(!codec_enabled(AudioCodec::Mp3));
-    let error = open_decoder(AudioCodec::Mp3, StreamSource::Bytes(Arc::from(&source[..])))
-        .err()
-        .unwrap();
+    let error = PreparedDecoder::new(
+        AudioCodec::Mp3,
+        StreamSource::Bytes(Arc::from(&source[..])),
+        None,
+        None,
+    )
+    .and_then(|prepared| prepared.open(Default::default()))
+    .err()
+    .unwrap();
     assert!(error.to_string().contains("disabled"));
 }
 

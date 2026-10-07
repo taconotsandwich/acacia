@@ -99,4 +99,44 @@ internal static class ManagedAudioMemory
             memory.SetLimit(before.LimitBytes, AudioMemoryCategory.Streams);
         }
     }
+
+    internal static async Task CheckOffline(TestContext test)
+    {
+        using var memory = AudioMemory.FromRuntime();
+        using var observer = AudioMemory.FromRuntime();
+        var before = memory.Usage();
+        var analysisBefore = memory.Usage(AudioMemoryCategory.Analysis);
+        using var clip = AudioClipAsset.Buffered([0.25f, -0.25f], 48_000, 1);
+        AudioClipAnalysis? job = null;
+        try {
+            memory.SetLimit(analysisBefore.ReservedBytes, AudioMemoryCategory.Analysis);
+            bool refused = false;
+            try { using var rejected = AudioClipAnalysis.Create(clip.Asset, memory); }
+            catch (InvalidOperationException) { refused = true; }
+            Expect.True(refused);
+            Expect.Equal(before.ReservedBytes, memory.Usage().ReservedBytes);
+            memory.SetLimit(analysisBefore.LimitBytes, AudioMemoryCategory.Analysis);
+            var prepared = await Task.Run(() => AudioClipAnalysis.Create(clip.Asset, memory));
+            job = prepared;
+            Expect.True(observer.Usage(AudioMemoryCategory.Analysis).ReservedBytes > analysisBefore.ReservedBytes);
+            clip.Dispose();
+            memory.Dispose();
+            var progress = await Task.Run(() => prepared.Step(2));
+            Expect.Equal(AudioClipAnalysisState.Finished, progress.State);
+            Expect.Equal(0.25f, progress.Rms);
+            job.Dispose();
+            job = null;
+            Expect.Equal(before.ReservedBytes, observer.Usage().ReservedBytes);
+            test.Observe("offline_memory_budget", new Dictionary<string, object?> {
+                ["admission_rejected"] = refused,
+                ["worker_uses_runtime_budget"] = true,
+                ["released_handles_keep_job_valid"] = true,
+                ["final_release_reclaimed"] = true,
+            });
+        }
+        finally {
+            job?.Dispose();
+            observer.SetLimit(analysisBefore.LimitBytes, AudioMemoryCategory.Analysis);
+        }
+    }
 }

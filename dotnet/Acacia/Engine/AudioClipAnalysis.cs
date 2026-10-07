@@ -81,12 +81,13 @@ public sealed unsafe class AudioClipAnalysis : IDisposable
     private int _disposed;
     private AudioClipAnalysis(ulong handle) => _handle = handle;
 
-    public static AudioClipAnalysis Create(AudioClipAsset clip, AudioClipAnalysisOptions? options = null)
+    public static AudioClipAnalysis Create(AudioClipAsset clip, AudioMemory memory, AudioClipAnalysisOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(clip);
+        ArgumentNullException.ThrowIfNull(memory);
         var value = (options ?? new AudioClipAnalysisOptions()).ToNative();
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_analysis_create(clip.Handle, (IntPtr)(&value), (IntPtr)(&handle)), "Clip analysis creation failed");
+        AudioInterop.Check(NativeMethods.acacia_audio_analysis_create(memory.RequireHandle(), clip.Handle, (IntPtr)(&value), (IntPtr)(&handle)), "Clip analysis creation failed");
         return new AudioClipAnalysis(handle);
     }
 

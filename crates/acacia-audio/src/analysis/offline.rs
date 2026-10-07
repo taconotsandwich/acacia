@@ -1,7 +1,7 @@
 mod taps;
 use taps::Taps;
 
-use crate::stream::decoder::open_decoder;
+use crate::stream::decoder::storage::PreparedDecoder;
 use crate::stream::source::StreamSource;
 use crate::{AudioClip, AudioClipData, AudioDecoder, AudioError, EnvelopeOptions};
 use std::sync::Arc;
@@ -94,17 +94,29 @@ pub struct AudioClipAnalysis {
     squares: f64,
     error: Option<String>,
     taps: Taps,
+    _memory: crate::AudioMemory,
+    _reservation: crate::memory::MemoryReservation,
 }
 
 impl AudioClipAnalysis {
-    pub fn new(clip: &AudioClip, options: &AudioClipAnalysisOptions) -> Result<Self, AudioError> {
+    pub fn new(
+        clip: &AudioClip,
+        options: &AudioClipAnalysisOptions,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, AudioError> {
         if !clip.load_type_matches_data()
             || clip.sample_rate == 0
             || !(1..=64).contains(&clip.channels)
         {
             return Err(AudioError::InvalidClipMetadata);
         }
+        let buffer_samples = 1024 * usize::from(clip.channels);
+        let reservation = memory.reserve(
+            crate::AudioMemoryCategory::Analysis,
+            (size_of::<Self>() + buffer_samples * size_of::<f32>()) as u64,
+        )?;
         let layout = clip.speaker_layout()?;
+        let taps = Taps::new(options, clip.sample_rate, &layout, memory)?;
         let (source, total_frames) = match &clip.data {
             AudioClipData::Buffer(samples) => {
                 if !samples.len().is_multiple_of(usize::from(clip.channels)) {
@@ -127,7 +139,13 @@ impl AudioClipAnalysis {
                     || StreamSource::Path(path.clone()),
                     |bytes| StreamSource::Bytes(Arc::clone(bytes)),
                 );
-                let decoder = open_decoder(*codec, source)?;
+                let decoder = PreparedDecoder::new(
+                    *codec,
+                    source,
+                    Some((clip.sample_rate, clip.channels)),
+                    Some(memory),
+                )?
+                .open(Default::default())?;
                 if decoder.channels() != clip.channels || decoder.sample_rate() != clip.sample_rate
                 {
                     return Err(AudioError::InvalidClipMetadata);
@@ -136,9 +154,10 @@ impl AudioClipAnalysis {
                 (Source::Decoder(decoder), total)
             }
         };
+        memory.admit([clip])?;
         Ok(Self {
             source,
-            buffer: vec![0.0; 1024 * usize::from(clip.channels)].into_boxed_slice(),
+            buffer: vec![0.0; buffer_samples].into_boxed_slice(),
             progress: AudioClipAnalysisProgress {
                 processed_frames: 0,
                 total_frames,
@@ -150,7 +169,9 @@ impl AudioClipAnalysis {
             },
             squares: 0.0,
             error: None,
-            taps: Taps::new(options, clip.sample_rate, &layout)?,
+            taps,
+            _memory: memory.clone(),
+            _reservation: reservation,
         })
     }
 
@@ -243,3 +264,7 @@ impl AudioClipAnalysis {
 #[cfg(test)]
 #[path = "../tests/analysis/offline.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/analysis/offline_memory.rs"]
+mod memory_tests;

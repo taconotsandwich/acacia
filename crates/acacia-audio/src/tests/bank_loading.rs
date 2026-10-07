@@ -337,9 +337,15 @@ fn bank_loading_unknown_stream_length_requires_and_obeys_its_scan_bound() {
     let id = banks.create("unknown length").unwrap();
     let bytes: Arc<[u8]> = Arc::from(&include_bytes!("stream/fixtures/tone-vbr-no-xing.mp3")[..]);
     assert_eq!(
-        crate::stream::decoder::open_decoder(AudioCodec::Mp3, StreamSource::Bytes(bytes.clone()))
-            .unwrap()
-            .total_frames(),
+        crate::stream::decoder::storage::PreparedDecoder::new(
+            AudioCodec::Mp3,
+            StreamSource::Bytes(bytes.clone()),
+            None,
+            None,
+        )
+        .and_then(|prepared| prepared.open(Default::default()))
+        .unwrap()
+        .total_frames(),
         None
     );
     for max_frames in [0, 1] {

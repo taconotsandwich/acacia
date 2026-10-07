@@ -113,7 +113,12 @@ fn offline_clips_and_live_bus_taps_use_their_declared_layout() {
         let clip = AudioClip::buffered(samples.into(), RATE, channels as u16, frames as u64, 0.5)
             .with_speaker_layout(layout)
             .unwrap();
-        let mut job = AudioClipAnalysis::new(&clip, &AudioClipAnalysisOptions::default()).unwrap();
+        let mut job = AudioClipAnalysis::new(
+            &clip,
+            &AudioClipAnalysisOptions::default(),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
         while job.step(777).unwrap().state != AudioClipAnalysisState::Finished {}
         let offline = job.loudness().unwrap();
         assert_eq!(offline.momentary_lufs, reference.momentary_lufs);

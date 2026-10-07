@@ -19,6 +19,14 @@ public sealed class AudioCommandReplayResultsTests
     private static float[] Samples(JsonElement root, string name) =>
         root.GetProperty(name).EnumerateArray().Select(value => value.GetSingle()).ToArray();
 
+    private static void AssertSpectrum(float[] expected, float[] actual)
+    {
+        Assert.Equal(expected.Length, actual.Length);
+        // Native FFT kernels on ARM and x86 differ by a few float rounding steps.
+        for (int i = 0; i < expected.Length; i++)
+            Assert.InRange(MathF.Abs(expected[i] - actual[i]), 0, 0.000001f);
+    }
+
     private static void Finish(AudioCommandReplay replay)
     {
         float[] buffer = new float[674];
@@ -47,8 +55,8 @@ public sealed class AudioCommandReplayResultsTests
         Assert.Equal(expected.GetProperty("histogram").EnumerateArray().Select(value => value.GetUInt64()), histogram.Counts);
         var spectrum = new AudioSpectrumSnapshot();
         Assert.True(replay.ReadSpectrum(ids[2], spectrum));
-        Assert.Equal(Samples(expected, "spectrum"), spectrum.Magnitudes);
-        Assert.Equal(Samples(expected, "spectrum_phase"), spectrum.Phases);
+        AssertSpectrum(Samples(expected, "spectrum"), spectrum.Magnitudes);
+        AssertSpectrum(Samples(expected, "spectrum_phase"), spectrum.Phases);
         Assert.Equal(6, spectrum.FirstBin);
         var magnitudes = spectrum.Magnitudes;
         Assert.True(replay.ReadSpectrum(ids[2], spectrum));
@@ -77,6 +85,7 @@ public sealed class AudioCommandReplayResultsTests
     [Fact]
     public void PcmReadsPreserveTimestampsAndDropsAndTakenClipsOutliveReplay()
     {
+        using var analysisMemory = AudioMemory.Create();
         var (log, expected) = Fixture("recordings");
         ulong pcm = expected.GetProperty("ids")[0].GetUInt64();
         ulong recording = expected.GetProperty("ids")[1].GetUInt64();
@@ -115,8 +124,8 @@ public sealed class AudioCommandReplayResultsTests
         replay.Dispose();
         Assert.Equal(31ul * 2 * sizeof(float), clip.Asset.SampleBytes);
         using var original = AudioClipAsset.Buffered(Samples(expected, "recording"));
-        using var actualAnalysis = AudioClipAnalysis.Create(clip.Asset);
-        using var originalAnalysis = AudioClipAnalysis.Create(original.Asset);
+        using var actualAnalysis = AudioClipAnalysis.Create(clip.Asset, analysisMemory);
+        using var originalAnalysis = AudioClipAnalysis.Create(original.Asset, analysisMemory);
         Assert.Equal(originalAnalysis.Step(), actualAnalysis.Step());
         Assert.Throws<ObjectDisposedException>(() => replay.ReadPcm(pcm, samples));
     }

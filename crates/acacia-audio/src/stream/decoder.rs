@@ -1,4 +1,4 @@
-use super::source::{DecoderSource, ReadLimit, StreamSource};
+use super::source::DecoderSource;
 use crate::AudioCodec;
 use crate::error::AudioError;
 
@@ -13,21 +13,6 @@ pub(crate) fn codec_enabled(codec: AudioCodec) -> bool {
         AudioCodec::Opus => cfg!(feature = "opus"),
         AudioCodec::Qoa => cfg!(feature = "qoa"),
     }
-}
-
-pub(crate) fn open_decoder(
-    codec: AudioCodec,
-    source: StreamSource,
-) -> Result<Box<dyn AudioDecoder>, AudioError> {
-    open_with_read_limit(codec, source, ReadLimit::default())
-}
-
-pub(crate) fn open_with_read_limit(
-    codec: AudioCodec,
-    source: StreamSource,
-    limit: ReadLimit,
-) -> Result<Box<dyn AudioDecoder>, AudioError> {
-    open_configured(codec, DecoderSource::new(source, limit))
 }
 
 fn open_configured(

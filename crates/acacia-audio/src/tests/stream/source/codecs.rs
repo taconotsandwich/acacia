@@ -1,7 +1,7 @@
 use super::*;
 use crate::AudioCodec;
+use crate::stream::decoder::AudioDecoder;
 use crate::stream::decoder::storage::PreparedDecoder;
-use crate::stream::decoder::{AudioDecoder, open_decoder};
 
 fn drain(decoder: &mut dyn AudioDecoder) -> Vec<f32> {
     let channels = usize::from(decoder.channels());
@@ -19,7 +19,9 @@ fn drain(decoder: &mut dyn AudioDecoder) -> Vec<f32> {
 
 fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     let scope = IoMeasure::start();
-    let mut memory = open_decoder(codec, StreamSource::Bytes(Arc::from(bytes))).unwrap();
+    let mut memory = PreparedDecoder::new(codec, StreamSource::Bytes(Arc::from(bytes)), None, None)
+        .and_then(|prepared| prepared.open(Default::default()))
+        .unwrap();
     let expected = drain(memory.as_mut());
     assert_eq!(scope.finish().calls, 0);
     let channels = usize::from(memory.channels());

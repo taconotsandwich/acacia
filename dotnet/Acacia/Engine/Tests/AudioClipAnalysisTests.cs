@@ -8,8 +8,9 @@ public class AudioClipAnalysisTests
     [Fact]
     public async Task IndependentJob_OwnsClipAndRunsEveryAnalyzerOnWorker()
     {
+        using var analysisMemory = AudioMemory.Create();
         var handle = AudioClipAsset.Generated(AudioWaveform.Sine, 1500, 0.04);
-        using var analysis = AudioClipAnalysis.Create(handle.Asset, new AudioClipAnalysisOptions {
+        using var analysis = AudioClipAnalysis.Create(handle.Asset, analysisMemory, new AudioClipAnalysisOptions {
             Envelope = new AudioEnvelopeOptions { AttackMs = 0, ReleaseMs = 0 },
             Spectrum = new AudioSpectrumOptions { WindowSize = 256, HopSize = 256, MinHz = 1125, MaxHz = 1875 },
             ConstantQ = new AudioConstantQOptions { MinHz = 1500, Bands = 1, HopSize = 256 },
@@ -67,24 +68,44 @@ public class AudioClipAnalysisTests
     [Fact]
     public void LayoutAndInvalidCreation_AreChecked()
     {
+        using var analysisMemory = AudioMemory.Create();
         Assert.Equal(88, Marshal.SizeOf<FfiAudioClipAnalysisOptions>());
         Assert.Equal(32, Marshal.SizeOf<FfiAudioClipAnalysisProgress>());
         Assert.Equal(22, Marshal.OffsetOf<FfiAudioClipAnalysisProgress>(nameof(FfiAudioClipAnalysisProgress.State)).ToInt32());
         Assert.Equal(24, Marshal.OffsetOf<FfiAudioClipAnalysisProgress>(nameof(FfiAudioClipAnalysisProgress.Peak)).ToInt32());
-        Assert.Throws<ArgumentNullException>(() => AudioClipAnalysis.Create(null!));
+        Assert.Throws<ArgumentNullException>(() => AudioClipAnalysis.Create(null!, analysisMemory));
         using var clip = AudioClipAsset.Generated(AudioWaveform.Sine, 440, 0.01);
-        Assert.Throws<InvalidOperationException>(() => AudioClipAnalysis.Create(clip.Asset,
+        Assert.Throws<InvalidOperationException>(() => AudioClipAnalysis.Create(clip.Asset, analysisMemory,
             new AudioClipAnalysisOptions { Envelope = new AudioEnvelopeOptions { AttackMs = float.NaN } }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAnalysis.Create(clip.Asset,
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAnalysis.Create(clip.Asset, analysisMemory,
             new AudioClipAnalysisOptions { Spectrum = new AudioSpectrumOptions { WindowSize = -1 } }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAnalysis.Create(clip.Asset,
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAnalysis.Create(clip.Asset, analysisMemory,
             new AudioClipAnalysisOptions { Spectrum = new AudioSpectrumOptions { MaxHz = -1f } }));
-        using var noTaps = AudioClipAnalysis.Create(clip.Asset, new AudioClipAnalysisOptions { Loudness = false });
+        using var noTaps = AudioClipAnalysis.Create(clip.Asset, analysisMemory, new AudioClipAnalysisOptions { Loudness = false });
         noTaps.Step();
         Assert.Null(noTaps.Loudness);
         Assert.Null(noTaps.Envelope);
         Assert.Null(noTaps.Onset);
         Assert.False(noTaps.ReadSpectrum(new AudioSpectrumSnapshot()));
         Assert.False(noTaps.ReadConstantQ(new AudioConstantQSnapshot()));
+    }
+
+    [Fact]
+    public async Task BudgetRejectsAdmissionBeforePublishingAndTheJobRetainsItsBudget()
+    {
+        using var memory = AudioMemory.Create();
+        using var clip = AudioClipAsset.Buffered([0.25f, -0.25f], 48_000, 1);
+        memory.SetLimit(0, AudioMemoryCategory.Analysis);
+        Assert.Throws<InvalidOperationException>(() => AudioClipAnalysis.Create(clip.Asset, memory));
+        Assert.Equal(0UL, memory.Usage().ReservedBytes);
+        memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Analysis);
+        using var analysis = await Task.Run(() => AudioClipAnalysis.Create(clip.Asset, memory));
+        Assert.Equal(8UL, memory.Samples.PcmBytes);
+        Assert.True(memory.Usage(AudioMemoryCategory.Analysis).ReservedBytes > 0);
+        clip.Dispose();
+        memory.Dispose();
+        var progress = await Task.Run(() => analysis.Step(2));
+        Assert.Equal(AudioClipAnalysisState.Finished, progress.State);
+        Assert.Equal(0.25f, progress.Rms);
     }
 }

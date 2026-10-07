@@ -10789,18 +10789,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_analysis_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_analysis_create_native(ulong clip, IntPtr options, IntPtr @out);
+    private static partial StatusCode acacia_audio_analysis_create_native(ulong memory, ulong clip, IntPtr options, IntPtr @out);
 
-    internal static StatusCode acacia_audio_analysis_create(ulong clip, IntPtr options, IntPtr @out)
+    internal static StatusCode acacia_audio_analysis_create(ulong memory, ulong clip, IntPtr options, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_analysis_create_native(clip, options, @out);
+            return acacia_audio_analysis_create_native(memory, clip, options, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_analysis_create_native(clip, options, @out);
+            return acacia_audio_analysis_create_native(memory, clip, options, @out);
         }
         finally
         {

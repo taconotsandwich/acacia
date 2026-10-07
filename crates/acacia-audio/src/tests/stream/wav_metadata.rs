@@ -99,10 +99,13 @@ fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
             .load(&source, &mut ctx)
             .unwrap();
         assert_eq!(raw.speaker_layout().unwrap(), expected);
-        let mut decoder = crate::stream::decoder::open_decoder(
+        let mut decoder = crate::stream::decoder::storage::PreparedDecoder::new(
             AudioCodec::Wav,
             crate::stream::source::StreamSource::Bytes(source.clone().into()),
+            None,
+            None,
         )
+        .and_then(|prepared| prepared.open(Default::default()))
         .unwrap();
         assert_eq!(decoder.channels(), channels);
         let mut decoded = vec![0.0; 3 * usize::from(channels)];
