@@ -274,15 +274,27 @@ impl MixerEngine {
         sample_rate: u32,
     ) -> Result<(), crate::AudioError> {
         let limits = limits.normalized();
+        let change_layout = self.mix_layout.channels() != limits.out_channels;
+        let mix_layout = if change_layout {
+            Arc::new(
+                crate::SpeakerLayout::for_channels(limits.out_channels as u16)
+                    .expect("bounded mixer channels"),
+            )
+        } else {
+            Arc::clone(&self.mix_layout)
+        };
+        let speaker_output = if change_layout || self.render_scratch.speaker_output.is_none() {
+            Some(crate::spatial::speaker_output::SpeakerOutput::new(
+                &mix_layout,
+                self.render_scratch.memory(),
+            )?)
+        } else {
+            None
+        };
         self.render_scratch.prepare(limits)?;
         crate::resample::prepare_resampling();
         crate::voice::oscillator::Oscillator::prepare();
-        if self.mix_layout.channels() != limits.out_channels {
-            self.mix_layout = Arc::new(
-                crate::SpeakerLayout::for_channels(limits.out_channels as u16)
-                    .expect("bounded mixer channels"),
-            );
-        }
+        self.mix_layout = mix_layout;
         if sample_rate != self.output_sample_rate {
             for spatial in &mut self.spatial_voices {
                 *spatial =
@@ -290,8 +302,9 @@ impl MixerEngine {
             }
         }
         self.graph.prepare(limits, sample_rate);
-        self.render_scratch.speaker_output =
-            crate::spatial::speaker_output::SpeakerOutput::new(&self.mix_layout);
+        if let Some(output) = speaker_output {
+            self.render_scratch.speaker_output = output;
+        }
         self.render_limits = limits;
         self.output_sample_rate = sample_rate.max(1);
         Ok(())

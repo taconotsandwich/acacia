@@ -1,5 +1,7 @@
 use super::speakers::SpeakerPanner;
-use crate::{ChannelMixMatrix, Speaker, SpeakerLayout};
+use crate::{
+    AudioError, AudioMemory, AudioMemoryCategory, ChannelMixMatrix, Speaker, SpeakerLayout,
+};
 
 #[derive(Debug)]
 pub(crate) struct SpeakerOutput {
@@ -12,12 +14,18 @@ pub(crate) struct SpeakerOutput {
 }
 
 impl SpeakerOutput {
-    pub fn new(layout: &SpeakerLayout) -> Option<Self> {
-        let speakers = layout.speakers()?;
+    pub fn new(layout: &SpeakerLayout, memory: &AudioMemory) -> Result<Option<Self>, AudioError> {
+        let Some(speakers) = layout.speakers() else {
+            return Ok(None);
+        };
+        // Both matrices overlap; each temporary stereo layout is released
+        // before the next is built. Layouts have at most eighteen speakers.
+        let bytes = 4 * layout.channels() * size_of::<f32>() + 2 * size_of::<Speaker>();
+        let _temporary = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
         let to_stereo = ChannelMixMatrix::for_layouts(layout, &SpeakerLayout::stereo());
-        let panner = SpeakerPanner::new(layout);
+        let panner = SpeakerPanner::new(layout, memory)?;
         let from_stereo = stereo_output(layout, &panner);
-        Some(Self {
+        Ok(Some(Self {
             channels: layout.channels(),
             panner,
             lfe: speakers
@@ -46,7 +54,7 @@ impl SpeakerOutput {
                 std::array::from_fn(|channel| to_stereo.gain(ear, channel).unwrap_or(0.0))
             }),
             from_stereo,
-        })
+        }))
     }
 
     pub fn stereo(&self, input: &[f32]) -> [f32; 2] {
@@ -95,16 +103,15 @@ fn stereo_output(layout: &SpeakerLayout, panner: &SpeakerPanner) -> [[f32; 2]; 1
     let mut output: [[f32; 2]; 18] = std::array::from_fn(|channel| {
         std::array::from_fn(|ear| matrix.gain(channel, ear).unwrap_or(0.0))
     });
-    let full_range: Vec<_> = layout
+    let mut full_range = layout
         .speakers()
         .unwrap()
         .iter()
         .enumerate()
         .filter(|(_, speaker)| **speaker != Speaker::LowFrequency)
-        .map(|(index, _)| index)
-        .collect();
-    if full_range.len() == 1 {
-        output[full_range[0]] = [0.5; 2];
+        .map(|(index, _)| index);
+    if let (Some(channel), None) = (full_range.next(), full_range.next()) {
+        output[channel] = [0.5; 2];
         return output;
     }
     for (ear, azimuth) in [-30.0_f32, 30.0].into_iter().enumerate() {

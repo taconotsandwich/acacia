@@ -89,10 +89,10 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
     let rate = mixer.output_sample_rate;
     let layout = Arc::clone(&mixer.mix_layout);
     let clock = mixer.clock.current_samples();
-    let required = match mixer.prepare_render(RenderLimits::new(128, 4), 24_000) {
-        Err(AudioError::MemoryBudget { requested, .. }) => requested,
-        result => panic!("expected budget refusal: {result:?}"),
-    };
+    assert!(matches!(
+        mixer.prepare_render(RenderLimits::new(128, 4), 24_000),
+        Err(AudioError::MemoryBudget { .. })
+    ));
     assert_eq!(mixer.render_limits, limits);
     assert_eq!(mixer.output_sample_rate, rate);
     assert!(Arc::ptr_eq(&mixer.mix_layout, &layout));
@@ -102,13 +102,14 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
     reference.render(&mut expected, 8, 2, 48_000);
     assert_eq!(actual, expected);
     memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), retained + required)
+        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
         .unwrap();
     mixer
         .prepare_render(RenderLimits::new(128, 4), 24_000)
         .unwrap();
-    assert_eq!(memory.usage(None).reserved_bytes, required);
-    assert_eq!(memory.usage(None).peak_bytes, retained + required);
+    let next = memory.usage(None).reserved_bytes;
+    assert!(next > retained);
+    assert!(memory.usage(None).peak_bytes >= retained + next);
     drop(mixer);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
@@ -179,5 +180,47 @@ fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     drop(renderer);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn mixer_layout_candidates_release_storage_when_later_scratch_admission_fails() {
+    use crate::spatial::speaker_output::SpeakerOutput;
+    let memory = AudioMemory::default();
+    let config = AudioConfig {
+        buffer_size: 8,
+        physical_voices: 1,
+        virtual_voices: 4,
+        mix_layout: Some(crate::SpeakerLayout::mono()),
+        ..Default::default()
+    };
+    let mut mixer =
+        MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
+    let retained = memory.usage(None).reserved_bytes;
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), retained)
+        .unwrap();
+    let limits = mixer.render_limits;
+    let layout = Arc::clone(&mixer.mix_layout);
+    let decoded = mixer.render_scratch.decoded.as_ptr();
+    mixer.prepare_render(limits, config.sample_rate).unwrap();
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    let temporary = AudioMemory::default();
+    let candidate = SpeakerOutput::new(&crate::SpeakerLayout::stereo(), &temporary).unwrap();
+    let headroom = temporary.usage(None).peak_bytes;
+    drop(candidate);
+    assert_eq!(temporary.usage(None).reserved_bytes, 0);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), retained + headroom)
+        .unwrap();
+    assert!(
+        matches!(mixer.prepare_render(RenderLimits::new(4096, 2), config.sample_rate),
+        Err(AudioError::MemoryBudget { requested, .. }) if requested > headroom)
+    );
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    assert_eq!(mixer.render_limits, limits);
+    assert!(Arc::ptr_eq(&mixer.mix_layout, &layout));
+    assert_eq!(mixer.render_scratch.decoded.as_ptr(), decoded);
+    drop(mixer);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

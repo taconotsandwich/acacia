@@ -1,4 +1,6 @@
-use crate::{Speaker, SpeakerLayout};
+use crate::{AudioError, AudioMemory, Speaker, SpeakerLayout};
+
+mod storage;
 use glam::{Mat3, Vec3};
 
 const EPSILON: f32 = 1e-5;
@@ -20,36 +22,35 @@ pub(crate) struct SpeakerPanner {
     points: Vec<Point>,
     triangles: Vec<Triangle>,
     pairs: Vec<[usize; 2]>,
+    _reservation: crate::memory::MemoryReservation,
 }
 
 impl SpeakerPanner {
-    pub(crate) fn new(layout: &SpeakerLayout) -> Self {
-        let mut ordered: Vec<_> = layout
-            .speakers()
-            .unwrap_or_default()
-            .iter()
-            .enumerate()
-            .map(|(channel, speaker)| (channel, *speaker))
-            .collect();
+    pub(crate) fn new(layout: &SpeakerLayout, memory: &AudioMemory) -> Result<Self, AudioError> {
+        let mut storage = storage::Storage::new(memory)?;
+        let speakers = layout.speakers().unwrap_or_default();
+        let mut ordered = storage.vector(speakers.len())?;
+        ordered.extend(speakers.iter().copied().enumerate());
         ordered.sort_unstable_by_key(|(_, speaker)| *speaker as u8);
         let has_rears = ordered
             .iter()
             .any(|(_, speaker)| matches!(speaker, Speaker::BackLeft | Speaker::BackRight));
-        let points: Vec<_> = ordered
-            .into_iter()
-            .filter_map(|(channel, speaker)| {
-                position(speaker, has_rears).map(|direction| Point { channel, direction })
-            })
-            .collect();
-        let triangles = triangles(&points);
-        let mut floor: Vec<_> = points
-            .iter()
-            .enumerate()
-            .filter(|(_, point)| point.direction.y.abs() < EPSILON)
-            .map(|(index, point)| (index, point.direction.x.atan2(point.direction.z)))
-            .collect();
+        let mut points = storage.vector(ordered.len())?;
+        for &(channel, speaker) in &ordered {
+            if let Some(direction) = position(speaker, has_rears) {
+                points.push(Point { channel, direction });
+            }
+        }
+        storage.release(ordered);
+        let triangles = triangles(&points, &mut storage)?;
+        let mut floor = storage.vector(points.len())?;
+        for (index, point) in points.iter().enumerate() {
+            if point.direction.y.abs() < EPSILON {
+                floor.push((index, point.direction.x.atan2(point.direction.z)));
+            }
+        }
         floor.sort_by(|a, b| a.1.total_cmp(&b.1));
-        let mut pairs = Vec::new();
+        let mut pairs = storage.vector(floor.len())?;
         if floor.len() >= 2 {
             for index in 0..floor.len() {
                 let next = (index + 1) % floor.len();
@@ -59,11 +60,13 @@ impl SpeakerPanner {
                 }
             }
         }
-        Self {
+        storage.release(floor);
+        Ok(Self {
             points,
             triangles,
             pairs,
-        }
+            _reservation: storage.finish(),
+        })
     }
 
     pub(crate) fn gains(&self, direction: Vec3) -> [f32; 18] {
@@ -117,7 +120,10 @@ impl SpeakerPanner {
     }
 }
 
-fn triangles(points: &[Point]) -> Vec<Triangle> {
+fn triangles(
+    points: &[Point],
+    storage: &mut storage::Storage,
+) -> Result<Vec<Triangle>, AudioError> {
     let mut faces: Vec<Vec<usize>> = Vec::new();
     for a in 0..points.len() {
         for b in a + 1..points.len() {
@@ -140,20 +146,22 @@ fn triangles(points: &[Point]) -> Vec<Triangle> {
                 {
                     continue;
                 }
-                let face: Vec<usize> = points
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, point)| (normal.dot(point.direction) - distance).abs() <= EPSILON)
-                    .map(|(index, _)| index)
-                    .collect();
+                let mut face = storage.vector(points.len())?;
+                for (index, point) in points.iter().enumerate() {
+                    if (normal.dot(point.direction) - distance).abs() <= EPSILON {
+                        face.push(index);
+                    }
+                }
                 if !faces.contains(&face) {
-                    faces.push(face);
+                    storage.push(&mut faces, face)?;
+                } else {
+                    storage.release(face);
                 }
             }
         }
     }
     let mut triangles = Vec::new();
-    for mut face in faces {
+    for mut face in faces.drain(..) {
         let center = face
             .iter()
             .map(|index| points[*index].direction)
@@ -179,14 +187,19 @@ fn triangles(points: &[Point]) -> Vec<Triangle> {
                 points[indices[2]].direction,
             );
             if matrix.determinant().abs() > EPSILON {
-                triangles.push(Triangle {
-                    points: indices,
-                    inverse: matrix.inverse(),
-                });
+                storage.push(
+                    &mut triangles,
+                    Triangle {
+                        points: indices,
+                        inverse: matrix.inverse(),
+                    },
+                )?;
             }
         }
+        storage.release(face);
     }
-    triangles
+    storage.release(faces);
+    Ok(triangles)
 }
 
 pub(crate) fn position(speaker: Speaker, has_rears: bool) -> Option<Vec3> {

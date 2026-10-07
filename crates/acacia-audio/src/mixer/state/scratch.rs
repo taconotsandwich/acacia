@@ -105,6 +105,10 @@ fn bytes<T>(count: usize) -> Result<u64, AudioError> {
 }
 
 impl RenderScratch {
+    pub(super) fn memory(&self) -> &AudioMemory {
+        &self.memory
+    }
+
     pub(super) fn new(limits: RenderLimits, memory: &AudioMemory) -> Result<Self, AudioError> {
         let shape = Shape::new(limits)?;
         let reservation = memory.reserve(AudioMemoryCategory::Dsp, shape.bytes()?)?;
