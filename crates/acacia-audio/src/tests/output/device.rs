@@ -71,7 +71,8 @@ fn bridge() -> (
     let diagnostics = AudioDiagnostics::default();
     let mixer = MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim_tx);
     let (producer, consumer, clock) =
-        prepared::RenderProducer::new(mixer, receiver, reclaim_rx, control.clone(), &config, 8, 1);
+        prepared::RenderProducer::new(mixer, receiver, reclaim_rx, control.clone(), &config, 8, 1)
+            .unwrap();
     let consumer = DeviceConsumer::new(
         consumer,
         crate::AudioPcmFormat {
@@ -329,7 +330,7 @@ fn larger_device_buffers_preserve_partial_blocks_without_growing_the_dsp_block()
     consumer.activate(30, clock.session.device_epoch());
     consumer.render(30, &mut adapter, &mut [0.0; 3]);
     consumer.suspend();
-    consumer.prepare_callback(&mut producer, 40);
+    consumer.prepare_callback(&mut producer, 40).unwrap();
     consumer.activate(31, clock.session.device_epoch());
     for start in [3, 43] {
         let mut block = [0.0; 40];

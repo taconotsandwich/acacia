@@ -237,10 +237,14 @@ fn build_output_attempt(
     };
     #[cfg(not(target_arch = "wasm32"))]
     if sample_rate != stream_config.sample_rate || stream.source_frames > max_callback_frames {
-        consumer.prepare_callback(
-            &mut access.producer.lock().expect("new output renderer"),
-            stream.source_frames,
-        );
+        consumer
+            .prepare_callback(
+                &mut access.producer.lock().expect("new output renderer"),
+                stream.source_frames,
+            )
+            .map_err(|error| {
+                cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
+            })?;
     }
     let renderer = RenderWorker::start(access.clone())?;
     Ok(BuiltOutput {

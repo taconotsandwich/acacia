@@ -43,7 +43,8 @@ fn bridge_with_callback(
         &config,
         callback_frames,
         1,
-    );
+    )
+    .unwrap();
     (producer, consumer, sender, control)
 }
 

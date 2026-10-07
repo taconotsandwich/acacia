@@ -16,6 +16,7 @@ use std::sync::{
 const BLOCKS: usize = 2;
 
 mod manual;
+mod storage;
 
 struct Block {
     samples: Box<[f32]>,
@@ -23,6 +24,7 @@ struct Block {
     frames: usize,
     start: u64,
     generation: u64,
+    _reservation: crate::memory::MemoryReservation,
 }
 
 pub(super) struct PreparedConsumer {
@@ -37,6 +39,7 @@ pub(super) struct PreparedConsumer {
     host_delay_frames: Arc<AtomicU64>,
     channels: usize,
     min_frames: usize,
+    _queues: Arc<crate::memory::MemoryReservation>,
 }
 
 pub(super) struct RenderProducer {
@@ -60,6 +63,8 @@ pub(super) struct RenderProducer {
     max_frames: usize,
     channels: usize,
     delivery: DeliveryQueue,
+    _queues: Arc<crate::memory::MemoryReservation>,
+    _free_storage: crate::memory::MemoryReservation,
 }
 
 impl RenderProducer {
@@ -71,10 +76,16 @@ impl RenderProducer {
         config: &AudioConfig,
         max_frames: usize,
         channels: usize,
-    ) -> (Self, PreparedConsumer, Arc<DspClock>) {
+    ) -> Result<(Self, PreparedConsumer, Arc<DspClock>), crate::AudioError> {
         // A fixed device quantum (128 frames on AudioWorklet) must not reduce
         // the configured producer block size and its scheduling headroom.
         let max_frames = max_frames.max(config.buffer_size as usize).max(1);
+        let mut storage =
+            storage::Storage::new(&control.memory, max_frames, channels, BLOCKS, BLOCKS)?;
+        let mut free = Vec::with_capacity(BLOCKS);
+        for _ in 0..BLOCKS {
+            free.push(storage.block());
+        }
         mixer.prepare_render(
             crate::RenderLimits::new(max_frames, channels),
             config.sample_rate,
@@ -104,6 +115,7 @@ impl RenderProducer {
             host_delay_frames: Arc::clone(&host_delay_frames),
             channels,
             min_frames: config.buffer_size.max(1) as usize,
+            _queues: storage.queues.clone(),
         };
         let generation = control.current_generation();
         let producer = Self {
@@ -115,17 +127,7 @@ impl RenderProducer {
             pending_command: None,
             ready,
             recycled,
-            free: (0..BLOCKS)
-                .map(|_| {
-                    Box::new(Block {
-                        samples: vec![0.0; max_frames * channels].into_boxed_slice(),
-                        playback: Default::default(),
-                        frames: 0,
-                        start: 0,
-                        generation: 0,
-                    })
-                })
-                .collect(),
+            free,
             clock: Arc::clone(&clock),
             requested_frames,
             device_frames,
@@ -133,8 +135,10 @@ impl RenderProducer {
             max_frames,
             channels,
             delivery,
+            _queues: storage.queues,
+            _free_storage: storage.free,
         };
-        (producer, consumer, clock)
+        Ok((producer, consumer, clock))
     }
 
     fn drain(&mut self) -> usize {
@@ -236,49 +240,70 @@ impl RenderProducer {
     /// Grow transport storage without changing the mixer's DSP block limits,
     /// live effect state or queued playback publications.
     #[cfg(not(target_arch = "wasm32"))]
-    pub(super) fn prepare_callback(&mut self, consumer: &mut PreparedConsumer, frames: usize) {
+    pub(super) fn prepare_callback(
+        &mut self,
+        consumer: &mut PreparedConsumer,
+        frames: usize,
+    ) -> Result<(), crate::AudioError> {
         let frames = frames.max(1);
         let capacity = frames
             .div_ceil(self.max_frames)
-            .saturating_mul(BLOCKS)
-            .saturating_add(1);
+            .checked_mul(BLOCKS)
+            .and_then(|blocks| blocks.checked_add(1))
+            .ok_or(crate::AudioError::InvalidParameter {
+                name: "output transport",
+                reason: "callback capacity exceeds the addressable range",
+            })?;
         let old_capacity = self.ready.buffer().capacity();
         if capacity > old_capacity {
+            // Reserve the complete overlap before moving queued PCM or publications.
+            let mut storage = storage::Storage::new(
+                &self.control.memory,
+                self.max_frames,
+                self.channels,
+                capacity,
+                capacity - old_capacity,
+            )?;
             let (mut ready, incoming) = rtrb::RingBuffer::new(capacity);
+            let (recycled, returned) = rtrb::RingBuffer::new(capacity);
+            let mut free = Vec::with_capacity(capacity);
+            for _ in old_capacity..capacity {
+                free.push(storage.block());
+            }
             while let Ok(block) = consumer.ready.pop() {
                 if let Err(rtrb::PushError::Full(_)) = ready.push(block) {
                     unreachable!("larger prepared queue");
                 }
             }
+            free.append(&mut self.free);
             while let Ok(mut block) = self.recycled.pop() {
                 block.playback.finish();
-                self.free.push(block);
+                free.push(block);
             }
-            let (recycled, returned) = rtrb::RingBuffer::new(capacity);
             self.ready = ready;
             consumer.ready = incoming;
             self.recycled = returned;
             consumer.recycled = recycled;
-            self.free.extend((old_capacity..capacity).map(|_| {
-                Box::new(Block {
-                    samples: vec![0.0; self.max_frames * self.channels].into_boxed_slice(),
-                    playback: Default::default(),
-                    frames: 0,
-                    start: 0,
-                    generation: 0,
-                })
-            }));
+            self.free = free;
+            self._free_storage = storage.free;
+            consumer._queues = storage.queues.clone();
+            self._queues = storage.queues;
         }
         self.requested_frames
             .store(frames.max(consumer.min_frames), Ordering::Relaxed);
         self.pump();
+        Ok(())
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn larger_callback(&self) -> Option<usize> {
         let frames = self.requested_frames.load(Ordering::Relaxed);
         (frames > self.max_frames
-            && frames.div_ceil(self.max_frames) * BLOCKS + 1 > self.ready.buffer().capacity())
+            && frames
+                .div_ceil(self.max_frames)
+                .saturating_mul(BLOCKS)
+                .saturating_add(1)
+                > self.ready.buffer().capacity())
         .then_some(frames)
     }
 }
@@ -438,3 +463,7 @@ impl PreparedConsumer {
 #[cfg(test)]
 #[path = "../tests/output/prepared.rs"]
 mod tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "../tests/output/transport_memory.rs"]
+mod memory_tests;

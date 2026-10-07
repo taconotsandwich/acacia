@@ -41,7 +41,7 @@ fn planar_callbacks_account_for_the_whole_quantum_without_allocating() {
     )
     .unwrap();
     let mut planar = PlanarBuffer::new(1, 256, &consumer.memory).unwrap();
-    consumer.prepare_callback(&mut producer, 3079);
+    consumer.prepare_callback(&mut producer, 3079).unwrap();
     consumer.activate(201, clock.session.device_epoch());
     let mut samples = vec![0.0; 3079];
     let mut buffers = mono(&mut samples);

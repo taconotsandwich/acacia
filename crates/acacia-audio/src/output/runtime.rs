@@ -34,7 +34,8 @@ pub(super) fn prepare(
         &config,
         max_frames,
         channels,
-    );
+    )
+    .map_err(|error| error.to_string())?;
     let consumer = device::DeviceConsumer::new(
         consumer,
         crate::AudioPcmFormat {

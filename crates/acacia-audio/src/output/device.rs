@@ -54,7 +54,7 @@ impl DeviceConsumer {
                 || self.device_epoch.load(Ordering::Acquire) != self.session.device_epoch())
     }
 
-    #[cfg(all(test, not(target_arch = "wasm32")))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn fail_active_device(&self) {
         self.report_error(self.active.load(Ordering::Acquire) >> 1);
     }
@@ -166,9 +166,13 @@ impl DeviceConsumer {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub(super) fn prepare_callback(&self, producer: &mut prepared::RenderProducer, frames: usize) {
+    pub(super) fn prepare_callback(
+        &self,
+        producer: &mut prepared::RenderProducer,
+        frames: usize,
+    ) -> Result<(), crate::AudioError> {
         let mut consumer = self.consumer.lock().unwrap_or_else(PoisonError::into_inner);
-        producer.prepare_callback(&mut consumer.consumer, frames);
+        producer.prepare_callback(&mut consumer.consumer, frames)
     }
 
     fn report_error(&self, port: u64) {
@@ -351,7 +355,6 @@ impl AudioOutputStream {
         .map_err(|error| format!("failed to build replacement audio output: {error}"))?;
         let buffering = stream.buffering();
         if self.access.clock.manual_output() {
-            stream.start(&self.consumer)?;
             {
                 let mut producer = self
                     .access
@@ -359,8 +362,10 @@ impl AudioOutputStream {
                     .lock()
                     .map_err(|_| "audio renderer failed".to_owned())?;
                 self.consumer
-                    .prepare_callback(&mut producer, stream.source_frames);
+                    .prepare_callback(&mut producer, stream.source_frames)
+                    .map_err(|error| error.to_string())?;
             }
+            stream.start(&self.consumer)?;
             if self.renderer.is_none() {
                 self.renderer = Some(
                     RenderWorker::start(self.access.clone()).map_err(|error| error.to_string())?,

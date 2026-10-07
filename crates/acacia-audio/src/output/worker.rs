@@ -62,8 +62,9 @@ impl RenderWorker {
             .producer
             .lock()
             .map_err(|_| "audio render worker failed".to_owned())?;
-        consumer.prepare_callback(&mut producer, frames);
-        Ok(())
+        consumer
+            .prepare_callback(&mut producer, frames)
+            .map_err(|error| error.to_string())
     }
 
     pub(super) fn shutdown(&mut self) {

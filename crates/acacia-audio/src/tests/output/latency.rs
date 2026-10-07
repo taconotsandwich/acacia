@@ -49,7 +49,7 @@ fn playback_timestamps_add_backend_delay_in_mixer_frames() {
         )
         .unwrap();
         // Prepare enough PCM for the resampler's filter lookahead.
-        consumer.prepare_callback(&mut producer, 256);
+        consumer.prepare_callback(&mut producer, 256).unwrap();
         let prepared = clock.output_latency_frames() - 8;
         consumer.activate(71, clock.session.device_epoch());
         // Every device rate consumes the same four mixer frames.
@@ -81,7 +81,7 @@ fn large_callbacks<T: cpal::SizedSample>() -> Vec<u64> {
         &consumer.memory,
     )
     .unwrap();
-    consumer.prepare_callback(&mut producer, 3079);
+    consumer.prepare_callback(&mut producer, 3079).unwrap();
     consumer.activate(72, clock.session.device_epoch());
     let mut output = vec![T::EQUILIBRIUM; 3079];
     let mut latencies = Vec::new();

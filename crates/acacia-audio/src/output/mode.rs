@@ -73,6 +73,10 @@ impl OutputAccess {
         if self.manual_requested.load(Ordering::Acquire) {
             return;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.consumer.has_error() {
+            return;
+        }
         let Ok(Some(mut producer)) = self.try_producer() else {
             return;
         };
@@ -80,8 +84,12 @@ impl OutputAccess {
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(frames) = producer.larger_callback() {
-            self.consumer.prepare_callback(&mut producer, frames);
+        if let Some(frames) = producer.larger_callback()
+            && let Err(error) = self.consumer.prepare_callback(&mut producer, frames)
+        {
+            eprintln!("audio output buffer preparation failed: {error}");
+            self.consumer.fail_active_device();
+            return;
         }
         producer.pump();
     }

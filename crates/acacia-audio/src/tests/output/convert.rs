@@ -57,7 +57,8 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                 &config,
                 128,
                 layout.channels(),
-            );
+            )
+            .unwrap();
             assert_eq!(*consumer.mix_layout, layout);
             sender
                 .try_send(RuntimeAudioCommand {
@@ -78,7 +79,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                     },
                 })
                 .unwrap();
-            producer.prepare_callback(&mut consumer, 4096);
+            producer.prepare_callback(&mut consumer, 4096).unwrap();
             let source = AudioPcmFormat {
                 sample_rate: 48_000,
                 channels: layout.channels() as u16,
@@ -147,7 +148,8 @@ fn bridge(
         &config,
         128,
         channels as usize,
-    );
+    )
+    .unwrap();
     let monitor = VoiceMonitor::new(&[500.0 / rate as f32], rate, 0.0, 0.0);
     sender
         .try_send(RuntimeAudioCommand {
@@ -170,7 +172,7 @@ fn bridge(
             },
         })
         .unwrap();
-    producer.prepare_callback(&mut consumer, 4096);
+    producer.prepare_callback(&mut consumer, 4096).unwrap();
     (producer, consumer, clock, monitor, control)
 }
 
@@ -256,7 +258,7 @@ fn device_changes_retain_fractional_phase_history_and_paused_position() {
         )
         .unwrap();
         let mut output = [0.0; 137];
-        producer.prepare_callback(&mut consumer, 4096);
+        producer.prepare_callback(&mut consumer, 4096).unwrap();
         clock.set_paused(true);
         let before = clock.current_samples();
         let phase = cursor.phase;
@@ -382,7 +384,7 @@ fn starved_conversion_inserts_silence_and_continues_on_the_device_timeline() {
     assert!(adapter.render(&mut consumer, &mut cursor, &mut output) > 0);
     assert_eq!(clock.current_samples(), 12_288);
     assert!(output[7000..].iter().all(|sample| *sample == 0.0));
-    producer.prepare_callback(&mut consumer, 4096);
+    producer.prepare_callback(&mut consumer, 4096).unwrap();
     assert_eq!(
         adapter.render(&mut consumer, &mut cursor, &mut output[..512]),
         0
