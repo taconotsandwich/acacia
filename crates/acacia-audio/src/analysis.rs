@@ -9,6 +9,7 @@
 mod constant_q;
 mod envelope;
 mod loudness;
+mod memory;
 mod offline;
 pub(crate) mod snapshot;
 pub(crate) use envelope::{EnvelopeAnalyzer, EnvelopeShared};

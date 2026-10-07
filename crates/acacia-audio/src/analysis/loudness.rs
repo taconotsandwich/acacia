@@ -105,6 +105,7 @@ pub(crate) struct LoudnessShared {
     levels: [AtomicU32; 9],
     histogram: [AtomicU64; BINS],
     reset_requested: AtomicBool,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl Default for LoudnessShared {
@@ -116,6 +117,7 @@ impl Default for LoudnessShared {
             levels: std::array::from_fn(|_| AtomicU32::new(0)),
             histogram: std::array::from_fn(|_| AtomicU64::new(0)),
             reset_requested: AtomicBool::new(false),
+            _reservation: None,
         }
     }
 }
@@ -264,12 +266,22 @@ pub(crate) struct LoudnessAnalyzer {
     block_power: f64,
     peak: f32,
     dsp_sample: u64,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl LoudnessAnalyzer {
     /// A tap tuned to `sample_rate`; it retunes itself, starting over, when
     /// the audio arrives at another rate.
-    pub(crate) fn new(sample_rate: u32, layout: &crate::SpeakerLayout) -> Self {
+    pub(crate) fn new(
+        sample_rate: u32,
+        layout: &crate::SpeakerLayout,
+        memory: Option<&crate::AudioMemory>,
+    ) -> Result<Self, crate::AudioError> {
+        let reservation = super::memory::AnalysisReservation::new(
+            memory,
+            size_of::<Self>() + layout.channels() * size_of::<crate::Speaker>(),
+            size_of::<LoudnessShared>(),
+        )?;
         let mut analyzer = Self {
             recording: crate::command_capture::AnalyzerRecording::new(
                 crate::command_capture::RecordedAnalyzerDefinition::Loudness {
@@ -277,7 +289,10 @@ impl LoudnessAnalyzer {
                     sample_rate,
                 },
             ),
-            shared: Arc::new(LoudnessShared::default()),
+            shared: Arc::new(LoudnessShared {
+                _reservation: reservation.shared,
+                ..Default::default()
+            }),
             sample_rate: 0,
             channels: layout.channels(),
             channel_weights: channel_weights(layout),
@@ -291,9 +306,10 @@ impl LoudnessAnalyzer {
             block_power: 0.0,
             peak: 0.0,
             dsp_sample: 0,
+            _reservation: reservation.analyzer,
         };
         analyzer.retune(sample_rate);
-        analyzer
+        Ok(analyzer)
     }
 
     pub(crate) fn shared(&self) -> Arc<LoudnessShared> {

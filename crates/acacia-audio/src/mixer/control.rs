@@ -158,6 +158,7 @@ pub struct VcaInfo {
 }
 
 pub struct AudioMixer {
+    memory: crate::AudioMemory,
     #[cfg(feature = "convolution")]
     banks: crate::AudioBanks,
     #[cfg(feature = "convolution")]
@@ -272,6 +273,7 @@ impl AudioMixer {
             .collect();
         #[allow(unused_mut)]
         let mut mixer = Self {
+            memory: state.memory(),
             #[cfg(feature = "convolution")]
             banks: state.banks().clone(),
             #[cfg(feature = "convolution")]

@@ -108,7 +108,7 @@ fn the_k_weighting_at_48_khz_matches_the_published_coefficients() {
 
 #[test]
 fn a_stereo_sine_at_minus_23_dbfs_reads_minus_23_lufs() {
-    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo());
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     assert!(shared.read().is_none());
     let end = feed(&mut analyzer, &stereo(-23.0, 10.0), 2, RATE, 1000);
@@ -127,7 +127,7 @@ fn a_stereo_sine_at_minus_23_dbfs_reads_minus_23_lufs() {
 
 #[test]
 fn readings_wait_for_their_windows() {
-    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo());
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &stereo(-23.0, 0.3), 2, RATE, 0);
     let snapshot = read(&shared);
@@ -156,7 +156,7 @@ fn readings_wait_for_their_windows() {
 
 #[test]
 fn silence_never_lowers_the_integrated_loudness() {
-    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo());
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &stereo(-23.0, 20.0), 2, RATE, 0);
     feed(&mut analyzer, &vec![0.0; 2 * 3 * RATE as usize], 2, RATE, 0);
@@ -182,7 +182,7 @@ fn silence_never_lowers_the_integrated_loudness() {
 #[test]
 fn quiet_passages_fall_under_the_relative_gate() {
     // EBU Tech 3341 case 3, with the loud passage shortened.
-    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo());
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &stereo(-36.0, 2.0), 2, RATE, 0);
     assert_close(read(&shared).integrated_lufs, -36.0, 0.1, "quiet alone");
@@ -204,7 +204,7 @@ fn the_true_peak_sees_between_samples() {
         .collect();
     let sampled = samples.iter().fold(0.0_f32, |top, s| top.max(s.abs()));
     assert!((sampled - peak * 0.5_f32.sqrt()).abs() < 1e-3);
-    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::mono());
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::mono(), None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &samples, 1, RATE, 0);
     assert_true_peak(read(&shared).true_peak_dbtp, 20.0 * peak.log10());
@@ -218,7 +218,8 @@ fn side_channels_weigh_more_and_the_lfe_nothing() {
         (&[4], -26.0 + 10.0 * 1.41_f32.log10()),
     ];
     for (filled, expected) in cases {
-        let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::surround_5_1());
+        let mut analyzer =
+            LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::surround_5_1(), None).unwrap();
         let shared = analyzer.shared();
         feed(
             &mut analyzer,
@@ -238,7 +239,7 @@ fn side_channels_weigh_more_and_the_lfe_nothing() {
 
 #[test]
 fn a_reset_forgets_what_was_heard() {
-    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo());
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     let end = feed(&mut analyzer, &stereo(-23.0, 5.0), 2, RATE, 0);
     assert_close(read(&shared).integrated_lufs, -23.0, 0.1, "before");
@@ -279,7 +280,7 @@ fn a_reset_forgets_what_was_heard() {
 
 #[test]
 fn a_new_sample_rate_starts_the_measurement_over() {
-    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo());
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &stereo(-23.0, 1.0), 2, RATE, 0);
     assert_eq!(read(&shared).sequence, 10);
@@ -302,7 +303,7 @@ fn a_new_sample_rate_starts_the_measurement_over() {
 
 #[test]
 fn measuring_resetting_and_reading_never_allocate() {
-    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo());
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     let block = stereo(-23.0, 1.0);
     let none = MemoryOperations {
@@ -425,7 +426,8 @@ fn loudness_range_matches_the_ebu_3342_generated_signals() {
         (&[-50.0, -35.0, -20.0, -35.0, -50.0], 15.0),
     ];
     for &(levels, expected) in cases {
-        let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo());
+        let mut analyzer =
+            LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo(), None).unwrap();
         let shared = analyzer.shared();
         let mut end = 0;
         for repeat in 1..=2 {
@@ -456,7 +458,7 @@ fn loudness_range_matches_the_ebu_3342_generated_signals() {
 
 #[test]
 fn histogram_keeps_quiet_windows_that_percentiles_gate_out() {
-    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo());
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     let end = feed(&mut analyzer, &stereo(-65.0, 20.0), 2, RATE, 0);
     feed(&mut analyzer, &stereo(-20.0, 20.0), 2, RATE, end);

@@ -157,6 +157,15 @@ pub(crate) struct MemoryReservation {
     bytes: u64,
 }
 
+impl std::fmt::Debug for MemoryReservation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MemoryReservation")
+            .field("category", &self.category)
+            .field("bytes", &self.bytes)
+            .finish_non_exhaustive()
+    }
+}
+
 impl MemoryReservation {
     pub(crate) fn grow_to(&mut self, bytes: u64) -> Result<(), AudioError> {
         if bytes > self.bytes {

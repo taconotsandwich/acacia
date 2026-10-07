@@ -249,7 +249,7 @@ fn command_capture_checkpoint_keeps_analyzers_on_active_scheduled_and_pending_vo
         hop_size: 13,
         ..Default::default()
     };
-    let mut prepared = EnvelopeAnalyzer::new(&options, 48000).unwrap();
+    let mut prepared = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
     prepared.analyze(&[0.33; 37], 1, 48000, 0);
     let pending_read = prepared.shared();
     transition.voices[0].as_mut().unwrap().pcm[3] = Some(Box::new(prepared));
@@ -258,7 +258,7 @@ fn command_capture_checkpoint_keeps_analyzers_on_active_scheduled_and_pending_vo
         .unwrap();
     let mut readers = Vec::new();
     for id in [old, scheduled] {
-        let analyzer = EnvelopeAnalyzer::new(&options, 48000).unwrap();
+        let analyzer = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
         readers.push(analyzer.shared());
         run.audio
             .try_send(AudioCommand::SetVoiceAnalyzer {

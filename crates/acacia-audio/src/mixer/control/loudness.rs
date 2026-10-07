@@ -11,8 +11,11 @@ impl AudioMixer {
     /// short-term loudness after 3 s.
     pub fn start_loudness(&mut self, bus: BusId) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
-        let analyzer =
-            LoudnessAnalyzer::new(self.resources.sample_rate, &self.resources.mix_layout);
+        let analyzer = LoudnessAnalyzer::new(
+            self.resources.sample_rate,
+            &self.resources.mix_layout,
+            Some(&self.memory),
+        )?;
         let shared = analyzer.shared();
         self.sender.send(AudioCommand::SetBusAnalyzer {
             bus,

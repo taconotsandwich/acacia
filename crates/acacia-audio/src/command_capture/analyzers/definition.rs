@@ -129,7 +129,7 @@ impl RecordedAnalyzerDefinition {
                 options,
                 sample_rate,
             } => {
-                let analyzer = EnvelopeAnalyzer::new(options, *sample_rate)?;
+                let analyzer = EnvelopeAnalyzer::new(options, *sample_rate, None)?;
                 let reader = AnalyzerReader::Envelope(analyzer.shared());
                 (Box::new(analyzer), reader)
             }
@@ -137,7 +137,7 @@ impl RecordedAnalyzerDefinition {
                 layout,
                 sample_rate,
             } => {
-                let analyzer = LoudnessAnalyzer::new(*sample_rate, layout);
+                let analyzer = LoudnessAnalyzer::new(*sample_rate, layout, None)?;
                 let reader = AnalyzerReader::Loudness(analyzer.shared());
                 (Box::new(analyzer), reader)
             }

@@ -5,7 +5,7 @@ use crate::{
 };
 
 fn measure(layout: &SpeakerLayout, samples: &[f32]) -> LoudnessSnapshot {
-    let mut analyzer = LoudnessAnalyzer::new(RATE, layout);
+    let mut analyzer = LoudnessAnalyzer::new(RATE, layout, None).unwrap();
     feed(&mut analyzer, samples, layout.channels(), RATE, 0);
     read(&analyzer.shared())
 }
@@ -50,7 +50,7 @@ fn wide_channels_and_reset_match_mono_without_render_allocations() {
     let mono = measure(&SpeakerLayout::mono(), &tone(HZ, -23.0, 0.5, 1, &[0], RATE));
     for channels in [12, 64] {
         let layout = SpeakerLayout::discrete(channels).unwrap();
-        let mut analyzer = LoudnessAnalyzer::new(RATE, &layout);
+        let mut analyzer = LoudnessAnalyzer::new(RATE, &layout, None).unwrap();
         let shared = analyzer.shared();
         let channels = usize::from(channels);
         let samples = tone(HZ, -23.0, 0.5, channels, &[channels - 1], RATE);
@@ -70,7 +70,7 @@ fn wide_channels_and_reset_match_mono_without_render_allocations() {
 
 #[test]
 fn mismatched_callback_width_cannot_change_a_prepared_measurement() {
-    let mut analyzer = LoudnessAnalyzer::new(RATE, &SpeakerLayout::stereo());
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &stereo(-23.0, 0.5), 2, RATE, 0);
     let before = read(&shared);

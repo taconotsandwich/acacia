@@ -10,7 +10,8 @@ impl AudioMixer {
         options: &EnvelopeOptions,
     ) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
-        let analyzer = EnvelopeAnalyzer::new(options, self.resources.sample_rate)?;
+        let analyzer =
+            EnvelopeAnalyzer::new(options, self.resources.sample_rate, Some(&self.memory))?;
         let shared = analyzer.shared();
         self.sender.send(AudioCommand::SetBusAnalyzer {
             bus,

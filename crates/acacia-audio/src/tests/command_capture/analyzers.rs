@@ -203,6 +203,7 @@ fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() 
             ..Default::default()
         },
         48000,
+        None,
     )
     .unwrap();
     let bus_read = analyzer.shared();
@@ -290,6 +291,7 @@ fn command_capture_bounds_analyzer_observations_without_interrupting_analysis() 
             ..Default::default()
         },
         48000,
+        None,
     )
     .unwrap();
     let shared = analyzer.shared();
@@ -322,7 +324,7 @@ fn command_capture_bounds_analyzer_observations_without_interrupting_analysis() 
 fn command_capture_restores_prepared_analyzers_without_restarting_their_history() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let mut analyzer = EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 48000).unwrap();
+    let mut analyzer = EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 48000, None).unwrap();
     analyzer.analyze(&[1.0; 512], 2, 48000, 0);
     let shared = analyzer.shared();
     run.audio
@@ -345,7 +347,7 @@ fn command_capture_restores_prepared_analyzers_without_restarting_their_history(
 fn command_capture_stopping_analyzer_capture_seals_reset_observations() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let analyzer = EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 48000).unwrap();
+    let analyzer = EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 48000, None).unwrap();
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {
@@ -385,6 +387,7 @@ fn command_capture_replays_reset_requests_consumed_during_render() {
             ..Default::default()
         },
         48000,
+        None,
     )
     .unwrap();
     let shared = analyzer.shared();
@@ -456,7 +459,7 @@ fn command_capture_command_budget_failure_detaches_analyzer_observations() {
     run.audio
         .try_send(AudioCommand::SetMasterVolume { volume: 0.7 })
         .unwrap();
-    let analyzer = EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 48000).unwrap();
+    let analyzer = EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 48000, None).unwrap();
     let shared = analyzer.shared();
     run.audio
         .try_send(AudioCommand::SetBusAnalyzer {

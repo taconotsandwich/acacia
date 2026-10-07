@@ -25,11 +25,12 @@ impl Taps {
         Ok(Self {
             loudness: options
                 .loudness
-                .then(|| LoudnessAnalyzer::new(rate, layout)),
+                .then(|| LoudnessAnalyzer::new(rate, layout, None))
+                .transpose()?,
             envelope: options
                 .envelope
                 .as_ref()
-                .map(|options| EnvelopeAnalyzer::new(options, rate))
+                .map(|options| EnvelopeAnalyzer::new(options, rate, None))
                 .transpose()?,
             #[cfg(feature = "analysis")]
             spectrum: options

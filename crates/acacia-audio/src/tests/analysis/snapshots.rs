@@ -58,8 +58,8 @@ fn analyzer_snapshots_preserve_envelope_history_publication_and_pending_resets()
             ..Default::default()
         };
         for warm in [0, 11, 4117] {
-            let mut original = EnvelopeAnalyzer::new(&options, 48000).unwrap();
-            let mut restored = EnvelopeAnalyzer::new(&options, 48000).unwrap();
+            let mut original = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
+            let mut restored = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
             original.analyze(&signal(warm, 2, 101), 2, 44100, 101);
             if warm == 11 {
                 original.shared().request_reset();
@@ -82,6 +82,7 @@ fn analyzer_snapshots_preserve_envelope_history_publication_and_pending_resets()
                     ..options
                 },
                 48000,
+                None,
             )
             .unwrap();
             assert_eq!(
@@ -101,8 +102,8 @@ fn analyzer_snapshots_preserve_loudness_windows_histograms_filters_and_true_peak
     ] {
         for warm in [0, frames] {
             let channels = layout.channels();
-            let mut original = LoudnessAnalyzer::new(rate, &layout);
-            let mut restored = LoudnessAnalyzer::new(rate, &layout);
+            let mut original = LoudnessAnalyzer::new(rate, &layout, None).unwrap();
+            let mut restored = LoudnessAnalyzer::new(rate, &layout, None).unwrap();
             original.analyze(&signal(warm, channels, 101), channels, rate, 101);
             let bytes = save(&original);
             restored.restore_snapshot(&bytes).unwrap();
@@ -136,7 +137,9 @@ fn analyzer_snapshots_preserve_loudness_windows_histograms_filters_and_true_peak
             let mut wrong = LoudnessAnalyzer::new(
                 rate,
                 &SpeakerLayout::discrete((channels + 1) as u16).unwrap(),
-            );
+                None,
+            )
+            .unwrap();
             assert_eq!(
                 wrong.restore_snapshot(&bytes),
                 Err(DspSnapshotError::InvalidState)

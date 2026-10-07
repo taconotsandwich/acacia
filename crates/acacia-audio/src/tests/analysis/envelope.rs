@@ -10,7 +10,7 @@ fn attack_and_release_follow_their_time_constants_at_different_rates() {
             hop_size: 1,
             ..Default::default()
         };
-        let mut analyzer = EnvelopeAnalyzer::new(&options, rate).unwrap();
+        let mut analyzer = EnvelopeAnalyzer::new(&options, rate, None).unwrap();
         let shared = analyzer.shared();
         assert_eq!(shared.read(), None);
         let attack = (rate / 100) as usize;
@@ -34,7 +34,7 @@ fn rms_combines_channel_power_without_cancelling_opposite_phase() {
         hop_size: 1,
         mode: EnvelopeMode::Rms,
     };
-    let mut analyzer = EnvelopeAnalyzer::new(&options, 48000).unwrap();
+    let mut analyzer = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
     analyzer.analyze(&[0.75, -0.75], 2, 48000, 0);
     assert_eq!(analyzer.shared.read().unwrap().level, 0.75);
     analyzer.analyze(&[1.0, 0.0], 2, 48000, 1);
@@ -51,8 +51,8 @@ fn publication_and_envelope_are_independent_of_callback_partitioning() {
         hop_size: 19,
         ..Default::default()
     };
-    let mut whole = EnvelopeAnalyzer::new(&options, 48000).unwrap();
-    let mut split = EnvelopeAnalyzer::new(&options, 48000).unwrap();
+    let mut whole = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
+    let mut split = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
     let samples: Vec<f32> = (0..2048).map(|i| (i as f32 * 0.07).sin()).collect();
     whole.analyze(&samples, 2, 48000, 100);
     let mut clock = 100;
@@ -76,7 +76,7 @@ fn reset_retune_and_processing_do_not_allocate() {
         release_ms: 0.0,
         ..Default::default()
     };
-    let mut analyzer = EnvelopeAnalyzer::new(&options, 48000).unwrap();
+    let mut analyzer = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
     let shared = analyzer.shared();
     let operations = measure_memory_operations(|| {
         analyzer.analyze(&[0.0, -2.0, 0.0, 1.0], 1, 48000, 0);
@@ -137,9 +137,9 @@ fn invalid_options_are_rejected() {
             ..Default::default()
         },
     ] {
-        assert!(EnvelopeAnalyzer::new(&options, 48000).is_err());
+        assert!(EnvelopeAnalyzer::new(&options, 48000, None).is_err());
     }
-    assert!(EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 0).is_err());
+    assert!(EnvelopeAnalyzer::new(&EnvelopeOptions::default(), 0, None).is_err());
 }
 
 #[test]

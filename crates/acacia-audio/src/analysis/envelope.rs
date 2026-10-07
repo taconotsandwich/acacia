@@ -55,6 +55,7 @@ pub(crate) struct EnvelopeShared {
     sample_rate: AtomicU32,
     dsp_sample: AtomicU64,
     reset: AtomicBool,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl EnvelopeShared {
@@ -109,10 +110,15 @@ pub(crate) struct EnvelopeAnalyzer {
     level: f64,
     since_hop: usize,
     dsp_sample: u64,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl EnvelopeAnalyzer {
-    pub(crate) fn new(options: &EnvelopeOptions, sample_rate: u32) -> Result<Self, AudioError> {
+    pub(crate) fn new(
+        options: &EnvelopeOptions,
+        sample_rate: u32,
+        memory: Option<&crate::AudioMemory>,
+    ) -> Result<Self, AudioError> {
         if sample_rate == 0
             || !options.attack_ms.is_finite()
             || !(0.0..=60_000.0).contains(&options.attack_ms)
@@ -125,6 +131,11 @@ impl EnvelopeAnalyzer {
                 reason: "attack/release must be finite in 0..=60000 ms, hop size in 1..=65536, and sample rate positive",
             });
         }
+        let reservation = super::memory::AnalysisReservation::new(
+            memory,
+            size_of::<Self>(),
+            size_of::<EnvelopeShared>(),
+        )?;
         let mut analyzer = Self {
             recording: crate::command_capture::AnalyzerRecording::new(
                 crate::command_capture::RecordedAnalyzerDefinition::Envelope {
@@ -132,7 +143,10 @@ impl EnvelopeAnalyzer {
                     sample_rate,
                 },
             ),
-            shared: Arc::new(EnvelopeShared::default()),
+            shared: Arc::new(EnvelopeShared {
+                _reservation: reservation.shared,
+                ..Default::default()
+            }),
             options: *options,
             sample_rate,
             attack: 0.0,
@@ -140,6 +154,7 @@ impl EnvelopeAnalyzer {
             level: 0.0,
             since_hop: 0,
             dsp_sample: 0,
+            _reservation: reservation.analyzer,
         };
         analyzer.retune(sample_rate);
         Ok(analyzer)
