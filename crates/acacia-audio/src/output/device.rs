@@ -285,7 +285,9 @@ impl DeviceStream {
             return Err("audio stream failed during startup".into());
         }
         consumer.activate(self.port, self.epoch);
-        ACTIVE_OUTPUT.store(self.port << 1, Ordering::Release);
+        if !consumer.manual_suspended.load(Ordering::Acquire) {
+            ACTIVE_OUTPUT.store(self.port << 1, Ordering::Release);
+        }
         if self.failed.load(Ordering::Acquire) {
             consumer.report_error(self.port);
             return Err("audio stream failed during activation".into());

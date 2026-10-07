@@ -59,6 +59,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                 layout.channels(),
             )
             .unwrap();
+            producer.activate();
             assert_eq!(*consumer.mix_layout, layout);
             sender
                 .try_send(RuntimeAudioCommand {
@@ -150,6 +151,7 @@ fn bridge(
         channels as usize,
     )
     .unwrap();
+    producer.activate();
     let monitor = VoiceMonitor::new(&[500.0 / rate as f32], rate, 0.0, 0.0);
     sender
         .try_send(RuntimeAudioCommand {

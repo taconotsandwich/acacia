@@ -35,7 +35,7 @@ fn bridge_with_callback(
     let control = AudioRuntimeControl::new(Default::default());
     control.begin_generation();
     let mixer = MixerEngine::new_realtime(&config, AudioDiagnostics::default(), reclaim_tx);
-    let (producer, consumer, _) = RenderProducer::new(
+    let (mut producer, consumer, _) = RenderProducer::new(
         mixer,
         receiver,
         reclaim_rx,
@@ -45,6 +45,7 @@ fn bridge_with_callback(
         1,
     )
     .unwrap();
+    producer.activate();
     (producer, consumer, sender, control)
 }
 

@@ -229,7 +229,7 @@ fn build_output_attempt(
     .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::BackendError, error))?;
     let access = prepared.access;
     let consumer = access.consumer.clone();
-    access.leave_manual();
+    access.producer.lock().expect("new output renderer").pump();
     let stream = device::build_stream(device, stream_config, sample_format, consumer.clone())?;
     let format = AudioOutputFormat {
         buffering: stream.buffering(),
@@ -338,7 +338,7 @@ impl AudioOutputStream {
                 clock,
             )?;
             let access = prepared.access;
-            access.publish();
+            access.publish(AudioOutputMode::Manual);
             let resources = OutputResources {
                 clock: access.clock.clone(),
                 commands: prepared.commands,
@@ -389,7 +389,7 @@ impl AudioOutputStream {
         .0;
 
         stream.start(&consumer)?;
-        access.publish();
+        access.publish(AudioOutputMode::Realtime);
 
         web_autoplay_resumed.store(autoplay_resumed_at_open(), Ordering::Release);
         Ok((

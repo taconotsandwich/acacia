@@ -57,7 +57,7 @@ impl OutputAccess {
             crate::AudioMemoryCategory::Streams,
             crate::memory::arc_storage_bytes::<Self>() as u64,
         )?;
-        clock.set_manual_output(true);
+        consumer.begin_suspend();
         let output = Arc::new(Self {
             producer: Mutex::new(producer),
             consumer,
@@ -69,11 +69,16 @@ impl OutputAccess {
         Ok(output)
     }
 
-    pub(super) fn publish(self: &Arc<Self>) {
-        self.producer
-            .lock()
-            .expect("new output renderer")
-            .publish_output(self);
+    pub(super) fn publish(self: &Arc<Self>, mode: AudioOutputMode) {
+        let mut producer = self.producer.lock().expect("new output renderer");
+        self.clock
+            .set_manual_output(mode == AudioOutputMode::Manual);
+        producer.publish_output(self);
+        if mode == AudioOutputMode::Realtime {
+            self.leave_manual();
+        } else {
+            self.clock.set_output_latency_frames(0);
+        }
     }
 
     fn try_producer(&self) -> Result<Option<MutexGuard<'_, prepared::RenderProducer>>, String> {

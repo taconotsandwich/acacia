@@ -12,6 +12,9 @@ mod mode;
 #[path = "runtime.rs"]
 mod runtime;
 
+#[path = "activation.rs"]
+mod activation;
+
 #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
 #[path = "latency.rs"]
 mod latency;
@@ -73,7 +76,7 @@ fn bridge() -> (
     control.begin_generation();
     let diagnostics = AudioDiagnostics::default();
     let mixer = MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim_tx);
-    let (producer, consumer, clock) =
+    let (mut producer, consumer, clock) =
         prepared::RenderProducer::new(mixer, receiver, reclaim_rx, control.clone(), &config, 8, 1)
             .unwrap();
     let consumer = DeviceConsumer::new(
@@ -87,6 +90,7 @@ fn bridge() -> (
         &control.memory,
     )
     .unwrap();
+    producer.activate();
     (producer, consumer, sender, control, clock)
 }
 

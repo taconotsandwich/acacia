@@ -39,6 +39,7 @@ pub(super) struct PreparedConsumer {
 }
 
 pub(super) struct RenderProducer {
+    activated: bool,
     mixer: MixerEngine,
     commands: RuntimeReceiver,
     reclaims: ReclaimReceiver,
@@ -110,6 +111,7 @@ impl RenderProducer {
         };
         let generation = control.current_generation();
         let producer = Self {
+            activated: false,
             mixer,
             commands,
             reclaims,
@@ -130,9 +132,17 @@ impl RenderProducer {
         Ok((producer, consumer, clock))
     }
 
-    pub(super) fn publish_output(&self, output: &Arc<super::OutputAccess>) {
+    pub(super) fn activate(&mut self) {
+        self.activated = true;
+    }
+
+    pub(super) fn publish_output(&mut self, output: &Arc<super::OutputAccess>) {
+        self.activate();
         self.control.set_render_resources(&self.mixer);
         self.control.set_output_access(output);
+        if !self.clock.manual_output() {
+            self.report_latency();
+        }
     }
 
     fn drain(&mut self) -> usize {
@@ -191,7 +201,11 @@ impl RenderProducer {
     }
 
     pub(super) fn pump(&mut self) {
-        self.drain();
+        // Candidates may warm their own DSP/PCM, but only the installed output
+        // may consume runtime updates or publish onto the inherited clock.
+        if self.activated {
+            self.drain();
+        }
         let callback_frames = self.counters.requested_frames.load(Ordering::Relaxed);
         let block_frames = callback_frames.clamp(1, self.max_frames);
         let target_blocks = callback_frames
@@ -219,6 +233,9 @@ impl RenderProducer {
     }
 
     fn report_latency(&self) {
+        if !self.activated {
+            return;
+        }
         let queued = self
             .mixer
             .clock
@@ -306,8 +323,10 @@ impl RenderProducer {
 
 impl Drop for RenderProducer {
     fn drop(&mut self) {
-        self.clock.set_output_latency_frames(0);
-        self.mixer.reset_runtime_generation();
+        if self.activated {
+            self.clock.set_output_latency_frames(0);
+            self.mixer.reset_runtime_generation();
+        }
         self.delivery.retire(self.clock.current_samples());
         drain_reclaims(&self.reclaims);
     }
