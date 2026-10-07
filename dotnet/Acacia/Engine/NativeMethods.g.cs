@@ -2715,18 +2715,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_sample_memory")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_sample_memory_native(IntPtr @out);
+    private static partial StatusCode acacia_audio_sample_memory_native(ulong handle, IntPtr @out);
 
-    internal static StatusCode acacia_audio_sample_memory(IntPtr @out)
+    internal static StatusCode acacia_audio_sample_memory(ulong handle, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_sample_memory_native(@out);
+            return acacia_audio_sample_memory_native(handle, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_sample_memory_native(@out);
+            return acacia_audio_sample_memory_native(handle, @out);
         }
         finally
         {
@@ -2736,20 +2736,89 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_memory_usage")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_memory_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_memory_usage_native(int raw_category, IntPtr @out);
+    private static partial StatusCode acacia_audio_memory_create_native(IntPtr @out);
 
-    internal static StatusCode acacia_audio_memory_usage(int raw_category, IntPtr @out)
+    internal static StatusCode acacia_audio_memory_create(IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_memory_usage_native(raw_category, @out);
+            return acacia_audio_memory_create_native(@out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_memory_usage_native(raw_category, @out);
+            return acacia_audio_memory_create_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_memory_create", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_memory_from_runtime")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_memory_from_runtime_native(IntPtr @out);
+
+    internal static StatusCode acacia_audio_memory_from_runtime(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_memory_from_runtime_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_memory_from_runtime_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_memory_from_runtime", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_memory_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_memory_release_native(ulong handle);
+
+    internal static StatusCode acacia_audio_memory_release(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_memory_release_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_memory_release_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_memory_release", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_memory_usage")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_memory_usage_native(ulong handle, int raw_category, IntPtr @out);
+
+    internal static StatusCode acacia_audio_memory_usage(ulong handle, int raw_category, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_memory_usage_native(handle, raw_category, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_memory_usage_native(handle, raw_category, @out);
         }
         finally
         {
@@ -2761,18 +2830,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_memory_limit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_set_memory_limit_native(int raw_category, ulong bytes);
+    private static partial StatusCode acacia_audio_set_memory_limit_native(ulong handle, int raw_category, ulong bytes);
 
-    internal static StatusCode acacia_audio_set_memory_limit(int raw_category, ulong bytes)
+    internal static StatusCode acacia_audio_set_memory_limit(ulong handle, int raw_category, ulong bytes)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_set_memory_limit_native(raw_category, bytes);
+            return acacia_audio_set_memory_limit_native(handle, raw_category, bytes);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_set_memory_limit_native(raw_category, bytes);
+            return acacia_audio_set_memory_limit_native(handle, raw_category, bytes);
         }
         finally
         {

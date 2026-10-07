@@ -1,6 +1,6 @@
-use super::support::{audio_world, kept, make_audio_handle, written};
-use acacia_audio::AudioMemoryCategory;
+use super::support::{MemoryHandle, audio_world, kept, make_audio_handle, runtime_memory, written};
 use acacia_audio::ffi::*;
+use acacia_audio::{AudioMemoryCategory, AudioState};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::release_asset_handle;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -14,9 +14,16 @@ const BLANK_USAGE: FfiAudioMemoryUsage = FfiAudioMemoryUsage {
 };
 
 fn usage(category: i32) -> FfiAudioMemoryUsage {
-    let (status, value) = kept(BLANK_USAGE, |out| acacia_audio_memory_usage(category, out));
+    let memory = runtime_memory();
+    let (status, value) = kept(BLANK_USAGE, |out| {
+        acacia_audio_memory_usage(memory.0, category, out)
+    });
     assert_eq!(status, StatusCode::Ok);
     value
+}
+
+fn set_limit(category: i32, bytes: u64) -> StatusCode {
+    acacia_audio_set_memory_limit(runtime_memory().0, category, bytes)
 }
 
 #[test]
@@ -34,21 +41,18 @@ fn total_budget_rejects_bank_admission_and_preserves_live_limits() {
             // SAFETY: the name is readable for 4 bytes.
             unsafe { acacia_audio_bank_insert_asset(id, b"tone".as_ptr(), 4, asset) }
         };
-        assert_eq!(acacia_audio_set_memory_limit(-1, 15), StatusCode::Ok);
+        assert_eq!(set_limit(-1, 15), StatusCode::Ok);
         assert_eq!(insert(), StatusCode::PoolFull);
         assert_eq!(usage(-1).reserved_bytes, 0);
         assert_eq!(usage(-1).rejected_allocations, 1);
         assert_eq!(usage(samples).rejected_allocations, 1);
-        assert_eq!(acacia_audio_set_memory_limit(-1, 16), StatusCode::Ok);
+        assert_eq!(set_limit(-1, 16), StatusCode::Ok);
         assert_eq!(insert(), StatusCode::Ok);
         assert_eq!(usage(-1).reserved_bytes, 16);
         assert_eq!(usage(samples).reserved_bytes, 16);
-        assert_eq!(acacia_audio_set_memory_limit(-1, 15), StatusCode::PoolFull);
+        assert_eq!(set_limit(-1, 15), StatusCode::PoolFull);
         assert_eq!(usage(-1).limit_bytes, 16);
-        assert_eq!(
-            acacia_audio_set_memory_limit(samples, 15),
-            StatusCode::PoolFull
-        );
+        assert_eq!(set_limit(samples, 15), StatusCode::PoolFull);
         assert_eq!(usage(samples).limit_bytes, u64::MAX);
         assert_eq!(acacia_audio_bank_unload(id), StatusCode::Ok);
         assert_eq!(usage(-1).reserved_bytes, 16);
@@ -67,27 +71,92 @@ fn memory_category_and_pointer_validation_leave_output_and_limits_unchanged() {
             limit_bytes: 77,
             ..usage(-1)
         };
+        let memory = runtime_memory();
         for category in [5, -2] {
-            let (status, value) = kept(sentinel, |out| acacia_audio_memory_usage(category, out));
+            let (status, value) = kept(sentinel, |out| {
+                acacia_audio_memory_usage(memory.0, category, out)
+            });
             assert_eq!(status, StatusCode::InvalidArgument);
             assert_eq!(value.limit_bytes, 77);
         }
         assert_eq!(
-            acacia_audio_memory_usage(-1, Out::null()),
+            acacia_audio_memory_usage(memory.0, -1, Out::null()),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_audio_set_memory_limit(5, 0),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(set_limit(5, 0), StatusCode::InvalidArgument);
         for category in -1..=4 {
             assert_eq!(usage(category).limit_bytes, u64::MAX);
-            assert_eq!(
-                acacia_audio_set_memory_limit(category, 4096),
-                StatusCode::Ok
-            );
+            assert_eq!(set_limit(category, 4096), StatusCode::Ok);
             assert_eq!(usage(category).limit_bytes, 4096);
         }
     })
     .expect("no world is bound");
+}
+
+#[test]
+fn retained_memory_handles_keep_their_runtime_and_work_without_a_world() {
+    let (mut world, _) = audio_world();
+    let original = world.resource::<AudioState>().memory();
+    let (first, second) = enter_world(&mut world, |_| (runtime_memory(), runtime_memory()))
+        .expect("no world is bound");
+    drop(world);
+    let (mut replacement, _) = audio_world();
+    enter_world(&mut replacement, |_| {
+        let second_handle = second.0;
+        std::thread::spawn(move || {
+            assert_eq!(
+                acacia_audio_set_memory_limit(second_handle, -1, 8192),
+                StatusCode::Ok
+            );
+        })
+        .join()
+        .unwrap();
+        assert_eq!(original.usage(None).limit_bytes, 8192);
+        assert_eq!(usage(-1).limit_bytes, u64::MAX);
+        let first_handle = first.0;
+        drop(first);
+        let sentinel = FfiAudioMemoryUsage {
+            limit_bytes: 777,
+            ..usage(-1)
+        };
+        let (status, value) = kept(sentinel, |out| {
+            acacia_audio_memory_usage(first_handle, -1, out)
+        });
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(value.limit_bytes, 777);
+        let (status, value) = kept(sentinel, |out| acacia_audio_memory_usage(second.0, -1, out));
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(value.limit_bytes, 8192);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn standalone_handles_are_independent_and_bad_outputs_do_not_publish_handles() {
+    assert_eq!(
+        acacia_audio_memory_create(Out::null()),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_audio_memory_from_runtime(Out::null()),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        kept(777, |out| acacia_audio_memory_from_runtime(out)),
+        (StatusCode::InternalError, 777)
+    );
+    let handle = written(|out| acacia_audio_memory_create(out)).unwrap();
+    let standalone = MemoryHandle(handle);
+    assert_eq!(
+        acacia_audio_set_memory_limit(standalone.0, -1, 4096),
+        StatusCode::Ok
+    );
+    let (mut world, _) = audio_world();
+    enter_world(&mut world, |_| assert_eq!(usage(-1).limit_bytes, u64::MAX))
+        .expect("no world is bound");
+    drop(standalone);
+    assert_eq!(
+        acacia_audio_memory_release(handle),
+        StatusCode::InvalidArgument
+    );
 }

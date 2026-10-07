@@ -667,6 +667,12 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_live_status();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_memory_create();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_memory_from_runtime();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_memory_release();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_memory_usage();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_midi_access_error();
@@ -3868,6 +3874,12 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_live_session_read as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_live_status as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_memory_create as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_memory_from_runtime as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_memory_release as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_memory_usage as *const () as usize);
     #[cfg(feature = "acacia-audio")]

@@ -43,18 +43,9 @@ public sealed class AudioBankTests
     [Fact]
     public void BankOperationsReportUnavailableRuntimeThroughTheNativeBindings()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMemory.Usage((AudioMemoryCategory)255));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMemory.SetLimit(1, (AudioMemoryCategory)255));
-        Assert.Throws<InvalidOperationException>(() => AudioMemory.Usage());
-        foreach (AudioMemoryCategory category in Enum.GetValues<AudioMemoryCategory>())
-        {
-            Assert.Throws<InvalidOperationException>(() => AudioMemory.Usage(category));
-            Assert.Throws<InvalidOperationException>(() => AudioMemory.SetLimit(1024, category));
-        }
+        Assert.Throws<InvalidOperationException>(() => AudioMemory.FromRuntime());
         Assert.Throws<InvalidOperationException>(() => AudioBanks.Create("music"));
         Assert.Throws<InvalidOperationException>(() => AudioBanks.List());
-        Assert.Throws<InvalidOperationException>(() => AudioMemory.Samples);
-        Assert.Throws<InvalidOperationException>(() => AudioMemory.SetLimit(1024, AudioMemoryCategory.Samples));
         Assert.Throws<InvalidOperationException>(() => AudioBanks.Trim(0));
         var bank = new AudioBank(1);
         Assert.Throws<InvalidOperationException>(() => bank.Name);
@@ -73,5 +64,26 @@ public sealed class AudioBankTests
         Assert.Throws<InvalidOperationException>(() => bank.Insert("tone", clip.Asset));
         Assert.Throws<InvalidOperationException>(() => bank.LoadClip("tone", "tone.wav", new(AudioCodec.Wav, AudioClipLoadType.Buffer, 4)));
         Assert.Throws<InvalidOperationException>(() => bank.LoadClip("tone", new byte[] { 1 }, new(AudioCodec.Wav, AudioClipLoadType.Buffer, 4)));
+    }
+
+    [Fact]
+    public async Task IndependentMemoryBudgetsCanMoveBetweenThreadsAndReleaseWithoutAWorld()
+    {
+        using var memory = AudioMemory.Create();
+        using var separate = AudioMemory.Create();
+        Assert.Throws<ArgumentOutOfRangeException>(() => memory.Usage((AudioMemoryCategory)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => memory.SetLimit(1, (AudioMemoryCategory)255));
+        Assert.Equal(0UL, memory.Samples.ResidentBytes);
+        await Task.Run(() => {
+            memory.SetLimit(1024);
+            memory.SetLimit(512, AudioMemoryCategory.Analysis);
+        });
+        Assert.Equal(1024UL, memory.Usage().LimitBytes);
+        Assert.Equal(512UL, memory.Usage(AudioMemoryCategory.Analysis).LimitBytes);
+        Assert.Equal(ulong.MaxValue, separate.Usage().LimitBytes);
+        memory.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => memory.Usage());
+        Assert.Throws<ObjectDisposedException>(() => memory.Samples);
+        Assert.Throws<ObjectDisposedException>(() => memory.SetLimit(1));
     }
 }

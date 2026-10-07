@@ -90,17 +90,32 @@ params = [{ name = "id", type = "u64" }, { name = "name", type = "*const u8" }, 
 [[functions]]
 name = "acacia_audio_sample_memory"
 returns = "StatusCode"
-params = [{ name = "out", type = "*mut AudioSampleMemory" }]
+params = [{ name = "handle", type = "u64" }, { name = "out", type = "*mut AudioSampleMemory" }]
+
+[[functions]]
+name = "acacia_audio_memory_create"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_memory_from_runtime"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut u64" }]
+
+[[functions]]
+name = "acacia_audio_memory_release"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
 
 [[functions]]
 name = "acacia_audio_memory_usage"
 returns = "StatusCode"
-params = [{ name = "raw_category", type = "i32" }, { name = "out", type = "*mut AudioMemoryUsage" }]
+params = [{ name = "handle", type = "u64" }, { name = "raw_category", type = "i32" }, { name = "out", type = "*mut AudioMemoryUsage" }]
 
 [[functions]]
 name = "acacia_audio_set_memory_limit"
 returns = "StatusCode"
-params = [{ name = "raw_category", type = "i32" }, { name = "bytes", type = "u64" }]
+params = [{ name = "handle", type = "u64" }, { name = "raw_category", type = "i32" }, { name = "bytes", type = "u64" }]
 
 [[types]]
 name = "AudioMemoryUsage"

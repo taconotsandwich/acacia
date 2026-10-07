@@ -2674,9 +2674,12 @@ acacia_status_code acacia_audio_bank_remove_asset(uint64_t id, const uint8_t* na
 int32_t acacia_audio_bank_asset_reference(uint64_t id, const uint8_t* name, int32_t len, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_bank_load_file(uint64_t id, const uint8_t* name, int32_t len, const uint8_t* path, int32_t path_len, uint8_t codec, uint8_t load_type, uint64_t max_frames);
 acacia_status_code acacia_audio_bank_load_bytes(uint64_t id, const uint8_t* name, int32_t len, const uint8_t* bytes, uint32_t byte_count, uint8_t codec, uint8_t load_type, uint64_t max_frames);
-acacia_status_code acacia_audio_sample_memory(acacia_audio_sample_memory_t* out);
-acacia_status_code acacia_audio_memory_usage(int32_t raw_category, acacia_audio_memory_usage_t* out);
-acacia_status_code acacia_audio_set_memory_limit(int32_t raw_category, uint64_t bytes);
+acacia_status_code acacia_audio_sample_memory(uint64_t handle, acacia_audio_sample_memory_t* out);
+acacia_status_code acacia_audio_memory_create(uint64_t* out);
+acacia_status_code acacia_audio_memory_from_runtime(uint64_t* out);
+acacia_status_code acacia_audio_memory_release(uint64_t handle);
+acacia_status_code acacia_audio_memory_usage(uint64_t handle, int32_t raw_category, acacia_audio_memory_usage_t* out);
+acacia_status_code acacia_audio_set_memory_limit(uint64_t handle, int32_t raw_category, uint64_t bytes);
 acacia_status_code acacia_audio_bank_trim(uint64_t target_bytes, acacia_audio_sample_memory_t* out);
 acacia_status_code acacia_audio_clip_sample_bytes(uint64_t handle, uint64_t* out);
 acacia_status_code acacia_audio_reverb_zone_create(const acacia_audio_reverb_zone* zone, uint64_t* id);
