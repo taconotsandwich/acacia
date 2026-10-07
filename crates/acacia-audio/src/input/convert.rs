@@ -12,6 +12,8 @@ use super::timestamp::CaptureBlock;
 use super::{AudioInputFormat, AudioPcmRead};
 use std::collections::VecDeque;
 
+const CHUNK_FRAMES: usize = 256;
+
 pub(crate) struct Converter {
     source_rate: u32,
     output_rate: u32,
@@ -35,18 +37,33 @@ impl Converter {
         output_channels: u16,
     ) -> Result<Self, AudioError> {
         Self::validate(source_rate, output_rate, input_channels, output_channels)?;
+        let capacity_frames = resample::streaming_input_frames(
+            CHUNK_FRAMES,
+            1.0,
+            f64::from(source_rate),
+            output_rate,
+        )
+        .saturating_add(CHUNK_FRAMES);
+        if capacity_frames > 65_536 {
+            return Err(AudioError::InvalidParameter {
+                name: "input conversion",
+                reason: "sample-rate ratio exceeds conversion capacity",
+            });
+        }
         resample::prepare_resampling();
+        let mut scratch = ResampleScratch::default();
+        scratch.prepare_rate(f64::from(source_rate) / f64::from(output_rate));
         Ok(Self {
             source_rate,
             output_rate,
             input_channels: usize::from(input_channels),
             output_channels: usize::from(output_channels),
             history: ResampleHistory::new(PreparedResampleHistory::new(input_channels)?),
-            scratch: ResampleScratch::default(),
+            scratch,
             phase: 0.0,
-            staged: Vec::new(),
-            converted: Vec::new(),
-            stamps: VecDeque::new(),
+            staged: Vec::with_capacity(capacity_frames * usize::from(input_channels)),
+            converted: Vec::with_capacity(CHUNK_FRAMES * usize::from(output_channels)),
+            stamps: VecDeque::with_capacity(capacity_frames),
             stamp_offset: 0,
         })
     }
@@ -95,6 +112,31 @@ impl Converter {
     /// Convert one continuous span, preserving the timestamp of its first
     /// frame. A gap flushes the old filter tail before starting a new span.
     pub(crate) fn read(&mut self, reader: &mut CaptureReader, out: &mut [f32]) -> AudioPcmRead {
+        let want = out.len() / self.output_channels;
+        let mut result = AudioPcmRead::default();
+        while result.frames < want {
+            let frames = (want - result.frames).min(CHUNK_FRAMES);
+            let start = result.frames * self.output_channels;
+            let end = start + frames * self.output_channels;
+            let read = self.read_chunk(reader, &mut out[start..end], result.frames != 0);
+            if read.frames == 0 {
+                break;
+            }
+            if result.frames == 0 {
+                result = read;
+            } else {
+                result.frames += read.frames;
+            }
+        }
+        result
+    }
+
+    fn read_chunk(
+        &mut self,
+        reader: &mut CaptureReader,
+        out: &mut [f32],
+        continuing: bool,
+    ) -> AudioPcmRead {
         let (source_rate, output_rate) = (f64::from(self.source_rate), self.output_rate);
         let (input_channels, output_channels) = (self.input_channels, self.output_channels);
         let want = out.len() / output_channels;
@@ -112,16 +154,21 @@ impl Converter {
                     boundary = true;
                     break;
                 }
+                if continuing {
+                    return AudioPcmRead::default();
+                }
                 self.history.clear();
                 self.phase = 0.0;
             }
             let start = self.staged.len();
+            debug_assert!(need * input_channels <= self.staged.capacity());
             self.staged.resize(need * input_channels, 0.0);
             let got = reader.pop_frames(&mut self.staged[start..]);
             self.staged.truncate(start + got.frames * input_channels);
             if got.frames == 0 {
                 break;
             }
+            debug_assert!(self.stamps.len() < self.stamps.capacity());
             self.stamps.push_back(CaptureBlock {
                 timestamp: got,
                 frames: got.frames,

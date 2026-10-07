@@ -166,3 +166,57 @@ fn wide_capture_reads_match_independent_channel_resampling() {
         }
     }
 }
+
+#[test]
+fn conversion_prepares_storage_for_large_reads_and_single_frame_packets() {
+    for (rate, channels) in [(44_100, 1_u16), (96_000, 12)] {
+        let channels = usize::from(channels);
+        let (mut writer, mut reader) = capture_ring(4096, channels, rate, clock(48_000));
+        let mut converter = Converter::new(rate, 48_000, channels as u16, 2).unwrap();
+        let samples = vec![0.25; channels];
+        for _ in 0..4096 {
+            writer.write(&samples);
+        }
+        let mut output = [0.0; 16_384];
+        let mut read = AudioPcmRead::default();
+        let operations = crate::test_allocation::measure_memory_operations(|| {
+            read = converter.read(&mut reader, &mut output);
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        let expected = crate::resample::available_output_frames(
+            4096 - LOOKAHEAD,
+            0.0,
+            f64::from(rate),
+            48_000,
+        );
+        assert_eq!(read.frames, expected);
+        assert!(!read.discontinuous);
+        assert_eq!(read.dropped_frames, 0);
+        assert!(
+            output[4 * LOOKAHEAD..read.frames * 2]
+                .iter()
+                .all(|value| (*value - 0.25).abs() < 1e-5)
+        );
+    }
+}
+
+#[test]
+fn large_converted_reads_end_before_an_upstream_gap() {
+    let (mut writer, mut reader) = ring(4096, 1, &clock(48_000));
+    let mut converter = Converter::new(48_000, 48_000, 1, 2).unwrap();
+    writer.write(&[0.25; 600]);
+    writer.skip_frames(13);
+    writer.write(&[0.75; 600]);
+    let mut output = [0.0; 4096];
+    let first = converter.read(&mut reader, &mut output);
+    assert_eq!(first.frames, 600);
+    assert!(!first.discontinuous);
+    assert!(output[..1200].iter().all(|value| *value == 0.25));
+    let resumed = converter.read(&mut reader, &mut output);
+    assert_eq!(
+        (resumed.frames, resumed.source_frame, resumed.dropped_frames),
+        (600, 613, 13)
+    );
+    assert!(resumed.discontinuous);
+    assert!(output[..1200].iter().all(|value| *value == 0.75));
+}
