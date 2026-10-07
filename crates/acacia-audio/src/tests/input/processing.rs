@@ -69,7 +69,11 @@ fn unsupported_required_processing_fails_before_opening_a_device() {
         ..Default::default()
     };
     assert!(matches!(
-        input.open(&options, &AudioClock(clock(48_000))),
+        input.open(
+            &options,
+            &AudioClock(clock(48_000)),
+            &crate::AudioMemory::default()
+        ),
         Err(AudioError::InvalidParameter {
             name: "echo_cancellation",
             ..
@@ -117,10 +121,12 @@ fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
         noise_suppression: 7,
         automatic_gain_control: 7,
     };
+    let memory = InputMemoryHandle::new();
     let open = |echo_cancellation, opened: &mut u64| {
         // SAFETY: a null device with length 0 reads nothing.
         unsafe {
             acacia_audio_input_open(
+                memory.0,
                 std::ptr::null(),
                 0,
                 1,

@@ -69,7 +69,11 @@ fn opening_live_input_in_manual_mode_fails_before_permission_or_device_access() 
     let clock = clock(48_000);
     clock.set_manual_output(true);
     assert!(matches!(
-        input.open(&Default::default(), &AudioClock(clock)),
+        input.open(
+            &Default::default(),
+            &AudioClock(clock),
+            &crate::AudioMemory::default()
+        ),
         Err(AudioError::InvalidParameter {
             name: "output_mode",
             ..

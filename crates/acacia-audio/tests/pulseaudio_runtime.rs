@@ -525,6 +525,7 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
     backend_signal::read_signal(&mut app, &mut capture);
     buffering::assert_duplex(&app, &capture);
     let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
+    let memory = app.world.resource::<acacia_audio::AudioState>().memory();
     let before = clock.0.current_samples();
     let position = monitor.played_seconds();
     control(json!({"action": "remove_sink", "name": "acacia_last"}));
@@ -561,6 +562,7 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
                 ..Default::default()
             },
             &clock,
+            &memory,
         )
         .unwrap();
     backend_signal::read_signal(&mut app, &mut capture);

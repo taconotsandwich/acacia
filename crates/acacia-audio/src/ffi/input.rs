@@ -112,6 +112,7 @@ pub extern "C" fn acacia_audio_input_request_permission() -> StatusCode {
 /// `device` must be null or point to `device_len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_input_open(
+    memory: u64,
     device: *const u8,
     device_len: i32,
     channels: u16,
@@ -149,10 +150,14 @@ pub unsafe extern "C" fn acacia_audio_input_open(
         buffer_size,
         processing,
     };
+    let memory = match super::memory::resolve(memory) {
+        Ok(memory) => memory,
+        Err(error) => return error,
+    };
     let result = change_with::<AudioClock, _>(
         "AudioInput or AudioClock resource or world not found",
         |input, clock| {
-            let session = input.open(&options, clock)?;
+            let session = input.open(&options, clock, &memory)?;
             Ok(input.retain_managed(session).0)
         },
     );

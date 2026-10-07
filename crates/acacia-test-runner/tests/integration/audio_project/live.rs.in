@@ -148,6 +148,7 @@ impl ScriptTest for LiveLifecycle {
         match phase {
             Phase::Opening if self.ready(cx) => {
                 let clock = AudioClock(cx.resource::<AudioState>().unwrap().clock_handle());
+                let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
                 let capture = cx
                     .resource_mut::<AudioInput>()
                     .unwrap()
@@ -160,6 +161,7 @@ impl ScriptTest for LiveLifecycle {
                             ..Default::default()
                         },
                         &clock,
+                        &memory,
                     )
                     .map_err(failure)?;
                 self.probe = InputProbe::new(&capture);

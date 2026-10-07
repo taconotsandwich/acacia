@@ -50,14 +50,16 @@ pub(super) fn capabilities() -> Result<AudioInputProcessingCapabilities, AudioEr
         .map_err(AudioError::Device)
 }
 
-type Ready = mpsc::SyncSender<Result<(CaptureReader, DeviceFormat), String>>;
+type Ready = mpsc::SyncSender<Result<(CaptureReader, DeviceFormat), AudioError>>;
 
 pub(super) fn open(
     options: &AudioInputOptions,
     clock: Arc<DspClock>,
     sample_rate: u32,
+    memory: &crate::AudioMemory,
 ) -> Result<Opened, AudioError> {
     let options = options.clone();
+    let memory = memory.clone();
     let stop = Arc::new(AtomicBool::new(false));
     let status = Arc::new(Mutex::new(AudioInputProcessingStatus::default()));
     let (ready, receiver) = mpsc::sync_channel(1);
@@ -74,6 +76,7 @@ pub(super) fn open(
                     &options,
                     clock,
                     sample_rate,
+                    &memory,
                     &worker_stop,
                     &worker_status,
                     &mut ready,
@@ -81,7 +84,7 @@ pub(super) fn open(
             })
             .and_then(std::convert::identity);
             if let (Err(error), Some(ready)) = (result, ready) {
-                let _ = ready.send(Err(error));
+                let _ = ready.send(Err(AudioError::Device(error)));
             }
         })
         .map_err(|error| AudioError::Device(error.to_string()))?;
@@ -92,8 +95,7 @@ pub(super) fn open(
     };
     let (reader, device) = receiver
         .recv()
-        .map_err(|_| AudioError::Device("Android capture worker stopped while opening".into()))?
-        .map_err(AudioError::Device)?;
+        .map_err(|_| AudioError::Device("Android capture worker stopped while opening".into()))??;
     Ok(Opened {
         owner,
         reader,

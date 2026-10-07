@@ -13,7 +13,14 @@ fn host(nanos: u64, delay: u64) -> CaptureTimestamp {
 fn partial_reads_keep_the_first_frames_host_and_output_clock_positions() {
     let clock = clock(48_000);
     clock.advance(96_000);
-    let (mut writer, mut reader) = capture_ring(256, 2, 24_000, Arc::clone(&clock));
+    let (mut writer, mut reader) = capture_ring(
+        256,
+        2,
+        24_000,
+        Arc::clone(&clock),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     writer.write_at(&[0.5; 256], host(1_000_000_000, 10_000_000));
     let mut out = [0.0; 96];
     let first = reader.pop_frames(&mut out);
@@ -86,7 +93,14 @@ fn small_packets_and_partial_reads_cannot_desynchronize_metadata() {
 fn conversion_reports_fractional_time_and_keeps_each_callbacks_clock() {
     let clock = clock(48_000);
     clock.advance(1000);
-    let (mut writer, mut reader) = capture_ring(1024, 1, 24_000, Arc::clone(&clock));
+    let (mut writer, mut reader) = capture_ring(
+        1024,
+        1,
+        24_000,
+        Arc::clone(&clock),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     writer.write_at(&[1.0; 128], host(1_000_000, 0));
     clock.advance(300);
     writer.write_at(&[1.0; 512], host(10_000_000, 0));
@@ -112,7 +126,14 @@ fn conversion_reports_fractional_time_and_keeps_each_callbacks_clock() {
 fn conversion_flushes_the_old_span_and_resets_history_at_a_gap() {
     for (source_rate, output_rate) in [(24_000, 48_000), (48_000, 24_000)] {
         let clock = clock(output_rate);
-        let (mut writer, mut reader) = capture_ring(512, 1, source_rate, Arc::clone(&clock));
+        let (mut writer, mut reader) = capture_ring(
+            512,
+            1,
+            source_rate,
+            Arc::clone(&clock),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
         let mut converter = Converter::new(source_rate, output_rate, 1, 1).unwrap();
         writer.write(&[1.0; 576]);
         let mut out = [0.0; 2048];

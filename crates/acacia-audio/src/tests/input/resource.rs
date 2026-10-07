@@ -64,7 +64,7 @@ fn options_are_checked_before_the_host_is_touched() {
         ),
     ];
     for (options, expected) in cases {
-        match input.open(&options, &clock) {
+        match input.open(&options, &clock, &crate::AudioMemory::default()) {
             Err(AudioError::InvalidParameter { name, .. }) => assert_eq!(name, expected),
             other => panic!("{expected}: expected an invalid parameter, got {other:?}"),
         }
@@ -83,7 +83,7 @@ fn an_unknown_device_is_a_device_error() {
     };
 
     assert!(matches!(
-        input.open(&options, &clock),
+        input.open(&options, &clock, &crate::AudioMemory::default()),
         Err(AudioError::Device(_))
     ));
     assert!(input.sessions.is_empty());
@@ -203,7 +203,11 @@ fn the_watch_system_reports_a_lost_device_once() {
 fn captures_from_the_default_device() {
     let clock = AudioClock(clock(48_000));
     let mut input = AudioInput::new();
-    let mut input = match input.open(&AudioInputOptions::default(), &clock) {
+    let mut input = match input.open(
+        &AudioInputOptions::default(),
+        &clock,
+        &crate::AudioMemory::default(),
+    ) {
         Ok(session) => session,
         Err(error) => {
             eprintln!("no capture device: {error}");

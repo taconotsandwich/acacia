@@ -189,6 +189,7 @@ impl AudioInput {
         &mut self,
         options: &AudioInputOptions,
         clock: &AudioClock,
+        memory: &crate::AudioMemory,
     ) -> Result<AudioInputSession, AudioError> {
         options.validate()?;
         if clock.0.manual_output() {
@@ -205,7 +206,7 @@ impl AudioInput {
             return Err(AudioError::InputPermission(self.permission_state));
         }
         let sample_rate = options.sample_rate.unwrap_or_else(|| clock.0.sample_rate());
-        let opened = backend::open(options, Arc::clone(&clock.0), sample_rate)?;
+        let opened = backend::open(options, Arc::clone(&clock.0), sample_rate, memory)?;
         let device = opened.device;
         let format = AudioInputFormat {
             buffering: device.buffering,

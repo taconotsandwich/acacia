@@ -125,7 +125,14 @@ fn wide_capture_reads_match_independent_channel_resampling() {
                 })
                 .collect();
             let clock = clock(48_000);
-            let (mut writer, mut reader) = capture_ring(4096, channels, rate, clock.clone());
+            let (mut writer, mut reader) = capture_ring(
+                4096,
+                channels,
+                rate,
+                clock.clone(),
+                &crate::AudioMemory::default(),
+            )
+            .unwrap();
             let mut converter =
                 Converter::between(&format(rate, channels as u16, 48_000, channels as u16))
                     .unwrap()
@@ -150,7 +157,9 @@ fn wide_capture_reads_match_independent_channel_resampling() {
                     .chunks_exact(channels)
                     .map(|frame| frame[channel])
                     .collect();
-                let (mut writer, mut reader) = capture_ring(4096, 1, rate, clock.clone());
+                let (mut writer, mut reader) =
+                    capture_ring(4096, 1, rate, clock.clone(), &crate::AudioMemory::default())
+                        .unwrap();
                 writer.write(&source);
                 let mut scalar = Converter::new(rate, 48_000, 1, 1).unwrap();
                 let mut expected = vec![0.0; 4096];
@@ -171,7 +180,14 @@ fn wide_capture_reads_match_independent_channel_resampling() {
 fn conversion_prepares_storage_for_large_reads_and_single_frame_packets() {
     for (rate, channels) in [(44_100, 1_u16), (96_000, 12)] {
         let channels = usize::from(channels);
-        let (mut writer, mut reader) = capture_ring(4096, channels, rate, clock(48_000));
+        let (mut writer, mut reader) = capture_ring(
+            4096,
+            channels,
+            rate,
+            clock(48_000),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
         let mut converter = Converter::new(rate, 48_000, channels as u16, 2).unwrap();
         let samples = vec![0.25; channels];
         for _ in 0..4096 {

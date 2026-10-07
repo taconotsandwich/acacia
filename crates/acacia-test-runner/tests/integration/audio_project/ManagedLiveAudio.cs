@@ -46,9 +46,10 @@ public sealed class ManagedLiveAudio
     public async Task LiveLifecycle(TestContext test)
     {
         await Until(test, "opening", Ready);
+        using AudioMemory memory = AudioMemory.FromRuntime();
         capture = AudioInput.Open(new AudioInputOptions {
             Device = fixture!.Input, Channels = 2, SampleRate = 48_000, BufferSize = 256,
-        });
+        }, memory);
         subscriptions.Add(capture.OnDeviceLost(() => Notice(test, "input_device_lost")));
         fixture.Control("connect");
         await Signal(test, "initial");

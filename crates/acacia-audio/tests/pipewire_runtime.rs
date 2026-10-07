@@ -90,6 +90,7 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
     backend_signal::read_signal(&mut app, &mut capture);
     assert!(capture.error().is_none());
     let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
+    let memory = app.world.resource::<acacia_audio::AudioState>().memory();
     let before = clock.0.current_samples();
     let position = monitor.played_seconds();
     control(json!({"action": "remove_sink", "name": "acacia_removable"}));
@@ -132,6 +133,7 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
                 ..Default::default()
             },
             &clock,
+            &memory,
         )
         .unwrap();
     control(json!({"action": "connect"}));

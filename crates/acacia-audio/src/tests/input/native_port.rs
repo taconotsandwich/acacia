@@ -14,7 +14,8 @@ fn timestamp() -> CaptureTimestamp {
 #[test]
 fn server_route_notices_preserve_capture_and_reject_retired_ports() {
     let clock = Arc::new(crate::DspClock::new(48_000));
-    let (writer, mut reader) = capture_ring(32, 1, 48_000, clock.clone());
+    let (writer, mut reader) =
+        capture_ring(32, 1, 48_000, clock.clone(), &crate::AudioMemory::default()).unwrap();
     let (wake, events) = crossbeam_channel::bounded(1);
     let port = CapturePort::new(writer, clock.session.clone(), wake);
     let old = port.next_id();
@@ -53,7 +54,14 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
     use super::super::convert::CaptureAdapter;
     use crate::input::{AudioInputFormat, AudioInputSession, DeviceFormat};
     let clock = Arc::new(crate::DspClock::new(48_000));
-    let (writer, reader) = capture_ring(4096, 1, 48_000, clock.clone());
+    let (writer, reader) = capture_ring(
+        4096,
+        1,
+        48_000,
+        clock.clone(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let (wake, _) = crossbeam_channel::bounded(1);
     let port = CapturePort::new(writer, clock.session.clone(), wake);
     let mut session = AudioInputSession::with_capture(
@@ -140,7 +148,8 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
 #[test]
 fn reset_rejects_old_capture_even_if_the_owner_has_not_serviced_its_wakeup() {
     let clock = Arc::new(crate::DspClock::new(48_000));
-    let (writer, mut reader) = capture_ring(32, 1, 48_000, clock.clone());
+    let (writer, mut reader) =
+        capture_ring(32, 1, 48_000, clock.clone(), &crate::AudioMemory::default()).unwrap();
     let (wake, _) = crossbeam_channel::bounded(1);
     let port = CapturePort::new(writer, clock.session.clone(), wake);
     let old = port.next_id();
@@ -169,7 +178,8 @@ fn reset_rejects_old_capture_even_if_the_owner_has_not_serviced_its_wakeup() {
 #[test]
 fn active_route_change_rejects_old_pcm_and_old_errors_before_the_owner_rebuilds() {
     let clock = Arc::new(crate::DspClock::new(48_000));
-    let (writer, mut reader) = capture_ring(32, 1, 48_000, clock.clone());
+    let (writer, mut reader) =
+        capture_ring(32, 1, 48_000, clock.clone(), &crate::AudioMemory::default()).unwrap();
     let (wake, _) = crossbeam_channel::bounded(1);
     let port = CapturePort::new(writer, clock.session.clone(), wake);
     let old = port.next_id();
@@ -204,7 +214,8 @@ fn active_route_change_rejects_old_pcm_and_old_errors_before_the_owner_rebuilds(
 fn capture_failure_during_interruption_is_recoverable_but_live_unplug_is_terminal() {
     for interrupted in [false, true] {
         let clock = Arc::new(crate::DspClock::new(48_000));
-        let (writer, _) = capture_ring(32, 1, 48_000, clock.clone());
+        let (writer, _) =
+            capture_ring(32, 1, 48_000, clock.clone(), &crate::AudioMemory::default()).unwrap();
         let (wake, events) = crossbeam_channel::bounded(1);
         let port = CapturePort::new(writer, clock.session.clone(), wake);
         let id = port.next_id();
@@ -227,7 +238,8 @@ fn capture_failure_during_interruption_is_recoverable_but_live_unplug_is_termina
 #[test]
 fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
     let clock = Arc::new(crate::DspClock::new(48_000));
-    let (writer, mut reader) = capture_ring(32, 1, 48_000, clock.clone());
+    let (writer, mut reader) =
+        capture_ring(32, 1, 48_000, clock.clone(), &crate::AudioMemory::default()).unwrap();
     let (wake, events) = crossbeam_channel::bounded(1);
     let port = CapturePort::new(writer, clock.session.clone(), wake);
     let mut subscriber = port
@@ -315,7 +327,8 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
 #[test]
 fn callback_never_waits_for_a_replacement_and_marks_the_gap() {
     let clock = Arc::new(crate::DspClock::new(48_000));
-    let (writer, mut reader) = capture_ring(8, 1, 48_000, clock.clone());
+    let (writer, mut reader) =
+        capture_ring(8, 1, 48_000, clock.clone(), &crate::AudioMemory::default()).unwrap();
     let (wake, _) = crossbeam_channel::bounded(1);
     let port = CapturePort::new(writer, clock.session.clone(), wake);
     let id = port.next_id();

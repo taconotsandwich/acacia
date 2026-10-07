@@ -24,6 +24,7 @@ pub(super) fn run(
     options: &AudioInputOptions,
     clock: Arc<DspClock>,
     rate: u32,
+    memory: &crate::AudioMemory,
     stop: &AtomicBool,
     status: &Mutex<AudioInputProcessingStatus>,
     ready: &mut Option<Ready>,
@@ -37,6 +38,22 @@ pub(super) fn run(
     }
     let record = Record::open(env, activity, options, rate, false)?;
     *status.lock().unwrap_or_else(PoisonError::into_inner) = record.status(env);
+    let capacity = (u64::from(options.latency_ms) * u64::from(record.rate) / 1000).max(1) as usize;
+    let (mut writer, reader) = match capture_ring(
+        capacity,
+        usize::from(record.channels),
+        record.rate,
+        clock,
+        memory,
+    ) {
+        Ok(pair) => pair,
+        Err(error) => {
+            if let Some(ready) = ready.take() {
+                let _ = ready.send(Err(error));
+            }
+            return Ok(());
+        }
+    };
     let samples = record.chunk * usize::from(record.channels);
     let array = call(env, |env| env.new_float_array(samples))?;
     let timestamp = call(env, |env| {
@@ -47,9 +64,6 @@ pub(super) fn run(
         )
     })?;
     let mut block = vec![0.0; samples];
-    let capacity = (u64::from(options.latency_ms) * u64::from(record.rate) / 1000).max(1) as usize;
-    let (mut writer, reader) =
-        capture_ring(capacity, usize::from(record.channels), record.rate, clock);
     let shared = writer.shared();
     let mut epoch = session.capture_epoch();
     if session.suspended() {

@@ -20,6 +20,7 @@ pub(super) struct AppleCapture {
 impl AppleCapture {
     pub fn open(cx: &mut ScriptCtx<'_>) -> Result<Self, TestFailure> {
         let clock = AudioClock(cx.resource::<AudioState>().unwrap().clock_handle());
+        let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
         let session = cx
             .resource_mut::<AudioInput>()
             .unwrap()
@@ -30,6 +31,7 @@ impl AppleCapture {
                     ..Default::default()
                 },
                 &clock,
+                &memory,
             )
             .map_err(failure)?;
         let format = session

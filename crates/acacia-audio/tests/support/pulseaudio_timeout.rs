@@ -230,6 +230,7 @@ fn acacia_open_error(input: bool) -> Option<String> {
                     ..Default::default()
                 },
                 &clock,
+                &acacia_audio::AudioMemory::default(),
             )
             .err()
             .map(|error| error.to_string())

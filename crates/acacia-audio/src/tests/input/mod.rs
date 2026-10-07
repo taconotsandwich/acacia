@@ -14,6 +14,7 @@ mod drift;
 #[cfg(feature = "ffi")]
 mod exports;
 mod inspection;
+mod memory;
 mod monitor;
 #[cfg(feature = "ffi")]
 mod monitor_exports;
@@ -39,7 +40,9 @@ fn ring(
         channels,
         clock.sample_rate(),
         Arc::clone(clock),
+        &crate::AudioMemory::default(),
     )
+    .unwrap()
 }
 
 fn format(
@@ -91,4 +94,30 @@ fn idle_session() -> AudioInputSession {
         AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     session.stop();
     session
+}
+
+#[cfg(feature = "ffi")]
+struct InputMemoryHandle(u64);
+
+#[cfg(feature = "ffi")]
+impl InputMemoryHandle {
+    fn new() -> Self {
+        use acacia_scripting_core::abi::Out;
+        let mut handle = 0;
+        assert_eq!(
+            crate::ffi::acacia_audio_memory_create(Out::from(&mut handle)),
+            acacia_scripting_core::StatusCode::Ok
+        );
+        Self(handle)
+    }
+}
+
+#[cfg(feature = "ffi")]
+impl Drop for InputMemoryHandle {
+    fn drop(&mut self) {
+        assert_eq!(
+            crate::ffi::acacia_audio_memory_release(self.0),
+            acacia_scripting_core::StatusCode::Ok
+        );
+    }
 }

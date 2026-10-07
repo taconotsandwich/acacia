@@ -156,8 +156,10 @@ pub(super) fn open(
     options: &AudioInputOptions,
     clock: Arc<DspClock>,
     sample_rate: u32,
+    memory: &crate::AudioMemory,
 ) -> Result<Opened, AudioError> {
     let options = options.clone();
+    let memory = memory.clone();
     let (owner, (reader, device), _) = ThreadOwner::spawn_event_service(
         "acacia-audio-input",
         move || {
@@ -173,7 +175,7 @@ pub(super) fn open(
             let processing =
                 super::ios::processing::Lease::open(options.processing, watch.sender(), &session)?;
             let (stream, reader, device, capture) =
-                open_stream(&options, clock, sample_rate, watch.sender())?;
+                open_stream(&options, clock, sample_rate, watch.sender(), &memory)?;
             let events = watch.events.clone();
             let input = NativeInput {
                 stream: Some(stream),
@@ -219,6 +221,7 @@ fn open_stream(
     clock: Arc<DspClock>,
     sample_rate: u32,
     wake: crossbeam_channel::Sender<()>,
+    memory: &crate::AudioMemory,
 ) -> Result<StreamAndReader, AudioError> {
     let (device, mut format, mut stream_config, sample_format) =
         select_device(options, sample_rate)?;
@@ -230,7 +233,8 @@ fn open_stream(
         usize::from(stream_config.channels),
         stream_config.sample_rate,
         clock,
-    );
+        memory,
+    )?;
     let capture = port::CapturePort::new(writer, session, wake);
     let stream = device::open(
         &device,

@@ -3213,6 +3213,7 @@ package = "acacia-audio"
 ffi_group = "Audio"
 returns = "StatusCode"
 params = [
+    { name = "memory", type = "u64" },
     { name = "device", type = "*const u8" },
     { name = "device_len", type = "i32" },
     { name = "channels", type = "u16" },

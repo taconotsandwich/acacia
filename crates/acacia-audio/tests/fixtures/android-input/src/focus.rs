@@ -103,7 +103,11 @@ pub(super) fn check(
     use AudioSessionState::{Active, Interrupted, ResumeRequired};
     let other_clock = AudioClock(Arc::new(DspClock::new(48_000)));
     let mut other = input
-        .open(&AudioInputOptions::default(), &other_clock)
+        .open(
+            &AudioInputOptions::default(),
+            &other_clock,
+            &acacia_audio::AudioMemory::default(),
+        )
         .map_err(|e| e.to_string())?;
     super::read_audio(&mut other)?;
     compete(env, true)?;

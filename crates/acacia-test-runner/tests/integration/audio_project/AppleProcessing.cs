@@ -50,9 +50,13 @@ internal static class AppleProcessing
     }
 
     private static AudioInputProcessingOptions All(Mode mode) => new(mode, mode, mode);
-    private static AudioInputSession Open(AudioInputProcessingOptions processing) => AudioInput.Open(new() {
-        Channels = 1, SampleRate = 48_000, Processing = processing,
-    });
+    private static AudioInputSession Open(AudioInputProcessingOptions processing)
+    {
+        using AudioMemory memory = AudioMemory.FromRuntime();
+        return AudioInput.Open(new() {
+            Channels = 1, SampleRate = 48_000, Processing = processing,
+        }, memory);
+    }
 
     private static void RequireGainRejection(TestContext test, Mode gain, string requested)
     {

@@ -5,7 +5,8 @@ use crate::test_allocation::measure_memory_operations;
 fn interrupted_capture_keeps_its_ring_and_marks_resumed_pcm_once_without_allocation() {
     let clock = Arc::new(DspClock::new(48_000));
     let session = clock.session.clone();
-    let (mut writer, mut reader) = capture_ring(32, 1, 48_000, clock);
+    let (mut writer, mut reader) =
+        capture_ring(32, 1, 48_000, clock, &crate::AudioMemory::default()).unwrap();
     let mut epoch = session.capture_epoch();
     let timestamp = CaptureTimestamp {
         host_time_nanos: 1_000,
@@ -46,7 +47,14 @@ fn interrupted_capture_keeps_its_ring_and_marks_resumed_pcm_once_without_allocat
 
 #[test]
 fn route_changes_and_overruns_keep_capture_open_and_mark_the_next_nonempty_block() {
-    let (mut writer, mut reader) = capture_ring(32, 1, 48_000, Arc::new(DspClock::new(48_000)));
+    let (mut writer, mut reader) = capture_ring(
+        32,
+        1,
+        48_000,
+        Arc::new(DspClock::new(48_000)),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let shared = writer.shared();
     writer.write(&[0.1, 0.2]);
     for kind in [

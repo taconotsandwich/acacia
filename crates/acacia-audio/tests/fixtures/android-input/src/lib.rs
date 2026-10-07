@@ -112,7 +112,11 @@ fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
     let clock = AudioClock(Arc::new(DspClock::new(48_000)));
     let capabilities = AudioInput::processing_capabilities().map_err(|error| error.to_string())?;
     let mut first = input
-        .open(&AudioInputOptions::default(), &clock)
+        .open(
+            &AudioInputOptions::default(),
+            &clock,
+            &acacia_audio::AudioMemory::default(),
+        )
         .map_err(|error| error.to_string())?;
     let first_frames = read_audio(&mut first)?;
     focus::check(env, &clock, &mut input, &mut first)?;
@@ -120,12 +124,23 @@ fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
         device: Some("aaudio:2147483647".into()),
         ..Default::default()
     };
-    if input.open(&invalid_device, &clock).is_ok() {
+    if input
+        .open(
+            &invalid_device,
+            &clock,
+            &acacia_audio::AudioMemory::default(),
+        )
+        .is_ok()
+    {
         return Err("missing device unexpectedly opened".into());
     }
     read_audio(&mut first)?;
     let mut second = input
-        .open(&AudioInputOptions::default(), &clock)
+        .open(
+            &AudioInputOptions::default(),
+            &clock,
+            &acacia_audio::AudioMemory::default(),
+        )
         .map_err(|error| error.to_string())?;
     read_audio(&mut second)?;
     let closing = Instant::now();
@@ -158,7 +173,7 @@ fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
                 processing,
                 ..Default::default()
             };
-            let opened = input.open(&options, &clock);
+            let opened = input.open(&options, &clock, &acacia_audio::AudioMemory::default());
             if !supported {
                 if opened.is_ok() {
                     return Err("unsupported required processing opened a recorder".into());
@@ -194,7 +209,7 @@ fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
         ..Default::default()
     };
     let mut preferred = input
-        .open(&options, &clock)
+        .open(&options, &clock, &acacia_audio::AudioMemory::default())
         .map_err(|error| error.to_string())?;
     read_audio(&mut preferred)?;
     let format = preferred.format().ok_or("missing capture format")?;
@@ -204,7 +219,11 @@ fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
     drop(preferred);
     for _ in 0..8 {
         let mut session = input
-            .open(&AudioInputOptions::default(), &clock)
+            .open(
+                &AudioInputOptions::default(),
+                &clock,
+                &acacia_audio::AudioMemory::default(),
+            )
             .map_err(|error| error.to_string())?;
         read_audio(&mut session)?;
     }

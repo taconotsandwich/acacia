@@ -93,20 +93,19 @@ impl AppleProcessing {
             0 => self.preferred = Some(open(cx, all(Mode::Preferred))?),
             1 => {
                 let clock = AudioClock(cx.resource::<AudioState>().unwrap().clock_handle());
-                let result = cx
-                    .resource_mut::<AudioInput>()
-                    .unwrap()
-                    .open(&options(all(Mode::Required)), &clock);
+                let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
+                let result = cx.resource_mut::<AudioInput>().unwrap().open(
+                    &options(all(Mode::Required)),
+                    &clock,
+                    &memory,
+                );
                 match result {
                     Err(error) => {
                         let conflict = AudioError::InvalidParameter {
                             name: "echo_cancellation",
                             reason: "another input requires the opposite session-wide setting",
                         };
-                        Expect::equal(
-                            AudioError::Device(conflict.to_string()).to_string(),
-                            error.to_string(),
-                        )?;
+                        Expect::equal(conflict.to_string(), error.to_string())?;
                         test.observe(
                             "processing_conflict",
                             json!({"rejected": true, "error": error.to_string()}),
@@ -195,14 +194,16 @@ fn require_gain_rejection(
     requested: &str,
 ) -> Result<(), TestFailure> {
     let clock = AudioClock(cx.resource::<AudioState>().unwrap().clock_handle());
-    let error = match cx
-        .resource_mut::<AudioInput>()
-        .unwrap()
-        .open(&options(voice(mode)), &clock)
-    {
-        Err(error) => error.to_string(),
-        Ok(_) => return Err(failure("unverified required AGC setting was accepted")),
-    };
+    let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
+    let error =
+        match cx
+            .resource_mut::<AudioInput>()
+            .unwrap()
+            .open(&options(voice(mode)), &clock, &memory)
+        {
+            Err(error) => error.to_string(),
+            Ok(_) => return Err(failure("unverified required AGC setting was accepted")),
+        };
     Expect::is_true(error.contains(
         "automatic_gain_control: the device did not confirm the required processing setting",
     ))?;
@@ -225,8 +226,9 @@ fn options(processing: Options) -> AudioInputOptions {
 
 fn open(cx: &mut ScriptCtx<'_>, processing: Options) -> Result<AudioInputSession, TestFailure> {
     let clock = AudioClock(cx.resource::<AudioState>().unwrap().clock_handle());
+    let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
     cx.resource_mut::<AudioInput>()
         .unwrap()
-        .open(&options(processing), &clock)
+        .open(&options(processing), &clock, &memory)
         .map_err(failure)
 }

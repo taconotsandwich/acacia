@@ -66,10 +66,12 @@ fn start_default() -> StatusCode {
 
 /// Opens with the default options but `channels` and `latency_ms`.
 fn start_with(channels: u16, latency_ms: u32) -> StatusCode {
+    let memory = InputMemoryHandle::new();
     let mut session = 0;
     // SAFETY: a null device with length 0 reads nothing.
     unsafe {
         acacia_audio_input_open(
+            memory.0,
             null(),
             0,
             channels,
@@ -86,11 +88,13 @@ fn start_with(channels: u16, latency_ms: u32) -> StatusCode {
 
 /// Opens `device` with the default options.
 fn open_device(device: &[u8], device_len: i32) -> StatusCode {
+    let memory = InputMemoryHandle::new();
     let mut session = 0;
     // SAFETY: the export reads at most `device.len()` bytes and refuses a
     // negative length before any read.
     unsafe {
         acacia_audio_input_open(
+            memory.0,
             device.as_ptr(),
             device_len,
             1,

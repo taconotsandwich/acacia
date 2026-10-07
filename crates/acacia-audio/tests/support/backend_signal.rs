@@ -51,6 +51,7 @@ pub(crate) fn duplex(
         .voice_monitor(voice)
         .unwrap();
     let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
+    let memory = app.world.resource::<acacia_audio::AudioState>().memory();
     let capture = app
         .world
         .resource_mut::<AudioInput>()
@@ -63,6 +64,7 @@ pub(crate) fn duplex(
                 ..Default::default()
             },
             &clock,
+            &memory,
         )
         .unwrap();
     control(json!({"action": "connect"}));

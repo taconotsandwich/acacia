@@ -115,6 +115,11 @@ pub fn start_capture(
             .as_mut()
             .ok_or_else(|| JsValue::from_str("no session"))?;
         let clock = AudioClock(Arc::clone(&session.app.world.resource::<AudioClock>().0));
+        let memory = session
+            .app
+            .world
+            .resource::<acacia_audio::AudioState>()
+            .memory();
         let options = AudioInputOptions {
             device: None,
             channels,
@@ -131,7 +136,7 @@ pub fn start_capture(
             .app
             .world
             .resource_mut::<AudioInput>()
-            .open(&options, &clock)
+            .open(&options, &clock, &memory)
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
         session.frames_read = 0;
         session.discontinuities = 0;

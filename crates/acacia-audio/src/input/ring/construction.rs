@@ -9,7 +9,8 @@ pub(crate) fn capture_ring(
     channels: usize,
     sample_rate: u32,
     clock: Arc<DspClock>,
-) -> (CaptureWriter, CaptureReader) {
+    memory: &AudioMemory,
+) -> Result<(CaptureWriter, CaptureReader), AudioError> {
     ring(
         capacity_frames,
         capacity_frames,
@@ -17,9 +18,8 @@ pub(crate) fn capture_ring(
         sample_rate,
         clock,
         true,
-        None,
+        Some(memory),
     )
-    .expect("unbudgeted capture ring has validated capacity")
 }
 
 pub(crate) fn pcm_ring(
@@ -74,15 +74,14 @@ fn ring(
         })
         .filter(|bytes| *bytes <= isize::MAX as usize)
         .ok_or_else(storage_error)?;
+    let category = if subscribable {
+        AudioMemoryCategory::Streams
+    } else {
+        AudioMemoryCategory::Analysis
+    };
     let mut reservation = memory
-        .map(|memory| memory.reserve(AudioMemoryCategory::Analysis, bytes as u64))
+        .map(|memory| memory.reserve(category, bytes as u64))
         .transpose()?;
-    let shared_reservation = reservation
-        .as_mut()
-        .map(|reservation| reservation.split(size_of::<CaptureShared>() as u64));
-    let ring_reservation = reservation.map(Arc::new);
-    let (producer, consumer) = rtrb::RingBuffer::new(samples);
-    let (block_tx, block_rx) = rtrb::RingBuffer::new(capacity_blocks);
     let (control, subscriptions) = if subscribable {
         let (control, writer) = crate::pcm::input::channel(
             crate::AudioPcmFormat {
@@ -90,13 +89,21 @@ fn ring(
                 channels: channels as u16,
             },
             Arc::clone(&clock),
-        );
+            memory,
+        )?;
         (Some(Mutex::new(control)), Some(writer))
     } else {
         (None, None)
     };
+    let shared_reservation = reservation
+        .as_mut()
+        .map(|reservation| reservation.split(size_of::<CaptureShared>() as u64));
+    let ring_reservation = reservation.map(Arc::new);
+    let (producer, consumer) = rtrb::RingBuffer::new(samples);
+    let (block_tx, block_rx) = rtrb::RingBuffer::new(capacity_blocks);
     let shared = Arc::new(CaptureShared {
         capture_clock: subscribable.then(|| Arc::clone(&clock)),
+        memory: if subscribable { memory.cloned() } else { None },
         subscriptions: control,
         _reservation: shared_reservation,
         ..Default::default()

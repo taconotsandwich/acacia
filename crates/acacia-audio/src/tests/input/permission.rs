@@ -132,7 +132,11 @@ fn starting_needs_the_permission() {
         AudioInputPermission::Denied,
     ] {
         input.permission_host().answer(state);
-        match input.open(&AudioInputOptions::default(), &clock) {
+        match input.open(
+            &AudioInputOptions::default(),
+            &clock,
+            &crate::AudioMemory::default(),
+        ) {
             Err(AudioError::InputPermission(refused)) => assert_eq!(refused, state),
             other => panic!("start with a {state} permission gave {other:?}"),
         }
@@ -145,7 +149,7 @@ fn starting_needs_the_permission() {
         ..AudioInputOptions::default()
     };
     assert!(matches!(
-        input.open(&bad, &clock),
+        input.open(&bad, &clock, &crate::AudioMemory::default()),
         Err(AudioError::InvalidParameter {
             name: "channels",
             ..

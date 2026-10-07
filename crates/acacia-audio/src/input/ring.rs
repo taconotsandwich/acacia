@@ -79,10 +79,15 @@ pub(crate) struct CaptureShared {
     monitor_overflow_frames: AtomicU64,
     /// Underruns of monitors already taken back, so the count survives them.
     retired_monitor_underrun_frames: AtomicU64,
+    memory: Option<crate::AudioMemory>,
     _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl CaptureShared {
+    pub(super) fn memory(&self) -> Option<&crate::AudioMemory> {
+        self.memory.as_ref()
+    }
+
     pub(crate) fn suspended(&self) -> bool {
         self.capture_clock
             .as_ref()

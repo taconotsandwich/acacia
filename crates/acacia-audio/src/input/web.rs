@@ -92,6 +92,7 @@ pub(super) fn open(
     options: &AudioInputOptions,
     clock: Arc<DspClock>,
     sample_rate: u32,
+    memory: &crate::AudioMemory,
 ) -> Result<Opened, AudioError> {
     if let Some(device) = &options.device {
         crate::backend::browser_device(device)?;
@@ -104,6 +105,13 @@ pub(super) fn open(
         .media_devices()
         .map_err(|error| AudioError::Device(format!("mediaDevices: {}", describe(&error))))?;
     let context = new_context(sample_rate)?;
+    let mut capture = WebCapture {
+        context: context.clone(),
+        window: window.clone(),
+        resume: Vec::new(),
+        connected: None,
+        identity: None,
+    };
     let device_rate = context.sample_rate().round() as u32;
     let channels = if options.channels == 0 {
         1
@@ -118,14 +126,14 @@ pub(super) fn open(
         options.buffer_size
     }
     .clamp(1, u32::try_from(capacity_frames).unwrap_or(u32::MAX));
-    let (writer, reader) = capture_ring(capacity_frames, usize::from(channels), device_rate, clock);
-    let mut capture = WebCapture {
-        context: context.clone(),
-        window: window.clone(),
-        resume: Vec::new(),
-        connected: None,
-        identity: None,
-    };
+    let (writer, reader) = capture_ring(
+        capacity_frames,
+        usize::from(channels),
+        device_rate,
+        clock,
+        memory,
+    )?;
+
     for event in ["pointerdown", "keydown"] {
         let context = context.clone();
         // Resume is asynchronous; captured frames confirm the context runs.

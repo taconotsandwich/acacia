@@ -8972,18 +8972,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_input_open")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_input_open_native(IntPtr device, int device_len, ushort channels, uint sample_rate, uint latency_ms, uint buffer_size, byte echo_cancellation, byte noise_suppression, byte automatic_gain_control, IntPtr @out);
+    private static partial StatusCode acacia_audio_input_open_native(ulong memory, IntPtr device, int device_len, ushort channels, uint sample_rate, uint latency_ms, uint buffer_size, byte echo_cancellation, byte noise_suppression, byte automatic_gain_control, IntPtr @out);
 
-    internal static StatusCode acacia_audio_input_open(IntPtr device, int device_len, ushort channels, uint sample_rate, uint latency_ms, uint buffer_size, byte echo_cancellation, byte noise_suppression, byte automatic_gain_control, IntPtr @out)
+    internal static StatusCode acacia_audio_input_open(ulong memory, IntPtr device, int device_len, ushort channels, uint sample_rate, uint latency_ms, uint buffer_size, byte echo_cancellation, byte noise_suppression, byte automatic_gain_control, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_input_open_native(device, device_len, channels, sample_rate, latency_ms, buffer_size, echo_cancellation, noise_suppression, automatic_gain_control, @out);
+            return acacia_audio_input_open_native(memory, device, device_len, channels, sample_rate, latency_ms, buffer_size, echo_cancellation, noise_suppression, automatic_gain_control, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_input_open_native(device, device_len, channels, sample_rate, latency_ms, buffer_size, echo_cancellation, noise_suppression, automatic_gain_control, @out);
+            return acacia_audio_input_open_native(memory, device, device_len, channels, sample_rate, latency_ms, buffer_size, echo_cancellation, noise_suppression, automatic_gain_control, @out);
         }
         finally
         {

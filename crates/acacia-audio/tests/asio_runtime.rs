@@ -53,6 +53,7 @@ fn duplex_reset_recovers_capture_without_waiting_for_app_frames() {
     let id = std::env::var("ACACIA_ASIO_TEST_FLOAT64_DEVICE").unwrap();
     let mut app = app(id.clone());
     let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
+    let memory = app.world.resource::<acacia_audio::AudioState>().memory();
     let clip = AudioClip::buffered(vec![0.0; 48000].into(), 48000, 1, 48000, 1.0);
     let voice = app
         .world
@@ -80,6 +81,7 @@ fn duplex_reset_recovers_capture_without_waiting_for_app_frames() {
                 ..Default::default()
             },
             &clock,
+            &memory,
         )
         .unwrap();
     clock_advances(&mut app);

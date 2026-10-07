@@ -13,7 +13,8 @@ internal sealed class AppleCapture : IDisposable
 
     internal AppleCapture()
     {
-        Session = AudioInput.Open(new AudioInputOptions { Channels = 1, SampleRate = 48_000 });
+        using AudioMemory memory = AudioMemory.FromRuntime();
+        Session = AudioInput.Open(new AudioInputOptions { Channels = 1, SampleRate = 48_000 }, memory);
         try {
             format = Session.Format ?? throw new InvalidOperationException("Capture format is missing");
             Expect.Equal((ushort)1, format.Channels);

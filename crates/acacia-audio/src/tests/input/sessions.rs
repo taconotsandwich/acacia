@@ -70,7 +70,8 @@ fn failed_open_preserves_live_sessions_and_dropping_an_owner_closes_only_its_cap
                     channels: 65,
                     ..Default::default()
                 },
-                &AudioClock(clock(48_000))
+                &AudioClock(clock(48_000)),
+                &crate::AudioMemory::default()
             )
             .is_err()
     );

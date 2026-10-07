@@ -75,7 +75,9 @@ impl AudioInputSession {
         &self,
         options: crate::AudioPcmOptions,
     ) -> Result<crate::AudioPcmSubscription, AudioError> {
-        self.attach_pcm(|format, clock| crate::pcm::subscribe(format, clock, options, None))
+        self.attach_pcm(|format, clock, memory| {
+            crate::pcm::subscribe(format, clock, options, memory)
+        })
     }
 
     /// Record PCM at the stable capture format independently of reads and monitoring.
@@ -83,7 +85,9 @@ impl AudioInputSession {
         &self,
         options: crate::AudioRecordingOptions,
     ) -> Result<crate::AudioRecording, AudioError> {
-        self.attach_pcm(|format, _clock| crate::pcm::recording::start(format, options, None, None))
+        self.attach_pcm(|format, _clock, memory| {
+            crate::pcm::recording::start(format, options, None, memory)
+        })
     }
 
     fn attach_pcm<T>(
@@ -91,6 +95,7 @@ impl AudioInputSession {
         create: impl FnOnce(
             crate::AudioPcmFormat,
             Arc<crate::DspClock>,
+            Option<&crate::AudioMemory>,
         ) -> Result<(crate::pcm::Tap, T), AudioError>,
     ) -> Result<T, AudioError> {
         let state = self.lock();
@@ -102,7 +107,9 @@ impl AudioInputSession {
                 name: "input",
                 reason: "capture is not running",
             })?;
-        capture.shared.attach_pcm(create)
+        capture
+            .shared
+            .attach_pcm(|format, clock| create(format, clock, capture.shared.memory()))
     }
 
     pub fn processing_status(&self) -> Option<AudioInputProcessingStatus> {

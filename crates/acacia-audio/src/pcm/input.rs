@@ -1,5 +1,6 @@
 use super::{AudioPcmFormat, AudioPcmRead, MAX_SUBSCRIPTIONS, Shared, Tap};
-use crate::{AudioError, DspClock};
+use crate::memory::MemoryReservation;
+use crate::{AudioError, AudioMemory, AudioMemoryCategory, DspClock};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -15,6 +16,7 @@ pub(crate) struct Control {
     slots: [Option<Arc<Shared>>; MAX_SUBSCRIPTIONS],
     format: AudioPcmFormat,
     clock: Arc<DspClock>,
+    _reservation: Option<Arc<MemoryReservation>>,
 }
 
 pub(crate) struct Writer {
@@ -22,13 +24,32 @@ pub(crate) struct Writer {
     updates: crossbeam_channel::Receiver<Update>,
     retired: rtrb::Producer<Box<Tap>>,
     slots: [Option<Box<Tap>>; MAX_SUBSCRIPTIONS],
+    _reservation: Option<Arc<MemoryReservation>>,
 }
 
-pub(crate) fn channel(format: AudioPcmFormat, clock: Arc<DspClock>) -> (Control, Writer) {
+pub(crate) fn channel(
+    format: AudioPcmFormat,
+    clock: Arc<DspClock>,
+    memory: Option<&AudioMemory>,
+) -> Result<(Control, Writer), AudioError> {
+    // Pinned crossbeam-channel slots contain a stamp and their queued value.
+    // Private channel bookkeeping is separate from this admitted slot array.
+    #[cfg(target_has_atomic = "64")]
+    type Stamp = std::sync::atomic::AtomicU64;
+    #[cfg(not(target_has_atomic = "64"))]
+    type Stamp = std::sync::atomic::AtomicUsize;
+    let bytes = MAX_SUBSCRIPTIONS * (size_of::<(Stamp, Update)>() + size_of::<Box<Tap>>())
+        + size_of::<rtrb::RingBuffer<Box<Tap>>>()
+        + size_of::<AtomicBool>()
+        + size_of::<MemoryReservation>();
+    let reservation = memory
+        .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
+        .transpose()?
+        .map(Arc::new);
     let (updates, receiver) = crossbeam_channel::bounded(MAX_SUBSCRIPTIONS);
     let (retired, reclaim) = rtrb::RingBuffer::new(MAX_SUBSCRIPTIONS);
     let source_finished = Arc::new(AtomicBool::new(false));
-    (
+    Ok((
         Control {
             source_finished: Arc::clone(&source_finished),
             updates,
@@ -36,14 +57,16 @@ pub(crate) fn channel(format: AudioPcmFormat, clock: Arc<DspClock>) -> (Control,
             slots: std::array::from_fn(|_| None),
             format,
             clock,
+            _reservation: reservation.clone(),
         },
         Writer {
             source_finished,
             updates: receiver,
             retired,
             slots: std::array::from_fn(|_| None),
+            _reservation: reservation,
         },
-    )
+    ))
 }
 
 impl Control {

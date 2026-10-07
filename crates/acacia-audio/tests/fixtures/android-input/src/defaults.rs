@@ -54,6 +54,7 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
     }
     drop(state);
     let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
+    let memory = app.world.resource::<acacia_audio::AudioState>().memory();
     let mut capture = app
         .world
         .resource_mut::<AudioInput>()
@@ -63,6 +64,7 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
                 ..Default::default()
             },
             &clock,
+            &memory,
         )
         .map_err(|error| error.to_string())?;
     let frames = super::read_audio(&mut capture)?;

@@ -28,7 +28,7 @@ public static unsafe partial class AudioInput
         AudioInterop.Check(NativeMethods.acacia_audio_input_request_permission(), "Audio input permission request failed");
 
     /// <summary>Open an independently owned capture session. Anything but a granted permission throws.</summary>
-    public static AudioInputSession Open(AudioInputOptions options)
+    public static AudioInputSession Open(AudioInputOptions options, AudioMemory memory)
     {
         if (options.Channels > MaxChannels)
             throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.Channels)}", options.Channels, "Channels must be at most 64.");
@@ -41,20 +41,16 @@ public static unsafe partial class AudioInput
             options.Processing.NoiseSuppression > AudioInputProcessingMode.RequireDisabled ||
             options.Processing.AutomaticGainControl > AudioInputProcessingMode.RequireDisabled)
             throw new ArgumentOutOfRangeException(nameof(options), "Unknown input processing mode.");
+        byte[]? device = options.Device is null ? null
+            : RuntimeReferenceGuards.GetUtf8Bytes(options.Device, $"{nameof(options)}.{nameof(AudioInputOptions.Device)}");
+        ArgumentNullException.ThrowIfNull(memory);
+        ulong memoryHandle = memory.RequireHandle();
         uint sampleRate = options.SampleRate ?? 0;
         ulong session;
-        if (options.Device is null)
-        {
-            AudioInterop.Check(
-                NativeMethods.acacia_audio_input_open(IntPtr.Zero, 0, options.Channels, sampleRate, options.LatencyMs, options.BufferSize, (byte)options.Processing.EchoCancellation, (byte)options.Processing.NoiseSuppression, (byte)options.Processing.AutomaticGainControl, (IntPtr)(&session)),
-                "Audio input open failed");
-            return new AudioInputSession(session);
-        }
-        byte[] device = RuntimeReferenceGuards.GetUtf8Bytes(options.Device, $"{nameof(options)}.{nameof(AudioInputOptions.Device)}");
         fixed (byte* data = device)
         {
             AudioInterop.Check(
-                NativeMethods.acacia_audio_input_open((IntPtr)data, device.Length, options.Channels, sampleRate, options.LatencyMs, options.BufferSize, (byte)options.Processing.EchoCancellation, (byte)options.Processing.NoiseSuppression, (byte)options.Processing.AutomaticGainControl, (IntPtr)(&session)),
+                NativeMethods.acacia_audio_input_open(memoryHandle, (IntPtr)data, device?.Length ?? 0, options.Channels, sampleRate, options.LatencyMs, options.BufferSize, (byte)options.Processing.EchoCancellation, (byte)options.Processing.NoiseSuppression, (byte)options.Processing.AutomaticGainControl, (IntPtr)(&session)),
                 "Audio input open failed");
         }
         return new AudioInputSession(session);

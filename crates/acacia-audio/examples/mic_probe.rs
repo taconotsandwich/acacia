@@ -41,12 +41,13 @@ fn main() {
     ));
 
     let options = AudioInputOptions::default();
+    let memory = app.world.resource::<acacia_audio::AudioState>().memory();
     let mut input = {
         let input = app
             .world
             .get_resource_mut::<AudioInput>()
             .expect("the audio plugin registers the input");
-        match input.open(&options, &clock) {
+        match input.open(&options, &clock, &memory) {
             Ok(session) => session,
             Err(error) => {
                 println!("cannot open capture: {error}");
