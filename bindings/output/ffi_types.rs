@@ -58,6 +58,15 @@ pub struct FfiAudioBankInfo {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioMemoryUsage {
+    pub limit_bytes: u64,
+    pub reserved_bytes: u64,
+    pub peak_bytes: u64,
+    pub rejected_allocations: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioReverbZone {
     pub center_x: f32,
     pub center_y: f32,

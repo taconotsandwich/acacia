@@ -54,7 +54,7 @@ fn imported_nested_event_ids_pin_the_transitive_banks_before_the_first_update() 
     for bank in [clips, definitions] {
         assert!(banks.info(bank).is_err());
     }
-    assert_eq!(banks.sample_memory().pcm_bytes, 0);
+    assert_eq!(banks.memory().samples().pcm_bytes, 0);
 }
 
 #[test]
@@ -121,14 +121,14 @@ fn bank_clip_references_play_through_the_event_resolver_and_unload_keeps_running
     banks.unload(bank).unwrap();
     assert!(banks.info(bank).unwrap().unloading);
     assert!(h.render(64).iter().any(|sample| *sample > 0.0));
-    assert_eq!(banks.sample_memory().pcm_bytes, 1920);
+    assert_eq!(banks.memory().samples().pcm_bytes, 1920);
     let missing = h.events.create(definition).unwrap();
     assert!(h.events.start(missing, Quantization::Immediate).is_err());
     assert_eq!(h.events.state(missing), EventState::Created);
     h.render(1024);
     h.tick();
     assert!(banks.info(bank).is_err());
-    assert_eq!(banks.sample_memory().pcm_bytes, 0);
+    assert_eq!(banks.memory().samples().pcm_bytes, 0);
 }
 
 fn bank_clip(h: &Harness, name: &str, frames: usize) -> (AudioBankId, String) {
@@ -188,7 +188,7 @@ fn scheduled_start_retains_one_lease_per_bank_before_any_voice_exists() {
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
     assert!(banks.info(bank).is_err());
-    assert_eq!(banks.sample_memory().pcm_bytes, 0);
+    assert_eq!(banks.memory().samples().pcm_bytes, 0);
 }
 
 #[test]
@@ -298,7 +298,7 @@ fn command_child_shares_residency_and_outlives_its_parent() {
     h.tick();
     assert_eq!(h.events.state(child), EventState::Stopped);
     assert!(banks.info(bank).is_err());
-    assert_eq!(banks.sample_memory().pcm_bytes, 0);
+    assert_eq!(banks.memory().samples().pcm_bytes, 0);
 }
 
 #[test]
@@ -318,5 +318,5 @@ fn stop_before_update_and_controller_drop_release_pending_banks() {
     banks.unload(bank).unwrap();
     drop(h.events);
     assert!(banks.info(bank).is_err());
-    assert_eq!(banks.sample_memory().pcm_bytes, 0);
+    assert_eq!(banks.memory().samples().pcm_bytes, 0);
 }

@@ -31,6 +31,7 @@ mod granular;
 mod inspection;
 mod listener;
 mod live_update;
+mod memory;
 mod midi;
 mod midi_bank;
 mod midi_devices;

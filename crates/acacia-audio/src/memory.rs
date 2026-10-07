@@ -1,0 +1,269 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use crate::AudioError;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[repr(u8)]
+pub enum AudioMemoryCategory {
+    Samples,
+    Streams,
+    Analysis,
+    Recording,
+    Dsp,
+}
+
+const CATEGORIES: usize = 5;
+
+/// Reservations include live allocations and storage admitted for preparation.
+/// Peaks measure admitted bytes, not allocator overhead or process RSS.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AudioMemoryUsage {
+    pub limit_bytes: u64,
+    pub reserved_bytes: u64,
+    pub peak_bytes: u64,
+    pub rejected_allocations: u64,
+}
+
+#[derive(Default)]
+struct Counter {
+    reserved: AtomicU64,
+    peak: AtomicU64,
+    rejected: AtomicU64,
+}
+
+struct Limits {
+    total: u64,
+    categories: [u64; CATEGORIES],
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            total: u64::MAX,
+            categories: [u64::MAX; CATEGORIES],
+        }
+    }
+}
+
+#[derive(Default)]
+struct Shared {
+    limits: Mutex<Limits>,
+    total: Counter,
+    categories: [Counter; CATEGORIES],
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct MemoryBudget(Arc<Shared>);
+
+impl MemoryBudget {
+    pub(crate) fn usage(&self, category: Option<AudioMemoryCategory>) -> AudioMemoryUsage {
+        let limits = self
+            .0
+            .limits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (counter, limit) = self.counter(&limits, category);
+        AudioMemoryUsage {
+            limit_bytes: limit,
+            reserved_bytes: counter.reserved.load(Ordering::Acquire),
+            peak_bytes: counter.peak.load(Ordering::Acquire),
+            rejected_allocations: counter.rejected.load(Ordering::Acquire),
+        }
+    }
+
+    pub(crate) fn set_limit(
+        &self,
+        category: Option<AudioMemoryCategory>,
+        bytes: u64,
+    ) -> Result<(), AudioError> {
+        let mut limits = self
+            .0
+            .limits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (counter, _) = self.counter(&limits, category);
+        let reserved = counter.reserved.load(Ordering::Acquire);
+        if reserved > bytes {
+            return Err(AudioError::MemoryBudget {
+                category,
+                requested: reserved,
+                available: bytes,
+            });
+        }
+        match category {
+            Some(category) => limits.categories[category as usize] = bytes,
+            None => limits.total = bytes,
+        }
+        Ok(())
+    }
+
+    fn counter(&self, limits: &Limits, category: Option<AudioMemoryCategory>) -> (&Counter, u64) {
+        match category {
+            Some(category) => (
+                &self.0.categories[category as usize],
+                limits.categories[category as usize],
+            ),
+            None => (&self.0.total, limits.total),
+        }
+    }
+
+    pub(crate) fn reserve(
+        &self,
+        category: AudioMemoryCategory,
+        bytes: u64,
+    ) -> Result<MemoryReservation, AudioError> {
+        let limits = self
+            .0
+            .limits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for target in [Some(category), None] {
+            let (counter, limit) = self.counter(&limits, target);
+            let available = limit.saturating_sub(counter.reserved.load(Ordering::Acquire));
+            if bytes > available {
+                increment(&self.0.total.rejected);
+                increment(&self.0.categories[category as usize].rejected);
+                return Err(AudioError::MemoryBudget {
+                    category: target,
+                    requested: bytes,
+                    available,
+                });
+            }
+        }
+        for counter in [&self.0.categories[category as usize], &self.0.total] {
+            let admitted = counter.reserved.fetch_add(bytes, Ordering::AcqRel) + bytes;
+            counter.peak.fetch_max(admitted, Ordering::AcqRel);
+        }
+        Ok(MemoryReservation {
+            budget: self.clone(),
+            category,
+            bytes,
+        })
+    }
+}
+
+fn increment(value: &AtomicU64) {
+    let _ = value.try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+        Some(value.saturating_add(1))
+    });
+}
+
+/// Move this into the allocation owner after its storage fields. Release only
+/// touches atomics; the existing control-thread reclaimer still owns deallocation.
+pub(crate) struct MemoryReservation {
+    budget: MemoryBudget,
+    category: AudioMemoryCategory,
+    bytes: u64,
+}
+
+impl MemoryReservation {
+    pub(crate) fn grow_to(&mut self, bytes: u64) -> Result<(), AudioError> {
+        if bytes > self.bytes {
+            let mut extra = self.budget.reserve(self.category, bytes - self.bytes)?;
+            self.bytes = bytes;
+            extra.bytes = 0;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn split(&mut self, bytes: u64) -> Self {
+        assert!(
+            bytes <= self.bytes,
+            "reservation covers the admitted allocation"
+        );
+        self.bytes -= bytes;
+        Self {
+            budget: self.budget.clone(),
+            category: self.category,
+            bytes,
+        }
+    }
+}
+
+impl Drop for MemoryReservation {
+    fn drop(&mut self) {
+        self.budget.0.categories[self.category as usize]
+            .reserved
+            .fetch_sub(self.bytes, Ordering::AcqRel);
+        self.budget
+            .0
+            .total
+            .reserved
+            .fetch_sub(self.bytes, Ordering::AcqRel);
+    }
+}
+
+/// Control-thread access to the shared engine allocation budget. Limits apply
+/// to admitted storage, including preparation headroom; they do not measure RSS,
+/// allocator metadata, or memory owned internally by OS backends and plugins.
+#[derive(Clone, Default)]
+pub struct AudioMemory(Arc<Mutex<crate::bank::memory::SampleMemory>>);
+
+impl AudioMemory {
+    fn lock(&self) -> std::sync::MutexGuard<'_, crate::bank::memory::SampleMemory> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// None selects the total; Some selects one category. Dead shared sample
+    /// payloads are collected before reporting or admitting control-thread work.
+    pub fn usage(&self, category: Option<AudioMemoryCategory>) -> AudioMemoryUsage {
+        let mut samples = self.lock();
+        samples.collect();
+        samples.budget.usage(category)
+    }
+
+    /// Reject lowering a limit below retained storage. No playback is stopped
+    /// and no bank is implicitly evicted. Zero forbids new nonempty allocations.
+    pub fn set_limit(
+        &self,
+        category: Option<AudioMemoryCategory>,
+        bytes: u64,
+    ) -> Result<(), AudioError> {
+        let mut samples = self.lock();
+        samples.collect();
+        samples.budget.set_limit(category, bytes)
+    }
+
+    pub fn samples(&self) -> crate::AudioSampleMemory {
+        self.lock().collect()
+    }
+
+    pub(crate) fn reserve(
+        &self,
+        category: AudioMemoryCategory,
+        bytes: u64,
+    ) -> Result<MemoryReservation, AudioError> {
+        let mut samples = self.lock();
+        samples.collect();
+        samples.budget.reserve(category, bytes)
+    }
+
+    pub(crate) fn untracked_bytes(&self, clip: &crate::AudioClip) -> u64 {
+        let mut samples = self.lock();
+        samples.collect();
+        samples.untracked_bytes(clip)
+    }
+
+    pub(crate) fn allocate_clip(
+        &self,
+        working_bytes: u64,
+        initial: Option<MemoryReservation>,
+        build: impl FnOnce() -> Result<crate::AudioClip, AudioError>,
+    ) -> Result<crate::AudioClip, AudioError> {
+        self.lock().allocate_clip(working_bytes, initial, build)
+    }
+
+    pub(crate) fn admit<'a>(
+        &self,
+        clips: impl IntoIterator<Item = &'a crate::AudioClip>,
+    ) -> Result<(), AudioError> {
+        self.lock().admit(clips)
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/memory.rs"]
+mod tests;

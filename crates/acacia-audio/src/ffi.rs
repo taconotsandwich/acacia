@@ -21,7 +21,7 @@ pub(crate) fn status_from_audio_error(
     let status = match &error {
         crate::AudioError::CommandQueueFull
         | crate::AudioError::NoVoiceSlot
-        | crate::AudioError::SampleMemoryBudget { .. } => StatusCode::PoolFull,
+        | crate::AudioError::MemoryBudget { .. } => StatusCode::PoolFull,
         crate::AudioError::Io(_)
         | crate::AudioError::UnsupportedFormat(_)
         | crate::AudioError::Decode(_)
@@ -45,6 +45,8 @@ mod ambisonics;
 mod geometry;
 pub use geometry::*;
 mod banks;
+mod memory;
+pub use memory::*;
 mod reverb_zones;
 pub use banks::*;
 pub use reverb_zones::*;

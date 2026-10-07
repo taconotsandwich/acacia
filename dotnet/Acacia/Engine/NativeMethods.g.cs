@@ -2736,24 +2736,47 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_sample_memory_limit")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_memory_usage")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_set_sample_memory_limit_native(ulong bytes);
+    private static partial StatusCode acacia_audio_memory_usage_native(int raw_category, IntPtr @out);
 
-    internal static StatusCode acacia_audio_set_sample_memory_limit(ulong bytes)
+    internal static StatusCode acacia_audio_memory_usage(int raw_category, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_set_sample_memory_limit_native(bytes);
+            return acacia_audio_memory_usage_native(raw_category, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_set_sample_memory_limit_native(bytes);
+            return acacia_audio_memory_usage_native(raw_category, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_set_sample_memory_limit", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_memory_usage", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_memory_limit")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_set_memory_limit_native(int raw_category, ulong bytes);
+
+    internal static StatusCode acacia_audio_set_memory_limit(int raw_category, ulong bytes)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_set_memory_limit_native(raw_category, bytes);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_set_memory_limit_native(raw_category, bytes);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_set_memory_limit", __ffiStart);
         }
     }
 

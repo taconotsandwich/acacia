@@ -39,14 +39,20 @@ fn bank_loading_reserves_decode_peak_before_allocating_and_preserves_metadata() 
         load_type: AudioClipLoadType::Buffer,
         max_frames: 4,
     };
-    banks.set_sample_memory_limit(working - 1).unwrap();
+    banks
+        .memory()
+        .set_limit(Some(crate::AudioMemoryCategory::Samples), working - 1)
+        .unwrap();
     assert!(matches!(
         banks.load_clip(id, "tone", StreamSource::Bytes(bytes.clone()), options),
-        Err(AudioError::SampleMemoryBudget { .. })
+        Err(AudioError::MemoryBudget { .. })
     ));
     assert!(banks.asset_names(id).unwrap().is_empty());
-    assert_eq!(banks.sample_memory().resident_bytes(), 0);
-    banks.set_sample_memory_limit(working).unwrap();
+    assert_eq!(banks.memory().samples().resident_bytes(), 0);
+    banks
+        .memory()
+        .set_limit(Some(crate::AudioMemoryCategory::Samples), working)
+        .unwrap();
     banks
         .load_clip(id, "tone", StreamSource::Bytes(bytes.clone()), options)
         .unwrap();
@@ -60,14 +66,14 @@ fn bank_loading_reserves_decode_peak_before_allocating_and_preserves_metadata() 
         (clip.metadata.cues[0].id, clip.metadata.cues[0].frame),
         (9, 2)
     );
-    let memory = banks.sample_memory();
+    let memory = banks.memory().samples();
     assert_eq!(memory.pcm_bytes, 16);
     assert_eq!(memory.encoded_bytes, 0);
     assert_eq!(memory.peak_bytes, working);
     banks.remove_asset(id, "tone").unwrap();
-    assert_eq!(banks.sample_memory().resident_bytes(), 16);
+    assert_eq!(banks.memory().samples().resident_bytes(), 16);
     drop(clip);
-    assert_eq!(banks.sample_memory().resident_bytes(), 0);
+    assert_eq!(banks.memory().samples().resident_bytes(), 0);
 }
 
 #[test]
@@ -110,7 +116,7 @@ fn bank_loading_rejects_bad_bounds_and_corruption_without_retaining_input() {
             .is_err()
     );
     assert!(banks.asset_names(id).unwrap().is_empty());
-    assert_eq!(banks.sample_memory().resident_bytes(), 0);
+    assert_eq!(banks.memory().samples().resident_bytes(), 0);
 }
 
 #[test]
@@ -123,13 +129,19 @@ fn bank_loading_streams_reuse_encoded_storage_and_disk_streams_need_no_sample_bu
         load_type: AudioClipLoadType::Streaming,
         max_frames: 0,
     };
-    banks.set_sample_memory_limit(bytes.len() as u64).unwrap();
+    banks
+        .memory()
+        .set_limit(
+            Some(crate::AudioMemoryCategory::Samples),
+            bytes.len() as u64,
+        )
+        .unwrap();
     for name in ["a", "b"] {
         banks
             .load_clip(id, name, StreamSource::Bytes(bytes.clone()), options)
             .unwrap();
     }
-    assert_eq!(banks.sample_memory().encoded_bytes, bytes.len() as u64);
+    assert_eq!(banks.memory().samples().encoded_bytes, bytes.len() as u64);
     let clip = banks.asset::<AudioClip>(id, "a").unwrap().get().unwrap();
     let AudioClipData::Streaming {
         encoded: Some(encoded),
@@ -146,10 +158,12 @@ fn bank_loading_streams_reuse_encoded_storage_and_disk_streams_need_no_sample_bu
     std::fs::write(&path, &bytes).unwrap();
     let disk = AudioBanks::default();
     let id = disk.create("disk").unwrap();
-    disk.set_sample_memory_limit(0).unwrap();
+    disk.memory()
+        .set_limit(Some(crate::AudioMemoryCategory::Samples), 0)
+        .unwrap();
     disk.load_clip(id, "tone", StreamSource::Path(path), options)
         .unwrap();
-    assert_eq!(disk.sample_memory().resident_bytes(), 0);
+    assert_eq!(disk.memory().samples().resident_bytes(), 0);
     let clip = disk.asset::<AudioClip>(id, "tone").unwrap().get().unwrap();
     assert_eq!(clip.frames, 4);
     assert_eq!(clip.metadata.cues[0].frame, 2);
@@ -275,7 +289,7 @@ fn bank_loading_unknown_stream_length_requires_and_obeys_its_scan_bound() {
                 )
                 .is_err()
         );
-        assert_eq!(banks.sample_memory().resident_bytes(), 0);
+        assert_eq!(banks.memory().samples().resident_bytes(), 0);
     }
     banks
         .load_clip(
@@ -289,7 +303,7 @@ fn bank_loading_unknown_stream_length_requires_and_obeys_its_scan_bound() {
             },
         )
         .unwrap();
-    let value = banks.sample_memory();
+    let value = banks.memory().samples();
     assert_eq!(value.pcm_bytes, 0);
     assert_eq!(value.encoded_bytes, bytes.len() as u64);
     let clip = banks

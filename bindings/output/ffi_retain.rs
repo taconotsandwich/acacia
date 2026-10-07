@@ -667,6 +667,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_live_status();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_memory_usage();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_midi_access_error();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_midi_access_snapshot();
@@ -1037,13 +1039,13 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_master_volume();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_set_memory_limit();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_output_fallback_backend();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_output_mode();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_paused();
-        #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_set_sample_memory_limit();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_speed_of_sound();
         #[cfg(feature = "acacia-audio")]
@@ -3867,6 +3869,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_live_status as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_memory_usage as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_midi_access_error as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_midi_access_snapshot as *const () as usize);
@@ -4237,13 +4241,13 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_master_volume as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_set_memory_limit as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_output_fallback_backend as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_output_mode as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_paused as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_set_sample_memory_limit as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_speed_of_sound as *const () as usize);
     #[cfg(feature = "acacia-audio")]

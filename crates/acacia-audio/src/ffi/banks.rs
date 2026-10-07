@@ -334,13 +334,7 @@ pub unsafe extern "C" fn acacia_audio_bank_load_bytes(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sample_memory(out: Out<'_, FfiAudioSampleMemory>) -> StatusCode {
-    value::write(out, read(|banks| Ok(banks.sample_memory().into())))
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_set_sample_memory_limit(bytes: u64) -> StatusCode {
-    read(|banks| banks.set_sample_memory_limit(bytes))
-        .map_or_else(|status| status, |()| StatusCode::Ok)
+    value::write(out, read(|banks| Ok(banks.memory().samples().into())))
 }
 
 /// A null `out` is refused without trimming.

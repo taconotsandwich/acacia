@@ -19,6 +19,7 @@ typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
 typedef struct acacia_audio_sample_memory acacia_audio_sample_memory_t;
 typedef struct acacia_audio_bank_info acacia_audio_bank_info;
+typedef struct acacia_audio_memory_usage acacia_audio_memory_usage_t;
 typedef struct acacia_audio_reverb_zone acacia_audio_reverb_zone;
 typedef struct acacia_audio_geometry_occlusion_options acacia_audio_geometry_occlusion_options;
 typedef struct acacia_audio_cue acacia_audio_cue;
@@ -985,6 +986,13 @@ struct acacia_audio_bank_info {
     uint32_t residency_leases;
     uint8_t pinned;
     uint8_t unloading;
+};
+
+struct acacia_audio_memory_usage {
+    uint64_t limit_bytes;
+    uint64_t reserved_bytes;
+    uint64_t peak_bytes;
+    uint64_t rejected_allocations;
 };
 
 struct acacia_audio_cue {
@@ -2667,7 +2675,8 @@ int32_t acacia_audio_bank_asset_reference(uint64_t id, const uint8_t* name, int3
 acacia_status_code acacia_audio_bank_load_file(uint64_t id, const uint8_t* name, int32_t len, const uint8_t* path, int32_t path_len, uint8_t codec, uint8_t load_type, uint64_t max_frames);
 acacia_status_code acacia_audio_bank_load_bytes(uint64_t id, const uint8_t* name, int32_t len, const uint8_t* bytes, uint32_t byte_count, uint8_t codec, uint8_t load_type, uint64_t max_frames);
 acacia_status_code acacia_audio_sample_memory(acacia_audio_sample_memory_t* out);
-acacia_status_code acacia_audio_set_sample_memory_limit(uint64_t bytes);
+acacia_status_code acacia_audio_memory_usage(int32_t raw_category, acacia_audio_memory_usage_t* out);
+acacia_status_code acacia_audio_set_memory_limit(int32_t raw_category, uint64_t bytes);
 acacia_status_code acacia_audio_bank_trim(uint64_t target_bytes, acacia_audio_sample_memory_t* out);
 acacia_status_code acacia_audio_clip_sample_bytes(uint64_t handle, uint64_t* out);
 acacia_status_code acacia_audio_reverb_zone_create(const acacia_audio_reverb_zone* zone, uint64_t* id);

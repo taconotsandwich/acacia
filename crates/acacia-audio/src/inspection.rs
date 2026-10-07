@@ -192,7 +192,7 @@ impl AudioInspection {
             master_volume: audio.master_volume(),
             output_latency_frames: clock.output_latency_frames(),
             diagnostics: audio.diagnostics(),
-            sample_memory: audio.banks().sample_memory(),
+            sample_memory: audio.banks().memory().samples(),
             banks: audio.banks().list(),
             listeners: audio
                 .listeners()

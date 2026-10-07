@@ -44,9 +44,9 @@ fn leases_protect_entries_and_defer_unload_until_the_last_release() {
     assert_eq!(banks.trim(0).pcm_bytes, 64);
     drop(second);
     assert!(banks.info(id).is_err());
-    assert_eq!(banks.sample_memory().pcm_bytes, 64);
+    assert_eq!(banks.memory().samples().pcm_bytes, 64);
     drop(external);
-    assert_eq!(banks.sample_memory().pcm_bytes, 0);
+    assert_eq!(banks.memory().samples().pcm_bytes, 0);
     assert_ne!(banks.create("retained").unwrap(), id);
     assert!(banks.retain(id).is_err());
 }
@@ -97,8 +97,8 @@ fn cross_thread_release_preserves_other_leases_and_releases_the_pending_bank() {
     banks.unload(id).unwrap();
     std::thread::spawn(move || drop(first)).join().unwrap();
     assert_eq!(banks.info(id).unwrap().residency_leases, 1);
-    assert_eq!(banks.sample_memory().pcm_bytes, 16);
+    assert_eq!(banks.memory().samples().pcm_bytes, 16);
     std::thread::spawn(move || drop(second)).join().unwrap();
     assert!(banks.list().is_empty());
-    assert_eq!(banks.sample_memory().pcm_bytes, 0);
+    assert_eq!(banks.memory().samples().pcm_bytes, 0);
 }

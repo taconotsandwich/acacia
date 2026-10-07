@@ -98,7 +98,7 @@ impl AudioBanks {
             .remove(name)
             .ok_or_else(|| invalid("unknown bank asset"))?;
         registry.release_asset(id, asset);
-        registry.memory.collect();
+        registry.memory.samples();
         Ok(())
     }
 

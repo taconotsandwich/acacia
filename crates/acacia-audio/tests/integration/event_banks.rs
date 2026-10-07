@@ -140,7 +140,8 @@ fn event_abi_retains_bank_after_caller_release_until_rendered_completion() {
         world
             .resource::<AudioState>()
             .banks()
-            .sample_memory()
+            .memory()
+            .samples()
             .pcm_bytes,
         0
     );

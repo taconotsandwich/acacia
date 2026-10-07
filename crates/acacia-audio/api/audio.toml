@@ -93,9 +93,21 @@ returns = "StatusCode"
 params = [{ name = "out", type = "*mut AudioSampleMemory" }]
 
 [[functions]]
-name = "acacia_audio_set_sample_memory_limit"
+name = "acacia_audio_memory_usage"
 returns = "StatusCode"
-params = [{ name = "bytes", type = "u64" }]
+params = [{ name = "raw_category", type = "i32" }, { name = "out", type = "*mut AudioMemoryUsage" }]
+
+[[functions]]
+name = "acacia_audio_set_memory_limit"
+returns = "StatusCode"
+params = [{ name = "raw_category", type = "i32" }, { name = "bytes", type = "u64" }]
+
+[[types]]
+name = "AudioMemoryUsage"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioMemoryUsage"
+fields = [{ name = "limit_bytes", type = "u64" }, { name = "reserved_bytes", type = "u64" }, { name = "peak_bytes", type = "u64" }, { name = "rejected_allocations", type = "u64" }]
 
 [[functions]]
 name = "acacia_audio_bank_trim"

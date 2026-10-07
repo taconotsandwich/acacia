@@ -49,24 +49,6 @@ public static class AudioBanks
         return Array.AsReadOnly(banks);
     }
 
-    public static unsafe AudioSampleMemory SampleMemory
-    {
-        get
-        {
-            FfiAudioSampleMemory value;
-            AudioInterop.Check(NativeMethods.acacia_audio_sample_memory((IntPtr)(&value)), "Audio sample memory read failed");
-            return AudioSampleMemory.FromNative(value);
-        }
-    }
-
-    /// <summary>Defaults to ulong.MaxValue. Lowering below retained payloads
-    /// fails without changing the limit or evicting banks.</summary>
-    public static ulong SampleMemoryLimit
-    {
-        get => SampleMemory.LimitBytes;
-        set => AudioInterop.Check(NativeMethods.acacia_audio_set_sample_memory_limit(value), "Audio sample memory limit change failed");
-    }
-
     /// <summary>Unload unpinned banks in least-recently-used order. The returned
     /// residency can exceed the target while external handles or voices retain data.</summary>
     public static unsafe AudioSampleMemory Trim(ulong targetBytes)

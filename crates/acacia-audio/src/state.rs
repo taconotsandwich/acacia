@@ -425,6 +425,10 @@ impl AudioState {
         &self.banks
     }
 
+    pub fn memory(&self) -> crate::AudioMemory {
+        self.banks.memory()
+    }
+
     /// Output activation observed from the browser context clock, updated every 100 ms.
     /// Native output is active once the stream starts; states without output report false.
     pub fn web_autoplay_resumed(&self) -> bool {

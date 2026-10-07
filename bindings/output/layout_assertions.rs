@@ -20,6 +20,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioBankInfo, residency_leases) == 12);
     assert!(std::mem::offset_of!(FfiAudioBankInfo, pinned) == 16);
     assert!(std::mem::offset_of!(FfiAudioBankInfo, unloading) == 17);
+    assert!(std::mem::size_of::<FfiAudioMemoryUsage>() == 32);
+    assert!(std::mem::offset_of!(FfiAudioMemoryUsage, limit_bytes) == 0);
+    assert!(std::mem::offset_of!(FfiAudioMemoryUsage, reserved_bytes) == 8);
+    assert!(std::mem::offset_of!(FfiAudioMemoryUsage, peak_bytes) == 16);
+    assert!(std::mem::offset_of!(FfiAudioMemoryUsage, rejected_allocations) == 24);
     assert!(std::mem::size_of::<FfiAudioReverbZone>() == 64);
     assert!(std::mem::offset_of!(FfiAudioReverbZone, center_x) == 0);
     assert!(std::mem::offset_of!(FfiAudioReverbZone, center_y) == 4);

@@ -4,10 +4,12 @@ pub use backend::{AudioBackend, AudioBackendInfo};
 mod buffering;
 pub use buffering::AudioStreamBuffering;
 mod bank;
+mod memory;
 pub use bank::{
     AudioBankAsset, AudioBankAssetKind, AudioBankId, AudioBankInfo, AudioBankLease,
     AudioBankLoadOptions, AudioBanks, AudioSampleMemory, MAX_AUDIO_BANK_ASSETS, MAX_AUDIO_BANKS,
 };
+pub use memory::{AudioMemory, AudioMemoryCategory, AudioMemoryUsage};
 #[cfg(all(target_os = "android", not(test)))]
 mod android;
 #[cfg(target_os = "ios")]

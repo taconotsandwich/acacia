@@ -48,7 +48,7 @@ impl Drop for AudioBankLease {
         bank.residency_leases -= 1;
         if bank.residency_leases == 0 && bank.unloading {
             registry.remove_bank(self.id);
-            registry.memory.collect();
+            registry.memory.samples();
         }
     }
 }

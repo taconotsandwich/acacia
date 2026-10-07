@@ -34,6 +34,15 @@ internal struct FfiAudioBankInfo
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioMemoryUsage
+{
+    public ulong LimitBytes;
+    public ulong ReservedBytes;
+    public ulong PeakBytes;
+    public ulong RejectedAllocations;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioReverbZone
 {
     public float CenterX;

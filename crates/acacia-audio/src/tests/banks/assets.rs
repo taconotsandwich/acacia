@@ -36,12 +36,12 @@ fn original_identity_resolves_after_source_handle_is_cleared_and_one_bank_unload
             .unwrap()
             .is_err()
     );
-    assert_eq!(banks.sample_memory().pcm_bytes, 64);
+    assert_eq!(banks.memory().samples().pcm_bytes, 64);
     banks.unload(second).unwrap();
     assert!(banks.resolve::<AudioClip>(&identity.to_string()).is_none());
-    assert_eq!(banks.sample_memory().pcm_bytes, 64);
+    assert_eq!(banks.memory().samples().pcm_bytes, 64);
     drop(retained);
-    assert_eq!(banks.sample_memory().pcm_bytes, 0);
+    assert_eq!(banks.memory().samples().pcm_bytes, 0);
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn conflicting_versions_and_duplicate_identity_aliases_reject_without_partial_in
             .is_err()
     );
     assert!(banks.asset_names(second).unwrap().is_empty());
-    assert_eq!(banks.sample_memory().pcm_bytes, 64);
+    assert_eq!(banks.memory().samples().pcm_bytes, 64);
     banks.unload(first).unwrap();
     banks
         .insert(second, "new", AudioBankAsset::try_from(&source).unwrap())
@@ -79,7 +79,7 @@ fn conflicting_versions_and_duplicate_identity_aliases_reject_without_partial_in
             .frames,
         32
     );
-    assert_eq!(banks.sample_memory().pcm_bytes, 128);
+    assert_eq!(banks.memory().samples().pcm_bytes, 128);
 }
 
 #[test]
@@ -158,5 +158,5 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
     let mut output = [0.0; 16];
     engine.render(&mut output, 8, 2, 48_000);
     assert!(output.iter().any(|sample| *sample > 0.0));
-    assert_eq!(banks.sample_memory().pcm_bytes, 64);
+    assert_eq!(banks.memory().samples().pcm_bytes, 64);
 }

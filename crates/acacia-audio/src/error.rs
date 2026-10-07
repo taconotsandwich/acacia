@@ -3,9 +3,13 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 pub enum AudioError {
     #[error(
-        "audio sample memory budget exceeded: requested {requested} bytes, {available} available"
+        "audio memory budget {category:?} exceeded: requested {requested} bytes, {available} available"
     )]
-    SampleMemoryBudget { requested: u64, available: u64 },
+    MemoryBudget {
+        category: Option<crate::AudioMemoryCategory>,
+        requested: u64,
+        available: u64,
+    },
 
     #[error("unsupported audio format: {0}")]
     UnsupportedFormat(String),

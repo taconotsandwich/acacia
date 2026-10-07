@@ -129,10 +129,10 @@ fn banks_ffi_preserve_clip_ownership_after_unload_and_enforce_budget() {
         let asset = make_audio_handle();
         let mut bank = 0;
         assert_eq!(create("music", Out::from(&mut bank)), StatusCode::Ok);
-        assert_eq!(acacia_audio_set_sample_memory_limit(15), StatusCode::Ok);
+        assert_eq!(acacia_audio_set_memory_limit(0, 15), StatusCode::Ok);
         assert_eq!(insert(bank, "tone", asset), StatusCode::PoolFull);
         assert_eq!(memory().pcm_bytes, 0);
-        assert_eq!(acacia_audio_set_sample_memory_limit(16), StatusCode::Ok);
+        assert_eq!(acacia_audio_set_memory_limit(0, 16), StatusCode::Ok);
         assert_eq!(insert(bank, "tone", asset), StatusCode::Ok);
         let mut info = FfiAudioBankInfo {
             id: 0,
@@ -185,10 +185,7 @@ fn banks_ffi_preserve_clip_ownership_after_unload_and_enforce_budget() {
             StatusCode::Ok
         );
         assert_eq!(size, 16);
-        assert_eq!(
-            acacia_audio_set_sample_memory_limit(0),
-            StatusCode::PoolFull
-        );
+        assert_eq!(acacia_audio_set_memory_limit(0, 0), StatusCode::PoolFull);
         assert_eq!(memory().limit_bytes, 16);
         release_asset_handle(retained).unwrap();
         assert_eq!(memory().pcm_bytes, 0);
@@ -197,7 +194,7 @@ fn banks_ffi_preserve_clip_ownership_after_unload_and_enforce_budget() {
             StatusCode::InvalidArgument
         );
         assert_eq!(info.id, bank);
-        assert_eq!(acacia_audio_set_sample_memory_limit(0), StatusCode::Ok);
+        assert_eq!(acacia_audio_set_memory_limit(0, 0), StatusCode::Ok);
     })
     .expect("no world is bound");
 }
@@ -277,7 +274,7 @@ fn banks_ffi_load_bytes_and_files_validate_options_and_leave_failed_entries_abse
     enter_world(&mut world, |_| {
         let mut id = 0;
         assert_eq!(create("load", Out::from(&mut id)), StatusCode::Ok);
-        assert_eq!(acacia_audio_set_sample_memory_limit(0), StatusCode::Ok);
+        assert_eq!(acacia_audio_set_memory_limit(0, 0), StatusCode::Ok);
         assert_eq!(load_bytes(id, 0), StatusCode::PoolFull);
         assert_eq!(memory().pcm_bytes, 0);
         assert_eq!(memory().encoded_bytes, 0);
@@ -295,7 +292,7 @@ fn banks_ffi_load_bytes_and_files_validate_options_and_leave_failed_entries_abse
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_audio_set_sample_memory_limit(32_000), StatusCode::Ok);
+        assert_eq!(acacia_audio_set_memory_limit(0, 32_000), StatusCode::Ok);
         assert_eq!(load_bytes(id, 99), StatusCode::InvalidArgument);
         assert_eq!(load_bytes(id, 0), StatusCode::Ok);
         assert_eq!(memory().pcm_bytes, 16);

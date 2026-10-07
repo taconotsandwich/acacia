@@ -43,10 +43,18 @@ public sealed class AudioBankTests
     [Fact]
     public void BankOperationsReportUnavailableRuntimeThroughTheNativeBindings()
     {
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMemory.Usage((AudioMemoryCategory)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMemory.SetLimit(1, (AudioMemoryCategory)255));
+        Assert.Throws<InvalidOperationException>(() => AudioMemory.Usage());
+        foreach (AudioMemoryCategory category in Enum.GetValues<AudioMemoryCategory>())
+        {
+            Assert.Throws<InvalidOperationException>(() => AudioMemory.Usage(category));
+            Assert.Throws<InvalidOperationException>(() => AudioMemory.SetLimit(1024, category));
+        }
         Assert.Throws<InvalidOperationException>(() => AudioBanks.Create("music"));
         Assert.Throws<InvalidOperationException>(() => AudioBanks.List());
-        Assert.Throws<InvalidOperationException>(() => AudioBanks.SampleMemory);
-        Assert.Throws<InvalidOperationException>(() => AudioBanks.SampleMemoryLimit = 1024);
+        Assert.Throws<InvalidOperationException>(() => AudioMemory.Samples);
+        Assert.Throws<InvalidOperationException>(() => AudioMemory.SetLimit(1024, AudioMemoryCategory.Samples));
         Assert.Throws<InvalidOperationException>(() => AudioBanks.Trim(0));
         var bank = new AudioBank(1);
         Assert.Throws<InvalidOperationException>(() => bank.Name);

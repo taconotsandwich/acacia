@@ -25,7 +25,7 @@ impl AudioBanks {
         source: StreamSource,
         options: AudioBankLoadOptions,
     ) -> Result<(), AudioError> {
-        self.lock().load_clip(id, name, source, options)
+        self.lock().load_clip(id, name, source, options, None)
     }
 
     /// Copy encoded input only after checking room for the copy, then perform
@@ -40,8 +40,16 @@ impl AudioBanks {
         validate_name(name)?;
         let mut registry = self.lock();
         registry.bank(id)?.can_insert(name)?;
-        registry.memory.reserve_working(bytes.len() as u64)?;
-        registry.load_clip(id, name, StreamSource::Bytes(Arc::from(bytes)), options)
+        let initial = registry
+            .memory
+            .reserve(crate::AudioMemoryCategory::Samples, bytes.len() as u64)?;
+        registry.load_clip(
+            id,
+            name,
+            StreamSource::Bytes(Arc::from(bytes)),
+            options,
+            Some(initial),
+        )
     }
 }
 
@@ -52,6 +60,7 @@ impl Registry {
         name: &str,
         source: StreamSource,
         options: AudioBankLoadOptions,
+        initial: Option<crate::memory::MemoryReservation>,
     ) -> Result<(), AudioError> {
         validate_name(name)?;
         let registry = self;
@@ -114,7 +123,7 @@ impl Registry {
             })
             .checked_add(registry.memory.untracked_bytes(&source_clip))
             .ok_or_else(|| invalid("bank load reservation overflows"))?;
-        let clip = registry.memory.allocate_clip(working, || {
+        let clip = registry.memory.allocate_clip(working, initial, move || {
             let clip = if let Some(bound) = bound {
                 buffered::decode_buffered(&mut *decoder, Some(bound))?
             } else {

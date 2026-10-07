@@ -13,7 +13,7 @@ mod dependencies;
 mod entries;
 mod loading;
 pub use asset::{AudioBankAsset, AudioBankAssetKind};
-mod memory;
+pub(crate) mod memory;
 mod residency;
 pub use loading::AudioBankLoadOptions;
 pub use memory::AudioSampleMemory;
@@ -51,7 +51,7 @@ struct Bank {
 struct Registry {
     banks: BTreeMap<AudioBankId, Bank>,
     assets: HashMap<AssetId, entries::ResidentAsset>,
-    memory: memory::SampleMemory,
+    memory: crate::AudioMemory,
     usage: u64,
 }
 
@@ -134,7 +134,7 @@ impl AudioBanks {
             return Ok(());
         }
         registry.remove_bank(id);
-        registry.memory.collect();
+        registry.memory.samples();
         Ok(())
     }
 
@@ -144,7 +144,7 @@ impl AudioBanks {
     pub fn trim(&self, target_bytes: u64) -> AudioSampleMemory {
         let mut registry = self.lock();
         loop {
-            let memory = registry.memory.collect();
+            let memory = registry.memory.samples();
             if memory.resident_bytes() <= target_bytes {
                 return memory;
             }
@@ -161,15 +161,8 @@ impl AudioBanks {
         }
     }
 
-    pub fn sample_memory(&self) -> AudioSampleMemory {
-        self.lock().memory.collect()
-    }
-
-    /// Reject a lower limit while live allocations exceed it. No bank or voice
-    /// is implicitly stopped or evicted by a budget change. Zero allows only
-    /// disk streams and sources without resident sample payloads.
-    pub fn set_sample_memory_limit(&self, bytes: u64) -> Result<(), AudioError> {
-        self.lock().memory.set_limit(bytes)
+    pub fn memory(&self) -> crate::AudioMemory {
+        self.lock().memory.clone()
     }
 
     pub(crate) fn admit<'a>(
