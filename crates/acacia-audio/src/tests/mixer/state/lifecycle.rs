@@ -159,7 +159,7 @@ fn render_chunks_callbacks_larger_than_prepared_buffers() {
         ..Default::default()
     };
     let mut mixer = MixerEngine::new_from_config(&config);
-    mixer.prepare_render(RenderLimits::new(config.buffer_size as usize, 2), 48_000);
+    mixer.prepare_render(RenderLimits::new(config.buffer_size as usize, 2), 48_000).unwrap();
 
     let frames = 32usize;
     let channels = 2usize;
@@ -203,7 +203,7 @@ fn render_matches_non_stereo_callback_sample_count() {
 
     let frames = 16usize;
     let channels = 6usize;
-    mixer.prepare_render(RenderLimits::new(frames, channels), 48_000);
+    mixer.prepare_render(RenderLimits::new(frames, channels), 48_000).unwrap();
     let clip: Arc<[f32]> = vec![0.5f32; frames].into();
     mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(17),
@@ -238,7 +238,7 @@ fn non_stereo_fade_advances_once_per_frame() {
     let mut mixer = MixerEngine::new_from_config(&config);
     let frames = 4usize;
     let channels = 6usize;
-    mixer.prepare_render(RenderLimits::new(frames, channels), 48_000);
+    mixer.prepare_render(RenderLimits::new(frames, channels), 48_000).unwrap();
     let clip: Arc<[f32]> = vec![1.0f32; frames].into();
 
     mixer.apply_command(AudioCommand::PlayVoice {
@@ -307,7 +307,7 @@ fn warmed_render_reuses_scratch_capacity() {
     mixer.advance_clock(128);
 
     let mut output = vec![0.0f32; frames * channels];
-    mixer.prepare_render(RenderLimits::new(frames, channels), output_rate);
+    mixer.prepare_render(RenderLimits::new(frames, channels), output_rate).unwrap();
     let before = mixer.render_scratch_stats();
 
     // This proves the warmed shape is allocation-stable at the container
@@ -346,7 +346,7 @@ fn warmed_render_has_zero_allocations_and_exact_buffer_contract() {
             ..VoiceStart::default()
         },
     }).unwrap();
-    mixer.prepare_render(RenderLimits::new(FRAMES, CHANNELS), SAMPLE_RATE);
+    mixer.prepare_render(RenderLimits::new(FRAMES, CHANNELS), SAMPLE_RATE).unwrap();
 
     let mut output = [SENTINEL; FRAMES + 3];
     mixer.render(&mut output, FRAMES, CHANNELS, SAMPLE_RATE);

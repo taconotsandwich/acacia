@@ -58,7 +58,7 @@ fn prepared_apply_and_render_have_no_allocations_or_deallocations_across_matrix(
                     mixer.prepare_render(
                         RenderLimits::new(MATRIX_MAX_FRAMES, MATRIX_OUTPUT_CHANNELS),
                         MATRIX_OUTPUT_RATE,
-                    );
+                    ).unwrap();
                     let mut output = vec![0.0; callback_frames * MATRIX_OUTPUT_CHANNELS];
 
                     for voice_index in 0..MATRIX_PHYSICAL_VOICES {
@@ -109,7 +109,7 @@ fn configured_maximum_physical_voices_render_without_memory_operations() {
     mixer.prepare_render(
         RenderLimits::new(MATRIX_MAX_FRAMES, MATRIX_OUTPUT_CHANNELS),
         MATRIX_OUTPUT_RATE,
-    );
+    ).unwrap();
     let clip_data: Arc<[f32]> =
         vec![0.25; MATRIX_MAX_FRAMES * MATRIX_OUTPUT_CHANNELS].into();
 

@@ -29,6 +29,7 @@ impl ReplayContext {
 }
 
 pub(super) struct GraphReplayRegistry {
+    pub(super) memory: crate::AudioMemory,
     inputs: BTreeMap<u64, GraphInputs>,
     failed: Arc<AtomicBool>,
 }
@@ -147,7 +148,10 @@ impl ReplayGraphInputs {
 }
 
 impl GraphReplayRegistry {
-    pub(super) fn new(log: &AudioCommandCaptureLog) -> Result<Self, AudioError> {
+    pub(super) fn new(
+        log: &AudioCommandCaptureLog,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, AudioError> {
         let mut layouts = BTreeMap::new();
         let mut register = |graph: &super::RecordedGraph| -> Result<(), AudioError> {
             graph.validate(log.sample_rate)?;
@@ -248,6 +252,7 @@ impl GraphReplayRegistry {
             }
         }
         Ok(Self {
+            memory: memory.clone(),
             inputs,
             failed: Arc::new(AtomicBool::new(false)),
         })

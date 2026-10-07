@@ -157,7 +157,9 @@ fn small_and_large_refills_match_buffered_duration_and_pcm() {
             let mut stream = MixerEngine::new_from_config(&AudioConfig::default());
             let mut buffer = MixerEngine::new_from_config(&AudioConfig::default());
             for engine in [&mut stream, &mut buffer] {
-                engine.prepare_render(RenderLimits::new(333, 1), 48_000);
+                engine
+                    .prepare_render(RenderLimits::new(333, 1), 48_000)
+                    .unwrap();
             }
             stream
                 .apply_command(AudioCommand::PlayStream {

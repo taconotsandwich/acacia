@@ -23,7 +23,7 @@ pub(super) fn context(run: &Run) -> ReplayContext {
         analyzers: AnalyzerReplayRegistry::new(&[], vec![], None, &crate::AudioMemory::default())
             .unwrap(),
         streams: StreamReplayRegistry::new(&[], vec![], None).unwrap(),
-        graphs: GraphReplayRegistry::new(&log).unwrap(),
+        graphs: GraphReplayRegistry::new(&log, &crate::AudioMemory::default()).unwrap(),
         schedule: crate::clock::deadline::ReplaySchedule::new(run.audio.clock_handle()),
         decision_failure: Default::default(),
     }

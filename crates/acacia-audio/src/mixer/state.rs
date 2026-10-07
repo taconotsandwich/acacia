@@ -156,58 +156,8 @@ pub struct MixerEngine {
     delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
 }
 
-#[derive(Debug, Default)]
-struct RenderScratch {
-    speaker_output: Option<crate::spatial::speaker_output::SpeakerOutput>,
-    sidechain_inputs: crate::voice::sidechain::SidechainInputs,
-    effect_modulation: crate::voice::modulation::block::ModulationBlock,
-    resample: crate::resample::ResampleScratch,
-    decoded: Vec<f32>,
-    channel_matched: Vec<f32>,
-    soundfield_decoded: Vec<f32>,
-    processed: Vec<f32>,
-    pre_fader: Vec<f32>,
-    playback_rate_source: Vec<f32>,
-    playback_rates: Vec<f64>,
-    tape_gains: Vec<f32>,
-    transpositions: Vec<f32>,
-    send_gains: Vec<[f32; reverb_zones::MAX_ROUTE_SENDS]>,
-    send_modulated: [bool; reverb_zones::MAX_ROUTE_SENDS],
-    send_buffer: Vec<f32>,
-}
-
-impl RenderScratch {
-    fn prepare(&mut self, limits: RenderLimits) {
-        self.sidechain_inputs.reserve(limits.max_frames);
-        self.effect_modulation.reserve(limits.max_frames);
-        reserve_vec_capacity(&mut self.decoded, limits.decoded_capacity());
-        let source_capacity = limits.sample_capacity().max(limits.max_frames * 4);
-        reserve_vec_capacity(&mut self.channel_matched, source_capacity);
-        reserve_vec_capacity(&mut self.soundfield_decoded, source_capacity);
-        reserve_vec_capacity(&mut self.processed, limits.sample_capacity());
-        reserve_vec_capacity(&mut self.pre_fader, limits.sample_capacity());
-        reserve_vec_capacity(&mut self.playback_rate_source, source_capacity);
-        reserve_vec_capacity(&mut self.playback_rates, limits.max_frames);
-        reserve_vec_capacity(&mut self.tape_gains, limits.max_frames);
-        reserve_vec_capacity(&mut self.transpositions, limits.max_frames);
-        self.playback_rates.clear();
-        reserve_vec_capacity(&mut self.send_gains, limits.max_frames);
-        reserve_vec_capacity(&mut self.send_buffer, limits.sample_capacity());
-        self.playback_rate_source.clear();
-        self.clear();
-    }
-
-    fn clear(&mut self) {
-        self.decoded.clear();
-        self.channel_matched.clear();
-        self.soundfield_decoded.clear();
-        self.processed.clear();
-        self.pre_fader.clear();
-        self.send_gains.clear();
-        self.send_modulated.fill(false);
-        self.send_buffer.clear();
-    }
-}
+mod scratch;
+use scratch::RenderScratch;
 
 impl MixerEngine {
     pub(crate) fn apply_runtime_update(
@@ -234,23 +184,26 @@ impl MixerEngine {
     #[cfg(any(test, feature = "test-support"))]
     pub fn new_from_config(config: &AudioConfig) -> Self {
         let diagnostics = AudioDiagnostics::default();
-        Self::new_with_diagnostics(config, diagnostics)
+        Self::new_with_diagnostics(config, diagnostics, &crate::AudioMemory::default())
+            .expect("standalone mixer storage")
     }
 
     pub(crate) fn new_with_diagnostics(
         config: &AudioConfig,
         diagnostics: AudioDiagnostics,
-    ) -> Self {
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
         let (reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
-        Self::build(config, diagnostics, reclaim_tx, Some(reclaim_rx))
+        Self::build(config, diagnostics, reclaim_tx, Some(reclaim_rx), memory)
     }
 
     pub(crate) fn new_realtime(
         config: &AudioConfig,
         diagnostics: AudioDiagnostics,
         reclaim_tx: ReclaimSender,
-    ) -> Self {
-        Self::build(config, diagnostics, reclaim_tx, None)
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        Self::build(config, diagnostics, reclaim_tx, None, memory)
     }
 
     fn build(
@@ -258,9 +211,11 @@ impl MixerEngine {
         diagnostics: AudioDiagnostics,
         reclaim_tx: ReclaimSender,
         local_reclaim_rx: Option<ReclaimReceiver>,
-    ) -> Self {
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
         let mix_layout = Arc::new(config.resolved_mix_layout(2));
         let limits = RenderLimits::new(config.buffer_size as usize, mix_layout.channels());
+        let render_scratch = RenderScratch::new(limits, memory)?;
         let master_id = BusId(0);
         let graph =
             Box::new(BusGraph::from_config(config, &limits).expect("validated audio bus graph"));
@@ -287,7 +242,7 @@ impl MixerEngine {
             render_limits: limits,
             output_sample_rate: config.sample_rate,
             mix_layout,
-            render_scratch: RenderScratch::default(),
+            render_scratch,
             spatial_voices: (0..physical_voices.clamp(1, 256))
                 .map(|_| {
                     crate::spatial::voice::SpatialVoiceState::new(
@@ -303,8 +258,8 @@ impl MixerEngine {
             default_speed_of_sound: config.speed_of_sound,
             delivery: None,
         };
-        state.prepare_render(limits, config.sample_rate);
-        state
+        state.prepare_render(limits, config.sample_rate)?;
+        Ok(state)
     }
 
     pub fn find_bus_mut(&mut self, id: BusId) -> Option<&mut Bus> {
@@ -313,10 +268,15 @@ impl MixerEngine {
 
     /// Allocate every callback buffer for the accepted source and output shape.
     /// Later renders split oversized frame counts into chunks of `max_frames`.
-    pub fn prepare_render(&mut self, limits: RenderLimits, sample_rate: u32) {
+    pub fn prepare_render(
+        &mut self,
+        limits: RenderLimits,
+        sample_rate: u32,
+    ) -> Result<(), crate::AudioError> {
+        let limits = limits.normalized();
+        self.render_scratch.prepare(limits)?;
         crate::resample::prepare_resampling();
         crate::voice::oscillator::Oscillator::prepare();
-        let limits = limits.normalized();
         if self.mix_layout.channels() != limits.out_channels {
             self.mix_layout = Arc::new(
                 crate::SpeakerLayout::for_channels(limits.out_channels as u16)
@@ -330,11 +290,11 @@ impl MixerEngine {
             }
         }
         self.graph.prepare(limits, sample_rate);
-        self.render_scratch.prepare(limits);
         self.render_scratch.speaker_output =
             crate::spatial::speaker_output::SpeakerOutput::new(&self.mix_layout);
         self.render_limits = limits;
         self.output_sample_rate = sample_rate.max(1);
+        Ok(())
     }
 
     pub(crate) fn render_resources(&self) -> crate::mixer::control::RenderResources {
@@ -432,12 +392,6 @@ impl MixerEngine {
         for spatial in &mut self.spatial_voices {
             spatial.reset();
         }
-    }
-}
-
-fn reserve_vec_capacity<T>(vec: &mut Vec<T>, capacity: usize) {
-    if vec.capacity() < capacity {
-        vec.reserve_exact(capacity - vec.len());
     }
 }
 

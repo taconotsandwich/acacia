@@ -1,0 +1,183 @@
+use super::*;
+use crate::test_allocation::measure_memory_operations;
+use crate::{AudioError, AudioMemory, AudioMemoryCategory};
+
+#[test]
+fn scratch_budget_refusal_and_unrepresentable_shapes_allocate_nothing() {
+    let memory = AudioMemory::default();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), 0).unwrap();
+    let mut result = None;
+    let operations = measure_memory_operations(|| {
+        result = Some(RenderScratch::new(RenderLimits::new(8, 2), &memory));
+    });
+    assert!(matches!(
+        result.unwrap(),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    memory.set_limit(None, u64::MAX).unwrap();
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
+        .unwrap();
+    for frames in [usize::MAX, isize::MAX as usize / 4] {
+        let mut result = None;
+        let operations = measure_memory_operations(|| {
+            result = Some(RenderScratch::new(RenderLimits::new(frames, 64), &memory));
+        });
+        assert!(matches!(
+            result.unwrap(),
+            Err(AudioError::InvalidParameter { .. })
+        ));
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+}
+
+#[test]
+fn scratch_reuses_admitted_capacity_and_retains_its_original_memory_owner() {
+    let memory = AudioMemory::default();
+    let mut scratch = RenderScratch::new(RenderLimits::new(64, 4), &memory).unwrap();
+    let retained = memory.usage(None).reserved_bytes;
+    assert!(retained > crate::resample::ResampleScratch::storage_bytes() as u64);
+    memory.set_limit(None, retained).unwrap();
+    let decoded = scratch.decoded.as_ptr();
+    let operations = measure_memory_operations(|| {
+        scratch.prepare(RenderLimits::new(64, 4)).unwrap();
+        scratch.prepare(RenderLimits::new(8, 1)).unwrap();
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(scratch.decoded.as_ptr(), decoded);
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    assert_eq!(memory.usage(None).peak_bytes, retained);
+    let observer = memory.clone();
+    drop(memory);
+    assert!(matches!(
+        scratch.prepare(RenderLimits::new(128, 4)),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    drop(scratch);
+    assert_eq!(observer.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap() {
+    let config = AudioConfig {
+        buffer_size: 8,
+        physical_voices: 1,
+        virtual_voices: 4,
+        ..Default::default()
+    };
+    let memory = AudioMemory::default();
+    let mut mixer =
+        MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
+    let mut reference = MixerEngine::new_from_config(&config);
+    let samples: Arc<[f32]> = (0..128)
+        .map(|sample| (sample as f32 * 0.07).sin())
+        .collect();
+    apply_test_voice(&mut mixer, 1, BusId(0), Arc::clone(&samples), None);
+    apply_test_voice(&mut reference, 1, BusId(0), samples, None);
+    let mut actual = [0.0; 16];
+    let mut expected = [0.0; 16];
+    mixer.render(&mut actual, 8, 2, 48_000);
+    reference.render(&mut expected, 8, 2, 48_000);
+    assert_eq!(actual, expected);
+    let retained = memory.usage(None).reserved_bytes;
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), retained)
+        .unwrap();
+    let limits = mixer.render_limits;
+    let rate = mixer.output_sample_rate;
+    let layout = Arc::clone(&mixer.mix_layout);
+    let clock = mixer.clock.current_samples();
+    let required = match mixer.prepare_render(RenderLimits::new(128, 4), 24_000) {
+        Err(AudioError::MemoryBudget { requested, .. }) => requested,
+        result => panic!("expected budget refusal: {result:?}"),
+    };
+    assert_eq!(mixer.render_limits, limits);
+    assert_eq!(mixer.output_sample_rate, rate);
+    assert!(Arc::ptr_eq(&mixer.mix_layout, &layout));
+    assert_eq!(mixer.clock.current_samples(), clock);
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    mixer.render(&mut actual, 8, 2, 48_000);
+    reference.render(&mut expected, 8, 2, 48_000);
+    assert_eq!(actual, expected);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), retained + required)
+        .unwrap();
+    mixer
+        .prepare_render(RenderLimits::new(128, 4), 24_000)
+        .unwrap();
+    assert_eq!(memory.usage(None).reserved_bytes, required);
+    assert_eq!(memory.usage(None).peak_bytes, retained + required);
+    drop(mixer);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+fn clip() -> crate::AudioClip {
+    crate::AudioClip::buffered(Arc::from([0.25; 128]), 48_000, 1, 128, 128.0 / 48_000.0)
+}
+
+#[test]
+fn graph_clip_admits_scratch_before_opening_its_source_and_releases_on_source_failure() {
+    let memory = AudioMemory::default();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), 0).unwrap();
+    let opened = std::cell::Cell::new(false);
+    let result = GraphClip::with_source(&clip(), 48_000, false, true, &memory, || {
+        opened.set(true);
+        Err(AudioError::NoVoiceSlot)
+    });
+    assert!(matches!(result, Err(AudioError::MemoryBudget { .. })));
+    assert!(!opened.get());
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
+        .unwrap();
+    let result = GraphClip::with_source(&clip(), 48_000, false, true, &memory, || {
+        opened.set(true);
+        Err(AudioError::NoVoiceSlot)
+    });
+    assert!(matches!(result, Err(AudioError::NoVoiceSlot)));
+    assert!(opened.get());
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
+    use crate::{GraphPin, SourceGraphDefinition, SourceGraphNodeKind};
+    let mut definition = SourceGraphDefinition::default();
+    definition
+        .node(
+            1,
+            SourceGraphNodeKind::Clip {
+                clip: "tone".into(),
+                channels: 1,
+                looping: false,
+                autoplay: true,
+            },
+        )
+        .output("audio", GraphPin::new(1, "audio"));
+    let graph = definition
+        .prepare(48_000, Default::default(), |_| Some(Arc::new(clip())))
+        .unwrap();
+    let memory = AudioMemory::default();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), 0).unwrap();
+    assert!(matches!(
+        graph.0.instantiate(None, &memory),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
+        .unwrap();
+    let mut renderer = graph.0.instantiate(None, &memory).unwrap();
+    assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
+    let operations = measure_memory_operations(|| {
+        for sample in 0..64 {
+            let (output, _, _) = renderer.sample(sample, 1.0);
+            assert!(output[0].is_finite());
+        }
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    drop(renderer);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}

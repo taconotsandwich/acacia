@@ -48,7 +48,9 @@ impl Harness {
         let mut mixer = AudioMixer::new(&audio, &config).unwrap();
         mixer.resources.limits = RenderLimits::new(4, layout.channels());
         let mut engine = MixerEngine::new_from_config(&config);
-        engine.prepare_render(RenderLimits::new(4, layout.channels()), 1_000);
+        engine
+            .prepare_render(RenderLimits::new(4, layout.channels()), 1_000)
+            .unwrap();
         engine.clock = audio.clock_handle();
         Self {
             audio,
@@ -296,7 +298,9 @@ fn compensation_disables_for_a_changed_output_format() {
     let mut h = Harness::new();
     h.mixer.set_latency_compensation(8).unwrap();
     h.drain();
-    h.engine.prepare_render(RenderLimits::new(4, 2), 1_000);
+    h.engine
+        .prepare_render(RenderLimits::new(4, 2), 1_000)
+        .unwrap();
     let mut output = [0.0; 8];
     h.engine.render(&mut output, 4, 2, 1_000);
     assert_eq!(
@@ -434,7 +438,9 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
     use std::sync::Arc;
     let mut h = Harness::with_layout(SpeakerLayout::stereo());
     h.mixer.resources.limits = RenderLimits::new(4, 2);
-    h.engine.prepare_render(RenderLimits::new(4, 2), 1_000);
+    h.engine
+        .prepare_render(RenderLimits::new(4, 2), 1_000)
+        .unwrap();
     h.mixer.set_latency_compensation(8).unwrap();
     let counts = Arc::new(Counters::default());
     let factory = spatial_factory(&counts);

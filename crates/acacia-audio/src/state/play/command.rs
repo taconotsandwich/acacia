@@ -115,7 +115,7 @@ impl AudioState {
                 memory: &memory,
                 buffers: self.stream_buffers(),
             });
-        let mut renderer = graph.0.instantiate(context)?;
+        let mut renderer = graph.0.instantiate(context, &memory)?;
         renderer
             .control
             .as_mut()

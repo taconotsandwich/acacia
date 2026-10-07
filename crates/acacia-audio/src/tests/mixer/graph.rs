@@ -347,7 +347,9 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
 fn bus_fade_commands_reach_the_fader_at_exact_sample_positions() {
     let config = config(vec![bus("A")]);
     let mut engine = MixerEngine::new_from_config(&config);
-    engine.prepare_render(RenderLimits::new(4, 1), 1000);
+    engine
+        .prepare_render(RenderLimits::new(4, 1), 1000)
+        .unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: VoiceId(1),

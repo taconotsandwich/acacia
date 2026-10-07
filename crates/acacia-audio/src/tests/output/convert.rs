@@ -48,7 +48,9 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                 &config,
                 AudioDiagnostics::default(),
                 reclaim_tx,
-            );
+                &control.memory,
+            )
+            .unwrap();
             let (mut producer, mut consumer, clock) = RenderProducer::new(
                 mixer,
                 receiver,
@@ -139,8 +141,13 @@ fn bridge(
     let (reclaim_tx, reclaim_rx) = crate::mixer::reclaim::reclaim_channel(2);
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
-    let mixer =
-        crate::mixer::MixerEngine::new_realtime(&config, AudioDiagnostics::default(), reclaim_tx);
+    let mixer = crate::mixer::MixerEngine::new_realtime(
+        &config,
+        AudioDiagnostics::default(),
+        reclaim_tx,
+        &control.memory,
+    )
+    .unwrap();
     let (mut producer, mut consumer, clock) = RenderProducer::new(
         mixer,
         receiver,

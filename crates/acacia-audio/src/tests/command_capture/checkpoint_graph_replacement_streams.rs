@@ -31,11 +31,18 @@ fn renderer(rate: u32) -> (Box<GraphRenderer>, StreamingVoiceProducer) {
     let mut renderer = source
         .0
         .instantiate_clips(&mut |_, clip, looping, autoplay| {
-            crate::mixer::state::GraphClip::with_source(clip, 48000, looping, autoplay, || {
-                Ok(crate::mixer::state::VoiceSampleSource::Stream(
-                    stream.take().unwrap().claim(),
-                ))
-            })
+            crate::mixer::state::GraphClip::with_source(
+                clip,
+                48000,
+                looping,
+                autoplay,
+                &crate::AudioMemory::default(),
+                || {
+                    Ok(crate::mixer::state::VoiceSampleSource::Stream(
+                        stream.take().unwrap().claim(),
+                    ))
+                },
+            )
         })
         .unwrap();
     renderer.control.take();

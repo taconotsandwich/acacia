@@ -56,7 +56,9 @@ fn open(
 
 fn engine() -> MixerEngine {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    engine.prepare_render(RenderLimits::new(64, 1), RATE);
+    engine
+        .prepare_render(RenderLimits::new(64, 1), RATE)
+        .unwrap();
     engine
 }
 

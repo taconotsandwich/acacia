@@ -14,7 +14,7 @@ impl ModulationBlock {
     pub(crate) fn reserve(&mut self, frames: usize) {
         if self.values.capacity() < frames {
             self.values
-                .reserve(frames.saturating_sub(self.values.len()));
+                .reserve_exact(frames.saturating_sub(self.values.len()));
         }
     }
 

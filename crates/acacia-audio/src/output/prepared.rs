@@ -84,7 +84,7 @@ impl RenderProducer {
         mixer.prepare_render(
             crate::RenderLimits::new(max_frames, channels),
             config.sample_rate,
-        );
+        )?;
         let mix_layout = mixer.render_resources().mix_layout;
         let clock = mixer.clock_handle();
         mixer.clock = Arc::new(clock.render_clock());

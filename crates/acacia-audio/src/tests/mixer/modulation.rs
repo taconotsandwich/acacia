@@ -50,7 +50,9 @@ impl Harness {
         let (tx, rx) = crossbeam_channel::bounded(capacity);
         let audio = AudioState::new(tx, &config);
         let mut engine = MixerEngine::new_from_config(&config);
-        engine.prepare_render(crate::mixer::RenderLimits::new(4, 1), 1000);
+        engine
+            .prepare_render(crate::mixer::RenderLimits::new(4, 1), 1000)
+            .unwrap();
         engine.clock = audio.clock_handle();
         let mixer = AudioMixer::new(&audio, &config).unwrap();
         let mut result = Self {

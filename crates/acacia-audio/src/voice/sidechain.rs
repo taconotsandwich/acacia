@@ -10,7 +10,7 @@ impl SidechainInputs {
     pub(crate) fn reserve(&mut self, frames: usize) {
         if self.levels.capacity() < frames {
             self.levels
-                .reserve(frames.saturating_sub(self.levels.len()));
+                .reserve_exact(frames.saturating_sub(self.levels.len()));
         }
     }
 

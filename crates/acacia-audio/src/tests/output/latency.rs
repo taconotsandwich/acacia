@@ -212,9 +212,13 @@ fn output_pcm_uses_the_runtime_budget_and_preserves_replacement_state_on_refusal
     )
     .unwrap();
     let before = control.memory.usage(None).reserved_bytes;
+    let streams = control
+        .memory
+        .usage(Some(crate::AudioMemoryCategory::Streams))
+        .reserved_bytes;
     control
         .memory
-        .set_limit(Some(crate::AudioMemoryCategory::Streams), before)
+        .set_limit(Some(crate::AudioMemoryCategory::Streams), streams)
         .unwrap();
     let error =
         match crate::device_pcm::DevicePcm::new(1, cpal::SampleFormat::I16, Some(&consumer.memory))

@@ -42,6 +42,7 @@ include!("stop_at.rs");
 
 mod automation;
 mod groups;
+mod memory;
 mod time_stretch;
 
 #[cfg(all(feature = "wav", not(target_arch = "wasm32")))]

@@ -57,7 +57,9 @@ fn prefetched_loops_key_off_into_the_outro_without_allocating_or_using_an_extra_
     let mut set = StreamSet::new(1, AudioDiagnostics::default());
     let count = Arc::new(AtomicUsize::new(0));
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    engine.prepare_render(RenderLimits::new(64, 1), 1_000);
+    engine
+        .prepare_render(RenderLimits::new(64, 1), 1_000)
+        .unwrap();
     engine
         .apply_command(paired_voice(&mut set, &count, 1_000, 8..16, 0))
         .unwrap();
@@ -117,8 +119,12 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                 let count = Arc::new(AtomicUsize::new(0));
                 let mut stream = MixerEngine::new_from_config(&AudioConfig::default());
                 let mut buffer = MixerEngine::new_from_config(&AudioConfig::default());
-                stream.prepare_render(RenderLimits::new(7, 1), output_rate);
-                buffer.prepare_render(RenderLimits::new(7, 1), output_rate);
+                stream
+                    .prepare_render(RenderLimits::new(7, 1), output_rate)
+                    .unwrap();
+                buffer
+                    .prepare_render(RenderLimits::new(7, 1), output_rate)
+                    .unwrap();
                 let mut command =
                     paired_voice(&mut set, &count, source_rate, region.clone(), start);
                 let AudioCommand::PlayStream { start: options, .. } = &mut command else {
@@ -213,7 +219,9 @@ fn a_loop_end_more_than_two_to_the_thirty_second_frames_ahead_decodes_to_the_cli
     let mut set = StreamSet::new(1, AudioDiagnostics::default());
     let count = Arc::new(AtomicUsize::new(0));
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    engine.prepare_render(RenderLimits::new(64, 1), 1_000);
+    engine
+        .prepare_render(RenderLimits::new(64, 1), 1_000)
+        .unwrap();
     // The loop end lies 2^32 + 8 frames past the decoder, so a span cut to
     // 32 bits would stop the 32-frame clip after 8 frames.
     engine

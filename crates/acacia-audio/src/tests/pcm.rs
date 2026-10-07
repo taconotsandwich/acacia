@@ -142,7 +142,9 @@ fn bus_subscribers_observe_post_fader_pcm_independently_without_callback_allocat
         ..Default::default()
     };
     let mut engine = MixerEngine::new_from_config(&config);
-    engine.prepare_render(RenderLimits::new(4, 2), 1000);
+    engine
+        .prepare_render(RenderLimits::new(4, 2), 1000)
+        .unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: VoiceId(1),

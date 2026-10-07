@@ -37,7 +37,17 @@ fn replay_buffer_admission_uses_the_supplied_owner_and_rolls_back_rejected_creat
     memory
         .set_limit(Some(AudioMemoryCategory::Streams), u64::MAX)
         .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), 0).unwrap();
+    assert!(matches!(
+        AudioCommandReplay::new(log.clone(), &memory),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
+        .unwrap();
     let mut first = AudioCommandReplay::new(log.clone(), &memory).unwrap();
+    assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
     let reserved = memory
         .usage(Some(AudioMemoryCategory::Streams))
         .reserved_bytes;

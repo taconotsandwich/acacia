@@ -22,7 +22,9 @@ pub(super) fn prepare(
     let channels = config.resolved_mix_layout(device_channels).channels();
     let (commands, receiver) = runtime_channel(config.command_queue_capacity);
     let (reclaim, reclaims) = reclaim_channel(config.virtual_voices as usize);
-    let mut mixer = MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim);
+    let mut mixer =
+        MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim, &control.memory)
+            .map_err(|error| error.to_string())?;
     if let Some(clock) = clock {
         mixer.clock = clock;
     }

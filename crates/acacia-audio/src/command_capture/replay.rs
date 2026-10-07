@@ -45,7 +45,7 @@ impl AudioCommandReplay {
             crate::AudioMemoryCategory::Streams,
             (samples * size_of::<f32>()) as u64,
         )?;
-        let graphs = super::graph_replay::GraphReplayRegistry::new(&log)?;
+        let graphs = super::graph_replay::GraphReplayRegistry::new(&log, memory)?;
         let initial = log.checkpoint.take().expect("validated checkpoint");
         let base = initial.position;
         let analyzers = super::analyzers::AnalyzerReplayRegistry::new(
@@ -86,8 +86,8 @@ impl AudioCommandReplay {
             commands.push_back((at, record.command, rejected));
         }
         let rate = config.sample_rate;
-        let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default());
-        mixer.prepare_render(initial.limits, rate);
+        let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), memory)?;
+        mixer.prepare_render(initial.limits, rate)?;
         let schedule =
             crate::clock::deadline::ReplaySchedule::new(std::sync::Arc::clone(&mixer.clock));
         let mut context = super::graph_replay::ReplayContext {

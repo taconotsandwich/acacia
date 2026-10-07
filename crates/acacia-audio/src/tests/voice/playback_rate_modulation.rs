@@ -378,7 +378,9 @@ fn measure_playback_rate_modulation_callback_cost() {
 #[test]
 fn maximum_rate_and_channel_playback_rate_blocks_keep_fixed_render_capacity() {
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
-    mixer.prepare_render(crate::mixer::RenderLimits::new(512, 8), 48_000);
+    mixer
+        .prepare_render(crate::mixer::RenderLimits::new(512, 8), 48_000)
+        .unwrap();
     let mut start = VoiceStart {
         looping: true,
         ..Default::default()

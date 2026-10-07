@@ -38,7 +38,9 @@ impl Fixture {
         let (sender, commands) = crossbeam_channel::bounded(capacity);
         let mut audio = AudioState::new(sender, &config);
         let mut engine = MixerEngine::new_from_config(&config);
-        engine.prepare_render(crate::mixer::RenderLimits::new(64, 1), RATE);
+        engine
+            .prepare_render(crate::mixer::RenderLimits::new(64, 1), RATE)
+            .unwrap();
         let runtime = crate::state::AudioRuntimeControl::new(Default::default());
         runtime.set_render_resources(&engine);
         audio.runtime_control = Some(runtime);

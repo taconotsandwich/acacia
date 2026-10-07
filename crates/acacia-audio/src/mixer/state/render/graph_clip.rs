@@ -20,8 +20,9 @@ impl GraphClip {
         looping: bool,
         autoplay: bool,
         streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
+        memory: &crate::AudioMemory,
     ) -> Result<Self, AudioError> {
-        Self::with_source(clip, sample_rate, looping, autoplay, || {
+        Self::with_source(clip, sample_rate, looping, autoplay, memory, || {
             Ok(match &clip.data {
                 AudioClipData::Buffer(data) => VoiceSampleSource::Buffer(Arc::clone(data)),
                 AudioClipData::Streaming { .. } => {
@@ -47,18 +48,17 @@ impl GraphClip {
         sample_rate: u32,
         looping: bool,
         autoplay: bool,
+        memory: &crate::AudioMemory,
         source: impl FnOnce() -> Result<VoiceSampleSource, AudioError>,
     ) -> Result<Self, AudioError> {
         crate::state::validate_clip(clip, sample_rate)?;
+        let scratch = RenderScratch::new(RenderLimits::new(1, usize::from(clip.channels)), memory)?;
         let default_mix_matrix = crate::ChannelMixMatrix::for_layouts(
             &clip.speaker_layout()?,
             &crate::SpeakerLayout::for_channels(clip.channels)?,
         );
         let source = source()?;
         let looping = looping && matches!(source, VoiceSampleSource::Buffer(_));
-        crate::resample::prepare_resampling();
-        let mut scratch = RenderScratch::default();
-        scratch.prepare(RenderLimits::new(1, usize::from(clip.channels)));
         let voice = ActiveVoice::new(
             VoiceId(0),
             source,

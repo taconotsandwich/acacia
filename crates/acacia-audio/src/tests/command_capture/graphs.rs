@@ -247,8 +247,11 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     // This test drives the graph between admissions without a mixer callback.
     // The graph registry needs the already captured construction recipe.
     log.commands[0].disposition = AudioCommandDisposition::Dispatched;
-    let mut registry =
-        crate::command_capture::graph_replay::GraphReplayRegistry::new(&log).unwrap();
+    let mut registry = crate::command_capture::graph_replay::GraphReplayRegistry::new(
+        &log,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let mut streams =
         crate::command_capture::stream::StreamReplayRegistry::new(&log.commands, Vec::new(), None)
             .unwrap();

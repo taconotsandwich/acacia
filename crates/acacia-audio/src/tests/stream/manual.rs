@@ -24,8 +24,24 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
     };
     let (streamed, samples) = clip(4096, 44_100);
     let buffered = AudioClip::buffered(samples.into(), 44_100, 1, 4096, 4096.0 / 44_100.0);
-    let mut streamed = GraphClip::new(&streamed, 48_000, false, true, Some(context)).unwrap();
-    let mut buffered = GraphClip::new(&buffered, 48_000, false, true, None).unwrap();
+    let mut streamed = GraphClip::new(
+        &streamed,
+        48_000,
+        false,
+        true,
+        Some(context),
+        context.memory,
+    )
+    .unwrap();
+    let mut buffered = GraphClip::new(
+        &buffered,
+        48_000,
+        false,
+        true,
+        None,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     for _ in 0..3 {
         streamed.restart();
         buffered.restart();

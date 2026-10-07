@@ -93,7 +93,9 @@ fn manual_round_trip_preserves_partial_blocks_and_the_realtime_callback_contract
 fn output_control_refusal_releases_prepared_work_without_changing_clock_mode() {
     let (producer, consumer, _sender, control, clock) = bridge();
     let memory = control.memory.clone();
-    let before = memory.usage(None).reserved_bytes;
+    let before = memory
+        .usage(Some(crate::AudioMemoryCategory::Streams))
+        .reserved_bytes;
     memory
         .set_limit(Some(crate::AudioMemoryCategory::Streams), before)
         .unwrap();

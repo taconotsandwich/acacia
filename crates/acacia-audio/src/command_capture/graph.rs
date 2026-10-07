@@ -151,19 +151,26 @@ impl RecordedGraph {
         let mut nodes: BTreeMap<_, _> = self.clip_nodes.into_iter().collect();
         let mut renderer = Box::new(graph.0.instantiate_clips(
             &mut |id, clip, looping, autoplay| {
-                crate::mixer::state::GraphClip::with_source(clip, rate, looping, autoplay, || {
-                    Ok(match &clip.data {
-                        AudioClipData::Buffer(samples) => {
-                            crate::mixer::state::VoiceSampleSource::Buffer(Arc::clone(samples))
-                        }
-                        AudioClipData::Streaming { .. } => nodes
-                            .remove(&id)
-                            .ok_or_else(|| {
-                                super::replay::invalid("missing recorded graph node source")
-                            })?
-                            .prepare(streams)?,
-                    })
-                })
+                crate::mixer::state::GraphClip::with_source(
+                    clip,
+                    rate,
+                    looping,
+                    autoplay,
+                    &graphs.memory,
+                    || {
+                        Ok(match &clip.data {
+                            AudioClipData::Buffer(samples) => {
+                                crate::mixer::state::VoiceSampleSource::Buffer(Arc::clone(samples))
+                            }
+                            AudioClipData::Streaming { .. } => nodes
+                                .remove(&id)
+                                .ok_or_else(|| {
+                                    super::replay::invalid("missing recorded graph node source")
+                                })?
+                                .prepare(streams)?,
+                        })
+                    },
+                )
             },
         )?);
         if !nodes.is_empty() {

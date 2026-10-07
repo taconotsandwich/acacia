@@ -183,11 +183,18 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
         let mut renderer = source
             .0
             .instantiate_clips(&mut |_, clip, looping, autoplay| {
-                crate::mixer::state::GraphClip::with_source(clip, 48000, looping, autoplay, || {
-                    Ok(crate::mixer::state::VoiceSampleSource::Buffer(Arc::clone(
-                        &data,
-                    )))
-                })
+                crate::mixer::state::GraphClip::with_source(
+                    clip,
+                    48000,
+                    looping,
+                    autoplay,
+                    &crate::AudioMemory::default(),
+                    || {
+                        Ok(crate::mixer::state::VoiceSampleSource::Buffer(Arc::clone(
+                            &data,
+                        )))
+                    },
+                )
             })
             .unwrap();
         renderer.control.take();
@@ -261,11 +268,18 @@ fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings
     let mut renderer = source
         .0
         .instantiate_clips(&mut |_, clip, looping, autoplay| {
-            crate::mixer::state::GraphClip::with_source(clip, 48000, looping, autoplay, || {
-                Ok(crate::mixer::state::VoiceSampleSource::Stream(
-                    stream.take().unwrap().claim(),
-                ))
-            })
+            crate::mixer::state::GraphClip::with_source(
+                clip,
+                48000,
+                looping,
+                autoplay,
+                &crate::AudioMemory::default(),
+                || {
+                    Ok(crate::mixer::state::VoiceSampleSource::Stream(
+                        stream.take().unwrap().claim(),
+                    ))
+                },
+            )
         })
         .unwrap();
     renderer.control.take();

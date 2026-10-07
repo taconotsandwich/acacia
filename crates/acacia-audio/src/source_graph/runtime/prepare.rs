@@ -197,9 +197,10 @@ impl Program {
     pub(crate) fn instantiate(
         self: &Arc<Self>,
         streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
+        memory: &crate::AudioMemory,
     ) -> Result<GraphRenderer, crate::AudioError> {
         self.instantiate_clips(&mut |_, clip, looping, autoplay| {
-            crate::mixer::state::GraphClip::new(clip, self.rate, looping, autoplay, streams)
+            crate::mixer::state::GraphClip::new(clip, self.rate, looping, autoplay, streams, memory)
         })
     }
 
@@ -278,7 +279,9 @@ fn node_state(
             ..
         } => NodeState::Clip(Box::new(
             prepare_clip(id, &clips[clip], *looping, *autoplay).map_err(|error| match error {
-                crate::AudioError::NoVoiceSlot | crate::AudioError::CommandQueueFull => error,
+                crate::AudioError::NoVoiceSlot
+                | crate::AudioError::CommandQueueFull
+                | crate::AudioError::MemoryBudget { .. } => error,
                 _ => fail(error.to_string()),
             })?,
         )),

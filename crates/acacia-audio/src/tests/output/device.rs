@@ -75,7 +75,9 @@ fn bridge() -> (
     let control = AudioRuntimeControl::new(Default::default());
     control.begin_generation();
     let diagnostics = AudioDiagnostics::default();
-    let mixer = MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim_tx);
+    let mixer =
+        MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim_tx, &control.memory)
+            .unwrap();
     let (mut producer, consumer, clock) =
         prepared::RenderProducer::new(mixer, receiver, reclaim_rx, control.clone(), &config, 8, 1)
             .unwrap();

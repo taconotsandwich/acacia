@@ -41,7 +41,9 @@ impl Harness {
         let (tx, rx) = crossbeam_channel::bounded(32);
         let mut audio = AudioState::new(tx, &config);
         let mut engine = MixerEngine::new_from_config(&config);
-        engine.prepare_render(crate::mixer::RenderLimits::new(4, 1), 1000);
+        engine
+            .prepare_render(crate::mixer::RenderLimits::new(4, 1), 1000)
+            .unwrap();
         let runtime = crate::state::AudioRuntimeControl::new(Default::default());
         runtime.set_render_resources(&engine);
         audio.runtime_control = Some(runtime);

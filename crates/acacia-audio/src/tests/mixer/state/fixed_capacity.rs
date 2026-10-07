@@ -224,7 +224,7 @@ fn finished_voice_is_reclaimed_only_when_the_game_thread_drains() {
     // The first game-thread mutex lock may initialize platform storage. Warm
     // that receiver before measuring callback work and steady-state draining.
     assert_eq!(mixer.drain_reclaims(), 0);
-    mixer.prepare_render(RenderLimits::new(8, 1), 48_000);
+    mixer.prepare_render(RenderLimits::new(8, 1), 48_000).unwrap();
     mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(11),
         source: VoiceSource::Buffer,
@@ -290,7 +290,8 @@ fn disconnected_reclaimer_keeps_payloads_off_the_callback_destructor_path() {
     drop(receiver);
     let mut mixer = MixerEngine::new_realtime(
         &fixed_capacity_config(1), AudioDiagnostics::default(), sender,
-    );
+        &crate::AudioMemory::default(),
+    ).unwrap();
     let mut commands: Vec<_> = (0..100)
         .map(|_| Some(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0)))
         .collect();
@@ -314,7 +315,7 @@ fn disconnected_reclaimer_keeps_payloads_off_the_callback_destructor_path() {
 #[test]
 fn scheduled_voice_starts_at_its_exact_sample_inside_a_callback() {
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
-    mixer.prepare_render(RenderLimits::new(512, 1), 48_000);
+    mixer.prepare_render(RenderLimits::new(512, 1), 48_000).unwrap();
     mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(21),
         source: VoiceSource::Buffer,
@@ -350,10 +351,10 @@ fn buffered_resampling_is_independent_of_render_chunk_size() {
         start: VoiceStart::default(),
     };
     let mut small_chunks = MixerEngine::new_from_config(&config);
-    small_chunks.prepare_render(RenderLimits::new(8, 1), 48_000);
+    small_chunks.prepare_render(RenderLimits::new(8, 1), 48_000).unwrap();
     small_chunks.apply_command(command(1)).unwrap();
     let mut whole_callback = MixerEngine::new_from_config(&config);
-    whole_callback.prepare_render(RenderLimits::new(512, 1), 48_000);
+    whole_callback.prepare_render(RenderLimits::new(512, 1), 48_000).unwrap();
     whole_callback.apply_command(command(2)).unwrap();
 
     let mut chunked_output = [0.0; 512];

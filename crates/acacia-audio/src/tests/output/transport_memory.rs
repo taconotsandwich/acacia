@@ -38,8 +38,11 @@ fn refused_transport_growth_preserves_queued_pcm_and_retries_after_budget_increa
     producer.pump();
     let memory = control.memory.clone();
     let before = memory.usage(None).reserved_bytes;
+    let streams = memory
+        .usage(Some(AudioMemoryCategory::Streams))
+        .reserved_bytes;
     memory
-        .set_limit(Some(AudioMemoryCategory::Streams), before)
+        .set_limit(Some(AudioMemoryCategory::Streams), streams)
         .unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(

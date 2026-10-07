@@ -194,7 +194,9 @@ fn solo_uses_layout_indices_for_sparse_ids_and_the_last_supported_bus() {
 fn solo_discards_excluded_delay_history_and_callback_changes_do_not_allocate() {
     let config = config(vec![bus("A")]);
     let mut engine = MixerEngine::new_from_config(&config);
-    engine.prepare_render(RenderLimits::new(4, 1), 1000);
+    engine
+        .prepare_render(RenderLimits::new(4, 1), 1000)
+        .unwrap();
     let compensation = crate::mixer::compensation::LatencyCompensation::new(
         8,
         &crate::SpeakerLayout::mono(),

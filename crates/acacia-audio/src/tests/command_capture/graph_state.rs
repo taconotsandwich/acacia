@@ -64,7 +64,10 @@ fn round_trip(source: &SourceGraph, mut original: GraphRenderer) {
         assert_eq!(original.write_snapshot(&mut writer).unwrap(), size);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    let mut restored = source.0.instantiate(None).unwrap();
+    let mut restored = source
+        .0
+        .instantiate(None, &crate::AudioMemory::default())
+        .unwrap();
     restored.load_snapshot(&bytes).unwrap();
     for sample in 271..2501 {
         if sample == 2101 {
@@ -87,7 +90,7 @@ fn round_trip(source: &SourceGraph, mut original: GraphRenderer) {
         assert!(
             source
                 .0
-                .instantiate(None)
+                .instantiate(None, &crate::AudioMemory::default())
                 .unwrap()
                 .load_snapshot(invalid)
                 .is_err()
@@ -105,7 +108,13 @@ fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect(
         Waveform::Noise,
     ] {
         let source = prepare(&oscillator(waveform));
-        round_trip(&source, source.0.instantiate(None).unwrap());
+        round_trip(
+            &source,
+            source
+                .0
+                .instantiate(None, &crate::AudioMemory::default())
+                .unwrap(),
+        );
     }
     for kind in DspEffectKind::ALL {
         let Ok(effect) = DspEffectConfig::for_kind(kind) else {
@@ -123,7 +132,13 @@ fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect(
         definition.outputs.clear();
         definition.output("audio", GraphPin::new(3, "audio"));
         let source = prepare(&definition);
-        round_trip(&source, source.0.instantiate(None).unwrap());
+        round_trip(
+            &source,
+            source
+                .0
+                .instantiate(None, &crate::AudioMemory::default())
+                .unwrap(),
+        );
     }
 }
 
@@ -184,7 +199,13 @@ fn command_capture_graph_history_preserves_typed_delays_hold_and_trigger_phase()
     definition.outputs.clear();
     definition.output("audio", GraphPin::new(7, "out"));
     let source = prepare(&definition);
-    round_trip(&source, source.0.instantiate(None).unwrap());
+    round_trip(
+        &source,
+        source
+            .0
+            .instantiate(None, &crate::AudioMemory::default())
+            .unwrap(),
+    );
 }
 
 #[test]
@@ -217,8 +238,17 @@ fn command_capture_graph_history_preserves_fractional_clips_grains_and_tail_drai
         );
         definition.output("audio", GraphPin::new(1, "audio"));
         let source = prepare(&definition);
-        round_trip(&source, source.0.instantiate(None).unwrap());
-        let mut draining = source.0.instantiate(None).unwrap();
+        round_trip(
+            &source,
+            source
+                .0
+                .instantiate(None, &crate::AudioMemory::default())
+                .unwrap(),
+        );
+        let mut draining = source
+            .0
+            .instantiate(None, &crate::AudioMemory::default())
+            .unwrap();
         for sample in 0..193 {
             draining.sample(sample, 1.0);
         }
@@ -262,7 +292,10 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
 #[test]
 fn command_capture_graph_history_preserves_pending_controls_without_releasing_credits() {
     let source = prepare(&oscillator(Waveform::Sine));
-    let mut renderer = source.0.instantiate(None).unwrap();
+    let mut renderer = source
+        .0
+        .instantiate(None, &crate::AudioMemory::default())
+        .unwrap();
     renderer.sample(0, 1.0);
     renderer
         .control
@@ -314,11 +347,18 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
     let mut renderer = source
         .0
         .instantiate_clips(&mut |_, clip, looping, autoplay| {
-            crate::mixer::state::GraphClip::with_source(clip, 48000, looping, autoplay, || {
-                Ok(crate::mixer::state::VoiceSampleSource::Stream(
-                    stream.take().unwrap().claim(),
-                ))
-            })
+            crate::mixer::state::GraphClip::with_source(
+                clip,
+                48000,
+                looping,
+                autoplay,
+                &crate::AudioMemory::default(),
+                || {
+                    Ok(crate::mixer::state::VoiceSampleSource::Stream(
+                        stream.take().unwrap().claim(),
+                    ))
+                },
+            )
         })
         .unwrap();
     renderer.control.take();

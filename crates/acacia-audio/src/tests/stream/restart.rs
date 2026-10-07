@@ -117,7 +117,8 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
         },
     };
     let (clip, expected) = clip(500, 1000);
-    let mut source = GraphClip::new(&clip, 1000, false, true, Some(context)).unwrap();
+    let mut source =
+        GraphClip::new(&clip, 1000, false, true, Some(context), context.memory).unwrap();
     // Retrigger before the worker can acknowledge every request. Each opening
     // must remain available even when several intermediate replies are stale.
     for _ in 0..12 {
@@ -181,7 +182,8 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
     };
     for frames in [0, 7, 100, 213] {
         let (clip, expected) = clip(frames, 1000);
-        let mut source = GraphClip::new(&clip, 1000, true, true, Some(context)).unwrap();
+        let mut source =
+            GraphClip::new(&clip, 1000, true, true, Some(context), context.memory).unwrap();
         let mut rendered = 0;
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while rendered < frames * 3 {
@@ -315,8 +317,24 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
     let (streamed, samples) = clip(2000, 44_100);
     let buffered = AudioClip::buffered(samples.into(), 44_100, 1, 2000, 2000.0 / 44_100.0);
     for playback_rate in [0.5, 1.0, 1.5, 4.0] {
-        let mut streamed = GraphClip::new(&streamed, 48_000, false, true, Some(context)).unwrap();
-        let mut buffered = GraphClip::new(&buffered, 48_000, false, true, None).unwrap();
+        let mut streamed = GraphClip::new(
+            &streamed,
+            48_000,
+            false,
+            true,
+            Some(context),
+            context.memory,
+        )
+        .unwrap();
+        let mut buffered = GraphClip::new(
+            &buffered,
+            48_000,
+            false,
+            true,
+            None,
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         let mut rendered = 0;
         loop {

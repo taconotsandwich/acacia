@@ -51,7 +51,7 @@ fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_m
         92_160
     );
     assert_eq!(producer.write_interleaved(&[0.5, 0.5, -0.25, -0.25]), 2);
-    mixer.prepare_render(RenderLimits::new(5, 1), SAMPLE_RATE);
+    mixer.prepare_render(RenderLimits::new(5, 1), SAMPLE_RATE).unwrap();
     let mut play = Some(AudioCommand::PlayStream {
         voice_id,
         stream,
@@ -291,7 +291,7 @@ fn streaming_resampling_keeps_the_consumed_cursor_within_two_source_frames_over_
     const CALLBACKS: usize = 10_336;
 
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
-    mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE);
+    mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE).unwrap();
     let mut producer = apply_streaming_test_voice(&mut mixer, VoiceId(56), SOURCE_RATE, 1);
     let refill = vec![0.25; producer.capacity_frames()];
     assert_eq!(producer.write_interleaved(&refill), refill.len());
@@ -335,7 +335,7 @@ fn resampled_cursor_retains_fractional_phase_through_repeated_underruns() {
     const CALLBACKS: usize = 256;
 
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
-    mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE);
+    mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE).unwrap();
     let mut producer = apply_streaming_test_voice(&mut mixer, VoiceId(58), SOURCE_RATE, 1);
     let supplied = [0.25; SUPPLIED_FRAMES];
     let mut output = [0.0; CALLBACK_FRAMES];
@@ -372,7 +372,7 @@ fn a_paused_resampled_stream_does_not_advance_its_consumed_cursor() {
     const CALLBACK_FRAMES: usize = 512;
 
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
-    mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE);
+    mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 1), OUTPUT_RATE).unwrap();
     let voice_id = VoiceId(57);
     let mut producer = apply_streaming_test_voice(&mut mixer, voice_id, SOURCE_RATE, 1);
     let samples = vec![0.25; producer.capacity_frames()];
@@ -421,7 +421,7 @@ fn ring_positions_past_two_to_the_thirty_second_play_the_same_samples_as_positio
 
     let play = |seed: u64| {
         let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
-        mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 2), OUTPUT_RATE);
+        mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 2), OUTPUT_RATE).unwrap();
         let (mut producer, stream) = streaming_voice(SOURCE_RATE, 2).expect("valid stream");
         producer.seed_position(seed);
         mixer
@@ -484,7 +484,7 @@ fn loop_regions_past_two_to_the_thirty_second_frames_loop_and_release_like_regio
     };
     let play = |base: u64| {
         let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
-        mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 2), OUTPUT_RATE);
+        mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 2), OUTPUT_RATE).unwrap();
         let (mut body, stream) = streaming_voice(SOURCE_RATE, 2).expect("valid stream");
         let (mut outro, release) = streaming_voice(SOURCE_RATE, 2).expect("valid stream");
         let outro_samples: Vec<f32> = (0..OUTRO_FRAMES)

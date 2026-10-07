@@ -67,7 +67,9 @@ fn config() -> AudioConfig {
 
 fn engine() -> MixerEngine {
     let mut engine = MixerEngine::new_from_config(&config());
-    engine.prepare_render(RenderLimits::new(4, 1), 1000);
+    engine
+        .prepare_render(RenderLimits::new(4, 1), 1000)
+        .unwrap();
     engine
 }
 
