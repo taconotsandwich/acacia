@@ -217,6 +217,10 @@ pub(super) fn add_to_project(project: &Path) {
             include_str!("ManagedAudioMemory.cs"),
         ),
         (
+            "Tests/ManagedRecordingMemory.cs",
+            include_str!("ManagedRecordingMemory.cs"),
+        ),
+        (
             "Tests/ManagedProcessors.cs",
             include_str!("ManagedProcessors.cs"),
         ),
