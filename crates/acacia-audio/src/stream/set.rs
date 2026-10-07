@@ -10,6 +10,7 @@ use crate::{AudioCodec, AudioError};
 use super::io::{IoCost, IoMeasure};
 use super::refill::DecodedStream;
 use super::source::StreamSource;
+use super::storage::PreparedStreamRequest;
 
 pub(crate) struct StreamPermit(Arc<AtomicUsize>);
 
@@ -52,7 +53,12 @@ struct OpenStream {
 }
 
 impl OpenStream {
-    fn open(request: StreamRequest, diagnostics: &AudioDiagnostics) -> Self {
+    fn open(request: PreparedStreamRequest, diagnostics: &AudioDiagnostics) -> Self {
+        let PreparedStreamRequest {
+            request,
+            input,
+            release_input,
+        } = request;
         let release = request.release.map(|producer| {
             DecodedStream::open(
                 request.source.clone(),
@@ -67,6 +73,7 @@ impl OpenStream {
                 None,
                 producer,
                 request.buffers,
+                release_input.expect("prepared release input"),
                 diagnostics,
             )
         });
@@ -80,6 +87,7 @@ impl OpenStream {
             request.loop_region,
             request.producer,
             request.buffers,
+            input,
             diagnostics,
         );
         body.set_restart(restart, request.start_frame);
@@ -155,13 +163,14 @@ impl StreamSet {
         }
     }
 
-    pub(crate) fn open(&mut self, request: StreamRequest) {
+    pub(crate) fn open(&mut self, request: PreparedStreamRequest) {
         let window = self.diagnostics.stream_window();
         self.advance_cost_window(window);
         let io = IoMeasure::start();
         let stopwatch = Stopwatch::start();
-        if request.producer.consumer_released()
+        if request.request.producer.consumer_released()
             && request
+                .request
                 .release
                 .as_ref()
                 .is_none_or(StreamingVoiceProducer::consumer_released)

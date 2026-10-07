@@ -16,25 +16,29 @@ fn paired_voice(
     } else {
         (None, None)
     };
-    set.open(StreamRequest {
-        restart: None,
-        buffers: crate::StreamBufferOptions {
-            decode_frames: 1024,
-            // The synchronous fixture refills before one 64-frame callback; its
-            // 100-frame ring must target enough PCM to cover the whole callback.
-            refill_percent: 100,
-            ..Default::default()
-        },
-        source: source(32, rate),
-        codec: AudioCodec::Wav,
-        source_rate: rate,
-        start_frame: start,
-        looping: true,
-        loop_region: Some(region.clone()),
-        release,
-        producer,
-        permit: StreamPermit::acquire(count, 1).unwrap(),
-    });
+    set.open(
+        StreamRequest {
+            restart: None,
+            buffers: crate::StreamBufferOptions {
+                decode_frames: 1024,
+                // The synchronous fixture refills before one 64-frame callback; its
+                // 100-frame ring must target enough PCM to cover the whole callback.
+                refill_percent: 100,
+                ..Default::default()
+            },
+            source: source(32, rate),
+            codec: AudioCodec::Wav,
+            source_rate: rate,
+            start_frame: start,
+            looping: true,
+            loop_region: Some(region.clone()),
+            release,
+            producer,
+            permit: StreamPermit::acquire(count, 1).unwrap(),
+        }
+        .prepare()
+        .unwrap(),
+    );
     AudioCommand::PlayStream {
         voice_id: VoiceId(1),
         stream,

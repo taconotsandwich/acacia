@@ -262,7 +262,18 @@ fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
     assert_eq!(driver.count.load(Ordering::Acquire), 0);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     assert!(driver.shared.state.lock().unwrap().receiver.is_empty());
-    memory.set_limit(None, bytes * 2).unwrap();
+    memory.set_limit(None, bytes * 2 + 1024 * 4).unwrap();
+    let mut request = wav_open(wav_source(), true);
+    request.memory = memory.clone();
+    request.loop_region = Some(0..64);
+    assert!(matches!(
+        driver.open(request),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(driver.count.load(Ordering::Acquire), 0);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert!(driver.shared.state.lock().unwrap().receiver.is_empty());
+    memory.set_limit(None, bytes * 2 + 2 * 1024 * 4).unwrap();
     let mut request = wav_open(wav_source(), true);
     request.memory = memory.clone();
     request.loop_region = Some(0..64);

@@ -28,25 +28,29 @@ fn open(
         }
         _ => (None, None),
     };
-    set.open(StreamRequest {
-        restart: None,
-        buffers: crate::StreamBufferOptions {
-            decode_frames: 1024,
-            // The synchronous fixture refills between 64-frame callbacks; its
-            // 100-frame ring must target enough PCM to cover the whole callback.
-            refill_percent: 100,
-            ..Default::default()
-        },
-        source: source(FRAMES, RATE),
-        codec: AudioCodec::Wav,
-        source_rate: RATE,
-        start_frame: start,
-        looping,
-        loop_region: region,
-        release,
-        producer,
-        permit: StreamPermit::acquire(count, slots).unwrap(),
-    });
+    set.open(
+        StreamRequest {
+            restart: None,
+            buffers: crate::StreamBufferOptions {
+                decode_frames: 1024,
+                // The synchronous fixture refills between 64-frame callbacks; its
+                // 100-frame ring must target enough PCM to cover the whole callback.
+                refill_percent: 100,
+                ..Default::default()
+            },
+            source: source(FRAMES, RATE),
+            codec: AudioCodec::Wav,
+            source_rate: RATE,
+            start_frame: start,
+            looping,
+            loop_region: region,
+            release,
+            producer,
+            permit: StreamPermit::acquire(count, slots).unwrap(),
+        }
+        .prepare()
+        .unwrap(),
+    );
     (stream, outro)
 }
 

@@ -12,26 +12,30 @@ fn file_decoding_reports_io_and_memory_decoding_does_not() {
         let mut set = StreamSet::new(1, diagnostics.clone());
         let count = Arc::new(AtomicUsize::new(0));
         let (producer, consumer) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
-        set.open(StreamRequest {
-            restart: None,
-            buffers: crate::StreamBufferOptions {
-                decode_frames: 1024,
-                ..Default::default()
-            },
-            source: if from_file {
-                StreamSource::Path(file.path().into())
-            } else {
-                StreamSource::Bytes(bytes.clone())
-            },
-            codec: AudioCodec::Wav,
-            source_rate: 48_000,
-            start_frame: 0,
-            looping: false,
-            loop_region: None,
-            release: None,
-            producer,
-            permit: StreamPermit::acquire(&count, 1).unwrap(),
-        });
+        set.open(
+            StreamRequest {
+                restart: None,
+                buffers: crate::StreamBufferOptions {
+                    decode_frames: 1024,
+                    ..Default::default()
+                },
+                source: if from_file {
+                    StreamSource::Path(file.path().into())
+                } else {
+                    StreamSource::Bytes(bytes.clone())
+                },
+                codec: AudioCodec::Wav,
+                source_rate: 48_000,
+                start_frame: 0,
+                looping: false,
+                loop_region: None,
+                release: None,
+                producer,
+                permit: StreamPermit::acquire(&count, 1).unwrap(),
+            }
+            .prepare()
+            .unwrap(),
+        );
         let mut source = consumer.claim();
         let mut output = Vec::new();
         for _ in 0..128 {
@@ -116,27 +120,31 @@ fn symphonia_file_decoding_and_seeking_report_io_separately_from_memory() {
             let mut set = StreamSet::new(1, diagnostics.clone());
             let count = Arc::new(AtomicUsize::new(0));
             let (producer, consumer) = streaming_voice_with_latency(44_100, 2, 100).unwrap();
-            set.open(StreamRequest {
-                restart: None,
-                buffers: crate::StreamBufferOptions {
-                    decode_frames: 1024,
-                    ..Default::default()
-                },
-                source: if from_file {
-                    StreamSource::Path(file.path().into())
-                } else {
-                    StreamSource::Bytes(bytes.into())
-                },
-                codec,
-                source_rate: 44_100,
-                start_frame: 12_345,
-                looping: false,
-                loop_region: None,
-                release: None,
-                producer,
-                permit: StreamPermit::acquire(&count, 1).unwrap(),
-            });
-            let mut source = consumer.claim().unwrap();
+            set.open(
+                StreamRequest {
+                    restart: None,
+                    buffers: crate::StreamBufferOptions {
+                        decode_frames: 1024,
+                        ..Default::default()
+                    },
+                    source: if from_file {
+                        StreamSource::Path(file.path().into())
+                    } else {
+                        StreamSource::Bytes(bytes.into())
+                    },
+                    codec,
+                    source_rate: 44_100,
+                    start_frame: 12_345,
+                    looping: false,
+                    loop_region: None,
+                    release: None,
+                    producer,
+                    permit: StreamPermit::acquire(&count, 1).unwrap(),
+                }
+                .prepare()
+                .unwrap(),
+            );
+            let mut source = consumer.claim();
             let mut pcm = Vec::new();
             for _ in 0..128 {
                 while set.pump_round(false) > 0 {}

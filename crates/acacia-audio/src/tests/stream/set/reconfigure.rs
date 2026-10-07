@@ -160,19 +160,23 @@ fn live_file_read_policy_reaches_active_decoders_without_changing_pcm() {
     let mut set = StreamSet::new(1, AudioDiagnostics::default());
     let count = Arc::new(AtomicUsize::new(0));
     let (producer, consumer) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
-    set.open(StreamRequest {
-        restart: None,
-        buffers: crate::StreamBufferOptions::default(),
-        source: StreamSource::Path(file.path().into()),
-        codec: AudioCodec::Wav,
-        source_rate: 48_000,
-        start_frame: 0,
-        looping: false,
-        loop_region: None,
-        release: None,
-        producer,
-        permit: StreamPermit::acquire(&count, 1).unwrap(),
-    });
+    set.open(
+        StreamRequest {
+            restart: None,
+            buffers: crate::StreamBufferOptions::default(),
+            source: StreamSource::Path(file.path().into()),
+            codec: AudioCodec::Wav,
+            source_rate: 48_000,
+            start_frame: 0,
+            looping: false,
+            loop_region: None,
+            release: None,
+            producer,
+            permit: StreamPermit::acquire(&count, 1).unwrap(),
+        }
+        .prepare()
+        .unwrap(),
+    );
     let mut stream = consumer.claim();
     let mut position = 0;
     for cap in [256, 1024, 512] {

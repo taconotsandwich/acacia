@@ -9,22 +9,26 @@ pub(super) fn configured_stream(
     rate: u32,
 ) -> StreamingVoiceConsumer {
     let (producer, consumer) = streaming_voice_with_latency(rate, 1, 1000).unwrap();
-    set.open(StreamRequest {
-        restart: None,
-        buffers: crate::StreamBufferOptions {
-            decode_frames: decode_frames as u32,
-            ..Default::default()
-        },
-        source: source(48_000, rate),
-        codec: AudioCodec::Wav,
-        source_rate: rate,
-        start_frame: 0,
-        looping: false,
-        loop_region: None,
-        release: None,
-        producer,
-        permit: StreamPermit::acquire(count, 2).unwrap(),
-    });
+    set.open(
+        StreamRequest {
+            restart: None,
+            buffers: crate::StreamBufferOptions {
+                decode_frames: decode_frames as u32,
+                ..Default::default()
+            },
+            source: source(48_000, rate),
+            codec: AudioCodec::Wav,
+            source_rate: rate,
+            start_frame: 0,
+            looping: false,
+            loop_region: None,
+            release: None,
+            producer,
+            permit: StreamPermit::acquire(count, 2).unwrap(),
+        }
+        .prepare()
+        .unwrap(),
+    );
     consumer
 }
 
@@ -56,21 +60,25 @@ fn refill_and_prebuffer_thresholds_round_up_and_manual_rendering_fills_the_ring(
             prebuffer_percent,
         };
         buffers.validate().unwrap();
-        set.open(StreamRequest {
-            restart: None,
-            buffers,
-            source: source(2048, 1000),
-            codec: AudioCodec::Wav,
-            source_rate: 1000,
-            start_frame: 0,
-            looping: false,
-            loop_region: None,
-            release: None,
-            producer,
-            permit: StreamPermit::acquire(&count, 1).unwrap(),
-        });
-        let monitor = consumer.clone();
-        let mut stream = consumer.claim().unwrap();
+        set.open(
+            StreamRequest {
+                restart: None,
+                buffers,
+                source: source(2048, 1000),
+                codec: AudioCodec::Wav,
+                source_rate: 1000,
+                start_frame: 0,
+                looping: false,
+                loop_region: None,
+                release: None,
+                producer,
+                permit: StreamPermit::acquire(&count, 1).unwrap(),
+            }
+            .prepare()
+            .unwrap(),
+        );
+        let monitor = consumer.monitor();
+        let mut stream = consumer.claim();
         let threshold = match prebuffer_percent {
             0 => 0,
             17 => 18,
@@ -104,26 +112,30 @@ fn reaching_eof_exactly_at_the_refill_target_publishes_completion_without_anothe
     let count = Arc::new(AtomicUsize::new(0));
     let mut set = StreamSet::new(1, AudioDiagnostics::default());
     let (producer, consumer) = streaming_voice_with_latency(1000, 1, 101).unwrap();
-    set.open(StreamRequest {
-        restart: None,
-        buffers: crate::StreamBufferOptions {
-            ring_ms: 101,
-            decode_frames: 128,
-            read_chunk_bytes: crate::stream::buffers::default_read_chunk_bytes(),
-            refill_percent: 33,
-            prebuffer_percent: 33,
-        },
-        source: source(34, 1000),
-        codec: AudioCodec::Wav,
-        source_rate: 1000,
-        start_frame: 0,
-        looping: false,
-        loop_region: None,
-        release: None,
-        producer,
-        permit: StreamPermit::acquire(&count, 1).unwrap(),
-    });
-    let mut stream = consumer.claim().unwrap();
+    set.open(
+        StreamRequest {
+            restart: None,
+            buffers: crate::StreamBufferOptions {
+                ring_ms: 101,
+                decode_frames: 128,
+                read_chunk_bytes: crate::stream::buffers::default_read_chunk_bytes(),
+                refill_percent: 33,
+                prebuffer_percent: 33,
+            },
+            source: source(34, 1000),
+            codec: AudioCodec::Wav,
+            source_rate: 1000,
+            start_frame: 0,
+            looping: false,
+            loop_region: None,
+            release: None,
+            producer,
+            permit: StreamPermit::acquire(&count, 1).unwrap(),
+        }
+        .prepare()
+        .unwrap(),
+    );
+    let mut stream = consumer.claim();
     for _ in 0..34 {
         assert_eq!(set.pump(1, false), 1);
     }

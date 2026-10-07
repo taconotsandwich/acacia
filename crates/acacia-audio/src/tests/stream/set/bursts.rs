@@ -32,25 +32,29 @@ fn delayed_refills_preserve_source_frames_and_count_only_post_priming_gaps() {
     let mut set = StreamSet::new(1, diagnostics.clone());
     let count = Arc::new(AtomicUsize::new(0));
     let (producer, consumer) = streaming_voice_with_latency(1000, 1, 64).unwrap();
-    set.open(StreamRequest {
-        restart: None,
-        buffers: crate::StreamBufferOptions {
-            ring_ms: 64,
-            decode_frames: 128,
-            refill_percent: 100,
-            prebuffer_percent: 50,
-            ..Default::default()
-        },
-        source: source(512, 1000),
-        codec: AudioCodec::Wav,
-        source_rate: 1000,
-        start_frame: 0,
-        looping: false,
-        loop_region: None,
-        release: None,
-        producer,
-        permit: StreamPermit::acquire(&count, 1).unwrap(),
-    });
+    set.open(
+        StreamRequest {
+            restart: None,
+            buffers: crate::StreamBufferOptions {
+                ring_ms: 64,
+                decode_frames: 128,
+                refill_percent: 100,
+                prebuffer_percent: 50,
+                ..Default::default()
+            },
+            source: source(512, 1000),
+            codec: AudioCodec::Wav,
+            source_rate: 1000,
+            start_frame: 0,
+            looping: false,
+            loop_region: None,
+            release: None,
+            producer,
+            permit: StreamPermit::acquire(&count, 1).unwrap(),
+        }
+        .prepare()
+        .unwrap(),
+    );
     let monitor = consumer.monitor();
     let mut stream = consumer.claim();
 

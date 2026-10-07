@@ -13,6 +13,7 @@ mod refill;
 pub(crate) mod restart;
 pub(crate) mod set;
 pub mod source;
+mod storage;
 #[cfg(any(feature = "flac", feature = "mp3"))]
 pub mod symphonia;
 #[cfg(feature = "vorbis")]

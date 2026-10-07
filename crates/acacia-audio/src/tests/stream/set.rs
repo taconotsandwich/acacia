@@ -45,22 +45,26 @@ fn enqueue(
 ) -> StreamingVoiceConsumer {
     let (producer, consumer) = streaming_voice_with_latency(rate, 1, 100).unwrap();
     let permit = StreamPermit::acquire(count, 1).unwrap();
-    set.open(StreamRequest {
-        restart: None,
-        buffers: crate::StreamBufferOptions {
-            decode_frames: 1024,
-            ..Default::default()
-        },
-        source: source(frames, rate),
-        codec: AudioCodec::Wav,
-        source_rate: rate,
-        start_frame,
-        looping,
-        loop_region: None,
-        release: None,
-        producer,
-        permit,
-    });
+    set.open(
+        StreamRequest {
+            restart: None,
+            buffers: crate::StreamBufferOptions {
+                decode_frames: 1024,
+                ..Default::default()
+            },
+            source: source(frames, rate),
+            codec: AudioCodec::Wav,
+            source_rate: rate,
+            start_frame,
+            looping,
+            loop_region: None,
+            release: None,
+            producer,
+            permit,
+        }
+        .prepare()
+        .unwrap(),
+    );
     consumer
 }
 

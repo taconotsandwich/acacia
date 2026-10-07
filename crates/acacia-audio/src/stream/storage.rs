@@ -1,0 +1,85 @@
+use super::set::StreamRequest;
+use crate::voice::stream::StreamingVoiceProducer;
+use crate::{AudioError, AudioMemory, AudioMemoryCategory, StreamBufferOptions};
+
+pub(crate) struct DecodeInput {
+    pub(crate) samples: Vec<f32>,
+    _reservation: Option<crate::memory::MemoryReservation>,
+}
+
+impl DecodeInput {
+    pub(crate) fn new(samples: usize, memory: Option<&AudioMemory>) -> Result<Self, AudioError> {
+        let bytes = samples
+            .checked_mul(size_of::<f32>())
+            .filter(|bytes| *bytes <= isize::MAX as usize)
+            .ok_or(AudioError::InvalidClipMetadata)?;
+        let reservation = memory
+            .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
+            .transpose()?;
+        let mut storage = Vec::new();
+        storage
+            .try_reserve_exact(samples)
+            .map_err(|_| super::decode_error("decode input allocation failed"))?;
+        Ok(Self {
+            samples: storage,
+            _reservation: reservation,
+        })
+    }
+
+    fn for_stream(
+        buffers: StreamBufferOptions,
+        producer: &StreamingVoiceProducer,
+    ) -> Result<Self, AudioError> {
+        let samples = (buffers.decode_frames as usize)
+            .checked_mul(usize::from(producer.channels()))
+            .ok_or(AudioError::InvalidClipMetadata)?;
+        Self::new(samples, producer.memory())
+    }
+}
+
+pub(crate) struct PreparedStreamRequest {
+    pub(crate) request: StreamRequest,
+    pub(crate) input: DecodeInput,
+    pub(crate) release_input: Option<DecodeInput>,
+}
+
+impl StreamRequest {
+    pub(crate) fn prepare(self) -> Result<PreparedStreamRequest, AudioError> {
+        self.buffers.validate()?;
+        let input = DecodeInput::for_stream(self.buffers, &self.producer)?;
+        let release_input = self
+            .release
+            .as_ref()
+            .map(|producer| DecodeInput::for_stream(self.buffers, producer))
+            .transpose()?;
+        Ok(PreparedStreamRequest {
+            request: self,
+            input,
+            release_input,
+        })
+    }
+}
+
+impl PreparedStreamRequest {
+    pub(crate) fn configure(&mut self, buffers: StreamBufferOptions) -> Result<(), AudioError> {
+        if buffers == self.request.buffers {
+            return Ok(());
+        }
+        let input = DecodeInput::for_stream(buffers, &self.request.producer)?;
+        let release_input = self
+            .request
+            .release
+            .as_ref()
+            .map(|producer| DecodeInput::for_stream(buffers, producer))
+            .transpose()?;
+        let frames = buffers.capacity_frames(self.request.source_rate)?;
+        self.request.producer.try_resize_buffer(frames)?;
+        if let Some(release) = &mut self.request.release {
+            release.try_resize_buffer(frames)?;
+        }
+        self.request.buffers = buffers;
+        self.input = input;
+        self.release_input = release_input;
+        Ok(())
+    }
+}

@@ -330,3 +330,69 @@ fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
     mixer.render(&mut output, 32, 1, 48_000);
     assert_eq!(output, expected[..32]);
 }
+
+#[test]
+fn graph_prefix_headroom_and_residency_share_the_sample_budget() {
+    let (_, reclaims) = reclaim_channel(4);
+    let driver = StreamDriver::new(
+        4,
+        AudioDiagnostics::default(),
+        reclaims,
+        Arc::new(crate::DspClock::new(48_000)),
+        crate::RenderLimits::new(512, 2),
+    )
+    .unwrap();
+    let memory = crate::AudioMemory::default();
+    let context = GraphStreamContext {
+        driver: &driver,
+        memory: &memory,
+        buffers: StreamBufferOptions {
+            ring_ms: 100,
+            ..Default::default()
+        },
+    };
+    let (short, expected) = clip(7, 1000);
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Samples), 799)
+        .unwrap();
+    assert!(matches!(
+        context.open(&short, false),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Samples), 800)
+        .unwrap();
+    let GraphStream::Buffered(prefix) = context.open(&short, false).unwrap() else {
+        panic!("short prefix")
+    };
+    assert_eq!(&*prefix, expected.as_slice());
+    assert_eq!(memory.samples().pcm_bytes, 28);
+    assert_eq!(memory.usage(None).peak_bytes, 800);
+    let retained = prefix.clone();
+    drop(prefix);
+    assert_eq!(memory.samples().pcm_bytes, 28);
+    drop(retained);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    let (long, _) = clip(500, 1000);
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Streams), 0)
+        .unwrap();
+    assert!(matches!(
+        context.open(&long, false),
+        Err(AudioError::MemoryBudget {
+            category: Some(crate::AudioMemoryCategory::Streams),
+            ..
+        })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Streams), u64::MAX)
+        .unwrap();
+    let stream = context.open(&long, false).unwrap();
+    assert_eq!(memory.samples().pcm_bytes, 400);
+    driver.shutdown();
+    assert_eq!(memory.samples().pcm_bytes, 400);
+    drop(stream);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}

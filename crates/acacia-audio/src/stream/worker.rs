@@ -11,6 +11,7 @@ use crate::{AudioCodec, AudioError, DspClock, RenderLimits};
 use super::decoder::codec_enabled;
 use super::set::{StreamPermit, StreamRequest, StreamSet};
 use super::source::StreamSource;
+use super::storage::PreparedStreamRequest;
 
 /// Everything a stream needs to start decoding a clip for one voice.
 pub(crate) struct StreamOpen {
@@ -27,7 +28,7 @@ pub(crate) struct StreamOpen {
 }
 
 pub(crate) struct StreamDriver {
-    sender: Sender<StreamRequest>,
+    sender: Sender<PreparedStreamRequest>,
     count: Arc<AtomicUsize>,
     capacity: usize,
     stopped: Arc<AtomicBool>,
@@ -44,7 +45,7 @@ pub(crate) struct SharedDriver {
 
 struct DriverState {
     buffers: Option<crate::StreamBufferOptions>,
-    receiver: Receiver<StreamRequest>,
+    receiver: Receiver<PreparedStreamRequest>,
     set: StreamSet,
     reclaim_rx: ReclaimReceiver,
 }
@@ -211,7 +212,8 @@ impl StreamDriver {
         Ok(())
     }
 
-    fn enqueue(&self, mut request: StreamRequest) -> Result<(), AudioError> {
+    fn enqueue(&self, request: StreamRequest) -> Result<(), AudioError> {
+        let mut request = request.prepare()?;
         // The receiver is shared with manual rendering and outlives worker
         // shutdown. Admission must serialize with the final queue drain.
         let state = self.shared.state.lock().expect("audio stream admission");
@@ -221,12 +223,7 @@ impl StreamDriver {
         // Preparation can race a global policy change. Apply the latest policy
         // before enqueueing; these consumers have not been handed to playback.
         if let Some(buffers) = state.buffers {
-            let frames = buffers.capacity_frames(request.source_rate)?;
-            request.producer.try_resize_buffer(frames)?;
-            if let Some(release) = &mut request.release {
-                release.try_resize_buffer(frames)?;
-            }
-            request.buffers = buffers;
+            request.configure(buffers)?;
         }
         self.sender
             .try_send(request)

@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use super::decoder::{AudioDecoder, open_with_read_limit};
 use super::source::{ReadLimit, StreamSource};
+use super::storage::DecodeInput;
 use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::voice::stream::StreamingVoiceProducer;
 use crate::{AudioCodec, AudioError};
@@ -22,7 +23,7 @@ pub(super) struct DecodedStream {
     loop_region: Option<Range<u64>>,
     source_position: u64,
     ended: bool,
-    input: Vec<f32>,
+    input: DecodeInput,
 }
 
 impl DecodedStream {
@@ -36,9 +37,9 @@ impl DecodedStream {
         loop_region: Option<Range<u64>>,
         mut producer: StreamingVoiceProducer,
         buffers: crate::StreamBufferOptions,
+        input: DecodeInput,
         diagnostics: &AudioDiagnostics,
     ) -> Self {
-        let channels = usize::from(producer.channels());
         producer.set_prebuffer_percent(buffers.prebuffer_percent);
         let read_limit = ReadLimit::new(buffers.read_chunk_bytes);
         let result =
@@ -74,7 +75,7 @@ impl DecodedStream {
             loop_region,
             source_position: start_frame,
             ended: false,
-            input: Vec::with_capacity(buffers.decode_frames as usize * channels),
+            input,
         }
     }
 
@@ -94,7 +95,7 @@ impl DecodedStream {
         if self.restart.is_none() {
             self.decoder = None;
         }
-        self.input.clear();
+        self.input.samples.clear();
     }
 
     pub(super) fn set_restart(
@@ -118,7 +119,7 @@ impl DecodedStream {
             return Ok(());
         }
         let generation = self.producer.flush();
-        self.input.clear();
+        self.input.samples.clear();
         self.source_position = *frame;
         self.ended = false;
         let result = self
@@ -134,7 +135,7 @@ impl DecodedStream {
     pub(super) fn pump(&mut self, budget: usize, manual: bool) -> Result<usize, AudioError> {
         self.service_buffers();
         self.service_restart()?;
-        if self.ended && self.input.is_empty() {
+        if self.ended && self.input.samples.is_empty() {
             return Ok(0);
         }
         let target = if manual {
@@ -153,14 +154,16 @@ impl DecodedStream {
             return Ok(0);
         };
         let channels = usize::from(self.producer.channels());
-        let old_frames = self.input.len() / channels;
+        let old_frames = self.input.samples.len() / channels;
         let requested = (self.buffers.decode_frames as usize)
             .saturating_sub(old_frames)
             .min(needed.saturating_sub(old_frames))
             .min(budget);
         let mut decoded = 0;
         let mut restarted = false;
-        self.input.resize((old_frames + requested) * channels, 0.0);
+        self.input
+            .samples
+            .resize((old_frames + requested) * channels, 0.0);
         while decoded < requested && !self.ended {
             let count = self
                 .loop_region
@@ -176,7 +179,7 @@ impl DecodedStream {
             let frames = if count == 0 {
                 0
             } else {
-                decoder.decode(&mut self.input[start..], count)?
+                decoder.decode(&mut self.input.samples[start..], count)?
             };
             if frames == 0 {
                 let loop_start = self.loop_region.as_ref().map_or(0, |region| region.start);
@@ -202,21 +205,25 @@ impl DecodedStream {
             restarted = false;
             decoded += frames;
         }
-        self.input.truncate((old_frames + decoded) * channels);
-        let available = self.input.len() / channels;
-        for sample in &mut self.input {
+        self.input
+            .samples
+            .truncate((old_frames + decoded) * channels);
+        let available = self.input.samples.len() / channels;
+        for sample in &mut self.input.samples {
             if !sample.is_finite() {
                 *sample = 0.0;
             }
         }
         let written = self
             .producer
-            .write_interleaved(&self.input[..available.min(needed) * channels]);
+            .write_interleaved(&self.input.samples[..available.min(needed) * channels]);
         self.decoded_frames = self.decoded_frames.saturating_add(decoded as u64);
         self.refill_count = self.refill_count.saturating_add(u64::from(written > 0));
-        self.input.copy_within(written * channels.., 0);
-        self.input.truncate((available - written) * channels);
-        if self.ended && self.input.is_empty() {
+        self.input.samples.copy_within(written * channels.., 0);
+        self.input
+            .samples
+            .truncate((available - written) * channels);
+        if self.ended && self.input.samples.is_empty() {
             self.finish();
         }
         Ok(if manual {

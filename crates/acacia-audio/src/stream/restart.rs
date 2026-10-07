@@ -75,28 +75,52 @@ impl GraphStreamContext<'_> {
         if decoder.sample_rate() != clip.sample_rate || decoder.channels() != clip.channels {
             return Err(AudioError::InvalidClipMetadata);
         }
-        let frames =
-            (u64::from(clip.sample_rate) * u64::from(self.buffers.ring_ms)).div_ceil(1000) as usize;
+        let frames = self.buffers.capacity_frames(clip.sample_rate)?;
         let channels = usize::from(clip.channels);
-        let mut prefix = vec![0.0; frames * channels];
+        let samples = super::buffered::sample_capacity(frames as u64, clip.channels)?;
+        let working = (samples as u64)
+            .checked_mul(8)
+            .ok_or(AudioError::InvalidClipMetadata)?;
         let mut read = 0;
         let mut ended = false;
-        while read < frames {
-            let count = decoder.decode(&mut prefix[read * channels..], frames - read)?;
-            if count == 0 {
-                ended = true;
-                break;
+        let cached = self.memory.allocate_clip(working, None, || {
+            let mut prefix = Vec::new();
+            prefix
+                .try_reserve_exact(samples)
+                .map_err(|_| super::decode_error("graph prefix allocation failed"))?;
+            prefix.resize(samples, 0.0);
+            while read < frames {
+                let count = decoder.decode(&mut prefix[read * channels..], frames - read)?;
+                if count == 0 {
+                    ended = true;
+                    break;
+                }
+                if count > frames - read {
+                    return Err(super::decode_error(
+                        "decoder exceeded graph prefix capacity",
+                    ));
+                }
+                read += count;
             }
-            read += count;
-        }
-        ended |= decoder.total_frames() == Some(read as u64);
-        prefix.truncate(read * channels);
-        for sample in &mut prefix {
-            if !sample.is_finite() {
-                *sample = 0.0;
+            ended |= decoder.total_frames() == Some(read as u64);
+            prefix.truncate(read * channels);
+            for sample in &mut prefix {
+                if !sample.is_finite() {
+                    *sample = 0.0;
+                }
             }
-        }
-        let prefix: Arc<[f32]> = prefix.into();
+            Ok(AudioClip::buffered(
+                prefix.into(),
+                clip.sample_rate,
+                clip.channels,
+                read as u64,
+                read as f64 / f64::from(clip.sample_rate),
+            ))
+        })?;
+        drop(decoder);
+        let AudioClipData::Buffer(prefix) = cached.data else {
+            unreachable!("decoded prefix")
+        };
         if ended {
             return Ok(GraphStream::Buffered(prefix));
         }

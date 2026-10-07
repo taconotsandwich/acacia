@@ -114,6 +114,10 @@ pub struct StreamingVoiceProducer {
 }
 
 impl StreamingVoiceProducer {
+    pub(crate) fn memory(&self) -> Option<&crate::AudioMemory> {
+        self.memory.as_ref()
+    }
+
     pub(crate) fn drift_status(&self) -> Option<AudioInputDriftStatus> {
         self.ring.drift.as_ref().map(DriftMeter::read)
     }

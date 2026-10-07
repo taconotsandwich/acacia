@@ -5,7 +5,7 @@ pub(crate) struct PreparedStreamPolicy {
     buffers: crate::StreamBufferOptions,
     capacity_frames: usize,
     replacement: Option<PreparedStreamBuffer>,
-    input: Vec<f32>,
+    input: DecodeInput,
 }
 
 impl DecodedStream {
@@ -17,18 +17,13 @@ impl DecodedStream {
         let replacement = (capacity_frames != self.producer.capacity_frames())
             .then(|| self.producer.prepare_buffer(capacity_frames))
             .transpose()?;
-        let mut input = Vec::new();
-        input
-            .try_reserve_exact(
-                self.input
-                    .len()
-                    .max(buffers.decode_frames as usize * usize::from(self.producer.channels())),
-            )
-            .map_err(|_| AudioError::InvalidParameter {
-                name: "stream_decode_frames",
-                reason: "could not allocate replacement decode storage",
-            })?;
-        input.extend_from_slice(&self.input);
+        let samples = self
+            .input
+            .samples
+            .len()
+            .max(buffers.decode_frames as usize * usize::from(self.producer.channels()));
+        let mut input = DecodeInput::new(samples, self.producer.memory())?;
+        input.samples.extend_from_slice(&self.input.samples);
         Ok(PreparedStreamPolicy {
             buffers,
             capacity_frames,
