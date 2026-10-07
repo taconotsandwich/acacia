@@ -242,6 +242,26 @@ fn bank_loading_supports_each_enabled_codec_for_buffered_and_streamed_residency(
     let id = banks.create("codecs").unwrap();
     for (codec, bytes) in sources {
         for load_type in [AudioClipLoadType::Buffer, AudioClipLoadType::Streaming] {
+            let category = Some(AudioMemoryCategory::Streams);
+            if codec != AudioCodec::Wav {
+                banks.memory().set_limit(category, 0).unwrap();
+                assert!(matches!(
+                    banks.load_clip(
+                        id,
+                        "clip",
+                        StreamSource::Bytes(bytes.clone()),
+                        AudioBankLoadOptions {
+                            codec,
+                            load_type,
+                            max_frames: 1_048_576
+                        }
+                    ),
+                    Err(AudioError::MemoryBudget { .. })
+                ));
+                assert!(banks.asset_names(id).unwrap().is_empty());
+                assert_eq!(banks.memory().usage(None).reserved_bytes, 0);
+            }
+            banks.memory().set_limit(category, u64::MAX).unwrap();
             banks
                 .load_clip(
                     id,
@@ -257,9 +277,57 @@ fn bank_loading_supports_each_enabled_codec_for_buffered_and_streamed_residency(
             let clip = banks.asset::<AudioClip>(id, "clip").unwrap().get().unwrap();
             assert!(clip.frames > 0);
             assert_eq!(clip.load_type, load_type);
+            assert_eq!(banks.memory().usage(category).reserved_bytes, 0);
             banks.remove_asset(id, "clip").unwrap();
         }
     }
+}
+
+#[test]
+fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
+    let banks = AudioBanks::default();
+    let id = banks.create("reader capacity").unwrap();
+    let memory = banks.memory();
+    let category = Some(AudioMemoryCategory::Streams);
+    let reader = crate::stream::decoder::storage::FILE_BUFFER_BYTES as u64;
+    let options = AudioBankLoadOptions {
+        codec: AudioCodec::Wav,
+        load_type: AudioClipLoadType::Streaming,
+        max_frames: 0,
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("file.wav");
+    memory.set_limit(category, reader - 1).unwrap();
+    assert!(matches!(
+        banks.load_clip(id, "clip", StreamSource::Path(path.clone()), options),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert!(banks.asset_names(id).unwrap().is_empty());
+
+    memory.set_limit(category, reader).unwrap();
+    std::fs::write(&path, wave()).unwrap();
+    banks
+        .load_clip(id, "clip", StreamSource::Path(path.clone()), options)
+        .unwrap();
+    let clip = banks.asset::<AudioClip>(id, "clip").unwrap().get().unwrap();
+    assert_eq!(clip.metadata.cues[0].frame, 2);
+    assert_eq!(memory.usage(category).peak_bytes, reader);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    banks.remove_asset(id, "clip").unwrap();
+    drop(clip);
+
+    let mut bytes = wave().to_vec();
+    let last = bytes.len() - 4;
+    bytes[last..].copy_from_slice(&4u32.to_le_bytes());
+    std::fs::write(&path, bytes).unwrap();
+    assert!(
+        banks
+            .load_clip(id, "bad", StreamSource::Path(path), options)
+            .is_err()
+    );
+    assert!(banks.asset_names(id).unwrap().is_empty());
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
 
 #[cfg(feature = "mp3")]

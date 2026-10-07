@@ -34,8 +34,7 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     let prepared = PreparedDecoder::new(
         codec,
         StreamSource::Path(file.path().into()),
-        memory.sample_rate(),
-        memory.channels(),
+        Some((memory.sample_rate(), memory.channels())),
         Some(&budget),
     )
     .unwrap();
@@ -97,8 +96,7 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     let wrong_format = PreparedDecoder::new(
         codec,
         StreamSource::Bytes(Arc::from(bytes)),
-        memory.sample_rate() + 1,
-        memory.channels(),
+        Some((memory.sample_rate() + 1, memory.channels())),
         Some(&budget),
     )
     .unwrap();

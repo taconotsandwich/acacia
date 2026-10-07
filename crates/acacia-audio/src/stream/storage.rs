@@ -53,8 +53,7 @@ impl StreamRequest {
             PreparedDecoder::new(
                 self.codec,
                 self.source.clone(),
-                self.source_rate,
-                producer.channels(),
+                Some((self.source_rate, producer.channels())),
                 producer.memory(),
             )
         };

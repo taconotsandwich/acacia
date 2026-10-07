@@ -2,7 +2,7 @@ use super::source::{DecoderSource, ReadLimit, StreamSource};
 use crate::AudioCodec;
 use crate::error::AudioError;
 
-pub(super) mod storage;
+pub(crate) mod storage;
 
 pub(crate) fn codec_enabled(codec: AudioCodec) -> bool {
     match codec {

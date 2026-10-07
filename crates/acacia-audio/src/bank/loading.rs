@@ -1,5 +1,9 @@
 use super::*;
-use crate::stream::{buffered, decoder::open_decoder, source::StreamSource};
+use crate::stream::{
+    buffered,
+    decoder::storage::PreparedDecoder,
+    source::{ReadLimit, StreamSource},
+};
 use crate::{AudioClipLoadType, AudioCodec};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,7 +74,9 @@ impl Registry {
                 "buffered bank loads require a positive frame bound",
             ));
         }
-        let mut decoder = open_decoder(options.codec, source.clone())?;
+        let mut decoder =
+            PreparedDecoder::new(options.codec, source.clone(), None, Some(&registry.memory))?
+                .open(ReadLimit::default())?;
         let rate = decoder.sample_rate();
         let channels = decoder.channels();
         if rate == 0 || channels == 0 || usize::from(channels) > crate::MAX_AUDIO_CHANNELS {
@@ -123,6 +129,8 @@ impl Registry {
             })
             .checked_add(registry.memory.untracked_bytes(&source_clip))
             .ok_or_else(|| invalid("bank load reservation overflows"))?;
+        #[cfg(feature = "wav")]
+        let memory = registry.memory.clone();
         let clip = registry.memory.allocate_clip(working, initial, move || {
             let clip = if let Some(bound) = bound {
                 buffered::decode_buffered(&mut *decoder, Some(bound))?
@@ -134,10 +142,19 @@ impl Registry {
                 }
                 clip
             };
+            drop(decoder);
             #[cfg(feature = "wav")]
             let clip = {
                 let mut clip = clip;
                 if options.codec == AudioCodec::Wav {
+                    let _reader_memory = matches!(&source, StreamSource::Path(_))
+                        .then(|| {
+                            memory.reserve(
+                                crate::AudioMemoryCategory::Streams,
+                                crate::stream::decoder::storage::FILE_BUFFER_BYTES as u64,
+                            )
+                        })
+                        .transpose()?;
                     clip.metadata = Arc::new(crate::AudioClipMetadata::from_wav_reader(
                         &mut source.open()?,
                         clip.frames,

@@ -33,8 +33,7 @@ impl PreparedDecoder {
     pub(crate) fn new(
         codec: AudioCodec,
         source: StreamSource,
-        sample_rate: u32,
-        channels: u16,
+        format: Option<(u32, u16)>,
         memory: Option<&AudioMemory>,
     ) -> Result<Self, AudioError> {
         if !super::codec_enabled(codec) {
@@ -42,17 +41,35 @@ impl PreparedDecoder {
                 "{codec:?} decoder is disabled"
             )));
         }
-        if sample_rate == 0 || channels == 0 || usize::from(channels) > crate::MAX_AUDIO_CHANNELS {
+        if let Some((sample_rate, channels)) = format
+            && (sample_rate == 0
+                || channels == 0
+                || usize::from(channels) > crate::MAX_AUDIO_CHANNELS)
+        {
             return Err(AudioError::InvalidClipMetadata);
         }
-        let bytes = buffer_bytes(codec, &source, usize::from(channels));
+        // Synchronous bank imports do not know their format yet. Reserve the
+        // supported codec width before opening; queued playback supplies its
+        // known format and pays only for that channel count.
+        let channels = format.map_or_else(
+            || match codec {
+                AudioCodec::Wav => crate::MAX_AUDIO_CHANNELS,
+                AudioCodec::Opus | AudioCodec::Mp3 => 2,
+                _ => 8,
+            },
+            |(_, channels)| usize::from(channels),
+        );
+        let bytes = buffer_bytes(codec, &source, channels);
         let reservation = memory
             .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
             .transpose()?;
+        let mut source = DecoderSource::new(source, ReadLimit::default());
+        if let Some((sample_rate, channels)) = format {
+            source = source.with_format(sample_rate, channels);
+        }
         Ok(Self {
             codec,
-            source: DecoderSource::new(source, ReadLimit::default())
-                .with_format(sample_rate, channels),
+            source,
             reservation,
         })
     }

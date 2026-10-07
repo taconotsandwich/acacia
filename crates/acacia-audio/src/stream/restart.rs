@@ -74,8 +74,7 @@ impl GraphStreamContext<'_> {
         let mut decoder = PreparedDecoder::new(
             *codec,
             source.clone(),
-            clip.sample_rate,
-            clip.channels,
+            Some((clip.sample_rate, clip.channels)),
             Some(self.memory),
         )?
         .open(ReadLimit::new(self.buffers.read_chunk_bytes))?;
