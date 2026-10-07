@@ -4,8 +4,8 @@ use std::sync::{
 };
 
 use super::{
-    decoder::open_decoder,
-    source::StreamSource,
+    decoder::storage::PreparedDecoder,
+    source::{ReadLimit, StreamSource},
     worker::{StreamDriver, StreamOpen},
 };
 use crate::{AudioClip, AudioClipData, AudioError, StreamBufferOptions};
@@ -71,7 +71,14 @@ impl GraphStreamContext<'_> {
             || StreamSource::Path(path.clone()),
             |bytes| StreamSource::Bytes(Arc::clone(bytes)),
         );
-        let mut decoder = open_decoder(*codec, source.clone())?;
+        let mut decoder = PreparedDecoder::new(
+            *codec,
+            source.clone(),
+            clip.sample_rate,
+            clip.channels,
+            Some(self.memory),
+        )?
+        .open(ReadLimit::new(self.buffers.read_chunk_bytes))?;
         if decoder.sample_rate() != clip.sample_rate || decoder.channels() != clip.channels {
             return Err(AudioError::InvalidClipMetadata);
         }

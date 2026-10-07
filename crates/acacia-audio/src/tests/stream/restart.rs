@@ -7,6 +7,64 @@ use crate::{
     mixer::{diagnostics::AudioDiagnostics, reclaim::reclaim_channel, state::GraphClip},
 };
 
+#[test]
+fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
+    let (_, reclaims) = reclaim_channel(1);
+    let driver = StreamDriver::new(
+        1,
+        AudioDiagnostics::default(),
+        reclaims,
+        Arc::new(crate::DspClock::new(1000)),
+        crate::RenderLimits::new(128, 2),
+    )
+    .unwrap();
+    let memory = crate::AudioMemory::default();
+    let context = GraphStreamContext {
+        driver: &driver,
+        memory: &memory,
+        buffers: StreamBufferOptions {
+            ring_ms: 100,
+            ..Default::default()
+        },
+    };
+    let (mut clip, _) = clip(32, 1000);
+    let file = tempfile::NamedTempFile::new().unwrap();
+    let AudioClipData::Streaming { path, encoded, .. } = &mut clip.data else {
+        unreachable!()
+    };
+    std::fs::write(file.path(), encoded.take().unwrap()).unwrap();
+    *path = file.path().into();
+    let reader = super::super::decoder::storage::FILE_BUFFER_BYTES as u64;
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Streams), reader - 1)
+        .unwrap();
+    assert!(matches!(
+        context.open(&clip, false),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert_eq!(
+        memory
+            .usage(Some(crate::AudioMemoryCategory::Samples))
+            .peak_bytes,
+        0
+    );
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Streams), reader)
+        .unwrap();
+    let prefix = context.open(&clip, false).unwrap();
+    assert!(matches!(prefix, GraphStream::Buffered(_)));
+    assert_eq!(
+        memory
+            .usage(Some(crate::AudioMemoryCategory::Streams))
+            .reserved_bytes,
+        0
+    );
+    drop(prefix);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    driver.shutdown();
+}
+
 fn clip(frames: usize, rate: u32) -> (AudioClip, Vec<f32>) {
     let samples: Vec<_> = (0..frames)
         .map(|i| 0.2 + (i as f32 * 0.013).sin() * 0.1)

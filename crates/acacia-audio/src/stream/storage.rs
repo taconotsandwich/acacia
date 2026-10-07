@@ -1,3 +1,4 @@
+use super::decoder::storage::PreparedDecoder;
 use super::set::StreamRequest;
 use crate::voice::stream::StreamingVoiceProducer;
 use crate::{AudioError, AudioMemory, AudioMemoryCategory, StreamBufferOptions};
@@ -41,11 +42,24 @@ pub(crate) struct PreparedStreamRequest {
     pub(crate) request: StreamRequest,
     pub(crate) input: DecodeInput,
     pub(crate) release_input: Option<DecodeInput>,
+    pub(crate) decoder: PreparedDecoder,
+    pub(crate) release_decoder: Option<PreparedDecoder>,
 }
 
 impl StreamRequest {
     pub(crate) fn prepare(self) -> Result<PreparedStreamRequest, AudioError> {
         self.buffers.validate()?;
+        let prepare_decoder = |producer: &StreamingVoiceProducer| {
+            PreparedDecoder::new(
+                self.codec,
+                self.source.clone(),
+                self.source_rate,
+                producer.channels(),
+                producer.memory(),
+            )
+        };
+        let decoder = prepare_decoder(&self.producer)?;
+        let release_decoder = self.release.as_ref().map(prepare_decoder).transpose()?;
         let input = DecodeInput::for_stream(self.buffers, &self.producer)?;
         let release_input = self
             .release
@@ -56,6 +70,8 @@ impl StreamRequest {
             request: self,
             input,
             release_input,
+            decoder,
+            release_decoder,
         })
     }
 }

@@ -1,6 +1,7 @@
 use super::*;
 use crate::AudioCodec;
-use crate::stream::decoder::{AudioDecoder, open_decoder, open_with_read_limit};
+use crate::stream::decoder::storage::PreparedDecoder;
+use crate::stream::decoder::{AudioDecoder, open_decoder};
 
 fn drain(decoder: &mut dyn AudioDecoder) -> Vec<f32> {
     let channels = usize::from(decoder.channels());
@@ -29,8 +30,25 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     std::fs::write(file.path(), bytes).unwrap();
     let limit = ReadLimit::new(512);
     let scope = IoMeasure::start();
-    let mut decoder =
-        open_with_read_limit(codec, StreamSource::Path(file.path().into()), limit.clone()).unwrap();
+    let budget = crate::AudioMemory::default();
+    let prepared = PreparedDecoder::new(
+        codec,
+        StreamSource::Path(file.path().into()),
+        memory.sample_rate(),
+        memory.channels(),
+        Some(&budget),
+    )
+    .unwrap();
+    let reserved = budget.usage(None).reserved_bytes;
+    assert!(reserved > 0);
+    budget.set_limit(None, reserved).unwrap();
+    assert_eq!(
+        scope.finish().calls,
+        0,
+        "preparation must not read the file"
+    );
+    let scope = IoMeasure::start();
+    let mut decoder = prepared.open(limit.clone()).unwrap();
     let opening = scope.finish();
     assert!(opening.bytes > 0);
     assert!(opening.max_read_bytes <= 512);
@@ -70,7 +88,25 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
                 "{codec:?}: seek {position}"
             );
         }
+        assert_eq!(budget.usage(None).reserved_bytes, reserved);
     }
+    assert_eq!(budget.usage(None).rejected_allocations, 0);
+    drop(decoder);
+    assert_eq!(budget.usage(None).reserved_bytes, 0);
+
+    let wrong_format = PreparedDecoder::new(
+        codec,
+        StreamSource::Bytes(Arc::from(bytes)),
+        memory.sample_rate() + 1,
+        memory.channels(),
+        Some(&budget),
+    )
+    .unwrap();
+    assert!(matches!(
+        wrong_format.open(limit),
+        Err(crate::AudioError::InvalidClipMetadata)
+    ));
+    assert_eq!(budget.usage(None).reserved_bytes, 0);
 }
 
 #[cfg(feature = "wav")]

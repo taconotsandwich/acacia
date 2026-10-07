@@ -1,0 +1,129 @@
+use super::AudioDecoder;
+use crate::memory::MemoryReservation;
+use crate::stream::source::{DecoderSource, ReadLimit, StreamSource};
+use crate::{AudioCodec, AudioError, AudioMemory, AudioMemoryCategory};
+
+pub(crate) const FILE_BUFFER_BYTES: usize = 8 * 1024;
+pub(crate) const MEDIA_BUFFER_BYTES: usize = 64 * 1024;
+pub(crate) const OGG_TAIL_BYTES: usize = 128 * 1024;
+// Vorbis I permits blocks of up to 8192 samples per channel.
+pub(crate) const VORBIS_BLOCK_FRAMES: usize = 8192;
+
+#[cfg(any(feature = "flac", feature = "mp3"))]
+pub(crate) fn pcm_block_frames(codec: AudioCodec) -> usize {
+    match codec {
+        // RFC 9639 section 4.1: the maximum FLAC block is 65535 samples.
+        AudioCodec::Flac => 65_535,
+        // Symphonia's MPEG audio output buffer holds at most 1152 frames.
+        AudioCodec::Mp3 => 1152,
+        _ => unreachable!("Symphonia streaming codec"),
+    }
+}
+
+/// Reserve engine-owned codec buffers before a request enters the worker queue.
+/// The capacity includes replacement overlap during block growth and seeks;
+/// opaque codec-library tables and packet parsing allocations are separate.
+pub(crate) struct PreparedDecoder {
+    codec: AudioCodec,
+    source: DecoderSource,
+    reservation: Option<MemoryReservation>,
+}
+
+impl PreparedDecoder {
+    pub(crate) fn new(
+        codec: AudioCodec,
+        source: StreamSource,
+        sample_rate: u32,
+        channels: u16,
+        memory: Option<&AudioMemory>,
+    ) -> Result<Self, AudioError> {
+        if !super::codec_enabled(codec) {
+            return Err(AudioError::UnsupportedFormat(format!(
+                "{codec:?} decoder is disabled"
+            )));
+        }
+        if sample_rate == 0 || channels == 0 || usize::from(channels) > crate::MAX_AUDIO_CHANNELS {
+            return Err(AudioError::InvalidClipMetadata);
+        }
+        let bytes = buffer_bytes(codec, &source, usize::from(channels));
+        let reservation = memory
+            .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
+            .transpose()?;
+        Ok(Self {
+            codec,
+            source: DecoderSource::new(source, ReadLimit::default())
+                .with_format(sample_rate, channels),
+            reservation,
+        })
+    }
+
+    pub(crate) fn open(self, limit: ReadLimit) -> Result<Box<dyn AudioDecoder>, AudioError> {
+        let decoder = super::open_configured(self.codec, self.source.with_limit(limit))?;
+        Ok(Box::new(ReservedDecoder {
+            decoder,
+            _reservation: self.reservation,
+        }))
+    }
+}
+
+fn buffer_bytes(codec: AudioCodec, source: &StreamSource, channels: usize) -> usize {
+    let file = usize::from(matches!(source, StreamSource::Path(_))) * FILE_BUFFER_BYTES;
+    match codec {
+        AudioCodec::Wav => file,
+        // A seek or the end-granule scan can open a second file reader.
+        AudioCodec::Vorbis => {
+            2 * file + OGG_TAIL_BYTES + 2 * VORBIS_BLOCK_FRAMES * channels * size_of::<i16>()
+        }
+        #[cfg(feature = "opus")]
+        AudioCodec::Opus => {
+            2 * file
+                + OGG_TAIL_BYTES
+                + super::super::opus::MAX_FRAME_SAMPLES * channels * size_of::<f32>()
+        }
+        #[cfg(feature = "qoa")]
+        AudioCodec::Qoa => {
+            use super::super::qoa::{FRAME_LEN, Lms, frame_size};
+            file + frame_size(channels, FRAME_LEN)
+                + channels * size_of::<Lms>()
+                + FRAME_LEN * channels * size_of::<f32>()
+        }
+        #[cfg(any(feature = "flac", feature = "mp3"))]
+        AudioCodec::Flac | AudioCodec::Mp3 => {
+            MEDIA_BUFFER_BYTES + 2 * pcm_block_frames(codec) * channels * size_of::<f32>()
+        }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("enabled streaming codec"),
+    }
+}
+
+struct ReservedDecoder {
+    decoder: Box<dyn AudioDecoder>,
+    // Fields drop in order: release the reservation after all codec buffers.
+    _reservation: Option<MemoryReservation>,
+}
+
+impl AudioDecoder for ReservedDecoder {
+    fn decode(&mut self, output: &mut [f32], max_frames: usize) -> Result<usize, AudioError> {
+        self.decoder.decode(output, max_frames)
+    }
+
+    fn seek(&mut self, sample_position: u64) -> Result<u64, AudioError> {
+        self.decoder.seek(sample_position)
+    }
+
+    fn total_frames(&self) -> Option<u64> {
+        self.decoder.total_frames()
+    }
+
+    fn sample_rate(&self) -> u32 {
+        self.decoder.sample_rate()
+    }
+
+    fn channels(&self) -> u16 {
+        self.decoder.channels()
+    }
+}
+
+#[cfg(all(test, feature = "wav"))]
+#[path = "../../tests/stream/decoder_memory.rs"]
+mod tests;

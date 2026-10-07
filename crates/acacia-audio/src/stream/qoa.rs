@@ -241,6 +241,7 @@ impl QoaDecoder {
         }
         let total_frames = total as usize;
         let first = read_frame_header(&mut reader, FILE_HEADER_LEN, length)?;
+        source.validate_format(first.sample_rate, first.channels)?;
         let channels = usize::from(first.channels);
         let frame_bytes = frame_size(channels, FRAME_LEN);
         validate_frames(&mut reader, length, &first, total_frames, frame_bytes)?;

@@ -6,6 +6,9 @@ use std::sync::Arc;
 
 use crate::error::AudioError;
 
+use super::decoder::storage::FILE_BUFFER_BYTES;
+#[cfg(any(feature = "vorbis", feature = "opus"))]
+use super::decoder::storage::OGG_TAIL_BYTES;
 use super::io::MeasuredReader;
 
 pub trait ReadSeek: Read + Seek + Send {}
@@ -34,11 +37,48 @@ impl StreamSource {
 pub(crate) struct DecoderSource {
     source: StreamSource,
     limit: ReadLimit,
+    format: Option<(u32, u16)>,
 }
 
 impl DecoderSource {
     pub(crate) fn new(source: StreamSource, limit: ReadLimit) -> Self {
-        Self { source, limit }
+        Self {
+            source,
+            limit,
+            format: None,
+        }
+    }
+
+    pub(crate) fn with_format(mut self, sample_rate: u32, channels: u16) -> Self {
+        self.format = Some((sample_rate, channels));
+        self
+    }
+
+    pub(crate) fn with_limit(mut self, limit: ReadLimit) -> Self {
+        self.limit = limit;
+        self
+    }
+
+    #[cfg(any(
+        feature = "wav",
+        feature = "vorbis",
+        feature = "flac",
+        feature = "mp3",
+        feature = "opus",
+        feature = "qoa"
+    ))]
+    pub(crate) fn validate_format(
+        &self,
+        sample_rate: u32,
+        channels: u16,
+    ) -> Result<(), AudioError> {
+        if self
+            .format
+            .is_some_and(|format| format != (sample_rate, channels))
+        {
+            return Err(AudioError::InvalidClipMetadata);
+        }
+        Ok(())
     }
 
     fn file(
@@ -56,7 +96,10 @@ impl DecoderSource {
     pub(crate) fn open(&self) -> Result<StreamReader, AudioError> {
         match &self.source {
             StreamSource::Bytes(bytes) => Ok(Box::new(Cursor::new(Arc::clone(bytes)))),
-            StreamSource::Path(path) => Ok(Box::new(BufReader::new(self.file(path)?))),
+            StreamSource::Path(path) => Ok(Box::new(BufReader::with_capacity(
+                FILE_BUFFER_BYTES,
+                self.file(path)?,
+            ))),
         }
     }
 
@@ -75,7 +118,7 @@ impl DecoderSource {
     pub(crate) fn ogg_end(&self, serial: u32) -> Option<u64> {
         let mut reader = self.open().ok()?;
         let length = reader.seek(SeekFrom::End(0)).ok()?;
-        let start = length.saturating_sub(131_072);
+        let start = length.saturating_sub(OGG_TAIL_BYTES as u64);
         reader.seek(SeekFrom::Start(start)).ok()?;
         let mut tail = vec![0; (length - start) as usize];
         reader.read_exact(&mut tail).ok()?;

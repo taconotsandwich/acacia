@@ -58,11 +58,12 @@ impl OpenStream {
             request,
             input,
             release_input,
+            decoder,
+            release_decoder,
         } = request;
         let release = request.release.map(|producer| {
             DecodedStream::open(
-                request.source.clone(),
-                request.codec,
+                release_decoder.expect("prepared release decoder"),
                 request.source_rate,
                 request
                     .loop_region
@@ -79,8 +80,7 @@ impl OpenStream {
         });
         let restart = request.restart;
         let mut body = DecodedStream::open(
-            request.source,
-            request.codec,
+            decoder,
             request.source_rate,
             request.start_frame,
             request.looping,

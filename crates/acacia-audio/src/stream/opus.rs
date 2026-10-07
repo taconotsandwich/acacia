@@ -104,6 +104,7 @@ impl OpusDecoder {
             .map_err(ogg_error)?
             .ok_or_else(|| decode_error("Ogg stream has no packets"))?;
         let head = parse_opus_head(&head_packet.data)?;
+        source.validate_format(OUTPUT_SAMPLE_RATE, head.channels)?;
         let serial = head_packet.stream_serial();
         let layout = opus_channels(&head)?;
         let tags = read_stream_packet(&mut reader, serial)?

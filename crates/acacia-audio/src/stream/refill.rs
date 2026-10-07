@@ -1,11 +1,12 @@
 use std::ops::Range;
 
-use super::decoder::{AudioDecoder, open_with_read_limit};
-use super::source::{ReadLimit, StreamSource};
+use super::decoder::AudioDecoder;
+use super::decoder::storage::PreparedDecoder;
+use super::source::ReadLimit;
 use super::storage::DecodeInput;
+use crate::AudioError;
 use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::voice::stream::StreamingVoiceProducer;
-use crate::{AudioCodec, AudioError};
 
 mod configure;
 
@@ -29,8 +30,7 @@ pub(super) struct DecodedStream {
 impl DecodedStream {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn open(
-        source: StreamSource,
-        codec: AudioCodec,
+        prepared: PreparedDecoder,
         source_rate: u32,
         start_frame: u64,
         looping: bool,
@@ -42,17 +42,16 @@ impl DecodedStream {
     ) -> Self {
         producer.set_prebuffer_percent(buffers.prebuffer_percent);
         let read_limit = ReadLimit::new(buffers.read_chunk_bytes);
-        let result =
-            open_with_read_limit(codec, source, read_limit.clone()).and_then(|mut decoder| {
-                if decoder.sample_rate() != source_rate
-                    || producer.sample_rate() != source_rate
-                    || decoder.channels() != producer.channels()
-                {
-                    return Err(AudioError::InvalidClipMetadata);
-                }
-                decoder.seek(start_frame)?;
-                Ok(decoder)
-            });
+        let result = prepared.open(read_limit.clone()).and_then(|mut decoder| {
+            if decoder.sample_rate() != source_rate
+                || producer.sample_rate() != source_rate
+                || decoder.channels() != producer.channels()
+            {
+                return Err(AudioError::InvalidClipMetadata);
+            }
+            decoder.seek(start_frame)?;
+            Ok(decoder)
+        });
         let decoder = match result {
             Ok(decoder) => Some(decoder),
             Err(_) => {

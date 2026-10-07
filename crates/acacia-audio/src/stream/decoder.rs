@@ -2,6 +2,8 @@ use super::source::{DecoderSource, ReadLimit, StreamSource};
 use crate::AudioCodec;
 use crate::error::AudioError;
 
+pub(super) mod storage;
+
 pub(crate) fn codec_enabled(codec: AudioCodec) -> bool {
     match codec {
         AudioCodec::Wav => cfg!(feature = "wav"),
@@ -25,7 +27,13 @@ pub(crate) fn open_with_read_limit(
     source: StreamSource,
     limit: ReadLimit,
 ) -> Result<Box<dyn AudioDecoder>, AudioError> {
-    let source = DecoderSource::new(source, limit);
+    open_configured(codec, DecoderSource::new(source, limit))
+}
+
+fn open_configured(
+    codec: AudioCodec,
+    source: DecoderSource,
+) -> Result<Box<dyn AudioDecoder>, AudioError> {
     match codec {
         #[cfg(feature = "wav")]
         AudioCodec::Wav => Ok(Box::new(super::wav::WavDecoder::from_configured_source(

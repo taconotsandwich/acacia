@@ -24,6 +24,7 @@ pub struct SymphoniaDecoder {
     reader: Box<dyn FormatReader + 'static>,
     decoder: Box<dyn SymphoniaAudioDecoder>,
     pcm: Vec<f32>,
+    pcm_capacity: usize,
     pcm_start: usize,
     pcm_frames: usize,
     position: u64,
@@ -60,18 +61,23 @@ impl SymphoniaDecoder {
         source: DecoderSource,
     ) -> Result<Self, AudioError> {
         // MediaSourceStream owns buffering, so file inputs need no second buffer.
-        let source: Box<dyn MediaSource> = source.media_source()?;
+        let media: Box<dyn MediaSource> = source.media_source()?;
         let reader: Box<dyn FormatReader> = match codec {
             #[cfg(feature = "flac")]
             AudioCodec::Flac => Box::new(
                 formats::FlacReader::try_new(
-                    MediaSourceStream::new(source, Default::default()),
+                    MediaSourceStream::new(
+                        media,
+                        ::symphonia::core::io::MediaSourceStreamOptions {
+                            buffer_len: super::decoder::storage::MEDIA_BUFFER_BYTES,
+                        },
+                    ),
                     Default::default(),
                 )
                 .map_err(symphonia_error)?,
             ),
             #[cfg(feature = "mp3")]
-            AudioCodec::Mp3 => Box::new(super::mp3::open_reader(source)?),
+            AudioCodec::Mp3 => Box::new(super::mp3::open_reader(media)?),
             _ => {
                 return Err(AudioError::UnsupportedFormat(format!(
                     "{codec:?} Symphonia decoder is disabled"
@@ -97,6 +103,7 @@ impl SymphoniaDecoder {
             .sample_rate
             .filter(|rate| *rate > 0)
             .ok_or_else(|| decode_error("Audio sample rate is zero"))?;
+        source.validate_format(sample_rate, channels)?;
         let total_frames = track.num_frames;
         let restart_timestamp =
             (codec == AudioCodec::Mp3).then_some(-i64::from(track.delay.unwrap_or(0)));
@@ -124,6 +131,7 @@ impl SymphoniaDecoder {
             reader,
             decoder,
             pcm: Vec::new(),
+            pcm_capacity: super::decoder::storage::pcm_block_frames(codec) * usize::from(channels),
             pcm_start: 0,
             pcm_frames: 0,
             position: 0,
@@ -162,7 +170,16 @@ impl SymphoniaDecoder {
             if frames == 0 {
                 continue;
             }
-            self.pcm.resize(buffer.samples_interleaved(), 0.0);
+            let samples = buffer.samples_interleaved();
+            if samples > self.pcm_capacity {
+                return Err(decode_error("Audio block exceeds codec frame capacity"));
+            }
+            if samples > self.pcm.capacity() {
+                self.pcm
+                    .try_reserve_exact(samples - self.pcm.len())
+                    .map_err(|_| decode_error("codec PCM allocation failed"))?;
+            }
+            self.pcm.resize(samples, 0.0);
             buffer.copy_to_slice_interleaved(&mut self.pcm);
             self.pcm_start = 0;
             self.pcm_frames = frames;

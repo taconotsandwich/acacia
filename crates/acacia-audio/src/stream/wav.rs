@@ -26,6 +26,7 @@ impl WavDecoder {
     pub(crate) fn from_configured_source(source: DecoderSource) -> Result<Self, AudioError> {
         let mut reader = source.open()?;
         let (format, data_start, total_frames) = WavFormat::read(&mut reader)?;
+        source.validate_format(format.sample_rate, format.channels)?;
         Ok(Self {
             reader,
             format,

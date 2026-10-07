@@ -284,3 +284,48 @@ fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
     drop(consumers);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[cfg(feature = "wav")]
+#[test]
+fn release_decoder_capacity_is_admitted_before_queueing_the_body() {
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
+    let driver = StreamDriver::new(
+        1,
+        AudioDiagnostics::default(),
+        reclaim_rx,
+        Arc::new(crate::DspClock::new(48_000)),
+        crate::RenderLimits::new(256, 2),
+    )
+    .unwrap();
+    let file = tempfile::NamedTempFile::new().unwrap();
+    let StreamSource::Bytes(bytes) = wav_source() else {
+        unreachable!()
+    };
+    std::fs::write(file.path(), bytes).unwrap();
+    let memory = crate::AudioMemory::default();
+    let request = || {
+        let mut request = wav_open(StreamSource::Path(file.path().into()), true);
+        request.memory = memory.clone();
+        request.loop_region = Some(0..64);
+        request
+    };
+    let ring_frames = request().buffers.capacity_frames(48_000).unwrap();
+    let rings = 2 * (ring_frames + driver.decoded_frames.max(ring_frames)) as u64 * 4;
+    let reader = super::super::decoder::storage::FILE_BUFFER_BYTES as u64;
+    memory.set_limit(None, rings + reader).unwrap();
+    assert!(matches!(
+        driver.open(request()),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert_eq!(driver.count.load(Ordering::Acquire), 0);
+    assert!(driver.shared.state.lock().unwrap().receiver.is_empty());
+    memory
+        .set_limit(None, rings + 2 * reader + 2 * 1024 * 4)
+        .unwrap();
+    let consumers = driver.open(request()).unwrap();
+    driver.shutdown();
+    assert_eq!(memory.usage(None).reserved_bytes, rings);
+    drop(consumers);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
