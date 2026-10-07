@@ -37,7 +37,7 @@ impl Gameplay {
                 "dev".into(),
             ],
             &[],
-            Duration::from_secs(3600),
+            Some(Duration::from_secs(3600)),
         );
         let bundle = project.join("builds/web/dev/bundle");
         assert!(

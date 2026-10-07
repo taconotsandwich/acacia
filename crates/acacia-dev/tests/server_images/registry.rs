@@ -46,7 +46,7 @@ fn tested_images_publish_by_digest() {
         "containers/server/build-base-images",
         &["--runtime-only".into()],
         &environment,
-        Duration::from_secs(600),
+        Some(Duration::from_secs(600)),
     );
     publish_receipt(
         &workspace,
@@ -125,7 +125,7 @@ pub(super) fn publish_receipt(workspace: &Path, logs: &Path, engine: &str, sourc
             published.clone().into_os_string(),
         ],
         &environment,
-        Duration::from_secs(240),
+        Some(Duration::from_secs(240)),
     );
     let receipt: serde_json::Value =
         serde_json::from_slice(&fs::read(&published).unwrap()).unwrap();
