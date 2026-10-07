@@ -26,6 +26,9 @@ mod sessions;
 mod subscriptions;
 mod suspension;
 mod timestamps;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "../../input/web/storage.rs"]
+mod web_storage;
 
 fn clock(sample_rate: u32) -> Arc<DspClock> {
     Arc::new(DspClock::new(sample_rate))

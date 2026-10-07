@@ -11,7 +11,7 @@ globalThis.AudioContext = class extends NativeContext {
   }
 };
 let outputContext;
-const { default: init, boot, tick: tickNative, status, start_capture, stop_capture, end_session, request_permission, resume_audio, pause_mixer, watch_devices, refresh_devices, start_output_tone, set_master_volume, switch_output_device, replace_runtime, output_mode, output_mode_pending, set_output_mode, render_manual, input_suspended, check_manual_encoded_stream } = await import('./pkg/acacia_audio_web_input.js');
+const { default: init, boot, tick: tickNative, status, start_capture, stop_capture, end_session, request_permission, resume_audio, pause_mixer, watch_devices, refresh_devices, start_output_tone, set_master_volume, switch_output_device, replace_runtime, output_mode, output_mode_pending, set_output_mode, render_manual, input_suspended, check_manual_encoded_stream, capture_reserved_bytes, set_capture_budget } = await import('./pkg/acacia_audio_web_input.js');
 await init();
 const params = new URLSearchParams(location.search);
 const channels = Number(params.get('channels') ?? 1);
@@ -71,6 +71,7 @@ globalThis.audioAcceptance = {
   switchOutput: switch_output_device, replaceRuntime: replace_runtime, tick,
   setOutputMode: set_output_mode, renderManual: render_manual,
   checkManualEncodedStream: check_manual_encoded_stream,
+  captureReservedBytes: capture_reserved_bytes, setCaptureBudget: set_capture_budget,
   outputContext: () => outputContext, contexts: () => contexts,
   failContextCreation: value => { failContextCreation = value; },
   start, end,

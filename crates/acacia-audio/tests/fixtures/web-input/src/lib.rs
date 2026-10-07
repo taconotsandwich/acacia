@@ -430,3 +430,31 @@ pub fn start_output_tone() -> Result<(), JsValue> {
             .map_err(|error| JsValue::from_str(&error.to_string()))
     })
 }
+
+#[wasm_bindgen]
+pub fn capture_reserved_bytes() -> u64 {
+    SESSION.with_borrow(|slot| {
+        slot.as_ref()
+            .expect("booted capture fixture")
+            .app
+            .world
+            .resource::<acacia_audio::AudioState>()
+            .memory()
+            .usage(Some(acacia_audio::AudioMemoryCategory::Streams))
+            .reserved_bytes
+    })
+}
+
+#[wasm_bindgen]
+pub fn set_capture_budget(bytes: u64) -> Result<(), JsValue> {
+    SESSION.with_borrow(|slot| {
+        slot.as_ref()
+            .expect("booted capture fixture")
+            .app
+            .world
+            .resource::<acacia_audio::AudioState>()
+            .memory()
+            .set_limit(Some(acacia_audio::AudioMemoryCategory::Streams), bytes)
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    })
+}

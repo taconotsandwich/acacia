@@ -12,7 +12,13 @@ class AcaciaCapture extends AudioWorkletProcessor {
     this.running = true;
     this.epoch = 0;
     this.port.onmessage = (event) => {
-      if (event.data === 'stop') this.running = false;
+      if (event.data === 'stop') {
+        this.running = false;
+        this.block = null;
+        this.free.length = 0;
+        this.port.onmessage = null;
+        this.port.close();
+      }
       else if (event.data instanceof Float32Array) {
         if (event.data.length === chunkFrames * channels && this.free.length < bufferCount) {
           this.free.push(event.data);

@@ -322,6 +322,59 @@ try {
   await granted.waitFor("globalThis.rejectedContexts.length === 1 && globalThis.rejectedContexts[0].state === 'closed'");
   assert.deepEqual(await granted.pageErrors(), []);
 
+  await granted.run(["open", url]);
+  await granted.waitFor(ready);
+  const baselineBytes = String(await granted.evaluate("String(globalThis.audioAcceptance.captureReservedBytes())"));
+  await granted.evaluate(`globalThis.audioAcceptance.setCaptureBudget(${baselineBytes}n)`);
+  await granted.run(["click", "#start"]);
+  await granted.waitFor("globalThis.audioAcceptance.read().startError !== null");
+  const budgetRefused = await granted.read();
+  assert.equal(budgetRefused.capturing, false);
+  assert.match(String(budgetRefused.startError), /memory budget/i);
+  assert.equal(await granted.evaluate("String(globalThis.audioAcceptance.captureReservedBytes())"), baselineBytes);
+  await granted.waitFor("globalThis.audioAcceptance.contexts().at(-1).state === 'closed'");
+
+  await granted.evaluate("globalThis.audioAcceptance.setCaptureBudget(18446744073709551615n)");
+  await granted.run(["click", "#start"]);
+  await granted.waitFor(reading);
+  const activeBytes = BigInt(String(await granted.evaluate("String(globalThis.audioAcceptance.captureReservedBytes())")));
+  assert(activeBytes > BigInt(baselineBytes) + 96_000n);
+  await granted.evaluate(`(() => {
+    const context = globalThis.audioAcceptance.contexts().at(-1);
+    const close = context.close.bind(context);
+    globalThis.resolveCaptureClose = undefined;
+    context.close = () => close().then(() => new Promise(resolve => { globalThis.resolveCaptureClose = resolve; }));
+  })()`);
+  await granted.run(["click", "#stop"]);
+  await granted.waitFor("typeof globalThis.resolveCaptureClose === 'function'");
+  const closingBytes = BigInt(String(await granted.evaluate("String(globalThis.audioAcceptance.captureReservedBytes())")));
+  assert(closingBytes > BigInt(baselineBytes), "transfer pool remains charged until context close settles");
+  assert(closingBytes < activeBytes, "closed ring and reader storage are released independently");
+  await granted.evaluate("globalThis.resolveCaptureClose()");
+  await granted.waitFor(`globalThis.audioAcceptance.captureReservedBytes() === ${baselineBytes}n`);
+
+  await granted.evaluate(`(() => {
+    const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    globalThis.resolveCaptureConnect = undefined;
+    navigator.mediaDevices.getUserMedia = () => new Promise(resolve => {
+      globalThis.resolveCaptureConnect = async () => {
+        const stream = await open({ audio: true });
+        globalThis.lateCaptureStream = stream;
+        resolve(stream);
+      };
+    });
+  })()`);
+  await granted.run(["click", "#start"]);
+  await granted.waitFor("typeof globalThis.resolveCaptureConnect === 'function'");
+  await granted.run(["click", "#stop"]);
+  await granted.waitFor("globalThis.audioAcceptance.contexts().at(-1).state === 'closed'");
+  const pendingBytes = BigInt(String(await granted.evaluate("String(globalThis.audioAcceptance.captureReservedBytes())")));
+  assert(pendingBytes > BigInt(baselineBytes), "pending getUserMedia retains capture storage");
+  await granted.evaluate("globalThis.resolveCaptureConnect()");
+  await granted.waitFor(`globalThis.audioAcceptance.captureReservedBytes() === ${baselineBytes}n`);
+  assert.equal(await granted.evaluate("globalThis.lateCaptureStream.getTracks().every(track => track.readyState === 'ended')"), true);
+  assert.deepEqual(await granted.pageErrors(), []);
+
   await denied.run(["open", url]);
   await denied.waitFor(ready);
   await denied.run(["click", "#start"]);
@@ -335,7 +388,7 @@ try {
 
   assert.deepEqual(await denied.pageErrors(), []);
 
-  console.log(JSON.stringify({ initial, capturing, stalled, outputSuspended, outputResumed, suspended, resumed, muted, unmuted, closed, stopped, restarted, stereo, ended, processed, requiredRaw, unsupported, unconfirmed, refused, unavailable, overflow, blocked }));
+  console.log(JSON.stringify({ initial, capturing, stalled, outputSuspended, outputResumed, suspended, resumed, muted, unmuted, closed, stopped, restarted, stereo, ended, processed, requiredRaw, unsupported, unconfirmed, refused, unavailable, overflow, budgetRefused, captureMemory: { baselineBytes, activeBytes: String(activeBytes), closingBytes: String(closingBytes), pendingBytes: String(pendingBytes) }, blocked }));
 } finally {
   await granted.close();
   await denied.close();

@@ -29,6 +29,7 @@ use super::{AudioInputOptions, AudioTimestampSource, DeviceFormat, Opened};
 
 mod lifecycle;
 pub(crate) mod processing;
+mod storage;
 
 /// Frames per posted block when `buffer_size` leaves the choice here: four
 /// render quanta, about ten milliseconds at 48 kHz.
@@ -66,6 +67,7 @@ struct WebCapture {
     resume: Vec<ResumeListener>,
     connected: Option<Connected>,
     identity: Option<TrackIdentity>,
+    storage: Option<Rc<crate::memory::MemoryReservation>>,
 }
 
 /// The graph once the stream and the processor are both in.
@@ -111,6 +113,7 @@ pub(super) fn open(
         resume: Vec::new(),
         connected: None,
         identity: None,
+        storage: None,
     };
     let device_rate = context.sample_rate().round() as u32;
     let channels = if options.channels == 0 {
@@ -125,6 +128,13 @@ pub(super) fn open(
         options.buffer_size
     }
     .clamp(1, u32::try_from(capacity_frames).unwrap_or(u32::MAX));
+    let buffer_count = u32::try_from(capacity_frames.div_ceil(chunk_frames as usize).max(2))
+        .map_err(|_| AudioError::InvalidParameter {
+            name: "capture transfer buffers",
+            reason: "buffer count exceeds the browser range",
+        })?;
+    let storage = storage::reserve(memory, chunk_frames, channels, buffer_count)?;
+    capture.storage = Some(Rc::clone(&storage));
     let (writer, reader) = capture_ring(
         capacity_frames,
         usize::from(channels),
@@ -152,10 +162,10 @@ pub(super) fn open(
         device: options.device.clone(),
         channels,
         chunk_frames,
-        buffer_count: capacity_frames.div_ceil(chunk_frames as usize).max(2) as u32,
+        buffer_count,
         processing: options.processing,
     };
-    wasm_bindgen_futures::spawn_local(connect(id, media, request, writer));
+    wasm_bindgen_futures::spawn_local(connect(id, media, request, writer, storage));
     Ok(Opened {
         owner: Owner { id },
         reader,
@@ -213,8 +223,14 @@ impl Drop for WebCapture {
         if let Some(connected) = self.connected.take() {
             connected.close();
         }
-        if self.context.state() != web_sys::AudioContextState::Closed {
-            let _ = self.context.close();
+        let storage = self.storage.take();
+        if self.context.state() != web_sys::AudioContextState::Closed
+            && let Ok(closed) = self.context.close()
+        {
+            wasm_bindgen_futures::spawn_local(async move {
+                let _ = JsFuture::from(closed).await;
+                drop(storage);
+            });
         }
     }
 }
@@ -224,6 +240,7 @@ impl Connected {
         drop(self.lifecycle);
         let _ = self.port.post_message(&JsValue::from_str("stop"));
         self.port.set_onmessage(None);
+        self.port.close();
         self.node.set_onprocessorerror(None);
         let _ = self.node.disconnect();
         let _ = self.source.disconnect();
@@ -277,6 +294,7 @@ async fn connect(
     media: web_sys::MediaDevices,
     request: StreamRequest,
     writer: CaptureWriter,
+    _storage: Rc<crate::memory::MemoryReservation>,
 ) {
     let shared = writer.shared();
     if let Err(message) = connect_capture(id, &media, &request, writer).await {
