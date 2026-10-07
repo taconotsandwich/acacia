@@ -77,6 +77,7 @@ impl Controller {
                 driver.service();
                 None
             },
+            std::convert::identity::<String>,
         )?;
         Ok(Arc::new(Self {
             _owner: owner,

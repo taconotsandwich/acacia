@@ -163,19 +163,17 @@ pub(super) fn open(
         move || {
             let session = clock.session.clone();
             let watch = session.watch();
-            session
-                .ensure_platform()
-                .map_err(|error| error.to_string())?;
+            session.ensure_platform()?;
             if session.suspended() {
-                return Err("cannot open capture while the audio session is suspended".into());
+                return Err(AudioError::Device(
+                    "cannot open capture while the audio session is suspended".into(),
+                ));
             }
             #[cfg(target_os = "ios")]
             let processing =
-                super::ios::processing::Lease::open(options.processing, watch.sender(), &session)
-                    .map_err(|error| error.to_string())?;
+                super::ios::processing::Lease::open(options.processing, watch.sender(), &session)?;
             let (stream, reader, device, capture) =
-                open_stream(&options, clock, sample_rate, watch.sender())
-                    .map_err(|error| error.to_string())?;
+                open_stream(&options, clock, sample_rate, watch.sender())?;
             let events = watch.events.clone();
             let input = NativeInput {
                 stream: Some(stream),
@@ -196,8 +194,8 @@ pub(super) fn open(
         },
         |_, (): ()| {},
         |input, _| input.service(),
-    )
-    .map_err(AudioError::Device)?;
+        AudioError::Device,
+    )?;
     Ok(Opened {
         owner,
         reader,

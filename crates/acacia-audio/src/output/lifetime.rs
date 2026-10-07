@@ -35,6 +35,7 @@ impl ThreadOwner {
             },
             handle,
             |_, _: Option<()>| None,
+            std::convert::identity::<String>,
         )
     }
 
@@ -43,14 +44,14 @@ impl ThreadOwner {
         R: Send + 'static,
         Q: Send + 'static,
         E: Send + 'static,
+        X: Send + 'static,
     >(
         name: &str,
-        initialize: impl FnOnce() -> Result<(T, R, crossbeam_channel::Receiver<E>), String>
-        + Send
-        + 'static,
+        initialize: impl FnOnce() -> Result<(T, R, crossbeam_channel::Receiver<E>), X> + Send + 'static,
         mut handle: impl FnMut(&mut T, Q) + Send + 'static,
         mut event: impl FnMut(&mut T, Option<E>) -> Option<std::time::Instant> + Send + 'static,
-    ) -> Result<(Self, R, crossbeam_channel::Sender<Q>), String> {
+        owner_error: impl Fn(String) -> X,
+    ) -> Result<(Self, R, crossbeam_channel::Sender<Q>), X> {
         let (ready_tx, ready_rx) = sync_channel(1);
         let (stop, stopped) = crossbeam_channel::bounded(1);
         let (requests, mut incoming) = crossbeam_channel::bounded(8);
@@ -82,14 +83,14 @@ impl ThreadOwner {
                     let _ = ready_tx.send(Err(error));
                 }
             })
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| owner_error(error.to_string()))?;
         let owner = Self {
             stop: Some(stop),
             thread: Some(thread),
         };
         let resources = ready_rx
             .recv()
-            .map_err(|_| format!("{name} owner stopped during initialization"))??;
+            .map_err(|_| owner_error(format!("{name} owner stopped during initialization")))??;
         Ok((owner, resources, requests))
     }
 }

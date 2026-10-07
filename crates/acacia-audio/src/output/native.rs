@@ -187,6 +187,7 @@ impl OutputLifetime {
                 output.apply_session();
                 None
             },
+            std::convert::identity::<String>,
         )?;
         Ok((
             Self {

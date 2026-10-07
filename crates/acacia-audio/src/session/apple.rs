@@ -40,6 +40,7 @@ impl Controller {
                 session.complete_resume(revision, result);
                 None
             },
+            std::convert::identity::<String>,
         )?;
         Ok(Self {
             _owner: owner,
