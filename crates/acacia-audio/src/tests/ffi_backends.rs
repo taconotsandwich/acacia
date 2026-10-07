@@ -48,7 +48,8 @@ fn backend_list_checks_storage_and_writes_a_complete_host_snapshot() {
         .zip(crate::AudioBackend::enumerate())
     {
         let backend = crate::AudioBackend::try_from(entry.backend).unwrap();
-        assert_eq!(entry.compiled, u8::from(backend.host_id().is_some()));
+        assert_eq!(backend, info.backend);
+        assert_eq!(entry.compiled, u8::from(info.compiled));
         assert!(entry.available <= entry.compiled);
         assert_eq!(
             entry.server_controls_rate_and_buffer,
