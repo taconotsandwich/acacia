@@ -217,6 +217,20 @@ impl AudioAnalyzer for Tap {
     }
 }
 
+impl AudioPcmOptions {
+    pub(crate) fn validate(self, format: AudioPcmFormat) -> Result<(), AudioError> {
+        let options = self;
+        if options.capacity_frames == 0 || options.capacity_frames > 1_048_576 {
+            return Err(AudioError::InvalidParameter {
+                name: "capacity_frames",
+                reason: "must be in 1..=1048576",
+            });
+        }
+        validate_format(format)?;
+        Ok(())
+    }
+}
+
 pub(crate) fn subscribe(
     format: AudioPcmFormat,
     clock: Arc<DspClock>,
@@ -239,13 +253,7 @@ pub(crate) fn subscribe_with_capacity(
     options: AudioPcmOptions,
     capacity: (usize, usize),
 ) -> Result<(Tap, AudioPcmSubscription), AudioError> {
-    if options.capacity_frames == 0 || options.capacity_frames > 1_048_576 {
-        return Err(AudioError::InvalidParameter {
-            name: "capacity_frames",
-            reason: "must be in 1..=1048576",
-        });
-    }
-    validate_format(format)?;
+    options.validate(format)?;
     if capacity
         .0
         .checked_mul(usize::from(format.channels))

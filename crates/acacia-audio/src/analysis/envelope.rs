@@ -113,12 +113,9 @@ pub(crate) struct EnvelopeAnalyzer {
     _reservation: Option<crate::memory::MemoryReservation>,
 }
 
-impl EnvelopeAnalyzer {
-    pub(crate) fn new(
-        options: &EnvelopeOptions,
-        sample_rate: u32,
-        memory: Option<&crate::AudioMemory>,
-    ) -> Result<Self, AudioError> {
+impl EnvelopeOptions {
+    pub(crate) fn validate(&self, sample_rate: u32) -> Result<(), AudioError> {
+        let options = self;
         if sample_rate == 0
             || !options.attack_ms.is_finite()
             || !(0.0..=60_000.0).contains(&options.attack_ms)
@@ -131,6 +128,17 @@ impl EnvelopeAnalyzer {
                 reason: "attack/release must be finite in 0..=60000 ms, hop size in 1..=65536, and sample rate positive",
             });
         }
+        Ok(())
+    }
+}
+
+impl EnvelopeAnalyzer {
+    pub(crate) fn new(
+        options: &EnvelopeOptions,
+        sample_rate: u32,
+        memory: Option<&crate::AudioMemory>,
+    ) -> Result<Self, AudioError> {
+        options.validate(sample_rate)?;
         let reservation = super::memory::AnalysisReservation::new(
             memory,
             size_of::<Self>(),

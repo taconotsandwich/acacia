@@ -179,7 +179,7 @@ impl AnalyzerReplayRegistry {
                 _ => {}
             }
         }
-        let (mut analyzer, reader) = definition.build(Some(capacity))?;
+        let (mut analyzer, reader) = definition.build(capacity)?;
         if let Some(history) = recorded.history {
             analyzer
                 .restore_snapshot(&history)

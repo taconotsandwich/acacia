@@ -300,7 +300,7 @@ fn pair(
     ))
 }
 
-fn validate(options: &AudioCaptureOptions, sample_rate: u32) -> Result<(), AudioError> {
+pub(crate) fn validate(options: &AudioCaptureOptions, sample_rate: u32) -> Result<(), AudioError> {
     if options.buffer_ms == 0 {
         return Err(AudioError::InvalidParameter {
             name: "buffer_ms",

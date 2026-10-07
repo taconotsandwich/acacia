@@ -167,12 +167,14 @@ pub(crate) struct ConstantQAnalyzer {
     _reservation: Option<crate::memory::MemoryReservation>,
 }
 
-impl ConstantQAnalyzer {
-    pub(crate) fn new(
-        options: &ConstantQOptions,
-        sample_rate: u32,
-        memory: Option<&crate::AudioMemory>,
-    ) -> Result<Self, AudioError> {
+pub(crate) struct ConstantQShape {
+    windows: [(f64, usize); MAX_BANDS],
+    total: usize,
+}
+
+impl ConstantQOptions {
+    pub(crate) fn shape(&self, sample_rate: u32) -> Result<ConstantQShape, AudioError> {
+        let options = self;
         let invalid = |reason| AudioError::InvalidParameter {
             name: "constant_q",
             reason,
@@ -209,6 +211,23 @@ impl ConstantQAnalyzer {
             }
             *shape = (hz, frames);
         }
+        Ok(ConstantQShape {
+            windows: shape,
+            total,
+        })
+    }
+}
+
+impl ConstantQAnalyzer {
+    pub(crate) fn new(
+        options: &ConstantQOptions,
+        sample_rate: u32,
+        memory: Option<&crate::AudioMemory>,
+    ) -> Result<Self, AudioError> {
+        let ConstantQShape {
+            windows: shape,
+            total,
+        } = options.shape(sample_rate)?;
         let window_size = shape[0].1;
         let reservation = super::memory::AnalysisReservation::new(
             memory,

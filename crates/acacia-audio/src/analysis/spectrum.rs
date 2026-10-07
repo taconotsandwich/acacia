@@ -89,7 +89,7 @@ impl Default for SpectrumOptions {
 
 impl SpectrumOptions {
     /// The hop the options mean, once they check out.
-    pub(super) fn validate(
+    pub(crate) fn validate(
         &self,
         sample_rate: u32,
     ) -> Result<(usize, std::ops::Range<usize>), AudioError> {

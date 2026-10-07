@@ -79,21 +79,12 @@ pub(crate) struct OnsetAnalyzer {
     _reservation: Option<crate::memory::MemoryReservation>,
 }
 
-impl OnsetAnalyzer {
-    pub(crate) fn new(
-        options: &OnsetOptions,
+impl OnsetOptions {
+    pub(crate) fn validate(
+        &self,
         sample_rate: u32,
-        memory: Option<&crate::AudioMemory>,
-    ) -> Result<Self, AudioError> {
-        Self::with_event_capacity(options, sample_rate, options.event_capacity, memory)
-    }
-
-    pub(crate) fn with_event_capacity(
-        options: &OnsetOptions,
-        sample_rate: u32,
-        event_capacity: usize,
-        memory: Option<&crate::AudioMemory>,
-    ) -> Result<Self, AudioError> {
+    ) -> Result<(SpectrumOptions, usize), AudioError> {
+        let options = self;
         let invalid = || AudioError::InvalidParameter {
             name: "onset",
             reason: "requires a positive hop no larger than the FFT window, sensitivity 0..=100, history 1..=10000 ms, interval 0..=10000 ms, silence -160..=0 dBFS, and capacity 1..=4096",
@@ -129,6 +120,26 @@ impl OnsetAnalyzer {
                 reason: "onset history must fit 1..=4096 hops",
             });
         }
+        Ok((spectrum_options, history))
+    }
+}
+
+impl OnsetAnalyzer {
+    pub(crate) fn new(
+        options: &OnsetOptions,
+        sample_rate: u32,
+        memory: Option<&crate::AudioMemory>,
+    ) -> Result<Self, AudioError> {
+        Self::with_event_capacity(options, sample_rate, options.event_capacity, memory)
+    }
+
+    pub(crate) fn with_event_capacity(
+        options: &OnsetOptions,
+        sample_rate: u32,
+        event_capacity: usize,
+        memory: Option<&crate::AudioMemory>,
+    ) -> Result<Self, AudioError> {
+        let (spectrum_options, history) = options.validate(sample_rate)?;
         // crossbeam-channel 0.5.17 stores one stamp beside each queued event.
         // This covers its bounded slot array; private channel bookkeeping is separate.
         #[cfg(target_has_atomic = "64")]

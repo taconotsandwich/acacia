@@ -74,12 +74,51 @@ impl RecordedAnalyzerDefinition {
         if rate == 0 || rate > 384000 {
             return Err(invalid("invalid analyzer sample rate"));
         }
-        self.build(None).map(|_| ())
+        match self {
+            #[cfg(feature = "wav")]
+            Self::FileCapture {
+                options,
+                sample_rate,
+                ..
+            } => crate::mixer::capture::validate(options, *sample_rate),
+            Self::Recording {
+                format,
+                options,
+                layout,
+            } => crate::pcm::recording::validate(
+                *format,
+                *options,
+                layout,
+                options.max_frames as usize,
+            )
+            .map(|_| ()),
+            Self::Pcm { format, options } => options.validate(*format),
+            Self::Loudness { .. } => Ok(()),
+            Self::Envelope {
+                options,
+                sample_rate,
+            } => options.validate(*sample_rate),
+            #[cfg(feature = "analysis")]
+            Self::Spectrum {
+                options,
+                sample_rate,
+            } => options.validate(*sample_rate).map(|_| ()),
+            #[cfg(feature = "analysis")]
+            Self::ConstantQ {
+                options,
+                sample_rate,
+            } => options.shape(*sample_rate).map(|_| ()),
+            #[cfg(feature = "analysis")]
+            Self::Onset {
+                options,
+                sample_rate,
+            } => options.validate(*sample_rate).map(|_| ()),
+        }
     }
 
     pub(super) fn build(
         &self,
-        capacity: Option<super::replay::ReplayCapacity>,
+        capacity: super::replay::ReplayCapacity,
     ) -> Result<(Box<dyn AudioAnalyzer>, AnalyzerReader), AudioError> {
         Ok(match self {
             #[cfg(feature = "wav")]
@@ -92,7 +131,7 @@ impl RecordedAnalyzerDefinition {
                     layout,
                     *sample_rate,
                     options,
-                    capacity.map_or(0, |capacity| capacity.pcm_frames),
+                    capacity.pcm_frames,
                 )?;
                 (Box::new(analyzer), AnalyzerReader::FileCapture(reader))
             }
@@ -105,18 +144,12 @@ impl RecordedAnalyzerDefinition {
                     *format,
                     *options,
                     Some(layout.clone()),
-                    capacity.map_or(options.max_frames as usize, |capacity| capacity.pcm_frames),
+                    capacity.pcm_frames,
                 )?;
                 (Box::new(analyzer), AnalyzerReader::Recording(reader))
             }
             Self::Pcm { format, options } => {
-                let capacity = capacity.map_or(
-                    (
-                        options.capacity_frames as usize,
-                        options.capacity_frames as usize,
-                    ),
-                    |capacity| (capacity.pcm_frames, capacity.pcm_blocks),
-                );
+                let capacity = (capacity.pcm_frames, capacity.pcm_blocks);
                 let (analyzer, reader) = crate::pcm::subscribe_with_capacity(
                     *format,
                     Arc::new(crate::DspClock::new(format.sample_rate)),
@@ -167,7 +200,7 @@ impl RecordedAnalyzerDefinition {
                 let analyzer = OnsetAnalyzer::with_event_capacity(
                     options,
                     *sample_rate,
-                    capacity.map_or(options.event_capacity, |capacity| capacity.events),
+                    capacity.events,
                     None,
                 )?;
                 let reader = AnalyzerReader::Onset(analyzer.shared());
@@ -202,3 +235,7 @@ impl RecordedAnalyzerDefinition {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/command_capture/analyzer_validation.rs"]
+mod validation_tests;

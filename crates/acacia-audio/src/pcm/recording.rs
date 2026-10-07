@@ -194,22 +194,13 @@ impl Writer {
     }
 }
 
-pub(crate) fn start(
+pub(crate) fn validate(
     format: AudioPcmFormat,
     options: AudioRecordingOptions,
-    layout: Option<crate::SpeakerLayout>,
-) -> Result<(Tap, AudioRecording), AudioError> {
-    start_with_capacity(format, options, layout, options.max_frames as usize)
-}
-
-pub(crate) fn start_with_capacity(
-    format: AudioPcmFormat,
-    options: AudioRecordingOptions,
-    layout: Option<crate::SpeakerLayout>,
+    layout: &crate::SpeakerLayout,
     capacity: usize,
-) -> Result<(Tap, AudioRecording), AudioError> {
+) -> Result<usize, AudioError> {
     super::validate_format(format)?;
-    let layout = layout.map_or_else(|| crate::SpeakerLayout::for_channels(format.channels), Ok)?;
     if layout.channels() != usize::from(format.channels) {
         return Err(crate::channels::invalid(
             "recording layout must match its format",
@@ -230,6 +221,26 @@ pub(crate) fn start_with_capacity(
             name: "max_frames",
             reason: "recording storage size overflow",
         })?;
+    Ok(samples)
+}
+
+pub(crate) fn start(
+    format: AudioPcmFormat,
+    options: AudioRecordingOptions,
+    layout: Option<crate::SpeakerLayout>,
+) -> Result<(Tap, AudioRecording), AudioError> {
+    start_with_capacity(format, options, layout, options.max_frames as usize)
+}
+
+pub(crate) fn start_with_capacity(
+    format: AudioPcmFormat,
+    options: AudioRecordingOptions,
+    layout: Option<crate::SpeakerLayout>,
+    capacity: usize,
+) -> Result<(Tap, AudioRecording), AudioError> {
+    super::validate_format(format)?;
+    let layout = layout.map_or_else(|| crate::SpeakerLayout::for_channels(format.channels), Ok)?;
+    let samples = validate(format, options, &layout, capacity)?;
     let (producer, consumer) = rtrb::RingBuffer::new(samples);
     let shared = Arc::new(Shared::default());
     let progress = Arc::new(Progress::default());
