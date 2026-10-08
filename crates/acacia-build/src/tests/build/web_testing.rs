@@ -68,6 +68,7 @@ export async function acacia_runtime_run_web(canvas, data, scripts) {
         r#"export const dotnet = {
   withConfigSrc() { return this; },
   withMainAssembly() { return this; },
+  withRuntimeOptions(options) { globalThis.runtimeOptions = options; return this; },
   async create() { return { Module: globalThis.managedModule, getAssemblyExports: async () => ({
     Acacia: { Engine: { BrowserManagedExports: globalThis.managedExports } }
   }) }; }
@@ -149,6 +150,7 @@ const errors = [];
 console.error = error => errors.push(String(error));
 await import('./main.js');
 assert.equal(globalThis.audioInstalled === true, globalThis.expectedAudio);
+assert.deepEqual(globalThis.runtimeOptions, globalThis.expectedAudio ? ["--no-jiterpreter-traces-enabled"] : undefined);
 if (tests && !hasDispatch) {
   assert.equal(globalThis.started, undefined);
   assert.equal(globalThis.__acaciaTestExchange, undefined);

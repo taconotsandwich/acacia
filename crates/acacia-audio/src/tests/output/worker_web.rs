@@ -6,6 +6,7 @@ fn browser_producer_keeps_failed_borrows_until_explicit_release() {
         r#"export function initSync() {
   return { __wbindgen_thread_destroy() { globalThis.destroyed++; } };
 }
+export function destroy_audio_thread(instance) { instance.__wbindgen_thread_destroy(); }
 export function pump_audio_producer() { throw new Error("pump failed"); }
 "#,
     )

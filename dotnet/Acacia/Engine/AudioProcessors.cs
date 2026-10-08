@@ -23,8 +23,6 @@ public static class AudioProcessors
     private static unsafe AudioProcessor Register(string name, ReadOnlySpan<AudioEffectParameterInfo> parameters,
         Func<AudioProcessorFormat, IAudioProcessor> factory, bool dsp)
     {
-        if (OperatingSystem.IsBrowser())
-            throw new PlatformNotSupportedException("Managed audio callbacks need a bridge between the managed and engine Wasm function tables.");
         byte[] bytes = NameBytes(name);
         using var table = new AudioProcessorParameters(parameters);
         var handle = RuntimeGCHandle.Alloc(factory);

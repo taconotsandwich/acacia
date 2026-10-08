@@ -29,7 +29,8 @@ export async function run_audio_thread(data, managed) {
         // so use the same bounded 1 ms sleep as the native producer.
         while (glue.pump_audio_producer(data.slot)) Atomics.wait(sleep, 0, 0, 1);
     } finally {
-        releaseHost?.();
+        try { glue.release_audio_thread(instance); }
+        finally { releaseHost?.(); }
     }
 }
 
