@@ -1,0 +1,170 @@
+use crate::clock::automation::AutomationTrack;
+use crate::dsp::{DspEffect, DspEffectKind, DspParam, DspParamKind, DspValue};
+use crate::memory::{MemoryReservation, arc_storage_bytes};
+use crate::{AudioError, AudioMemory, AudioMemoryCategory, PreparedDspValue};
+use std::borrow::Cow;
+use std::ops::Deref;
+use std::sync::Arc;
+
+#[derive(Debug)]
+pub struct EffectParameters {
+    parameters: Box<[DspParam]>,
+    _storage: MemoryReservation,
+}
+
+impl Deref for EffectParameters {
+    type Target = [DspParam];
+    fn deref(&self) -> &[DspParam] {
+        &self.parameters
+    }
+}
+
+impl EffectParameters {
+    fn new(parameters: &[DspParam], memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
+        let nested: usize = parameters
+            .iter()
+            .map(|param| {
+                let name = match &param.name {
+                    Cow::Owned(name) => name.len(),
+                    Cow::Borrowed(_) => 0,
+                };
+                let data = match &param.kind {
+                    DspParamKind::Data {
+                        default: Cow::Owned(bytes),
+                        ..
+                    } => bytes.len(),
+                    _ => 0,
+                };
+                name + data
+            })
+            .sum();
+        let bytes = arc_storage_bytes::<Self>() + std::mem::size_of_val(parameters) + nested;
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
+        Ok(Arc::new(Self {
+            parameters: parameters.into(),
+            _storage: storage,
+        }))
+    }
+}
+
+#[derive(Debug)]
+pub struct EffectControl {
+    pub(crate) automation: Box<[AutomationTrack]>,
+    pub generation: u64,
+    pub latency_frames: usize,
+    pub load_state: EffectLoadState,
+    pub kind: DspEffectKind,
+    pub bypass: bool,
+    pub parameters: Arc<EffectParameters>,
+    pub values: Vec<PreparedDspValue>,
+    _load_error_storage: Option<MemoryReservation>,
+    _storage: MemoryReservation,
+}
+
+impl EffectControl {
+    pub(crate) fn from_effect(
+        effect: &dyn DspEffect,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let descriptors = effect.params();
+        if descriptors.len() > crate::dsp::MAX_DSP_PARAMETERS {
+            return Err(invalid("effect", "too many effect parameters"));
+        }
+        for parameter in descriptors {
+            parameter.validate()?;
+        }
+        let bytes =
+            descriptors.len() * (size_of::<AutomationTrack>() + size_of::<PreparedDspValue>());
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
+        let parameters = EffectParameters::new(descriptors, memory)?;
+        let mut values = Vec::with_capacity(descriptors.len());
+        for (index, parameter) in descriptors.iter().enumerate() {
+            values.push(
+                effect
+                    .param(index)
+                    .unwrap_or_else(|| parameter.default_value())
+                    .prepare(memory)?,
+            );
+        }
+        Ok(Self {
+            automation: (0..descriptors.len()).map(|_| Default::default()).collect(),
+            generation: next_effect_generation(),
+            latency_frames: effect.latency_frames(),
+            load_state: EffectLoadState::Ready,
+            kind: effect.kind(),
+            bypass: false,
+            parameters,
+            values,
+            _load_error_storage: None,
+            _storage: storage,
+        })
+    }
+
+    #[cfg(feature = "convolution")]
+    pub(crate) fn set_load_state(&mut self, state: EffectLoadState) {
+        self.load_state = state;
+        self._load_error_storage = None;
+    }
+
+    #[cfg(feature = "convolution")]
+    pub(crate) fn set_load_error(&mut self, error: &AudioError) {
+        let (text, storage) = crate::memory::error::message(
+            error,
+            &self._storage,
+            "Effect loading failed; error detail exceeded the audio memory budget",
+        );
+        self.load_state = EffectLoadState::Failed(text);
+        self._load_error_storage = storage;
+    }
+
+    pub(crate) fn automation_bounds(&self, index: usize) -> Result<(f32, f32), AudioError> {
+        let (min, max, _) = self
+            .parameters
+            .get(index)
+            .and_then(DspParam::float_bounds)
+            .ok_or_else(|| invalid("automation", "requires a float effect parameter"))?;
+        if self.kind == DspEffectKind::Limiter && index == crate::dsp::Limiter::LOOKAHEAD_MS {
+            return Err(invalid(
+                "automation",
+                "latency-changing lookahead requires a prepared routing update",
+            ));
+        }
+        Ok((min, max))
+    }
+
+    pub(crate) fn clamp_value<'a>(
+        &self,
+        index: usize,
+        value: DspValue<'a>,
+    ) -> Result<DspValue<'a>, AudioError> {
+        self.parameters
+            .get(index)
+            .ok_or_else(|| invalid("index", "unknown effect parameter"))?
+            .clamp(value)
+    }
+}
+
+fn next_effect_generation() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+        value.checked_add(1)
+    })
+    .expect("audio effect generation space exhausted")
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum EffectLoadState {
+    Ready,
+    NeedsImpulse,
+    Loading,
+    Failed(Cow<'static, str>),
+}
+
+fn invalid(name: &'static str, reason: &'static str) -> AudioError {
+    AudioError::InvalidParameter { name, reason }
+}
+
+#[cfg(test)]
+#[path = "../../tests/mixer/effect_control_memory.rs"]
+mod tests;

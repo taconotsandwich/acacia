@@ -226,7 +226,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_error(
             .effect(effect.try_into()?)
             .ok_or_else(missing_effect)?;
         let message = match &effect.load_state {
-            crate::mixer::control::EffectLoadState::Failed(message) => message.as_str(),
+            crate::mixer::control::EffectLoadState::Failed(message) => message.as_ref(),
             _ => "",
         };
         // SAFETY: the caller passes `out` as null or writable for `capacity`

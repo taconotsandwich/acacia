@@ -109,10 +109,13 @@ fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
     assert!(rx.is_empty());
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     memory.set_limit(None, u64::MAX).unwrap();
-    state.add_effect(voice, &gain()).unwrap();
+    let effect = state.add_effect(voice, &gain()).unwrap();
     assert!(memory.usage(None).reserved_bytes > retained);
     drop(rx.try_recv().unwrap());
+    assert!(memory.usage(None).reserved_bytes > retained);
+    state.remove_effect(effect).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, retained);
+    drop(rx.try_recv().unwrap());
 }
 
 #[cfg(feature = "convolution")]

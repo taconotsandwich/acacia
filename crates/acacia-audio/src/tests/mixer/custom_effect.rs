@@ -286,7 +286,7 @@ fn a_custom_effect_is_built_for_the_live_output_and_tuned_like_a_built_in() {
     assert_eq!(h.mixer.effect_kind(slot), Some(DspEffectKind::Custom));
     assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 1);
     let control = h.mixer.effect(slot).unwrap();
-    assert_eq!(control.parameters.as_ref(), Scale::PARAMS);
+    assert_eq!(&control.parameters[..], Scale::PARAMS);
     assert_eq!(control.values.len(), 1);
     assert_eq!(
         control.values[0].borrowed(),

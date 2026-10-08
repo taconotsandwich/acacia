@@ -45,7 +45,7 @@ impl AudioMixer {
                 self.buses[index].effects[slot]
                     .as_ref()
                     .filter(|effect| effect.kind == crate::DspEffectKind::Custom)
-                    .map(|effect| effect.parameters.as_ref())
+                    .map(|effect| &effect.parameters[..])
             })?;
             if let crate::ModulationTarget::SendLevel { bus: target, .. } = modulator.target {
                 self.bus_index(target)?;

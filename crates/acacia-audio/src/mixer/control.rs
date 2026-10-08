@@ -4,7 +4,7 @@ use super::meter::{BusMeter, BusMeterSnapshot};
 use super::topology::GraphLayout;
 use crate::config::db_to_linear;
 use crate::dsp::chain::MAX_EFFECTS;
-use crate::dsp::{DspEffect, DspEffectKind, DspParam, DspValue};
+use crate::dsp::{DspEffect, DspEffectKind};
 use crate::state::command_sink::CommandSink;
 use crate::{AudioCommand, AudioConfig, AudioError, AudioState, BusId, Fade, VcaId};
 use acacia_ecs::Resource;
@@ -18,86 +18,8 @@ pub(crate) struct RenderResources {
     pub mix_layout: Arc<crate::mixer::prepared_layout::PreparedLayout>,
 }
 
-#[derive(Debug, Clone)]
-pub struct EffectControl {
-    pub(crate) automation: Box<[crate::clock::automation::AutomationTrack]>,
-    pub generation: u64,
-    pub latency_frames: usize,
-    pub load_state: EffectLoadState,
-    pub kind: DspEffectKind,
-    pub bypass: bool,
-    pub parameters: Arc<[DspParam]>,
-    pub values: Vec<crate::PreparedDspValue>,
-}
-
-impl EffectControl {
-    pub(crate) fn from_effect(
-        effect: &dyn DspEffect,
-        memory: &crate::AudioMemory,
-    ) -> Result<Self, AudioError> {
-        Ok(Self {
-            automation: (0..effect.params().len())
-                .map(|_| Default::default())
-                .collect(),
-            generation: next_effect_generation(),
-            latency_frames: effect.latency_frames(),
-            load_state: EffectLoadState::Ready,
-            kind: effect.kind(),
-            bypass: false,
-            parameters: effect.params().into(),
-            values: (0..effect.params().len())
-                .map(|i| {
-                    effect
-                        .param(i)
-                        .unwrap_or_else(|| effect.params()[i].default_value())
-                        .prepare(memory)
-                })
-                .collect::<Result<_, _>>()?,
-        })
-    }
-    pub(crate) fn automation_bounds(&self, index: usize) -> Result<(f32, f32), AudioError> {
-        let (min, max, _) = self
-            .parameters
-            .get(index)
-            .and_then(DspParam::float_bounds)
-            .ok_or_else(|| invalid("automation", "requires a float effect parameter"))?;
-        if self.kind == DspEffectKind::Limiter && index == crate::dsp::Limiter::LOOKAHEAD_MS {
-            return Err(invalid(
-                "automation",
-                "latency-changing lookahead requires a prepared routing update",
-            ));
-        }
-        Ok((min, max))
-    }
-    pub(crate) fn clamp_value<'a>(
-        &self,
-        index: usize,
-        value: DspValue<'a>,
-    ) -> Result<DspValue<'a>, AudioError> {
-        let parameter = self
-            .parameters
-            .get(index)
-            .ok_or_else(|| invalid("index", "unknown effect parameter"))?;
-        parameter.clamp(value)
-    }
-}
-
-fn next_effect_generation() -> u64 {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
-        value.checked_add(1)
-    })
-    .expect("audio effect generation space exhausted")
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum EffectLoadState {
-    Ready,
-    NeedsImpulse,
-    Loading,
-    Failed(String),
-}
+mod effect_control;
+pub use effect_control::{EffectControl, EffectLoadState, EffectParameters};
 
 #[derive(Debug)]
 pub struct BusInfo {

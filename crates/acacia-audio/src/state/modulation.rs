@@ -101,7 +101,7 @@ impl AudioState {
                 self.tracked_voices[&voice].effects[slot]
                     .as_ref()
                     .filter(|effect| effect.kind == crate::DspEffectKind::Custom)
-                    .map(|effect| effect.parameters.as_ref())
+                    .map(|effect| &effect.parameters[..])
             })?;
             if let Some(action) = initial_control {
                 action.validate(modulator)?;

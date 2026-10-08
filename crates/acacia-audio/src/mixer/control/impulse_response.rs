@@ -42,11 +42,7 @@ impl AudioMixer {
             let pending = match PendingImpulse::new(config, &self.banks) {
                 Ok(pending) => pending,
                 Err(error) => {
-                    self.set_effect_load_state(
-                        bus,
-                        slot,
-                        EffectLoadState::Failed(error.to_string()),
-                    );
+                    self.set_effect_load_error(bus, slot, &error);
                     return;
                 }
             };
@@ -57,7 +53,7 @@ impl AudioMixer {
                 .find(|entry| entry.id == bus)
                 .and_then(|bus| bus.effects[slot].as_mut())
             {
-                effect.load_state = EffectLoadState::Loading;
+                effect.set_load_state(EffectLoadState::Loading);
             }
         }
     }
@@ -96,11 +92,7 @@ impl AudioMixer {
                 Ok(false) => {
                     self.pending_impulses.insert(key, pending);
                 }
-                Err(error) => self.set_effect_load_state(
-                    BusId(bus),
-                    slot,
-                    EffectLoadState::Failed(error.to_string()),
-                ),
+                Err(error) => self.set_effect_load_error(BusId(bus), slot, &error),
             }
         }
     }
@@ -201,6 +193,17 @@ impl AudioMixer {
             })
     }
 
+    fn set_effect_load_error(&mut self, bus: BusId, slot: usize, error: &AudioError) {
+        if let Some(effect) = self
+            .buses
+            .iter_mut()
+            .find(|entry| entry.id == bus)
+            .and_then(|bus| bus.effects[slot].as_mut())
+        {
+            effect.set_load_error(error);
+        }
+    }
+
     fn set_effect_load_state(&mut self, bus: BusId, slot: usize, state: EffectLoadState) {
         if let Some(effect) = self
             .buses
@@ -208,7 +211,7 @@ impl AudioMixer {
             .find(|entry| entry.id == bus)
             .and_then(|bus| bus.effects[slot].as_mut())
         {
-            effect.load_state = state;
+            effect.set_load_state(state);
         }
     }
 }

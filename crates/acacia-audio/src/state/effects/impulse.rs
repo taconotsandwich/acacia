@@ -21,7 +21,10 @@ impl AudioState {
                         self.pending_voice_impulses.insert((voice.0, slot), pending);
                         EffectLoadState::Loading
                     }
-                    Err(error) => EffectLoadState::Failed(error.to_string()),
+                    Err(error) => {
+                        self.set_voice_effect_load_error(voice, slot, &error);
+                        return;
+                    }
                 }
             };
             self.set_voice_effect_load_state(voice, slot, state);
@@ -63,11 +66,7 @@ impl AudioState {
                 Ok(None) => {
                     self.pending_voice_impulses.insert(key, pending);
                 }
-                Err(error) => self.set_voice_effect_load_state(
-                    voice,
-                    slot,
-                    EffectLoadState::Failed(error.to_string()),
-                ),
+                Err(error) => self.set_voice_effect_load_error(voice, slot, &error),
             }
         }
     }
@@ -138,13 +137,23 @@ impl AudioState {
             })
     }
 
+    fn set_voice_effect_load_error(&mut self, voice: VoiceId, slot: usize, error: &AudioError) {
+        if let Some(effect) = self
+            .tracked_voices
+            .get_mut(&voice)
+            .and_then(|voice| voice.effects[slot].as_mut())
+        {
+            effect.set_load_error(error);
+        }
+    }
+
     fn set_voice_effect_load_state(&mut self, voice: VoiceId, slot: usize, state: EffectLoadState) {
         if let Some(effect) = self
             .tracked_voices
             .get_mut(&voice)
             .and_then(|voice| voice.effects[slot].as_mut())
         {
-            effect.load_state = state;
+            effect.set_load_state(state);
         }
     }
 }
