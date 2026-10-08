@@ -56,17 +56,17 @@ fn worker_delivers_due_messages_in_order_and_closes_the_connection() {
     clock.set_paused(true);
     let (sent, received) = bounded(8);
     let (closed, close_rx) = bounded(1);
-    let mut output = MidiOutput::with_sink(
-        &audio,
-        port(),
-        Default::default(),
-        Box::new(Sink {
-            sent,
-            closed,
-            fail: false,
-            gate: None,
-        }),
-    )
+    let mut output = MidiOutput::connect(&audio, Default::default(), || {
+        Ok((
+            port(),
+            Box::new(Sink {
+                sent,
+                closed,
+                fail: false,
+                gate: None,
+            }),
+        ))
+    })
     .unwrap();
     let cancelled = output.schedule(10, note(1)).unwrap();
     output.schedule(10, note(2)).unwrap();
@@ -105,17 +105,17 @@ fn output_failure_is_terminal_and_does_not_retry_or_send_later_messages() {
     audio.clock_handle().set_paused(true);
     let (sent, received) = bounded(8);
     let (closed, close_rx) = bounded(1);
-    let mut output = MidiOutput::with_sink(
-        &audio,
-        port(),
-        Default::default(),
-        Box::new(Sink {
-            sent,
-            closed,
-            fail: true,
-            gate: None,
-        }),
-    )
+    let mut output = MidiOutput::connect(&audio, Default::default(), || {
+        Ok((
+            port(),
+            Box::new(Sink {
+                sent,
+                closed,
+                fail: true,
+                gate: None,
+            }),
+        ))
+    })
     .unwrap();
     output.send(note(60)).unwrap();
     output.send(note(61)).unwrap();
@@ -142,17 +142,17 @@ fn an_inflight_send_does_not_lock_control_calls_and_close_waits_for_it() {
     let (sent, received) = bounded(8);
     let (closed, close_rx) = bounded(1);
     let (release, gate) = bounded(1);
-    let mut output = MidiOutput::with_sink(
-        &audio,
-        port(),
-        Default::default(),
-        Box::new(Sink {
-            sent,
-            closed,
-            fail: false,
-            gate: Some(gate),
-        }),
-    )
+    let mut output = MidiOutput::connect(&audio, Default::default(), || {
+        Ok((
+            port(),
+            Box::new(Sink {
+                sent,
+                closed,
+                fail: false,
+                gate: Some(gate),
+            }),
+        ))
+    })
     .unwrap();
     let retained = memory.usage(None).reserved_bytes;
     output.send(note(60)).unwrap();
@@ -183,7 +183,12 @@ fn an_inflight_send_does_not_lock_control_calls_and_close_waits_for_it() {
     close_rx.recv_timeout(Duration::from_secs(5)).unwrap();
     assert!(output.status().closed);
     assert_eq!(output.status().sent, 1);
-    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    let stopped = memory.usage(None).reserved_bytes;
+    assert!(stopped < retained);
+    assert!(stopped > baseline);
     drop(output);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
 }
+
+#[path = "output_memory.rs"]
+mod memory;

@@ -9,6 +9,7 @@ pub(super) struct Worker {
     timer: i32,
     sink: Rc<RefCell<Option<crate::midi::backend::OutputSink>>>,
     _callback: Closure<dyn FnMut()>,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl Worker {
@@ -19,9 +20,13 @@ impl Worker {
         let window = web_sys::window().ok_or_else(|| {
             AudioError::Device("MIDI output requires the browser main thread".into())
         })?;
+        let bytes = crate::memory::arc_storage_bytes::<
+            RefCell<Option<crate::midi::backend::OutputSink>>,
+        >() + crate::memory::arc_storage_bytes::<Cell<Option<i32>>>();
+        let mut storage = shared.storage.reserve_additional(bytes as u64)?;
         let sink = Rc::new(RefCell::new(Some(sink)));
         let timer = Rc::new(Cell::new(None));
-        let callback = Closure::wrap(Box::new({
+        let callback = {
             let sink = Rc::clone(&sink);
             let shared = Arc::clone(&shared);
             let window = window.clone();
@@ -48,7 +53,9 @@ impl Worker {
                     }
                 }
             }
-        }) as Box<dyn FnMut()>);
+        };
+        storage.grow_to(bytes as u64 + std::mem::size_of_val(&callback) as u64)?;
+        let callback = Closure::wrap(Box::new(callback) as Box<dyn FnMut()>);
         let handle = window
             .set_interval_with_callback_and_timeout_and_arguments_0(
                 callback.as_ref().unchecked_ref(),
@@ -62,6 +69,7 @@ impl Worker {
             timer: handle,
             sink,
             _callback: callback,
+            _storage: storage,
         })
     }
 

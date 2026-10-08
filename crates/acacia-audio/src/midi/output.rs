@@ -6,6 +6,7 @@ use crate::{AudioError, AudioState, ScheduledTime};
 use std::sync::Condvar;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+mod failure;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 mod pump;
@@ -33,13 +34,14 @@ struct State {
     stopping: bool,
     closed: bool,
     connected: bool,
-    last_error: Option<String>,
+    last_error: Option<failure::Failure>,
 }
 
 struct Shared {
     state: Mutex<State>,
     #[cfg(not(target_arch = "wasm32"))]
     wake: Condvar,
+    storage: crate::memory::MemoryReservation,
 }
 
 impl Shared {
@@ -61,6 +63,7 @@ pub struct MidiOutput {
     runtime: super::runtime::Runtime,
     shared: Arc<Shared>,
     worker: Option<Worker>,
+    _port_storage: crate::memory::MemoryReservation,
 }
 
 impl MidiOutput {
@@ -69,19 +72,21 @@ impl MidiOutput {
         port_id: &str,
         options: MidiQueueOptions,
     ) -> Result<Self, AudioError> {
-        options.validate()?;
-        super::runtime::Runtime::new(audio)?;
-        let (port, sink) = super::backend::open_output(port_id)?;
-        Self::with_sink(audio, port, options, sink)
+        Self::connect(audio, options, || super::backend::open_output(port_id))
     }
 
-    fn with_sink(
+    fn connect(
         audio: &AudioState,
-        port: MidiPortInfo,
         options: MidiQueueOptions,
-        sink: super::backend::OutputSink,
+        open: impl FnOnce() -> Result<(MidiPortInfo, super::backend::OutputSink), AudioError>,
     ) -> Result<Self, AudioError> {
+        options.validate()?;
         let runtime = super::runtime::Runtime::new(audio)?;
+        let memory = audio.memory();
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            crate::memory::arc_storage_bytes::<Shared>() as u64,
+        )?;
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 scheduler: MidiScheduler::new(audio, options)?,
@@ -94,13 +99,22 @@ impl MidiOutput {
             }),
             #[cfg(not(target_arch = "wasm32"))]
             wake: Condvar::new(),
+            storage,
         });
+        let (port, sink) = open()?;
+        let port_storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            (port.id.capacity() as u64)
+                .checked_add(port.name.capacity() as u64)
+                .ok_or_else(|| super::invalid("MIDI port text capacity overflow"))?,
+        )?;
         let worker = Worker::new(Arc::clone(&shared), sink)?;
         Ok(Self {
             port,
             runtime,
             shared,
             worker: Some(worker),
+            _port_storage: port_storage,
         })
     }
 
@@ -166,7 +180,10 @@ impl MidiOutput {
             failed: state.failed,
             closed: state.closed,
             connected: state.connected && !state.stopping,
-            last_error: state.last_error.clone(),
+            last_error: state
+                .last_error
+                .as_ref()
+                .map(|error| error.as_str().to_owned()),
         }
     }
 
@@ -183,7 +200,7 @@ impl MidiOutput {
         {
             let mut state = self.shared.lock();
             state.closed = true;
-            state.last_error = Some(error.to_string());
+            state.last_error = Some(failure::Failure::new(&error, &self.shared.storage));
         }
     }
 }

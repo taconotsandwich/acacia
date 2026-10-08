@@ -13,7 +13,7 @@ pub(super) fn step(shared: &Shared, sink: &mut dyn crate::midi::backend::Output)
     }
     state.connected = false;
     if !state.scheduler.status().active {
-        state.last_error = Some("audio runtime has been retired".into());
+        state.last_error = Some(failure::Failure::literal("audio runtime has been retired"));
         state.stopping = true;
         return Step::Stopped;
     }
@@ -22,7 +22,7 @@ pub(super) fn step(shared: &Shared, sink: &mut dyn crate::midi::backend::Output)
         Ok(false) => return Step::Waiting,
         Err(error) => {
             state.failed = state.failed.saturating_add(1);
-            state.last_error = Some(error.to_string());
+            state.last_error = Some(failure::Failure::new(&error, &shared.storage));
             state.stopping = true;
             return Step::Stopped;
         }
@@ -39,7 +39,7 @@ pub(super) fn step(shared: &Shared, sink: &mut dyn crate::midi::backend::Output)
                 }
                 Err(error) => {
                     state.failed = state.failed.saturating_add(1);
-                    state.last_error = Some(error.to_string());
+                    state.last_error = Some(failure::Failure::new(&error, &shared.storage));
                     state.stopping = true;
                     Step::Stopped
                 }
@@ -47,7 +47,7 @@ pub(super) fn step(shared: &Shared, sink: &mut dyn crate::midi::backend::Output)
         }
         Ok(None) => Step::Waiting,
         Err(error) => {
-            state.last_error = Some(error.to_string());
+            state.last_error = Some(failure::Failure::new(&error, &shared.storage));
             state.stopping = true;
             Step::Stopped
         }
