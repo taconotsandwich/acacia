@@ -1,30 +1,77 @@
 use super::AudioState;
 use crate::{
     AudioError,
+    memory::{
+        AudioMemoryCategory, MemoryReservation,
+        vector::{DspVec, Insertion},
+    },
+    processor::{AudioProcessor, AudioProcessorId, NativeSpatializerFactory},
     spatial::hrtf::{self, HrtfSpatializer, Spatializer},
 };
-use std::collections::HashMap;
 
 type RustFactory = Box<dyn Fn(u32) -> Result<Box<dyn HrtfSpatializer>, AudioError> + Send + Sync>;
+
 enum Factory {
-    Rust(RustFactory),
-    Native(
-        crate::processor::AudioProcessorId,
-        crate::processor::NativeSpatializerFactory,
-    ),
+    Rust {
+        name: String,
+        create: RustFactory,
+        _storage: MemoryReservation,
+    },
+    Native(AudioProcessorId, NativeSpatializerFactory),
+}
+
+impl Factory {
+    fn name(&self) -> &str {
+        match self {
+            Self::Rust { name, .. } => name,
+            Self::Native(_, factory) => factory.name(),
+        }
+    }
+}
+
+struct DefaultName {
+    name: String,
+    _storage: MemoryReservation,
 }
 
 #[derive(Default)]
 pub(super) struct Spatializers {
-    factories: HashMap<String, Factory>,
-    default: Option<String>,
+    factories: DspVec<Factory>,
+    default: Option<DefaultName>,
+}
+
+pub(crate) struct PreparedNativeSpatializers<'a> {
+    insertion: Insertion<'a, Factory>,
+    count: usize,
+}
+
+impl PreparedNativeSpatializers<'_> {
+    pub(crate) fn commit(self, processors: &[(AudioProcessorId, AudioProcessor)]) {
+        let mut native = processors.iter().filter_map(|(id, processor)| {
+            if let AudioProcessor::Spatializer(factory) = processor {
+                Some(Factory::Native(*id, factory.clone()))
+            } else {
+                None
+            }
+        });
+        self.insertion
+            .commit((0..self.count).map(|_| native.next().expect("prepared native count")));
+        assert!(
+            native.next().is_none(),
+            "all native registrations were prepared"
+        );
+    }
 }
 
 impl Spatializers {
     fn contains(&self, name: &str) -> bool {
         name == "panning"
             || (cfg!(feature = "hrtf") && name == "hrtf")
-            || self.factories.contains_key(name)
+            || self.factories.iter().any(|entry| entry.name() == name)
+    }
+
+    fn default_name(&self) -> Option<&str> {
+        self.default.as_ref().map(|value| value.name.as_str())
     }
 
     pub(super) fn prepare(
@@ -33,7 +80,7 @@ impl Spatializers {
         sample_rate: u32,
         memory: &crate::AudioMemory,
     ) -> Result<Option<Box<crate::PreparedSpatializers>>, AudioError> {
-        let Some(name) = selection.or(self.default.as_deref()) else {
+        let Some(name) = selection.or(self.default_name()) else {
             return Ok(None);
         };
         crate::PreparedSpatializers::new(|| self.prepare_one(name, sample_rate, memory), memory)
@@ -58,8 +105,13 @@ impl Spatializers {
             "panning" => hrtf::build(Spatializer::Panning, sample_rate, memory),
             #[cfg(feature = "hrtf")]
             "hrtf" => hrtf::build(Spatializer::Hrtf, sample_rate, memory),
-            _ => match self.factories.get(name).ok_or_else(|| unknown(name))? {
-                Factory::Rust(factory) => factory(sample_rate),
+            _ => match self
+                .factories
+                .iter()
+                .find(|entry| entry.name() == name)
+                .ok_or_else(|| unknown(name))?
+            {
+                Factory::Rust { create, .. } => create(sample_rate),
                 Factory::Native(_, factory) => factory.create(sample_rate, memory),
             },
         }
@@ -78,29 +130,59 @@ impl AudioState {
     /// the actual output rate; its process/reset methods must be allocation-free.
     pub fn register_spatializer(
         &mut self,
-        name: impl Into<String>,
+        name: impl AsRef<str>,
         factory: impl Fn(u32) -> Result<Box<dyn HrtfSpatializer>, AudioError> + Send + Sync + 'static,
     ) -> Result<(), AudioError> {
-        let name = name.into();
-        validate_name(&name)?;
-        if matches!(
-            self.spatializers.factories.get(&name),
-            Some(Factory::Native(..))
-        ) {
+        let name = name.as_ref();
+        validate_name(name)?;
+        let existing = self
+            .spatializers
+            .factories
+            .iter()
+            .position(|entry| entry.name() == name);
+        if existing
+            .is_some_and(|index| matches!(self.spatializers.factories[index], Factory::Native(..)))
+        {
             return Err(AudioError::InvalidParameter {
                 name: "spatializer",
                 reason: "unregister the native processor before replacing its spatializer",
             });
         }
-        self.spatializers
-            .factories
-            .insert(name, Factory::Rust(Box::new(factory)));
+        let memory = self.memory();
+        let build = || {
+            let bytes = name
+                .len()
+                .checked_add(std::mem::size_of_val(&factory))
+                .ok_or(AudioError::InvalidParameter {
+                    name: "spatializer storage",
+                    reason: "size exceeds the addressable range",
+                })?;
+            let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
+            Ok(Factory::Rust {
+                name: name.into(),
+                create: Box::new(factory),
+                _storage: storage,
+            })
+        };
+        if let Some(index) = existing {
+            self.spatializers.factories[index] = build()?;
+        } else {
+            let index = self.spatializers.factories.len();
+            self.spatializers
+                .factories
+                .try_insert_with(index, &memory, build)?;
+        }
         Ok(())
     }
 
     pub(crate) fn validate_native_spatializer_name(&self, name: &str) -> Result<(), AudioError> {
         validate_name(name)?;
-        if self.spatializers.factories.contains_key(name) {
+        if self
+            .spatializers
+            .factories
+            .iter()
+            .any(|entry| entry.name() == name)
+        {
             return Err(AudioError::InvalidParameter {
                 name: "spatializer",
                 reason: "spatializer name is already registered",
@@ -109,46 +191,54 @@ impl AudioState {
         Ok(())
     }
 
-    pub(crate) fn insert_native_spatializer(
+    pub(crate) fn prepare_native_spatializers(
         &mut self,
-        id: crate::processor::AudioProcessorId,
-        factory: crate::processor::NativeSpatializerFactory,
-    ) {
-        self.spatializers
+        count: usize,
+    ) -> Result<PreparedNativeSpatializers<'_>, AudioError> {
+        let memory = self.memory();
+        let index = self.spatializers.factories.len();
+        let insertion = self
+            .spatializers
             .factories
-            .insert(factory.name().into(), Factory::Native(id, factory));
+            .prepare_insert(index, count, &memory)?;
+        Ok(PreparedNativeSpatializers { insertion, count })
     }
 
-    pub(crate) fn remove_native_spatializer(
-        &mut self,
-        id: crate::processor::AudioProcessorId,
-        name: &str,
-    ) {
-        if matches!(self.spatializers.factories.get(name), Some(Factory::Native(current, _)) if *current == id)
-        {
-            self.spatializers.factories.remove(name);
-            if self.spatializers.default.as_deref() == Some(name) {
+    pub(crate) fn remove_native_spatializer(&mut self, id: AudioProcessorId, name: &str) {
+        let index = self.spatializers.factories.iter().position(|entry| {
+            matches!(entry, Factory::Native(current, factory) if *current == id && factory.name() == name)
+        });
+        if let Some(index) = index {
+            self.spatializers.factories.remove(index);
+            if self.spatializers.default_name() == Some(name) {
                 self.spatializers.default = None;
             }
         }
     }
 
-    pub(crate) fn has_native_spatializer(
-        &self,
-        id: crate::processor::AudioProcessorId,
-        name: &str,
-    ) -> bool {
-        matches!(self.spatializers.factories.get(name), Some(Factory::Native(current, _)) if *current == id)
+    pub(crate) fn has_native_spatializer(&self, id: AudioProcessorId, name: &str) -> bool {
+        self.spatializers.factories.iter().any(|entry| {
+            matches!(entry, Factory::Native(current, factory) if *current == id && factory.name() == name)
+        })
     }
 
     /// Select the default for subsequent spatial voices. None uses AudioConfig.
     pub fn set_default_spatializer(&mut self, name: Option<&str>) -> Result<(), AudioError> {
-        if let Some(name) = name
-            && !self.spatializers.contains(name)
-        {
-            return Err(unknown(name));
-        }
-        self.spatializers.default = name.map(str::to_owned);
+        let prepared = if let Some(name) = name {
+            if !self.spatializers.contains(name) {
+                return Err(unknown(name));
+            }
+            let storage = self
+                .memory()
+                .reserve(AudioMemoryCategory::Dsp, name.len() as u64)?;
+            Some(DefaultName {
+                name: name.into(),
+                _storage: storage,
+            })
+        } else {
+            None
+        };
+        self.spatializers.default = prepared;
         Ok(())
     }
 }

@@ -7,6 +7,13 @@ pub(crate) struct DspVec<T> {
     storage: Option<MemoryReservation>,
 }
 
+pub(crate) struct Insertion<'a, T> {
+    target: &'a mut DspVec<T>,
+    replacement: Option<(Vec<T>, MemoryReservation)>,
+    index: usize,
+    count: usize,
+}
+
 impl<T> Default for DspVec<T> {
     fn default() -> Self {
         Self {
@@ -17,20 +24,22 @@ impl<T> Default for DspVec<T> {
 }
 
 impl<T> DspVec<T> {
-    pub(crate) fn try_insert_with(
+    pub(crate) fn prepare_insert(
         &mut self,
         index: usize,
+        count: usize,
         memory: &AudioMemory,
-        build: impl FnOnce() -> Result<T, AudioError>,
-    ) -> Result<(), AudioError> {
+    ) -> Result<Insertion<'_, T>, AudioError> {
         assert!(index <= self.values.len());
-        let replacement = if self.values.len() == self.values.capacity() {
+        let required = self.values.len().checked_add(count).ok_or_else(too_large)?;
+        let replacement = if required > self.values.capacity() {
             let capacity = self
                 .values
                 .capacity()
                 .max(1)
                 .checked_mul(2)
-                .ok_or_else(too_large)?;
+                .ok_or_else(too_large)?
+                .max(required);
             let bytes = capacity
                 .checked_mul(size_of::<T>())
                 .filter(|bytes| *bytes <= isize::MAX as usize)
@@ -40,21 +49,55 @@ impl<T> DspVec<T> {
         } else {
             None
         };
+        Ok(Insertion {
+            target: self,
+            replacement,
+            index,
+            count,
+        })
+    }
+
+    pub(crate) fn try_insert_with(
+        &mut self,
+        index: usize,
+        memory: &AudioMemory,
+        build: impl FnOnce() -> Result<T, AudioError>,
+    ) -> Result<(), AudioError> {
+        let insertion = self.prepare_insert(index, 1, memory)?;
         let value = build()?;
-        if let Some((mut values, storage)) = replacement {
-            values.append(&mut self.values);
-            self.values = values;
-            self.storage = Some(storage);
-        }
-        self.values.insert(index, value);
+        insertion.commit(std::iter::once(value));
         Ok(())
+    }
+
+    pub(crate) fn remove(&mut self, index: usize) -> T {
+        let value = self.values.remove(index);
+        self.release_empty();
+        value
     }
 
     pub(crate) fn retain(&mut self, keep: impl FnMut(&mut T) -> bool) {
         self.values.retain_mut(keep);
+        self.release_empty();
+    }
+
+    fn release_empty(&mut self) {
         if self.values.is_empty() {
             self.values = Vec::new();
             self.storage = None;
+        }
+    }
+}
+
+impl<T> Insertion<'_, T> {
+    pub(crate) fn commit(self, values: impl ExactSizeIterator<Item = T>) {
+        assert_eq!(values.len(), self.count);
+        if let Some((mut replacement, storage)) = self.replacement {
+            replacement.append(&mut self.target.values);
+            self.target.values = replacement;
+            self.target.storage = Some(storage);
+        }
+        for (offset, value) in values.enumerate() {
+            self.target.values.insert(self.index + offset, value);
         }
     }
 }

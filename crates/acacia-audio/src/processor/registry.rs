@@ -2,11 +2,9 @@ use super::{
     AudioPlugin, AudioPluginId, NativeDspFactory, NativeSpatializerFactory, invalid, sdk,
     validate_name,
 };
+use crate::memory::vector::DspVec;
 use crate::{AudioError, AudioState};
-use std::{
-    collections::BTreeMap,
-    sync::atomic::{AtomicU64, Ordering},
-};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
@@ -61,8 +59,8 @@ impl AudioProcessor {
 
 #[derive(Default)]
 pub struct AudioProcessors {
-    pub(super) entries: BTreeMap<AudioProcessorId, AudioProcessor>,
-    pub(super) plugins: BTreeMap<AudioPluginId, AudioPlugin>,
+    pub(super) entries: DspVec<(AudioProcessorId, AudioProcessor)>,
+    pub(super) plugins: DspVec<(AudioPluginId, AudioPlugin)>,
 }
 impl acacia_ecs::Resource for AudioProcessors {}
 
@@ -72,7 +70,9 @@ impl AudioProcessors {
     }
     pub fn get(&self, id: AudioProcessorId) -> Result<&AudioProcessor, AudioError> {
         self.entries
-            .get(&id)
+            .iter()
+            .find(|(current, _)| *current == id)
+            .map(|(_, processor)| processor)
             .ok_or_else(|| invalid("unknown or unregistered processor"))
     }
     pub fn find(&self, name: &str) -> Option<AudioProcessorId> {
@@ -91,9 +91,11 @@ impl AudioProcessors {
         memory: &crate::AudioMemory,
     ) -> Result<AudioProcessorId, AudioError> {
         let id = self.reserve_id(name)?;
+        let index = self.entries.len();
+        let insertion = self.entries.prepare_insert(index, 1, memory)?;
         // SAFETY: the caller upholds `NativeDspFactory::from_descriptor`'s contract.
         let factory = unsafe { NativeDspFactory::from_descriptor(name, descriptor, memory)? };
-        self.entries.insert(id, AudioProcessor::Dsp(factory));
+        insertion.commit(std::iter::once((id, AudioProcessor::Dsp(factory))));
         Ok(id)
     }
 
@@ -110,13 +112,16 @@ impl AudioProcessors {
     ) -> Result<AudioProcessorId, AudioError> {
         audio.validate_native_spatializer_name(name)?;
         let id = self.reserve_id(name)?;
+        let memory = audio.memory();
+        let index = self.entries.len();
+        let insertion = self.entries.prepare_insert(index, 1, &memory)?;
+        let spatializers = audio.prepare_native_spatializers(1)?;
         // SAFETY: the caller upholds the factory constructor's contract.
-        let factory = unsafe {
-            NativeSpatializerFactory::from_descriptor(name, descriptor, &audio.memory())?
-        };
-        audio.insert_native_spatializer(id, factory.clone());
-        self.entries
-            .insert(id, AudioProcessor::Spatializer(factory));
+        let factory =
+            unsafe { NativeSpatializerFactory::from_descriptor(name, descriptor, &memory)? };
+        let entries = [(id, AudioProcessor::Spatializer(factory))];
+        spatializers.commit(&entries);
+        insertion.commit(entries.into_iter());
         Ok(id)
     }
 
@@ -127,10 +132,12 @@ impl AudioProcessors {
         audio: &mut AudioState,
         id: AudioProcessorId,
     ) -> Result<AudioProcessor, AudioError> {
-        let processor = self
+        let index = self
             .entries
-            .remove(&id)
+            .iter()
+            .position(|(current, _)| *current == id)
             .ok_or_else(|| invalid("unknown or unregistered processor"))?;
+        let processor = self.entries.remove(index).1;
         if let AudioProcessor::Spatializer(factory) = &processor {
             audio.remove_native_spatializer(id, factory.name());
         }

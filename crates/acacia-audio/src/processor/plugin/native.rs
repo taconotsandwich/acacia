@@ -171,7 +171,12 @@ pub(super) unsafe fn load(
     path: &Path,
 ) -> Result<AudioPluginId, AudioError> {
     let path = path.canonicalize()?;
-    if registry.plugins.values().any(|plugin| plugin.path == path) {
+    if registry
+        .plugins
+        .iter()
+        .map(|(_, plugin)| plugin)
+        .any(|plugin| plugin.path == path)
+    {
         return Err(invalid("audio plugin path is already loaded"));
     }
     // SAFETY: the caller selects a library that is safe to load, as this
@@ -187,7 +192,12 @@ pub(super) unsafe fn load(
     // SAFETY: the library obeys the SDK manifest contract, as this function's
     // contract states.
     let (name, entries) = unsafe { manifest(&library)? };
-    if registry.plugins.values().any(|plugin| plugin.name == name) {
+    if registry
+        .plugins
+        .iter()
+        .map(|(_, plugin)| plugin)
+        .any(|plugin| plugin.name == name)
+    {
         return Err(invalid("audio plugin name is already loaded"));
     }
     let mut ids = Vec::with_capacity(entries.len());
@@ -202,29 +212,37 @@ pub(super) unsafe fn load(
         NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
             .map_err(|_| invalid("audio plugin id space exhausted"))?,
     );
-    let mut processors = Vec::with_capacity(entries.len());
-    for (processor_id, entry) in ids.into_iter().zip(entries) {
+    let memory = audio.memory();
+    let count = entries.len();
+    let native_count = entries
+        .iter()
+        .filter(|entry| entry.spatializer.is_some())
+        .count();
+    let plugin_index = registry.plugins.len();
+    let processor_index = registry.entries.len();
+    let plugin_slot = registry.plugins.prepare_insert(plugin_index, 1, &memory)?;
+    let processor_slots = registry
+        .entries
+        .prepare_insert(processor_index, count, &memory)?;
+    let spatializers = audio.prepare_native_spatializers(native_count)?;
+    let mut entries = ids.into_iter().zip(entries);
+    let processors = crate::memory::buffer::DspBuffer::try_from_fn(count, &memory, |_| {
+        let (id, entry) = entries.next().expect("validated plugin processor count");
         // SAFETY: each factory comes from the validated manifest of `library`,
         // whose callbacks obey the SDK contract, as this function's contract
         // states.
-        processors.push((processor_id, unsafe {
-            factory(&entry, &library, &audio.memory())?
-        }));
-    }
-    // All fallible work is done. No partial registrations escape a failed load.
-    for (processor_id, processor) in &processors {
-        if let AudioProcessor::Spatializer(factory) = processor {
-            audio.insert_native_spatializer(*processor_id, factory.clone());
-        }
-        registry.entries.insert(*processor_id, processor.clone());
-    }
-    registry.plugins.insert(
+        Ok((id, unsafe { factory(&entry, &library, &memory)? }))
+    })?;
+    // Publish only after every table and processor has been admitted and prepared.
+    spatializers.commit(&processors);
+    processor_slots.commit(processors.iter().cloned());
+    plugin_slot.commit(std::iter::once((
         id,
         AudioPlugin {
             name,
             path,
             processors,
         },
-    );
+    )));
     Ok(id)
 }

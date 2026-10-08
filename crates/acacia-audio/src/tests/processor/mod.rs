@@ -186,3 +186,5 @@ fn a_factory_can_create_independent_instances_on_different_threads() {
     drop(factory);
     assert_eq!(counts.released.load(Ordering::Relaxed), 1);
 }
+
+mod registry_memory;

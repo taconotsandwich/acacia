@@ -112,3 +112,6 @@ fn missing_or_failed_factory_leaves_voice_capacity_and_queue_untouched() {
         assert!(receiver.is_empty());
     }
 }
+
+#[path = "state_spatializers/memory.rs"]
+mod memory;

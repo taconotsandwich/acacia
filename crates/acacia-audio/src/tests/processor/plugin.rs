@@ -417,3 +417,6 @@ fn plugin_ffi_loads_queries_and_rejects_unload_until_final_reclaim() {
     })
     .expect("no world is bound");
 }
+
+#[path = "plugin/memory.rs"]
+mod memory;

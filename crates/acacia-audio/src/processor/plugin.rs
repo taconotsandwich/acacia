@@ -13,7 +13,7 @@ pub struct AudioPluginId(pub u64);
 pub struct AudioPlugin {
     name: String,
     path: PathBuf,
-    processors: Vec<(AudioProcessorId, AudioProcessor)>,
+    processors: crate::memory::buffer::DspBuffer<(AudioProcessorId, AudioProcessor)>,
 }
 
 impl AudioPlugin {
@@ -35,7 +35,9 @@ impl AudioProcessors {
 
     pub fn plugin(&self, id: AudioPluginId) -> Result<&AudioPlugin, AudioError> {
         self.plugins
-            .get(&id)
+            .iter()
+            .find(|(current, _)| *current == id)
+            .map(|(_, plugin)| plugin)
             .ok_or_else(|| invalid("unknown or unloaded audio plugin"))
     }
 
@@ -81,7 +83,11 @@ impl AudioProcessors {
     ) -> Result<AudioPlugin, AudioError> {
         let plugin = self.plugin(id)?;
         for (processor_id, processor) in &plugin.processors {
-            let registered = usize::from(self.entries.contains_key(processor_id));
+            let registered = usize::from(
+                self.entries
+                    .iter()
+                    .any(|(current, _)| current == processor_id),
+            );
             let busy = match processor {
                 AudioProcessor::Dsp(factory) => factory.in_use(1 + registered),
                 AudioProcessor::Spatializer(factory) => factory.in_use(
@@ -95,9 +101,18 @@ impl AudioProcessors {
                 ));
             }
         }
-        let plugin = self.plugins.remove(&id).expect("plugin was validated");
+        let index = self
+            .plugins
+            .iter()
+            .position(|(current, _)| *current == id)
+            .expect("plugin was validated");
+        let plugin = self.plugins.remove(index).1;
         for (processor_id, _) in &plugin.processors {
-            if self.entries.contains_key(processor_id) {
+            if self
+                .entries
+                .iter()
+                .any(|(current, _)| current == processor_id)
+            {
                 // The plugin's lease keeps callbacks loaded until this value is
                 // dropped, after the FFI caller releases its world guards.
                 drop(
