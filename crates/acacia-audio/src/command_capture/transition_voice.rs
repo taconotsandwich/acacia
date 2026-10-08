@@ -340,11 +340,11 @@ impl RecordedPreparedVoice {
         self.volume_fade.validate()?;
         self.tape.validate()?;
         self.seek_ramp.validate()?;
-        AutomationCurve::new(&self.gain_automation)?.validate_range(0.0, f32::MAX)?;
-        AutomationCurve::new(&self.pan_automation)?.validate_range(-1.0, 1.0)?;
-        AutomationCurve::new(&self.transpose_automation)?.validate_range(-24.0, 24.0)?;
+        AutomationCurve::validate_points_range(&self.gain_automation, 0.0, f32::MAX)?;
+        AutomationCurve::validate_points_range(&self.pan_automation, -1.0, 1.0)?;
+        AutomationCurve::validate_points_range(&self.transpose_automation, -24.0, 24.0)?;
         for curve in &self.send_automation {
-            AutomationCurve::new(curve)?.validate_range(0.0, f32::MAX)?;
+            AutomationCurve::validate_points_range(curve, 0.0, f32::MAX)?;
         }
         Ok(())
     }
@@ -410,11 +410,13 @@ impl RecordedPreparedVoice {
         voice.volume_fade = self.volume_fade.prepare();
         voice.tape = self.tape.prepare();
         voice.seek_ramp = self.seek_ramp.prepare();
-        voice.gain_automation = AutomationCurve::new(&self.gain_automation)?;
-        voice.pan_automation = AutomationCurve::new(&self.pan_automation)?;
-        voice.transpose_automation = AutomationCurve::new(&self.transpose_automation)?;
+        voice.gain_automation =
+            AutomationCurve::new(&self.gain_automation, &context.graphs.memory)?;
+        voice.pan_automation = AutomationCurve::new(&self.pan_automation, &context.graphs.memory)?;
+        voice.transpose_automation =
+            AutomationCurve::new(&self.transpose_automation, &context.graphs.memory)?;
         for (curve, points) in voice.send_automation.iter_mut().zip(self.send_automation) {
-            *curve = AutomationCurve::new(&points)?;
+            *curve = AutomationCurve::new(&points, &context.graphs.memory)?;
         }
         Ok(voice)
     }

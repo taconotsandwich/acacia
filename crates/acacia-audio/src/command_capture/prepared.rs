@@ -187,8 +187,7 @@ impl RecordedPreparedCommand {
                 points,
                 prepared,
             } => {
-                let curve = crate::AutomationCurve::new(points)?;
-                target.validate(&curve)?;
+                target.validate_points(points)?;
                 if let crate::ClockAutomationTarget::EffectParameter { effect, index } = target
                     && (effect.slot >= crate::dsp::chain::MAX_EFFECTS
                         || *index >= crate::dsp::MAX_DSP_PARAMETERS)
@@ -288,7 +287,7 @@ impl RecordedPreparedCommand {
                 prepared,
             } => AudioCommand::SetAutomation {
                 target,
-                curve: crate::AutomationCurve::new(&points)?,
+                curve: crate::AutomationCurve::new(&points, memory)?,
                 prepared: prepared
                     .map(|prepared| prepared.prepare(memory))
                     .transpose()?,

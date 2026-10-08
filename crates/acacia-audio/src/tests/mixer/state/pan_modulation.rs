@@ -27,7 +27,7 @@ fn configure(mixer: &mut MixerEngine, spatial: bool, modulated: bool) {
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
             target: ClockAutomationTarget::VoicePan(VoiceId(1)),
-            curve: AutomationCurve::new(&[point(0, 0.25)]).unwrap(),
+            curve: AutomationCurve::new(&[point(0, 0.25)], &crate::AudioMemory::default()).unwrap(),
         })
         .unwrap();
     for (slot, modulator) in [

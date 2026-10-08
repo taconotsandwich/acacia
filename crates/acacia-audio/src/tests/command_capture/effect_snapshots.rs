@@ -12,18 +12,21 @@ fn processed(config: &DspEffectConfig) -> PreparedEffect {
     let (min, max, _) = config.kind().params()[0].float_bounds().unwrap();
     effect.replace_automation(
         0,
-        &mut AutomationCurve::new(&[
-            AutomationPoint {
-                dsp_sample: 0,
-                value: min * 0.8 + max * 0.2,
-                shape: FadeShape::Linear,
-            },
-            AutomationPoint {
-                dsp_sample: 300,
-                value: min * 0.6 + max * 0.4,
-                shape: FadeShape::Linear,
-            },
-        ])
+        &mut AutomationCurve::new(
+            &[
+                AutomationPoint {
+                    dsp_sample: 0,
+                    value: min * 0.8 + max * 0.2,
+                    shape: FadeShape::Linear,
+                },
+                AutomationPoint {
+                    dsp_sample: 300,
+                    value: min * 0.6 + max * 0.4,
+                    shape: FadeShape::Linear,
+                },
+            ],
+            &crate::AudioMemory::default(),
+        )
         .unwrap(),
     );
     effect.process(

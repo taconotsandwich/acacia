@@ -36,15 +36,30 @@ pub enum ClockAutomationTarget {
 }
 
 impl ClockAutomationTarget {
-    pub(crate) fn validate(self, curve: &AutomationCurve) -> Result<(), AudioError> {
+    fn range(self) -> Option<(f32, f32)> {
         match self {
             Self::VoiceGain(_)
             | Self::BusGain(_)
             | Self::VoiceSend { .. }
-            | Self::BusSend { .. } => curve.validate_range(0.0, f32::MAX),
-            Self::VoicePan(_) => curve.validate_range(-1.0, 1.0),
-            Self::VoiceTransposition(_) => curve.validate_range(-24.0, 24.0),
-            Self::EffectParameter { .. } => Ok(()),
+            | Self::BusSend { .. } => Some((0.0, f32::MAX)),
+            Self::VoicePan(_) => Some((-1.0, 1.0)),
+            Self::VoiceTransposition(_) => Some((-24.0, 24.0)),
+            Self::EffectParameter { .. } => None,
+        }
+    }
+
+    pub(crate) fn validate(self, curve: &AutomationCurve) -> Result<(), AudioError> {
+        self.range()
+            .map_or(Ok(()), |(min, max)| curve.validate_range(min, max))
+    }
+
+    pub(crate) fn validate_points(
+        self,
+        points: &[super::AutomationPoint],
+    ) -> Result<(), AudioError> {
+        match self.range() {
+            Some((min, max)) => AutomationCurve::validate_points_range(points, min, max),
+            None => AutomationCurve::validate_points(points),
         }
     }
 

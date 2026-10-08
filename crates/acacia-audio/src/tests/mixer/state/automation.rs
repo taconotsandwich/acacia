@@ -15,65 +15,113 @@ fn point(dsp_sample: u64, volume: f32) -> AutomationPoint {
 #[test]
 fn fade_curve_validation_editing_and_large_clock_precision() {
     let origin = u64::MAX - 100;
-    let curve = AutomationCurve::new(&[point(origin, 0.0), point(origin + 10, 1.0)]).unwrap();
+    let curve = AutomationCurve::new(
+        &[point(origin, 0.0), point(origin + 10, 1.0)],
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     assert_eq!(curve.value_at(origin - 1).unwrap_or(1.0), 0.0);
     assert_eq!(curve.value_at(origin + 5).unwrap_or(1.0), 0.5);
     assert_eq!(curve.value_at(u64::MAX).unwrap_or(1.0), 1.0);
-    let curve = curve.with_point(point(origin + 5, 0.75)).unwrap();
-    let curve = curve.with_point(point(origin + 5, 0.25)).unwrap();
+    let curve = curve
+        .with_point(point(origin + 5, 0.75), &crate::AudioMemory::default())
+        .unwrap();
+    let curve = curve
+        .with_point(point(origin + 5, 0.25), &crate::AudioMemory::default())
+        .unwrap();
     assert_eq!(curve.points().len(), 3);
     assert_eq!(curve.value_at(origin + 5).unwrap_or(1.0), 0.25);
-    let curve = curve.without_points(origin..=origin + 5).unwrap();
+    let curve = curve
+        .without_points(origin..=origin + 5, &crate::AudioMemory::default())
+        .unwrap();
     assert_eq!(curve.points(), &[point(origin + 10, 1.0)]);
     assert!(
         curve
-            .without_points(std::ops::RangeInclusive::new(5, 4))
+            .without_points(
+                std::ops::RangeInclusive::new(5, 4),
+                &crate::AudioMemory::default()
+            )
             .is_err()
     );
-    assert!(AutomationCurve::new(&[point(2, 1.0), point(2, 0.0)]).is_err());
-    assert!(AutomationCurve::new(&[point(2, 1.0), point(1, 0.0)]).is_err());
+    assert!(
+        AutomationCurve::new(
+            &[point(2, 1.0), point(2, 0.0)],
+            &crate::AudioMemory::default()
+        )
+        .is_err()
+    );
+    assert!(
+        AutomationCurve::new(
+            &[point(2, 1.0), point(1, 0.0)],
+            &crate::AudioMemory::default()
+        )
+        .is_err()
+    );
     for volume in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-        assert!(AutomationCurve::new(&[point(0, volume)]).is_err());
+        assert!(AutomationCurve::new(&[point(0, volume)], &crate::AudioMemory::default()).is_err());
     }
     assert_eq!(AutomationCurve::default().value_at(123).unwrap_or(1.0), 1.0);
     let points: Vec<_> = (0..AutomationCurve::MAX_POINTS as u64)
         .map(|sample| point(sample, 1.0))
         .collect();
-    let curve = AutomationCurve::new(&points).unwrap();
+    let curve = AutomationCurve::new(&points, &crate::AudioMemory::default()).unwrap();
     assert!(
         curve
-            .with_point(point(AutomationCurve::MAX_POINTS as u64, 0.0))
+            .with_point(
+                point(AutomationCurve::MAX_POINTS as u64, 0.0),
+                &crate::AudioMemory::default()
+            )
             .is_err()
     );
-    assert!(curve.with_point(point(1, 0.5)).is_ok());
+    assert!(
+        curve
+            .with_point(point(1, 0.5), &crate::AudioMemory::default())
+            .is_ok()
+    );
 }
 
 #[test]
 fn signed_automation_curves_interpolate_extremes_and_preserve_bounds_on_edits() {
-    let curve = AutomationCurve::new(&[point(10, -24.0), point(30, 12.0)]).unwrap();
+    let curve = AutomationCurve::new(
+        &[point(10, -24.0), point(30, 12.0)],
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     assert_eq!(curve.value_at(0), Some(-24.0));
     assert_eq!(curve.value_at(20), Some(-6.0));
     assert_eq!(curve.value_at(40), Some(12.0));
     assert_eq!(curve.bounds(), Some((-24.0, 12.0)));
-    let curve = curve.with_point(point(10, -12.0)).unwrap();
+    let curve = curve
+        .with_point(point(10, -12.0), &crate::AudioMemory::default())
+        .unwrap();
     assert_eq!(curve.bounds(), Some((-12.0, 12.0)));
-    let curve = curve.without_points(10..=10).unwrap();
+    let curve = curve
+        .without_points(10..=10, &crate::AudioMemory::default())
+        .unwrap();
     assert_eq!(curve.bounds(), Some((12.0, 12.0)));
-    let mut curve = curve.without_points(0..=u64::MAX).unwrap();
+    let mut curve = curve
+        .without_points(0..=u64::MAX, &crate::AudioMemory::default())
+        .unwrap();
     assert_eq!(curve.value_at(20), None);
     assert_eq!(curve.bounds(), None);
-    curve = curve.with_point(point(0, -1.0)).unwrap();
+    curve = curve
+        .with_point(point(0, -1.0), &crate::AudioMemory::default())
+        .unwrap();
     curve.disable();
     assert_eq!(curve.value_at(20), None);
     assert_eq!(curve.bounds(), None);
-    let curve = AutomationCurve::new(&[point(0, -f32::MAX), point(2, f32::MAX)]).unwrap();
+    let curve = AutomationCurve::new(
+        &[point(0, -f32::MAX), point(2, f32::MAX)],
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     assert_eq!(curve.value_at(1), Some(0.0));
 }
 
 #[test]
 fn signed_automation_cannot_replace_a_gain_curve_even_through_raw_commands() {
     let mut mixer = constant_voice(None);
-    let curve = AutomationCurve::new(&[point(0, -1.0)]).unwrap();
+    let curve = AutomationCurve::new(&[point(0, -1.0)], &crate::AudioMemory::default()).unwrap();
     let voice = AudioCommand::SetAutomation {
         prepared: None,
         target: ClockAutomationTarget::VoiceGain(VoiceId(1)),
@@ -87,7 +135,7 @@ fn signed_automation_cannot_replace_a_gain_curve_even_through_raw_commands() {
     let pan = AudioCommand::SetAutomation {
         prepared: None,
         target: ClockAutomationTarget::VoicePan(VoiceId(1)),
-        curve: AutomationCurve::new(&[point(0, 1.1)]).unwrap(),
+        curve: AutomationCurve::new(&[point(0, 1.1)], &crate::AudioMemory::default()).unwrap(),
     };
     let mut output = [0.0; 8];
     let operations = crate::test_allocation::measure_memory_operations(|| {
@@ -133,13 +181,16 @@ fn fade_point_shape_controls_the_outgoing_segment() {
         (FadeShape::EaseOut, 0.4375),
         (FadeShape::SCurve, 0.15625),
     ] {
-        let curve = AutomationCurve::new(&[
-            AutomationPoint {
-                shape,
-                ..point(0, 0.0)
-            },
-            point(4, 1.0),
-        ])
+        let curve = AutomationCurve::new(
+            &[
+                AutomationPoint {
+                    shape,
+                    ..point(0, 0.0)
+                },
+                point(4, 1.0),
+            ],
+            &crate::AudioMemory::default(),
+        )
         .unwrap();
         assert_eq!(curve.value_at(1).unwrap_or(1.0), expected);
         assert_eq!(curve.value_at(4).unwrap_or(1.0), 1.0);
@@ -153,14 +204,18 @@ fn voice_and_bus_gain_automation_are_sample_accurate_across_render_chunks() {
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
             target: ClockAutomationTarget::VoiceGain(VoiceId(1)),
-            curve: AutomationCurve::new(&[point(3, 0.0), point(13, 1.0)]).unwrap(),
+            curve: AutomationCurve::new(
+                &[point(3, 0.0), point(13, 1.0)],
+                &crate::AudioMemory::default(),
+            )
+            .unwrap(),
         })
         .unwrap();
     mixer
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
             target: ClockAutomationTarget::BusGain(BusId(0)),
-            curve: AutomationCurve::new(&[point(0, 0.5)]).unwrap(),
+            curve: AutomationCurve::new(&[point(0, 0.5)], &crate::AudioMemory::default()).unwrap(),
         })
         .unwrap();
     let output = render_mono(&mut mixer, 25);
@@ -179,7 +234,11 @@ fn paused_voice_uses_current_clock_curve_on_resume() {
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
             target: ClockAutomationTarget::VoiceGain(VoiceId(1)),
-            curve: AutomationCurve::new(&[point(0, 0.0), point(20, 1.0)]).unwrap(),
+            curve: AutomationCurve::new(
+                &[point(0, 0.0), point(20, 1.0)],
+                &crate::AudioMemory::default(),
+            )
+            .unwrap(),
         })
         .unwrap();
     render_mono(&mut mixer, 4);
@@ -260,22 +319,27 @@ fn clock_pause_keeps_scheduled_starts_and_stops_pending_across_large_callbacks()
 fn fade_curve_replace_render_and_reset_do_not_allocate_or_free() {
     let mut mixer = constant_voice(None);
     for bus in &mut mixer.graph.buses {
-        bus.gain_automation = AutomationCurve::new(&[point(0, 0.5)]).unwrap();
+        bus.gain_automation =
+            AutomationCurve::new(&[point(0, 0.5)], &crate::AudioMemory::default()).unwrap();
     }
     let voice = AudioCommand::SetAutomation {
         prepared: None,
         target: ClockAutomationTarget::VoiceGain(VoiceId(1)),
-        curve: AutomationCurve::new(&[point(0, 0.1), point(31, 0.9)]).unwrap(),
+        curve: AutomationCurve::new(
+            &[point(0, 0.1), point(31, 0.9)],
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
     };
     let bus = AudioCommand::SetAutomation {
         prepared: None,
         target: ClockAutomationTarget::BusGain(BusId(0)),
-        curve: AutomationCurve::new(&[point(0, 0.3)]).unwrap(),
+        curve: AutomationCurve::new(&[point(0, 0.3)], &crate::AudioMemory::default()).unwrap(),
     };
     let missing = AudioCommand::SetAutomation {
         prepared: None,
         target: ClockAutomationTarget::VoiceGain(VoiceId(999)),
-        curve: AutomationCurve::new(&[point(0, 0.4)]).unwrap(),
+        curve: AutomationCurve::new(&[point(0, 0.4)], &crate::AudioMemory::default()).unwrap(),
     };
     let mut output = [0.0; 32];
     let operations = crate::test_allocation::measure_memory_operations(|| {
@@ -304,7 +368,11 @@ fn pan_automation_is_sample_accurate_and_cancellation_reveals_latest_base() {
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
             target: ClockAutomationTarget::VoicePan(VoiceId(1)),
-            curve: AutomationCurve::new(&[point(3, -1.0), point(19, 1.0)]).unwrap(),
+            curve: AutomationCurve::new(
+                &[point(3, -1.0), point(19, 1.0)],
+                &crate::AudioMemory::default(),
+            )
+            .unwrap(),
         })
         .unwrap();
     let mut output = [0.0; 48];
@@ -364,7 +432,11 @@ fn spatial_pan_automation_balances_each_output_sample() {
         .apply_command(AudioCommand::SetAutomation {
             prepared: None,
             target: ClockAutomationTarget::VoicePan(VoiceId(1)),
-            curve: AutomationCurve::new(&[point(0, -1.0), point(16, 1.0)]).unwrap(),
+            curve: AutomationCurve::new(
+                &[point(0, -1.0), point(16, 1.0)],
+                &crate::AudioMemory::default(),
+            )
+            .unwrap(),
         })
         .unwrap();
     let mut base = [0.0; 48];

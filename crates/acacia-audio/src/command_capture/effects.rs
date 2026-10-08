@@ -109,7 +109,7 @@ impl RecordedEffect {
             if !control.base.is_finite() || !(min..=max).contains(&control.base) {
                 return Err(super::replay::invalid("invalid recorded effect base value"));
             }
-            AutomationCurve::new(&control.automation)?;
+            AutomationCurve::validate_points(&control.automation)?;
         }
         Ok(())
     }
@@ -129,7 +129,7 @@ impl RecordedEffect {
                 index,
                 control.base,
                 control.modulated,
-                AutomationCurve::new(&control.automation)?,
+                AutomationCurve::new(&control.automation, memory)?,
             );
         }
         if let Some(snapshot) = self.snapshot {

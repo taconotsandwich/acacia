@@ -95,10 +95,10 @@ impl RecordedBusGraph {
             for analyzer in bus.analyzers.iter().flatten() {
                 analyzer.validate()?;
             }
-            AutomationCurve::new(&bus.gain_automation)?.validate_range(0.0, f32::MAX)?;
+            AutomationCurve::validate_points_range(&bus.gain_automation, 0.0, f32::MAX)?;
         }
         for curve in &self.send_automation {
-            AutomationCurve::new(curve)?.validate_range(0.0, f32::MAX)?;
+            AutomationCurve::validate_points_range(curve, 0.0, f32::MAX)?;
         }
         for vca in &self.vcas {
             if !vca.volume.is_finite() {
@@ -127,7 +127,7 @@ impl RecordedBusGraph {
             bus.soloed = recorded.soloed;
             bus.paused = recorded.paused;
             bus.effects = recorded.effects.prepare(&memory)?;
-            bus.gain_automation = AutomationCurve::new(&recorded.gain_automation)?;
+            bus.gain_automation = AutomationCurve::new(&recorded.gain_automation, &memory)?;
             bus.snapshot = recorded.snapshot.prepare(schedule)?;
             bus.duck_gain = recorded.duck_gain;
             bus.sidechain_levels = recorded.sidechain_levels.prepare(&memory)?;
@@ -141,7 +141,7 @@ impl RecordedBusGraph {
             }
         }
         for (curve, points) in graph.send_automation.iter_mut().zip(self.send_automation) {
-            *curve = AutomationCurve::new(&points)?;
+            *curve = AutomationCurve::new(&points, &memory)?;
         }
         for (vca, recorded) in graph.vcas.iter_mut().zip(self.vcas) {
             vca.volume = recorded.volume;

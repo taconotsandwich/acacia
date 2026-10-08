@@ -371,18 +371,21 @@ fn command_capture_does_not_drop_automation_embedded_in_a_replacement_graph() {
         &crate::AudioMemory::default(),
     )
     .unwrap();
-    let mut curve = AutomationCurve::new(&[
-        AutomationPoint {
-            dsp_sample: 0,
-            value: -30.0,
-            shape: FadeShape::Linear,
-        },
-        AutomationPoint {
-            dsp_sample: 64,
-            value: -3.0,
-            shape: FadeShape::Linear,
-        },
-    ])
+    let mut curve = AutomationCurve::new(
+        &[
+            AutomationPoint {
+                dsp_sample: 0,
+                value: -30.0,
+                shape: FadeShape::Linear,
+            },
+            AutomationPoint {
+                dsp_sample: 64,
+                value: -3.0,
+                shape: FadeShape::Linear,
+            },
+        ],
+        &crate::AudioMemory::default(),
+    )
     .unwrap();
     graph.buses[0].effects.slots[0]
         .as_mut()

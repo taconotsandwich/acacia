@@ -15,7 +15,7 @@ impl AudioMixer {
     ) -> Result<AutomationHandle, AudioError> {
         self.automation_track(target)?;
         let handle = AutomationHandle::new(target);
-        self.install_automation(handle, AutomationCurve::new(points)?, false)?;
+        self.install_automation(handle, AutomationCurve::new(points, &self.memory)?, false)?;
         Ok(handle)
     }
 
@@ -32,7 +32,7 @@ impl AudioMixer {
         points: &[AutomationPoint],
     ) -> Result<(), AudioError> {
         self.automation_curve(handle)?;
-        self.install_automation(handle, AutomationCurve::new(points)?, false)
+        self.install_automation(handle, AutomationCurve::new(points, &self.memory)?, false)
     }
 
     pub fn add_automation_point(
@@ -40,7 +40,9 @@ impl AudioMixer {
         handle: AutomationHandle,
         point: AutomationPoint,
     ) -> Result<(), AudioError> {
-        let curve = self.automation_curve(handle)?.with_point(point)?;
+        let curve = self
+            .automation_curve(handle)?
+            .with_point(point, &self.memory)?;
         self.install_automation(handle, curve, false)
     }
 
@@ -49,7 +51,9 @@ impl AudioMixer {
         handle: AutomationHandle,
         range: RangeInclusive<u64>,
     ) -> Result<(), AudioError> {
-        let curve = self.automation_curve(handle)?.without_points(range)?;
+        let curve = self
+            .automation_curve(handle)?
+            .without_points(range, &self.memory)?;
         self.install_automation(handle, curve, false)
     }
 

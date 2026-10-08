@@ -2,18 +2,21 @@ use super::*;
 use crate::{dsp::chain::EffectChain, mixer::graph::BusGraph, voice::fade::FadeState};
 
 fn curve(first: f32, last: f32) -> AutomationCurve {
-    AutomationCurve::new(&[
-        AutomationPoint {
-            dsp_sample: 17,
-            value: first,
-            shape: FadeShape::SCurve,
-        },
-        AutomationPoint {
-            dsp_sample: 417,
-            value: last,
-            shape: FadeShape::Linear,
-        },
-    ])
+    AutomationCurve::new(
+        &[
+            AutomationPoint {
+                dsp_sample: 17,
+                value: first,
+                shape: FadeShape::SCurve,
+            },
+            AutomationPoint {
+                dsp_sample: 417,
+                value: last,
+                shape: FadeShape::Linear,
+            },
+        ],
+        &crate::AudioMemory::default(),
+    )
     .unwrap()
 }
 

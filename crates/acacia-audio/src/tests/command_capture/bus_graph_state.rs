@@ -127,18 +127,21 @@ fn graph() -> Box<BusGraph> {
 }
 
 fn curve(from: f32, to: f32) -> AutomationCurve {
-    AutomationCurve::new(&[
-        AutomationPoint {
-            dsp_sample: 0,
-            value: from,
-            shape: FadeShape::SCurve,
-        },
-        AutomationPoint {
-            dsp_sample: 817,
-            value: to,
-            shape: FadeShape::Linear,
-        },
-    ])
+    AutomationCurve::new(
+        &[
+            AutomationPoint {
+                dsp_sample: 0,
+                value: from,
+                shape: FadeShape::SCurve,
+            },
+            AutomationPoint {
+                dsp_sample: 817,
+                value: to,
+                shape: FadeShape::Linear,
+            },
+        ],
+        &crate::AudioMemory::default(),
+    )
     .unwrap()
 }
 
