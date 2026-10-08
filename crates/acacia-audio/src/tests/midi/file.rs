@@ -1,6 +1,8 @@
 use super::*;
 use proptest::prelude::*;
 
+#[path = "file_memory.rs"]
+mod memory;
 #[path = "file_playback.rs"]
 mod playback;
 
@@ -24,7 +26,12 @@ fn smf(format: u16, division: u16, tracks: &[&[u8]]) -> Vec<u8> {
 }
 
 fn parse(bytes: &[u8]) -> MidiFile {
-    MidiFile::parse(bytes, MidiFileOptions::default()).unwrap()
+    MidiFile::parse(
+        &crate::AudioMemory::default(),
+        bytes,
+        MidiFileOptions::default(),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -256,7 +263,12 @@ fn malformed_tracks_and_cancellation_of_running_status_are_rejected() {
         &[0, 0x90, 0x80, 100, 0, 0xff, 0x2f, 0],
     ] {
         assert!(
-            MidiFile::parse(&smf(0, 96, &[track]), MidiFileOptions::default()).is_err(),
+            MidiFile::parse(
+                &crate::AudioMemory::default(),
+                &smf(0, 96, &[track]),
+                MidiFileOptions::default()
+            )
+            .is_err(),
             "{track:x?}"
         );
     }
@@ -267,7 +279,12 @@ fn truncation_and_file_track_event_budgets_fail_before_unbounded_allocation() {
     let bytes = smf(0, 96, &[&[0, 0x90, 60, 100, 0, 0xff, 0x2f, 0]]);
     for end in 0..bytes.len() {
         assert!(
-            MidiFile::parse(&bytes[..end], MidiFileOptions::default()).is_err(),
+            MidiFile::parse(
+                &crate::AudioMemory::default(),
+                &bytes[..end],
+                MidiFileOptions::default()
+            )
+            .is_err(),
             "{end}"
         );
     }
@@ -293,11 +310,12 @@ fn truncation_and_file_track_event_budgets_fail_before_unbounded_allocation() {
             ..Default::default()
         },
     ] {
-        assert!(MidiFile::parse(&bytes, options).is_err());
+        assert!(MidiFile::parse(&crate::AudioMemory::default(), &bytes, options).is_err());
     }
     let multiple = smf(1, 96, &[&[0, 0xff, 0x2f, 0], &[0, 0xff, 0x2f, 0]]);
     assert!(
         MidiFile::parse(
+            &crate::AudioMemory::default(),
             &multiple,
             MidiFileOptions {
                 max_tracks: 1,
@@ -309,6 +327,7 @@ fn truncation_and_file_track_event_budgets_fail_before_unbounded_allocation() {
     for division in [0, 0xe000, 0xe800, 0xe601] {
         assert!(
             MidiFile::parse(
+                &crate::AudioMemory::default(),
                 &smf(0, division, &[&[0, 0xff, 0x2f, 0]]),
                 MidiFileOptions::default()
             )
@@ -318,10 +337,24 @@ fn truncation_and_file_track_event_budgets_fail_before_unbounded_allocation() {
     let mut fewer = bytes.clone();
     fewer[10..12].copy_from_slice(&2u16.to_be_bytes());
     fewer[9] = 1;
-    assert!(MidiFile::parse(&fewer, MidiFileOptions::default()).is_err());
+    assert!(
+        MidiFile::parse(
+            &crate::AudioMemory::default(),
+            &fewer,
+            MidiFileOptions::default()
+        )
+        .is_err()
+    );
     let mut extra = bytes;
     chunk(&mut extra, b"MTrk", &[0, 0xff, 0x2f, 0]);
-    assert!(MidiFile::parse(&extra, MidiFileOptions::default()).is_err());
+    assert!(
+        MidiFile::parse(
+            &crate::AudioMemory::default(),
+            &extra,
+            MidiFileOptions::default()
+        )
+        .is_err()
+    );
 }
 
 proptest! {
@@ -330,7 +363,7 @@ proptest! {
         track in proptest::collection::vec(any::<u8>(),0..2048),
         sample_rate in 1u32..192_001,
     ) {
-        if let Ok(file) = MidiFile::parse(&smf(0,96,&[&track]), MidiFileOptions::default()) {
+        if let Ok(file) = MidiFile::parse(&crate::AudioMemory::default(), &smf(0,96,&[&track]), MidiFileOptions::default()) {
             let timeline = file.timeline(0,sample_rate).unwrap();
             let samples: Vec<_> = timeline.events().map(|event| event.sample).collect();
             prop_assert!(samples.windows(2).all(|pair| pair[0] <= pair[1]));

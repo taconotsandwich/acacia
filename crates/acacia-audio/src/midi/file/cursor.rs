@@ -119,8 +119,13 @@ pub(crate) struct RecordedCursor<T = super::timeline::recording::RecordedTimelin
 }
 
 impl RecordedCursor {
-    pub(crate) fn prepare(self, elapsed: u64, keyed_off: bool) -> Result<Cursor, AudioError> {
-        let timeline = self.timeline.prepare()?;
+    pub(crate) fn prepare(
+        self,
+        elapsed: u64,
+        keyed_off: bool,
+        memory: &AudioMemory,
+    ) -> Result<Cursor, AudioError> {
+        let timeline = self.timeline.prepare(memory)?;
         if self.next > timeline.event_count()
             || self.offset > timeline.duration_frames()
             || (self.looping && timeline.duration_frames() == 0)

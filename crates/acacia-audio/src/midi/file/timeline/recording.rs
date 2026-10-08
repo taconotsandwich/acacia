@@ -27,7 +27,30 @@ impl<'a> BorrowedTimeline<'a> {
 // Feed a canonical SMF back through the existing parser so replay and import
 // enforce exactly the same event, tempo and fragmented-SysEx rules.
 impl RecordedTimeline {
-    pub(crate) fn prepare(self) -> Result<MidiFileTimeline, AudioError> {
+    pub(crate) fn prepare(self, memory: &AudioMemory) -> Result<MidiFileTimeline, AudioError> {
+        let mut size = Bytes {
+            data: None,
+            length: 0,
+        };
+        self.write(&mut size)?;
+        let _storage = memory.reserve(AudioMemoryCategory::Dsp, size.length as u64)?;
+        let mut bytes = Bytes {
+            data: Some(Vec::with_capacity(size.length)),
+            length: 0,
+        };
+        self.write(&mut bytes)?;
+        MidiFile::parse(
+            memory,
+            bytes.data.as_ref().unwrap(),
+            MidiFileOptions {
+                max_tracks: u16::MAX,
+                ..Default::default()
+            },
+        )?
+        .timeline(self.sequence, self.sample_rate)
+    }
+
+    fn write(&self, bytes: &mut Bytes) -> Result<(), AudioError> {
         let count = u16::try_from(self.tracks.len())
             .map_err(|_| invalid("too many recorded MIDI tracks"))?;
         let division = match self.division {
@@ -46,7 +69,6 @@ impl RecordedTimeline {
             }
             _ => return Err(invalid("invalid recorded MIDI division")),
         };
-        let mut bytes = Bytes(Vec::new());
         bytes.append(b"MThd\0\0\0\x06")?;
         let format: u16 = match self.format {
             MidiFileFormat::SingleTrack => 0,
@@ -57,23 +79,23 @@ impl RecordedTimeline {
         bytes.append(&count.to_be_bytes())?;
         bytes.append(&division.to_be_bytes())?;
         let mut events = 0usize;
-        for track in self.tracks {
+        for track in &self.tracks {
             events = events
                 .checked_add(track.events.len())
                 .filter(|count| *count <= 1_048_576)
                 .ok_or_else(|| invalid("recorded MIDI event budget exceeded"))?;
             bytes.append(b"MTrk\0\0\0\0")?;
-            let start = bytes.0.len();
+            let start = bytes.length;
             let mut previous = 0u64;
             let mut running = None;
-            for event in track.events {
+            for event in &track.events {
                 let delta = event
                     .tick
                     .checked_sub(previous)
                     .ok_or_else(|| invalid("recorded MIDI ticks are not ordered"))?;
                 bytes.variable(delta)?;
                 previous = event.tick;
-                match event.kind {
+                match &event.kind {
                     MidiFileEventKind::Channel(message) => {
                         let data = message.as_bytes();
                         if !(0x80..=0xef).contains(&data[0]) {
@@ -91,40 +113,41 @@ impl RecordedTimeline {
                         data,
                     } => {
                         running = None;
-                        bytes.append(&[if starts_message { 0xf0 } else { 0xf7 }])?;
+                        bytes.append(&[if *starts_message { 0xf0 } else { 0xf7 }])?;
                         bytes.variable(data.len() as u64)?;
-                        bytes.append(&data)?;
+                        bytes.append(data)?;
                     }
                     MidiFileEventKind::Meta { kind, data } => {
                         running = None;
-                        bytes.append(&[0xff, kind])?;
+                        bytes.append(&[0xff, *kind])?;
                         bytes.variable(data.len() as u64)?;
-                        bytes.append(&data)?;
+                        bytes.append(data)?;
                     }
                 }
             }
-            let size = (bytes.0.len() - start) as u32;
-            bytes.0[start - 4..start].copy_from_slice(&size.to_be_bytes());
+            let size = (bytes.length - start) as u32;
+            if let Some(data) = &mut bytes.data {
+                data[start - 4..start].copy_from_slice(&size.to_be_bytes());
+            }
         }
-        MidiFile::parse(
-            &bytes.0,
-            MidiFileOptions {
-                max_tracks: u16::MAX,
-                ..Default::default()
-            },
-        )?
-        .timeline(self.sequence, self.sample_rate)
+        Ok(())
     }
 }
 
-struct Bytes(Vec<u8>);
+struct Bytes {
+    data: Option<Vec<u8>>,
+    length: usize,
+}
 
 impl Bytes {
     fn append(&mut self, data: &[u8]) -> Result<(), AudioError> {
-        if data.len() > 67_108_864usize.saturating_sub(self.0.len()) {
+        if data.len() > 67_108_864usize.saturating_sub(self.length) {
             return Err(invalid("recorded MIDI byte budget exceeded"));
         }
-        self.0.extend_from_slice(data);
+        if let Some(bytes) = &mut self.data {
+            bytes.extend_from_slice(data);
+        }
+        self.length += data.len();
         Ok(())
     }
 

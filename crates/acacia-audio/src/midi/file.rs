@@ -1,5 +1,6 @@
 use super::MidiMessage;
-use crate::AudioError;
+use crate::memory::{MemoryReservation, arc_storage_bytes};
+use crate::{AudioError, AudioMemory, AudioMemoryCategory};
 use std::sync::Arc;
 
 pub(super) mod cursor;
@@ -107,14 +108,32 @@ impl MidiFileTrack {
 pub struct MidiFile {
     format: MidiFileFormat,
     division: MidiFileDivision,
-    tracks: Arc<[MidiFileTrack]>,
+    tracks: Arc<Storage<MidiFileTrack>>,
+}
+
+#[derive(Debug)]
+struct Storage<T> {
+    values: Vec<T>,
+    reservation: MemoryReservation,
+}
+
+impl<T> std::ops::Deref for Storage<T> {
+    type Target = [T];
+
+    fn deref(&self) -> &[T] {
+        &self.values
+    }
 }
 
 impl MidiFile {
     /// Parse Standard MIDI File formats 0, 1 and 2 with bounded allocation.
     /// Header extensions and unknown chunks/metadata are forward-readable.
-    pub fn parse(bytes: &[u8], options: MidiFileOptions) -> Result<Self, AudioError> {
-        read::parse(bytes, options)
+    pub fn parse(
+        memory: &AudioMemory,
+        bytes: &[u8],
+        options: MidiFileOptions,
+    ) -> Result<Self, AudioError> {
+        read::parse(memory, bytes, options)
     }
 
     pub fn format(&self) -> MidiFileFormat {

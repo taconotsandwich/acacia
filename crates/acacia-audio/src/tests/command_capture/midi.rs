@@ -62,7 +62,7 @@ fn file() -> MidiFileTimeline {
     let mut bytes = b"MThd\0\0\0\x06\0\0\0\x01\x5d\xc0MTrk".to_vec();
     bytes.extend_from_slice(&(track.len() as u32).to_be_bytes());
     bytes.extend_from_slice(&track);
-    MidiFile::parse(&bytes, Default::default())
+    MidiFile::parse(&crate::AudioMemory::default(), &bytes, Default::default())
         .unwrap()
         .timeline(0, 48000)
         .unwrap()

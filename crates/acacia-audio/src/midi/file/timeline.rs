@@ -22,7 +22,7 @@ pub struct MidiFileTimeline {
     file: MidiFile,
     sample_rate: u32,
     sequence: u16,
-    positions: Arc<[Position]>,
+    positions: Arc<Storage<Position>>,
 }
 
 impl MidiFileTimeline {
@@ -73,7 +73,17 @@ pub(super) fn build(
         return Err(invalid("invalid timeline sequence or zero sample rate"));
     }
     let independent = file.format == MidiFileFormat::IndependentSequences;
-    let mut positions = Vec::new();
+    let count = file
+        .tracks
+        .iter()
+        .enumerate()
+        .filter(|(track, _)| !independent || *track == usize::from(sequence))
+        .map(|(_, track)| track.events.len())
+        .sum::<usize>();
+    let reservation = file.tracks.reservation.reserve_additional(
+        arc_storage_bytes::<Storage<Position>>() as u64 + (count * size_of::<Position>()) as u64,
+    )?;
+    let mut positions = Vec::with_capacity(count);
     for (track, data) in file.tracks.iter().enumerate() {
         if independent && track != usize::from(sequence) {
             continue;
@@ -124,6 +134,9 @@ pub(super) fn build(
         file: file.clone(),
         sample_rate,
         sequence,
-        positions: positions.into(),
+        positions: Arc::new(Storage {
+            values: positions,
+            reservation,
+        }),
     })
 }

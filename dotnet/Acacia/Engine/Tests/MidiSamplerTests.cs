@@ -70,7 +70,8 @@ public class MidiSamplerTests
         using var bank = Bank();
         byte[] bytes = [.."MThd"u8, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96,
             .."MTrk"u8, 0, 0, 0, 4, 96, 0xff, 0x2f, 0];
-        using var file = MidiFile.Parse(bytes);
+        using var memory = AudioMemory.Create();
+        using var file = MidiFile.Parse(memory, bytes);
         using var timeline = file.CreateTimeline(0, 48_000);
         timeline.Dispose();
         Assert.Throws<ObjectDisposedException>(() => Audio.PlayMidi(bank, timeline));

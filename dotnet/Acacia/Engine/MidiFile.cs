@@ -5,13 +5,14 @@ public sealed unsafe class MidiFile : IDisposable
     private readonly MidiHandle _handle;
     private MidiFile(ulong id) => _handle = new(id);
 
-    public static MidiFile Parse(ReadOnlySpan<byte> bytes, MidiFileOptions? options = null)
+    public static MidiFile Parse(AudioMemory memory, ReadOnlySpan<byte> bytes, MidiFileOptions? options = null)
     {
+        ArgumentNullException.ThrowIfNull(memory);
         MidiFileOptions resolved = options ?? new MidiFileOptions();
         resolved.Validate();
         ulong id;
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_midi_file_parse((IntPtr)data, bytes.Length,
+            AudioInterop.Check(NativeMethods.acacia_audio_midi_file_parse(memory.RequireHandle(), (IntPtr)data, bytes.Length,
                 resolved.MaxBytes, resolved.MaxEvents, resolved.MaxTracks, (IntPtr)(&id)), "MIDI file parsing failed");
         return new(id);
     }

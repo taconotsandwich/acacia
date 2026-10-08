@@ -53,7 +53,7 @@ fields = [{ name = "position_frame", type = "u64" }, { name = "iteration", type 
 name = "acacia_audio_midi_file_parse"
 ffi_group = "Audio"
 returns = "StatusCode"
-params = [{ name = "data", type = "*const u8" }, { name = "length", type = "i32" }, { name = "max_bytes", type = "u32" }, { name = "max_events", type = "u32" }, { name = "max_tracks", type = "u16" }, { name = "out", type = "*mut u64" }]
+params = [{ name = "memory", type = "u64" }, { name = "data", type = "*const u8" }, { name = "length", type = "i32" }, { name = "max_bytes", type = "u32" }, { name = "max_events", type = "u32" }, { name = "max_tracks", type = "u16" }, { name = "out", type = "*mut u64" }]
 
 [[functions]]
 name = "acacia_audio_midi_file_info"

@@ -2,12 +2,12 @@ use acacia_app::App;
 use acacia_audio::{AudioClock, AudioConfig, AudioPlugin, AudioState, ffi::*};
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::{
-    FfiMidiFileDispatchInfo, FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFilePlaybackStatus,
-    FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo, FfiMidiFileTrackInfo, StatusCode, abi::Out,
-    ffi::world_ptr::enter_world,
+    FfiAudioMemoryUsage, FfiMidiFileDispatchInfo, FfiMidiFileEventInfo, FfiMidiFileInfo,
+    FfiMidiFilePlaybackStatus, FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo, FfiMidiFileTrackInfo,
+    StatusCode, abi::Out, ffi::world_ptr::enter_world,
 };
 
-use super::support::{kept, written};
+use super::support::{independent_memory, kept, written};
 
 /// File info no export writes: its 99 tracks show a failed call left it alone.
 const NO_FILE_INFO: FfiMidiFileInfo = FfiMidiFileInfo {
@@ -74,19 +74,82 @@ fn bytes(track: &[u8]) -> Vec<u8> {
     bytes
 }
 
+/// Parse `bytes` under the memory owner `memory`.
+fn parse(memory: u64, bytes: &[u8], out: Out<'_, u64>) -> StatusCode {
+    // SAFETY: `bytes` is a live slice of the length passed with it.
+    unsafe {
+        acacia_audio_midi_file_parse(memory, bytes.as_ptr(), bytes.len() as i32, 4096, 64, 1, out)
+    }
+}
+
 fn file(track: &[u8]) -> Handle {
     let bytes = bytes(track);
-    let id = written(|out| {
-        // SAFETY: `bytes` is a live slice of the length passed with it.
-        unsafe {
-            acacia_audio_midi_file_parse(bytes.as_ptr(), bytes.len() as i32, 4096, 64, 1, out)
-        }
-    });
+    let id = written(|out| parse(independent_memory().0, &bytes, out));
     Handle(id.unwrap())
 }
 
 fn notes() -> Handle {
     file(&[0, 0x90, 60, 100, 96, 0x80, 60, 0, 96, 0xff, 0x2f, 0])
+}
+
+#[test]
+fn midi_file_memory_admission_preserves_handles_and_timeline_lifetime() {
+    let memory = independent_memory();
+    let bytes = bytes(&[0, 0x90, 60, 100, 96, 0xff, 0x2f, 0]);
+    let usage = || {
+        let blank = FfiAudioMemoryUsage {
+            limit_bytes: 0,
+            reserved_bytes: 0,
+            peak_bytes: 0,
+            rejected_allocations: 0,
+        };
+        let (status, value) = kept(blank, |out| acacia_audio_memory_usage(memory.0, -1, out));
+        assert_eq!(status, StatusCode::Ok);
+        value.reserved_bytes
+    };
+    assert_eq!(
+        acacia_audio_set_memory_limit(memory.0, -1, 0),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        kept(99, |out| parse(memory.0, &bytes, out)),
+        (StatusCode::PoolFull, 99)
+    );
+    assert_eq!(usage(), 0);
+    assert_eq!(
+        acacia_audio_set_memory_limit(memory.0, -1, u64::MAX),
+        StatusCode::Ok
+    );
+    let file = Handle(written(|out| parse(memory.0, &bytes, out)).unwrap());
+    let retained = usage();
+    assert!(retained > 0);
+    assert_eq!(
+        acacia_audio_set_memory_limit(memory.0, -1, retained),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        kept(99, |out| acacia_audio_midi_file_timeline_create(
+            file.0, 0, 48_000, out
+        )),
+        (StatusCode::PoolFull, 99)
+    );
+    assert_eq!(usage(), retained);
+    assert_eq!(
+        acacia_audio_set_memory_limit(memory.0, -1, u64::MAX),
+        StatusCode::Ok
+    );
+    let timeline = timeline(&file, 48_000);
+    let total = usage();
+    assert!(total > retained);
+    drop(file);
+    assert_eq!(usage(), total);
+    drop(timeline);
+    assert_eq!(usage(), 0);
+    drop(memory);
+    assert_eq!(
+        kept(99, |out| parse(0, &bytes, out)),
+        (StatusCode::InvalidArgument, 99)
+    );
 }
 
 fn timeline(file: &Handle, rate: u32) -> Handle {
@@ -393,7 +456,9 @@ fn midi_file_abi_errors_leave_outputs_untouched_and_reject_wrong_handle_types() 
         let (code, id) = kept(99, |out| {
             // SAFETY: `data` is null or `bytes`, with a length no larger than
             // `bytes`.
-            unsafe { acacia_audio_midi_file_parse(data, len, limit, 64, 1, out) }
+            unsafe {
+                acacia_audio_midi_file_parse(independent_memory().0, data, len, limit, 64, 1, out)
+            }
         });
         assert_eq!((code, id), (StatusCode::InvalidArgument, 99));
     }

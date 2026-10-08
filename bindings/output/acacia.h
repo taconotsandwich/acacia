@@ -3182,7 +3182,7 @@ acacia_status_code acacia_audio_midi_bank_find(uint64_t id, uint16_t bank_number
 int32_t acacia_audio_midi_bank_instrument_name(uint64_t id, uint32_t index, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_midi_bank_region(uint64_t id, uint32_t instrument, uint32_t index, acacia_midi_region* out);
 acacia_status_code acacia_audio_midi_articulation_validate(const acacia_midi_articulation* value);
-acacia_status_code acacia_audio_midi_file_parse(const uint8_t* data, int32_t length, uint32_t max_bytes, uint32_t max_events, uint16_t max_tracks, uint64_t* out);
+acacia_status_code acacia_audio_midi_file_parse(uint64_t memory, const uint8_t* data, int32_t length, uint32_t max_bytes, uint32_t max_events, uint16_t max_tracks, uint64_t* out);
 acacia_status_code acacia_audio_midi_file_info(uint64_t id, acacia_midi_file_info* out);
 acacia_status_code acacia_audio_midi_file_track_info(uint64_t id, uint16_t track, acacia_midi_file_track_info* out);
 int32_t acacia_audio_midi_file_event(uint64_t id, uint16_t track, uint32_t index, uint8_t* out, int32_t capacity, acacia_midi_file_event_info* info);

@@ -17,7 +17,7 @@ use acacia_scripting_core::{
 };
 
 use super::midi_bank::{NO_INSTRUMENT, NO_REGION, NO_SAMPLE_OPTIONS, articulation};
-use super::support::{kept, written};
+use super::support::{independent_memory, kept, written};
 
 /// Status no export writes: its 99 messages show a failed call left it alone.
 const NO_STATUS: FfiMidiSamplerStatus = FfiMidiSamplerStatus {
@@ -118,11 +118,11 @@ fn bank() -> Handle {
 fn timeline() -> Handle {
     let bytes =
         b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk\0\0\0\x0c\0\x90\x3c\x7f\x01\x80\x3c\0\x01\xff\x2f\0";
+    let memory = independent_memory();
+    let length = bytes.len() as i32;
     let file = written(|out| {
         // SAFETY: `bytes` is a live slice of the length passed with it.
-        unsafe {
-            acacia_audio_midi_file_parse(bytes.as_ptr(), bytes.len() as i32, 4096, 64, 1, out)
-        }
+        unsafe { acacia_audio_midi_file_parse(memory.0, bytes.as_ptr(), length, 4096, 64, 1, out) }
     })
     .map(Handle)
     .unwrap();

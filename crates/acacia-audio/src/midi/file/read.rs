@@ -1,5 +1,6 @@
 use super::*;
 
+#[derive(Clone, Copy)]
 struct Reader<'a>(&'a [u8]);
 
 impl<'a> Reader<'a> {
@@ -39,7 +40,11 @@ impl<'a> Reader<'a> {
     }
 }
 
-pub(super) fn parse(bytes: &[u8], options: MidiFileOptions) -> Result<MidiFile, AudioError> {
+pub(super) fn parse(
+    memory: &AudioMemory,
+    bytes: &[u8],
+    options: MidiFileOptions,
+) -> Result<MidiFile, AudioError> {
     options.validate()?;
     if bytes.len() > options.max_bytes as usize {
         return Err(invalid("file byte budget exceeded"));
@@ -63,6 +68,9 @@ pub(super) fn parse(bytes: &[u8], options: MidiFileOptions) -> Result<MidiFile, 
         return Err(invalid("format zero requires exactly one track"));
     }
     let division = division(header.word()?)?;
+    let mut retained = arc_storage_bytes::<Storage<MidiFileTrack>>() as u64
+        + u64::from(count) * size_of::<MidiFileTrack>() as u64;
+    let mut reservation = memory.reserve(AudioMemoryCategory::Dsp, retained)?;
     let mut tracks = Vec::with_capacity(usize::from(count));
     let mut remaining_events = options.max_events;
     while !file.0.is_empty() {
@@ -71,7 +79,24 @@ pub(super) fn parse(bytes: &[u8], options: MidiFileOptions) -> Result<MidiFile, 
             if tracks.len() == usize::from(count) {
                 return Err(invalid("more tracks than declared in the header"));
             }
-            tracks.push(read_track(track, &mut remaining_events)?);
+            let mut count = 0usize;
+            let mut payload = 0u64;
+            walk_track(track, &mut remaining_events, |_, event| {
+                count += 1;
+                payload += event.bytes().len() as u64;
+                Ok(())
+            })?;
+            retained += count as u64 * size_of::<MidiFileEvent>() as u64 + payload;
+            reservation.grow_to(retained)?;
+            let mut events = Vec::with_capacity(count);
+            walk_track(track, &mut (count as u32), |tick, event| {
+                events.push(MidiFileEvent {
+                    tick,
+                    kind: event.into_owned()?,
+                });
+                Ok(())
+            })?;
+            tracks.push(MidiFileTrack { events });
         }
     }
     if tracks.len() != usize::from(count) {
@@ -80,7 +105,10 @@ pub(super) fn parse(bytes: &[u8], options: MidiFileOptions) -> Result<MidiFile, 
     Ok(MidiFile {
         format,
         division,
-        tracks: tracks.into(),
+        tracks: Arc::new(Storage {
+            values: tracks,
+            reservation,
+        }),
     })
 }
 
@@ -108,8 +136,11 @@ fn division(raw: u16) -> Result<MidiFileDivision, AudioError> {
     })
 }
 
-fn read_track(mut reader: Reader<'_>, budget: &mut u32) -> Result<MidiFileTrack, AudioError> {
-    let mut events = Vec::new();
+fn walk_track(
+    mut reader: Reader<'_>,
+    budget: &mut u32,
+    mut emit: impl FnMut(u64, Event<'_>) -> Result<(), AudioError>,
+) -> Result<(), AudioError> {
     let mut tick = 0u64;
     let mut running = None;
     let mut sysex_pending = false;
@@ -129,7 +160,7 @@ fn read_track(mut reader: Reader<'_>, budget: &mut u32) -> Result<MidiFileTrack,
         } else {
             reader.byte()?
         };
-        let kind = match status {
+        match status {
             0x80..=0xef => {
                 if sysex_pending {
                     return Err(invalid("channel event interrupts fragmented SysEx"));
@@ -138,7 +169,8 @@ fn read_track(mut reader: Reader<'_>, budget: &mut u32) -> Result<MidiFileTrack,
                 let count = super::super::message::length(status).unwrap();
                 let mut message = [status, 0, 0];
                 message[1..count].copy_from_slice(reader.take(count - 1)?);
-                MidiFileEventKind::Channel(MidiMessage::new(&message[..count])?)
+                super::super::message::validate(&message[..count])?;
+                emit(tick, Event::Channel(&message[..count]))?;
             }
             0xf0 | 0xf7 => {
                 running = None;
@@ -152,10 +184,13 @@ fn read_track(mut reader: Reader<'_>, budget: &mut u32) -> Result<MidiFileTrack,
                 } else if sysex_pending {
                     sysex_pending = data.last() != Some(&0xf7);
                 }
-                MidiFileEventKind::SystemExclusive {
-                    starts_message: status == 0xf0,
-                    data: data.into(),
-                }
+                emit(
+                    tick,
+                    Event::SystemExclusive {
+                        starts_message: status == 0xf0,
+                        data,
+                    },
+                )?;
             }
             0xff => {
                 running = None;
@@ -174,23 +209,52 @@ fn read_track(mut reader: Reader<'_>, budget: &mut u32) -> Result<MidiFileTrack,
                             "end of track has unfinished SysEx or trailing events",
                         ));
                     }
-                    events.push(MidiFileEvent {
-                        tick,
-                        kind: MidiFileEventKind::Meta {
-                            kind,
-                            data: data.into(),
-                        },
-                    });
-                    return Ok(MidiFileTrack { events });
+                    emit(tick, Event::Meta { kind, data })?;
+                    return Ok(());
                 }
-                MidiFileEventKind::Meta {
-                    kind,
-                    data: data.into(),
-                }
+                emit(tick, Event::Meta { kind, data })?;
             }
             _ => return Err(invalid("system messages require an F7 escape event")),
-        };
-        events.push(MidiFileEvent { tick, kind });
+        }
     }
     Err(invalid("track is missing its end-of-track event"))
+}
+
+enum Event<'a> {
+    Channel(&'a [u8]),
+    SystemExclusive {
+        starts_message: bool,
+        data: &'a [u8],
+    },
+    Meta {
+        kind: u8,
+        data: &'a [u8],
+    },
+}
+
+impl Event<'_> {
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Self::Channel(data) | Self::SystemExclusive { data, .. } | Self::Meta { data, .. } => {
+                data
+            }
+        }
+    }
+
+    fn into_owned(self) -> Result<MidiFileEventKind, AudioError> {
+        Ok(match self {
+            Self::Channel(data) => MidiFileEventKind::Channel(MidiMessage::new(data)?),
+            Self::SystemExclusive {
+                starts_message,
+                data,
+            } => MidiFileEventKind::SystemExclusive {
+                starts_message,
+                data: data.into(),
+            },
+            Self::Meta { kind, data } => MidiFileEventKind::Meta {
+                kind,
+                data: data.into(),
+            },
+        })
+    }
 }

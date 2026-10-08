@@ -5,6 +5,35 @@ namespace Acacia.Engine.Tests;
 
 public class MidiFileTests
 {
+    [Fact]
+    public void ExplicitMemoryAdmitsWorkerParsingAndRetainsTimelineStorage()
+    {
+        using var memory = AudioMemory.Create();
+        byte[] bytes = Bytes(0, 96, [0, 0x90, 60, 100, 96, 0xff, 0x2f, 0]);
+        memory.SetLimit(0);
+        Assert.Throws<InvalidOperationException>(() => MidiFile.Parse(memory, bytes));
+        Assert.Equal(0ul, memory.Usage().ReservedBytes);
+        memory.SetLimit(ulong.MaxValue);
+        using var file = Task.Run(() => MidiFile.Parse(memory, bytes)).GetAwaiter().GetResult();
+        ulong fileBytes = memory.Usage().ReservedBytes;
+        Assert.True(fileBytes > 0);
+        memory.SetLimit(fileBytes);
+        Assert.Throws<InvalidOperationException>(() => file.CreateTimeline(0, 48_000));
+        Assert.Equal(fileBytes, memory.Usage().ReservedBytes);
+        memory.SetLimit(ulong.MaxValue);
+        using var timeline = file.CreateTimeline(0, 48_000);
+        ulong total = memory.Usage().ReservedBytes;
+        Assert.True(total > fileBytes);
+        file.Dispose();
+        Assert.Equal(total, memory.Usage().ReservedBytes);
+        Assert.Equal(2u, timeline.Info.EventCount);
+        timeline.Dispose();
+        Assert.Equal(0ul, memory.Usage().ReservedBytes);
+        Assert.Throws<ArgumentNullException>(() => MidiFile.Parse(null!, bytes));
+        memory.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => MidiFile.Parse(memory, bytes));
+    }
+
     private static byte[] Bytes(ushort format, ushort division, params byte[][] tracks)
     {
         using var stream = new MemoryStream();
@@ -28,8 +57,9 @@ public class MidiFileTests
     [Fact]
     public void FileOwnsDataAndTimelineSurvivesDisposalWithRunningStatusAndEndSilence()
     {
+        using var memory = AudioMemory.Create();
         byte[] source = Bytes(0, 96, [0,0x92,60,100,96,61,90,96,0xff,0x2f,0]);
-        using var file = MidiFile.Parse(source);
+        using var file = MidiFile.Parse(memory, source);
         Array.Fill(source, (byte)0);
         Assert.Equal(MidiFileFormat.SingleTrack, file.Info.Format);
         Assert.Equal((ushort)96, file.Info.Division.TicksPerQuarter);
@@ -69,7 +99,8 @@ public class MidiFileTests
     [Fact]
     public void TimedSysExFragmentsEscapeBytesAndUnknownMetadataRemainRaw()
     {
-        using var file = MidiFile.Parse(Bytes(0,96,
+        using var memory = AudioMemory.Create();
+        using var file = MidiFile.Parse(memory, Bytes(0,96,
             [0,0xf0,1,0x43,96,0xf7,2,1,0xf7,0,0xf7,1,0xf8,0,0xff,0x70,2,0xff,0x80,0,0xff,0x2f,0]));
         using var timeline = file.CreateTimeline(0,48_000);
         var first = timeline.GetEvent(0);
@@ -89,7 +120,8 @@ public class MidiFileTests
     [Fact]
     public void IndependentSequencesAndSmpteDropFrameRetainTheirTimeBases()
     {
-        using var file = MidiFile.Parse(Bytes(2,96,
+        using var memory = AudioMemory.Create();
+        using var file = MidiFile.Parse(memory, Bytes(2,96,
             [0,0x90,60,100,96,0xff,0x2f,0],
             [0,0xff,0x51,3,0x0f,0x42,0x40,0,0x91,62,100,96,0xff,0x2f,0]));
         Assert.Equal(MidiFileFormat.IndependentSequences,file.Info.Format);
@@ -99,7 +131,7 @@ public class MidiFileTests
         Assert.Equal(24_000ul,first.Info.DurationFrames);
         Assert.Equal(48_000ul,second.Info.DurationFrames);
         Assert.Equal((ushort)1,second.GetEvent(1).Track);
-        using var smpte = MidiFile.Parse(Bytes(0,0xe30a,[0x82,0x2c,0xff,0x2f,0]));
+        using var smpte = MidiFile.Parse(memory, Bytes(0,0xe30a,[0x82,0x2c,0xff,0x2f,0]));
         Assert.True(smpte.Info.Division.IsTimeCode);
         Assert.Null(smpte.Info.Division.TicksPerQuarter);
         Assert.Equal(MidiFrameRate.DropFrame30,smpte.Info.Division.FrameRate);
@@ -111,20 +143,21 @@ public class MidiFileTests
     [Fact]
     public void LimitsMalformedFilesInvalidIndicesAndMissingRuntimeReportErrors()
     {
+        using var memory = AudioMemory.Create();
         byte[] bytes = Bytes(0,96,[0,0x90,60,100,0,0xff,0x2f,0]);
         foreach (var options in new[] {
             new MidiFileOptions { MaxBytes = 13 }, new MidiFileOptions { MaxBytes = uint.MaxValue },
             new MidiFileOptions { MaxEvents = 0 }, new MidiFileOptions { MaxEvents = uint.MaxValue },
             new MidiFileOptions { MaxTracks = 0 },
-        }) Assert.Throws<ArgumentOutOfRangeException>(() => MidiFile.Parse(bytes,options));
-        Assert.Throws<InvalidOperationException>(() => MidiFile.Parse(bytes,new MidiFileOptions { MaxEvents = 1 }));
-        Assert.Throws<InvalidOperationException>(() => MidiFile.Parse(bytes,new MidiFileOptions { MaxBytes = 14 }));
+        }) Assert.Throws<ArgumentOutOfRangeException>(() => MidiFile.Parse(memory, bytes,options));
+        Assert.Throws<InvalidOperationException>(() => MidiFile.Parse(memory, bytes,new MidiFileOptions { MaxEvents = 1 }));
+        Assert.Throws<InvalidOperationException>(() => MidiFile.Parse(memory, bytes,new MidiFileOptions { MaxBytes = 14 }));
         for (int length = 0; length < bytes.Length; length++)
         {
             int count = length;
-            Assert.Throws<InvalidOperationException>(() => MidiFile.Parse(bytes.AsSpan(0,count)));
+            Assert.Throws<InvalidOperationException>(() => MidiFile.Parse(memory, bytes.AsSpan(0,count)));
         }
-        using var file = MidiFile.Parse(bytes);
+        using var file = MidiFile.Parse(memory, bytes);
         Assert.Throws<InvalidOperationException>(() => file.GetTrack(1));
         Assert.Throws<InvalidOperationException>(() => file.GetEvent(0,2));
         Assert.Throws<InvalidOperationException>(() => file.CreateTimeline(1,48_000));

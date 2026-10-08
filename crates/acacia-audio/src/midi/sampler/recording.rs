@@ -124,7 +124,7 @@ impl RecordedMidiSampler {
         let bank = self.bank.prepare()?;
         let cursor = self
             .cursor
-            .map(|cursor| cursor.prepare(self.elapsed, self.keyed_off))
+            .map(|cursor| cursor.prepare(self.elapsed, self.keyed_off, memory))
             .transpose()?;
         if cursor
             .as_ref()

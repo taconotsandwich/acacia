@@ -14,8 +14,8 @@ use std::sync::Arc;
 #[cfg(feature = "wav")]
 use acacia_audio::AudioCodec;
 use acacia_audio::ffi::{
-    FfiAudioPlayOptions, acacia_audio_memory_from_runtime, acacia_audio_memory_release,
-    acacia_audio_play,
+    FfiAudioPlayOptions, acacia_audio_memory_create, acacia_audio_memory_from_runtime,
+    acacia_audio_memory_release, acacia_audio_play,
 };
 use acacia_audio::{
     AudioClip, AudioClock, AudioCommand, AudioConfig, AudioMixer, AudioSource2D, AudioSource3D,
@@ -32,6 +32,10 @@ use acacia_scripting_core::{FfiAudioSource, StatusCode};
 use crossbeam_channel::Receiver;
 
 pub struct MemoryHandle(pub u64);
+
+pub fn independent_memory() -> MemoryHandle {
+    MemoryHandle(written(|out| acacia_audio_memory_create(out)).unwrap())
+}
 
 pub fn runtime_memory() -> MemoryHandle {
     MemoryHandle(written(|out| acacia_audio_memory_from_runtime(out)).unwrap())

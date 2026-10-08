@@ -67,6 +67,7 @@ fn copy_payload(event: &MidiFileEvent, out: &mut [std::mem::MaybeUninit<u8>]) ->
 /// `data` must hold `length` readable bytes, or be null for zero length.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_file_parse(
+    memory: u64,
     data: *const u8,
     length: i32,
     max_bytes: u32,
@@ -85,6 +86,7 @@ pub unsafe extern "C" fn acacia_audio_midi_file_parse(
         .map_err(|err| report("data", err))
         .and_then(|data| {
             MidiFile::parse(
+                &crate::ffi::memory::resolve(memory)?,
                 data,
                 MidiFileOptions {
                     max_bytes,

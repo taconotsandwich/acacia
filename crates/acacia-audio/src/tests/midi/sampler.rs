@@ -77,10 +77,14 @@ fn timeline(track: &[u8], rate: u32) -> MidiFileTimeline {
     let mut bytes = b"MThd\0\0\0\x06\0\0\0\x01\0\x32MTrk".to_vec();
     bytes.extend_from_slice(&(track.len() as u32).to_be_bytes());
     bytes.extend_from_slice(track);
-    MidiFile::parse(&bytes, MidiFileOptions::default())
-        .unwrap()
-        .timeline(0, rate)
-        .unwrap()
+    MidiFile::parse(
+        &crate::AudioMemory::default(),
+        &bytes,
+        MidiFileOptions::default(),
+    )
+    .unwrap()
+    .timeline(0, rate)
+    .unwrap()
 }
 
 fn close(actual: f32, expected: f32) {

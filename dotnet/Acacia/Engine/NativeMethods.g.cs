@@ -14546,18 +14546,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_file_parse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_midi_file_parse_native(IntPtr data, int length, uint max_bytes, uint max_events, ushort max_tracks, IntPtr @out);
+    private static partial StatusCode acacia_audio_midi_file_parse_native(ulong memory, IntPtr data, int length, uint max_bytes, uint max_events, ushort max_tracks, IntPtr @out);
 
-    internal static StatusCode acacia_audio_midi_file_parse(IntPtr data, int length, uint max_bytes, uint max_events, ushort max_tracks, IntPtr @out)
+    internal static StatusCode acacia_audio_midi_file_parse(ulong memory, IntPtr data, int length, uint max_bytes, uint max_events, ushort max_tracks, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_midi_file_parse_native(data, length, max_bytes, max_events, max_tracks, @out);
+            return acacia_audio_midi_file_parse_native(memory, data, length, max_bytes, max_events, max_tracks, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_midi_file_parse_native(data, length, max_bytes, max_events, max_tracks, @out);
+            return acacia_audio_midi_file_parse_native(memory, data, length, max_bytes, max_events, max_tracks, @out);
         }
         finally
         {
