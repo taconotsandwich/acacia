@@ -10,25 +10,26 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     for bytes in [&[0x90, 60, 127][..], &[0xf0, 0x7f, 127, 4, 1, 0, 64, 0xf7]] {
         let command = AudioCommand::SendMidi {
             voice_id: VoiceId(3),
-            message: crate::MidiMessage::new(bytes).unwrap(),
-            at: at.clone(),
+            packet: crate::midi::sampler::queue::Packet::new(
+                crate::MidiMessage::new(bytes).unwrap(),
+                at.clone(),
+                &run.audio.memory(),
+            )
+            .unwrap(),
         };
         let (encoded, _) = super::super::commands::encode(&command, 4096).unwrap();
         let RecordedAudioCommand::Timed { command } = encoded else {
             panic!("timed MIDI command")
         };
-        let AudioCommand::SendMidi {
-            voice_id,
-            message,
-            at,
-        } = command.prepare(&mut schedule).unwrap()
+        let AudioCommand::SendMidi { voice_id, packet } =
+            command.prepare(&mut schedule, &run.audio.memory()).unwrap()
         else {
             panic!("MIDI command")
         };
         assert_eq!(voice_id, VoiceId(3));
-        assert_eq!(message.as_bytes(), bytes);
-        assert_eq!(at.dsp_sample(), 24000);
-        recorded.push(at);
+        assert_eq!(packet.message.as_bytes(), bytes);
+        assert_eq!(packet.at.dsp_sample(), 24000);
+        recorded.push(packet.at);
     }
     beats.set_bpm(60.0).unwrap();
     let update = run.rx.recv().unwrap();
@@ -36,7 +37,8 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     let RecordedAudioCommand::Timed { command } = encoded else {
         panic!("timed update")
     };
-    let AudioCommand::UpdateMusicalDeadlines(update) = command.prepare(&mut schedule).unwrap()
+    let AudioCommand::UpdateMusicalDeadlines(update) =
+        command.prepare(&mut schedule, &run.audio.memory()).unwrap()
     else {
         panic!("deadline update")
     };

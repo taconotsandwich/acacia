@@ -2,9 +2,28 @@ use crate::{MidiMessage, MidiQueueOptions, ScheduledTime};
 pub(super) mod recording;
 
 #[derive(Debug)]
-pub(crate) struct Packet {
-    pub message: MidiMessage,
-    pub at: ScheduledTime,
+pub struct Packet {
+    pub(crate) message: MidiMessage,
+    pub(crate) at: ScheduledTime,
+    _storage: crate::memory::MemoryReservation,
+}
+
+impl Packet {
+    pub(crate) fn new(
+        message: MidiMessage,
+        at: ScheduledTime,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            message.as_bytes().len() as u64,
+        )?;
+        Ok(Self {
+            message,
+            at,
+            _storage: storage,
+        })
+    }
 }
 
 struct Slot {

@@ -23,12 +23,7 @@ impl MixerEngine {
                 );
                 self.start_voice(voice);
             }
-            AudioCommand::SendMidi {
-                voice_id,
-                message,
-                at,
-            } => {
-                let packet = crate::midi::sampler::queue::Packet { message, at };
+            AudioCommand::SendMidi { voice_id, packet } => {
                 let retired = match self
                     .voice_mut(&voice_id)
                     .and_then(ActiveVoice::midi_source_mut)
@@ -47,8 +42,7 @@ impl MixerEngine {
                     self.reclaimer
                         .defer(Reclaim::Command(AudioCommand::SendMidi {
                             voice_id,
-                            message: packet.message,
-                            at: packet.at,
+                            packet,
                         }));
                 }
             }

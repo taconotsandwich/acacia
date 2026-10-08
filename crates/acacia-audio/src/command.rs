@@ -211,8 +211,7 @@ pub enum AudioCommand {
     },
     SendMidi {
         voice_id: VoiceId,
-        message: crate::MidiMessage,
-        at: crate::ScheduledTime,
+        packet: crate::midi::sampler::queue::Packet,
     },
     ClearMidiMessages {
         voice_id: VoiceId,

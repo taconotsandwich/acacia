@@ -57,8 +57,7 @@ impl AudioState {
         at.validate(self)?;
         self.send_control(AudioCommand::SendMidi {
             voice_id,
-            message,
-            at,
+            packet: crate::midi::sampler::queue::Packet::new(message, at, &self.memory())?,
         })
     }
 

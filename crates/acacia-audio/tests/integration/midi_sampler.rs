@@ -580,3 +580,54 @@ fn midi_sampler_budget_refusal_preserves_seek_and_existing_monitor() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn midi_sampler_message_admission_holds_budget_after_dispatch_until_reclaim() {
+    let mut app = app();
+    let category = acacia_audio::AudioMemoryCategory::Dsp;
+    let (memory, monitor, baseline) = enter_world(&mut app.world, |scope| {
+        let bank = bank();
+        let options = FfiMidiSamplerOptions {
+            max_voices: 2,
+            ..defaults()
+        };
+        let voice = play(&bank, 0, &options);
+        let monitor = monitor(voice);
+        render(scope, 32);
+        let memory = scope.with_mut(|world| world.resource::<AudioState>().memory());
+        let baseline = memory.usage(Some(category)).reserved_bytes;
+        let owner = super::support::runtime_memory();
+        assert_eq!(
+            acacia_audio_set_memory_limit(owner.0, category as i32, baseline + 2),
+            StatusCode::Ok
+        );
+        assert_eq!(send(voice, 0, 32, &[0x90, 60, 127]), StatusCode::PoolFull);
+        assert_eq!(status(&monitor).pending_messages, 0);
+        assert_eq!(memory.usage(Some(category)).reserved_bytes, baseline);
+        assert_eq!(
+            acacia_audio_set_memory_limit(owner.0, category as i32, baseline + 3),
+            StatusCode::Ok
+        );
+        assert_eq!(send(voice, 0, 32, &[0x90, 60, 127]), StatusCode::Ok);
+        assert_eq!(memory.usage(Some(category)).reserved_bytes, baseline + 3);
+        render(scope, 32);
+        assert_eq!(status(&monitor).messages, 1);
+        assert_eq!(status(&monitor).pending_messages, 0);
+        assert_eq!(memory.usage(Some(category)).reserved_bytes, baseline + 3);
+        assert_eq!(
+            acacia_audio_voice_clear_midi_messages(voice),
+            StatusCode::Ok
+        );
+        render(scope, 32);
+        assert_eq!(memory.usage(Some(category)).reserved_bytes, baseline + 3);
+        assert_eq!(send(voice, 0, 96, &[0x80, 60, 0]), StatusCode::PoolFull);
+        (memory, monitor, baseline)
+    })
+    .expect("no world is bound");
+    drop(app);
+    let monitor_bytes = memory.usage(Some(category)).reserved_bytes;
+    assert!(monitor_bytes > 0 && monitor_bytes < baseline);
+    assert_eq!(status(&monitor).messages, 1);
+    drop(monitor);
+    assert_eq!(memory.usage(Some(category)).reserved_bytes, 0);
+}

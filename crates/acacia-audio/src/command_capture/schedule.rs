@@ -110,14 +110,10 @@ pub(super) type BorrowedTimed<'a> =
 impl<'a> BorrowedTimed<'a> {
     pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
         Some(match command {
-            AudioCommand::SendMidi {
-                voice_id,
-                message,
-                at,
-            } => Self::SendMidi {
+            AudioCommand::SendMidi { voice_id, packet } => Self::SendMidi {
                 voice_id: *voice_id,
-                message,
-                at: at.into(),
+                message: &packet.message,
+                at: (&packet.at).into(),
             },
             AudioCommand::StopVoiceAt { voice_id, at, fade } => Self::StopVoiceAt {
                 voice_id: *voice_id,
@@ -156,7 +152,11 @@ impl RecordedTimedCommand {
         Ok(())
     }
 
-    pub(super) fn prepare(self, schedule: &mut ReplaySchedule) -> Result<AudioCommand, AudioError> {
+    pub(super) fn prepare(
+        self,
+        schedule: &mut ReplaySchedule,
+        memory: &crate::AudioMemory,
+    ) -> Result<AudioCommand, AudioError> {
         self.validate()?;
         Ok(match self {
             Self::SendMidi {
@@ -165,8 +165,11 @@ impl RecordedTimedCommand {
                 at,
             } => AudioCommand::SendMidi {
                 voice_id,
-                message,
-                at: schedule.time(at)?,
+                packet: crate::midi::sampler::queue::Packet::new(
+                    message,
+                    schedule.time(at)?,
+                    memory,
+                )?,
             },
             Self::StopVoiceAt { voice_id, at, fade } => AudioCommand::StopVoiceAt {
                 voice_id,

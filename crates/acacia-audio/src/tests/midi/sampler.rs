@@ -10,6 +10,8 @@ mod acceptance;
 mod controls;
 #[path = "sampler_memory.rs"]
 mod memory;
+#[path = "sampler_packet_memory.rs"]
+mod packet_memory;
 #[path = "sampler_recording.rs"]
 mod recording;
 #[path = "sampler_render.rs"]

@@ -87,10 +87,11 @@ impl RecordedQueue {
             }
             slot.pending = true;
             slot.serial = packet.serial;
-            slot.packet = Some(Packet {
-                message: packet.message,
-                at: schedule.time(packet.at)?,
-            });
+            slot.packet = Some(Packet::new(
+                packet.message,
+                schedule.time(packet.at)?,
+                memory,
+            )?);
             queue.pending += 1;
             queue.pending_bytes += bytes as u64;
         }
