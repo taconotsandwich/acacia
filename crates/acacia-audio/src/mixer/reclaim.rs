@@ -65,7 +65,7 @@ pub(crate) enum Reclaim {
     Midi(Box<crate::midi::sampler::Sampler>),
     CommandTimeline(Arc<crate::command_capture::timeline::Timeline>),
     ReverbZones(Box<crate::PreparedReverbZones>),
-    MixMatrix(crate::ChannelMixMatrix),
+    MixMatrix(crate::PreparedMixMatrix),
     TimeStretch(Box<crate::voice::time_stretch::PreparedTimeStretch>),
     TimeStretchRoutes([Option<crate::voice::stream::StreamPlaybackRoute>; 2]),
     Voice(ActiveVoice),

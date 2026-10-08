@@ -52,6 +52,8 @@ mod graph_streams;
 mod graphs;
 #[path = "groups.rs"]
 mod groups;
+#[path = "matrices.rs"]
+mod matrices;
 #[path = "memory.rs"]
 mod memory;
 #[path = "midi.rs"]

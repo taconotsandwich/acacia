@@ -48,7 +48,7 @@ pub(super) fn apply_voice_gains(
     let mono_source = voice.mix_matrix.is_none() && voice.mix_input_channels() == 1;
     let mono_normalizer = if mono_source {
         speaker_output.map_or(1.0, |layout| {
-            layout.mono_normalizer(voice.default_mix_matrix.as_ref(), shape.channels)
+            layout.mono_normalizer(voice.default_mix_matrix.as_deref(), shape.channels)
         })
     } else {
         1.0

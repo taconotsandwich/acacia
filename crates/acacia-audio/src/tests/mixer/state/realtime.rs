@@ -146,7 +146,9 @@ fn mixed_plays(default_mix_matrix: Option<crate::ChannelMixMatrix>) {
         let mut commands = Vec::with_capacity(PLAYS);
         for id in 0..PLAYS {
             let start = VoiceStart {
-                default_mix_matrix: default_mix_matrix.clone(),
+                default_mix_matrix: default_mix_matrix.as_ref().map(|matrix| {
+                    crate::PreparedMixMatrix::copy(matrix, &crate::AudioMemory::default()).unwrap()
+                }),
                 monitor: Some(crate::VoiceMonitor::default()),
                 bus: BusId(1),
                 looping: true,

@@ -123,8 +123,8 @@ pub(super) fn render_stream(
                 .ambisonic
                 .as_ref()
                 .map(|value| value.matrix())
-                .or(voice.mix_matrix.as_ref())
-                .or(voice.default_mix_matrix.as_ref()),
+                .or(voice.mix_matrix.as_deref())
+                .or(voice.default_mix_matrix.as_deref()),
             render_samples: shape.render_samples,
             history: voice.resample_history.samples(),
             input_channels: channels,

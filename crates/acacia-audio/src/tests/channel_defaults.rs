@@ -211,8 +211,20 @@ fn invalid_default_layout_matrices_are_rejected_even_with_a_valid_override() {
         clip_sample_rate: 48_000,
         clip_channels: 2,
         start: VoiceStart {
-            mix_matrix: Some(stereo([1.0, 0.0, 0.0, 1.0])),
-            default_mix_matrix: Some(ChannelMixMatrix::new(1, 2, vec![1.0; 2]).unwrap()),
+            mix_matrix: Some(
+                crate::PreparedMixMatrix::new(
+                    stereo([1.0, 0.0, 0.0, 1.0]),
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap(),
+            ),
+            default_mix_matrix: Some(
+                crate::PreparedMixMatrix::new(
+                    ChannelMixMatrix::new(1, 2, vec![1.0; 2]).unwrap(),
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap(),
+            ),
             ..Default::default()
         },
     };

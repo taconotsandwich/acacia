@@ -5,11 +5,11 @@ impl AudioState {
     pub(crate) fn default_mix_matrix(
         &self,
         input: &crate::SpeakerLayout,
-    ) -> crate::ChannelMixMatrix {
+    ) -> Result<crate::PreparedMixMatrix, AudioError> {
         let output = self
             .mix_layout()
             .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));
-        crate::ChannelMixMatrix::for_layouts(input, &output)
+        crate::PreparedMixMatrix::for_layouts(input, &output, &self.memory())
     }
 
     pub(crate) fn validate_mix_matrix(
@@ -44,7 +44,7 @@ impl AudioState {
                 reason: "is not playing",
             });
         }
-        Ok(self.tracked(voice)?.mix_matrix.as_ref())
+        Ok(self.tracked(voice)?.mix_matrix.as_deref())
     }
 
     /// Apply a matrix before inserts and spatialization. Stereo pan balances
@@ -61,7 +61,9 @@ impl AudioState {
             ));
         }
         self.validate_mix_matrix(self.tracked(voice_id)?.mix_channels, matrix)?;
-        let matrix = matrix.cloned();
+        let matrix = matrix
+            .map(|matrix| crate::PreparedMixMatrix::copy(matrix, &self.memory()))
+            .transpose()?;
         self.send_control(AudioCommand::SetVoiceMixMatrix {
             voice_id,
             matrix: matrix.clone(),

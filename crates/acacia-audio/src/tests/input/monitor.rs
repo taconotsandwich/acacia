@@ -352,10 +352,19 @@ fn monitor_budget_rejection_preserves_the_previous_monitor_and_retires_after_rec
     let mut rig = rig(RATE, 1);
     let first = rig.monitor(LATENCY_MS);
     let memory = rig.audio.memory();
-    let bytes = memory
-        .usage(Some(crate::AudioMemoryCategory::Streams))
-        .reserved_bytes;
-    assert!(bytes > 0);
+    let bytes = memory.usage(None).reserved_bytes;
+    assert!(
+        memory
+            .usage(Some(crate::AudioMemoryCategory::Streams))
+            .reserved_bytes
+            > 0
+    );
+    assert!(
+        memory
+            .usage(Some(crate::AudioMemoryCategory::Dsp))
+            .reserved_bytes
+            > 0
+    );
     memory.set_limit(None, bytes).unwrap();
     let options = AudioInputMonitorOptions {
         latency_ms: LATENCY_MS,

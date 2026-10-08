@@ -49,8 +49,8 @@ pub(super) fn render_source(
         .ambisonic
         .as_ref()
         .map(|value| value.matrix())
-        .or(voice.mix_matrix.as_ref())
-        .or(voice.default_mix_matrix.as_ref())
+        .or(voice.mix_matrix.as_deref())
+        .or(voice.default_mix_matrix.as_deref())
         .is_some_and(|matrix| {
             matrix.input_channels() != voice.mix_input_channels()
                 || matrix.output_channels() != shape.channels
@@ -100,8 +100,8 @@ pub(super) fn render_source(
                         .ambisonic
                         .as_ref()
                         .map(|value| value.matrix())
-                        .or(voice.mix_matrix.as_ref())
-                        .or(voice.default_mix_matrix.as_ref()),
+                        .or(voice.mix_matrix.as_deref())
+                        .or(voice.default_mix_matrix.as_deref()),
                     &mut scratch.channel_matched,
                 );
             }
@@ -129,8 +129,8 @@ pub(super) fn render_source(
                         .ambisonic
                         .as_ref()
                         .map(|value| value.matrix())
-                        .or(voice.mix_matrix.as_ref())
-                        .or(voice.default_mix_matrix.as_ref()),
+                        .or(voice.mix_matrix.as_deref())
+                        .or(voice.default_mix_matrix.as_deref()),
                     &mut scratch.channel_matched,
                 );
                 finished = ended;
@@ -161,8 +161,8 @@ pub(super) fn render_source(
                         .ambisonic
                         .as_ref()
                         .map(|value| value.matrix())
-                        .or(voice.mix_matrix.as_ref())
-                        .or(voice.default_mix_matrix.as_ref()),
+                        .or(voice.mix_matrix.as_deref())
+                        .or(voice.default_mix_matrix.as_deref()),
                     &mut scratch.channel_matched,
                 );
             }
@@ -188,8 +188,8 @@ pub(super) fn render_source(
                         .ambisonic
                         .as_ref()
                         .map(|value| value.matrix())
-                        .or(voice.mix_matrix.as_ref())
-                        .or(voice.default_mix_matrix.as_ref()),
+                        .or(voice.mix_matrix.as_deref())
+                        .or(voice.default_mix_matrix.as_deref()),
                     &mut scratch.channel_matched,
                 );
             }
@@ -235,8 +235,8 @@ pub(super) fn render_source(
                         .ambisonic
                         .as_ref()
                         .map(|value| value.matrix())
-                        .or(voice.mix_matrix.as_ref())
-                        .or(voice.default_mix_matrix.as_ref()),
+                        .or(voice.mix_matrix.as_deref())
+                        .or(voice.default_mix_matrix.as_deref()),
                     render_samples: shape.render_samples,
                     history: voice.resample_history.samples(),
                     input_channels: clip_channels,

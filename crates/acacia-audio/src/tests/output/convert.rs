@@ -75,8 +75,16 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                         clip_channels: 1,
                         start: VoiceStart {
                             mix_matrix: Some(
-                                ChannelMixMatrix::new(1, layout.channels() as u16, gains.clone())
+                                crate::PreparedMixMatrix::new(
+                                    ChannelMixMatrix::new(
+                                        1,
+                                        layout.channels() as u16,
+                                        gains.clone(),
+                                    )
                                     .unwrap(),
+                                    &crate::AudioMemory::default(),
+                                )
+                                .unwrap(),
                             ),
                             ..Default::default()
                         },

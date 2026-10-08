@@ -58,6 +58,10 @@ impl ChannelMixMatrix {
     pub fn output_channels(&self) -> usize {
         usize::from(self.output_channels)
     }
+    pub(crate) fn storage_bytes(&self) -> usize {
+        self.gains.capacity() * size_of::<f32>()
+    }
+
     pub fn gains(&self) -> &[f32] {
         &self.gains
     }

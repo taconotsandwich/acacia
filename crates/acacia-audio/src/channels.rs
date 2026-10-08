@@ -6,6 +6,8 @@ pub mod soundfield;
 pub use ambisonics::AmbisonicFormat;
 pub(crate) mod matrix;
 pub use matrix::ChannelMixMatrix;
+mod prepared_matrix;
+pub use prepared_matrix::PreparedMixMatrix;
 
 pub const MAX_AUDIO_CHANNELS: usize = 64;
 

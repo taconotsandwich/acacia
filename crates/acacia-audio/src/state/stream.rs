@@ -117,6 +117,10 @@ impl AudioState {
         let ambisonic = self.prepare_ambisonic(play.ambisonic, stream.monitor().channels())?;
         let resample_history =
             crate::PreparedResampleHistory::new(stream.monitor().channels(), &self.memory())?;
+        let default_mix_matrix = self.default_mix_matrix(
+            &crate::SpeakerLayout::for_channels(stream.monitor().channels())
+                .expect("validated stream channels"),
+        )?;
         let voice = VirtualVoice {
             id: VoiceId(0),
             position: Vec3::ZERO,
@@ -147,12 +151,7 @@ impl AudioState {
             ambisonic,
             resample_history,
             mix_matrix: None,
-            default_mix_matrix: Some(
-                self.default_mix_matrix(
-                    &crate::SpeakerLayout::for_channels(stream.monitor().channels())
-                        .expect("validated stream channels"),
-                ),
-            ),
+            default_mix_matrix: Some(default_mix_matrix),
             evicted_voice: allocation.evicted_voice(),
             time_stretch: None,
             ducking: crate::command::DuckingRamp::default(),

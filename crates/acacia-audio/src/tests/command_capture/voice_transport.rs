@@ -140,8 +140,20 @@ fn command_capture_voice_capture_borrows_matrices_and_custom_attenuation() {
     let mut original = playing(2, false);
     original.render(37);
     let voice = original.mixer.active_voices.get_mut(&VoiceId(77)).unwrap();
-    voice.mix_matrix = Some(ChannelMixMatrix::new(2, 2, vec![0.3, 0.13, 0.91, 0.71]).unwrap());
-    voice.default_mix_matrix = Some(ChannelMixMatrix::new(2, 2, vec![0.5, 0.2, 0.7, 0.3]).unwrap());
+    voice.mix_matrix = Some(
+        crate::PreparedMixMatrix::new(
+            ChannelMixMatrix::new(2, 2, vec![0.3, 0.13, 0.91, 0.71]).unwrap(),
+            &original.audio.memory(),
+        )
+        .unwrap(),
+    );
+    voice.default_mix_matrix = Some(
+        crate::PreparedMixMatrix::new(
+            ChannelMixMatrix::new(2, 2, vec![0.5, 0.2, 0.7, 0.3]).unwrap(),
+            &original.audio.memory(),
+        )
+        .unwrap(),
+    );
     voice.spatial = Some(SpatialParams {
         attenuation_model: AttenuationModel::Custom {
             curve: vec![(0.0, 1.0), (13.0, 0.3), (37.0, 0.0)],
@@ -150,10 +162,13 @@ fn command_capture_voice_capture_borrows_matrices_and_custom_attenuation() {
     });
     let recorded = record(&original);
     let voice = original.mixer.active_voices.get(&VoiceId(77)).unwrap();
-    assert_eq!(recorded.playback.start.mix_matrix, voice.mix_matrix);
     assert_eq!(
-        recorded.playback.start.default_mix_matrix,
-        voice.default_mix_matrix
+        recorded.playback.start.mix_matrix.as_ref(),
+        voice.mix_matrix.as_deref()
+    );
+    assert_eq!(
+        recorded.playback.start.default_mix_matrix.as_ref(),
+        voice.default_mix_matrix.as_deref()
     );
     assert_eq!(recorded.playback.start.spatial, voice.spatial);
 }

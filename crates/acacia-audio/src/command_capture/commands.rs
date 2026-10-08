@@ -7,6 +7,7 @@ macro_rules! value_commands {
         #[derive(Debug, Clone, Serialize, Deserialize)]
         #[serde(tag = "operation", rename_all = "snake_case")]
         pub enum RecordedAudioCommand {
+            SetVoiceMixMatrix { voice_id: VoiceId, matrix: Option<crate::ChannelMixMatrix> },
             $($name { $($field: $ty),* },)*
             Playback { playback: Box<super::source::RecordedPlayback> },
             Prepared { command: Box<super::RecordedPreparedCommand> },
@@ -24,6 +25,7 @@ macro_rules! value_commands {
         #[derive(Serialize)]
         #[serde(tag = "operation", rename_all = "snake_case")]
         enum BorrowedCommand<'a> {
+            SetVoiceMixMatrix { voice_id: &'a VoiceId, matrix: Option<&'a crate::ChannelMixMatrix> },
             $($name { $($field: &'a $ty),* },)*
             Playback { playback: Box<super::source::BorrowedPlayback<'a>> },
             Prepared { command: Box<super::prepared::BorrowedPrepared<'a>> },
@@ -39,6 +41,7 @@ macro_rules! value_commands {
 
         pub(super) fn encode(command: &AudioCommand, limit: usize) -> Option<(RecordedAudioCommand, usize)> {
             let borrowed = match command {
+                AudioCommand::SetVoiceMixMatrix { voice_id, matrix } => BorrowedCommand::SetVoiceMixMatrix { voice_id, matrix: matrix.as_deref() },
                 $(AudioCommand::$name { $($field),* } => BorrowedCommand::$name { $($field),* },)*
                 other @ (AudioCommand::SetBusAnalyzer { .. } | AudioCommand::SetVoiceAnalyzer { .. }) =>
                     match super::RecordedAnalyzerCommand::capture(other) {
@@ -81,6 +84,7 @@ macro_rules! value_commands {
         impl RecordedAudioCommand {
             pub(super) fn prepare(self, layout: &crate::SpeakerLayout, rate: u32, context: &mut super::graph_replay::ReplayContext) -> Result<AudioCommand, crate::AudioError> {
                 Ok(match self {
+                    Self::SetVoiceMixMatrix { voice_id, matrix } => AudioCommand::SetVoiceMixMatrix { voice_id, matrix: matrix.map(|matrix| crate::PreparedMixMatrix::new(matrix, &context.graphs.memory)).transpose()? },
                     $(Self::$name { $($field),* } => AudioCommand::$name { $($field),* },)*
                     Self::Playback { playback } => return playback.prepare(layout, rate, context),
                     Self::Prepared { command } => return command.prepare(rate, &mut context.schedule, &context.graphs.memory),
@@ -102,7 +106,6 @@ value_commands! {
     ClearMidiMessages { voice_id: VoiceId },
     SetMidiLooping { voice_id: VoiceId, looping: bool },
     SetAmbisonicRotation { voice_id: VoiceId, rotation: glam::Quat },
-    SetVoiceMixMatrix { voice_id: VoiceId, matrix: Option<crate::ChannelMixMatrix> },
     SetGranular { voice_id: VoiceId, options: crate::GranularOptions },
     SeekGranular { voice_id: VoiceId, seconds: f64, interpolation_seconds: f32 },
     SetOscillator { voice_id: VoiceId, oscillator: crate::OscillatorOptions },

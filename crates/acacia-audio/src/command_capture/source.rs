@@ -73,8 +73,8 @@ impl<'a>
                 .ambisonic
                 .as_ref()
                 .map(|prepared| (prepared.options, prepared.source_rotation)),
-            mix_matrix: start.mix_matrix.as_ref(),
-            default_mix_matrix: start.default_mix_matrix.as_ref(),
+            mix_matrix: start.mix_matrix.as_deref(),
+            default_mix_matrix: start.default_mix_matrix.as_deref(),
             time_stretch: start
                 .time_stretch
                 .as_ref()
@@ -129,8 +129,14 @@ impl RecordedVoiceStart {
             effects: self.effects.prepare(memory)?,
             ambisonic,
             resample_history: crate::PreparedResampleHistory::new(channels, memory)?,
-            mix_matrix: self.mix_matrix,
-            default_mix_matrix: self.default_mix_matrix,
+            mix_matrix: self
+                .mix_matrix
+                .map(|matrix| crate::PreparedMixMatrix::new(matrix, memory))
+                .transpose()?,
+            default_mix_matrix: self
+                .default_mix_matrix
+                .map(|matrix| crate::PreparedMixMatrix::new(matrix, memory))
+                .transpose()?,
             time_stretch: self
                 .time_stretch
                 .map(|prepared| prepared.prepare(memory))

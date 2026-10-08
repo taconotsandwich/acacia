@@ -55,10 +55,11 @@ impl GraphClip {
         crate::state::validate_clip(clip, sample_rate)?;
         let storage = memory.reserve(crate::AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
         let scratch = RenderScratch::new(RenderLimits::new(1, usize::from(clip.channels)), memory)?;
-        let default_mix_matrix = crate::ChannelMixMatrix::for_layouts(
+        let default_mix_matrix = crate::PreparedMixMatrix::for_layouts(
             &clip.speaker_layout()?,
             &crate::SpeakerLayout::for_channels(clip.channels)?,
-        );
+            memory,
+        )?;
         let source = source()?;
         let looping = looping && matches!(source, VoiceSampleSource::Buffer(_));
         let voice = ActiveVoice::new(

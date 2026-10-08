@@ -159,8 +159,8 @@ impl<'a> BorrowedPreparedVoice<'a> {
                 .ambisonic
                 .as_ref()
                 .map(|value| (value.options, value.source_rotation)),
-            mix_matrix: voice.mix_matrix.as_ref(),
-            default_mix_matrix: voice.default_mix_matrix.as_ref(),
+            mix_matrix: voice.mix_matrix.as_deref(),
+            default_mix_matrix: voice.default_mix_matrix.as_deref(),
             time_stretch: voice
                 .time_stretch
                 .as_ref()

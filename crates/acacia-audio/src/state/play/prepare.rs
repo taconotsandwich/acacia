@@ -73,7 +73,12 @@ impl AudioState {
                 "ambisonic playback owns channel decoding and cannot use a point spatializer or a custom mix matrix",
             ));
         }
-        let default_mix_matrix = Some(self.default_mix_matrix(&input_layout));
+        let default_mix_matrix = Some(self.default_mix_matrix(&input_layout)?);
+        let mix_matrix = options
+            .mix_matrix
+            .as_ref()
+            .map(|matrix| crate::PreparedMixMatrix::copy(matrix, &self.memory()))
+            .transpose()?;
         let resample_history =
             crate::PreparedResampleHistory::new(source.mix_channels(), &self.memory())?;
         validate_options(options)?;
@@ -241,7 +246,7 @@ impl AudioState {
                 .as_ref()
                 .map(|value| std::sync::Mutex::new(value.options)),
             mix_channels: source.mix_channels(),
-            mix_matrix: options.mix_matrix.clone(),
+            mix_matrix: mix_matrix.clone(),
             listeners: std::sync::atomic::AtomicU16::new(options.listeners.bits()),
             ducking: Default::default(),
             ducking_sent: 1.0,
@@ -271,7 +276,7 @@ impl AudioState {
         let start = VoiceStart {
             ambisonic,
             resample_history,
-            mix_matrix: options.mix_matrix.clone(),
+            mix_matrix: mix_matrix.clone(),
             default_mix_matrix,
             evicted_voice: allocation.evicted_voice(),
             time_stretch,

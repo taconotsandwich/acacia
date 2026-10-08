@@ -124,8 +124,8 @@ fn render_prepared(
                     .ambisonic
                     .as_ref()
                     .map(|value| value.matrix())
-                    .or(voice.mix_matrix.as_ref())
-                    .or(voice.default_mix_matrix.as_ref()),
+                    .or(voice.mix_matrix.as_deref())
+                    .or(voice.default_mix_matrix.as_deref()),
                 render_samples: true,
                 history: voice.resample_history.samples(),
                 input_channels: channels,

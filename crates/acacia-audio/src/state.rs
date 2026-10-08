@@ -45,7 +45,7 @@ pub(crate) struct TrackedVoice {
         std::sync::Mutex<[Option<crate::OcclusionParams>; crate::MAX_LISTENERS]>,
     pub(crate) ambisonic: Option<std::sync::Mutex<crate::AmbisonicOptions>>,
     pub(crate) mix_channels: u16,
-    pub(crate) mix_matrix: Option<crate::ChannelMixMatrix>,
+    pub(crate) mix_matrix: Option<crate::PreparedMixMatrix>,
     pub(crate) listeners: std::sync::atomic::AtomicU16,
     pub(crate) ducking: crate::event::ducking::DuckingState,
     pub(crate) ducking_sent: f32,

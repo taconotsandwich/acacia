@@ -280,7 +280,13 @@ fn mismatched_raw_matrix_commands_are_rejected_without_callback_deallocation() {
     apply(&mut mixer, &rx);
     let command = AudioCommand::SetVoiceMixMatrix {
         voice_id: voice,
-        matrix: Some(ChannelMixMatrix::new(1, 2, vec![1.0; 2]).unwrap()),
+        matrix: Some(
+            crate::PreparedMixMatrix::new(
+                ChannelMixMatrix::new(1, 2, vec![1.0; 2]).unwrap(),
+                &audio.memory(),
+            )
+            .unwrap(),
+        ),
     };
     let memory = crate::test_allocation::measure_memory_operations(|| {
         mixer.apply_command(command).unwrap();
@@ -372,4 +378,103 @@ fn oscillator_graph_and_granular_voices_route_their_generated_channels() {
             assert!((mixed[1] - reference[0] * 2.0).abs() < 1e-6);
         }
     }
+}
+
+#[test]
+fn voice_matrix_budget_refusal_preserves_control_render_and_queue_state() {
+    let (mut audio, mut mixer, rx) = engine(8);
+    let original = stereo([1.0, 0.0, 0.0, 1.0]);
+    let voice = audio
+        .play(
+            &clip(2, 48_000),
+            &PlayOptions {
+                mix_matrix: Some(original.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    apply(&mut mixer, &rx);
+    let memory = audio.memory();
+    let retained = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, retained).unwrap();
+    let replacement = stereo([0.0, -0.5, 2.0, 0.0]);
+    assert!(matches!(
+        audio.set_voice_mix_matrix(voice, Some(&replacement)),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert!(rx.is_empty());
+    assert_eq!(audio.voice_mix_matrix(voice).unwrap(), Some(&original));
+    assert_eq!(
+        mixer
+            .active_voices
+            .get(&voice)
+            .unwrap()
+            .mix_matrix
+            .as_deref(),
+        Some(&original)
+    );
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    memory.set_limit(None, u64::MAX).unwrap();
+    audio
+        .set_voice_mix_matrix(voice, Some(&replacement))
+        .unwrap();
+    let operations = crate::test_allocation::measure_memory_operations(|| apply(&mut mixer, &rx));
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(audio.voice_mix_matrix(voice).unwrap(), Some(&replacement));
+    assert_eq!(
+        mixer
+            .active_voices
+            .get(&voice)
+            .unwrap()
+            .mix_matrix
+            .as_deref(),
+        Some(&replacement)
+    );
+    mixer.drain_reclaims();
+}
+
+#[test]
+fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
+    let config = AudioConfig {
+        physical_voices: 1,
+        virtual_voices: 1,
+        ..Default::default()
+    };
+    let (tx, rx) = crossbeam_channel::bounded(8);
+    let mut audio = AudioState::new(tx, &config);
+    let mut mixer = MixerEngine::new_from_config(&config);
+    let voice = audio.play(&clip(2, 48_000), &Default::default()).unwrap();
+    apply(&mut mixer, &rx);
+    let memory = audio.memory();
+    let retained = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, retained).unwrap();
+    let (_producer, consumer) = crate::voice::stream::streaming_voice(48_000, 2).unwrap();
+    assert!(matches!(
+        audio.play_stream(
+            consumer,
+            crate::state::StreamPlay {
+                ambisonic: None,
+                retiring: None,
+                concurrency: Default::default(),
+                bus: BusId(0),
+                volume: 1.0,
+                priority: u8::MAX,
+                fade_in: Fade::NONE,
+            }
+        ),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert!(rx.is_empty());
+    assert_eq!(audio.voice_state(voice), VoiceState::Playing);
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    assert!(mixer.active_voices.contains_key(&voice));
+    memory.set_limit(None, u64::MAX).unwrap();
+    let stream = audio
+        .play_pcm_stream(AudioPcmStreamOptions {
+            priority: u8::MAX,
+            ..Default::default()
+        })
+        .unwrap();
+    apply(&mut mixer, &rx);
+    assert!(mixer.active_voices.contains_key(&stream.voice()));
 }
