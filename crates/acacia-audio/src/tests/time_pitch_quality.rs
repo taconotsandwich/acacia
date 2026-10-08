@@ -3,7 +3,8 @@ use super::*;
 const RATE: usize = 48_000;
 
 fn process(input: &[f32], tempo: f64, pitch: f64, window: usize) -> Vec<f32> {
-    let mut processor = TimePitchProcessor::new(1, RATE as u32, window);
+    let mut processor =
+        TimePitchProcessor::new(1, RATE as u32, window, &AudioMemory::default()).unwrap();
     let mut result = Vec::new();
     for i in 0..input.len() + window * 2 {
         assert!(processor.push(&[input.get(i).copied().unwrap_or(0.0)], tempo, pitch));

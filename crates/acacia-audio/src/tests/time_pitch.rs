@@ -2,7 +2,8 @@ use super::*;
 use crate::test_allocation::measure_memory_operations;
 
 fn render(tempo: f64, pitch: f64, channels: usize) -> Vec<f32> {
-    let mut processor = TimePitchProcessor::new(channels, 48_000, WINDOW);
+    let mut processor =
+        TimePitchProcessor::new(channels, 48_000, WINDOW, &crate::AudioMemory::default()).unwrap();
     let mut output = Vec::with_capacity(200_000 * channels);
     let mut frame = [0.0; crate::dsp::MAX_CHANNELS];
     for position in 0..48_000 + WINDOW {
@@ -58,7 +59,8 @@ fn centered_stereo_stays_centered() {
 
 #[test]
 fn changing_rates_and_reset_keep_the_callback_allocation_free() {
-    let mut processor = TimePitchProcessor::new(2, 48_000, WINDOW);
+    let mut processor =
+        TimePitchProcessor::new(2, 48_000, WINDOW, &crate::AudioMemory::default()).unwrap();
     let mut output = [0.0; 2];
     let operations = measure_memory_operations(|| {
         for index in 0..100_000 {
@@ -80,7 +82,8 @@ fn changing_rates_and_reset_keep_the_callback_allocation_free() {
 
 #[test]
 fn live_transposition_changes_keep_one_output_frame_per_input_after_priming() {
-    let mut processor = TimePitchProcessor::new(1, 48_000, WINDOW);
+    let mut processor =
+        TimePitchProcessor::new(1, 48_000, WINDOW, &crate::AudioMemory::default()).unwrap();
     let mut output = [0.0];
     for index in 0..160_000 {
         let pitch = [0.25, 4.0, 0.31, 3.9, 1.0, 1.7][index / 79 % 6];
@@ -96,7 +99,8 @@ fn live_transposition_changes_keep_one_output_frame_per_input_after_priming() {
 
 #[test]
 fn full_output_applies_backpressure_without_growing_or_losing_input() {
-    let mut processor = TimePitchProcessor::new(1, 48_000, WINDOW);
+    let mut processor =
+        TimePitchProcessor::new(1, 48_000, WINDOW, &crate::AudioMemory::default()).unwrap();
     let mut consumed = 0;
     let operations = measure_memory_operations(|| {
         while processor.push(&[0.2], 0.25, 4.0) {
@@ -116,7 +120,8 @@ fn full_output_applies_backpressure_without_growing_or_losing_input() {
 #[test]
 fn source_positions_follow_tempo_without_counting_decoder_lookahead() {
     for tempo in [0.25, 0.7, 1.3, 4.0] {
-        let mut processor = TimePitchProcessor::new(1, 48_000, WINDOW);
+        let mut processor =
+            TimePitchProcessor::new(1, 48_000, WINDOW, &crate::AudioMemory::default()).unwrap();
         let mut output = [0.0];
         let mut rendered = 0;
         for index in 0..32_000 {
@@ -144,7 +149,8 @@ fn source_positions_follow_tempo_without_counting_decoder_lookahead() {
 #[test]
 fn quality_windows_keep_rates_positions_and_callback_storage_bounded() {
     for window in [512, 4096] {
-        let mut processor = TimePitchProcessor::new(2, 44_100, window);
+        let mut processor =
+            TimePitchProcessor::new(2, 44_100, window, &crate::AudioMemory::default()).unwrap();
         let mut output = [0.0; 2];
         let mut rendered = 0;
         let operations = measure_memory_operations(|| {
@@ -167,7 +173,8 @@ fn quality_windows_keep_rates_positions_and_callback_storage_bounded() {
 
 #[test]
 fn changing_tempo_maps_each_output_interval_to_the_next_source_position() {
-    let mut processor = TimePitchProcessor::new(1, 48_000, WINDOW);
+    let mut processor =
+        TimePitchProcessor::new(1, 48_000, WINDOW, &crate::AudioMemory::default()).unwrap();
     let mut previous: Option<SourcePosition> = None;
     let mut output = [0.0];
     for index in 0..64_000 {
@@ -186,7 +193,8 @@ fn changing_tempo_maps_each_output_interval_to_the_next_source_position() {
 
 #[test]
 fn processed_loop_markers_use_audible_source_time_at_fractional_tempo() {
-    let mut processor = TimePitchProcessor::new(1, 48_000, WINDOW);
+    let mut processor =
+        TimePitchProcessor::new(1, 48_000, WINDOW, &crate::AudioMemory::default()).unwrap();
     let monitor = crate::VoiceMonitor::new(&[0.05], 48_000, 0.0, 0.0);
     let mut writer = monitor.take_marker_writer().unwrap();
     let mut output = [0.0];

@@ -1,3 +1,6 @@
+use crate::memory::buffer::DspBuffer;
+use crate::{AudioError, AudioMemory};
+
 mod state;
 pub(super) use state::SourceMapState;
 pub(super) const CAPACITY: usize = 16_384;
@@ -56,24 +59,24 @@ struct Entry {
 /// Retains native source positions while FFT and sinc lookahead read ahead of
 /// playback. Callers drain processed PCM before pushing more native input.
 pub(crate) struct SourceMap {
-    frames: Box<[Entry]>,
+    frames: DspBuffer<Entry>,
 }
 
 impl SourceMap {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(memory: &AudioMemory) -> Result<Self, AudioError> {
         // Maximum analysis window (4096), stretched sinc lookahead (3072),
         // one analysis hop (128), and the resampler's bounded PCM queue at
         // 4x tempo fit below this power-of-two capacity.
-        Self {
-            frames: vec![
+        Ok(Self {
+            frames: DspBuffer::filled(
+                CAPACITY,
                 Entry {
                     index: u64::MAX,
-                    frame: SourceFrame::default()
-                };
-                CAPACITY
-            ]
-            .into_boxed_slice(),
-        }
+                    frame: SourceFrame::default(),
+                },
+                memory,
+            )?,
+        })
     }
 
     pub(crate) fn reset(&mut self) {

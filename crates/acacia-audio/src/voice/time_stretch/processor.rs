@@ -1,5 +1,7 @@
+use crate::memory::MemoryReservation;
 use crate::resample::{MAX_FILTER_LOOKAHEAD, snap_source_frame};
 use crate::time_pitch::TimePitchProcessor;
+use crate::{AudioError, AudioMemory, AudioMemoryCategory};
 
 use super::TimeStretchOptions;
 use super::mapping::{SourceFrame, SourceMap};
@@ -34,6 +36,7 @@ pub struct PreparedTimeStretch {
     samples: Vec<f32>,
     positions: Vec<f64>,
     next_position: f64,
+    _storage: MemoryReservation,
 }
 
 impl std::fmt::Debug for PreparedTimeStretch {
@@ -49,23 +52,43 @@ impl std::fmt::Debug for PreparedTimeStretch {
 }
 
 impl PreparedTimeStretch {
-    pub(crate) fn new(options: TimeStretchOptions, channels: usize, sample_rate: u32) -> Self {
-        Self {
+    pub(crate) fn new(
+        options: TimeStretchOptions,
+        channels: usize,
+        sample_rate: u32,
+        memory: &AudioMemory,
+    ) -> Result<Box<Self>, AudioError> {
+        options.validate()?;
+        if !(1..=crate::MAX_AUDIO_CHANNELS).contains(&channels) || sample_rate == 0 {
+            return Err(AudioError::InvalidClipMetadata);
+        }
+        let bytes =
+            size_of::<Self>() + PCM_CAPACITY * (channels * size_of::<f32>() + size_of::<f64>());
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
+        let mapping = SourceMap::new(memory)?;
+        let core = TimePitchProcessor::new(
+            channels,
+            sample_rate,
+            options.quality.window_frames(),
+            memory,
+        )?;
+        Ok(Box::new(Self {
             options,
             channels,
             sample_rate,
             read_frame: 0,
             emitted_position: 0.0,
-            core: TimePitchProcessor::new(channels, sample_rate, options.quality.window_frames()),
+            core,
             input_frames: 0,
             source_end: None,
             ended: false,
             last_input: SourceFrame::default(),
-            mapping: SourceMap::new(),
+            mapping,
             samples: Vec::with_capacity(PCM_CAPACITY * channels),
             positions: Vec::with_capacity(PCM_CAPACITY),
             next_position: 0.0,
-        }
+            _storage: storage,
+        }))
     }
 
     pub(crate) fn reset(&mut self, read_frame: u64) {

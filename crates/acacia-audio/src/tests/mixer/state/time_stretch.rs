@@ -22,7 +22,9 @@ fn tone(frames: usize, hz: f32) -> Arc<[f32]> {
 
 fn start(options: TimeStretchOptions, monitor: &VoiceMonitor) -> VoiceStart {
     VoiceStart {
-        time_stretch: Some(Box::new(PreparedTimeStretch::new(options, 1, 48_000))),
+        time_stretch: Some(
+            PreparedTimeStretch::new(options, 1, 48_000, &crate::AudioMemory::default()).unwrap(),
+        ),
         monitor: Some(monitor.clone()),
         ..Default::default()
     }

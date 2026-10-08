@@ -176,8 +176,16 @@ fn raw_wide_commands_require_prepared_storage_and_reclaim_it_off_thread() {
     let mut h = Harness::new(64);
     for (id, prepared, accepted) in [
         (1, PreparedResampleHistory::default(), false),
-        (2, PreparedResampleHistory::new(12).unwrap(), false),
-        (3, PreparedResampleHistory::new(64).unwrap(), true),
+        (
+            2,
+            PreparedResampleHistory::new(12, &crate::AudioMemory::default()).unwrap(),
+            false,
+        ),
+        (
+            3,
+            PreparedResampleHistory::new(64, &crate::AudioMemory::default()).unwrap(),
+            true,
+        ),
     ] {
         let command = AudioCommand::PlayVoice {
             voice_id: VoiceId(id),
@@ -203,6 +211,6 @@ fn raw_wide_commands_require_prepared_storage_and_reclaim_it_off_thread() {
         assert!(h.mixer.active_voices.is_empty());
         assert!(h.mixer.drain_reclaims() > 0);
     }
-    assert!(PreparedResampleHistory::new(0).is_err());
-    assert!(PreparedResampleHistory::new(65).is_err());
+    assert!(PreparedResampleHistory::new(0, &crate::AudioMemory::default()).is_err());
+    assert!(PreparedResampleHistory::new(65, &crate::AudioMemory::default()).is_err());
 }

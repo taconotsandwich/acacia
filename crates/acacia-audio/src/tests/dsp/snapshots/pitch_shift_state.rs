@@ -24,13 +24,15 @@ fn signal(frames: usize, channels: usize) -> Vec<f32> {
 fn pitch_snapshots_keep_dry_delay_phase_history_and_unity_transition() {
     for channels in [1, 2, 8] {
         for semitones in [-24.0, 0.0, 24.0, 7.13] {
-            let mut original = PitchShift::new(channels, 48000);
+            let mut original =
+                PitchShift::new(channels, 48000, &crate::AudioMemory::default()).unwrap();
             original.set_param(PitchShift::SEMITONES, semitones.into());
             original.set_param(PitchShift::MIX, 0.4.into());
             let frames = original.latency_frames() + 377;
             original.process(&mut signal(frames, channels), frames, channels, 48000);
             let bytes = save(&original);
-            let mut restored = PitchShift::new(channels, 48000);
+            let mut restored =
+                PitchShift::new(channels, 48000, &crate::AudioMemory::default()).unwrap();
             restored.set_param(PitchShift::SEMITONES, (-13.7).into());
             restored.process(
                 &mut signal(frames + 173, channels),
@@ -59,7 +61,7 @@ fn pitch_snapshots_keep_dry_delay_phase_history_and_unity_transition() {
 
 #[test]
 fn pitch_snapshot_rejects_corrupt_delay_and_parameters_without_changing_history() {
-    let mut effect = PitchShift::new(2, 48000);
+    let mut effect = PitchShift::new(2, 48000, &crate::AudioMemory::default()).unwrap();
     effect.set_param(PitchShift::SEMITONES, 3.7.into());
     effect.process(&mut signal(3719, 2), 3719, 2, 48000);
     let original = save(&effect);
@@ -84,7 +86,10 @@ fn pitch_snapshot_rejects_corrupt_delay_and_parameters_without_changing_history(
         );
         assert_eq!(save(&effect), original);
     }
-    for mut other in [PitchShift::new(1, 48000), PitchShift::new(2, 44100)] {
+    for mut other in [
+        PitchShift::new(1, 48000, &crate::AudioMemory::default()).unwrap(),
+        PitchShift::new(2, 44100, &crate::AudioMemory::default()).unwrap(),
+    ] {
         let before = save(&other);
         assert_eq!(
             restore(&mut other, &original),

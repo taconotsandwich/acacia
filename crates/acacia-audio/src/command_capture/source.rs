@@ -128,12 +128,12 @@ impl RecordedVoiceStart {
                 .transpose()?,
             effects: self.effects.prepare(memory)?,
             ambisonic,
-            resample_history: crate::PreparedResampleHistory::new(channels)?,
+            resample_history: crate::PreparedResampleHistory::new(channels, memory)?,
             mix_matrix: self.mix_matrix,
             default_mix_matrix: self.default_mix_matrix,
             time_stretch: self
                 .time_stretch
-                .map(RecordedTimeStretch::prepare)
+                .map(|prepared| prepared.prepare(memory))
                 .transpose()?,
             ducking: self.ducking,
             key_off: self.key_off,
@@ -188,13 +188,15 @@ impl RecordedTimeStretch {
 
     pub(super) fn prepare(
         self,
+        memory: &crate::AudioMemory,
     ) -> Result<Box<crate::voice::time_stretch::PreparedTimeStretch>, AudioError> {
         self.validate()?;
-        let mut prepared = Box::new(crate::voice::time_stretch::PreparedTimeStretch::new(
+        let mut prepared = crate::voice::time_stretch::PreparedTimeStretch::new(
             self.options,
             usize::from(self.channels),
             self.sample_rate,
-        ));
+            memory,
+        )?;
         if let Some(snapshot) = self.snapshot {
             prepared
                 .restore_snapshot(&snapshot)

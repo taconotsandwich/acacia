@@ -3,6 +3,7 @@
 #[derive(Debug, Default)]
 pub struct PreparedResampleHistory {
     samples: Option<Box<[f32]>>,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 impl PreparedResampleHistory {
@@ -14,15 +15,28 @@ impl PreparedResampleHistory {
         }
     }
 
-    pub fn new(channels: u16) -> Result<Self, crate::AudioError> {
-        if channels == 0 || usize::from(channels) > crate::MAX_AUDIO_CHANNELS {
-            return Err(crate::channels::invalid(
-                "resampling requires 1..=64 source channels",
-            ));
-        }
+    pub fn new(channels: u16, memory: &crate::AudioMemory) -> Result<Self, crate::AudioError> {
+        validate_channels(channels)?;
+        let reservation = (channels > 8)
+            .then(|| {
+                memory.reserve(
+                    crate::AudioMemoryCategory::Dsp,
+                    Self::storage_bytes(channels) as u64,
+                )
+            })
+            .transpose()?;
+        Self::from_admitted(channels, reservation)
+    }
+
+    pub(crate) fn from_admitted(
+        channels: u16,
+        reservation: Option<crate::memory::MemoryReservation>,
+    ) -> Result<Self, crate::AudioError> {
+        validate_channels(channels)?;
         Ok(Self {
             samples: (channels > 8)
                 .then(|| vec![0.0; super::filter::HALF * usize::from(channels)].into_boxed_slice()),
+            _reservation: reservation,
         })
     }
 
@@ -146,3 +160,16 @@ impl ResampleHistory {
         self.len = old_count + new_count;
     }
 }
+
+fn validate_channels(channels: u16) -> Result<(), crate::AudioError> {
+    if channels == 0 || usize::from(channels) > crate::MAX_AUDIO_CHANNELS {
+        return Err(crate::channels::invalid(
+            "resampling requires 1..=64 source channels",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "../tests/resample_history_memory.rs"]
+mod tests;

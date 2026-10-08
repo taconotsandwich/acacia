@@ -9,13 +9,16 @@ impl AudioState {
     ) -> Result<Option<Box<PreparedTimeStretch>>, AudioError> {
         let tracked = self.tracked(voice)?;
         let (rate, channels) = require_format(tracked)?;
-        Ok((!tracked.time_stretch_prepared).then(|| {
-            Box::new(PreparedTimeStretch::new(
-                tracked.time_stretch,
-                usize::from(channels),
-                rate,
-            ))
-        }))
+        (!tracked.time_stretch_prepared)
+            .then(|| {
+                PreparedTimeStretch::new(
+                    tracked.time_stretch,
+                    usize::from(channels),
+                    rate,
+                    &self.memory(),
+                )
+            })
+            .transpose()
     }
 
     pub fn set_tempo(&mut self, voice: VoiceId, tempo: f32) -> Result<(), AudioError> {
@@ -77,11 +80,12 @@ impl AudioState {
         let prepare = !tracked.time_stretch_prepared && options.active();
         let prepared = if prepare {
             let (rate, channels) = tracked.time_stretch_format.ok_or_else(unsupported)?;
-            Some(Box::new(PreparedTimeStretch::new(
+            Some(PreparedTimeStretch::new(
                 options,
                 usize::from(channels),
                 rate,
-            )))
+                &self.memory(),
+            )?)
         } else {
             None
         };
@@ -110,11 +114,12 @@ impl AudioState {
             return Ok(None);
         }
         let (rate, channels) = format.ok_or_else(unsupported)?;
-        Ok(Some(Box::new(PreparedTimeStretch::new(
+        Ok(Some(PreparedTimeStretch::new(
             options,
             usize::from(channels),
             rate,
-        ))))
+            &self.memory(),
+        )?))
     }
 }
 

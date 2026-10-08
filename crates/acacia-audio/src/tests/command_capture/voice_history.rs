@@ -61,7 +61,11 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
             clip_sample_rate: 44100,
             clip_channels: channels,
             start: VoiceStart {
-                resample_history: PreparedResampleHistory::new(channels).unwrap(),
+                resample_history: PreparedResampleHistory::new(
+                    channels,
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap(),
                 looping: true,
                 loop_region: Some(17..291),
                 playback_rate: 0.913,
@@ -79,7 +83,7 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
                 )
                 .unwrap(),
                 time_stretch: stretch.then(|| {
-                    Box::new(crate::voice::time_stretch::PreparedTimeStretch::new(
+                    crate::voice::time_stretch::PreparedTimeStretch::new(
                         TimeStretchOptions {
                             tempo: 0.73,
                             transpose_semitones: 3.7,
@@ -87,7 +91,9 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
                         },
                         usize::from(channels),
                         44100,
-                    ))
+                        &crate::AudioMemory::default(),
+                    )
+                    .unwrap()
                 }),
                 ..Default::default()
             },

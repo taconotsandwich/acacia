@@ -44,7 +44,7 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                 if let AudioCommand::PlayStream { start, .. } = &mut command
                     && stretched
                 {
-                    start.time_stretch = Some(Box::new(
+                    start.time_stretch = Some(
                         crate::voice::time_stretch::PreparedTimeStretch::new(
                             TimeStretchOptions {
                                 tempo: 0.79,
@@ -53,8 +53,10 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                             },
                             2,
                             24000,
-                        ),
-                    ));
+                            &crate::AudioMemory::default(),
+                        )
+                        .unwrap(),
+                    );
                 }
                 run.audio.try_send(command).unwrap();
                 run.render(211);

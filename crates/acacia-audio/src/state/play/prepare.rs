@@ -74,7 +74,8 @@ impl AudioState {
             ));
         }
         let default_mix_matrix = Some(self.default_mix_matrix(&input_layout));
-        let resample_history = crate::PreparedResampleHistory::new(source.mix_channels())?;
+        let resample_history =
+            crate::PreparedResampleHistory::new(source.mix_channels(), &self.memory())?;
         validate_options(options)?;
         if let Some(at) = &options.start_at {
             at.validate(self)?;

@@ -50,10 +50,22 @@ fn time_pitch_snapshots_keep_partial_windows_queues_positions_and_changing_rates
     for window in [512, 2048, 4096] {
         for channels in [1, 2, 8] {
             for frames in [0, 317, window + 17, window * 2 + 13] {
-                let mut original = TimePitchProcessor::new(channels, 44100, window);
+                let mut original = TimePitchProcessor::new(
+                    channels,
+                    44100,
+                    window,
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap();
                 warm(&mut original, frames);
                 let bytes = save(&original);
-                let mut restored = TimePitchProcessor::new(channels, 44100, window);
+                let mut restored = TimePitchProcessor::new(
+                    channels,
+                    44100,
+                    window,
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap();
                 warm(&mut restored, frames + window + 379);
                 restore(&mut restored, &bytes).unwrap_or_else(|error| {
                     panic!("window {window}, channels {channels}, frames {frames}: {error:?}")
@@ -90,7 +102,8 @@ fn time_pitch_snapshots_keep_partial_windows_queues_positions_and_changing_rates
 
 #[test]
 fn time_pitch_restore_rejects_bad_shapes_cursors_and_a_later_channel_atomically() {
-    let mut processor = TimePitchProcessor::new(2, 44100, 512);
+    let mut processor =
+        TimePitchProcessor::new(2, 44100, 512, &crate::AudioMemory::default()).unwrap();
     warm(&mut processor, 5003);
     let original = save(&processor);
     for fault in 0..35 {
@@ -189,10 +202,12 @@ fn time_pitch_restore_rejects_bad_shapes_cursors_and_a_later_channel_atomically(
 
 #[test]
 fn time_pitch_restored_full_output_keeps_backpressure_and_storage_capacity() {
-    let mut original = TimePitchProcessor::new(2, 48000, 512);
+    let mut original =
+        TimePitchProcessor::new(2, 48000, 512, &crate::AudioMemory::default()).unwrap();
     while original.push(&[0.2, -0.1], 0.25, 4.0) {}
     let bytes = save(&original);
-    let mut restored = TimePitchProcessor::new(2, 48000, 512);
+    let mut restored =
+        TimePitchProcessor::new(2, 48000, 512, &crate::AudioMemory::default()).unwrap();
     restore(&mut restored, &bytes).unwrap();
     let mut expected = [0.0; 2];
     let mut actual = expected;

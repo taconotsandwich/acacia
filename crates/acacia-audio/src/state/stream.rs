@@ -115,7 +115,8 @@ impl AudioState {
         .inspect_err(|_| self.diagnostics.reject_voice())?;
         validate_non_negative(play.volume, "volume")?;
         let ambisonic = self.prepare_ambisonic(play.ambisonic, stream.monitor().channels())?;
-        let resample_history = crate::PreparedResampleHistory::new(stream.monitor().channels())?;
+        let resample_history =
+            crate::PreparedResampleHistory::new(stream.monitor().channels(), &self.memory())?;
         let voice = VirtualVoice {
             id: VoiceId(0),
             position: Vec3::ZERO,

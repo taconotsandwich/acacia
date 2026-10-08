@@ -267,7 +267,7 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
     voice.gain_automation = curve(0.07, 0.9);
     voice.pan_automation = curve(-0.8, 0.2);
     voice.transpose_automation = curve(-4.0, 7.0);
-    voice.time_stretch = Some(Box::new(
+    voice.time_stretch = Some(
         crate::voice::time_stretch::PreparedTimeStretch::new(
             TimeStretchOptions {
                 quality: TimeStretchQuality::LowLatency,
@@ -275,8 +275,10 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
             },
             1,
             48000,
-        ),
-    ));
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
+    );
     voice.sends[2] = Some(VoiceSend {
         bus: BusId(9),
         level: 0.7,

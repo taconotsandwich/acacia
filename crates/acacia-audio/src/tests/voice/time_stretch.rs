@@ -39,7 +39,8 @@ fn native_processing_and_playback_rate_preserve_finite_clip_duration_and_source_
             transpose_semitones: transpose,
             quality,
         };
-        let mut source = PreparedTimeStretch::new(options, 1, 48_000);
+        let mut source =
+            PreparedTimeStretch::new(options, 1, 48_000, &crate::AudioMemory::default()).unwrap();
         let mut resample = ResampleScratch::default();
         let mut history = ResampleHistory::default();
         let mut converted = Vec::with_capacity(1);
@@ -107,7 +108,13 @@ fn native_processing_and_playback_rate_preserve_finite_clip_duration_and_source_
 
 #[test]
 fn a_temporary_input_gap_retains_analysis_until_more_pcm_arrives() {
-    let mut source = PreparedTimeStretch::new(TimeStretchOptions::default(), 1, 48_000);
+    let mut source = PreparedTimeStretch::new(
+        TimeStretchOptions::default(),
+        1,
+        48_000,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     source.fill(16, None, |index, samples| {
         if *index < 1000 {
             buffered_input(index, 4000, samples)
@@ -135,7 +142,9 @@ fn reset_rebases_source_mapping_without_reallocating() {
         },
         1,
         48_000,
-    );
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     source.fill(128, None, |index, samples| {
         buffered_input(index, 48_000, samples)
     });

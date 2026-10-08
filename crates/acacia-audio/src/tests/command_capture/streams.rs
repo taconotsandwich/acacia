@@ -7,7 +7,11 @@ pub(super) fn start(id: u32, stream: StreamingVoiceConsumer) -> AudioCommand {
         stream,
         release: None,
         start: VoiceStart {
-            resample_history: PreparedResampleHistory::new(channels).unwrap(),
+            resample_history: PreparedResampleHistory::new(
+                channels,
+                &crate::AudioMemory::default(),
+            )
+            .unwrap(),
             ..Default::default()
         },
     }
@@ -185,7 +189,7 @@ fn command_capture_replays_stream_time_stretch_and_source_cursors() {
     let AudioCommand::PlayStream { start, .. } = &mut command else {
         panic!()
     };
-    start.time_stretch = Some(Box::new(
+    start.time_stretch = Some(
         crate::voice::time_stretch::PreparedTimeStretch::new(
             TimeStretchOptions {
                 tempo: 0.8,
@@ -194,8 +198,10 @@ fn command_capture_replays_stream_time_stretch_and_source_cursors() {
             },
             1,
             48000,
-        ),
-    ));
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
+    );
     run.audio.try_send(command).unwrap();
     run.render(777);
     run.audio

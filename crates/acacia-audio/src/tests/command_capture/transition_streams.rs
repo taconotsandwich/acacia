@@ -20,7 +20,9 @@ pub(super) fn transition(
     let start = Arc::new(GroupStart::new(vec![stream.priming_signal()]));
     let at = 60;
     options.start_at = Some(at.into());
-    options.resample_history = PreparedResampleHistory::new(stream.monitor().channels()).unwrap();
+    options.resample_history =
+        PreparedResampleHistory::new(stream.monitor().channels(), &crate::AudioMemory::default())
+            .unwrap();
     let voice = ActiveVoice::from_prepared(
         AudioCommand::PlayStream {
             voice_id: VoiceId(90),
@@ -158,7 +160,7 @@ fn command_capture_replays_transition_loop_release_and_time_stretch_after_pause(
             loop_region: Some(100..200),
             playback_rate: 1.2,
             time_stretch: stretched.then(|| {
-                Box::new(crate::voice::time_stretch::PreparedTimeStretch::new(
+                crate::voice::time_stretch::PreparedTimeStretch::new(
                     TimeStretchOptions {
                         tempo: 0.8,
                         transpose_semitones: 2.0,
@@ -166,7 +168,9 @@ fn command_capture_replays_transition_loop_release_and_time_stretch_after_pause(
                     },
                     1,
                     48000,
-                ))
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap()
             }),
             ..Default::default()
         };

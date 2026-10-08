@@ -2,10 +2,12 @@ use std::collections::VecDeque;
 
 use self::vocoder::Vocoder;
 
+use crate::memory::MemoryReservation;
 use crate::resample::{
     MAX_FILTER_LOOKAHEAD, ResampleScratch, ResampleSpec, convert_source_format_into,
     snap_source_frame,
 };
+use crate::{AudioError, AudioMemory, AudioMemoryCategory};
 
 pub(crate) const WINDOW: usize = 2048;
 pub(crate) const HOP: usize = WINDOW / 32;
@@ -55,14 +57,36 @@ pub(crate) struct TimePitchProcessor {
     converted: Vec<f32>,
     output: VecDeque<f32>,
     positions: VecDeque<SourcePosition>,
+    _storage: MemoryReservation,
 }
 
 impl TimePitchProcessor {
-    pub(crate) fn new(channels: usize, sample_rate: u32, window: usize) -> Self {
+    pub(crate) fn new(
+        channels: usize,
+        sample_rate: u32,
+        window: usize,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
         assert!((1..=crate::dsp::MAX_CHANNELS).contains(&channels));
         assert!(matches!(window, 512 | 2048 | 4096));
         let hop = window / 32;
         let sample_rate = sample_rate.max(1);
+        let chunk_capacity = hop * MAX_STRETCH as usize + 1;
+        let stretched_capacity = (window * 2 + MAX_FILTER_LOOKAHEAD * 2) * channels;
+        let converted_capacity = (hop * MAX_RATE as usize + 1) * channels;
+        let output_frames = window * MAX_RATE as usize + hop * 8;
+        let segment_capacity = window / hop + MAX_FILTER_LOOKAHEAD + 1;
+        let bytes = channels * (size_of::<Vocoder>() + 2 * size_of::<Vec<f32>>())
+            + (window * channels
+                + chunk_capacity * channels
+                + stretched_capacity
+                + converted_capacity
+                + output_frames * channels)
+                * size_of::<f32>()
+            + output_frames * size_of::<SourcePosition>()
+            + segment_capacity * size_of::<Segment>()
+            + ResampleScratch::storage_bytes();
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
         let vocoders = (0..channels).map(|_| Vocoder::new(window, hop)).collect();
         let mut result = Self {
             channels,
@@ -72,21 +96,22 @@ impl TimePitchProcessor {
             vocoders,
             windows: (0..channels).map(|_| vec![0.0; window]).collect(),
             chunks: (0..channels)
-                .map(|_| Vec::with_capacity(hop * MAX_STRETCH as usize + 1))
+                .map(|_| Vec::with_capacity(chunk_capacity))
                 .collect(),
             filled: 0,
             input_frames: 0,
-            stretched: Vec::with_capacity((window * 2 + MAX_FILTER_LOOKAHEAD * 2) * channels),
+            stretched: Vec::with_capacity(stretched_capacity),
             synthesis_end: MAX_FILTER_LOOKAHEAD as f64,
             output_fraction: 0.0,
-            segments: VecDeque::with_capacity(window / hop + MAX_FILTER_LOOKAHEAD + 1),
+            segments: VecDeque::from(Vec::with_capacity(segment_capacity)),
             resample: ResampleScratch::default(),
-            converted: Vec::with_capacity((hop * MAX_RATE as usize + 1) * channels),
-            output: VecDeque::with_capacity((window * MAX_RATE as usize + hop * 8) * channels),
-            positions: VecDeque::with_capacity(window * MAX_RATE as usize + hop * 8),
+            converted: Vec::with_capacity(converted_capacity),
+            output: VecDeque::from(Vec::with_capacity(output_frames * channels)),
+            positions: VecDeque::from(Vec::with_capacity(output_frames)),
+            _storage: storage,
         };
         result.reset();
-        result
+        Ok(result)
     }
 
     /// Upper bound for priming a one-input/one-output pitch effect, including
@@ -292,6 +317,10 @@ impl TimePitchProcessor {
 #[cfg(test)]
 #[path = "tests/time_pitch.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/time_pitch_memory.rs"]
+mod memory_tests;
 
 #[cfg(test)]
 #[path = "tests/time_pitch_quality.rs"]

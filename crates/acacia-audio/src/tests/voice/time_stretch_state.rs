@@ -63,7 +63,13 @@ fn time_stretch_snapshots_keep_stream_gaps_loops_mapping_wrap_and_pcm_queues() {
                     transpose_semitones: 7.13,
                     quality,
                 };
-                let mut original = PreparedTimeStretch::new(options, channels, 48000);
+                let mut original = PreparedTimeStretch::new(
+                    options,
+                    channels,
+                    48000,
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap();
                 for _ in 0..warmup {
                     fill(
                         &mut original,
@@ -77,7 +83,13 @@ fn time_stretch_snapshots_keep_stream_gaps_loops_mapping_wrap_and_pcm_queues() {
                     assert!(original.input_frames > 16_384);
                 }
                 let bytes = save(&original);
-                let mut restored = PreparedTimeStretch::new(options, channels, 48000);
+                let mut restored = PreparedTimeStretch::new(
+                    options,
+                    channels,
+                    48000,
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap();
                 fill(&mut restored, 173, u64::MAX, true);
                 restored.discard(89);
                 restore(&mut restored, &bytes).unwrap();
@@ -121,11 +133,13 @@ fn time_stretch_snapshots_keep_end_draining_and_reset_positions() {
         tempo: 0.7,
         ..Default::default()
     };
-    let mut original = PreparedTimeStretch::new(options, 2, 48000);
+    let mut original =
+        PreparedTimeStretch::new(options, 2, 48000, &crate::AudioMemory::default()).unwrap();
     original.reset(4000);
     fill(&mut original, 173, u64::MAX, false);
     assert!(original.source_end.is_some());
-    let mut restored = PreparedTimeStretch::new(options, 2, 48000);
+    let mut restored =
+        PreparedTimeStretch::new(options, 2, 48000, &crate::AudioMemory::default()).unwrap();
     restore(&mut restored, &save(&original)).unwrap();
     for _ in 0..100 {
         assert_eq!(original.samples(), restored.samples());
@@ -153,7 +167,9 @@ fn time_stretch_snapshots_keep_end_draining_and_reset_positions() {
 
 #[test]
 fn invalid_time_stretch_snapshot_preserves_live_processor_and_mapping() {
-    let mut original = PreparedTimeStretch::new(Default::default(), 2, 48000);
+    let mut original =
+        PreparedTimeStretch::new(Default::default(), 2, 48000, &crate::AudioMemory::default())
+            .unwrap();
     fill(&mut original, 173, u64::MAX, true);
     let bytes = save(&original);
     for fault in 0..15 {
@@ -207,7 +223,8 @@ fn time_stretch_snapshot_rejects_queued_positions_older_than_the_retained_mappin
         quality: TimeStretchQuality::LowLatency,
         ..Default::default()
     };
-    let mut source = PreparedTimeStretch::new(options, 2, 48000);
+    let mut source =
+        PreparedTimeStretch::new(options, 2, 48000, &crate::AudioMemory::default()).unwrap();
     for _ in 0..200 {
         fill(&mut source, 173, u64::MAX, true);
         source.discard(137);

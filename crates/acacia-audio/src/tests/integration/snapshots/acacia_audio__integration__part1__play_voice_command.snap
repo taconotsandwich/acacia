@@ -79,6 +79,7 @@ PlayVoice {
         ambisonic: None,
         resample_history: PreparedResampleHistory {
             samples: None,
+            _reservation: None,
         },
         mix_matrix: None,
         default_mix_matrix: None,

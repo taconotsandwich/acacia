@@ -109,11 +109,15 @@ fn pending_transition_validates_processing_format_and_quality_before_mutating() 
     let command = |channels, sample_rate| AudioCommand::SetVoiceTimeStretch {
         voice_id: next[0],
         options,
-        prepared: Some(Box::new(PreparedTimeStretch::new(
-            options,
-            channels,
-            sample_rate,
-        ))),
+        prepared: Some(
+            PreparedTimeStretch::new(
+                options,
+                channels,
+                sample_rate,
+                &crate::AudioMemory::default(),
+            )
+            .unwrap(),
+        ),
     };
     h.engine.apply_command(command(2, 48_000)).unwrap();
     h.engine.apply_command(command(1, 44_100)).unwrap();

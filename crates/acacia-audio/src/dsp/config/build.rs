@@ -14,7 +14,7 @@ impl DspEffectConfig {
                 crate::dsp::owned::build(memory, || Ok(MultibandDynamics::new(sample_rate)))?
             }
             Self::PitchShift { .. } => {
-                crate::dsp::owned::build(memory, || Ok(PitchShift::new(channels, sample_rate)))?
+                crate::dsp::owned::build(memory, || PitchShift::new(channels, sample_rate, memory))?
             }
             Self::Normalize { .. } => {
                 crate::dsp::owned::build(memory, || Ok(Normalize::new(sample_rate)))?

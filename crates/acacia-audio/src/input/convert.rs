@@ -58,7 +58,7 @@ impl Converter {
             + CHUNK_FRAMES * usize::from(output_channels) * size_of::<f32>()
             + ResampleScratch::storage_bytes()
             + PreparedResampleHistory::storage_bytes(input_channels);
-        let reservation = memory
+        let mut reservation = memory
             .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
             .transpose()?;
         resample::prepare_resampling();
@@ -69,7 +69,12 @@ impl Converter {
             output_rate,
             input_channels: usize::from(input_channels),
             output_channels: usize::from(output_channels),
-            history: ResampleHistory::new(PreparedResampleHistory::new(input_channels)?),
+            history: ResampleHistory::new(PreparedResampleHistory::from_admitted(
+                input_channels,
+                reservation.as_mut().map(|storage| {
+                    storage.split(PreparedResampleHistory::storage_bytes(input_channels) as u64)
+                }),
+            )?),
             scratch,
             phase: 0.0,
             staged: Vec::with_capacity(capacity_frames * usize::from(input_channels)),

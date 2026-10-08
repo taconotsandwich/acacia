@@ -339,20 +339,24 @@ fn unprepared_and_mismatched_transposition_commands_are_rejected_without_callbac
     f.drain();
     for prepared in [
         None,
-        Some(Box::new(
+        Some(
             crate::voice::time_stretch::PreparedTimeStretch::new(
                 TimeStretchOptions::default(),
                 2,
                 RATE,
-            ),
-        )),
-        Some(Box::new(
+                &crate::AudioMemory::default(),
+            )
+            .unwrap(),
+        ),
+        Some(
             crate::voice::time_stretch::PreparedTimeStretch::new(
                 TimeStretchOptions::default(),
                 1,
                 RATE / 2,
-            ),
-        )),
+                &crate::AudioMemory::default(),
+            )
+            .unwrap(),
+        ),
     ] {
         let command = AudioCommand::SetVoiceModulator {
             initial_control: None,

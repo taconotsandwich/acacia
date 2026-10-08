@@ -311,7 +311,7 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
                 start: VoiceStart {
                     looping: true,
                     loop_region: Some(100..2000),
-                    time_stretch: Some(Box::new(
+                    time_stretch: Some(
                         crate::voice::time_stretch::PreparedTimeStretch::new(
                             TimeStretchOptions {
                                 tempo: 0.713,
@@ -320,8 +320,10 @@ fn command_capture_checkpoint_preserves_stream_time_stretch_history_and_release_
                             },
                             1,
                             48000,
-                        ),
-                    )),
+                            &crate::AudioMemory::default(),
+                        )
+                        .unwrap(),
+                    ),
                     ..Default::default()
                 },
             })

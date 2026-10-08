@@ -267,7 +267,9 @@ impl RecordedPreparedCommand {
                 effects: (*effects).prepare(memory)?,
                 sends,
                 modulators: *modulators,
-                time_stretch: time_stretch.map(RecordedTimeStretch::prepare).transpose()?,
+                time_stretch: time_stretch
+                    .map(|prepared| prepared.prepare(memory))
+                    .transpose()?,
             },
             Self::SetVoiceTimeStretch {
                 voice_id,
@@ -276,7 +278,9 @@ impl RecordedPreparedCommand {
             } => AudioCommand::SetVoiceTimeStretch {
                 voice_id,
                 options,
-                prepared: prepared.map(RecordedTimeStretch::prepare).transpose()?,
+                prepared: prepared
+                    .map(|prepared| prepared.prepare(memory))
+                    .transpose()?,
             },
             Self::SetAutomation {
                 target,
@@ -285,7 +289,9 @@ impl RecordedPreparedCommand {
             } => AudioCommand::SetAutomation {
                 target,
                 curve: crate::AutomationCurve::new(&points)?,
-                prepared: prepared.map(RecordedTimeStretch::prepare).transpose()?,
+                prepared: prepared
+                    .map(|prepared| prepared.prepare(memory))
+                    .transpose()?,
             },
             Self::SetVoiceModulator {
                 voice_id,
@@ -298,7 +304,9 @@ impl RecordedPreparedCommand {
                 slot,
                 modulator,
                 initial_control,
-                prepared: prepared.map(RecordedTimeStretch::prepare).transpose()?,
+                prepared: prepared
+                    .map(|prepared| prepared.prepare(memory))
+                    .transpose()?,
             },
         })
     }

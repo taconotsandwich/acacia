@@ -12,7 +12,9 @@ fn prepared(samples: &[f32]) -> Box<PreparedTimeStretch> {
         },
         2,
         48000,
-    );
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     processor.fill(173, None, |cursor, frame| {
         let start = *cursor;
         frame.copy_from_slice(&samples[*cursor as usize * 2..][..2]);
@@ -26,7 +28,7 @@ fn prepared(samples: &[f32]) -> Box<PreparedTimeStretch> {
             },
         }
     });
-    Box::new(processor)
+    processor
 }
 
 #[test]
@@ -135,4 +137,60 @@ fn command_capture_bounds_prepared_time_stretch_state_without_losing_live_instal
             .is_some()
     );
     assert!(AudioCommandReplay::new(log, &crate::AudioMemory::default()).is_err());
+}
+
+#[test]
+fn time_stretch_admission_failure_preserves_live_playback_and_control_state() {
+    let mut run = Run::new();
+    let source = AudioClip::buffered(
+        streams::pcm(4096, 2).into(),
+        48000,
+        2,
+        4096,
+        4096.0 / 48000.0,
+    );
+    let voice = run.audio.play(&source, &Default::default()).unwrap();
+    run.render(31);
+    let before = run
+        .mixer
+        .active_voices
+        .get(&voice)
+        .unwrap()
+        .playback_position;
+    let memory = run.audio.memory();
+    let retained = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, retained).unwrap();
+    let options = TimeStretchOptions {
+        tempo: 0.7,
+        ..Default::default()
+    };
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        assert!(matches!(
+            run.audio.set_time_stretch(voice, options),
+            Err(AudioError::MemoryBudget { .. })
+        ));
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    assert_eq!(
+        run.audio.time_stretch(voice).unwrap(),
+        TimeStretchOptions::default()
+    );
+    assert_eq!(run.audio.time_stretch_lookahead_frames(voice).unwrap(), 0);
+    run.render(37);
+    let active = run.mixer.active_voices.get(&voice).unwrap();
+    assert!(active.playback_position > before);
+    assert!(active.time_stretch.is_none());
+    memory.set_limit(None, u64::MAX).unwrap();
+    run.audio.set_time_stretch(voice, options).unwrap();
+    run.render(37);
+    assert_eq!(run.audio.time_stretch(voice).unwrap(), options);
+    assert!(
+        run.mixer
+            .active_voices
+            .get(&voice)
+            .unwrap()
+            .time_stretch
+            .is_some()
+    );
 }

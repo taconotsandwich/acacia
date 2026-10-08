@@ -2,7 +2,9 @@ use super::{
     DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
     input_samples, snapshot,
 };
+use crate::memory::buffer::DspBuffer;
 use crate::time_pitch::TimePitchProcessor;
+use crate::{AudioError, AudioMemory};
 
 mod state;
 
@@ -12,7 +14,7 @@ pub struct PitchShift {
     values: [f32; 2],
     channels: usize,
     processor: TimePitchProcessor,
-    dry: Box<[f32]>,
+    dry: DspBuffer<f32>,
     elapsed: u64,
     pristine_unity: bool,
 }
@@ -25,16 +27,29 @@ impl PitchShift {
         DspParam::new("mix", 0.0, 1.0, 1.0),
     ];
 
-    pub fn new(channels: usize, sample_rate: u32) -> Self {
+    pub fn new(
+        channels: usize,
+        sample_rate: u32,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
         let channels = channels.clamp(1, MAX_CHANNELS);
-        Self {
+        Ok(Self {
             values: defaults(Self::PARAMS),
             channels,
-            processor: TimePitchProcessor::new(channels, sample_rate, crate::time_pitch::WINDOW),
-            dry: vec![0.0; (TimePitchProcessor::pitch_latency() + 1) * channels].into_boxed_slice(),
+            processor: TimePitchProcessor::new(
+                channels,
+                sample_rate,
+                crate::time_pitch::WINDOW,
+                memory,
+            )?,
+            dry: DspBuffer::filled(
+                (TimePitchProcessor::pitch_latency() + 1) * channels,
+                0.0,
+                memory,
+            )?,
             elapsed: 0,
             pristine_unity: true,
-        }
+        })
     }
 
     pub const fn latency_frames(&self) -> usize {

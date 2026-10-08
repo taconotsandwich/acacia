@@ -4,7 +4,7 @@ use crate::test_allocation::measure_memory_operations;
 #[test]
 fn octave_shifts_keep_duration_and_change_frequency_without_callback_allocations() {
     for semitones in [-24.0, -12.0, 12.0, 24.0] {
-        let mut effect = PitchShift::new(1, 48_000);
+        let mut effect = PitchShift::new(1, 48_000, &crate::AudioMemory::default()).unwrap();
         effect.set_param(PitchShift::SEMITONES, semitones.into());
         let mut samples: Vec<_> = (0..48_000)
             .map(|frame| (std::f32::consts::TAU * 440.0 * frame as f32 / 48_000.0).sin() * 0.5)
@@ -32,7 +32,7 @@ fn octave_shifts_keep_duration_and_change_frequency_without_callback_allocations
 
 #[test]
 fn unity_pitch_preserves_the_waveform_after_its_declared_latency() {
-    let mut effect = PitchShift::new(1, 48_000);
+    let mut effect = PitchShift::new(1, 48_000, &crate::AudioMemory::default()).unwrap();
     let input: Vec<_> = (0..8_000)
         .map(|frame| (frame as f32 * 0.13).sin())
         .collect();
@@ -47,7 +47,7 @@ fn unity_pitch_preserves_the_waveform_after_its_declared_latency() {
 #[test]
 fn dry_mix_stays_aligned_with_reported_latency_at_every_transposition() {
     for semitones in [-24.0, 7.0, 24.0] {
-        let mut effect = PitchShift::new(2, 44_100);
+        let mut effect = PitchShift::new(2, 44_100, &crate::AudioMemory::default()).unwrap();
         effect.set_param(PitchShift::SEMITONES, semitones.into());
         effect.set_param(PitchShift::MIX, 0.0.into());
         let input: Vec<_> = (0..20_000).map(|i| (i as f32 * 0.157).sin()).collect();
@@ -63,7 +63,7 @@ fn dry_mix_stays_aligned_with_reported_latency_at_every_transposition() {
 
 #[test]
 fn reset_discards_prior_audio_and_restores_exact_unity_delay() {
-    let mut effect = PitchShift::new(1, 48_000);
+    let mut effect = PitchShift::new(1, 48_000, &crate::AudioMemory::default()).unwrap();
     effect.set_param(PitchShift::SEMITONES, 12.0.into());
     effect.process(&mut vec![0.3; 10_000], 10_000, 1, 48_000);
     let operations = measure_memory_operations(|| effect.reset());
@@ -81,7 +81,7 @@ fn reset_discards_prior_audio_and_restores_exact_unity_delay() {
 #[test]
 fn octave_up_filters_frequencies_above_the_output_nyquist_limit() {
     fn rms_after_shift(frequency: f32) -> f32 {
-        let mut effect = PitchShift::new(1, 48_000);
+        let mut effect = PitchShift::new(1, 48_000, &crate::AudioMemory::default()).unwrap();
         effect.set_param(PitchShift::SEMITONES, 12.0.into());
         let mut samples: Vec<_> = (0..32_000)
             .map(|frame| (std::f32::consts::TAU * frequency * frame as f32 / 48_000.0).sin() * 0.5)
@@ -103,7 +103,7 @@ fn octave_up_filters_frequencies_above_the_output_nyquist_limit() {
 #[ignore = "measure spectral transposition cost on the validation host"]
 fn pitch_shift_render_cost() {
     for semitones in [-24.0, -7.0, 7.0, 24.0] {
-        let mut effect = PitchShift::new(2, 48_000);
+        let mut effect = PitchShift::new(2, 48_000, &crate::AudioMemory::default()).unwrap();
         effect.set_param(PitchShift::SEMITONES, semitones.into());
         let source: [f32; 1024] = std::array::from_fn(|i| (i as f32 * 0.0576).sin() * 0.5);
         let mut buffer = [0.0; 1024];

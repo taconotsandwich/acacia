@@ -99,7 +99,7 @@ impl CaptureAdapter {
         } else {
             0
         };
-        let reservation = memory
+        let mut reservation = memory
             .filter(|_| converting)
             .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
             .transpose()?;
@@ -110,7 +110,12 @@ impl CaptureAdapter {
             scratch
         });
         let history = if converting {
-            PreparedResampleHistory::new(source.channels)?
+            PreparedResampleHistory::from_admitted(
+                source.channels,
+                reservation.as_mut().map(|storage| {
+                    storage.split(PreparedResampleHistory::storage_bytes(source.channels) as u64)
+                }),
+            )?
         } else {
             PreparedResampleHistory::default()
         };

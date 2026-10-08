@@ -67,7 +67,7 @@ impl GraphClip {
             clip.sample_rate,
             clip.channels,
             VoiceStart {
-                resample_history: crate::PreparedResampleHistory::new(clip.channels)?,
+                resample_history: crate::PreparedResampleHistory::new(clip.channels, memory)?,
                 default_mix_matrix: Some(default_mix_matrix),
                 looping,
                 ..VoiceStart::default()
