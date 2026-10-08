@@ -40,7 +40,7 @@ impl MidiMessage {
     }
 }
 
-pub(super) fn validate(bytes: &[u8]) -> Result<(), AudioError> {
+pub(crate) fn validate(bytes: &[u8]) -> Result<(), AudioError> {
     if bytes.is_empty() || bytes.len() > MAX_MIDI_MESSAGE_BYTES {
         return Err(super::invalid("message length must be 1..=1048576 bytes"));
     }

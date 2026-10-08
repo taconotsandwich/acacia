@@ -296,3 +296,40 @@ fn midi_abi_validates_messages_types_and_missing_world() {
     assert_ne!(code, StatusCode::Ok);
     assert_eq!(id, 99);
 }
+
+#[test]
+fn midi_scheduler_ffi_budget_rejection_preserves_pending_messages_and_outputs() {
+    let mut app = app();
+    let memory = app.world.resource::<AudioState>().memory();
+    let category = Some(acacia_audio::AudioMemoryCategory::Dsp);
+    let baseline = memory.usage(category).reserved_bytes;
+    enter_world(&mut app.world, |_| {
+        memory.set_limit(category, baseline).unwrap();
+        let (code, id) = kept(99, |out| acacia_audio_midi_scheduler_create(4, 12, out));
+        assert_eq!((code, id), (StatusCode::PoolFull, 99));
+        memory.set_limit(category, u64::MAX).unwrap();
+        let id = scheduler(4, 12);
+        let slots = memory.usage(category).reserved_bytes;
+        assert!(slots > baseline);
+        memory.set_limit(category, slots + 2).unwrap();
+        assert_eq!(
+            schedule_kept(id, 0, 0, &[0x90, 60, 100]),
+            (StatusCode::PoolFull, 99)
+        );
+        assert_eq!(status(id).pending, 0);
+        assert_eq!(memory.usage(category).reserved_bytes, slots);
+        memory.set_limit(category, slots + 3).unwrap();
+        schedule(id, 0, &[0x90, 61, 100]);
+        let mut info = NO_DISPATCH;
+        let mut bytes = [0; 3];
+        assert_eq!(read_due(id, &mut bytes[..2], &mut info), 3);
+        assert_eq!(memory.usage(category).reserved_bytes, slots + 3);
+        assert_eq!(status(id).pending, 1);
+        assert_eq!(read_due(id, &mut bytes, &mut info), 3);
+        assert_eq!(bytes, [0x90, 61, 100]);
+        assert_eq!(memory.usage(category).reserved_bytes, slots);
+        assert_eq!(acacia_audio_midi_release(id), StatusCode::Ok);
+        assert_eq!(memory.usage(category).reserved_bytes, baseline);
+    })
+    .expect("no world is bound");
+}

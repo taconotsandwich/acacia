@@ -211,3 +211,6 @@ fn retired_runtime_refuses_dispatch_and_admission_but_allows_cancellation() {
         "a new runtime cannot revive an old MIDI queue"
     );
 }
+
+#[path = "schedule_memory.rs"]
+mod memory;

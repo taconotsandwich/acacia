@@ -1,6 +1,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::MidiMessage;
+use crate::memory::MemoryReservation;
 use crate::{AudioError, AudioState, ScheduledTime};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -56,12 +57,14 @@ pub struct MidiDispatch {
     pub scheduled_sample: u64,
     pub actual_sample: u64,
     pub message: MidiMessage,
+    _storage: MemoryReservation,
 }
 
 struct Pending {
     id: MidiScheduleId,
     at: ScheduledTime,
     message: MidiMessage,
+    storage: MemoryReservation,
 }
 
 /// A bounded control-thread queue on an existing audio runtime's DSP clock.
@@ -72,16 +75,23 @@ pub struct MidiScheduler {
     options: MidiQueueOptions,
     pending: Vec<Pending>,
     status: MidiQueueStatus,
+    storage: MemoryReservation,
 }
 
 impl MidiScheduler {
     pub fn new(audio: &AudioState, options: MidiQueueOptions) -> Result<Self, AudioError> {
         options.validate()?;
+        let runtime = super::runtime::Runtime::new(audio)?;
+        let storage = audio.memory().reserve(
+            crate::AudioMemoryCategory::Dsp,
+            u64::from(options.capacity) * size_of::<Pending>() as u64,
+        )?;
         let value = Self {
-            runtime: super::runtime::Runtime::new(audio)?,
+            runtime,
             options,
             pending: Vec::with_capacity(options.capacity as usize),
             status: Default::default(),
+            storage,
         };
         Ok(value)
     }
@@ -99,8 +109,26 @@ impl MidiScheduler {
         at: impl Into<ScheduledTime>,
         message: MidiMessage,
     ) -> Result<MidiScheduleId, AudioError> {
-        let at = at.into();
-        let result = self.admit(at, message);
+        self.schedule_with(at.into(), message.as_bytes().len(), || Ok(message))
+    }
+
+    #[cfg(feature = "ffi")]
+    pub(crate) fn schedule_bytes(
+        &mut self,
+        at: ScheduledTime,
+        bytes: &[u8],
+    ) -> Result<MidiScheduleId, AudioError> {
+        super::message::validate(bytes)?;
+        self.schedule_with(at, bytes.len(), || MidiMessage::new(bytes))
+    }
+
+    fn schedule_with(
+        &mut self,
+        at: ScheduledTime,
+        length: usize,
+        build: impl FnOnce() -> Result<MidiMessage, AudioError>,
+    ) -> Result<MidiScheduleId, AudioError> {
+        let result = self.admit(at, length, build);
         if result.is_err() {
             self.status.rejected = self.status.rejected.saturating_add(1);
         }
@@ -110,10 +138,11 @@ impl MidiScheduler {
     fn admit(
         &mut self,
         at: ScheduledTime,
-        message: MidiMessage,
+        length: usize,
+        build: impl FnOnce() -> Result<MidiMessage, AudioError>,
     ) -> Result<MidiScheduleId, AudioError> {
         self.runtime.validate_time(&at)?;
-        let bytes = message.as_bytes().len() as u64;
+        let bytes = length as u64;
         if self.pending.len() == self.options.capacity as usize
             || self.status.pending_bytes + bytes > u64::from(self.options.max_bytes)
         {
@@ -121,12 +150,19 @@ impl MidiScheduler {
                 "scheduled message count or byte budget exhausted",
             ));
         }
+        let storage = self.storage.reserve_additional(bytes)?;
+        let message = build()?;
         static NEXT_ID: AtomicU64 = AtomicU64::new(1);
         let id = NEXT_ID
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
             .map(MidiScheduleId)
             .map_err(|_| super::invalid("schedule identifiers exhausted"))?;
-        self.pending.push(Pending { id, at, message });
+        self.pending.push(Pending {
+            id,
+            at,
+            message,
+            storage,
+        });
         self.status.pending_bytes += bytes;
         self.status.accepted = self.status.accepted.saturating_add(1);
         Ok(id)
@@ -188,6 +224,7 @@ impl MidiScheduler {
             scheduled_sample: sample,
             actual_sample: now,
             message: event.message,
+            _storage: event.storage,
         }))
     }
 }

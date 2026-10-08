@@ -96,12 +96,12 @@ pub unsafe extern "C" fn acacia_audio_midi_output_schedule(
     // SAFETY: the caller passes `data` as readable for `length` bytes, as
     // this export's contract states.
     let data = unsafe { abi::slice(data, length) };
-    let result = super::super::message(data).and_then(|message| {
+    let result = super::super::message_bytes(data).and_then(|bytes| {
         let at = super::super::super::schedule::resolve(time_kind, time)
             .map_err(status_from_audio_error)?;
         output(id, |output| {
             output
-                .schedule(at, message)
+                .schedule_bytes(at, bytes)
                 .map(MidiScheduleId::raw)
                 .map_err(status_from_audio_error)
         })
@@ -127,10 +127,10 @@ pub unsafe extern "C" fn acacia_audio_midi_output_send(
     // SAFETY: the caller passes `data` as readable for `length` bytes, as
     // this export's contract states.
     let data = unsafe { abi::slice(data, length) };
-    let result = super::super::message(data).and_then(|message| {
+    let result = super::super::message_bytes(data).and_then(|bytes| {
         output(id, |output| {
             output
-                .send(message)
+                .send_bytes(bytes)
                 .map(MidiScheduleId::raw)
                 .map_err(status_from_audio_error)
         })

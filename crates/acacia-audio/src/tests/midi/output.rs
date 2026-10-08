@@ -137,6 +137,8 @@ fn output_failure_is_terminal_and_does_not_retry_or_send_later_messages() {
 #[test]
 fn an_inflight_send_does_not_lock_control_calls_and_close_waits_for_it() {
     let audio = audio();
+    let memory = audio.memory();
+    let baseline = memory.usage(None).reserved_bytes;
     let (sent, received) = bounded(8);
     let (closed, close_rx) = bounded(1);
     let (release, gate) = bounded(1);
@@ -152,10 +154,21 @@ fn an_inflight_send_does_not_lock_control_calls_and_close_waits_for_it() {
         }),
     )
     .unwrap();
+    let retained = memory.usage(None).reserved_bytes;
     output.send(note(60)).unwrap();
     received.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert_eq!(memory.usage(None).reserved_bytes, retained + 3);
+    memory.set_limit(None, retained + 3).unwrap();
+    assert!(matches!(
+        output.schedule(1000, note(61)),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(output.status().queue.pending, 0);
+    memory.set_limit(None, u64::MAX).unwrap();
     let pending = output.schedule(1000, note(61)).unwrap();
+    assert_eq!(memory.usage(None).reserved_bytes, retained + 6);
     assert!(output.cancel(pending));
+    assert_eq!(memory.usage(None).reserved_bytes, retained + 3);
     assert_eq!(output.status().sent, 0);
     let (closing, close_started) = bounded(1);
     let owner = std::thread::spawn(move || {
@@ -170,4 +183,7 @@ fn an_inflight_send_does_not_lock_control_calls_and_close_waits_for_it() {
     close_rx.recv_timeout(Duration::from_secs(5)).unwrap();
     assert!(output.status().closed);
     assert_eq!(output.status().sent, 1);
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    drop(output);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
 }

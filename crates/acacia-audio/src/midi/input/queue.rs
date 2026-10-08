@@ -9,18 +9,18 @@ struct Slot {
 
 pub(crate) struct Producer {
     runtime: Runtime,
-    shared: Arc<Shared>,
     decoder: MidiDecoder,
     free: Consumer<Slot>,
     ready: RingProducer<Slot>,
+    shared: Arc<Shared>,
 }
 
 pub(super) struct Reader {
     runtime: Runtime,
-    pub(super) shared: Arc<Shared>,
     free: RingProducer<Slot>,
     ready: Consumer<Slot>,
     held: Option<Slot>,
+    pub(super) shared: Arc<Shared>,
 }
 
 pub(super) fn channel(
@@ -29,7 +29,24 @@ pub(super) fn channel(
 ) -> Result<(Producer, Reader), AudioError> {
     options.validate()?;
     let runtime = Runtime::new(audio)?;
-    let shared = Arc::new(Shared::default());
+    let capacity = u64::from(options.capacity);
+    let bytes = crate::memory::arc_storage_bytes::<Shared>() as u64
+        + 2 * crate::memory::arc_storage_bytes::<RingBuffer<Slot>>() as u64
+        + 2 * capacity * size_of::<Slot>() as u64
+        + (capacity + 1) * u64::from(options.max_message_bytes);
+    let storage = audio
+        .memory()
+        .reserve(crate::AudioMemoryCategory::Dsp, bytes)?;
+    let shared = Arc::new(Shared {
+        messages: AtomicU64::new(0),
+        malformed: AtomicU64::new(0),
+        oversized: AtomicU64::new(0),
+        partial_bytes: AtomicU64::new(0),
+        dropped: AtomicU64::new(0),
+        buffered_bytes: AtomicU64::new(0),
+        closed: AtomicBool::new(false),
+        _storage: storage,
+    });
     let (mut free_tx, free_rx) = RingBuffer::new(options.capacity as usize);
     let (ready_tx, ready_rx) = RingBuffer::new(options.capacity as usize);
     for _ in 0..options.capacity {
@@ -174,3 +191,7 @@ impl Reader {
 #[cfg(test)]
 #[path = "../../tests/midi/input.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../../tests/midi/input_memory.rs"]
+mod memory_tests;

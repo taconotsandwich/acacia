@@ -113,11 +113,32 @@ impl MidiOutput {
         at: impl Into<ScheduledTime>,
         message: MidiMessage,
     ) -> Result<MidiScheduleId, AudioError> {
+        self.with_scheduler(|scheduler| scheduler.schedule(at, message))
+    }
+
+    #[cfg(feature = "ffi")]
+    pub(crate) fn schedule_bytes(
+        &self,
+        at: ScheduledTime,
+        bytes: &[u8],
+    ) -> Result<MidiScheduleId, AudioError> {
+        self.with_scheduler(|scheduler| scheduler.schedule_bytes(at, bytes))
+    }
+
+    #[cfg(feature = "ffi")]
+    pub(crate) fn send_bytes(&self, bytes: &[u8]) -> Result<MidiScheduleId, AudioError> {
+        self.schedule_bytes(self.runtime.clock.current_samples().into(), bytes)
+    }
+
+    fn with_scheduler(
+        &self,
+        enqueue: impl FnOnce(&mut MidiScheduler) -> Result<MidiScheduleId, AudioError>,
+    ) -> Result<MidiScheduleId, AudioError> {
         let mut state = self.shared.lock();
         if state.stopping {
             return Err(super::invalid("MIDI output is closed"));
         }
-        let id = state.scheduler.schedule(at, message)?;
+        let id = enqueue(&mut state.scheduler)?;
         self.shared.notify();
         Ok(id)
     }

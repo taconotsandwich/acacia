@@ -14,12 +14,18 @@ impl Packet {
         at: ScheduledTime,
         memory: &crate::AudioMemory,
     ) -> Result<Self, crate::AudioError> {
-        let storage = memory.reserve(
-            crate::AudioMemoryCategory::Dsp,
-            message.as_bytes().len() as u64,
-        )?;
+        Self::prepare(message.as_bytes().len(), at, memory, || Ok(message))
+    }
+
+    pub(crate) fn prepare(
+        length: usize,
+        at: ScheduledTime,
+        memory: &crate::AudioMemory,
+        build: impl FnOnce() -> Result<MidiMessage, crate::AudioError>,
+    ) -> Result<Self, crate::AudioError> {
+        let storage = memory.reserve(crate::AudioMemoryCategory::Dsp, length as u64)?;
         Ok(Self {
-            message,
+            message: build()?,
             at,
             _storage: storage,
         })

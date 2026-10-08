@@ -450,3 +450,46 @@ fn sampler_rejects_foreign_clocks_bad_limits_and_clip_transport_options_before_e
     assert!(audio.seek(voice, 1.0).is_err());
     assert!(rx.is_empty());
 }
+
+#[cfg(feature = "ffi")]
+#[test]
+fn sampler_borrowed_messages_reserve_before_copying_and_release_failed_commands() {
+    let (mut audio, mut mixer, rx) = controls();
+    let voice = audio
+        .play_midi(
+            &instrument(),
+            None,
+            Default::default(),
+            &PlayOptions::default(),
+        )
+        .unwrap();
+    apply(&mut mixer, &rx);
+    let memory = audio.memory();
+    let baseline = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, baseline).unwrap();
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        assert!(matches!(
+            audio.send_midi_bytes(voice, &[0x90, 60, 127], 0.into()),
+            Err(AudioError::MemoryBudget { .. })
+        ));
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert!(rx.is_empty());
+    memory.set_limit(None, baseline + 3).unwrap();
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        audio
+            .send_midi_bytes(voice, &[0x90, 60, 127], 0.into())
+            .unwrap();
+    });
+    assert_eq!(operations.allocated_bytes, 3);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline + 3);
+    drop(rx.try_recv().unwrap());
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    drop(rx);
+    assert!(
+        audio
+            .send_midi_bytes(voice, &[0x90, 61, 127], 0.into())
+            .is_err()
+    );
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+}

@@ -44,8 +44,30 @@ impl AudioState {
         message: MidiMessage,
         at: impl Into<ScheduledTime>,
     ) -> Result<(), AudioError> {
+        self.send_midi_with(voice_id, message.as_bytes().len(), at.into(), || {
+            Ok(message)
+        })
+    }
+
+    #[cfg(feature = "ffi")]
+    pub(crate) fn send_midi_bytes(
+        &self,
+        voice_id: VoiceId,
+        bytes: &[u8],
+        at: ScheduledTime,
+    ) -> Result<(), AudioError> {
+        crate::midi::message::validate(bytes)?;
+        self.send_midi_with(voice_id, bytes.len(), at, || MidiMessage::new(bytes))
+    }
+
+    fn send_midi_with(
+        &self,
+        voice_id: VoiceId,
+        bytes: usize,
+        at: ScheduledTime,
+        build: impl FnOnce() -> Result<MidiMessage, AudioError>,
+    ) -> Result<(), AudioError> {
         let source = self.tracked_midi(voice_id)?;
-        let bytes = message.as_bytes().len();
         if bytes > source.options.max_message_bytes as usize
             || bytes > source.options.queue.max_bytes as usize
         {
@@ -53,11 +75,10 @@ impl AudioState {
                 "message exceeds the sampler's decoder or queue byte budget",
             ));
         }
-        let at = at.into();
         at.validate(self)?;
         self.send_control(AudioCommand::SendMidi {
             voice_id,
-            packet: crate::midi::sampler::queue::Packet::new(message, at, &self.memory())?,
+            packet: crate::midi::sampler::queue::Packet::prepare(bytes, at, &self.memory(), build)?,
         })
     }
 

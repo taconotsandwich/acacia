@@ -73,12 +73,12 @@ pub unsafe extern "C" fn acacia_audio_midi_scheduler_schedule(
     };
     // SAFETY: the caller promises `data` holds `length` readable bytes.
     let data = unsafe { abi::slice(data, length) };
-    let result = message(data).and_then(|message| {
+    let result = message_bytes(data).and_then(|bytes| {
         let time =
             super::super::schedule::resolve(time_kind, time).map_err(status_from_audio_error)?;
         scheduler(id, |scheduler| {
             scheduler
-                .schedule(time, message)
+                .schedule_bytes(time, bytes)
                 .map(MidiScheduleId::raw)
                 .map_err(status_from_audio_error)
         })

@@ -65,7 +65,6 @@ pub struct MidiInputStatus {
     pub last_error: Option<String>,
 }
 
-#[derive(Default)]
 struct Shared {
     messages: AtomicU64,
     malformed: AtomicU64,
@@ -74,6 +73,7 @@ struct Shared {
     dropped: AtomicU64,
     buffered_bytes: AtomicU64,
     closed: AtomicBool,
+    _storage: crate::memory::MemoryReservation,
 }
 
 pub struct MidiInput {

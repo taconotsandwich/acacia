@@ -6,7 +6,7 @@ use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{StatusCode, handle_ids::alloc_handle};
 
 use super::{status_from_audio_error, value};
-use crate::{MidiDecoder, MidiMessage, MidiScheduler};
+use crate::{MidiDecoder, MidiScheduler};
 
 mod bank;
 mod decoder;
@@ -64,13 +64,14 @@ fn change<T>(
         .ok_or_else(|| value::invalid("unknown or released MIDI handle"))?)
 }
 
-/// The MIDI message a script passed as `data`.
-fn message(data: Result<&[u8], ArgError>) -> Result<MidiMessage, StatusCode> {
+/// The bytes of the MIDI message a script passed as `data`, borrowed without
+/// a copy so the caller can reserve before it allocates.
+fn message_bytes(data: Result<&[u8], ArgError>) -> Result<&[u8], StatusCode> {
     let data = data.map_err(|err| report("data", err))?;
     if data.len() > crate::MAX_MIDI_MESSAGE_BYTES {
         return Err(value::invalid("MIDI message exceeds one MiB"));
     }
-    MidiMessage::new(data).map_err(status_from_audio_error)
+    Ok(data)
 }
 
 /// # Safety
@@ -82,7 +83,9 @@ pub unsafe extern "C" fn acacia_audio_midi_message_validate(
 ) -> StatusCode {
     // SAFETY: the caller promises `data` holds `length` readable bytes.
     let data = unsafe { abi::slice(data, length) };
-    message(data).map_or_else(|status| status, |_| StatusCode::Ok)
+    message_bytes(data)
+        .and_then(|bytes| crate::midi::message::validate(bytes).map_err(status_from_audio_error))
+        .map_or_else(|status| status, |_| StatusCode::Ok)
 }
 
 /// Release an owned MIDI handle other than a device connection. Timelines and

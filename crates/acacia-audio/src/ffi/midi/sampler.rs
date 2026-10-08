@@ -363,15 +363,15 @@ pub unsafe extern "C" fn acacia_audio_voice_send_midi(
 ) -> StatusCode {
     // SAFETY: the caller passes `data` as `length` readable bytes, or a zero
     // length.
-    let message = match message(unsafe { abi::slice(data, length) }) {
-        Ok(message) => message,
+    let bytes = match message_bytes(unsafe { abi::slice(data, length) }) {
+        Ok(bytes) => bytes,
         Err(status) => return status,
     };
     let at = match crate::ffi::schedule::resolve(time_kind, time) {
         Ok(at) => at,
         Err(error) => return status_from_audio_error(error),
     };
-    with_audio_state_mut(|audio| audio.send_midi(VoiceId(voice), message, at))
+    with_audio_state_mut(|audio| audio.send_midi_bytes(VoiceId(voice), bytes, at))
 }
 
 #[unsafe(no_mangle)]

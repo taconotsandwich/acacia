@@ -3,7 +3,7 @@ mod bank;
 mod decoder;
 mod file;
 mod input;
-mod message;
+pub(crate) mod message;
 mod output;
 mod runtime;
 pub(crate) mod sampler;
