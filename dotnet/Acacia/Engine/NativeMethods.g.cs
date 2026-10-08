@@ -14339,18 +14339,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_bank_from_dls")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_midi_bank_from_dls_native(IntPtr data, uint length, IntPtr limits, IntPtr @out);
+    private static partial StatusCode acacia_audio_midi_bank_from_dls_native(ulong memory, IntPtr data, uint length, IntPtr limits, IntPtr @out);
 
-    internal static StatusCode acacia_audio_midi_bank_from_dls(IntPtr data, uint length, IntPtr limits, IntPtr @out)
+    internal static StatusCode acacia_audio_midi_bank_from_dls(ulong memory, IntPtr data, uint length, IntPtr limits, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_midi_bank_from_dls_native(data, length, limits, @out);
+            return acacia_audio_midi_bank_from_dls_native(memory, data, length, limits, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_midi_bank_from_dls_native(data, length, limits, @out);
+            return acacia_audio_midi_bank_from_dls_native(memory, data, length, limits, @out);
         }
         finally
         {
@@ -14362,18 +14362,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_midi_bank_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_midi_bank_create_native(IntPtr samples, uint sample_count, IntPtr instruments, uint instrument_count, IntPtr regions, uint region_count, IntPtr names, uint name_bytes, IntPtr limits, IntPtr @out);
+    private static partial StatusCode acacia_audio_midi_bank_create_native(ulong memory, IntPtr samples, uint sample_count, IntPtr instruments, uint instrument_count, IntPtr regions, uint region_count, IntPtr names, uint name_bytes, IntPtr limits, IntPtr @out);
 
-    internal static StatusCode acacia_audio_midi_bank_create(IntPtr samples, uint sample_count, IntPtr instruments, uint instrument_count, IntPtr regions, uint region_count, IntPtr names, uint name_bytes, IntPtr limits, IntPtr @out)
+    internal static StatusCode acacia_audio_midi_bank_create(ulong memory, IntPtr samples, uint sample_count, IntPtr instruments, uint instrument_count, IntPtr regions, uint region_count, IntPtr names, uint name_bytes, IntPtr limits, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_midi_bank_create_native(samples, sample_count, instruments, instrument_count, regions, region_count, names, name_bytes, limits, @out);
+            return acacia_audio_midi_bank_create_native(memory, samples, sample_count, instruments, instrument_count, regions, region_count, names, name_bytes, limits, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_midi_bank_create_native(samples, sample_count, instruments, instrument_count, regions, region_count, names, name_bytes, limits, @out);
+            return acacia_audio_midi_bank_create_native(memory, samples, sample_count, instruments, instrument_count, regions, region_count, names, name_bytes, limits, @out);
         }
         finally
         {

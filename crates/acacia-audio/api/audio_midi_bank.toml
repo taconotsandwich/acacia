@@ -53,13 +53,13 @@ fields = [{ name = "articulation", type = "MidiArticulation" }, { name = "first_
 name = "acacia_audio_midi_bank_from_dls"
 ffi_group = "Audio"
 returns = "StatusCode"
-params = [{ name = "data", type = "*const u8" }, { name = "length", type = "u32" }, { name = "limits", type = "*const MidiBankOptions" }, { name = "out", type = "*mut u64" }]
+params = [{ name = "memory", type = "u64" }, { name = "data", type = "*const u8" }, { name = "length", type = "u32" }, { name = "limits", type = "*const MidiBankOptions" }, { name = "out", type = "*mut u64" }]
 
 [[functions]]
 name = "acacia_audio_midi_bank_create"
 ffi_group = "Audio"
 returns = "StatusCode"
-params = [{ name = "samples", type = "*const u64" }, { name = "sample_count", type = "u32" }, { name = "instruments", type = "*const MidiInstrument" }, { name = "instrument_count", type = "u32" }, { name = "regions", type = "*const MidiRegion" }, { name = "region_count", type = "u32" }, { name = "names", type = "*const u8", web_length = "name_bytes" }, { name = "name_bytes", type = "u32" }, { name = "limits", type = "*const MidiBankOptions" }, { name = "out", type = "*mut u64" }]
+params = [{ name = "memory", type = "u64" }, { name = "samples", type = "*const u64" }, { name = "sample_count", type = "u32" }, { name = "instruments", type = "*const MidiInstrument" }, { name = "instrument_count", type = "u32" }, { name = "regions", type = "*const MidiRegion" }, { name = "region_count", type = "u32" }, { name = "names", type = "*const u8", web_length = "name_bytes" }, { name = "name_bytes", type = "u32" }, { name = "limits", type = "*const MidiBankOptions" }, { name = "out", type = "*mut u64" }]
 
 [[functions]]
 name = "acacia_audio_midi_bank_info"

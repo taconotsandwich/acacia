@@ -10,7 +10,7 @@ use acacia_scripting_core::{
     assets::{loaded_asset, release_asset_handle},
 };
 
-use super::support::kept;
+use super::support::{independent_memory, kept};
 
 #[path = "../../src/tests/midi/dls_fixtures.rs"]
 mod dls;
@@ -145,7 +145,15 @@ fn sample() -> Sample {
 fn imported(bytes: &[u8]) -> Bank {
     let (code, handle) = kept(0, |out| {
         // SAFETY: `bytes` is a live slice of the length passed with it.
-        unsafe { acacia_audio_midi_bank_from_dls(bytes.as_ptr(), bytes.len() as u32, None, out) }
+        unsafe {
+            acacia_audio_midi_bank_from_dls(
+                independent_memory().0,
+                bytes.as_ptr(),
+                bytes.len() as u32,
+                None,
+                out,
+            )
+        }
     });
     assert_eq!(code, StatusCode::Ok);
     Bank(handle)
@@ -182,6 +190,7 @@ fn create(
     // SAFETY: every array is a live slice of the count passed with it.
     unsafe {
         acacia_audio_midi_bank_create(
+            independent_memory().0,
             samples.as_ptr(),
             samples.len() as u32,
             definitions.as_ptr(),
@@ -402,3 +411,6 @@ fn midi_bank_create_copies_definition_arrays_and_shares_pcm_after_source_release
 
 #[path = "midi_bank_errors.rs"]
 mod errors;
+
+#[path = "midi_bank_memory.rs"]
+mod memory;

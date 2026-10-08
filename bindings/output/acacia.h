@@ -3173,8 +3173,8 @@ acacia_status_code acacia_audio_midi_output_schedule(uint64_t id, uint8_t time_k
 acacia_status_code acacia_audio_midi_output_send(uint64_t id, const uint8_t* data, int32_t length, uint64_t* out);
 uint8_t acacia_audio_midi_output_cancel(uint64_t id, uint64_t schedule);
 int32_t acacia_audio_midi_output_clear(uint64_t id);
-acacia_status_code acacia_audio_midi_bank_from_dls(const uint8_t* data, uint32_t length, const acacia_midi_bank_options* limits, uint64_t* out);
-acacia_status_code acacia_audio_midi_bank_create(const uint64_t* samples, uint32_t sample_count, const acacia_midi_instrument* instruments, uint32_t instrument_count, const acacia_midi_region* regions, uint32_t region_count, const uint8_t* names, uint32_t name_bytes, const acacia_midi_bank_options* limits, uint64_t* out);
+acacia_status_code acacia_audio_midi_bank_from_dls(uint64_t memory, const uint8_t* data, uint32_t length, const acacia_midi_bank_options* limits, uint64_t* out);
+acacia_status_code acacia_audio_midi_bank_create(uint64_t memory, const uint64_t* samples, uint32_t sample_count, const acacia_midi_instrument* instruments, uint32_t instrument_count, const acacia_midi_region* regions, uint32_t region_count, const uint8_t* names, uint32_t name_bytes, const acacia_midi_bank_options* limits, uint64_t* out);
 acacia_status_code acacia_audio_midi_bank_info(uint64_t id, acacia_midi_bank_info* out);
 acacia_status_code acacia_audio_midi_bank_sample(uint64_t id, uint32_t index, uint8_t* out_id, uint64_t* out_handle);
 acacia_status_code acacia_audio_midi_bank_instrument(uint64_t id, uint32_t index, acacia_midi_instrument* out);

@@ -12,6 +12,7 @@ use super::*;
 /// count.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_bank_create(
+    memory: u64,
     samples: *const u64,
     sample_count: u32,
     instruments: *const FfiMidiInstrument,
@@ -74,37 +75,52 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_create(
                 ));
             }
         }
-        let clips = samples
+        let memory = crate::ffi::memory::resolve(memory)?;
+        let name_capacity = instruments
             .iter()
-            .map(|handle| {
-                crate::ffi::clip::resolve_audio_clip_handle(*handle).map(|clip| (*clip).clone())
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        let definitions = instruments
-            .iter()
-            .map(|instrument| {
-                let name =
-                    &names[instrument.name_offset as usize..][..instrument.name_length as usize];
-                let name = std::str::from_utf8(name)
-                    .map_err(|_| value::invalid("MIDI instrument name must be UTF-8"))?
-                    .to_owned();
-                let regions = regions[instrument.first_region as usize..]
-                    [..instrument.region_count as usize]
-                    .iter()
-                    .map(|region| resolve_region(*region))
-                    .collect::<Result<Vec<_>, _>>()?;
-                Ok(crate::MidiInstrument {
-                    bank: instrument.bank,
-                    program: instrument.program,
-                    drums: flag(instrument.drums)?,
-                    name,
-                    regions,
-                    articulation: resolve_articulation(instrument.articulation)?,
-                })
-            })
-            .collect::<Result<Vec<_>, StatusCode>>()?;
-        let bank =
-            MidiSampleBank::new(clips, definitions, limits).map_err(status_from_audio_error)?;
+            .map(|instrument| instrument.name_length as usize)
+            .sum();
+        let bytes = crate::midi::bank::storage_bytes(
+            samples.len(),
+            instruments.len(),
+            total_regions as usize,
+            name_capacity,
+        )
+        .map_err(status_from_audio_error)?;
+        let storage = memory
+            .reserve(crate::AudioMemoryCategory::Dsp, bytes)
+            .map_err(status_from_audio_error)?;
+        let mut clips = Vec::with_capacity(samples.len());
+        for handle in samples {
+            let clip = crate::ffi::clip::resolve_audio_clip_handle(*handle)?;
+            if !matches!(clip.data, crate::AudioClipData::Buffer(_)) {
+                return Err(value::invalid("sample banks require resident PCM"));
+            }
+            clips.push((*clip).clone());
+        }
+        let mut definitions = Vec::with_capacity(instruments.len());
+        for instrument in instruments {
+            let name = &names[instrument.name_offset as usize..][..instrument.name_length as usize];
+            let name = std::str::from_utf8(name)
+                .map_err(|_| value::invalid("MIDI instrument name must be UTF-8"))?
+                .to_owned();
+            let mut parsed = Vec::with_capacity(instrument.region_count as usize);
+            for region in
+                &regions[instrument.first_region as usize..][..instrument.region_count as usize]
+            {
+                parsed.push(resolve_region(*region)?);
+            }
+            definitions.push(crate::MidiInstrument {
+                bank: instrument.bank,
+                program: instrument.program,
+                drums: flag(instrument.drums)?,
+                name,
+                regions: parsed,
+                articulation: resolve_articulation(instrument.articulation)?,
+            });
+        }
+        let bank = MidiSampleBank::prepared(&memory, clips, definitions, limits, storage)
+            .map_err(status_from_audio_error)?;
         insert(Entry::Bank(bank))
     })();
     value::write(out, result)

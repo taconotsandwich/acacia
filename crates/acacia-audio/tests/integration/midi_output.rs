@@ -13,6 +13,7 @@ fn bank(rate: u32) -> MidiSampleBank {
         .map(|frame| (frame as f32 * std::f32::consts::TAU / frames as f32).sin() * 0.25)
         .collect::<Vec<_>>();
     MidiSampleBank::new(
+        &acacia_audio::AudioMemory::default(),
         vec![AudioClip::buffered(
             samples.into(),
             rate,

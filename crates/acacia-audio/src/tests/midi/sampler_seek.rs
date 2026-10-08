@@ -21,7 +21,13 @@ fn source(articulation: MidiArticulation, looped: bool) -> MidiSampleBank {
     let mut other = instrument.clone();
     other.program = 1;
     other.regions[0].sample_options.fine_tune_cents = -17.31;
-    MidiSampleBank::new(vec![sample], vec![instrument, other], Default::default()).unwrap()
+    MidiSampleBank::new(
+        &crate::AudioMemory::default(),
+        vec![sample],
+        vec![instrument, other],
+        Default::default(),
+    )
+    .unwrap()
 }
 
 fn file() -> MidiFileTimeline {

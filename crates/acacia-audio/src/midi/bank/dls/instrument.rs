@@ -7,15 +7,16 @@ pub(super) fn read(
     cues: &[u32],
     waves: &[Wave],
     limits: MidiBankOptions,
+    storage: &mut Storage,
 ) -> Result<Vec<MidiInstrument>, AudioError> {
-    let mut instruments = Vec::new();
+    let mut instruments = Vec::with_capacity(count as usize);
     let mut regions_left = limits.max_regions;
     for chunk in Chunks::new(bytes) {
         if let Some((b"ins ", data)) = chunk?.list()? {
             if instruments.len() >= count as usize {
                 return Err(invalid("more DLS instruments than declared"));
             }
-            instruments.push(instrument(data, cues, waves, &mut regions_left)?);
+            instruments.push(instrument(data, cues, waves, &mut regions_left, storage)?);
         }
     }
     if instruments.len() != count as usize {
@@ -29,6 +30,7 @@ fn instrument(
     cues: &[u32],
     waves: &[Wave],
     regions_left: &mut u32,
+    storage: &mut Storage,
 ) -> Result<MidiInstrument, AudioError> {
     let (mut header, mut regions, mut art, mut info) = (None, None, None, None);
     for chunk in Chunks::new(bytes) {
@@ -54,7 +56,8 @@ fn instrument(
     if bank & !0x8000_7f7f != 0 || program > 127 {
         return Err(invalid("invalid DLS instrument locale"));
     }
-    let mut parsed = Vec::new();
+    storage.admit(u64::from(count) * size_of::<MidiRegion>() as u64)?;
+    let mut parsed = Vec::with_capacity(count as usize);
     let mut region_count = 0;
     for chunk in Chunks::new(required(regions)?) {
         match chunk?.list()? {
@@ -84,13 +87,16 @@ fn instrument(
         bank: (((bank >> 8) & 127) * 128 + (bank & 127)) as u16,
         program: program as u8,
         drums: bank & 0x8000_0000 != 0,
-        name: info.map(name).transpose()?.unwrap_or_default(),
+        name: info
+            .map(|bytes| name(bytes, storage))
+            .transpose()?
+            .unwrap_or_default(),
         regions: parsed,
         articulation: art.map(articulation::read).transpose()?.unwrap_or_default(),
     })
 }
 
-fn name(bytes: &[u8]) -> Result<String, AudioError> {
+fn name(bytes: &[u8], storage: &mut Storage) -> Result<String, AudioError> {
     let mut name = None;
     for chunk in Chunks::new(bytes) {
         let chunk = chunk?;
@@ -106,7 +112,22 @@ fn name(bytes: &[u8]) -> Result<String, AudioError> {
     if bytes.len() > 4096 {
         return Err(invalid("DLS instrument name is too long"));
     }
-    Ok(String::from_utf8_lossy(bytes).into_owned())
+    let length = bytes
+        .utf8_chunks()
+        .map(|chunk| chunk.valid().len() + if chunk.invalid().is_empty() { 0 } else { 3 })
+        .sum::<usize>();
+    if length > 4096 {
+        return Err(invalid("DLS instrument name is too long"));
+    }
+    storage.admit(length as u64)?;
+    let mut name = String::with_capacity(length);
+    for chunk in bytes.utf8_chunks() {
+        name.push_str(chunk.valid());
+        if !chunk.invalid().is_empty() {
+            name.push('\u{fffd}');
+        }
+    }
+    Ok(name)
 }
 
 fn region(bytes: &[u8], cues: &[u32], waves: &[Wave]) -> Result<MidiRegion, AudioError> {

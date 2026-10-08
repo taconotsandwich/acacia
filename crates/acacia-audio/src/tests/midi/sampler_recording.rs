@@ -23,7 +23,13 @@ fn sampler_recording_preserves_fractional_playheads_and_future_audio_exactly() {
     instrument.articulation.pitch_envelope_cents = 317.31;
     instrument.articulation.pitch.decay_seconds = 0.1713;
     instrument.articulation.pitch.sustain = 0.37;
-    let bank = MidiSampleBank::new(vec![sample], vec![instrument], Default::default()).unwrap();
+    let bank = MidiSampleBank::new(
+        &crate::AudioMemory::default(),
+        vec![sample],
+        vec![instrument],
+        Default::default(),
+    )
+    .unwrap();
     for key in 60..80 {
         let mut sampler = Sampler::new(
             &crate::AudioMemory::default(),

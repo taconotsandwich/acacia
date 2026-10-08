@@ -41,6 +41,7 @@ fn region() -> MidiRegion {
 
 fn bank(regions: Vec<MidiRegion>, art: MidiArticulation) -> MidiSampleBank {
     MidiSampleBank::new(
+        &crate::AudioMemory::default(),
         vec![AudioClip::buffered(vec![1.0].into(), 100, 1, 1, 0.01)],
         vec![MidiInstrument {
             bank: 0,

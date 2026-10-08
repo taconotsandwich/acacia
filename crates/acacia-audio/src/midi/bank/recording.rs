@@ -85,7 +85,7 @@ impl RecordedBank {
         true
     }
 
-    pub(crate) fn prepare(self) -> Result<MidiSampleBank, AudioError> {
+    pub(crate) fn prepare(self, memory: &AudioMemory) -> Result<MidiSampleBank, AudioError> {
         let limits = MidiBankOptions {
             max_file_bytes: 536_870_912,
             max_decoded_bytes: 536_870_912,
@@ -96,12 +96,31 @@ impl RecordedBank {
         if self.samples.len() > limits.max_samples as usize {
             return Err(invalid("recorded bank has too many samples"));
         }
+        let storage = memory.reserve(
+            AudioMemoryCategory::Dsp,
+            definitions_storage_bytes(
+                self.samples.len(),
+                self.instruments.capacity(),
+                &self.instruments,
+            )?,
+        )?;
         let mut samples: Vec<AudioClip> = Vec::with_capacity(self.samples.len());
+        let mut decoded = 0u64;
         for saved in self.samples {
             if saved.sample_rate == 0 || !(1..=2).contains(&saved.channels) {
                 return Err(invalid("invalid recorded sample format"));
             }
-            let data = if let Some(shared) = saved.shared {
+            let make = |data: Arc<[f32]>| {
+                let frames = data.len() as u64 / u64::from(saved.channels);
+                AudioClip::buffered(
+                    data,
+                    saved.sample_rate,
+                    saved.channels,
+                    frames,
+                    frames as f64 / f64::from(saved.sample_rate),
+                )
+            };
+            let clip = if let Some(shared) = saved.shared {
                 if !saved.samples.is_empty() {
                     return Err(invalid("shared sample also contains PCM"));
                 }
@@ -112,19 +131,17 @@ impl RecordedBank {
                 else {
                     return Err(invalid("shared sample must refer to an earlier sample"));
                 };
-                Arc::clone(data)
+                make(Arc::clone(data))
             } else {
-                Arc::from(saved.samples)
+                decoded = decoded
+                    .checked_add(saved.samples.len() as u64 * 4)
+                    .filter(|bytes| *bytes <= u64::from(limits.max_decoded_bytes))
+                    .ok_or_else(|| invalid("decoded sample-bank memory budget exceeded"))?;
+                let working = (saved.samples.capacity() as u64 + saved.samples.len() as u64) * 4;
+                memory.allocate_clip(working, None, || Ok(make(Arc::from(saved.samples))))?
             };
-            let frames = data.len() as u64 / u64::from(saved.channels);
-            samples.push(AudioClip::buffered(
-                data,
-                saved.sample_rate,
-                saved.channels,
-                frames,
-                frames as f64 / f64::from(saved.sample_rate),
-            ));
+            samples.push(clip);
         }
-        MidiSampleBank::new(samples, self.instruments, limits)
+        MidiSampleBank::prepared(memory, samples, self.instruments, limits, storage)
     }
 }

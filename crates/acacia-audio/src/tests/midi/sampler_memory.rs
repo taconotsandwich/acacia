@@ -121,9 +121,24 @@ fn sampler_replay_restores_into_admitted_storage_and_releases_failed_restore() {
     let captured = serde_json::to_value(BorrowedMidiSampler::capture(&sampler)).unwrap();
     drop(sampler);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
-    memory.set_limit(None, retained).unwrap();
+    let recorded_bank: crate::midi::bank::recording::RecordedBank =
+        serde_json::from_value(captured["bank"].clone()).unwrap();
+    let restored_bank = recorded_bank.prepare(&memory).unwrap();
+    let bank_bytes = memory.usage(None).reserved_bytes - baseline;
+    assert!(bank_bytes > 0);
+    drop(restored_bank);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    let retained = retained + bank_bytes;
     let mut schedule =
         crate::clock::deadline::ReplaySchedule::new(Arc::new(crate::DspClock::new(100)));
+    memory.set_limit(None, retained - 1).unwrap();
+    let recorded: RecordedMidiSampler = serde_json::from_value(captured.clone()).unwrap();
+    assert!(matches!(
+        recorded.prepare(100, &mut schedule, &memory),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    memory.set_limit(None, retained).unwrap();
     let recorded: RecordedMidiSampler = serde_json::from_value(captured.clone()).unwrap();
     let mut restored = recorded.prepare(100, &mut schedule, &memory).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, retained);

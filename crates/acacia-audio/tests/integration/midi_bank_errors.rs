@@ -172,7 +172,13 @@ fn midi_bank_bad_pointers_counts_and_import_limits_leave_handle_unmodified() {
         // SAFETY: `data` is null or `bytes`, with a length no larger than
         // `bytes`.
         let code = unsafe {
-            acacia_audio_midi_bank_from_dls(data, length, Some(&limits), Out::from(&mut out))
+            acacia_audio_midi_bank_from_dls(
+                independent_memory().0,
+                data,
+                length,
+                Some(&limits),
+                Out::from(&mut out),
+            )
         };
         assert_ne!(code, StatusCode::Ok);
         assert_eq!(out, 99);
@@ -193,6 +199,7 @@ fn midi_bank_bad_pointers_counts_and_import_limits_leave_handle_unmodified() {
         // arrays hold the counts passed.
         let code = unsafe {
             acacia_audio_midi_bank_create(
+                independent_memory().0,
                 samples,
                 count,
                 definitions.as_ptr(),
@@ -210,7 +217,13 @@ fn midi_bank_bad_pointers_counts_and_import_limits_leave_handle_unmodified() {
     }
     // SAFETY: `bytes` is a live slice of the length passed with it.
     let code = unsafe {
-        acacia_audio_midi_bank_from_dls(bytes.as_ptr(), bytes.len() as u32, None, Out::null())
+        acacia_audio_midi_bank_from_dls(
+            independent_memory().0,
+            bytes.as_ptr(),
+            bytes.len() as u32,
+            None,
+            Out::null(),
+        )
     };
     assert_eq!(code, StatusCode::InvalidArgument);
     assert_eq!(

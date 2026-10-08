@@ -14,6 +14,7 @@ fn tone_bank() -> MidiSampleBank {
         length_frames: frames,
     });
     MidiSampleBank::new(
+        &crate::AudioMemory::default(),
         vec![AudioClip::buffered(
             samples.into(),
             RATE,
@@ -127,7 +128,12 @@ fn midi_sampler_render_and_seek_cost() {
 fn midi_sampler_external_bank_renders_every_instrument() {
     let path = std::env::var_os("ACACIA_MIDI_DLS_PATH").expect("external DLS bank path");
     let bytes = std::fs::read(path).expect("read external DLS bank");
-    let bank = MidiSampleBank::from_dls(&bytes, MidiBankOptions::default()).unwrap();
+    let bank = MidiSampleBank::from_dls(
+        &crate::AudioMemory::default(),
+        &bytes,
+        MidiBankOptions::default(),
+    )
+    .unwrap();
     let mut audible = 0;
     let mut peak = 0.0_f32;
     for instrument in bank.instruments() {

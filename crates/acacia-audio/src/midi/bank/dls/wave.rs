@@ -8,25 +8,45 @@ pub(super) struct Wave {
     pub options: MidiSampleOptions,
 }
 
-pub(super) fn read_pool(bytes: &[u8], limits: MidiBankOptions) -> Result<Vec<Wave>, AudioError> {
-    let mut waves = Vec::new();
-    let mut decoded = 0u64;
+pub(super) fn count(bytes: &[u8], limits: MidiBankOptions) -> Result<usize, AudioError> {
+    let mut count = 0usize;
     for chunk in Chunks::new(bytes) {
-        let chunk = chunk?;
-        if let Some((b"wave", data)) = chunk.list()? {
-            if waves.len() >= limits.max_samples as usize {
+        if let Some((b"wave", _)) = chunk?.list()? {
+            count += 1;
+            if count > limits.max_samples as usize {
                 return Err(invalid("DLS sample count budget exceeded"));
             }
-            waves.push(read(data, chunk.offset as u32, &mut decoded, limits)?);
         }
     }
-    if waves.is_empty() {
+    if count == 0 {
         return Err(invalid("DLS wave pool is empty"));
     }
-    Ok(waves)
+    Ok(count)
+}
+
+pub(super) fn read_pool(
+    memory: &AudioMemory,
+    bytes: &[u8],
+    count: usize,
+    limits: MidiBankOptions,
+) -> Result<DspBuffer<Wave>, AudioError> {
+    let mut chunks = Chunks::new(bytes);
+    let mut decoded = 0u64;
+    DspBuffer::try_from_fn(count, memory, |_| {
+        loop {
+            let chunk = chunks
+                .next()
+                .transpose()?
+                .ok_or_else(|| invalid("DLS wave pool ended early"))?;
+            if let Some((b"wave", data)) = chunk.list()? {
+                return read(memory, data, chunk.offset as u32, &mut decoded, limits);
+            }
+        }
+    })
 }
 
 fn read(
+    memory: &AudioMemory,
     bytes: &[u8],
     offset: u32,
     decoded: &mut u64,
@@ -67,7 +87,15 @@ fn read(
     options.validate(frames)?;
     // Repackage only the WAV chunks needed by the shared decoder; DLS chunks
     // may arrive in any order, while the WAV reader expects fmt before data.
-    let mut encoded = b"RIFF\0\0\0\0WAVE".to_vec();
+    let encoded_length = 12 + 8 + format.len() + format.len() % 2 + 8 + pcm.len() + pcm.len() % 2;
+    let _encoded_storage = memory.reserve(
+        AudioMemoryCategory::Dsp,
+        2 * encoded_length as u64
+            + size_of::<[usize; 2]>() as u64
+            + size_of::<std::io::Cursor<Arc<[u8]>>>() as u64,
+    )?;
+    let mut encoded = Vec::with_capacity(encoded_length);
+    encoded.extend_from_slice(b"RIFF\0\0\0\0WAVE");
     for (kind, data) in [(b"fmt ", format), (b"data", pcm)] {
         encoded.extend_from_slice(kind);
         encoded.extend_from_slice(&(data.len() as u32).to_le_bytes());
@@ -82,7 +110,11 @@ fn read(
     if decoder.total_frames() != Some(frames) {
         return Err(invalid("DLS sample frame count changed during decoding"));
     }
-    let clip = decode_buffered(&mut decoder, Some(frames))?;
+    let clip = memory.allocate_clip(
+        crate::stream::buffered::working_bytes(frames, 1)?,
+        None,
+        || decode_buffered(&mut decoder, Some(frames)),
+    )?;
     *decoded = retained;
     Ok(Wave {
         offset,

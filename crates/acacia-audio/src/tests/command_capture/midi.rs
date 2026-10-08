@@ -24,6 +24,7 @@ fn bank() -> MidiSampleBank {
         ..Default::default()
     };
     MidiSampleBank::new(
+        &crate::AudioMemory::default(),
         vec![sample.clone(), sample],
         vec![MidiInstrument {
             bank: 0,
@@ -353,6 +354,7 @@ fn midi_checkpoint_retains_shared_pcm_once_and_enforces_its_memory_budget() {
     let weak = std::sync::Arc::downgrade(&data);
     let sample = AudioClip::buffered(data, 48000, 2, 48000, 1.0);
     let source = MidiSampleBank::new(
+        &crate::AudioMemory::default(),
         vec![sample.clone(), sample],
         bank().instruments().to_vec(),
         Default::default(),

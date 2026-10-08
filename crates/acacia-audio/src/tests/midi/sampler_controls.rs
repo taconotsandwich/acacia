@@ -83,6 +83,7 @@ fn bank_select_waits_for_program_change_and_coarse_tuning_selects_regions_before
     second.program = 3;
     second.regions[0].keys = MidiKeyRange { low: 72, high: 72 };
     let bank = MidiSampleBank::new(
+        &crate::AudioMemory::default(),
         vec![AudioClip::buffered(vec![1.0].into(), 100, 1, 1, 0.01)],
         vec![first, second],
         MidiBankOptions::default(),
@@ -124,6 +125,7 @@ fn priority_protects_drum_channel_and_dynamic_allocation_can_steal_it() {
     let mut drums = melodic.clone();
     drums.drums = true;
     let bank = MidiSampleBank::new(
+        &crate::AudioMemory::default(),
         base.samples().to_vec(),
         vec![melodic, drums],
         MidiBankOptions::default(),

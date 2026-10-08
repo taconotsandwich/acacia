@@ -98,6 +98,7 @@ fn bank() -> Handle {
         // zero length.
         unsafe {
             acacia_audio_midi_bank_create(
+                independent_memory().0,
                 &sample,
                 1,
                 &instrument,

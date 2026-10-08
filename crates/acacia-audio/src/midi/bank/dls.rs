@@ -6,7 +6,11 @@ mod riff;
 mod wave;
 use riff::{Chunks, required, set_once, u16_at, u32_at};
 
-pub(super) fn parse(bytes: &[u8], options: MidiBankOptions) -> Result<MidiSampleBank, AudioError> {
+pub(super) fn parse(
+    memory: &AudioMemory,
+    bytes: &[u8],
+    options: MidiBankOptions,
+) -> Result<MidiSampleBank, AudioError> {
     if bytes.len() > options.max_file_bytes as usize {
         return Err(invalid("DLS file byte budget exceeded"));
     }
@@ -39,26 +43,57 @@ pub(super) fn parse(bytes: &[u8], options: MidiBankOptions) -> Result<MidiSample
         ));
     }
     let cue_bytes = riff::records(required(pool_table)?, 8, 4, 4, options.max_samples)?;
-    let cues: Vec<_> = cue_bytes
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|value| u32::from_le_bytes(*value))
-        .collect();
-    let waves = wave::read_pool(required(pool)?, options)?;
+    let pool = required(pool)?;
+    let wave_count = wave::count(pool, options)?;
+    let retained = storage_bytes(wave_count, count as usize, 0, 0)?;
+    let mut storage = Storage {
+        reservation: memory.reserve(AudioMemoryCategory::Dsp, retained)?,
+        bytes: retained,
+    };
+    let cue_words = cue_bytes.as_chunks::<4>().0;
+    let cues = DspBuffer::try_from_fn(cue_words.len(), memory, |index| {
+        Ok(u32::from_le_bytes(cue_words[index]))
+    })?;
+    let waves = wave::read_pool(memory, pool, wave_count, options)?;
     for cue in &cues {
         if waves.binary_search_by_key(cue, |wave| wave.offset).is_err() {
             return Err(invalid("DLS pool cue does not point to a wave boundary"));
         }
     }
-    let instruments = instrument::read(required(instruments)?, count, &cues, &waves, options)?;
-    MidiSampleBank::new(
-        waves.into_iter().map(|wave| wave.clip).collect(),
+    let instruments = instrument::read(
+        required(instruments)?,
+        count,
+        &cues,
+        &waves,
+        options,
+        &mut storage,
+    )?;
+    MidiSampleBank::prepared(
+        memory,
+        waves.iter().map(|wave| wave.clip.clone()).collect(),
         instruments,
         options,
+        storage.reservation,
     )
 }
 
 fn unsupported(reason: &'static str) -> AudioError {
     AudioError::UnsupportedFormat(reason.into())
+}
+
+struct Storage {
+    reservation: MemoryReservation,
+    bytes: u64,
+}
+
+impl Storage {
+    fn admit(&mut self, bytes: u64) -> Result<(), AudioError> {
+        let next = self
+            .bytes
+            .checked_add(bytes)
+            .ok_or_else(|| invalid("DLS metadata capacity overflow"))?;
+        self.reservation.grow_to(next)?;
+        self.bytes = next;
+        Ok(())
+    }
 }

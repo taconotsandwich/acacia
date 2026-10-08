@@ -5,11 +5,16 @@ use crate::{
 use proptest::prelude::*;
 
 #[path = "dls_fixtures.rs"]
-mod fixtures;
+pub(super) mod fixtures;
 use fixtures::*;
 
 fn load(bytes: &[u8]) -> MidiSampleBank {
-    MidiSampleBank::from_dls(bytes, MidiBankOptions::default()).unwrap()
+    MidiSampleBank::from_dls(
+        &crate::AudioMemory::default(),
+        bytes,
+        MidiBankOptions::default(),
+    )
+    .unwrap()
 }
 
 fn patch_u32(bytes: &mut [u8], chunk: &[u8; 4], field: usize, value: u32) {
@@ -183,7 +188,11 @@ fn hybrid_banks_follow_the_level_one_regions_and_articulation() {
     assert_eq!(bank.instruments()[0].articulation.pan, 0.5);
     let only_level_two = collection(&[regions[1].clone()], &art, &[0], &wave(8, &[128; 4], &[]));
     assert!(matches!(
-        MidiSampleBank::from_dls(&only_level_two, MidiBankOptions::default()),
+        MidiSampleBank::from_dls(
+            &crate::AudioMemory::default(),
+            &only_level_two,
+            MidiBankOptions::default()
+        ),
         Err(AudioError::UnsupportedFormat(_))
     ));
 }
@@ -193,7 +202,12 @@ fn truncations_bad_counts_and_invalid_pool_references_fail_cleanly() {
     let bytes = simple();
     for length in 0..bytes.len() {
         assert!(
-            MidiSampleBank::from_dls(&bytes[..length], MidiBankOptions::default()).is_err(),
+            MidiSampleBank::from_dls(
+                &crate::AudioMemory::default(),
+                &bytes[..length],
+                MidiBankOptions::default()
+            )
+            .is_err(),
             "length {length}"
         );
     }
@@ -214,13 +228,25 @@ fn truncations_bad_counts_and_invalid_pool_references_fail_cleanly() {
         let mut bad = bytes.clone();
         patch_u32(&mut bad, name, field, value);
         assert!(
-            MidiSampleBank::from_dls(&bad, MidiBankOptions::default()).is_err(),
+            MidiSampleBank::from_dls(
+                &crate::AudioMemory::default(),
+                &bad,
+                MidiBankOptions::default()
+            )
+            .is_err(),
             "{name:?} {field} {value}"
         );
     }
     let duplicate_format = wave(8, &[128; 4], &chunk(b"fmt ", &[0; 16]));
     let bad = collection(&[region(0, &[], &[])], &[], &[0], &duplicate_format);
-    assert!(MidiSampleBank::from_dls(&bad, MidiBankOptions::default()).is_err());
+    assert!(
+        MidiSampleBank::from_dls(
+            &crate::AudioMemory::default(),
+            &bad,
+            MidiBankOptions::default()
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -236,14 +262,14 @@ fn budgets_and_invalid_sample_or_articulation_records_are_rejected() {
             ..Default::default()
         },
     ] {
-        assert!(MidiSampleBank::from_dls(&bytes, options).is_err());
+        assert!(MidiSampleBank::from_dls(&crate::AudioMemory::default(), &bytes, options).is_err());
     }
     let options = MidiBankOptions {
         max_decoded_bytes: 16,
         ..Default::default()
     };
     assert_eq!(
-        MidiSampleBank::from_dls(&bytes, options)
+        MidiSampleBank::from_dls(&crate::AudioMemory::default(), &bytes, options)
             .unwrap()
             .decoded_bytes(),
         16
@@ -259,7 +285,14 @@ fn budgets_and_invalid_sample_or_articulation_records_are_rejected() {
             &[0],
             &wave(8, &[128; 4], &[]),
         );
-        assert!(MidiSampleBank::from_dls(&bad, MidiBankOptions::default()).is_err());
+        assert!(
+            MidiSampleBank::from_dls(
+                &crate::AudioMemory::default(),
+                &bad,
+                MidiBankOptions::default()
+            )
+            .is_err()
+        );
     }
     for connections in [
         vec![(0, 0, 0x206, 0, i32::MAX)],
@@ -273,7 +306,14 @@ fn budgets_and_invalid_sample_or_articulation_records_are_rejected() {
             &[0],
             &wave(8, &[128; 4], &[]),
         );
-        assert!(MidiSampleBank::from_dls(&bad, MidiBankOptions::default()).is_err());
+        assert!(
+            MidiSampleBank::from_dls(
+                &crate::AudioMemory::default(),
+                &bad,
+                MidiBankOptions::default()
+            )
+            .is_err()
+        );
     }
 }
 
@@ -281,9 +321,9 @@ proptest! {
     #[test]
     fn malformed_nested_chunks_never_panic(data in proptest::collection::vec(any::<u8>(),0..2048)) {
         let bytes = chunk(b"RIFF",&[b"DLS ".as_slice(),&data].concat());
-        let _ = MidiSampleBank::from_dls(&bytes,MidiBankOptions::default());
+        let _ = MidiSampleBank::from_dls(&crate::AudioMemory::default(), &bytes,MidiBankOptions::default());
         let nested = collection(&[list(b"rgn ",&data)],&[],&[0],&wave(8,&[128;4],&[]));
-        let _ = MidiSampleBank::from_dls(&nested,MidiBankOptions::default());
+        let _ = MidiSampleBank::from_dls(&crate::AudioMemory::default(), &nested,MidiBankOptions::default());
     }
 }
 #[test]
@@ -291,8 +331,12 @@ proptest! {
 fn midi_dls_external_bank_import() {
     let path = std::env::var_os("ACACIA_MIDI_DLS_PATH").expect("external DLS bank path");
     let bytes = std::fs::read(path).expect("read external DLS bank");
-    let bank = MidiSampleBank::from_dls(&bytes, MidiBankOptions::default())
-        .expect("import external DLS bank");
+    let bank = MidiSampleBank::from_dls(
+        &crate::AudioMemory::default(),
+        &bytes,
+        MidiBankOptions::default(),
+    )
+    .expect("import external DLS bank");
     assert!(!bank.samples().is_empty());
     assert!(!bank.instruments().is_empty());
     eprintln!(

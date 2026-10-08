@@ -8,8 +8,9 @@ public class MidiSamplerTests
 {
     private static MidiSampleBank Bank()
     {
+        using var memory = AudioMemory.Create();
         using var sample = AudioClipAsset.Buffered([0.25f, -0.25f, 0.5f, -0.5f], channels: 1);
-        return MidiSampleBank.Create([sample.Asset], [new MidiInstrument
+        return MidiSampleBank.Create(memory, [sample.Asset], [new MidiInstrument
         {
             Regions = [new MidiRegion { SampleOptions = new() { LoopRegion = new(0, 4) } }],
         }]);

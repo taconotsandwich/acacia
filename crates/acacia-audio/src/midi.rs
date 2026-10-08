@@ -1,5 +1,5 @@
 mod backend;
-mod bank;
+pub(crate) mod bank;
 mod decoder;
 mod file;
 mod input;

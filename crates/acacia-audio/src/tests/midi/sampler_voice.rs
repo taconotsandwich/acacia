@@ -42,6 +42,7 @@ fn send(audio: &AudioState, voice: VoiceId, bytes: &[u8], sample: u64) {
 
 fn instrument() -> MidiSampleBank {
     MidiSampleBank::new(
+        &crate::AudioMemory::default(),
         vec![AudioClip::buffered(
             vec![1.0].into(),
             48000,

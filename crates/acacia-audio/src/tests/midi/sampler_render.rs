@@ -33,6 +33,7 @@ fn valid_extreme_pitch_settings_remain_finite_at_large_resampling_ratios() {
     region.sample_options.root_key = 0;
     region.sample_options.fine_tune_cents = 32767.0;
     let bank = MidiSampleBank::new(
+        &crate::AudioMemory::default(),
         vec![AudioClip::buffered(
             vec![1.0].into(),
             u32::MAX,
@@ -180,6 +181,7 @@ fn note_pitch_and_loop_cursor_advance_at_source_rate_with_live_bend() {
     let mut instruments = base.instruments().to_vec();
     instruments[0].regions = vec![region];
     let bank = MidiSampleBank::new(
+        &crate::AudioMemory::default(),
         vec![AudioClip::buffered(vec![1.0; 8].into(), 100, 1, 8, 0.08)],
         instruments,
         MidiBankOptions::default(),

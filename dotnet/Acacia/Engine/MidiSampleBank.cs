@@ -8,21 +8,23 @@ public sealed unsafe class MidiSampleBank : IDisposable
     internal MidiHandle Handle => _handle;
     private MidiSampleBank(ulong id) => _handle = new(id);
 
-    public static MidiSampleBank FromDls(ReadOnlySpan<byte> bytes, MidiBankOptions? options = null)
+    public static MidiSampleBank FromDls(AudioMemory memory, ReadOnlySpan<byte> bytes, MidiBankOptions? options = null)
     {
+        ArgumentNullException.ThrowIfNull(memory);
         var limits = (options ?? new MidiBankOptions()).ToNative();
         ulong id;
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_midi_bank_from_dls((IntPtr)data,(uint)bytes.Length,
+            AudioInterop.Check(NativeMethods.acacia_audio_midi_bank_from_dls(memory.RequireHandle(), (IntPtr)data,(uint)bytes.Length,
                 (IntPtr)(&limits),(IntPtr)(&id)), "DLS sample-bank loading failed");
         return new(id);
     }
 
-    public static MidiSampleBank Create(IReadOnlyList<AudioClipAsset> samples,
+    public static MidiSampleBank Create(AudioMemory memory, IReadOnlyList<AudioClipAsset> samples,
         IReadOnlyList<MidiInstrument> instruments, MidiBankOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(samples);
         ArgumentNullException.ThrowIfNull(instruments);
+        ArgumentNullException.ThrowIfNull(memory);
         var limits = (options ?? new MidiBankOptions()).ToNative();
         if (samples.Count == 0 || samples.Count > limits.MaxSamples) throw new ArgumentOutOfRangeException(nameof(samples));
         if (instruments.Count == 0 || instruments.Count > limits.MaxInstruments) throw new ArgumentOutOfRangeException(nameof(instruments));
@@ -62,7 +64,7 @@ public sealed unsafe class MidiSampleBank : IDisposable
         fixed (FfiMidiInstrument* definition = definitions)
         fixed (FfiMidiRegion* region = nativeRegions)
         fixed (byte* name = text)
-            AudioInterop.Check(NativeMethods.acacia_audio_midi_bank_create((IntPtr)clips,(uint)handles.Length,
+            AudioInterop.Check(NativeMethods.acacia_audio_midi_bank_create(memory.RequireHandle(), (IntPtr)clips,(uint)handles.Length,
                 (IntPtr)definition,(uint)definitions.Length,(IntPtr)region,(uint)nativeRegions.Length,
                 (IntPtr)name,(uint)text.Length,(IntPtr)(&limits),(IntPtr)(&id)), "MIDI sample-bank creation failed");
         return new(id);

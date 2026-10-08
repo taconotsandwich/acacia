@@ -4,6 +4,9 @@ use super::*;
 #[path = "dls.rs"]
 mod dls;
 
+#[path = "bank_memory.rs"]
+mod memory;
+
 fn clip() -> AudioClip {
     AudioClip::buffered(Arc::from(vec![0.25; 64]), 48_000, 1, 64, 64.0 / 48_000.0)
 }
@@ -54,6 +57,7 @@ fn bank_preserves_layers_and_finds_distinct_bank_program_and_drum_locales() {
     drums.drums = true;
     drums.regions[0].key_group = 1;
     let bank = MidiSampleBank::new(
+        &crate::AudioMemory::default(),
         vec![clip()],
         vec![drums, melodic, instrument()],
         MidiBankOptions::default(),
@@ -81,12 +85,26 @@ fn shared_sample_allocations_are_budgeted_once_and_clones_keep_the_bank_alive() 
         max_decoded_bytes: 256,
         ..Default::default()
     };
-    let bank = MidiSampleBank::new(vec![sample, second], vec![instrument()], options).unwrap();
+    let bank = MidiSampleBank::new(
+        &crate::AudioMemory::default(),
+        vec![sample, second],
+        vec![instrument()],
+        options,
+    )
+    .unwrap();
     assert_eq!(bank.decoded_bytes(), 256);
     let clone = bank.clone();
     drop(bank);
     assert_eq!(clone.samples()[1].sample_bytes(), 256);
-    assert!(MidiSampleBank::new(vec![clip(), clip()], vec![instrument()], options).is_err());
+    assert!(
+        MidiSampleBank::new(
+            &crate::AudioMemory::default(),
+            vec![clip(), clip()],
+            vec![instrument()],
+            options
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -119,7 +137,13 @@ fn bad_pcm_references_ranges_loops_and_duplicate_locales_fail_before_use() {
         },
     ] {
         assert!(
-            MidiSampleBank::new(vec![bad], vec![instrument()], MidiBankOptions::default()).is_err()
+            MidiSampleBank::new(
+                &crate::AudioMemory::default(),
+                vec![bad],
+                vec![instrument()],
+                MidiBankOptions::default()
+            )
+            .is_err()
         );
     }
     let bad_regions = [
@@ -178,6 +202,7 @@ fn bad_pcm_references_ranges_loops_and_duplicate_locales_fail_before_use() {
         instrument.regions = vec![bad];
         assert!(
             MidiSampleBank::new(
+                &crate::AudioMemory::default(),
                 vec![valid.clone()],
                 vec![instrument],
                 MidiBankOptions::default()
@@ -187,6 +212,7 @@ fn bad_pcm_references_ranges_loops_and_duplicate_locales_fail_before_use() {
     }
     assert!(
         MidiSampleBank::new(
+            &crate::AudioMemory::default(),
             vec![valid],
             vec![instrument(), instrument()],
             MidiBankOptions::default()
@@ -207,6 +233,7 @@ fn region_articulation_and_bank_budgets_are_validated() {
     });
     assert!(
         MidiSampleBank::new(
+            &crate::AudioMemory::default(),
             vec![clip()],
             vec![instrument.clone()],
             MidiBankOptions::default()
@@ -244,10 +271,23 @@ fn region_articulation_and_bank_budgets_are_validated() {
             ..Default::default()
         },
     ] {
-        assert!(MidiSampleBank::new(vec![clip()], vec![instrument.clone()], options).is_err());
+        assert!(
+            MidiSampleBank::new(
+                &crate::AudioMemory::default(),
+                vec![clip()],
+                vec![instrument.clone()],
+                options
+            )
+            .is_err()
+        );
     }
-    let bank =
-        MidiSampleBank::new(vec![clip()], vec![instrument], MidiBankOptions::default()).unwrap();
+    let bank = MidiSampleBank::new(
+        &crate::AudioMemory::default(),
+        vec![clip()],
+        vec![instrument],
+        MidiBankOptions::default(),
+    )
+    .unwrap();
     assert_eq!(
         bank.instruments()[0].regions[0]
             .articulation

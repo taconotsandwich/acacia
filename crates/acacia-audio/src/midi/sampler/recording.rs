@@ -121,7 +121,7 @@ impl RecordedMidiSampler {
         memory: &crate::AudioMemory,
     ) -> Result<Box<Sampler>, AudioError> {
         self.validate(rate)?;
-        let bank = self.bank.prepare()?;
+        let bank = self.bank.prepare(memory)?;
         let cursor = self
             .cursor
             .map(|cursor| cursor.prepare(self.elapsed, self.keyed_off, memory))

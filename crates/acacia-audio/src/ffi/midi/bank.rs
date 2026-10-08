@@ -44,6 +44,7 @@ fn options(limits: In<'_, FfiMidiBankOptions>) -> Result<MidiBankOptions, Status
 /// `data` must hold `length` readable bytes, or be null for zero length.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_bank_from_dls(
+    memory: u64,
     data: *const u8,
     length: u32,
     limits: In<'_, FfiMidiBankOptions>,
@@ -60,7 +61,9 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_from_dls(
         // SAFETY: the caller passes `data` as readable for `length` bytes, as
         // this export's contract states.
         let bytes = unsafe { abi::slice(data, length) }.map_err(|err| report("data", err))?;
-        let bank = MidiSampleBank::from_dls(bytes, limits).map_err(status_from_audio_error)?;
+        let memory = crate::ffi::memory::resolve(memory)?;
+        let bank =
+            MidiSampleBank::from_dls(&memory, bytes, limits).map_err(status_from_audio_error)?;
         insert(Entry::Bank(bank))
     });
     value::write(out, result)

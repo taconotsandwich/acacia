@@ -1,5 +1,5 @@
-use crate::{AudioClip, AudioClipData, AudioError};
-use std::collections::BTreeMap;
+use crate::memory::{MemoryReservation, arc_storage_bytes, buffer::DspBuffer};
+use crate::{AudioClip, AudioClipData, AudioError, AudioMemory, AudioMemoryCategory};
 use std::sync::Arc;
 
 mod articulation;
@@ -142,12 +142,24 @@ pub struct MidiInstrument {
     pub articulation: MidiArticulation,
 }
 
-#[derive(Debug)]
 struct Data {
     samples: Vec<AudioClip>,
     sample_sources: Vec<usize>,
     instruments: Vec<MidiInstrument>,
     decoded_bytes: u64,
+    _owner: AudioMemory,
+    _storage: MemoryReservation,
+}
+
+impl std::fmt::Debug for Data {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Data")
+            .field("samples", &self.samples)
+            .field("sample_sources", &self.sample_sources)
+            .field("instruments", &self.instruments)
+            .field("decoded_bytes", &self.decoded_bytes)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -158,15 +170,19 @@ impl MidiSampleBank {
     /// builds without the `wav` feature return UnsupportedFormat. Unknown
     /// extension chunks and Level 2 paths in hybrid banks are skipped;
     /// instruments without any Level 1 region are rejected.
-    pub fn from_dls(bytes: &[u8], options: MidiBankOptions) -> Result<Self, AudioError> {
+    pub fn from_dls(
+        memory: &AudioMemory,
+        bytes: &[u8],
+        options: MidiBankOptions,
+    ) -> Result<Self, AudioError> {
         options.validate()?;
         #[cfg(feature = "wav")]
         {
-            dls::parse(bytes, options)
+            dls::parse(memory, bytes, options)
         }
         #[cfg(not(feature = "wav"))]
         {
-            let _ = bytes;
+            let _ = (memory, bytes);
             Err(AudioError::UnsupportedFormat(
                 "DLS loading requires the wav feature".into(),
             ))
@@ -176,9 +192,21 @@ impl MidiSampleBank {
     /// Validate and own a bank outside the render thread. Instrument regions
     /// may overlap for layering. PCM shared by sample slots is counted once.
     pub fn new(
+        memory: &AudioMemory,
+        samples: Vec<AudioClip>,
+        instruments: Vec<MidiInstrument>,
+        options: MidiBankOptions,
+    ) -> Result<Self, AudioError> {
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, 0)?;
+        Self::prepared(memory, samples, instruments, options, storage)
+    }
+
+    pub(crate) fn prepared(
+        memory: &AudioMemory,
         samples: Vec<AudioClip>,
         mut instruments: Vec<MidiInstrument>,
         options: MidiBankOptions,
+        mut storage: MemoryReservation,
     ) -> Result<Self, AudioError> {
         options.validate()?;
         if samples.is_empty()
@@ -190,40 +218,44 @@ impl MidiSampleBank {
                 "sample or instrument count is empty or exceeds its budget",
             ));
         }
-        let mut seen = BTreeMap::new();
-        let mut sample_sources = Vec::with_capacity(samples.len());
-        let mut decoded_bytes = 0u64;
-        for (index, clip) in samples.iter().enumerate() {
-            let AudioClipData::Buffer(data) = &clip.data else {
-                return Err(invalid("sample banks require resident PCM"));
+        storage.grow_to(definitions_storage_bytes(
+            samples.capacity(),
+            instruments.capacity(),
+            &instruments,
+        )?)?;
+        for clip in &samples {
+            validate_sample(clip)?;
+        }
+        let mut order = DspBuffer::try_from_fn(samples.len(), memory, |index| {
+            let AudioClipData::Buffer(data) = &samples[index].data else {
+                unreachable!()
             };
-            if !clip.load_type_matches_data()
-                || clip.sample_rate == 0
-                || !(1..=2).contains(&clip.channels)
-                || data.is_empty()
-                || data.len() % usize::from(clip.channels) != 0
-                || (data.len() / usize::from(clip.channels)) as u64 != clip.frames
-                || !clip.duration.is_finite()
-                || clip.duration < 0.0
-            {
-                return Err(invalid(
-                    "sample PCM must have a consistent mono or stereo format",
-                ));
-            }
-            let source = *seen
-                .entry((data.as_ptr() as usize, data.len()))
-                .or_insert(index);
-            sample_sources.push(source);
-            if source == index {
+            Ok((data.as_ptr() as usize, data.len(), index))
+        })?;
+        order.sort_unstable();
+        let mut sample_sources = vec![0; samples.len()];
+        let mut previous = None;
+        let mut decoded_bytes = 0u64;
+        for &(pointer, length, index) in order.iter() {
+            if let Some((_, first)) = previous.filter(|(key, _)| *key == (pointer, length)) {
+                sample_sources[index] = first;
+            } else {
+                let clip = &samples[index];
                 decoded_bytes = decoded_bytes
                     .checked_add(clip.sample_bytes())
                     .filter(|bytes| *bytes <= u64::from(options.max_decoded_bytes))
                     .ok_or_else(|| invalid("decoded sample-bank memory budget exceeded"))?;
+                let AudioClipData::Buffer(data) = &clip.data else {
+                    unreachable!()
+                };
                 if data.iter().any(|value| !value.is_finite()) {
                     return Err(invalid("sample PCM must contain finite samples"));
                 }
+                sample_sources[index] = index;
+                previous = Some(((pointer, length), index));
             }
         }
+        drop(order);
         let mut region_count = 0usize;
         for instrument in &instruments {
             if instrument.bank > 16_383
@@ -259,11 +291,14 @@ impl MidiSampleBank {
         {
             return Err(invalid("instrument bank/program locales must be unique"));
         }
+        memory.admit(&samples)?;
         Ok(Self(Arc::new(Data {
             samples,
             sample_sources,
             instruments,
             decoded_bytes,
+            _owner: memory.clone(),
+            _storage: storage,
         })))
     }
 
@@ -289,6 +324,71 @@ impl MidiSampleBank {
             .ok()?;
         Some(&self.0.instruments[index])
     }
+}
+
+fn definitions_storage_bytes(
+    samples: usize,
+    capacity: usize,
+    instruments: &[MidiInstrument],
+) -> Result<u64, AudioError> {
+    let (regions, names) =
+        instruments
+            .iter()
+            .try_fold((0usize, 0usize), |(regions, names), instrument| {
+                Ok::<_, AudioError>((
+                    regions
+                        .checked_add(instrument.regions.capacity())
+                        .ok_or_else(|| invalid("sample-bank region capacity overflow"))?,
+                    names
+                        .checked_add(instrument.name.capacity())
+                        .ok_or_else(|| invalid("sample-bank name capacity overflow"))?,
+                ))
+            })?;
+    storage_bytes(samples, capacity, regions, names)
+}
+
+pub(crate) fn storage_bytes(
+    samples: usize,
+    instruments: usize,
+    regions: usize,
+    names: usize,
+) -> Result<u64, AudioError> {
+    [
+        (samples, size_of::<AudioClip>() + size_of::<usize>()),
+        (instruments, size_of::<MidiInstrument>()),
+        (regions, size_of::<MidiRegion>()),
+        (names, 1),
+    ]
+    .into_iter()
+    .try_fold(
+        arc_storage_bytes::<Data>() as u64,
+        |total, (count, width)| {
+            (count as u64)
+                .checked_mul(width as u64)
+                .and_then(|bytes| total.checked_add(bytes))
+                .ok_or_else(|| invalid("sample-bank metadata size overflow"))
+        },
+    )
+}
+
+fn validate_sample(clip: &AudioClip) -> Result<(), AudioError> {
+    let AudioClipData::Buffer(data) = &clip.data else {
+        return Err(invalid("sample banks require resident PCM"));
+    };
+    if !clip.load_type_matches_data()
+        || clip.sample_rate == 0
+        || !(1..=2).contains(&clip.channels)
+        || data.is_empty()
+        || data.len() % usize::from(clip.channels) != 0
+        || (data.len() / usize::from(clip.channels)) as u64 != clip.frames
+        || !clip.duration.is_finite()
+        || clip.duration < 0.0
+    {
+        return Err(invalid(
+            "sample PCM must have a consistent mono or stereo format",
+        ));
+    }
+    Ok(())
 }
 
 fn locale(instrument: &MidiInstrument) -> (bool, u16, u8) {
