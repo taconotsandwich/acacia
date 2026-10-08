@@ -95,7 +95,7 @@ impl AudioState {
         self.effect(handle)?
             .values
             .get(index)
-            .map(crate::dsp::DspValue::borrowed)
+            .map(crate::PreparedDspValue::borrowed)
     }
 
     pub fn reset_effect_cost(&self, handle: EffectHandle) -> Result<(), AudioError> {
@@ -262,7 +262,8 @@ impl AudioState {
         debug_assert!(slot < MAX_EFFECTS);
         let control = effect
             .as_ref()
-            .map(|effect| EffectControl::from_effect(effect.effect()));
+            .map(|effect| EffectControl::from_effect(effect.effect(), &self.memory()))
+            .transpose()?;
         self.command_sink().send(AudioCommand::SetVoiceEffect {
             voice_id: voice,
             slot,
@@ -305,7 +306,7 @@ impl AudioState {
             .as_ref()
             .expect("validated effect")
             .clamp_value(index, value.into())?
-            .into_owned();
+            .prepare(&self.memory())?;
         self.command_sink()
             .send(AudioCommand::SetVoiceEffectParam {
                 voice_id: voice,

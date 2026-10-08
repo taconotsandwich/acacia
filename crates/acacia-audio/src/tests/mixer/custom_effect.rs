@@ -9,6 +9,7 @@ use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::*;
 
 mod native_processors;
+mod parameter_memory;
 mod typed_parameters;
 
 /// Multiplies the signal by its one parameter.
@@ -286,7 +287,11 @@ fn a_custom_effect_is_built_for_the_live_output_and_tuned_like_a_built_in() {
     assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 1);
     let control = h.mixer.effect(slot).unwrap();
     assert_eq!(control.parameters.as_ref(), Scale::PARAMS);
-    assert_eq!(control.values, [crate::dsp::DspValue::Float(1.0)]);
+    assert_eq!(control.values.len(), 1);
+    assert_eq!(
+        control.values[0].borrowed(),
+        crate::dsp::DspValue::Float(1.0)
+    );
     assert_eq!(h.render(), 1.0);
 
     h.mixer.set_effect_param(slot, 0, 0.5).unwrap();

@@ -151,7 +151,7 @@ fn a_data_command_for_a_finished_voice_is_still_reclaimed_off_thread() {
         voice_id: voice,
         slot: 0,
         index: 3,
-        value: DspValue::Data(vec![4].into()),
+        value: DspValue::from(&[4][..]).prepare(&audio.memory()).unwrap(),
     };
     let operations = measure_memory_operations(|| engine.apply_command(command).unwrap());
     assert_eq!(operations.allocations, 0);

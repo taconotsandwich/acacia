@@ -1,6 +1,9 @@
 use crate::AudioError;
 use std::borrow::Cow;
 
+mod prepared;
+pub use prepared::PreparedDspValue;
+
 /// Maximum copied data payload per parameter. Processors reserve their storage
 /// when constructed; parameter updates must not allocate on the render thread.
 pub const MAX_DSP_DATA_BYTES: usize = 65_536;

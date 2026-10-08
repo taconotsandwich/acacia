@@ -27,12 +27,15 @@ pub struct EffectControl {
     pub kind: DspEffectKind,
     pub bypass: bool,
     pub parameters: Arc<[DspParam]>,
-    pub values: Vec<DspValue<'static>>,
+    pub values: Vec<crate::PreparedDspValue>,
 }
 
 impl EffectControl {
-    pub(crate) fn from_effect(effect: &dyn DspEffect) -> Self {
-        Self {
+    pub(crate) fn from_effect(
+        effect: &dyn DspEffect,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, AudioError> {
+        Ok(Self {
             automation: (0..effect.params().len())
                 .map(|_| Default::default())
                 .collect(),
@@ -47,10 +50,10 @@ impl EffectControl {
                     effect
                         .param(i)
                         .unwrap_or_else(|| effect.params()[i].default_value())
-                        .into_owned()
+                        .prepare(memory)
                 })
-                .collect(),
-        }
+                .collect::<Result<_, _>>()?,
+        })
     }
     pub(crate) fn automation_bounds(&self, index: usize) -> Result<(f32, f32), AudioError> {
         let (min, max, _) = self
@@ -235,7 +238,10 @@ impl AudioMixer {
                         resources.sample_rate,
                         &state.memory(),
                     )?;
-                    *control = Some(EffectControl::from_effect(processor.as_ref()));
+                    *control = Some(EffectControl::from_effect(
+                        processor.as_ref(),
+                        &state.memory(),
+                    )?);
                 }
                 Ok(BusInfo {
                     automation: Default::default(),

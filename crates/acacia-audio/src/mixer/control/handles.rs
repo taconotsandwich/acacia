@@ -87,7 +87,7 @@ impl AudioMixer {
         self.effect(handle)?
             .values
             .get(index)
-            .map(crate::dsp::DspValue::borrowed)
+            .map(crate::PreparedDspValue::borrowed)
     }
 
     /// Start new cost windows for every bus and its effects. Signal meters and

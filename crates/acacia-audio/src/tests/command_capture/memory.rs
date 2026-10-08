@@ -1,5 +1,56 @@
 use super::*;
 
+#[test]
+fn replay_effect_data_updates_admit_to_the_replay_owner_before_dispatch() {
+    for on_voice in [false, true] {
+        let mut run = Run::new();
+        let capture = run.audio.capture_commands(Default::default()).unwrap();
+        let value = DspValue::from(&[7; 16][..])
+            .prepare(&run.audio.memory())
+            .unwrap();
+        let command = if on_voice {
+            AudioCommand::SetVoiceEffectParam {
+                voice_id: VoiceId(0),
+                slot: 0,
+                index: 0,
+                value,
+            }
+        } else {
+            AudioCommand::SetBusEffectParam {
+                bus: BusId(0),
+                slot: 0,
+                index: 0,
+                value,
+            }
+        };
+        run.audio.try_send(command).unwrap();
+        run.render(32);
+        capture.stop();
+        let log = capture.snapshot();
+        assert_eq!(log.status.unavailable, 0);
+        let log: AudioCommandCaptureLog =
+            serde_json::from_slice(&serde_json::to_vec(&log).unwrap()).unwrap();
+        let memory = AudioMemory::default();
+        let mut replay = AudioCommandReplay::new(log.clone(), &memory).unwrap();
+        let baseline = memory.usage(None).reserved_bytes;
+        memory.set_limit(None, baseline).unwrap();
+        assert!(matches!(
+            replay.render(&mut [0.0; 64]),
+            Err(AudioError::MemoryBudget { available: 0, .. })
+        ));
+        assert_eq!(replay.position_frames(), 0);
+        drop(replay);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+        memory.set_limit(None, u64::MAX).unwrap();
+        let mut replay = AudioCommandReplay::new(log, &memory).unwrap();
+        let mut output = [1.0; 64];
+        assert_eq!(replay.render(&mut output).unwrap(), 32);
+        assert_eq!(output, [0.0; 64]);
+        drop(replay);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+}
+
 fn captured_envelope(initial: bool) -> (AudioCommandCaptureLog, Vec<f32>) {
     let mut run = Run::new();
     let mut control = AudioMixer::new(&run.audio, &AudioConfig::default()).unwrap();

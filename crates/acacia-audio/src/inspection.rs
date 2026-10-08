@@ -296,7 +296,7 @@ pub(crate) fn effect_snapshot(
             .zip(&effect.values)
             .map(|(descriptor, value)| AudioEffectParameterInspection {
                 descriptor: descriptor.clone(),
-                value: value.clone(),
+                value: value.borrowed().into_owned(),
             })
             .collect(),
     }

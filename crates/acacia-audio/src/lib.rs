@@ -198,6 +198,7 @@ pub use devices::{
 };
 pub use dsp::{
     DspEffect, DspEffectConfig, DspEffectKind, DspParam, DspParamKind, DspSnapshotError, DspValue,
+    PreparedDspValue,
 };
 pub use error::AudioError;
 pub use event::{

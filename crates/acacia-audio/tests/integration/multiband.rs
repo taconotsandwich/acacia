@@ -47,7 +47,7 @@ fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
         let AudioCommand::SetBusEffectParam { index, value, .. } = rx.recv().unwrap() else {
             panic!("high band parameter command");
         };
-        assert!(effect.set_param(index, value));
+        assert!(effect.set_param(index, value.borrowed()));
         assert_eq!(
             effect
                 .effect()

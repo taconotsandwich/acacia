@@ -39,7 +39,8 @@ impl AudioMixer {
         let index = self.bus_index(bus)?;
         let mirror = effect
             .as_ref()
-            .map(|effect| EffectControl::from_effect(effect.as_ref()));
+            .map(|effect| EffectControl::from_effect(effect.as_ref(), &self.memory))
+            .transpose()?;
         let mut held = Vec::new();
         if let (Some(effect), Some(mirror)) = (effect.as_mut(), mirror.as_ref()) {
             for (param, base) in mirror.values.iter().enumerate() {
@@ -116,7 +117,7 @@ impl AudioMixer {
             .as_ref()
             .expect("validated effect")
             .clamp_value(index, value.into())?
-            .into_owned();
+            .prepare(&self.memory)?;
         let effective = if let Some(base) = value.float() {
             self.clamp_effect_value(
                 bus,

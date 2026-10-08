@@ -128,7 +128,7 @@ impl MixerEngine {
                 {
                     effect.set_param(index, value.borrowed());
                 }
-                if matches!(value, crate::dsp::DspValue::Data(_)) {
+                if value.owns_data() {
                     self.reclaimer.defer(Reclaim::Command(command));
                 }
             }
@@ -141,7 +141,7 @@ impl MixerEngine {
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     voice.effects.set_param(slot, index, value.borrowed());
                 }
-                if matches!(value, crate::dsp::DspValue::Data(_)) {
+                if value.owns_data() {
                     self.reclaimer.defer(Reclaim::Command(command));
                 }
             }

@@ -139,7 +139,9 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
         voice_id: VoiceId(0),
         slot: 0,
         index: 0,
-        value: crate::DspValue::Data(vec![7; 1024].into()),
+        value: crate::DspValue::from(&[7; 1024][..])
+            .prepare(&audio.memory())
+            .unwrap(),
     };
     begin(&rx, &mut mixer);
     audio.try_send(oversized).unwrap();

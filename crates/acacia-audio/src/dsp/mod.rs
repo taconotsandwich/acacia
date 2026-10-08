@@ -49,7 +49,9 @@ pub use tremolo::Tremolo;
 pub const MAX_CHANNELS: usize = crate::MAX_AUDIO_CHANNELS;
 
 pub(crate) mod parameter;
-pub use parameter::{DspParam, DspParamKind, DspValue, MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
+pub use parameter::{
+    DspParam, DspParamKind, DspValue, MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS, PreparedDspValue,
+};
 
 /// Every effect the audio stack has or will have; the config tag and the
 /// managed `AudioEffectType` enum mirror it.

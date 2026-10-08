@@ -11,6 +11,8 @@ macro_rules! value_commands {
             UpdateVoice { source_rotation: Option<glam::Quat>, voice_id: VoiceId, listeners: crate::ListenerSelection,
                 volume: f32, playback_rate: f32, pan: f32, spatial: Option<crate::SpatialParams> },
             SetVoiceMixMatrix { voice_id: VoiceId, matrix: Option<crate::ChannelMixMatrix> },
+            SetVoiceEffectParam { voice_id: VoiceId, slot: usize, index: usize, value: crate::DspValue<'static> },
+            SetBusEffectParam { bus: BusId, slot: usize, index: usize, value: crate::DspValue<'static> },
             $($name { $($field: $ty),* },)*
             Playback { playback: Box<super::source::RecordedPlayback> },
             Prepared { command: Box<super::RecordedPreparedCommand> },
@@ -32,6 +34,8 @@ macro_rules! value_commands {
             UpdateVoice { source_rotation: &'a Option<glam::Quat>, voice_id: &'a VoiceId, listeners: &'a crate::ListenerSelection,
                 volume: &'a f32, playback_rate: &'a f32, pan: &'a f32, spatial: &'a Option<crate::PreparedSpatialParams> },
             SetVoiceMixMatrix { voice_id: &'a VoiceId, matrix: Option<&'a crate::ChannelMixMatrix> },
+            SetVoiceEffectParam { voice_id: &'a VoiceId, slot: &'a usize, index: &'a usize, value: crate::DspValue<'a> },
+            SetBusEffectParam { bus: &'a BusId, slot: &'a usize, index: &'a usize, value: crate::DspValue<'a> },
             $($name { $($field: &'a $ty),* },)*
             Playback { playback: Box<super::source::BorrowedPlayback<'a>> },
             Prepared { command: Box<super::prepared::BorrowedPrepared<'a>> },
@@ -50,6 +54,8 @@ macro_rules! value_commands {
                 AudioCommand::SetVoiceSpatial { voice_id, spatial } => BorrowedCommand::SetVoiceSpatial { voice_id, spatial },
                 AudioCommand::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial } => BorrowedCommand::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial },
                 AudioCommand::SetVoiceMixMatrix { voice_id, matrix } => BorrowedCommand::SetVoiceMixMatrix { voice_id, matrix: matrix.as_deref() },
+                AudioCommand::SetVoiceEffectParam { voice_id, slot, index, value } => BorrowedCommand::SetVoiceEffectParam { voice_id, slot, index, value: value.borrowed() },
+                AudioCommand::SetBusEffectParam { bus, slot, index, value } => BorrowedCommand::SetBusEffectParam { bus, slot, index, value: value.borrowed() },
                 $(AudioCommand::$name { $($field),* } => BorrowedCommand::$name { $($field),* },)*
                 other @ (AudioCommand::SetBusAnalyzer { .. } | AudioCommand::SetVoiceAnalyzer { .. }) =>
                     match super::RecordedAnalyzerCommand::capture(other) {
@@ -95,6 +101,8 @@ macro_rules! value_commands {
                     Self::SetVoiceSpatial { voice_id, spatial } => AudioCommand::SetVoiceSpatial { voice_id, spatial: spatial.prepare(&context.graphs.memory)? },
                     Self::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial } => AudioCommand::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial: spatial.map(|spatial| spatial.prepare(&context.graphs.memory)).transpose()? },
                     Self::SetVoiceMixMatrix { voice_id, matrix } => AudioCommand::SetVoiceMixMatrix { voice_id, matrix: matrix.map(|matrix| crate::PreparedMixMatrix::new(matrix, &context.graphs.memory)).transpose()? },
+                    Self::SetVoiceEffectParam { voice_id, slot, index, value } => AudioCommand::SetVoiceEffectParam { voice_id, slot, index, value: value.prepare(&context.graphs.memory)? },
+                    Self::SetBusEffectParam { bus, slot, index, value } => AudioCommand::SetBusEffectParam { bus, slot, index, value: value.prepare(&context.graphs.memory)? },
                     $(Self::$name { $($field),* } => AudioCommand::$name { $($field),* },)*
                     Self::Playback { playback } => return playback.prepare(layout, rate, context),
                     Self::Prepared { command } => return command.prepare(rate, &mut context.schedule, &context.graphs.memory),
@@ -142,9 +150,7 @@ value_commands! {
     SetVoiceSend { voice_id: VoiceId, send: crate::VoiceSend },
     SetVoiceReverbLevel { voice_id: VoiceId, level: f32 },
     MoveEffect { target: crate::EffectTarget, slot: usize, position: usize },
-    SetVoiceEffectParam { voice_id: VoiceId, slot: usize, index: usize, value: crate::DspValue<'static> },
     SetVoiceEffectBypass { voice_id: VoiceId, slot: usize, bypass: bool },
-    SetBusEffectParam { bus: BusId, slot: usize, index: usize, value: crate::DspValue<'static> },
     SetBusEffectBypass { bus: BusId, slot: usize, bypass: bool },
     SetBusSend { source: BusId, target: BusId, level: f32, tap: crate::SendTap },
     SetVcaVolume { vca: u32, volume: f32, fade: Fade },

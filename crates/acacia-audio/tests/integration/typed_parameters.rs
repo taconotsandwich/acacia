@@ -54,14 +54,15 @@ fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_unto
                 .unwrap()
         };
         let effect: FfiAudioEffectHandle = effect.into();
+        let memory = audio.memory();
         let mut world = World::new();
         world.insert_resource(audio);
         world.insert_resource(mixer);
-        enter_world(&mut world, |_| check(effect)).expect("no world is bound");
+        enter_world(&mut world, |_| check(effect, &memory)).expect("no world is bound");
     }
 }
 
-fn check(effect: FfiAudioEffectHandle) {
+fn check(effect: FfiAudioEffectHandle, memory: &acacia_audio::AudioMemory) {
     assert_eq!(acacia_audio_effect_get_param_count(effect), 4);
     for (index, name) in ["gain", "steps", "enabled", "curve"]
         .into_iter()
@@ -151,6 +152,29 @@ fn check(effect: FfiAudioEffectHandle) {
         1
     );
     assert_eq!(bytes, [1, 4, 5]);
+    let baseline = memory.usage(None).reserved_bytes;
+    let owner = super::support::runtime_memory();
+    assert_eq!(
+        acacia_audio_set_memory_limit(owner.0, -1, baseline),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        // SAFETY: the array is readable for the length passed with it.
+        unsafe { acacia_audio_effect_set_param_data(effect, 3, [7; 3].as_ptr(), 3) },
+        StatusCode::PoolFull
+    );
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    assert_eq!(
+        // SAFETY: `bytes` is writable for the capacity passed with it.
+        unsafe { acacia_audio_effect_get_param_data(effect, 3, 0, bytes.as_mut_ptr(), 3) },
+        3
+    );
+    assert_eq!(bytes, [3, 4, 5]);
+    assert_eq!(
+        acacia_audio_set_memory_limit(owner.0, -1, u64::MAX),
+        StatusCode::Ok
+    );
+    bytes[0] = 1;
     assert_eq!(
         // SAFETY: the array is readable for the length passed with it.
         unsafe { acacia_audio_effect_set_param_data(effect, 3, [0; 17].as_ptr(), 17) },

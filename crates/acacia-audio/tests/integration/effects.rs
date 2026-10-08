@@ -102,7 +102,7 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
         matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffect { voice_id, slot: 0, .. } if voice_id == voice)
     );
     assert!(
-        matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffectParam { voice_id, index: 0, value, .. } if voice_id == voice && value == (-6.0206).into())
+        matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffectParam { voice_id, index: 0, value, .. } if voice_id == voice && value.borrowed() == (-6.0206).into())
     );
     while rx.try_recv().is_ok() {}
 
@@ -215,7 +215,7 @@ fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
         let AudioCommand::SetBusEffectParam { value, .. } = rx.recv().unwrap() else {
             panic!("parameter command")
         };
-        assert_eq!(value, (-6.0).into());
+        assert_eq!(value.borrowed(), (-6.0).into());
         assert_eq!(
             acacia_audio_effect_set_param(slot, 0, f32::NAN),
             StatusCode::InvalidArgument

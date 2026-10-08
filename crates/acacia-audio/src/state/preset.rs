@@ -61,7 +61,7 @@ impl AudioState {
             for (index, value) in values.into_iter().enumerate() {
                 effect.set_param(index, value.into());
             }
-            let mut control = EffectControl::from_effect(effect.effect());
+            let mut control = EffectControl::from_effect(effect.effect(), &self.memory())?;
             control.bypass = preset.bypass;
             prepared.controls[slot] = Some(control);
             prepared.chain.install(slot, Some(effect));
