@@ -240,3 +240,53 @@ fn replacement_preserves_an_already_released_voice() {
     assert_eq!(output, [0.0; 4]);
     assert!(monitor.read().state.is_terminal());
 }
+
+#[test]
+fn graph_budget_refusal_preserves_playback_and_releases_replacement_after_reclamation() {
+    let old = constant(0.25, 3, "old");
+    let new = constant(0.75, 0, "new");
+    let (mut audio, mut mixer, rx) = engine();
+    let voice = audio.play(&old, &PlayOptions::default()).unwrap();
+    apply(&mut mixer, &rx);
+    let memory = audio.memory();
+    memory.admit(new.0.clips()).unwrap();
+    let retained = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, retained).unwrap();
+    assert!(matches!(
+        audio.replace_graph(voice, &new, 4, Fade::NONE),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    assert_eq!(
+        audio.graph_replacement_state(voice).unwrap(),
+        GraphReplacementState::Idle
+    );
+    assert!(rx.is_empty());
+    audio
+        .set_graph_value(voice, "old", GraphValue::Float(0.5), 2)
+        .unwrap();
+    let mut opening = [0.0; 4];
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        render(&mut mixer, &mut opening);
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(opening, [0.25, 0.25, 0.125, 0.125]);
+    memory.set_limit(None, u64::MAX).unwrap();
+    audio.replace_graph(voice, &new, 4, Fade::NONE).unwrap();
+    let overlap = memory.usage(None).reserved_bytes;
+    assert!(overlap > retained);
+    let mut ending = [0.0; 4];
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        apply(&mut mixer, &rx);
+        render(&mut mixer, &mut ending);
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(ending, [0.75; 4]);
+    assert_eq!(
+        audio.graph_replacement_state(voice).unwrap(),
+        GraphReplacementState::Complete
+    );
+    assert_eq!(memory.usage(None).reserved_bytes, overlap);
+    assert_eq!(mixer.drain_reclaims(), 1);
+    assert!(memory.usage(None).reserved_bytes < overlap);
+}

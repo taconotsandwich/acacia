@@ -209,26 +209,29 @@ impl Program {
         memory: &crate::AudioMemory,
         clips: &mut ClipFactory<'_>,
     ) -> Result<GraphRenderer, crate::AudioError> {
-        let input_values = self.input_values.clone();
-        let nodes = self
-            .nodes
-            .iter()
-            .map(|node| {
-                Ok(Node {
-                    inputs: node.inputs.clone(),
-                    outputs: node.outputs.clone(),
-                    state: node_state(
-                        node.id,
-                        &node.kind,
-                        self.rate,
-                        &self.clips,
-                        &self.input_names,
-                        clips,
-                        memory,
-                    )?,
-                })
+        let nodes = DspBuffer::try_from_fn(self.nodes.len(), memory, |index| {
+            let node = &self.nodes[index];
+            Ok(Node {
+                inputs: DspBuffer::copy_from(&node.inputs, memory)?,
+                outputs: DspBuffer::copy_from(&node.outputs, memory)?,
+                state: node_state(
+                    node.id,
+                    &node.kind,
+                    self.rate,
+                    &self.clips,
+                    &self.input_names,
+                    clips,
+                    memory,
+                )?,
             })
-            .collect::<Result<Box<[_]>, crate::AudioError>>()?;
+        })?;
+        let order = DspBuffer::copy_from(&self.order, memory)?;
+        let delays = DspBuffer::copy_from(&self.delays, memory)?;
+        let values = DspBuffer::copy_from(&self.values, memory)?;
+        let input_values = DspBuffer::copy_from(&self.input_values, memory)?;
+        let input_signals = DspBuffer::try_from_fn(self.layout.inputs.len(), memory, |index| {
+            Ok(self.layout.inputs[index].signal)
+        })?;
         let (pending, control) = controls::PendingControls::new(
             self.options.control_capacity as usize,
             &self.layout.inputs,
@@ -238,11 +241,11 @@ impl Program {
             recording_assets: Arc::new(super::GraphAssets::new(self, &nodes)),
             id: control.id,
             nodes,
-            order: self.order.clone(),
-            delays: self.delays.clone(),
-            values: self.values.clone(),
+            order,
+            delays,
+            values,
             input_values,
-            input_signals: self.layout.inputs.iter().map(|pin| pin.signal).collect(),
+            input_signals,
             output: self.output,
             completion: self.completion,
             channels: self.channels,
@@ -342,7 +345,9 @@ fn node_state(
         Kind::Math { operation } => NodeState::Math(*operation),
         Kind::Greater => NodeState::Greater,
         Kind::Select { .. } => NodeState::Select,
-        Kind::Delay { signal, frames } => NodeState::Delay(delay::History::new(*signal, *frames)),
+        Kind::Delay { signal, frames } => {
+            NodeState::Delay(delay::History::new(*signal, *frames, memory)?)
+        }
         Kind::OnStart => NodeState::OnStart(false),
         Kind::Interval { seconds } => NodeState::Interval {
             period: (f64::from(*seconds) * f64::from(rate)).round().max(1.0),

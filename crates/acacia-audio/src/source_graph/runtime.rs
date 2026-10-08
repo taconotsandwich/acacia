@@ -1,4 +1,5 @@
 use super::{GraphError, GraphSignal, GraphValue, SourceGraphDefinition, SourceGraphNodeKind};
+use crate::memory::buffer::DspBuffer;
 use crate::{AudioClip, DspEffect, GraphMath};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -70,8 +71,8 @@ impl From<GraphValue> for Sample {
 
 #[derive(Debug)]
 struct Node {
-    inputs: Box<[Option<usize>]>,
-    outputs: Box<[usize]>,
+    inputs: DspBuffer<Option<usize>>,
+    outputs: DspBuffer<usize>,
     state: NodeState,
 }
 
@@ -122,12 +123,12 @@ pub struct GraphRenderer {
     pub(crate) program: Arc<prepare::Program>,
     pub(crate) recording_assets: Arc<GraphAssets>,
     pub(crate) id: u64,
-    nodes: Box<[Node]>,
-    order: Box<[usize]>,
-    delays: Box<[usize]>,
-    values: Box<[Sample]>,
-    input_values: Box<[Sample]>,
-    input_signals: Box<[GraphSignal]>,
+    nodes: DspBuffer<Node>,
+    order: DspBuffer<usize>,
+    delays: DspBuffer<usize>,
+    values: DspBuffer<Sample>,
+    input_values: DspBuffer<Sample>,
+    input_signals: DspBuffer<GraphSignal>,
     output: usize,
     completion: Option<usize>,
     channels: usize,
@@ -141,3 +142,7 @@ pub struct GraphRenderer {
 fn finite(value: f32) -> f32 {
     if value.is_finite() { value } else { 0.0 }
 }
+
+#[cfg(test)]
+#[path = "../tests/source_graph_memory.rs"]
+mod memory_tests;

@@ -1,4 +1,6 @@
 use super::{GraphSignal, Sample};
+use crate::memory::buffer::DspBuffer;
+use crate::{AudioError, AudioMemory};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
@@ -13,7 +15,7 @@ pub(super) struct RecordedHistory<M = Vec<u32>> {
 pub(super) struct History {
     signal: GraphSignal,
     channels: usize,
-    samples: Box<[u32]>,
+    samples: DspBuffer<u32>,
     cursor: usize,
 }
 
@@ -54,17 +56,28 @@ impl History {
         Ok(())
     }
 
-    pub(super) fn new(signal: GraphSignal, frames: u32) -> Self {
+    pub(super) fn new(
+        signal: GraphSignal,
+        frames: u32,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
         let channels = match signal {
             GraphSignal::Audio { channels } => usize::from(channels),
             _ => 1,
         };
-        Self {
+        let count = (frames as usize)
+            .checked_mul(channels)
+            .filter(|count| *count != 0 && channels <= crate::MAX_AUDIO_CHANNELS)
+            .ok_or(AudioError::InvalidParameter {
+                name: "source graph delay",
+                reason: "frames and channels must form a nonempty addressable history",
+            })?;
+        Ok(Self {
             signal,
             channels,
-            samples: vec![0; frames as usize * channels].into_boxed_slice(),
+            samples: DspBuffer::filled(count, 0, memory)?,
             cursor: 0,
-        }
+        })
     }
 
     pub(super) fn read(&self) -> Sample {
