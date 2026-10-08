@@ -37,28 +37,30 @@ fn total_budget_rejects_bank_admission_and_preserves_live_limits() {
             unsafe { acacia_audio_bank_create(b"limited".as_ptr(), 7, out) }
         })
         .unwrap();
+        let initial = usage(-1);
+        let baseline = initial.reserved_bytes;
         let insert = || {
             // SAFETY: the name is readable for 4 bytes.
             unsafe { acacia_audio_bank_insert_asset(id, b"tone".as_ptr(), 4, asset) }
         };
-        assert_eq!(set_limit(-1, 15), StatusCode::Ok);
+        assert_eq!(set_limit(-1, baseline + 15), StatusCode::Ok);
         assert_eq!(insert(), StatusCode::PoolFull);
-        assert_eq!(usage(-1).reserved_bytes, 0);
+        assert_eq!(usage(-1).reserved_bytes, baseline);
         assert_eq!(usage(-1).rejected_allocations, 1);
         assert_eq!(usage(samples).rejected_allocations, 1);
-        assert_eq!(set_limit(-1, 16), StatusCode::Ok);
+        assert_eq!(set_limit(-1, baseline + 16), StatusCode::Ok);
         assert_eq!(insert(), StatusCode::Ok);
-        assert_eq!(usage(-1).reserved_bytes, 16);
+        assert_eq!(usage(-1).reserved_bytes, baseline + 16);
         assert_eq!(usage(samples).reserved_bytes, 16);
-        assert_eq!(set_limit(-1, 15), StatusCode::PoolFull);
-        assert_eq!(usage(-1).limit_bytes, 16);
+        assert_eq!(set_limit(-1, baseline + 15), StatusCode::PoolFull);
+        assert_eq!(usage(-1).limit_bytes, baseline + 16);
         assert_eq!(set_limit(samples, 15), StatusCode::PoolFull);
         assert_eq!(usage(samples).limit_bytes, u64::MAX);
         assert_eq!(acacia_audio_bank_unload(id), StatusCode::Ok);
-        assert_eq!(usage(-1).reserved_bytes, 16);
+        assert_eq!(usage(-1).reserved_bytes, baseline + 16);
         release_asset_handle(asset).unwrap();
-        assert_eq!(usage(-1).reserved_bytes, 0);
-        assert_eq!(usage(-1).peak_bytes, 16);
+        assert_eq!(usage(-1).reserved_bytes, baseline);
+        assert_eq!(usage(-1).peak_bytes, initial.peak_bytes.max(baseline + 16));
     })
     .expect("no world is bound");
 }
@@ -86,8 +88,9 @@ fn memory_category_and_pointer_validation_leave_output_and_limits_unchanged() {
         assert_eq!(set_limit(5, 0), StatusCode::InvalidArgument);
         for category in -1..=4 {
             assert_eq!(usage(category).limit_bytes, u64::MAX);
-            assert_eq!(set_limit(category, 4096), StatusCode::Ok);
-            assert_eq!(usage(category).limit_bytes, 4096);
+            let limit = usage(category).reserved_bytes + 4096;
+            assert_eq!(set_limit(category, limit), StatusCode::Ok);
+            assert_eq!(usage(category).limit_bytes, limit);
         }
     })
     .expect("no world is bound");
