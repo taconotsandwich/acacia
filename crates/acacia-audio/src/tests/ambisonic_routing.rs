@@ -7,7 +7,12 @@ fn routing(
     selection: ListenerSelection,
     input: [f32; 4],
 ) -> [f32; 2] {
-    let mut prepared = PreparedAmbisonic::new(options, &SpeakerLayout::stereo()).unwrap();
+    let mut prepared = PreparedAmbisonic::new(
+        options,
+        &SpeakerLayout::stereo(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let mut output = [0.0; 2];
     let memory = crate::test_allocation::measure_memory_operations(|| {
         prepared.configure(&listeners, selection, None);

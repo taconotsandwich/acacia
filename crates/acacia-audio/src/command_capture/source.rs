@@ -114,11 +114,11 @@ impl RecordedVoiceStart {
         let ambisonic = self
             .ambisonic
             .map(|(options, rotation)| {
-                let mut prepared = crate::PreparedAmbisonic::new(options, layout)?;
+                let mut prepared = crate::PreparedAmbisonic::new(options, layout, memory)?;
                 crate::channels::ambisonics::normalize_rotation(rotation)?;
                 prepared.options = options;
                 prepared.source_rotation = rotation;
-                Ok::<_, AudioError>(Box::new(prepared))
+                Ok::<_, AudioError>(prepared)
             })
             .transpose()?;
         Ok(VoiceStart {

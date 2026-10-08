@@ -55,12 +55,23 @@ pub struct PreparedAmbisonic {
     pub(crate) gain: f32,
     filter: crate::spatial::occlusion::OcclusionFilter,
     paths: paths::SoundfieldPaths,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl PreparedAmbisonic {
-    pub fn new(options: AmbisonicOptions, output: &SpeakerLayout) -> Result<Self, AudioError> {
-        Ok(Self {
-            options: options.validate()?,
+    pub fn new(
+        options: AmbisonicOptions,
+        output: &SpeakerLayout,
+        memory: &crate::AudioMemory,
+    ) -> Result<Box<Self>, AudioError> {
+        let options = options.validate()?;
+        let matrix_bytes = (2 * output.channels() * 4 + 16) * size_of::<f32>();
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            (size_of::<Self>() + matrix_bytes) as u64,
+        )?;
+        Ok(Box::new(Self {
+            options,
             source_rotation: Quat::IDENTITY,
             decoder: AmbisonicFormat::Ambix.decoding_matrix(output)?,
             matrix: ChannelMixMatrix::new(
@@ -71,7 +82,8 @@ impl PreparedAmbisonic {
             gain: 0.0,
             filter: Default::default(),
             paths: paths::SoundfieldPaths::new()?,
-        })
+            _storage: storage,
+        }))
     }
 
     pub(crate) fn output_channels(&self) -> usize {
@@ -206,3 +218,7 @@ impl PreparedAmbisonic {
 #[cfg(test)]
 #[path = "../tests/ambisonic_routing.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/ambisonic_memory.rs"]
+mod memory_tests;

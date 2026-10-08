@@ -18,7 +18,11 @@ impl AudioState {
         let output = self
             .mix_layout()
             .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));
-        Ok(Some(Box::new(PreparedAmbisonic::new(options, &output)?)))
+        Ok(Some(PreparedAmbisonic::new(
+            options,
+            &output,
+            &self.memory(),
+        )?))
     }
 
     pub fn voice_ambisonic_options(

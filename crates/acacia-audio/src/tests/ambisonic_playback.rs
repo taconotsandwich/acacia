@@ -323,9 +323,14 @@ fn raw_ambisonic_commands_validate_source_and_output_width_without_realtime_drop
             clip_sample_rate: 48_000,
             clip_channels: channels,
             start: VoiceStart {
-                ambisonic: Some(Box::new(
-                    PreparedAmbisonic::new(Default::default(), &layout).unwrap(),
-                )),
+                ambisonic: Some(
+                    PreparedAmbisonic::new(
+                        Default::default(),
+                        &layout,
+                        &crate::AudioMemory::default(),
+                    )
+                    .unwrap(),
+                ),
                 ..Default::default()
             },
         };
