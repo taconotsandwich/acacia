@@ -47,34 +47,32 @@ impl RecordedSnapshotMix {
         Ok(())
     }
 
-    pub(super) fn prepare(self, schedule: &mut ReplaySchedule) -> Result<SnapshotMix, AudioError> {
-        let layers = self
-            .layers
-            .into_iter()
-            .map(|layer| {
-                let ramps = layer
-                    .ramps
-                    .into_iter()
-                    .map(|ramp| {
-                        Ok(SnapshotRamp {
-                            from_weight: ramp.from_weight,
-                            to_weight: ramp.to_weight,
-                            start_at: schedule.time(ramp.start_at)?,
-                            duration_samples: ramp.duration_samples,
-                            shape: ramp.shape,
-                        })
+    pub(super) fn prepare(
+        self,
+        schedule: &mut ReplaySchedule,
+        memory: &crate::AudioMemory,
+    ) -> Result<SnapshotMix, AudioError> {
+        self.validate()?;
+        let layers = self.layers.into_iter().map(|layer| {
+            SnapshotLayer::new(
+                layer.volume_db,
+                layer.ramps.into_iter().map(|ramp| {
+                    Ok(SnapshotRamp {
+                        from_weight: ramp.from_weight,
+                        to_weight: ramp.to_weight,
+                        start_at: schedule.time(ramp.start_at)?,
+                        duration_samples: ramp.duration_samples,
+                        shape: ramp.shape,
                     })
-                    .collect::<Result<_, AudioError>>()?;
-                Ok(SnapshotLayer {
-                    volume_db: layer.volume_db,
-                    ramps,
-                })
-            })
-            .collect::<Result<_, AudioError>>()?;
-        Ok(SnapshotMix {
-            layers,
-            enabled: self.enabled,
-        })
+                }),
+                memory,
+            )
+        });
+        let mut mix = SnapshotMix::new(layers, memory)?;
+        if !self.enabled {
+            mix.disable();
+        }
+        Ok(mix)
     }
 }
 
@@ -181,8 +179,12 @@ impl RecordedTimedCommand {
             }
             Self::SetBusSnapshot { bus, mix } => AudioCommand::SetBusSnapshot {
                 bus,
-                mix: mix.prepare(schedule)?,
+                mix: mix.prepare(schedule, memory)?,
             },
         })
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/command_capture/snapshot_memory.rs"]
+mod memory_tests;

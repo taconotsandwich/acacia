@@ -37,24 +37,22 @@ impl AudioMixer {
         config: Option<&DspEffectConfig>,
     ) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
-        let mirror = effect
+        let mut mirror = effect
             .as_ref()
             .map(|effect| EffectControl::from_effect(effect.as_ref(), &self.memory))
             .transpose()?;
-        let mut held = Vec::new();
-        if let (Some(effect), Some(mirror)) = (effect.as_mut(), mirror.as_ref()) {
+        if let (Some(effect), Some(mirror)) = (effect.as_mut(), mirror.as_mut()) {
             for (param, base) in mirror.values.iter().enumerate() {
                 let Some(base) = base.float() else { continue };
                 let value = self.snapshot_effect_value(bus, slot, param, base);
                 effect.set_param(param, value.into());
                 if value != base {
-                    held.push((
-                        param,
+                    mirror.snapshot_values[param] = Some(
                         effect
                             .param(param)
                             .and_then(|value| value.float())
                             .unwrap_or(value),
-                    ));
+                    );
                 }
             }
         }
@@ -92,16 +90,6 @@ impl AudioMixer {
         self.queue_impulse_response(bus, slot, config);
         #[cfg(not(feature = "convolution"))]
         let _ = config;
-        self.snapshots
-            .applied_effects
-            .retain(|&(id, effect_slot, _), _| id != bus.0 || effect_slot != slot);
-        // The effect starts at these snapshot values; recording them brings
-        // the base back when the snapshot ends before the next update.
-        for (param, value) in held {
-            self.snapshots
-                .applied_effects
-                .insert((bus.0, slot, param), value);
-        }
         Ok(())
     }
 
@@ -140,15 +128,11 @@ impl AudioMixer {
             .as_mut()
             .expect("validated effect slot")
             .values[index] = value;
-        if let Some(value) = snapshot_value
-            && self
-                .snapshots
-                .applied_effects
-                .contains_key(&(bus.0, slot, index))
-        {
-            self.snapshots
-                .applied_effects
-                .insert((bus.0, slot, index), value);
+        let effect = self.buses[bus_index].effects[slot]
+            .as_mut()
+            .expect("validated effect slot");
+        if effect.snapshot_values[index].is_some() {
+            effect.snapshot_values[index] = snapshot_value;
         }
         Ok(())
     }

@@ -75,16 +75,24 @@ fn graph() -> Box<BusGraph> {
     graph.buses[1].gain_automation = curve(0.9, 0.37);
     graph.buses[1].fade = FadeState::new_transition(0.1, 0.91, 531, FadeShape::EaseIn);
     graph.vcas[0].fade = FadeState::new_transition(0.3, 0.73, 791, FadeShape::SCurve);
-    graph.buses[1].snapshot = SnapshotMix::new(vec![SnapshotLayer {
-        volume_db: -6.3,
-        ramps: vec![SnapshotRamp {
-            from_weight: 0.1,
-            to_weight: 0.83,
-            start_at: 17.into(),
-            duration_samples: 719,
-            shape: FadeShape::EaseOut,
-        }],
-    }]);
+    graph.buses[1].snapshot = SnapshotMix::new(
+        std::iter::once_with(|| {
+            SnapshotLayer::new(
+                -6.3,
+                [Ok(SnapshotRamp {
+                    from_weight: 0.1,
+                    to_weight: 0.83,
+                    start_at: 17.into(),
+                    duration_samples: 719,
+                    shape: FadeShape::EaseOut,
+                })]
+                .into_iter(),
+                &crate::AudioMemory::default(),
+            )
+        }),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     graph.buses[1].modulators[0] = Some(ModulatorState::new(Modulator::volume(
         ModulatorSource::Random {
             min: 0.53,

@@ -1,3 +1,7 @@
+use crate::memory::{MemoryReservation, arc_storage_bytes, buffer::DspBuffer};
+use crate::{AudioError, AudioMemory, AudioMemoryCategory};
+use std::sync::Arc;
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct SnapshotRamp {
     pub from_weight: f32,
@@ -35,26 +39,93 @@ impl SnapshotRamp {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, PartialEq, serde::Serialize)]
 pub struct SnapshotLayer {
     pub volume_db: f32,
-    pub ramps: Vec<SnapshotRamp>,
+    #[serde(serialize_with = "serialize_ramps")]
+    pub ramps: DspBuffer<SnapshotRamp>,
 }
 
-/// Prepared on the control thread, ordered by ascending snapshot priority.
-/// Each layer owns its envelopes; replacing it defers reclamation off-thread.
-#[derive(Debug, Clone, PartialEq, Default, serde::Serialize)]
+fn serialize_ramps<S: serde::Serializer>(
+    ramps: &DspBuffer<SnapshotRamp>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serde::Serialize::serialize(&ramps[..], serializer)
+}
+
+impl SnapshotLayer {
+    pub(crate) fn new(
+        volume_db: f32,
+        mut ramps: impl ExactSizeIterator<Item = Result<SnapshotRamp, AudioError>>,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        Ok(Self {
+            volume_db,
+            ramps: DspBuffer::try_from_fn(ramps.len(), memory, |_| {
+                ramps.next().expect("exact ramp count")
+            })?,
+        })
+    }
+}
+
+#[derive(Debug)]
+struct Layers {
+    values: DspBuffer<SnapshotLayer>,
+    _storage: MemoryReservation,
+}
+
+#[derive(Debug, Clone, Default)]
 pub struct SnapshotMix {
-    pub layers: Vec<SnapshotLayer>,
+    layers: Option<Arc<Layers>>,
     pub(crate) enabled: bool,
 }
 
+impl PartialEq for SnapshotMix {
+    fn eq(&self, other: &Self) -> bool {
+        self.enabled == other.enabled && self.layers() == other.layers()
+    }
+}
+
+impl serde::Serialize for SnapshotMix {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut output = serializer.serialize_struct("SnapshotMix", 2)?;
+        output.serialize_field("layers", self.layers())?;
+        output.serialize_field("enabled", &self.enabled)?;
+        output.end()
+    }
+}
+
 impl SnapshotMix {
-    pub(crate) fn new(layers: Vec<SnapshotLayer>) -> Self {
-        Self {
+    pub(crate) fn new(
+        mut layers: impl ExactSizeIterator<Item = Result<SnapshotLayer, AudioError>>,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let layers = if layers.len() == 0 {
+            None
+        } else {
+            let storage = memory.reserve(
+                AudioMemoryCategory::Dsp,
+                arc_storage_bytes::<Layers>() as u64,
+            )?;
+            let values = DspBuffer::try_from_fn(layers.len(), memory, |_| {
+                layers.next().expect("exact layer count")
+            })?;
+            Some(Arc::new(Layers {
+                values,
+                _storage: storage,
+            }))
+        };
+        Ok(Self {
             layers,
             enabled: true,
-        }
+        })
+    }
+
+    pub fn layers(&self) -> &[SnapshotLayer] {
+        self.layers
+            .as_ref()
+            .map_or(&[], |layers| &layers.values[..])
     }
 
     pub(crate) fn disable(&mut self) {
@@ -62,7 +133,7 @@ impl SnapshotMix {
     }
 
     pub(crate) fn valid(&self) -> bool {
-        self.layers.iter().all(|layer| {
+        self.layers().iter().all(|layer| {
             layer.volume_db.is_finite()
                 && layer.ramps.iter().all(|ramp| {
                     (0.0..=1.0).contains(&ramp.from_weight) && (0.0..=1.0).contains(&ramp.to_weight)
@@ -76,12 +147,12 @@ impl SnapshotMix {
         }
         // Covered layers still advance. A delayed tempo command must not
         // retime their fades after the renderer has crossed the boundary.
-        for ramp in self.layers.iter().flat_map(|layer| &layer.ramps) {
+        for ramp in self.layers().iter().flat_map(|layer| &layer.ramps) {
             if ramp.start_at.dsp_sample() <= sample {
                 ramp.start_at.trigger();
             }
         }
-        for layer in self.layers.iter().rev() {
+        for layer in self.layers().iter().rev() {
             let weight = layer
                 .ramps
                 .iter()
@@ -99,3 +170,7 @@ impl SnapshotMix {
         1.0
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/mixer/snapshot_memory.rs"]
+mod memory_tests;

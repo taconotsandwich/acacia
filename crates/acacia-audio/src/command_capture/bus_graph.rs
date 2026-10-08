@@ -128,7 +128,7 @@ impl RecordedBusGraph {
             bus.paused = recorded.paused;
             bus.effects = recorded.effects.prepare(&memory)?;
             bus.gain_automation = AutomationCurve::new(&recorded.gain_automation, &memory)?;
-            bus.snapshot = recorded.snapshot.prepare(schedule)?;
+            bus.snapshot = recorded.snapshot.prepare(schedule, &memory)?;
             bus.duck_gain = recorded.duck_gain;
             bus.sidechain_levels = recorded.sidechain_levels.prepare(&memory)?;
             for (slot, modulator) in bus.modulators.iter_mut().zip(recorded.modulators) {

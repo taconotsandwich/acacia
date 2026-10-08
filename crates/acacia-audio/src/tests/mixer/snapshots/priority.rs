@@ -101,8 +101,27 @@ fn snapshot_priority_replacement_rejection_and_reset_never_free_on_the_render_th
         bus: BusId(u32::MAX),
         mix: h.engine.graph.buses[0].snapshot.clone(),
     };
-    let mut invalid = h.engine.graph.buses[0].snapshot.clone();
-    invalid.layers[0].volume_db = f32::NAN;
+    let memory = h.audio.memory();
+    let invalid = crate::mixer::snapshot_ramp::SnapshotMix::new(
+        h.engine.graph.buses[0]
+            .snapshot
+            .layers()
+            .iter()
+            .enumerate()
+            .map(|(index, layer)| {
+                crate::mixer::snapshot_ramp::SnapshotLayer::new(
+                    if index == 0 {
+                        f32::NAN
+                    } else {
+                        layer.volume_db
+                    },
+                    layer.ramps.iter().cloned().map(Ok),
+                    &memory,
+                )
+            }),
+        &memory,
+    )
+    .unwrap();
     let invalid = AudioCommand::SetBusSnapshot {
         bus: BusId(0),
         mix: invalid,

@@ -1,5 +1,5 @@
 use super::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
-use crate::event::{ActiveSnapshot, BlendedMix, SnapshotData, blend};
+use crate::event::SnapshotData;
 use crate::{AudioError, Fade};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -66,8 +66,6 @@ pub(super) struct Snapshots {
     definitions: BTreeMap<String, Arc<SnapshotData>>,
     active: BTreeMap<String, SnapshotActivation>,
     next_order: u64,
-    pub applied_volumes: BTreeMap<u32, SnapshotMix>,
-    pub applied_effects: BTreeMap<(u32, usize, usize), f32>,
 }
 
 impl Snapshots {
@@ -220,48 +218,85 @@ impl Snapshots {
         Ok(())
     }
 
-    pub fn mix(&self, sample: u64) -> BlendedMix {
-        let active: Vec<_> = self
-            .active
+    pub fn effect_value(
+        &self,
+        bus: &str,
+        slot: usize,
+        index: usize,
+        sample: u64,
+    ) -> Option<(f32, f32)> {
+        self.active
             .values()
-            .map(|active| ActiveSnapshot {
-                name: active.data.name.clone(),
-                weight: active.weight(sample),
-                activated_at: active.order,
+            .filter_map(|active| {
+                let weight = active.weight(sample);
+                if weight <= 0.0 {
+                    return None;
+                }
+                let (_, _, _, value) = active.data.effect_params.iter().rev().find(
+                    |(path, effect, parameter, _)| {
+                        path == bus
+                            && usize::from(*effect) == slot
+                            && usize::from(*parameter) == index
+                    },
+                )?;
+                Some((active.data.priority, active.order, *value, weight.min(1.0)))
             })
-            .collect();
-        let definitions: Vec<_> = self
-            .active
-            .values()
-            .map(|active| active.data.as_ref().clone())
-            .collect();
-        blend(&active, &definitions)
+            .max_by_key(|(priority, order, _, _)| (*priority, *order))
+            .map(|(_, _, value, weight)| (value, weight))
     }
 
-    pub fn bus_mixes(&self, sample: u64) -> BTreeMap<String, SnapshotMix> {
-        let mut ordered: Vec<_> = self
-            .active
-            .values()
-            .filter(|active| active.audible(sample))
-            .collect();
-        ordered.sort_by_key(|active| (active.data.priority, active.order));
-        let mut layers = BTreeMap::<String, Vec<SnapshotLayer>>::new();
-        for active in ordered {
-            for (bus, db) in &active.data.bus_volumes {
-                layers.entry(bus.clone()).or_default().push(SnapshotLayer {
-                    volume_db: *db,
-                    ramps: active
-                        .claims()
-                        .filter(|claim| claim.audible(sample))
-                        .map(|claim| claim.ramp.clone())
-                        .collect(),
-                });
-            }
+    pub fn bus_mix(
+        &self,
+        bus: &str,
+        sample: u64,
+        memory: &crate::AudioMemory,
+    ) -> Result<SnapshotMix, AudioError> {
+        let matching = || {
+            self.active
+                .values()
+                .filter(|active| active.audible(sample))
+                .flat_map(|active| {
+                    active
+                        .data
+                        .bus_volumes
+                        .iter()
+                        .enumerate()
+                        .filter(move |(_, (path, _))| path == bus)
+                        .map(move |(index, (_, db))| (active, index, *db))
+                })
+        };
+        let mut entries = matching();
+        let mut ordered =
+            crate::memory::buffer::DspBuffer::try_from_fn(matching().count(), memory, |_| {
+                Ok(entries.next().expect("matching layer count"))
+            })?;
+        ordered.sort_unstable_by_key(|(active, index, _)| {
+            (
+                active.data.priority,
+                active.order,
+                &active.data.name,
+                *index,
+            )
+        });
+        if ordered.is_empty() {
+            return Ok(SnapshotMix::default());
         }
-        layers
-            .into_iter()
-            .map(|(bus, layers)| (bus, SnapshotMix::new(layers)))
-            .collect()
+        SnapshotMix::new(
+            ordered.iter().map(|(active, _, db)| {
+                let mut claims = active.claims().filter(|claim| claim.audible(sample));
+                let count = active
+                    .claims()
+                    .filter(|claim| claim.audible(sample))
+                    .count();
+                SnapshotLayer::new(
+                    *db,
+                    (0..count)
+                        .map(|_| Ok(claims.next().expect("audible claim count").ramp.clone())),
+                    memory,
+                )
+            }),
+            memory,
+        )
     }
 
     pub fn retire_finished(&mut self, sample: u64) {

@@ -57,6 +57,7 @@ pub struct EffectControl {
     pub bypass: bool,
     pub parameters: Arc<EffectParameters>,
     pub values: Vec<PreparedDspValue>,
+    pub(super) snapshot_values: Box<[Option<f32>]>,
     _load_error_storage: Option<MemoryReservation>,
     _storage: MemoryReservation,
 }
@@ -73,8 +74,10 @@ impl EffectControl {
         for parameter in descriptors {
             parameter.validate()?;
         }
-        let bytes =
-            descriptors.len() * (size_of::<AutomationTrack>() + size_of::<PreparedDspValue>());
+        let bytes = descriptors.len()
+            * (size_of::<AutomationTrack>()
+                + size_of::<PreparedDspValue>()
+                + size_of::<Option<f32>>());
         let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
         let parameters = EffectParameters::new(descriptors, memory)?;
         let mut values = Vec::with_capacity(descriptors.len());
@@ -95,6 +98,7 @@ impl EffectControl {
             bypass: false,
             parameters,
             values,
+            snapshot_values: vec![None; descriptors.len()].into_boxed_slice(),
             _load_error_storage: None,
             _storage: storage,
         })

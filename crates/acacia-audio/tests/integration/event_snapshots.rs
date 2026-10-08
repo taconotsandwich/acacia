@@ -94,7 +94,7 @@ snapshot = "duck.audiosnapshot"
         let Some(AudioCommand::SetBusSnapshot { mix, .. }) = commands.last() else {
             panic!("missing snapshot mix");
         };
-        let ramps = &mix.layers[0].ramps;
+        let ramps = &mix.layers()[0].ramps;
         assert_eq!(ramps.len(), 2);
         assert_eq!(ramps[0].to_weight, 0.25);
         assert_eq!(ramps[1].to_weight, 0.75);
@@ -109,8 +109,8 @@ snapshot = "duck.audiosnapshot"
         let Some(AudioCommand::SetBusSnapshot { mix, .. }) = commands.last() else {
             panic!("missing remaining owner");
         };
-        assert_eq!(mix.layers[0].ramps.len(), 1);
-        assert_eq!(mix.layers[0].ramps[0].to_weight, 0.75);
+        assert_eq!(mix.layers()[0].ramps.len(), 1);
+        assert_eq!(mix.layers()[0].ramps[0].to_weight, 0.75);
         assert_eq!(acacia_audio_event_key_off(second), StatusCode::Ok);
         scope.with_mut(update);
         assert_eq!(

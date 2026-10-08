@@ -132,16 +132,24 @@ fn command_capture_replay_snapshot_trigger_freezes_a_shared_voice_deadline_befor
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let start = clock.schedule_beat(&run.audio, 0.01).unwrap();
     play_at(&mut run, start.offset_frames(200), 1.0);
-    let mix = SnapshotMix::new(vec![SnapshotLayer {
-        volume_db: -12.0,
-        ramps: vec![SnapshotRamp {
-            from_weight: 0.0,
-            to_weight: 1.0,
-            start_at: start.clone(),
-            duration_samples: 500,
-            shape: FadeShape::Linear,
-        }],
-    }]);
+    let mix = SnapshotMix::new(
+        std::iter::once_with(|| {
+            SnapshotLayer::new(
+                -12.0,
+                [Ok(SnapshotRamp {
+                    from_weight: 0.0,
+                    to_weight: 1.0,
+                    start_at: start.clone(),
+                    duration_samples: 500,
+                    shape: FadeShape::Linear,
+                })]
+                .into_iter(),
+                &run.audio.memory(),
+            )
+        }),
+        &run.audio.memory(),
+    )
+    .unwrap();
     run.audio
         .try_send(AudioCommand::SetBusSnapshot {
             bus: BusId(0),
@@ -186,16 +194,24 @@ fn command_capture_replay_rejects_invalid_musical_identity_and_snapshot_weights(
     run.audio
         .try_send(AudioCommand::SetBusSnapshot {
             bus: BusId(0),
-            mix: SnapshotMix::new(vec![SnapshotLayer {
-                volume_db: -3.0,
-                ramps: vec![SnapshotRamp {
-                    from_weight: 0.0,
-                    to_weight: 1.0,
-                    start_at: at,
-                    duration_samples: 100,
-                    shape: FadeShape::Linear,
-                }],
-            }]),
+            mix: SnapshotMix::new(
+                std::iter::once_with(|| {
+                    SnapshotLayer::new(
+                        -3.0,
+                        [Ok(SnapshotRamp {
+                            from_weight: 0.0,
+                            to_weight: 1.0,
+                            start_at: at,
+                            duration_samples: 100,
+                            shape: FadeShape::Linear,
+                        })]
+                        .into_iter(),
+                        &run.audio.memory(),
+                    )
+                }),
+                &run.audio.memory(),
+            )
+            .unwrap(),
         })
         .unwrap();
     run.render(500);

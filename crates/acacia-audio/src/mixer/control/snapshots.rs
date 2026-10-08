@@ -1,6 +1,5 @@
 use super::*;
-use crate::event::{EffectParamMix, SnapshotData};
-use std::collections::BTreeMap;
+use crate::event::SnapshotData;
 
 impl AudioMixer {
     pub(crate) fn acquire_snapshot_event(
@@ -86,71 +85,52 @@ impl AudioMixer {
 
     pub fn update_snapshots(&mut self) -> Result<(), AudioError> {
         let sample = self.clock.current_samples();
-        let mut mixes = self.snapshots.bus_mixes(sample);
-        for bus in &self.buses {
-            let mix = mixes.remove(&bus.path).unwrap_or_default();
-            let previous = self
-                .snapshots
-                .applied_volumes
-                .get(&bus.id.0)
-                .cloned()
-                .unwrap_or_default();
-            if previous != mix {
+        for bus in &mut self.buses {
+            let mix = self.snapshots.bus_mix(&bus.path, sample, &self.memory)?;
+            if bus.snapshot_mix != mix {
                 self.sender.send(AudioCommand::SetBusSnapshot {
                     bus: bus.id,
                     mix: mix.clone(),
                 })?;
-                self.snapshots.applied_volumes.insert(bus.id.0, mix);
+                bus.snapshot_mix = mix;
             }
         }
-        let mix = self.snapshots.mix(sample);
-        let mut effective = BTreeMap::new();
-        for entry in &mix.effect_params {
-            let bus = self.snapshot_bus(&entry.bus)?;
-            let slot = entry.slot as usize;
-            let index = entry.index as usize;
-            let Ok(base) = self.snapshot_base_param(bus, slot, index) else {
-                continue;
-            };
-            let value = self.clamp_effect_value(bus, slot, index, blend_value(base, entry))?;
-            effective.insert((bus.0, slot, index), value);
+        let mut order = [0; super::super::topology::MAX_BUSES];
+        for (index, slot) in order[..self.buses.len()].iter_mut().enumerate() {
+            *slot = index;
         }
-        for &(bus, slot, index) in self.snapshots.applied_effects.keys() {
-            if let std::collections::btree_map::Entry::Vacant(entry) =
-                effective.entry((bus, slot, index))
-                && let Ok(base) = self.snapshot_base_param(BusId(bus), slot, index)
-            {
-                entry.insert(base);
+        order[..self.buses.len()].sort_unstable_by_key(|index| self.buses[*index].id.0);
+        for index in &order[..self.buses.len()] {
+            let bus = &mut self.buses[*index];
+            for (slot, effect) in bus.effects.iter_mut().enumerate() {
+                let Some(effect) = effect else { continue };
+                for index in 0..effect.values.len() {
+                    let Some(base) = effect.values[index].float() else {
+                        continue;
+                    };
+                    let entry = self.snapshots.effect_value(&bus.path, slot, index, sample);
+                    let previous = effect.snapshot_values[index];
+                    if entry.is_none() && previous.is_none() {
+                        continue;
+                    }
+                    let value =
+                        entry.map_or(base, |(value, weight)| base + (value - base) * weight);
+                    let value = effect
+                        .clamp_value(index, value.into())?
+                        .float()
+                        .ok_or_else(|| invalid("snapshot", "requires a float parameter"))?;
+                    if previous.unwrap_or(base) != value {
+                        self.sender.send(AudioCommand::SetBusEffectParam {
+                            bus: bus.id,
+                            slot,
+                            index,
+                            value: value.into(),
+                        })?;
+                    }
+                    effect.snapshot_values[index] = entry.map(|_| value);
+                }
             }
         }
-        for (&(bus, slot, index), &value) in &effective {
-            let last = self
-                .snapshots
-                .applied_effects
-                .get(&(bus, slot, index))
-                .copied()
-                .or_else(|| self.snapshot_base_param(BusId(bus), slot, index).ok());
-            if last != Some(value) {
-                self.sender.send(AudioCommand::SetBusEffectParam {
-                    bus: BusId(bus),
-                    slot,
-                    index,
-                    value: value.into(),
-                })?;
-            }
-            self.snapshots
-                .applied_effects
-                .insert((bus, slot, index), value);
-        }
-        self.snapshots.applied_effects.retain(|key, _| {
-            mix.effect_params.iter().any(|entry| {
-                self.buses
-                    .iter()
-                    .any(|bus| bus.id.0 == key.0 && bus.path == entry.bus)
-                    && key.1 == entry.slot as usize
-                    && key.2 == entry.index as usize
-            })
-        });
         self.snapshots.retire_finished(sample);
         Ok(())
     }
@@ -162,18 +142,12 @@ impl AudioMixer {
         index: usize,
         base: f32,
     ) -> f32 {
-        let Some(bus) = self.bus(bus) else {
-            return base;
-        };
-        let mix = self.snapshots.mix(self.clock.current_samples());
-        mix.effect_params
-            .iter()
-            .find(|entry| {
-                entry.bus == bus.path
-                    && entry.slot as usize == slot
-                    && entry.index as usize == index
+        self.bus(bus)
+            .and_then(|bus| {
+                self.snapshots
+                    .effect_value(&bus.path, slot, index, self.clock.current_samples())
             })
-            .map_or(base, |entry| blend_value(base, entry))
+            .map_or(base, |(value, weight)| base + (value - base) * weight)
     }
 
     pub(super) fn clamp_effect_value(
@@ -211,8 +185,4 @@ impl AudioMixer {
         self.find_bus(path)
             .ok_or_else(|| AudioError::InvalidBus(path.into()))
     }
-}
-
-fn blend_value(base: f32, entry: &EffectParamMix) -> f32 {
-    base + (entry.value - base) * entry.weight
 }
