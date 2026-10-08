@@ -1,7 +1,7 @@
 use super::{MidiAccessState, MidiAccessStatus, MidiPortInfo, input::Producer};
 use crate::{AudioError, AudioMemory};
 
-#[cfg(any(target_os = "android", test))]
+#[cfg(any(target_os = "android", target_arch = "wasm32", test))]
 mod registry;
 
 #[cfg(target_os = "android")]

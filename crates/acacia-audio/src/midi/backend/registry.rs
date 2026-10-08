@@ -1,7 +1,7 @@
 use crate::memory::MemoryReservation;
 use crate::{AudioError, AudioMemory, AudioMemoryCategory};
 
-struct Entry<T> {
+pub(super) struct Entry<T> {
     id: u64,
     value: T,
     next: Option<Box<Entry<T>>>,
@@ -19,22 +19,37 @@ impl<T> Default for Registry<T> {
 }
 
 impl<T> Registry<T> {
+    #[cfg(any(target_os = "android", test))]
     pub(super) fn insert(
         &mut self,
         memory: &AudioMemory,
         id: u64,
         value: T,
     ) -> Result<(), AudioError> {
-        let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Entry<T>>() as u64)?;
-        self.first = Some(Box::new(Entry {
-            id,
-            value,
-            next: self.first.take(),
-            _storage: storage,
-        }));
+        self.push(Self::prepare(memory, id, value)?);
         Ok(())
     }
 
+    pub(super) fn prepare(
+        memory: &AudioMemory,
+        id: u64,
+        value: T,
+    ) -> Result<Box<Entry<T>>, AudioError> {
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Entry<T>>() as u64)?;
+        Ok(Box::new(Entry {
+            id,
+            value,
+            next: None,
+            _storage: storage,
+        }))
+    }
+
+    pub(super) fn push(&mut self, mut entry: Box<Entry<T>>) {
+        entry.next = self.first.take();
+        self.first = Some(entry);
+    }
+
+    #[cfg(any(target_os = "android", test))]
     pub(super) fn get_mut(&mut self, id: u64) -> Option<&mut T> {
         let mut entry = self.first.as_deref_mut();
         while let Some(current) = entry {
@@ -42,6 +57,18 @@ impl<T> Registry<T> {
                 return Some(&mut current.value);
             }
             entry = current.next.as_deref_mut();
+        }
+        None
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn find(&self, matches: impl Fn(&T) -> bool) -> Option<&T> {
+        let mut entry = self.first.as_deref();
+        while let Some(current) = entry {
+            if matches(&current.value) {
+                return Some(&current.value);
+            }
+            entry = current.next.as_deref();
         }
         None
     }
@@ -64,6 +91,13 @@ impl<T> Drop for Registry<T> {
         while let Some(mut entry) = self.first.take() {
             self.first = entry.next.take();
         }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl<T> Entry<T> {
+    pub(super) fn value_mut(&mut self) -> &mut T {
+        &mut self.value
     }
 }
 

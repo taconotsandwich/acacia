@@ -1,5 +1,6 @@
 import * as wasm from "./pkg/acacia_audio_web_input.js";
 import { install, Port } from "./midi-mock.js";
+import { runMidiBudgets } from "./midi-budget-tests.js";
 
 function equal(actual, expected) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -192,6 +193,7 @@ export async function run() {
     readyWorld.free();
     await until(() => ownedInput.closings.length === 2 && ownedOutput.closings.length === 2);
     equal(ownedInput.listeners.get("midimessage").size, 0);
-    return { result: "passed", permissionRequests: mock.requests.length, sent: mock.output.messages, scenarios: ["permission", "shared input", "bounded reads", "clock scheduling", "shared output", "disconnect", "send failure", "close during open", "reopen during close", "open failures", "runtime retirement while opening", "world drop while opening", "world drop while connected"] };
+    const budgets = await runMidiBudgets(mock);
+    return { result: "passed", budgets, permissionRequests: mock.requests.length, sent: mock.output.messages, scenarios: ["permission", "shared input", "bounded reads", "clock scheduling", "shared output", "disconnect", "send failure", "close during open", "reopen during close", "open failures", "runtime retirement while opening", "world drop while opening", "world drop while connected"] };
   } finally { probe.free(); }
 }

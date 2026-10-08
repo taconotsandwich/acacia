@@ -217,11 +217,12 @@ impl MidiProbe {
             };
             check(acacia_audio_midi_input_status(id, Out::from(&mut status)))?;
             Ok(format!(
-                "{{\"connected\":{},\"closed\":{},\"buffered\":{},\"dropped\":{},\"error\":{}}}",
+                "{{\"connected\":{},\"closed\":{},\"buffered\":{},\"dropped\":{},\"oversized\":{},\"error\":{}}}",
                 status.flags & 4 != 0,
                 status.flags & 1 != 0,
                 status.buffered,
                 status.dropped,
+                status.decoder.oversized,
                 super::json_option(device_error(id)?.as_deref())
             ))
         })
@@ -311,6 +312,34 @@ impl MidiProbe {
     }
     pub fn advance(&self, frames: u64) {
         self.app.world.resource::<AudioClock>().0.advance(frames);
+    }
+    pub fn reserved_bytes(&self) -> u64 {
+        self.app
+            .world
+            .resource::<AudioState>()
+            .memory()
+            .usage(None)
+            .reserved_bytes
+    }
+    pub fn limit_bytes(&self, bytes: u64) -> Result<(), JsValue> {
+        self.app
+            .world
+            .resource::<AudioState>()
+            .memory()
+            .set_limit(None, bytes)
+            .map_err(error)
+    }
+    pub fn release_input(&mut self, index: usize) -> Result<(), JsValue> {
+        let id = self.inputs[index];
+        self.with(|| check(acacia_audio_midi_device_release(id)))?;
+        self.inputs[index] = 0;
+        Ok(())
+    }
+    pub fn release_output(&mut self, index: usize) -> Result<(), JsValue> {
+        let id = self.outputs[index];
+        self.with(|| check(acacia_audio_midi_device_release(id)))?;
+        self.outputs[index] = 0;
+        Ok(())
     }
     pub fn retire(&self) -> bool {
         self.app.world.resource::<AudioState>().request_stop_all()

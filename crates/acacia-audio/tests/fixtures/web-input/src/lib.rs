@@ -13,6 +13,7 @@ use wasm_bindgen::prelude::*;
 
 mod manual_stream;
 mod midi;
+mod midi_allocations;
 mod output_mode;
 
 /// One page session: the app and what the page has read from the microphone.

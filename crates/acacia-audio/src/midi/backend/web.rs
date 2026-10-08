@@ -1,10 +1,12 @@
 use super::*;
+use crate::AudioMemoryCategory;
 use crate::midi::MidiDirection;
 use std::rc::Rc;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use web_sys::{MidiMessageEvent, MidiPort, MidiPortDeviceState};
 
 mod access;
+mod message;
 mod port;
 pub(crate) use access::{access_status, request_access};
 
@@ -50,6 +52,7 @@ pub(crate) fn outputs() -> Result<Vec<MidiPortInfo>, AudioError> {
 pub(crate) struct Input {
     lease: Rc<port::Lease>,
     callback: Closure<dyn FnMut(MidiMessageEvent)>,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl Input {
@@ -69,59 +72,76 @@ impl Drop for Input {
 }
 
 pub(crate) fn open_input(
-    _memory: &AudioMemory,
+    memory: &AudioMemory,
     id: &str,
-    mut producer: Producer,
+    producer: Producer,
 ) -> Result<(MidiPortInfo, Input), AudioError> {
+    let storage = memory.reserve(
+        AudioMemoryCategory::Dsp,
+        size_of::<message::Receiver>() as u64,
+    )?;
     let port = access::get()?
         .inputs()
         .get(id)
         .ok_or_else(|| AudioError::DeviceLost(format!("MIDI input {id}")))?;
     let info = info(&port, MidiDirection::Input);
-    let lease = port::Lease::open(port.into())?;
-    let callback = Closure::wrap(Box::new({
-        let lease = Rc::clone(&lease);
-        move |event: MidiMessageEvent| {
-            if matches!(lease.ready(), Ok(true)) {
-                match event.data() {
-                    Ok(bytes) => {
-                        producer.push((event.time_stamp().max(0.0) * 1000.0) as u64, &bytes)
-                    }
-                    Err(value) => lease.fail(error(value).to_string()),
-                }
-            }
-        }
-    }) as Box<dyn FnMut(MidiMessageEvent)>);
+    let lease = port::Lease::open(memory, port.into())?;
+    let mut receiver = message::Receiver {
+        lease: lease.clone(),
+        producer,
+    };
+    let callback = Closure::wrap(
+        Box::new(move |event: MidiMessageEvent| receiver.receive(event))
+            as Box<dyn FnMut(MidiMessageEvent)>,
+    );
     lease
         .port
         .add_event_listener_with_callback("midimessage", callback.as_ref().unchecked_ref())
         .map_err(error)?;
-    Ok((info, Input { lease, callback }))
+    Ok((
+        info,
+        Input {
+            lease,
+            callback,
+            _storage: storage,
+        },
+    ))
 }
 
-struct WebOutput(Rc<port::Lease>);
+struct WebOutput {
+    lease: Rc<port::Lease>,
+    storage: crate::memory::MemoryReservation,
+}
 
 impl Output for WebOutput {
     fn ready(&self) -> Result<bool, AudioError> {
-        self.0.ready()
+        self.lease.ready()
     }
     fn send(&mut self, bytes: &[u8]) -> Result<(), AudioError> {
-        if !self.0.ready()? {
+        if !self.lease.ready()? {
             return Err(AudioError::Device("MIDI port is still opening".into()));
         }
-        let output: &web_sys::MidiOutput = self.0.port.unchecked_ref();
+        let output: &web_sys::MidiOutput = self.lease.port.unchecked_ref();
+        let _transfer = self.storage.reserve_additional(bytes.len() as u64)?;
         output.send(&js_sys::Uint8Array::from(bytes)).map_err(error)
     }
 }
 
 pub(crate) fn open_output(
-    _memory: &AudioMemory,
+    memory: &AudioMemory,
     id: &str,
 ) -> Result<(MidiPortInfo, OutputSink), AudioError> {
+    let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<WebOutput>() as u64)?;
     let port = access::get()?
         .outputs()
         .get(id)
         .ok_or_else(|| AudioError::DeviceLost(format!("MIDI output {id}")))?;
     let info = info(&port, MidiDirection::Output);
-    Ok((info, Box::new(WebOutput(port::Lease::open(port.into())?))))
+    Ok((
+        info,
+        Box::new(WebOutput {
+            lease: port::Lease::open(memory, port.into())?,
+            storage,
+        }),
+    ))
 }
