@@ -3,14 +3,11 @@ mod history;
 mod rates;
 pub(crate) use filter::BufferedLoop;
 pub(crate) use filter::Scratch as ResampleScratch;
+pub(crate) use filter::{BankCache, PreparedBank};
 pub use history::PreparedResampleHistory;
 pub(crate) use history::ResampleHistory;
 pub(crate) use rates::SourceRates;
 pub(crate) const MAX_FILTER_LOOKAHEAD: usize = filter::HALF;
-
-pub(crate) fn prepare_resampling() {
-    filter::prepare();
-}
 
 /// Random-access mono/stereo sampling through the same prepared filter used by
 /// regular voices. The caller keeps position inside the validated PCM or loop.

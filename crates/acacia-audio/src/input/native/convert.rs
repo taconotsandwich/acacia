@@ -103,12 +103,15 @@ impl CaptureAdapter {
             .filter(|_| converting)
             .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
             .transpose()?;
-        let scratch = converting.then(|| {
-            let mut scratch = ResampleScratch::default();
-            scratch
-                .prepare_rate(f64::from(source.sample_rate) / f64::from(destination.sample_rate));
-            scratch
-        });
+        let scratch = converting
+            .then(|| {
+                let mut scratch = ResampleScratch::new(&memory.cloned().unwrap_or_default())?;
+                scratch.prepare_rate(
+                    f64::from(source.sample_rate) / f64::from(destination.sample_rate),
+                );
+                Ok::<_, AudioError>(scratch)
+            })
+            .transpose()?;
         let history = if converting {
             PreparedResampleHistory::from_admitted(
                 source.channels,

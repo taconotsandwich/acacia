@@ -2,7 +2,6 @@ use super::*;
 
 #[test]
 fn wide_resampling_matches_independent_mono_channels_at_edges_and_fractional_phases() {
-    prepare_resampling();
     for channels in [12, crate::MAX_AUDIO_CHANNELS] {
         let input: Vec<_> = (0..1024)
             .flat_map(|frame| {
@@ -123,7 +122,6 @@ fn rapidly_changing_rates_and_phases_match_fresh_filter_state() {
 
 #[test]
 fn response_matches_analytic_bandlimited_signals_and_rejects_aliases() {
-    prepare_resampling();
     let mut scratch = ResampleScratch::default();
     for (source_rate, output_rate, frequency) in [
         (8_000, 48_000, 1_000.0),
@@ -198,7 +196,6 @@ fn response_matches_analytic_bandlimited_signals_and_rejects_aliases() {
 #[ignore = "resampling callback cost measurement: run explicitly on the build host"]
 fn measure_sixty_four_stereo_conversions_per_callback() {
     use crate::test_allocation::measure_memory_operations;
-    prepare_resampling();
     let mut scratch = ResampleScratch::default();
     for source_rate in [44_100, 96_000, 192_000, 763_200, 765_017, 768_000] {
         let input =
@@ -242,7 +239,6 @@ fn measure_sixty_four_stereo_conversions_per_callback() {
 
 #[test]
 fn filter_history_preserves_signal_across_callback_sizes_and_pitch_changes() {
-    prepare_resampling();
     let mut scratch = ResampleScratch::default();
     for channels in [1, 2, 6, 8] {
         let input: Vec<_> = (0..32_000)

@@ -116,7 +116,11 @@ impl RecordedPendingSeek {
         let streams = &mut context.streams;
         Ok(match self {
             Self::Midi { sampler, at } => PendingSeek {
-                target: SeekTarget::Midi(sampler.prepare(rate, &mut context.schedule)?),
+                target: SeekTarget::Midi(sampler.prepare(
+                    rate,
+                    &mut context.schedule,
+                    &context.graphs.memory,
+                )?),
                 at,
             },
             Self::Frame { frame, at } => PendingSeek {

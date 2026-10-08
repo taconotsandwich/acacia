@@ -232,7 +232,7 @@ impl RecordedPreparedCommand {
         Ok(match self {
             Self::ReplaceMidi { voice_id, sampler } => AudioCommand::ReplaceMidi {
                 voice_id,
-                sampler: sampler.prepare(rate, schedule)?,
+                sampler: sampler.prepare(rate, schedule, memory)?,
             },
             Self::SetEffect {
                 target,

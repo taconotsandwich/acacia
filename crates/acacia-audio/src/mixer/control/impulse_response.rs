@@ -261,7 +261,6 @@ pub(crate) fn prepare_impulse_clip(
     } else {
         None
     };
-    crate::resample::prepare_resampling();
     let mut resampled = Vec::new();
     let samples = if clip.sample_rate == rate && matrix.is_none() {
         samples.as_ref()
@@ -282,7 +281,7 @@ pub(crate) fn prepare_impulse_clip(
                 max_output_frames: frames,
             },
             &mut resampled,
-            &mut crate::resample::ResampleScratch::default(),
+            &mut crate::resample::ResampleScratch::new(memory)?,
         );
         &resampled
     };

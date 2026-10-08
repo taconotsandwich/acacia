@@ -45,6 +45,7 @@ fn valid_extreme_pitch_settings_remain_finite_at_large_resampling_ratios() {
     )
     .unwrap();
     let mut value = Sampler::new(
+        &crate::AudioMemory::default(),
         bank,
         None,
         1,
@@ -89,8 +90,22 @@ fn file_chase_matches_continuous_envelopes_tuning_pedals_and_sample_positions() 
             max_voices: 2,
             ..Default::default()
         };
-        let mut original = Sampler::new(bank.clone(), Some(file.clone()), 100, options).unwrap();
-        let mut sought = Sampler::new(bank.clone(), Some(file.clone()), 100, options).unwrap();
+        let mut original = Sampler::new(
+            &crate::AudioMemory::default(),
+            bank.clone(),
+            Some(file.clone()),
+            100,
+            options,
+        )
+        .unwrap();
+        let mut sought = Sampler::new(
+            &crate::AudioMemory::default(),
+            bank.clone(),
+            Some(file.clone()),
+            100,
+            options,
+        )
+        .unwrap();
         for sample in 0..frame {
             original.sample(sample, 1.5);
         }
@@ -171,6 +186,7 @@ fn note_pitch_and_loop_cursor_advance_at_source_rate_with_live_bend() {
     )
     .unwrap();
     let mut value = Sampler::new(
+        &crate::AudioMemory::default(),
         bank,
         None,
         100,

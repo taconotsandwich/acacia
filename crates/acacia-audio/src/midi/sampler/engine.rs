@@ -31,6 +31,7 @@ pub(super) struct Engine {
 
 impl Engine {
     pub fn new(
+        memory: &crate::AudioMemory,
         bank: MidiSampleBank,
         rate: u32,
         voices: u16,
@@ -43,11 +44,13 @@ impl Engine {
             ));
         }
         let slots = (0..voices)
-            .map(|_| Slot {
-                note: None,
-                scratch: ResampleScratch::default(),
+            .map(|_| {
+                Ok::<_, AudioError>(Slot {
+                    note: None,
+                    scratch: ResampleScratch::new(memory)?,
+                })
             })
-            .collect::<Vec<_>>()
+            .collect::<Result<Vec<_>, _>>()?
             .into_boxed_slice();
         Ok(Self {
             bank,

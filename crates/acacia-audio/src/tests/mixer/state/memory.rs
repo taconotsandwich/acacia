@@ -106,7 +106,9 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
         .unwrap();
     let replacement_memory = AudioMemory::default();
     let replacement = RenderScratch::new(RenderLimits::new(128, 4), &replacement_memory).unwrap();
-    let replacement_bytes = replacement_memory.usage(None).reserved_bytes;
+    // Replacement scratch shares the current owner's coefficient residency.
+    let replacement_bytes = replacement_memory.usage(None).reserved_bytes
+        - crate::resample::PreparedBank::storage_bytes();
     drop(replacement);
     mixer
         .prepare_render(RenderLimits::new(128, 4), 24_000)

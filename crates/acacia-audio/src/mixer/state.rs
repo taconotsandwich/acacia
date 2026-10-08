@@ -310,7 +310,6 @@ impl MixerEngine {
         };
         let graph = self.graph.prepare_buffers(limits, sample_rate)?;
         self.render_scratch.prepare(limits)?;
-        crate::resample::prepare_resampling();
         crate::voice::oscillator::Oscillator::prepare();
         self.mix_layout = mix_layout;
         if let Some(spatial_voices) = spatial_voices {

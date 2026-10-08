@@ -3,7 +3,7 @@ mod bank;
 mod neon;
 #[cfg(target_arch = "x86_64")]
 mod x86;
-pub(crate) use bank::{HALF, Scratch, prepare};
+pub(crate) use bank::{BankCache, HALF, PreparedBank, Scratch};
 use bank::{PHASES, TAPS};
 
 #[derive(Debug, Clone, Copy)]

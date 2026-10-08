@@ -162,6 +162,7 @@ impl FormatAdapter {
             crate::AudioMemoryCategory::Streams,
             (pcm_bytes + ResampleScratch::storage_bytes() + matrix_bytes + layout_bytes) as u64,
         )?;
+        let mut scratch = ResampleScratch::new(memory)?;
         let generated_layout = if destination_layout.is_none() {
             Some(crate::SpeakerLayout::for_channels(destination.channels)?)
         } else {
@@ -189,7 +190,6 @@ impl FormatAdapter {
         };
         drop(generated_layout);
         drop(reservation.split(layout_bytes as u64));
-        let mut scratch = ResampleScratch::default();
         scratch.prepare_rate(source.sample_rate as f64 / destination.sample_rate as f64);
         Ok(Self {
             source,

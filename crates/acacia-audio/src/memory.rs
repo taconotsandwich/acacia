@@ -216,6 +216,13 @@ impl Drop for MemoryReservation {
 pub struct AudioMemory(Arc<Mutex<crate::bank::memory::SampleMemory>>);
 
 impl AudioMemory {
+    pub(crate) fn resample_bank(&self) -> Result<Arc<crate::resample::PreparedBank>, AudioError> {
+        let mut samples = self.lock();
+        samples.collect();
+        let budget = samples.budget.clone();
+        samples.resampling.get(&budget)
+    }
+
     #[cfg(feature = "hrtf")]
     pub(crate) fn kemar_dataset(
         &self,

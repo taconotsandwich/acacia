@@ -118,6 +118,7 @@ impl RecordedMidiSampler {
         self,
         rate: u32,
         schedule: &mut crate::clock::deadline::ReplaySchedule,
+        memory: &crate::AudioMemory,
     ) -> Result<Box<Sampler>, AudioError> {
         self.validate(rate)?;
         let bank = self.bank.prepare()?;
@@ -141,6 +142,7 @@ impl RecordedMidiSampler {
             return Err(invalid("ended sampler retains live MIDI input"));
         }
         let mut sampler = Sampler::new(
+            memory,
             bank,
             cursor.as_ref().map(|cursor| cursor.timeline.clone()),
             rate,

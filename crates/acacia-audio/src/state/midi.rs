@@ -80,6 +80,7 @@ impl AudioState {
             return Err(invalid("seek exceeds the file duration"));
         }
         let mut sampler = crate::midi::sampler::Sampler::new(
+            &self.memory(),
             source.bank.clone(),
             Some(timeline.clone()),
             self.clock.sample_rate(),

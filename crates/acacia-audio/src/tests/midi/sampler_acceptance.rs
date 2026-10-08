@@ -29,6 +29,7 @@ fn tone_bank() -> MidiSampleBank {
 
 fn fresh(bank: &MidiSampleBank, file: Option<MidiFileTimeline>, voices: u16) -> Sampler {
     Sampler::new(
+        &crate::AudioMemory::default(),
         bank.clone(),
         file,
         RATE,

@@ -477,7 +477,7 @@ impl RecordedPlayback {
         Ok(match self.source {
             RecordedSource::Midi { sampler } => AudioCommand::PlayMidi {
                 voice_id,
-                sampler: sampler.prepare(output_rate, schedule)?,
+                sampler: sampler.prepare(output_rate, schedule, &context.graphs.memory)?,
                 start: self
                     .start
                     .prepare(2, layout, schedule, &context.graphs.memory)?,

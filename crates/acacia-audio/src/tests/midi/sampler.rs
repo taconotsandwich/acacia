@@ -53,6 +53,7 @@ fn bank(regions: Vec<MidiRegion>, art: MidiArticulation) -> MidiSampleBank {
 
 fn sampler(art: MidiArticulation) -> Sampler {
     let mut value = Sampler::new(
+        &crate::AudioMemory::default(),
         bank(vec![region()], art),
         None,
         100,
@@ -219,6 +220,7 @@ fn midi_file_notes_and_escaped_packets_render_on_exact_frames_and_loop_without_s
         100,
     );
     let mut value = Sampler::new(
+        &crate::AudioMemory::default(),
         bank(vec![region()], MidiArticulation::default()),
         Some(file),
         100,
@@ -254,6 +256,7 @@ fn midi_file_notes_and_escaped_packets_render_on_exact_frames_and_loop_without_s
         100,
     );
     let mut value = Sampler::new(
+        &crate::AudioMemory::default(),
         bank(vec![region()], MidiArticulation::default()),
         Some(escaped),
         100,

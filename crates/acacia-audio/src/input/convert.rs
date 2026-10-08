@@ -61,8 +61,7 @@ impl Converter {
         let mut reservation = memory
             .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
             .transpose()?;
-        resample::prepare_resampling();
-        let mut scratch = ResampleScratch::default();
+        let mut scratch = ResampleScratch::new(&memory.cloned().unwrap_or_default())?;
         scratch.prepare_rate(f64::from(source_rate) / f64::from(output_rate));
         Ok(Self {
             source_rate,

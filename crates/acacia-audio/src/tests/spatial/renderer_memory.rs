@@ -5,7 +5,12 @@ use crate::{AudioError, AudioMemory, PreparedSpatializers};
 pub(super) fn admitted<T>(memory: &AudioMemory, build: impl FnOnce() -> T) -> T {
     let before = memory.usage(None).reserved_bytes;
     let mut value = None;
-    let operations = measure_memory_operations(|| value = Some(build()));
+    let operations = measure_memory_operations(|| {
+        value = Some(build());
+        // Include control-side cache collection in the measured lifetime, just
+        // as the resident budget query below does before reporting its total.
+        memory.usage(None);
+    });
     let value = value.unwrap();
     assert_eq!(
         memory.usage(None).reserved_bytes - before,

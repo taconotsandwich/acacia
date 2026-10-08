@@ -87,6 +87,7 @@ impl TimePitchProcessor {
             + segment_capacity * size_of::<Segment>()
             + ResampleScratch::storage_bytes();
         let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
+        let resample = ResampleScratch::new(memory)?;
         let vocoders = (0..channels).map(|_| Vocoder::new(window, hop)).collect();
         let mut result = Self {
             channels,
@@ -104,7 +105,7 @@ impl TimePitchProcessor {
             synthesis_end: MAX_FILTER_LOOKAHEAD as f64,
             output_fraction: 0.0,
             segments: VecDeque::from(Vec::with_capacity(segment_capacity)),
-            resample: ResampleScratch::default(),
+            resample,
             converted: Vec::with_capacity(converted_capacity),
             output: VecDeque::from(Vec::with_capacity(output_frames * channels)),
             positions: VecDeque::from(Vec::with_capacity(output_frames)),

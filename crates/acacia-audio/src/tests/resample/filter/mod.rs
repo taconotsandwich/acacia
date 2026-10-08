@@ -74,7 +74,6 @@ fn filter_reconstruction_keeps_phase_cache_valid_across_rate_changes() {
 
 #[test]
 fn vectorized_filter_matches_portable_channels_and_clip_edges() {
-    prepare();
     if !Scratch::default().simd {
         return;
     }

@@ -89,6 +89,7 @@ fn bank_select_waits_for_program_change_and_coarse_tuning_selects_regions_before
     )
     .unwrap();
     let mut value = Sampler::new(
+        &crate::AudioMemory::default(),
         bank,
         None,
         100,
@@ -129,6 +130,7 @@ fn priority_protects_drum_channel_and_dynamic_allocation_can_steal_it() {
     )
     .unwrap();
     let mut value = Sampler::new(
+        &crate::AudioMemory::default(),
         bank,
         None,
         100,
@@ -156,6 +158,7 @@ fn priority_protects_drum_channel_and_dynamic_allocation_can_steal_it() {
 fn repeated_notes_key_groups_and_layers_obey_exclusivity_without_killing_new_layers() {
     let base = bank(vec![region(), region()], MidiArticulation::default());
     let mut value = Sampler::new(
+        &crate::AudioMemory::default(),
         base,
         None,
         100,
@@ -176,6 +179,7 @@ fn repeated_notes_key_groups_and_layers_obey_exclusivity_without_killing_new_lay
     open.self_non_exclusive = true;
     open.key_group = 1;
     let mut value = Sampler::new(
+        &crate::AudioMemory::default(),
         bank(vec![open], MidiArticulation::default()),
         None,
         100,
@@ -191,6 +195,7 @@ fn repeated_notes_key_groups_and_layers_obey_exclusivity_without_killing_new_lay
     let mut open = region();
     open.self_non_exclusive = true;
     let mut value = Sampler::new(
+        &crate::AudioMemory::default(),
         bank(vec![open], MidiArticulation::default()),
         None,
         100,

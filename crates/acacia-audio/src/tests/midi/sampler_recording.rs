@@ -26,6 +26,7 @@ fn sampler_recording_preserves_fractional_playheads_and_future_audio_exactly() {
     let bank = MidiSampleBank::new(vec![sample], vec![instrument], Default::default()).unwrap();
     for key in 60..80 {
         let mut sampler = Sampler::new(
+            &crate::AudioMemory::default(),
             bank.clone(),
             None,
             48000,
@@ -43,7 +44,9 @@ fn sampler_recording_preserves_fractional_playheads_and_future_audio_exactly() {
         let saved: RecordedMidiSampler = serde_json::from_slice(&json).unwrap();
         let mut schedule =
             crate::clock::deadline::ReplaySchedule::new(Arc::new(crate::DspClock::new(48000)));
-        let mut restored = saved.prepare(48000, &mut schedule).unwrap();
+        let mut restored = saved
+            .prepare(48000, &mut schedule, &crate::AudioMemory::default())
+            .unwrap();
         assert_eq!(
             sampler.engine.slots[0].note.unwrap().position.to_bits(),
             restored.engine.slots[0].note.unwrap().position.to_bits(),

@@ -1,4 +1,9 @@
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, Weak};
+
+use crate::{
+    AudioError, AudioMemory, AudioMemoryCategory,
+    memory::{MemoryBudget, MemoryReservation, arc_storage_bytes},
+};
 
 pub(crate) const HALF: usize = 192;
 pub(super) const TAPS: usize = 2 * HALF;
@@ -6,7 +11,7 @@ pub(super) const PHASES: usize = 128;
 const RATE_STEPS: usize = 32;
 const RATES: usize = 4 * RATE_STEPS + 1;
 const STRIDE: usize = (PHASES + 1) * TAPS;
-static BANK: OnceLock<Bank> = OnceLock::new();
+static BANK: Mutex<Weak<Bank>> = Mutex::new(Weak::new());
 
 struct Bank {
     weights: Box<[f32]>,
@@ -51,8 +56,14 @@ fn fill_kernel(kernel: &mut [f32], ratio: f64, phase: usize) {
     }
 }
 
-pub(crate) fn prepare() {
-    BANK.get_or_init(|| {
+impl Bank {
+    fn shared() -> Arc<Self> {
+        let mut shared = BANK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(bank) = shared.upgrade() {
+            return bank;
+        }
         let mut bank = vec![0.0; RATES * STRIDE];
         for rate in 0..RATES {
             let ratio = 2.0_f64.powf(rate as f64 / RATE_STEPS as f64);
@@ -61,7 +72,7 @@ pub(crate) fn prepare() {
                 fill_kernel(&mut bank[start..start + TAPS], ratio, phase);
             }
         }
-        Bank {
+        let bank = Arc::new(Self {
             weights: bank.into_boxed_slice(),
             #[cfg(target_arch = "x86_64")]
             simd: std::is_x86_feature_detected!("avx") && std::is_x86_feature_detected!("fma"),
@@ -72,12 +83,81 @@ pub(crate) fn prepare() {
                 all(target_arch = "aarch64", target_feature = "neon")
             )))]
             simd: false,
+        });
+        *shared = Arc::downgrade(&bank);
+        bank
+    }
+}
+
+impl Drop for Bank {
+    fn drop(&mut self) {
+        let mut shared = BANK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Release the cache's weak allocation header too. Another control
+        // thread may already have installed a replacement after upgrade failed.
+        if std::ptr::eq(shared.as_ptr(), self) {
+            *shared = Weak::new();
         }
-    });
+    }
+}
+
+pub(crate) struct PreparedBank {
+    bank: Arc<Bank>,
+    _storage: MemoryReservation,
+}
+
+impl std::fmt::Debug for PreparedBank {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PreparedBank")
+            .field("storage", &self._storage)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PreparedBank {
+    pub(crate) fn storage_bytes() -> u64 {
+        (RATES * STRIDE * size_of::<f32>()
+            + arc_storage_bytes::<Bank>()
+            + arc_storage_bytes::<Self>()) as u64
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct BankCache {
+    bank: Option<Arc<PreparedBank>>,
+}
+
+impl BankCache {
+    pub(crate) fn collect(&mut self) {
+        if self
+            .bank
+            .as_ref()
+            .is_some_and(|bank| Arc::strong_count(bank) == 1)
+        {
+            self.bank = None;
+        }
+    }
+
+    pub(crate) fn get(&mut self, budget: &MemoryBudget) -> Result<Arc<PreparedBank>, AudioError> {
+        if let Some(bank) = &self.bank {
+            return Ok(Arc::clone(bank));
+        }
+        // Each memory owner admits the full shared residency once. A cached
+        // process-wide table cannot bypass a different owner's budget limit.
+        let storage = budget.reserve(AudioMemoryCategory::Dsp, PreparedBank::storage_bytes())?;
+        let bank = Arc::new(PreparedBank {
+            bank: Bank::shared(),
+            _storage: storage,
+        });
+        self.bank = Some(Arc::clone(&bank));
+        Ok(bank)
+    }
 }
 
 #[derive(Debug)]
 pub(crate) struct Scratch {
+    bank: Arc<PreparedBank>,
     pub(super) kernels: Box<[f32]>,
     pub(super) half: usize,
     pub(super) simd: bool,
@@ -89,20 +169,28 @@ pub(crate) struct Scratch {
     rate_blend: f32,
 }
 
+#[cfg(test)]
 impl Default for Scratch {
     fn default() -> Self {
-        prepare();
-        Self {
+        Self::new(&AudioMemory::default()).expect("unlimited test memory")
+    }
+}
+
+impl Scratch {
+    pub(crate) fn new(memory: &AudioMemory) -> Result<Self, AudioError> {
+        let bank = memory.resample_bank()?;
+        Ok(Self {
             kernels: vec![0.0; STRIDE].into_boxed_slice(),
             half: HALF,
-            simd: BANK.get().expect("prepared bank").simd,
+            simd: bank.bank.simd,
+            bank,
             cached_phase: f32::NAN,
             cached_weights: [0.0; TAPS],
             ratio: f64::NAN,
             ready: [false; PHASES + 1],
             rates: [0; 2],
             rate_blend: 0.0,
-        }
+        })
     }
 }
 
@@ -146,7 +234,7 @@ impl Scratch {
             );
             return;
         }
-        let bank = BANK.get().expect("prepared bank");
+        let bank = &self.bank.bank;
         let [lo, hi] = self.rates;
         let start = phase * TAPS + HALF - self.half;
         let count = self.half * 2;
@@ -160,3 +248,7 @@ impl Scratch {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/resample_bank_memory.rs"]
+mod tests;

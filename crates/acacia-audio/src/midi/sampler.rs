@@ -36,6 +36,7 @@ impl std::fmt::Debug for Sampler {
 
 impl Sampler {
     pub(crate) fn new(
+        memory: &crate::AudioMemory,
         bank: MidiSampleBank,
         timeline: Option<MidiFileTimeline>,
         rate: u32,
@@ -48,6 +49,7 @@ impl Sampler {
         }
         Ok(Self {
             engine: engine::Engine::new(
+                memory,
                 bank,
                 rate,
                 options.max_voices,

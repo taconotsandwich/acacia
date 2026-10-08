@@ -249,7 +249,16 @@ fn device_capture_conversion_admits_storage_before_allocating() {
             .set_limit(Some(crate::AudioMemoryCategory::Streams), bytes)
             .unwrap();
         let adapter = CaptureAdapter::new(source, destination, Some(&memory)).unwrap();
-        assert_eq!(memory.usage(None).reserved_bytes, bytes);
+        assert_eq!(
+            memory
+                .usage(Some(crate::AudioMemoryCategory::Streams))
+                .reserved_bytes,
+            bytes
+        );
+        assert_eq!(
+            memory.usage(None).reserved_bytes,
+            bytes + crate::resample::PreparedBank::storage_bytes()
+        );
         assert!(matches!(
             CaptureAdapter::new(source, destination, Some(&memory)),
             Err(crate::AudioError::MemoryBudget { .. })

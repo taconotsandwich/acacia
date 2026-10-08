@@ -112,6 +112,7 @@ impl RenderScratch {
     pub(super) fn new(limits: RenderLimits, memory: &AudioMemory) -> Result<Self, AudioError> {
         let shape = Shape::new(limits)?;
         let reservation = memory.reserve(AudioMemoryCategory::Dsp, shape.bytes()?)?;
+        let resample = crate::resample::ResampleScratch::new(memory)?;
         let mut sidechain_inputs = crate::voice::sidechain::SidechainInputs::default();
         sidechain_inputs.reserve(shape.frames);
         let mut effect_modulation = crate::voice::modulation::block::ModulationBlock::default();
@@ -120,7 +121,7 @@ impl RenderScratch {
             speaker_output: None,
             sidechain_inputs,
             effect_modulation,
-            resample: crate::resample::ResampleScratch::default(),
+            resample,
             decoded: Vec::with_capacity(shape.decoded),
             channel_matched: Vec::with_capacity(shape.source),
             soundfield_decoded: Vec::with_capacity(shape.source),

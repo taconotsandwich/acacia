@@ -14,6 +14,7 @@ impl AudioState {
             return Ok(AudioCommand::PlayMidi {
                 voice_id,
                 sampler: Box::new(crate::midi::sampler::Sampler::new(
+                    &self.memory(),
                     bank.clone(),
                     timeline.cloned(),
                     self.clock.sample_rate(),

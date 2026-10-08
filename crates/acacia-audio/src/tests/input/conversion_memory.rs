@@ -26,7 +26,16 @@ fn converter_admission_precedes_storage_and_tracks_each_live_owner() {
             .set_limit(Some(AudioMemoryCategory::Streams), bytes)
             .unwrap();
         let converter = Converter::new(44_100, 48_000, channels, 2, Some(&memory)).unwrap();
-        assert_eq!(memory.usage(None).reserved_bytes, bytes);
+        assert_eq!(
+            memory
+                .usage(Some(AudioMemoryCategory::Streams))
+                .reserved_bytes,
+            bytes
+        );
+        assert_eq!(
+            memory.usage(None).reserved_bytes,
+            bytes + crate::resample::PreparedBank::storage_bytes()
+        );
         assert!(matches!(
             Converter::new(44_100, 48_000, channels, 2, Some(&memory)),
             Err(AudioError::MemoryBudget { .. })

@@ -107,7 +107,10 @@ fn output_conversion_admits_all_storage_before_allocating_and_releases_with_adap
     .sum::<usize>()
         * size_of::<f32>()
         + ResampleScratch::storage_bytes();
-    assert_eq!(memory.usage(None).reserved_bytes, owned_bytes as u64);
+    assert_eq!(
+        memory.usage(None).reserved_bytes,
+        owned_bytes as u64 + crate::resample::PreparedBank::storage_bytes()
+    );
     assert_eq!(
         bytes - owned_bytes as u64,
         2 * size_of::<crate::Speaker>() as u64
@@ -136,7 +139,10 @@ fn identity_output_conversion_releases_preparation_only_storage() {
     .sum::<usize>()
         * size_of::<f32>()
         + ResampleScratch::storage_bytes();
-    assert_eq!(memory.usage(None).reserved_bytes, owned_bytes as u64);
+    assert_eq!(
+        memory.usage(None).reserved_bytes,
+        owned_bytes as u64 + crate::resample::PreparedBank::storage_bytes()
+    );
     drop(adapter);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

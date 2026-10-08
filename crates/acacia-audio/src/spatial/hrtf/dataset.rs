@@ -109,7 +109,7 @@ impl HrtfDataset {
             ((input_samples + output_samples) * size_of::<f32>() + ResampleScratch::storage_bytes())
                 as u64,
         )?;
-        let mut scratch = ResampleScratch::default();
+        let mut scratch = ResampleScratch::new(memory)?;
         let mut input = Vec::with_capacity(input_samples);
         let mut output = Vec::with_capacity(output_samples);
         let mut responses = Vec::with_capacity(self.responses.len());

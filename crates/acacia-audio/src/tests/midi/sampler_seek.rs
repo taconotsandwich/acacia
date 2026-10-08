@@ -105,10 +105,22 @@ fn seeking_preserves_exact_state_and_future_samples_at_file_event_boundaries() {
                         looping,
                         ..Default::default()
                     };
-                    let mut sequential =
-                        Sampler::new(bank.clone(), Some(file.clone()), 48000, options).unwrap();
-                    let mut sought =
-                        Sampler::new(bank.clone(), Some(file.clone()), 48000, options).unwrap();
+                    let mut sequential = Sampler::new(
+                        &crate::AudioMemory::default(),
+                        bank.clone(),
+                        Some(file.clone()),
+                        48000,
+                        options,
+                    )
+                    .unwrap();
+                    let mut sought = Sampler::new(
+                        &crate::AudioMemory::default(),
+                        bank.clone(),
+                        Some(file.clone()),
+                        48000,
+                        options,
+                    )
+                    .unwrap();
                     for sample in 0..frame {
                         sequential.sample(sample, playback_rate);
                     }
