@@ -37,8 +37,8 @@ fn bitcrusher_quantizes_and_holds_samples_without_introducing_dc_on_silence() {
 #[test]
 fn modulation_delays_put_an_impulse_at_the_configured_delay() {
     let mut effects: Vec<Box<dyn DspEffect>> = vec![
-        Box::new(Chorus::new(1, SAMPLE_RATE)),
-        Box::new(Flanger::new(1, SAMPLE_RATE)),
+        Box::new(Chorus::new(1, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap()),
+        Box::new(Flanger::new(1, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap()),
     ];
     for effect in &mut effects {
         effect.set_param(Chorus::DEPTH_MS, (0.0).into());

@@ -4,6 +4,8 @@ use super::{
     DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
     flush_non_finite, frames_for_ms, input_samples, snapshot,
 };
+use crate::memory::buffer::DspBuffer;
+use crate::{AudioError, AudioMemory};
 
 mod state;
 
@@ -20,14 +22,14 @@ pub struct Reverb {
     channels: usize,
     channel_gains: [f32; MAX_CHANNELS],
     line_capacity: usize,
-    lines: Box<[f32]>,
+    lines: DspBuffer<f32>,
     line_lengths: [usize; LINE_COUNT],
     line_write: usize,
-    damping_state: Box<[f32]>,
+    damping_state: DspBuffer<f32>,
     damping_coefficient: f32,
     feedback_gains: [f32; LINE_COUNT],
     pre_delay_capacity: usize,
-    pre_delay: Box<[f32]>,
+    pre_delay: DspBuffer<f32>,
     pre_delay_frames: usize,
     pre_delay_position: usize,
 }
@@ -46,12 +48,31 @@ impl Reverb {
         DspParam::new("decay_seconds", 0.1, 20.0, 1.5),
     ];
 
-    pub fn new(channels: usize, sample_rate: u32) -> Self {
+    pub fn new(
+        channels: usize,
+        sample_rate: u32,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
         let channels = channels.clamp(1, MAX_CHANNELS);
+        let invalid_capacity = || AudioError::InvalidParameter {
+            name: "effect history",
+            reason: "capacity exceeds the addressable range",
+        };
         let rate_scale = sample_rate.max(1) as f32 / REFERENCE_SAMPLE_RATE;
-        let line_capacity =
-            (BASE_LINE_FRAMES[LINE_COUNT - 1] as f32 * rate_scale).ceil() as usize + 2;
-        let pre_delay_capacity = frames_for_ms(MAX_PRE_DELAY_MS, sample_rate).max(1) + 1;
+        let line_capacity = ((BASE_LINE_FRAMES[LINE_COUNT - 1] as f32 * rate_scale).ceil()
+            as usize)
+            .checked_add(2)
+            .ok_or_else(invalid_capacity)?;
+        let pre_delay_capacity = frames_for_ms(MAX_PRE_DELAY_MS, sample_rate)
+            .max(1)
+            .checked_add(1)
+            .ok_or_else(invalid_capacity)?;
+        let line_samples = LINE_COUNT
+            .checked_mul(line_capacity)
+            .ok_or_else(invalid_capacity)?;
+        let pre_delay_samples = LINE_COUNT
+            .checked_mul(pre_delay_capacity)
+            .ok_or_else(invalid_capacity)?;
         let mut reverb = Self {
             values: defaults(Self::PARAMS),
             sample_rate,
@@ -64,19 +85,19 @@ impl Reverb {
                 }
             }),
             line_capacity,
-            lines: vec![0.0; LINE_COUNT * line_capacity].into_boxed_slice(),
+            lines: DspBuffer::filled(line_samples, 0.0, memory)?,
             line_lengths: [1; LINE_COUNT],
             line_write: 0,
-            damping_state: vec![0.0; LINE_COUNT].into_boxed_slice(),
+            damping_state: DspBuffer::filled(LINE_COUNT, 0.0, memory)?,
             damping_coefficient: 0.0,
             feedback_gains: [0.0; LINE_COUNT],
             pre_delay_capacity,
-            pre_delay: vec![0.0; LINE_COUNT * pre_delay_capacity].into_boxed_slice(),
+            pre_delay: DspBuffer::filled(pre_delay_samples, 0.0, memory)?,
             pre_delay_frames: 0,
             pre_delay_position: 0,
         };
         reverb.recompute();
-        reverb
+        Ok(reverb)
     }
 
     fn recompute(&mut self) {

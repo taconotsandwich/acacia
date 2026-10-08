@@ -101,7 +101,7 @@ fn associated_indices_cover_each_parameter_table_in_order() {
         ],
     );
     assert_indices(
-        &Limiter::new(CHANNELS, SAMPLE_RATE),
+        &Limiter::new(CHANNELS, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap(),
         &[
             Limiter::CEILING_DB,
             Limiter::LOOKAHEAD_MS,
@@ -118,7 +118,7 @@ fn associated_indices_cover_each_parameter_table_in_order() {
         ],
     );
     assert_indices(
-        &Reverb::new(CHANNELS, SAMPLE_RATE),
+        &Reverb::new(CHANNELS, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap(),
         &[
             Reverb::ROOM_SIZE,
             Reverb::DAMPING,

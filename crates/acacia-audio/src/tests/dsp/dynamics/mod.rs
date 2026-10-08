@@ -37,7 +37,7 @@ fn compressor_step_reaches_the_ratio_curve_and_releases() {
 #[test]
 fn limiter_never_exceeds_its_ceiling_on_a_plus_six_db_square_wave() {
     const SAMPLE_RATE: u32 = 1000;
-    let mut limiter = Limiter::new(2, SAMPLE_RATE);
+    let mut limiter = Limiter::new(2, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap();
     assert!(limiter.set_param(Limiter::CEILING_DB, (-1.0).into()));
     let mut buffer = [0.0; 200];
     for (index, sample) in buffer.iter_mut().enumerate() {
@@ -55,7 +55,7 @@ fn limiter_never_exceeds_its_ceiling_on_a_plus_six_db_square_wave() {
 fn limiter_delays_by_lookahead_and_attenuates_before_a_transient() {
     const SAMPLE_RATE: u32 = 1000;
     const LOOKAHEAD: usize = 3;
-    let mut limiter = Limiter::new(1, SAMPLE_RATE);
+    let mut limiter = Limiter::new(1, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap();
     assert!(limiter.set_param(Limiter::CEILING_DB, (-6.0).into()));
     assert!(limiter.set_param(Limiter::LOOKAHEAD_MS, (LOOKAHEAD as f32).into()));
     let mut buffer = [0.25; 12];
@@ -72,7 +72,7 @@ fn limiter_delays_by_lookahead_and_attenuates_before_a_transient() {
 
 #[test]
 fn limiter_passes_channels_beyond_its_preallocated_state() {
-    let mut limiter = Limiter::new(2, 1000);
+    let mut limiter = Limiter::new(2, 1000, &crate::AudioMemory::default()).unwrap();
     assert!(limiter.set_param(Limiter::LOOKAHEAD_MS, (2.0).into()));
     let mut buffer = [2.0, -2.0, 0.75, 2.0, -2.0, -0.75];
     limiter.process(&mut buffer, 2, 3, 1000);

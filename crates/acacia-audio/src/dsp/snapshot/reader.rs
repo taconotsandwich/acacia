@@ -48,6 +48,19 @@ impl<'a> Reader<'a> {
 }
 
 impl FiniteSamples<'_> {
+    pub(crate) fn iter(&self) -> impl Iterator<Item = f32> + '_ {
+        let mut remaining = self.0;
+        std::iter::from_fn(move || {
+            if remaining.is_empty() {
+                return None;
+            }
+            let (value, rest) = postcard::take_from_bytes::<f32>(remaining)
+                .expect("sample bytes were validated before inspecting history");
+            remaining = rest;
+            Some(value)
+        })
+    }
+
     pub(crate) fn copy_to(self, destination: &mut [f32]) {
         let mut remaining = self.0;
         for sample in destination {

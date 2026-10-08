@@ -324,3 +324,7 @@ pub(crate) fn flush_non_finite(samples: &mut [f32]) {
 #[cfg(test)]
 #[path = "../tests/dsp/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/dsp/history_memory.rs"]
+mod history_memory;

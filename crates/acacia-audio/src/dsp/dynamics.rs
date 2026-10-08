@@ -5,6 +5,8 @@ use super::{
     defaults, flush_non_finite, frames_for_ms, gain_to_db, input_samples, smoothing_coefficient,
     snapshot,
 };
+use crate::memory::buffer::DspBuffer;
+use crate::{AudioError, AudioMemory};
 
 mod state;
 
@@ -145,8 +147,8 @@ pub struct Limiter {
     sample_rate: u32,
     channels: usize,
     capacity: usize,
-    lines: Box<[f32]>,
-    peaks: Box<[f32]>,
+    lines: DspBuffer<f32>,
+    peaks: DspBuffer<f32>,
     write: usize,
     lookahead_frames: usize,
     release_coefficient: f32,
@@ -163,23 +165,37 @@ impl Limiter {
         DspParam::new("release_ms", 0.0, 2000.0, 50.0),
     ];
 
-    pub fn new(channels: usize, sample_rate: u32) -> Self {
+    pub fn new(
+        channels: usize,
+        sample_rate: u32,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
         let channels = channels.clamp(1, MAX_CHANNELS);
-        let capacity = frames_for_ms(MAX_LOOKAHEAD_MS, sample_rate).max(1) + 1;
+        let invalid_capacity = || AudioError::InvalidParameter {
+            name: "effect history",
+            reason: "capacity exceeds the addressable range",
+        };
+        let capacity = frames_for_ms(MAX_LOOKAHEAD_MS, sample_rate)
+            .max(1)
+            .checked_add(1)
+            .ok_or_else(invalid_capacity)?;
+        let samples = channels
+            .checked_mul(capacity)
+            .ok_or_else(invalid_capacity)?;
         let mut limiter = Self {
             values: defaults(Self::PARAMS),
             sample_rate,
             channels,
             capacity,
-            lines: vec![0.0; channels * capacity].into_boxed_slice(),
-            peaks: vec![0.0; capacity].into_boxed_slice(),
+            lines: DspBuffer::filled(samples, 0.0, memory)?,
+            peaks: DspBuffer::filled(capacity, 0.0, memory)?,
             write: 0,
             lookahead_frames: 0,
             release_coefficient: 0.0,
             gain: 1.0,
         };
         limiter.recompute();
-        limiter
+        Ok(limiter)
     }
 
     fn recompute(&mut self) {

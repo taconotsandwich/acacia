@@ -3,7 +3,8 @@ use super::*;
 #[test]
 fn upper_channels_feed_the_reverb_network_and_receive_its_wet_tail() {
     for channels in [12, crate::MAX_AUDIO_CHANNELS] {
-        let mut effect = Reverb::new(channels, SAMPLE_RATE);
+        let mut effect =
+            Reverb::new(channels, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap();
         effect.set_param(Reverb::MIX, 1.0.into());
         effect.set_param(Reverb::PRE_DELAY_MS, 0.0.into());
         effect.set_param(Reverb::ROOM_SIZE, 0.0.into());

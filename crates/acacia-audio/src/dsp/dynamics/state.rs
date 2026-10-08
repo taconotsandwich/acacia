@@ -104,30 +104,37 @@ impl Limiter {
     }
 
     pub(super) fn restore_state(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
-        let state: LimiterState<Box<[f32]>> = snapshot::read(self.kind(), input)?;
+        let mut reader = snapshot::Reader::new(self.kind(), input)?;
+        let state = LimiterState {
+            values: reader.read()?,
+            sample_rate: reader.read()?,
+            channels: reader.read()?,
+            capacity: reader.read()?,
+            lines: reader.samples(self.lines.len())?,
+            peaks: reader.samples(self.peaks.len())?,
+            write: reader.read()?,
+            lookahead_frames: reader.read()?,
+            release_coefficient: reader.read()?,
+            gain: reader.read()?,
+        };
+        reader.finish()?;
         if !snapshot::parameters(&state.values, Self::PARAMS)
             || state.channels != self.channels
             || state.capacity != self.capacity
-            || state.lines.len() != self.lines.len()
-            || state.peaks.len() != self.peaks.len()
             || state.write >= state.capacity
             || state.lookahead_frames
                 != frames_for_ms(state.values[Self::LOOKAHEAD_MS], state.sample_rate)
                     .min(state.capacity - 1)
             || !(0.0..=1.0).contains(&state.release_coefficient)
             || !(0.0..=1.0).contains(&state.gain)
-            || !state.lines.iter().all(|value| value.is_finite())
-            || !state
-                .peaks
-                .iter()
-                .all(|value| value.is_finite() && *value >= 0.0)
+            || !state.peaks.iter().all(|value| value >= 0.0)
         {
             return Err(DspSnapshotError::InvalidState);
         }
         self.values = state.values;
         self.sample_rate = state.sample_rate;
-        self.lines = state.lines;
-        self.peaks = state.peaks;
+        state.lines.copy_to(&mut self.lines);
+        state.peaks.copy_to(&mut self.peaks);
         self.write = state.write;
         self.lookahead_frames = state.lookahead_frames;
         self.release_coefficient = state.release_coefficient;

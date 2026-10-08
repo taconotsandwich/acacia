@@ -41,21 +41,35 @@ impl Reverb {
     }
 
     pub(super) fn restore_state(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
-        let saved: ReverbState<Vec<f32>> = snapshot::read(self.kind(), input)?;
-        let channel_gains: [f32; MAX_CHANNELS] = saved
-            .channel_gains
-            .try_into()
-            .map_err(|_| DspSnapshotError::InvalidState)?;
+        let mut reader = snapshot::Reader::new(self.kind(), input)?;
+        let saved = ReverbState {
+            values: reader.read()?,
+            sample_rate: reader.read()?,
+            channels: reader.read()?,
+            channel_gains: reader.samples(MAX_CHANNELS)?,
+            line_capacity: reader.read()?,
+            lines: reader.samples(self.lines.len())?,
+            line_lengths: reader.read()?,
+            line_write: reader.read()?,
+            damping_state: reader.samples(LINE_COUNT)?,
+            damping_coefficient: reader.read()?,
+            feedback_gains: reader.read()?,
+            pre_delay_capacity: reader.read()?,
+            pre_delay: reader.samples(self.pre_delay.len())?,
+            pre_delay_frames: reader.read()?,
+            pre_delay_position: reader.read()?,
+        };
+        reader.finish()?;
+        let mut channel_gains = [0.0; MAX_CHANNELS];
+        saved.channel_gains.copy_to(&mut channel_gains);
         if !snapshot::parameters(&saved.values, Self::PARAMS)
             || saved.channels != self.channels
             || saved.line_capacity != self.line_capacity
-            || saved.lines.len() != self.lines.len()
             || saved.line_write >= saved.line_capacity
             || !saved
                 .line_lengths
                 .iter()
                 .all(|length| (1..saved.line_capacity).contains(length))
-            || saved.damping_state.len() != LINE_COUNT
             || !(0.0..=0.8).contains(&saved.damping_coefficient)
             || !saved
                 .feedback_gains
@@ -63,30 +77,23 @@ impl Reverb {
                 .chain(&channel_gains)
                 .all(|value| (0.0..=1.0).contains(value))
             || saved.pre_delay_capacity != self.pre_delay_capacity
-            || saved.pre_delay.len() != self.pre_delay.len()
             || saved.pre_delay_position >= saved.pre_delay_capacity
             || saved.pre_delay_frames
                 != frames_for_ms(saved.values[Self::PRE_DELAY_MS], saved.sample_rate)
                     .min(saved.pre_delay_capacity - 1)
-            || !saved
-                .lines
-                .iter()
-                .chain(&saved.damping_state)
-                .chain(&saved.pre_delay)
-                .all(|value| value.is_finite())
         {
             return Err(DspSnapshotError::InvalidState);
         }
         self.values = saved.values;
         self.sample_rate = saved.sample_rate;
         self.channel_gains = channel_gains;
-        self.lines = saved.lines.into_boxed_slice();
+        saved.lines.copy_to(&mut self.lines);
         self.line_lengths = saved.line_lengths;
         self.line_write = saved.line_write;
-        self.damping_state = saved.damping_state.into_boxed_slice();
+        saved.damping_state.copy_to(&mut self.damping_state);
         self.damping_coefficient = saved.damping_coefficient;
         self.feedback_gains = saved.feedback_gains;
-        self.pre_delay = saved.pre_delay.into_boxed_slice();
+        saved.pre_delay.copy_to(&mut self.pre_delay);
         self.pre_delay_frames = saved.pre_delay_frames;
         self.pre_delay_position = saved.pre_delay_position;
         Ok(())

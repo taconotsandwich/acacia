@@ -55,16 +55,16 @@ impl DspEffectConfig {
                 crate::dsp::owned::build(memory, || Delay::new(channels, sample_rate, memory))?
             }
             Self::Limiter { .. } => {
-                crate::dsp::owned::build(memory, || Ok(Limiter::new(channels, sample_rate)))?
+                crate::dsp::owned::build(memory, || Limiter::new(channels, sample_rate, memory))?
             }
             Self::Reverb { .. } => {
-                crate::dsp::owned::build(memory, || Ok(Reverb::new(channels, sample_rate)))?
+                crate::dsp::owned::build(memory, || Reverb::new(channels, sample_rate, memory))?
             }
             Self::Chorus { .. } => {
-                crate::dsp::owned::build(memory, || Ok(Chorus::new(channels, sample_rate)))?
+                crate::dsp::owned::build(memory, || Chorus::new(channels, sample_rate, memory))?
             }
             Self::Flanger { .. } => {
-                crate::dsp::owned::build(memory, || Ok(Flanger::new(channels, sample_rate)))?
+                crate::dsp::owned::build(memory, || Flanger::new(channels, sample_rate, memory))?
             }
             #[cfg(feature = "convolution")]
             Self::ConvolutionReverb { .. } => crate::dsp::owned::build(memory, || {

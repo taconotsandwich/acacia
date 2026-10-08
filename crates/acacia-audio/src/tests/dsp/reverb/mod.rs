@@ -9,7 +9,7 @@ fn set(effect: &mut Reverb, index: usize, value: f32) {
 
 #[test]
 fn one_second_rt60_reaches_minus_sixty_db_in_the_target_window() {
-    let mut effect = Reverb::new(1, SAMPLE_RATE);
+    let mut effect = Reverb::new(1, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap();
     set(&mut effect, Reverb::ROOM_SIZE, 1.0);
     set(&mut effect, Reverb::DAMPING, 0.0);
     set(&mut effect, Reverb::PRE_DELAY_MS, 0.0);
@@ -42,7 +42,7 @@ fn one_second_rt60_reaches_minus_sixty_db_in_the_target_window() {
 
 #[test]
 fn ten_seconds_of_white_noise_remain_finite() {
-    let mut effect = Reverb::new(2, SAMPLE_RATE);
+    let mut effect = Reverb::new(2, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap();
     set(&mut effect, Reverb::DECAY_SECONDS, 20.0);
     set(&mut effect, Reverb::DAMPING, 0.0);
     set(&mut effect, Reverb::MIX, 1.0);
@@ -64,7 +64,7 @@ fn ten_seconds_of_white_noise_remain_finite() {
 
 #[test]
 fn process_does_not_allocate() {
-    let mut effect = Reverb::new(2, SAMPLE_RATE);
+    let mut effect = Reverb::new(2, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap();
     let mut buffer = [0.25; 512];
     let operations = measure_memory_operations(|| {
         effect.process(&mut buffer, 256, 2, SAMPLE_RATE);
@@ -75,7 +75,7 @@ fn process_does_not_allocate() {
 
 #[test]
 fn reset_clears_the_feedback_network() {
-    let mut effect = Reverb::new(2, SAMPLE_RATE);
+    let mut effect = Reverb::new(2, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap();
     set(&mut effect, Reverb::PRE_DELAY_MS, 0.0);
     set(&mut effect, Reverb::MIX, 1.0);
     let mut input = vec![0.0; 10_000];
@@ -90,7 +90,7 @@ fn reset_clears_the_feedback_network() {
 
 #[test]
 fn reset_clears_queued_predelay_input() {
-    let mut effect = Reverb::new(1, SAMPLE_RATE);
+    let mut effect = Reverb::new(1, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap();
     set(&mut effect, Reverb::MIX, 1.0);
     let mut impulse = [1.0];
     effect.process(&mut impulse, 1, 1, SAMPLE_RATE);

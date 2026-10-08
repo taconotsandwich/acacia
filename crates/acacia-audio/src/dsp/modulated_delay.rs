@@ -5,6 +5,8 @@ use super::{
     DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
     flush_non_finite, input_samples, snapshot,
 };
+use crate::memory::buffer::DspBuffer;
+use crate::{AudioError, AudioMemory};
 
 pub type Chorus = ModulatedDelay<ChorusMode>;
 pub type Flanger = ModulatedDelay<FlangerMode>;
@@ -41,7 +43,7 @@ impl DelayMode for FlangerMode {
 
 pub struct ModulatedDelay<M: DelayMode> {
     values: [f32; 5],
-    lines: Box<[f32]>,
+    lines: DspBuffer<f32>,
     capacity: usize,
     write: usize,
     phase: f32,
@@ -53,7 +55,7 @@ impl<M: DelayMode> ModulatedDelay<M> {
     fn snapshot(&self) -> impl serde::Serialize + '_ {
         (
             self.values,
-            &self.lines,
+            &*self.lines,
             self.capacity,
             self.write,
             self.phase,
@@ -68,17 +70,31 @@ impl<M: DelayMode> ModulatedDelay<M> {
     pub const MIX: usize = 4;
     pub const PARAMS: &'static [DspParam] = M::PARAMS;
 
-    pub fn new(channels: usize, sample_rate: u32) -> Self {
-        let capacity = (sample_rate.max(1) as f32 * 0.12).ceil() as usize + 2;
-        Self {
+    pub fn new(
+        channels: usize,
+        sample_rate: u32,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let invalid_capacity = || AudioError::InvalidParameter {
+            name: "effect history",
+            reason: "capacity exceeds the addressable range",
+        };
+        let capacity = ((sample_rate.max(1) as f32 * 0.12).ceil() as usize)
+            .checked_add(2)
+            .ok_or_else(invalid_capacity)?;
+        let samples = channels
+            .clamp(1, MAX_CHANNELS)
+            .checked_mul(capacity)
+            .ok_or_else(invalid_capacity)?;
+        Ok(Self {
             values: defaults(M::PARAMS),
-            lines: vec![0.0; channels.clamp(1, MAX_CHANNELS) * capacity].into_boxed_slice(),
+            lines: DspBuffer::filled(samples, 0.0, memory)?,
             capacity,
             write: 0,
             phase: 0.0,
             sample_rate: sample_rate.max(1),
             mode: PhantomData,
-        }
+        })
     }
 }
 
@@ -90,26 +106,24 @@ impl<M: DelayMode> DspEffect for ModulatedDelay<M> {
         snapshot::write(self.kind(), self.snapshot(), output)
     }
     fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
-        let (values, lines, capacity, write, phase, sample_rate): (
-            [f32; 5],
-            Box<[f32]>,
-            usize,
-            usize,
-            f32,
-            u32,
-        ) = snapshot::read(self.kind(), input)?;
+        let mut reader = snapshot::Reader::new(self.kind(), input)?;
+        let values: [f32; 5] = reader.read()?;
+        let lines = reader.samples(self.lines.len())?;
+        let capacity = reader.read()?;
+        let write = reader.read()?;
+        let phase = reader.read()?;
+        let sample_rate = reader.read()?;
+        reader.finish()?;
         if !snapshot::parameters(&values, M::PARAMS)
             || capacity != self.capacity
-            || lines.len() != self.lines.len()
             || write >= capacity
             || !(0.0..1.0).contains(&phase)
             || sample_rate == 0
-            || !lines.iter().all(|value| value.is_finite())
         {
             return Err(DspSnapshotError::InvalidState);
         }
         self.values = values;
-        self.lines = lines;
+        lines.copy_to(&mut self.lines);
         self.write = write;
         self.phase = phase;
         self.sample_rate = sample_rate;

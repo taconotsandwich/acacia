@@ -5,11 +5,19 @@ fn effect(kind: DspEffectKind, rate: u32) -> Box<dyn DspEffect> {
         DspEffectKind::Delay => {
             Box::new(Delay::new(1, rate, &crate::AudioMemory::default()).unwrap())
         }
-        DspEffectKind::Reverb => Box::new(Reverb::new(1, rate)),
-        DspEffectKind::Chorus => Box::new(Chorus::new(1, rate)),
-        DspEffectKind::Flanger => Box::new(Flanger::new(1, rate)),
+        DspEffectKind::Reverb => {
+            Box::new(Reverb::new(1, rate, &crate::AudioMemory::default()).unwrap())
+        }
+        DspEffectKind::Chorus => {
+            Box::new(Chorus::new(1, rate, &crate::AudioMemory::default()).unwrap())
+        }
+        DspEffectKind::Flanger => {
+            Box::new(Flanger::new(1, rate, &crate::AudioMemory::default()).unwrap())
+        }
         DspEffectKind::Phaser => Box::new(Phaser::new(rate)),
-        DspEffectKind::Limiter => Box::new(Limiter::new(1, rate)),
+        DspEffectKind::Limiter => {
+            Box::new(Limiter::new(1, rate, &crate::AudioMemory::default()).unwrap())
+        }
         DspEffectKind::Bitcrusher => Box::new(Bitcrusher::new()),
         _ => unreachable!(),
     }

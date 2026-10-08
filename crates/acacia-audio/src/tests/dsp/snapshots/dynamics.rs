@@ -126,7 +126,7 @@ fn processor_snapshots_reject_invalid_dynamics_phase_and_held_samples() {
 
 #[test]
 fn processor_snapshots_reject_invalid_limiter_lookahead_and_buffer_shapes() {
-    let mut limiter = Limiter::new(2, 1000);
+    let mut limiter = Limiter::new(2, 1000, &crate::AudioMemory::default()).unwrap();
     for fault in 0..9 {
         let mut channels = 2usize;
         let mut capacity = 6usize;

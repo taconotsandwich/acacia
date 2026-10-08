@@ -3,12 +3,12 @@ use super::*;
 #[test]
 fn processor_snapshots_keep_reverb_pre_delay_and_feedback_after_rate_changes() {
     for channels in [1, 2, 8, 64] {
-        let mut original = Reverb::new(channels, 1000);
+        let mut original = Reverb::new(channels, 1000, &crate::AudioMemory::default()).unwrap();
         original.set_param(Reverb::PRE_DELAY_MS, 3.0.into());
         original.set_param(Reverb::MIX, 1.0.into());
         original.process(&mut signal(297, channels), 297, channels, 2000);
         let bytes = save(&original);
-        let mut restored = Reverb::new(channels, 1000);
+        let mut restored = Reverb::new(channels, 1000, &crate::AudioMemory::default()).unwrap();
         restored.restore_snapshot(&bytes).unwrap();
         let mut expected = vec![0.0; 171 * channels];
         let mut actual = expected.clone();

@@ -8,7 +8,7 @@ fn save(effect: &Reverb) -> Vec<u8> {
 
 #[test]
 fn reverb_snapshot_rejects_invalid_history_without_partially_restoring() {
-    let mut effect = Reverb::new(2, 1000);
+    let mut effect = Reverb::new(2, 1000, &crate::AudioMemory::default()).unwrap();
     effect.process(&mut [0.5; 262], 131, 2, 1000);
     let before = save(&effect);
     for fault in 0..19 {
@@ -51,7 +51,10 @@ fn reverb_snapshot_rejects_invalid_history_without_partially_restoring() {
         );
         assert_eq!(save(&effect), before, "fault {fault}");
     }
-    for mut other in [Reverb::new(1, 1000), Reverb::new(2, 2000)] {
+    for mut other in [
+        Reverb::new(1, 1000, &crate::AudioMemory::default()).unwrap(),
+        Reverb::new(2, 2000, &crate::AudioMemory::default()).unwrap(),
+    ] {
         let unchanged = save(&other);
         assert_eq!(
             other.restore_snapshot(&before),
