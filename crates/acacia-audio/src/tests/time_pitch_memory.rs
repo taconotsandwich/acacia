@@ -3,6 +3,29 @@ use crate::test_allocation::measure_memory_operations;
 use crate::voice::time_stretch::PreparedTimeStretch;
 
 #[test]
+fn vocoder_plan_storage_covers_internal_buffers_and_preparation_allocations() {
+    for (channels, window) in [(1, 512), (1, 2048), (2, 4096)] {
+        let memory = AudioMemory::default();
+        let resampling = ResampleScratch::new(&memory).unwrap();
+        let baseline = memory.usage(None).reserved_bytes;
+        let mut processor = None;
+        let operations = measure_memory_operations(|| {
+            processor = Some(TimePitchProcessor::new(channels, 48_000, window, &memory).unwrap());
+        });
+        let admitted = memory.usage(None).reserved_bytes - baseline;
+        assert!(
+            operations.allocated_bytes <= admitted,
+            "{channels} channels/{window} frames: allocated {} bytes, admitted {admitted}",
+            operations.allocated_bytes
+        );
+        drop(processor);
+        assert_eq!(memory.usage(None).reserved_bytes, baseline);
+        drop(resampling);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+}
+
+#[test]
 fn time_pitch_owned_buffers_refuse_before_allocation_and_release_with_the_processor() {
     let memory = AudioMemory::default();
     for (channels, window) in [(1, 512), (2, 4096)] {

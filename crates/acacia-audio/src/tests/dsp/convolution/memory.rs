@@ -8,6 +8,25 @@ fn snapshot(effect: &ConvolutionReverb) -> Vec<u8> {
 }
 
 #[test]
+fn convolution_plan_storage_covers_preparation_allocations_and_releases_with_the_effect() {
+    for frames in [1, 32, 1024, 8192] {
+        let memory = AudioMemory::default();
+        let mut effect = None;
+        let operations = measure_memory_operations(|| {
+            effect = Some(ConvolutionReverb::new(frames, 2, &memory).unwrap());
+        });
+        let admitted = memory.usage(None).reserved_bytes;
+        assert!(
+            operations.allocated_bytes <= admitted,
+            "{frames} frames: allocated {} bytes, admitted {admitted}",
+            operations.allocated_bytes
+        );
+        drop(effect);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+}
+
+#[test]
 fn convolution_storage_is_admitted_before_allocation_and_follows_the_processor() {
     let memory = AudioMemory::default();
     memory.set_limit(None, 0).unwrap();
@@ -30,7 +49,8 @@ fn convolution_storage_is_admitted_before_allocation_and_follows_the_processor()
                 + effect.spectrum.len()
                 + effect.ir_partitions.len()
                 + effect.input_fdl.len())
-                * size_of::<Complex<f32>>()) as u64
+                * size_of::<Complex<f32>>()
+            + crate::memory::fft::plan_storage_bytes(effect.fft_size, 2).unwrap()) as u64
     };
     assert_eq!(
         memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,

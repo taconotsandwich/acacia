@@ -23,6 +23,30 @@ fn constant_q_options() -> ConstantQOptions {
     }
 }
 
+#[test]
+fn spectrum_plan_storage_covers_preparation_allocations_and_releases_with_the_analyzer() {
+    for window_size in [128, 256, 2048, 16384] {
+        let memory = AudioMemory::default();
+        let options = SpectrumOptions {
+            window_size,
+            hop_size: window_size / 4,
+            ..Default::default()
+        };
+        let mut analyzer = None;
+        let operations = crate::test_allocation::measure_memory_operations(|| {
+            analyzer = Some(SpectrumAnalyzer::new(&options, 48_000, Some(&memory)).unwrap());
+        });
+        let admitted = memory.usage(None).reserved_bytes;
+        assert!(
+            operations.allocated_bytes <= admitted,
+            "{window_size} frames: allocated {} bytes, admitted {admitted}",
+            operations.allocated_bytes
+        );
+        drop(analyzer);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+}
+
 enum Reading {
     Spectrum(Arc<SpectrumShared>),
     ConstantQ(Arc<ConstantQShared>),

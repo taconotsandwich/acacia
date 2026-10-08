@@ -16,6 +16,7 @@ pub(crate) const MAX_RATE: f64 = 4.0;
 const MAX_STRETCH: f64 = MAX_RATE / MIN_RATE;
 
 mod state;
+mod storage;
 mod vocoder;
 pub(crate) use state::{Snapshot, TimePitchState};
 
@@ -85,7 +86,8 @@ impl TimePitchProcessor {
                 * size_of::<f32>()
             + output_frames * size_of::<SourcePosition>()
             + segment_capacity * size_of::<Segment>()
-            + ResampleScratch::storage_bytes();
+            + ResampleScratch::storage_bytes()
+            + channels * storage::vocoder_bytes(window)?;
         let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
         let resample = ResampleScratch::new(memory)?;
         let vocoders = (0..channels).map(|_| Vocoder::new(window, hop)).collect();

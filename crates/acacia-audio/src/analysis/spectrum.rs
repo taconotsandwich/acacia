@@ -348,11 +348,12 @@ impl SpectrumAnalyzer {
         let size = options.window_size;
         let private = size_of::<Self>()
             + (3 * size + 2 * range.len()) * size_of::<f32>()
-            + (size / 2 + 1) * size_of::<Complex<f32>>();
+            + (size / 2 + 1) * size_of::<Complex<f32>>()
+            + crate::memory::fft::plan_storage_bytes(size, 1)?;
         let shared = size_of::<SpectrumShared>() + 2 * range.len() * size_of::<AtomicU32>();
         let mut reservation = super::memory::AnalysisReservation::new(memory, private, shared)?;
-        // Scratch length depends on the selected FFT implementation. Its owned
-        // buffer is admitted before allocation; FFT-private tables are separate.
+        // The plan is admitted above before construction. Execution scratch
+        // depends on the selected implementation and is admitted before allocation.
         let fft = RealFftPlanner::<f32>::new().plan_fft_forward(size);
         let scratch = fft
             .get_scratch_len()

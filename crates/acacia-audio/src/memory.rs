@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use crate::AudioError;
 
 pub(crate) mod buffer;
+pub(crate) mod fft;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]

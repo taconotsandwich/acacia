@@ -36,6 +36,7 @@ pub struct ConvolutionReverb {
     head: usize,
     block_fill: usize,
     memory: AudioMemory,
+    _fft_storage: crate::memory::MemoryReservation,
 }
 
 impl ConvolutionReverb {
@@ -69,6 +70,10 @@ impl ConvolutionReverb {
         let window_samples = channels
             .checked_mul(fft_size)
             .ok_or_else(invalid_capacity)?;
+        let fft_storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            crate::memory::fft::plan_storage_bytes(fft_size, 2)? as u64,
+        )?;
         let time = DspBuffer::filled(fft_size, 0.0, memory)?;
         let spectrum = DspBuffer::filled(bins, Complex::default(), memory)?;
         let time_windows = DspBuffer::filled(window_samples, 0.0, memory)?;
@@ -96,6 +101,7 @@ impl ConvolutionReverb {
             head: 0,
             block_fill: 0,
             memory: memory.clone(),
+            _fft_storage: fft_storage,
         };
         effect.recompute();
         Ok(effect)

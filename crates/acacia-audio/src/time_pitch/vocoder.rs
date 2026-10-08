@@ -31,6 +31,8 @@ impl Vocoder {
         let forward = planner.plan_fft_forward(length);
         let inverse = planner.plan_fft_inverse(length);
         let scratch = forward.get_scratch_len().max(inverse.get_scratch_len());
+        // The power-of-two plans' scratch bound is included in memory admission.
+        assert!(scratch <= length * 2);
         let bins = length / 2 + 1;
         Self {
             hop,
