@@ -126,6 +126,64 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
 
+#[test]
+fn prepared_graph_is_released_if_later_render_scratch_admission_fails() {
+    let config = AudioConfig {
+        buffer_size: 8,
+        physical_voices: 1,
+        virtual_voices: 4,
+        ..Default::default()
+    };
+    let memory = AudioMemory::default();
+    let mut mixer =
+        MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
+    let mut reference = MixerEngine::new_from_config(&config);
+    let samples: Arc<[f32]> = (0..128)
+        .map(|sample| (sample as f32 * 0.07).sin())
+        .collect();
+    apply_test_voice(&mut mixer, 1, BusId(0), Arc::clone(&samples), None);
+    apply_test_voice(&mut reference, 1, BusId(0), samples, None);
+    let mut actual = [0.0; 16];
+    let mut expected = [0.0; 16];
+    mixer.render(&mut actual, 8, 2, 48_000);
+    reference.render(&mut expected, 8, 2, 48_000);
+    assert_eq!(actual, expected);
+    let retained = memory.usage(None).reserved_bytes;
+    let larger = RenderLimits::new(128, 2);
+    let prepared = mixer
+        .graph
+        .prepare_buffers(larger, config.sample_rate)
+        .unwrap();
+    let graph_overlap = memory.usage(None).reserved_bytes;
+    drop(prepared);
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    memory.set_limit(None, graph_overlap).unwrap();
+    let pointer = mixer.graph.buses[0].mix_buffer.as_ptr();
+    let scratch = mixer.render_scratch.decoded.as_ptr();
+    let history = mixer.graph.buses[0]
+        .sidechain_levels
+        .snapshot()
+        .levels
+        .to_vec();
+    assert!(matches!(
+        mixer.prepare_render(larger, config.sample_rate),
+        Err(AudioError::MemoryBudget { available: 0, .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    assert_eq!(mixer.graph.buses[0].mix_buffer.as_ptr(), pointer);
+    assert_eq!(mixer.render_scratch.decoded.as_ptr(), scratch);
+    assert_eq!(
+        mixer.graph.buses[0].sidechain_levels.snapshot().levels,
+        history
+    );
+    assert_eq!(mixer.graph.limits, RenderLimits::new(8, 2));
+    mixer.render(&mut actual, 8, 2, 48_000);
+    reference.render(&mut expected, 8, 2, 48_000);
+    assert_eq!(actual, expected);
+    drop(mixer);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
 fn clip() -> crate::AudioClip {
     crate::AudioClip::buffered(Arc::from([0.25; 128]), 48_000, 1, 128, 128.0 / 48_000.0)
 }

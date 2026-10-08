@@ -2,6 +2,7 @@ use super::analysis::{AnalyzerSlots, empty_slots};
 use super::meter::BusMeter;
 use crate::BusId;
 use crate::dsp::chain::EffectChain;
+use crate::memory::buffer::DspBuffer;
 use crate::voice::fade::FadeState;
 use std::sync::Arc;
 
@@ -24,12 +25,19 @@ pub struct Bus {
     pub muted: bool,
     pub soloed: bool,
     pub paused: bool,
-    pub mix_buffer: Vec<f32>,
+    pub mix_buffer: DspBuffer<f32>,
 }
 
 impl Bus {
-    pub fn new(id: BusId, name: String, parent: Option<BusId>, buffer_size: usize) -> Self {
-        Self {
+    pub fn new(
+        id: BusId,
+        name: String,
+        parent: Option<BusId>,
+        buffer_size: usize,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        let mix_buffer = DspBuffer::filled(buffer_size, 0.0, memory)?;
+        Ok(Self {
             sidechain_levels: Default::default(),
             id,
             name,
@@ -47,8 +55,8 @@ impl Bus {
             muted: false,
             soloed: false,
             paused: false,
-            mix_buffer: vec![0.0; buffer_size],
-        }
+            mix_buffer,
+        })
     }
 
     /// Let the meter and the analyzers see the finished block.
@@ -70,7 +78,7 @@ impl Bus {
 
     /// Apply gain to the mix buffer in-place.
     pub fn apply_gain(&mut self, gain: f32) {
-        for sample in &mut self.mix_buffer {
+        for sample in self.mix_buffer.iter_mut() {
             *sample *= gain;
         }
     }

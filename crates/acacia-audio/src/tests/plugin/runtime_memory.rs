@@ -91,6 +91,91 @@ fn restarting_the_process_generation_keeps_its_memory_owner_and_limits() {
 }
 
 #[test]
+fn refused_process_graph_reset_preserves_generation_output_and_live_commands() {
+    use crate::state::RuntimeAudioCommand;
+    use crate::{AudioCommand, VoiceId, VoiceSource, VoiceStart};
+    let config = config();
+    let memory = AudioMemory::default();
+    let mut process = None;
+    let first = prepare_process_runtime(&config, Some(memory.clone()), &mut process);
+    let access = first.runtime_control.output_access().unwrap();
+    first
+        .command_tx
+        .try_send(RuntimeAudioCommand {
+            generation: first.generation,
+            command: AudioCommand::PlayVoice {
+                voice_id: VoiceId(1),
+                source: VoiceSource::Buffer,
+                clip_data: Arc::from([0.25; 1024]),
+                clip_sample_rate: config.sample_rate,
+                clip_channels: 1,
+                start: VoiceStart::default(),
+            },
+        })
+        .unwrap();
+    let mut before = [0.0; 16];
+    access.render_into(&mut before).unwrap();
+    assert!(before.iter().all(|sample| *sample > 0.0));
+    let retained = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, retained).unwrap();
+    let failed = prepare_process_runtime(&config, None, &mut process);
+    assert!(failed.output_error.is_some());
+    assert!(failed.runtime_control.output_access().is_none());
+    assert!(
+        !failed
+            .runtime_control
+            .is_same_runtime(&first.runtime_control)
+    );
+    assert!(failed.runtime_control.memory.is_same(&memory));
+    assert!(
+        failed
+            .command_tx
+            .try_send(RuntimeAudioCommand {
+                generation: failed.generation,
+                command: AudioCommand::SetMasterVolume { volume: 0.0 },
+            })
+            .is_err()
+    );
+    assert!(owns(
+        process.as_ref().unwrap(),
+        &first.runtime_control,
+        first.generation
+    ));
+    assert_eq!(first.runtime_control.current_generation(), first.generation);
+    assert_eq!(first.clock.current_samples(), 8);
+    assert!(Arc::ptr_eq(
+        &first.runtime_control.output_access().unwrap(),
+        &access
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    drop(failed);
+    let mut after = [0.0; 16];
+    access.render_into(&mut after).unwrap();
+    assert_eq!(before, after);
+    first
+        .command_tx
+        .try_send(RuntimeAudioCommand {
+            generation: first.generation,
+            command: AudioCommand::SetMasterVolume { volume: 0.0 },
+        })
+        .unwrap();
+    access.render_into(&mut after).unwrap();
+    assert_eq!(after, [0.0; 16]);
+    memory.set_limit(None, u64::MAX).unwrap();
+    let next = prepare_process_runtime(&config, None, &mut process);
+    assert!(next.output_error.is_none());
+    assert!(next.runtime_control.is_same_runtime(&first.runtime_control));
+    assert_ne!(next.generation, first.generation);
+    access.render_into(&mut after).unwrap();
+    assert_eq!(after, [0.0; 16]);
+    close(&mut process);
+    drop(access);
+    drop(first);
+    drop(next);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
 fn promoting_another_owner_retires_the_previous_process_and_preserves_its_bank_budget() {
     let config = config();
     let mut process = None;

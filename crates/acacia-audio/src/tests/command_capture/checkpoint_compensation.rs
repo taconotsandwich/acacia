@@ -165,9 +165,12 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
             37
         });
         if state == LatencyCompensationState::Disabled {
-            let graph =
-                crate::mixer::graph::BusGraph::from_config(&config, &RenderLimits::new(64, 2))
-                    .unwrap();
+            let graph = crate::mixer::graph::BusGraph::from_config(
+                &config,
+                &RenderLimits::new(64, 2),
+                &crate::AudioMemory::default(),
+            )
+            .unwrap();
             run.audio
                 .try_send(AudioCommand::SetBusGraph {
                     graph: Box::new(graph),

@@ -30,7 +30,12 @@ fn bus(name: &str) -> BusConfig {
     }
 }
 fn graph(config: &AudioConfig) -> BusGraph {
-    BusGraph::from_config(config, &RenderLimits::new(4, 1)).unwrap()
+    BusGraph::from_config(
+        config,
+        &RenderLimits::new(4, 1),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap()
 }
 fn close(actual: f32, expected: f32) {
     assert!((actual - expected).abs() < 1e-5, "{actual} != {expected}");
@@ -50,7 +55,7 @@ fn nested_paths_route_children_before_parents_with_explicit_ids() {
     assert_eq!(graph.buses[2].parent, Some(BusId(42)));
     graph.buses[2].mix_buffer.fill(1.0);
     graph.process(4, 1, 1000, 0, None);
-    for sample in &graph.buses[0].mix_buffer {
+    for sample in graph.buses[0].mix_buffer.iter() {
         close(*sample, 0.5);
     }
 }
@@ -91,10 +96,24 @@ fn graph_rejects_bad_parents_ids_effect_capacity_and_cycles() {
             ..bus("A")
         }],
     ] {
-        assert!(BusGraph::from_config(&config(buses), &RenderLimits::new(4, 1)).is_err());
+        assert!(
+            BusGraph::from_config(
+                &config(buses),
+                &RenderLimits::new(4, 1),
+                &crate::AudioMemory::default()
+            )
+            .is_err()
+        );
     }
     let config = config((0..64).map(|i| bus(&format!("B{i}"))).collect());
-    assert!(BusGraph::from_config(&config, &RenderLimits::new(4, 1)).is_err());
+    assert!(
+        BusGraph::from_config(
+            &config,
+            &RenderLimits::new(4, 1),
+            &crate::AudioMemory::default()
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -156,8 +175,8 @@ fn vca_fade_advances_once_per_frame_across_all_member_buses() {
     graph.buses[1].mix_buffer.fill(1.0);
     graph.buses[2].mix_buffer.fill(1.0);
     graph.process(4, 1, 1000, 0, None);
-    assert_eq!(graph.buses[1].mix_buffer, graph.buses[2].mix_buffer);
-    assert_eq!(graph.buses[0].mix_buffer, [0.125, 0.5, 1.125, 2.0]);
+    assert_eq!(&*graph.buses[1].mix_buffer, &*graph.buses[2].mix_buffer);
+    assert_eq!(&*graph.buses[0].mix_buffer, &[0.125, 0.5, 1.125, 2.0]);
 }
 
 #[test]
@@ -390,7 +409,8 @@ fn graph_replacement_retires_all_old_effects_without_callback_destruction() {
     }]);
     let mut engine = MixerEngine::new_from_config(&config);
     let resources = engine.render_resources().unwrap();
-    let replacement = AudioMixer::reset_graph(&config, &resources).unwrap();
+    let replacement =
+        AudioMixer::reset_graph(&config, &resources, &crate::AudioMemory::default()).unwrap();
     let operations = measure_memory_operations(|| {
         engine
             .apply_command(AudioCommand::SetBusGraph { graph: replacement })

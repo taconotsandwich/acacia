@@ -74,7 +74,12 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
         rate_hz: 77.0,
         depth: 0.8,
     });
-    let mut graph = BusGraph::from_config(&replacement, &RenderLimits::new(64, 2)).unwrap();
+    let mut graph = BusGraph::from_config(
+        &replacement,
+        &RenderLimits::new(64, 2),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     graph.buses[1].volume = 0.713;
     graph.buses[1].fade =
         crate::voice::fade::FadeState::new_transition(0.25, 0.713, 37, FadeShape::Linear);
@@ -109,7 +114,12 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
     for (frames, rate) in [(65, 48000), (64, 44100)] {
         replacement.sample_rate = rate;
         replacement.master.volume_db = -60.0;
-        let graph = BusGraph::from_config(&replacement, &RenderLimits::new(frames, 2)).unwrap();
+        let graph = BusGraph::from_config(
+            &replacement,
+            &RenderLimits::new(frames, 2),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
         run.audio
             .try_send(AudioCommand::SetBusGraph {
                 graph: Box::new(graph),
@@ -256,7 +266,12 @@ fn command_capture_rejects_malformed_mixer_resource_recipes_before_render() {
     let config = config();
     let mut run = Run::configured(config.clone());
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let graph = BusGraph::from_config(&config, &RenderLimits::new(64, 2)).unwrap();
+    let graph = BusGraph::from_config(
+        &config,
+        &RenderLimits::new(64, 2),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     run.audio
         .try_send(AudioCommand::SetBusGraph {
             graph: Box::new(graph),
@@ -331,7 +346,14 @@ fn command_capture_replays_processed_bus_graphs() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     play(&mut run);
     run.render(17);
-    let replacement = Box::new(BusGraph::from_config(&config, &RenderLimits::new(64, 2)).unwrap());
+    let replacement = Box::new(
+        BusGraph::from_config(
+            &config,
+            &RenderLimits::new(64, 2),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
+    );
     let processed = std::mem::replace(&mut run.mixer.graph, replacement);
     run.audio
         .try_send(AudioCommand::SetBusGraph { graph: processed })
@@ -349,7 +371,12 @@ fn command_capture_does_not_drop_automation_embedded_in_a_replacement_graph() {
         .master
         .effects
         .push(DspEffectConfig::Gain { gain_db: 0.0 });
-    let mut graph = BusGraph::from_config(&config, &RenderLimits::new(64, 2)).unwrap();
+    let mut graph = BusGraph::from_config(
+        &config,
+        &RenderLimits::new(64, 2),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let mut curve = AutomationCurve::new(&[
         AutomationPoint {
             dsp_sample: 0,
@@ -390,7 +417,12 @@ fn command_capture_bounds_large_mixer_resources_without_suppressing_installation
     let mut config = config();
     config.master.volume_db = -20.0;
     config.buses[0].name = "a".repeat(2048);
-    let graph = BusGraph::from_config(&config, &RenderLimits::new(64, 2)).unwrap();
+    let graph = BusGraph::from_config(
+        &config,
+        &RenderLimits::new(64, 2),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     run.audio
         .try_send(AudioCommand::SetBusGraph {
             graph: Box::new(graph),

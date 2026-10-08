@@ -21,7 +21,12 @@ fn bus_and_voice_latency_follow_rendered_parameters_and_bypass() {
     let mut engine = MixerEngine::new_from_config(&config);
     engine
         .apply_command(AudioCommand::SetBusGraph {
-            graph: AudioMixer::reset_graph(&config, &mixer.resources).unwrap(),
+            graph: AudioMixer::reset_graph(
+                &config,
+                &mixer.resources,
+                &crate::AudioMemory::default(),
+            )
+            .unwrap(),
         })
         .unwrap();
     engine.drain_reclaims();

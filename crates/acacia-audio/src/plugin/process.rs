@@ -39,14 +39,28 @@ fn prepare_process_runtime(
         #[cfg(target_arch = "wasm32")]
         update_selection(runtime);
         let runtime = &mut runtime.handles;
-        runtime.generation = runtime.runtime_control.begin_generation();
         let resources = runtime
             .runtime_control
             .render_resources()
             .expect("installed audio resources");
         let effective = &runtime.effective_config;
+        let graph =
+            match AudioMixer::reset_graph(effective, &resources, &runtime.runtime_control.memory) {
+                Ok(graph) => graph,
+                Err(error) => {
+                    let control = AudioRuntimeControl::new(runtime.runtime_control.memory.clone());
+                    let generation = control.begin_generation();
+                    return failed_output_handles(
+                        effective,
+                        control,
+                        generation,
+                        AudioDiagnostics::default(),
+                        error.to_string(),
+                    );
+                }
+            };
         let (command_tx, command_rx) = runtime_channel(effective.command_queue_capacity);
-        let graph = AudioMixer::reset_graph(effective, &resources).expect("installed audio graph");
+        runtime.generation = runtime.runtime_control.begin_generation();
         runtime
             .runtime_control
             .updates
@@ -109,20 +123,35 @@ fn prepare_process_runtime(
                 || err.clone(),
                 |requested| format!("{requested}; default output also failed: {err}"),
             );
-            let (command_tx, _command_rx) = runtime_channel(config.command_queue_capacity);
-            let reclaim_rx = ReclaimReceiver::empty();
-            AudioRuntimeHandles {
-                command_tx,
-                clock: Arc::new(DspClock::new(config.sample_rate)),
-                diagnostics,
-                reclaim_rx,
+            failed_output_handles(
+                &effective_config,
                 runtime_control,
                 generation,
-                effective_config,
-                output: None,
-                output_error: Some(error),
-            }
+                diagnostics,
+                error,
+            )
         }
+    }
+}
+
+fn failed_output_handles(
+    config: &AudioConfig,
+    runtime_control: AudioRuntimeControl,
+    generation: u64,
+    diagnostics: AudioDiagnostics,
+    error: String,
+) -> AudioRuntimeHandles {
+    let (command_tx, _command_rx) = runtime_channel(config.command_queue_capacity);
+    AudioRuntimeHandles {
+        command_tx,
+        clock: Arc::new(DspClock::new(config.sample_rate)),
+        diagnostics,
+        reclaim_rx: ReclaimReceiver::empty(),
+        runtime_control,
+        generation,
+        effective_config: config.clone(),
+        output: None,
+        output_error: Some(error),
     }
 }
 

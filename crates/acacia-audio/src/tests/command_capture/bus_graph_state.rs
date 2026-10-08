@@ -40,7 +40,12 @@ fn graph() -> BusGraph {
         ],
         ..Default::default()
     };
-    let mut graph = BusGraph::from_config(&config, &RenderLimits::new(64, 2)).unwrap();
+    let mut graph = BusGraph::from_config(
+        &config,
+        &RenderLimits::new(64, 2),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     assert!(
         graph
             .layout
@@ -203,7 +208,7 @@ fn command_capture_bus_checkpoint_keeps_running_fades_dsp_modulation_and_routing
                 original.buses.iter().zip(&restored.buses).enumerate()
             {
                 assert_eq!(
-                    expected.mix_buffer, actual.mix_buffer,
+                    &*expected.mix_buffer, &*actual.mix_buffer,
                     "history {history}, bus {index}, position {position}"
                 );
                 assert_eq!(expected.duck_gain, actual.duck_gain);
@@ -215,7 +220,10 @@ fn command_capture_bus_checkpoint_keeps_running_fades_dsp_modulation_and_routing
         process(&mut original, 64, 0);
         process(&mut restored, 64, 0);
         assert_eq!(original.layout, restored.layout);
-        assert_eq!(original.buses[0].mix_buffer, restored.buses[0].mix_buffer);
+        assert_eq!(
+            &*original.buses[0].mix_buffer,
+            &*restored.buses[0].mix_buffer
+        );
     }
 }
 

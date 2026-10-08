@@ -181,10 +181,11 @@ impl AudioMixer {
     pub(crate) fn reset_graph(
         config: &AudioConfig,
         resources: &RenderResources,
+        memory: &crate::AudioMemory,
     ) -> Result<Box<super::graph::BusGraph>, AudioError> {
         let mut config = config.clone();
         config.sample_rate = resources.sample_rate;
-        let mut graph = super::graph::BusGraph::from_config(&config, &resources.limits)?;
+        let mut graph = super::graph::BusGraph::from_config(&config, &resources.limits, memory)?;
         if graph.buses.len() != resources.meters.len() {
             return Err(invalid(
                 "buses",

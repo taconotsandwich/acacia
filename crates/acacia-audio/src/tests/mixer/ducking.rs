@@ -14,7 +14,12 @@ fn render(chunk: usize, attack_ms: f32, release_ms: f32) -> [f32; 192] {
         },
         bus("Key"),
     ]);
-    let mut graph = BusGraph::from_config(&config, &RenderLimits::new(64, 1)).unwrap();
+    let mut graph = BusGraph::from_config(
+        &config,
+        &RenderLimits::new(64, 1),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let mut output = [0.0; 192];
     let mut start = 0;
     for block in output.chunks_mut(chunk) {
@@ -85,7 +90,12 @@ fn sidechain_uses_the_key_after_fader_and_combines_channel_power() {
             ..bus("Key")
         },
     ]);
-    let mut graph = BusGraph::from_config(&config, &RenderLimits::new(4, 2)).unwrap();
+    let mut graph = BusGraph::from_config(
+        &config,
+        &RenderLimits::new(4, 2),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     graph.buses[1].mix_buffer.fill(1.0);
     graph.buses[2].mix_buffer[..2].copy_from_slice(&[1.0, 0.0]);
     graph.process(1, 2, 1000, 0, None);

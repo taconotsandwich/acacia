@@ -212,7 +212,9 @@ impl Harness {
         // A live output hands the mixer the meters the engine renders into;
         // offline, the engine takes a graph on the mixer's meters instead,
         // as it does when the process runtime is re-entered.
-        let graph = AudioMixer::reset_graph(&config, &mixer.resources).unwrap();
+        let graph =
+            AudioMixer::reset_graph(&config, &mixer.resources, &crate::AudioMemory::default())
+                .unwrap();
         engine
             .apply_command(AudioCommand::SetBusGraph { graph })
             .unwrap();
@@ -510,7 +512,12 @@ fn an_installed_graph_starts_every_effect_cost_again() {
 
     // What re-entering the process runtime installs: the configured
     // effects, on the meters the control side already reads.
-    let graph = AudioMixer::reset_graph(&config(), &h.mixer.resources).unwrap();
+    let graph = AudioMixer::reset_graph(
+        &config(),
+        &h.mixer.resources,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     h.engine
         .apply_command(AudioCommand::SetBusGraph { graph })
         .unwrap();

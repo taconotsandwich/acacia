@@ -22,6 +22,10 @@ pub(crate) struct AnalyzerReplayRegistry {
 }
 
 impl AnalyzerReplayRegistry {
+    pub(in crate::command_capture) fn memory(&self) -> &crate::AudioMemory {
+        &self.memory
+    }
+
     pub(in crate::command_capture) fn new(
         commands: &[AudioCommandRecord],
         observations: Vec<RecordedAnalyzerObservation>,

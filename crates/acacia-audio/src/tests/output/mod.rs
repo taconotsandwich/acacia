@@ -379,8 +379,12 @@ fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
             command: crate::AudioCommand::SetMasterVolume { volume: 0.5 },
         })
         .unwrap();
-    let graph =
-        crate::AudioMixer::reset_graph(&config, &mixer.render_resources().unwrap()).unwrap();
+    let graph = crate::AudioMixer::reset_graph(
+        &config,
+        &mixer.render_resources().unwrap(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     control.updates.publish(generation, next_receiver, graph);
     let mut pending = None;
     let operations = crate::test_allocation::measure_memory_operations(|| {

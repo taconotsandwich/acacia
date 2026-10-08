@@ -1,6 +1,9 @@
+use crate::memory::buffer::DspBuffer;
+use crate::{AudioError, AudioMemory};
+
 #[derive(Debug, Default)]
 pub(crate) struct SidechainHistory {
-    levels: Box<[f32]>,
+    levels: DspBuffer<f32>,
     delay_frames: usize,
     range: std::ops::Range<u64>,
 }
@@ -32,12 +35,12 @@ impl RecordedSidechainHistory {
         }
     }
 
-    pub(crate) fn prepare(self) -> SidechainHistory {
-        SidechainHistory {
-            levels: self.levels.into_boxed_slice(),
+    pub(crate) fn prepare(self, memory: &AudioMemory) -> Result<SidechainHistory, AudioError> {
+        Ok(SidechainHistory {
+            levels: DspBuffer::copy_from(&self.levels, memory)?,
             delay_frames: self.delay_frames,
             range: self.range,
-        }
+        })
     }
 }
 
@@ -50,13 +53,23 @@ impl SidechainHistory {
         }
     }
 
-    pub(crate) fn prepare(&mut self, frames: usize) {
+    pub(crate) fn prepare(
+        &mut self,
+        frames: usize,
+        memory: &AudioMemory,
+    ) -> Result<(), AudioError> {
         if self.delay_frames != frames {
-            self.delay_frames = frames;
             // Keep the delayed block while an upstream key records this block.
-            self.levels = vec![0.0; frames.saturating_mul(2)].into_boxed_slice();
+            let count = frames.checked_mul(2).ok_or(AudioError::InvalidParameter {
+                name: "sidechain history",
+                reason: "capacity exceeds the addressable range",
+            })?;
+            let levels = DspBuffer::filled(count, 0.0, memory)?;
+            self.levels = levels;
+            self.delay_frames = frames;
             self.reset();
         }
+        Ok(())
     }
 
     pub(crate) fn reset(&mut self) {

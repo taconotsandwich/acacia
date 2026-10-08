@@ -113,7 +113,8 @@ impl RecordedBusGraph {
         schedule: &mut ReplaySchedule,
     ) -> Result<Box<BusGraph>, AudioError> {
         self.validate()?;
-        let mut graph = BusGraph::from_config(&self.config, &self.limits)?;
+        let memory = analyzers.memory().clone();
+        let mut graph = BusGraph::from_config(&self.config, &self.limits, &memory)?;
         graph
             .layout
             .restore_recorded(&self.sends, &self.sidechains)?;
@@ -127,7 +128,7 @@ impl RecordedBusGraph {
             bus.gain_automation = AutomationCurve::new(&recorded.gain_automation)?;
             bus.snapshot = recorded.snapshot.prepare(schedule)?;
             bus.duck_gain = recorded.duck_gain;
-            bus.sidechain_levels = recorded.sidechain_levels.prepare();
+            bus.sidechain_levels = recorded.sidechain_levels.prepare(&memory)?;
             for (slot, modulator) in bus.modulators.iter_mut().zip(recorded.modulators) {
                 *slot = modulator.map(RecordedModulator::prepare).transpose()?;
             }

@@ -169,7 +169,12 @@ fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replace
     });
     let mut run = Run::configured(config.clone());
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let mut graph = BusGraph::from_config(&config, &RenderLimits::new(64, 2)).unwrap();
+    let mut graph = BusGraph::from_config(
+        &config,
+        &RenderLimits::new(64, 2),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     graph.find_bus_mut(BusId(41)).unwrap().gain_automation = curve(0.03, 0.8);
     let slot = graph
         .layout

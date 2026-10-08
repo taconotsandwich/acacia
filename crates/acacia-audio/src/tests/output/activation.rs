@@ -73,9 +73,12 @@ fn warming_uninstalled_output_keeps_updates_callbacks_and_clock_private() {
     assert!(!clock.manual_output());
     assert_eq!(clock.session.capture_epoch(), capture_epoch);
     let (_sender, receiver) = runtime_channel(8);
-    let graph =
-        crate::mixer::graph::BusGraph::from_config(&config, &crate::RenderLimits::new(8, 1))
-            .unwrap();
+    let graph = crate::mixer::graph::BusGraph::from_config(
+        &config,
+        &crate::RenderLimits::new(8, 1),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     control
         .updates
         .publish(generation, receiver, Box::new(graph));

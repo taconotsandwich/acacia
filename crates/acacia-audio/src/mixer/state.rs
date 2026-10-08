@@ -217,8 +217,7 @@ impl MixerEngine {
         let limits = RenderLimits::new(config.buffer_size as usize, mix_layout.channels());
         let render_scratch = RenderScratch::new(limits, memory)?;
         let master_id = BusId(0);
-        let graph =
-            Box::new(BusGraph::from_config(config, &limits).expect("validated audio bus graph"));
+        let graph = Box::new(BusGraph::from_config(config, &limits, memory)?);
         let physical_voices = config.physical_voices as usize;
         let virtual_voices = (config.virtual_voices as usize)
             .max(physical_voices.clamp(1, crate::mixer::voice_table::MAX_PHYSICAL_VOICES))
@@ -291,6 +290,7 @@ impl MixerEngine {
         } else {
             None
         };
+        let graph = self.graph.prepare_buffers(limits, sample_rate)?;
         self.render_scratch.prepare(limits)?;
         crate::resample::prepare_resampling();
         crate::voice::oscillator::Oscillator::prepare();
@@ -301,7 +301,7 @@ impl MixerEngine {
                     crate::spatial::voice::SpatialVoiceState::new(self.spatializer, sample_rate);
             }
         }
-        self.graph.prepare(limits, sample_rate);
+        self.graph.install_buffers(graph);
         if let Some(output) = speaker_output {
             self.render_scratch.speaker_output = output;
         }

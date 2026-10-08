@@ -170,7 +170,7 @@ fn downstream_self_keys_use_fixed_delay_without_render_order_dependence() {
 fn sidechain_history_invalidates_old_samples_on_clock_gaps_and_resize() {
     let mut history = crate::mixer::sidechain::SidechainHistory::default();
     assert_eq!(history.delayed(0), 0.0);
-    history.prepare(4);
+    history.prepare(4, &crate::AudioMemory::default()).unwrap();
     history.record(&[1.0, 2.0, 3.0, 4.0], 1, 0);
     assert_eq!(
         (0..8)
@@ -188,7 +188,7 @@ fn sidechain_history_invalidates_old_samples_on_clock_gaps_and_resize() {
     history.record(&[9.0], 1, 100);
     assert_eq!(history.delayed(103), 0.0);
     assert_eq!(history.delayed(104), 9.0);
-    history.prepare(8);
+    history.prepare(8, &crate::AudioMemory::default()).unwrap();
     assert_eq!(history.delayed(108), 0.0);
     history.record(&[f32::MAX, -f32::MAX], 2, 101);
     assert_eq!(history.delayed(109), f32::MAX);

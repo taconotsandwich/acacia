@@ -202,8 +202,12 @@ fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() 
         virtual_voices: 4,
         ..Default::default()
     };
-    let mut graph =
-        crate::mixer::graph::BusGraph::from_config(&config, &RenderLimits::new(64, 2)).unwrap();
+    let mut graph = crate::mixer::graph::BusGraph::from_config(
+        &config,
+        &RenderLimits::new(64, 2),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let analyzer = EnvelopeAnalyzer::new(
         &EnvelopeOptions {
             hop_size: 13,

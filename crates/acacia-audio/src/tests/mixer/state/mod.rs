@@ -20,7 +20,7 @@ impl super::MixerEngine {
                 .graph
                 .buses
                 .iter()
-                .map(|b| b.mix_buffer.capacity())
+                .map(|b| b.mix_buffer.len())
                 .collect(),
             active_voices_capacity: self.active_voices.capacity(),
             scheduled_voices_capacity: self.scheduled_voices.capacity(),
