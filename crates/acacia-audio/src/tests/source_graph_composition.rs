@@ -86,15 +86,20 @@ fn repeated_composition_keeps_presets_and_delay_state_independent() {
         parent
     );
     let graph = parent
-        .prepare(48_000, SourceGraphOptions::default(), |_| {
-            Some(std::sync::Arc::new(crate::AudioClip::buffered(
-                std::sync::Arc::from([1.0; 16]),
-                48_000,
-                1,
-                16,
-                16.0 / 48_000.0,
-            )))
-        })
+        .prepare(
+            &crate::AudioMemory::default(),
+            48_000,
+            SourceGraphOptions::default(),
+            |_| {
+                Some(std::sync::Arc::new(crate::AudioClip::buffered(
+                    std::sync::Arc::from([1.0; 16]),
+                    48_000,
+                    1,
+                    16,
+                    16.0 / 48_000.0,
+                )))
+            },
+        )
         .unwrap();
     let config = AudioConfig {
         mix_layout: Some(crate::SpeakerLayout::mono()),

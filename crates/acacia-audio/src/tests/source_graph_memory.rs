@@ -31,6 +31,7 @@ fn program() -> crate::SourceGraph {
         .output("audio", GraphPin::new(2, "out"));
     graph
         .prepare(
+            &crate::AudioMemory::default(),
             48_000,
             SourceGraphOptions {
                 control_capacity: 2,

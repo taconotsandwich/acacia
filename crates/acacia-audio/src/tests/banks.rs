@@ -333,9 +333,12 @@ fn banks_sample_budget_covers_granular_and_graph_playback_before_voice_admission
         )
         .output("audio", GraphPin::new(1, "audio"));
     let graph = definition
-        .prepare(48_000, SourceGraphOptions::default(), |_| {
-            Some(source.clone())
-        })
+        .prepare(
+            &crate::AudioMemory::default(),
+            48_000,
+            SourceGraphOptions::default(),
+            |_| Some(source.clone()),
+        )
         .unwrap();
     assert!(matches!(
         audio.play(&graph, &PlayOptions::default()),

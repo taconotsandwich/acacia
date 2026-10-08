@@ -56,8 +56,10 @@ internal static class ManagedBankAssets
             try { using var wrong = bank.Asset<AudioClipAsset>("event"); }
             catch (InvalidOperationException) { wrongTypeRejected = true; }
             Expect.True(wrongTypeRejected);
-            using var program = bankGraph.Asset.Definition.Prepare(48_000,
+            using var graphMemory = AudioMemory.FromRuntime();
+            using var program = bankGraph.Asset.Definition.Prepare(graphMemory, 48_000,
                 new AudioSourceGraphOptions { TailSeconds = 0 });
+            graphMemory.Dispose();
             clip.Dispose();
             definition.Dispose();
             graph.Dispose();

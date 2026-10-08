@@ -62,7 +62,9 @@ fn graph_start_interval_merge_gate_and_sample_hold_retrigger_on_exact_frames() {
         .connect(pin(1, "audio"), pin(9, "audio"))
         .output("audio", pin(9, "audio"));
     let program = definition
-        .prepare(48_000, options(0), |_| Some(clip(&[0.1, 0.2, 0.3, 0.4], 1)))
+        .prepare(&crate::AudioMemory::default(), 48_000, options(0), |_| {
+            Some(clip(&[0.1, 0.2, 0.3, 0.4], 1))
+        })
         .unwrap();
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio.play(&program, &PlayOptions::default()).unwrap();
@@ -166,7 +168,9 @@ fn graph_math_comparison_and_select_keep_types_and_sanitize_overflow() {
             .connect(pin(9, "audio"), pin(10, "in_1"))
             .output("audio", pin(10, "audio"));
         let program = definition
-            .prepare(48_000, options(0), |_| Some(clip(&[0.1], 1)))
+            .prepare(&crate::AudioMemory::default(), 48_000, options(0), |_| {
+                Some(clip(&[0.1], 1))
+            })
             .unwrap();
         let (mut audio, mut mixer, rx) = engine();
         audio.play(&program, &PlayOptions::default()).unwrap();

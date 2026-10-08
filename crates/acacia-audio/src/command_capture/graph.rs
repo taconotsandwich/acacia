@@ -146,8 +146,9 @@ impl RecordedGraph {
             .collect();
         let graph = self
             .definition
-            .prepare(rate, self.options, |name| clips.get(name).cloned())
-            .map_err(AudioError::InvalidGraph)?;
+            .prepare(&graphs.memory, rate, self.options, |name| {
+                clips.get(name).cloned()
+            })?;
         let mut nodes: BTreeMap<_, _> = self.clip_nodes.into_iter().collect();
         let mut renderer =
             graph

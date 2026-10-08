@@ -112,13 +112,18 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
             .connect(pin(1, "audio"), pin(2, "audio"))
             .output("audio", pin(2, "audio"));
         let graph = definition
-            .prepare(48_000, options(16), |name| {
-                Some(if name == "ir" {
-                    ir.clone()
-                } else {
-                    clip(&source, channels)
-                })
-            })
+            .prepare(
+                &crate::AudioMemory::default(),
+                48_000,
+                options(16),
+                |name| {
+                    Some(if name == "ir" {
+                        ir.clone()
+                    } else {
+                        clip(&source, channels)
+                    })
+                },
+            )
             .unwrap();
         let (mut audio, mut mixer, rx) = engine_channels(channels);
         audio
@@ -174,7 +179,9 @@ fn graph_clip_uses_the_same_resampler_as_clip_voices() {
                 )
                 .output("audio", pin(1, "audio"));
             let graph = definition
-                .prepare(48_000, options(0), |_| Some(Arc::new(clip.clone())))
+                .prepare(&crate::AudioMemory::default(), 48_000, options(0), |_| {
+                    Some(Arc::new(clip.clone()))
+                })
                 .unwrap();
             let mut outputs = Vec::new();
             for source in [&clip as &dyn AudioPlayable, &graph as &dyn AudioPlayable] {
@@ -282,13 +289,18 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
             .connect(pin(3, "out"), pin(2, "param_0"))
             .output("audio", pin(2, "audio"));
         let program = definition
-            .prepare(48_000, options(64), |name| {
-                Some(if name == "ir" {
-                    clip(&[1.0, 0.0, 0.5, 0.0], 1)
-                } else {
-                    clip(&[0.1, 0.2].repeat(64), 2)
-                })
-            })
+            .prepare(
+                &crate::AudioMemory::default(),
+                48_000,
+                options(64),
+                |name| {
+                    Some(if name == "ir" {
+                        clip(&[1.0, 0.0, 0.5, 0.0], 1)
+                    } else {
+                        clip(&[0.1, 0.2].repeat(64), 2)
+                    })
+                },
+            )
             .unwrap();
         let (mut audio, mut mixer, rx) = engine_channels(2);
         let voice = audio.play(&program, &PlayOptions::default()).unwrap();
@@ -353,7 +365,9 @@ fn graph_granular_node_reuses_the_generator_and_releases_on_key_off() {
         )
         .output("audio", pin(1, "audio"));
     let program = definition
-        .prepare(48_000, options(64), |_| Some(Arc::clone(&data)))
+        .prepare(&crate::AudioMemory::default(), 48_000, options(64), |_| {
+            Some(Arc::clone(&data))
+        })
         .unwrap();
     let (mut audio, mut mixer, rx) = engine_channels(2);
     let voice = audio.play(&program, &PlayOptions::default()).unwrap();

@@ -51,6 +51,7 @@ pub(super) fn source(
         .output("audio", GraphPin::new(5, "out"));
     definition
         .prepare(
+            &crate::AudioMemory::default(),
             48000,
             SourceGraphOptions {
                 tail_seconds: 0.01,

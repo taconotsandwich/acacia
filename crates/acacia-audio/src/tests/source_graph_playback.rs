@@ -125,7 +125,9 @@ fn render(mixer: &mut MixerEngine, output: &mut [f32]) {
 #[test]
 fn graph_controls_land_on_exact_samples_with_bounded_credits_and_no_callback_allocation() {
     let graph = playback()
-        .prepare(48_000, options(0), |_| Some(clip(&[0.25; 16], 1)))
+        .prepare(&crate::AudioMemory::default(), 48_000, options(0), |_| {
+            Some(clip(&[0.25; 16], 1))
+        })
         .unwrap();
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio
@@ -182,6 +184,7 @@ fn graph_controls_land_on_exact_samples_with_bounded_credits_and_no_callback_all
 fn graph_pause_keeps_future_controls_reserved_and_resume_applies_overdue_controls() {
     let graph = playback()
         .prepare(
+            &crate::AudioMemory::default(),
             48_000,
             SourceGraphOptions {
                 control_capacity: 2,
@@ -250,7 +253,9 @@ fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modula
         .connect(pin(1, "audio"), pin(3, "audio"))
         .connect(pin(2, "value"), pin(3, "gain"))
         .output("audio", pin(3, "audio"));
-    let program = definition.prepare(48_000, options(0), |_| None).unwrap();
+    let program = definition
+        .prepare(&crate::AudioMemory::default(), 48_000, options(0), |_| None)
+        .unwrap();
     let render_chunks = |chunks: &[usize]| {
         let (mut audio, mut mixer, rx) = engine();
         let voice = audio.play(&program, &PlayOptions::default()).unwrap();
@@ -324,7 +329,9 @@ fn graph_delayed_feedback_renders_configured_tail_then_reclaims_without_allocati
         .output("audio", pin(4, "audio"))
         .output("finished", pin(1, "finished"));
     let program = definition
-        .prepare(48_000, options(6), |_| Some(clip(&[0.5], 1)))
+        .prepare(&crate::AudioMemory::default(), 48_000, options(6), |_| {
+            Some(clip(&[0.5], 1))
+        })
         .unwrap();
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio.play(&program, &PlayOptions::default()).unwrap();
@@ -349,10 +356,16 @@ fn graph_preparation_and_play_reject_invalid_sources_without_changing_voice_pool
     let definition = playback();
     assert!(
         definition
-            .prepare(0, options(0), |_| Some(clip(&[0.1], 1)))
+            .prepare(&crate::AudioMemory::default(), 0, options(0), |_| Some(
+                clip(&[0.1], 1)
+            ))
             .is_err()
     );
-    assert!(definition.prepare(48_000, options(0), |_| None).is_err());
+    assert!(
+        definition
+            .prepare(&crate::AudioMemory::default(), 48_000, options(0), |_| None)
+            .is_err()
+    );
     for settings in [
         SourceGraphOptions {
             tail_seconds: f32::NAN,
@@ -365,17 +378,23 @@ fn graph_preparation_and_play_reject_invalid_sources_without_changing_voice_pool
     ] {
         assert!(
             definition
-                .prepare(48_000, settings, |_| Some(clip(&[0.1], 1)))
+                .prepare(&crate::AudioMemory::default(), 48_000, settings, |_| Some(
+                    clip(&[0.1], 1)
+                ))
                 .is_err()
         );
     }
     let program = definition
-        .prepare(44_100, options(0), |_| Some(clip(&[0.1], 1)))
+        .prepare(&crate::AudioMemory::default(), 44_100, options(0), |_| {
+            Some(clip(&[0.1], 1))
+        })
         .unwrap();
     let (mut audio, _, rx) = engine();
     assert!(audio.play(&program, &PlayOptions::default()).is_err());
     let program = definition
-        .prepare(48_000, options(0), |_| Some(clip(&[0.1], 1)))
+        .prepare(&crate::AudioMemory::default(), 48_000, options(0), |_| {
+            Some(clip(&[0.1], 1))
+        })
         .unwrap();
     assert!(
         audio

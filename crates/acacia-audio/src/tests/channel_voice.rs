@@ -343,7 +343,12 @@ fn oscillator_graph_and_granular_voices_route_their_generated_channels() {
                         )
                         .output("audio", GraphPin::new(1, "audio"));
                     let graph = graph
-                        .prepare(48_000, SourceGraphOptions::default(), |_| None)
+                        .prepare(
+                            &crate::AudioMemory::default(),
+                            48_000,
+                            SourceGraphOptions::default(),
+                            |_| None,
+                        )
                         .unwrap();
                     audio.play(&graph, &options).unwrap();
                 }

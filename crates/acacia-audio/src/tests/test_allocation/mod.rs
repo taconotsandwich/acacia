@@ -9,6 +9,7 @@ thread_local! {
     static DEALLOCATION_COUNT: Cell<u64> = const { Cell::new(0) };
     static ALLOCATION_BYTES: Cell<u64> = const { Cell::new(0) };
     static DEALLOCATION_BYTES: Cell<u64> = const { Cell::new(0) };
+    static PEAK_LIVE_BYTES: Cell<u64> = const { Cell::new(0) };
 }
 
 fn record_allocation(bytes: usize) {
@@ -17,6 +18,9 @@ fn record_allocation(bytes: usize) {
         let _ = ALLOCATION_COUNT.try_with(|count| count.set(count.get().saturating_add(1)));
         let _ =
             ALLOCATION_BYTES.try_with(|count| count.set(count.get().saturating_add(bytes as u64)));
+        let allocated = ALLOCATION_BYTES.with(Cell::get);
+        let released = DEALLOCATION_BYTES.with(Cell::get);
+        PEAK_LIVE_BYTES.with(|peak| peak.set(peak.get().max(allocated.saturating_sub(released))));
     }
 }
 
@@ -79,6 +83,7 @@ pub(crate) struct MemoryOperations {
     pub(crate) deallocations: u64,
     pub(crate) allocated_bytes: u64,
     pub(crate) deallocated_bytes: u64,
+    pub(crate) peak_live_bytes: u64,
 }
 
 pub(crate) fn measure_memory_operations(run: impl FnOnce()) -> MemoryOperations {
@@ -92,6 +97,7 @@ pub(crate) fn measure_memory_operations(run: impl FnOnce()) -> MemoryOperations 
     DEALLOCATION_COUNT.with(|count| count.set(0));
     ALLOCATION_BYTES.with(|count| count.set(0));
     DEALLOCATION_BYTES.with(|count| count.set(0));
+    PEAK_LIVE_BYTES.with(|count| count.set(0));
     let guard = MeasurementGuard;
     run();
     drop(guard);
@@ -100,5 +106,6 @@ pub(crate) fn measure_memory_operations(run: impl FnOnce()) -> MemoryOperations 
         deallocations: DEALLOCATION_COUNT.with(Cell::get),
         allocated_bytes: ALLOCATION_BYTES.with(Cell::get),
         deallocated_bytes: DEALLOCATION_BYTES.with(Cell::get),
+        peak_live_bytes: PEAK_LIVE_BYTES.with(Cell::get),
     }
 }

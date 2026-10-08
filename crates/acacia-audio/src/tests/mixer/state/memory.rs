@@ -230,7 +230,12 @@ fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
         )
         .output("audio", GraphPin::new(1, "audio"));
     let graph = definition
-        .prepare(48_000, Default::default(), |_| Some(Arc::new(clip())))
+        .prepare(
+            &crate::AudioMemory::default(),
+            48_000,
+            Default::default(),
+            |_| Some(Arc::new(clip())),
+        )
         .unwrap();
     let memory = AudioMemory::default();
     memory.set_limit(Some(AudioMemoryCategory::Dsp), 0).unwrap();

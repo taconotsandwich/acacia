@@ -3,9 +3,9 @@ use acacia_audio::{GraphPin, GraphSignal, GraphValue, SourceGraphDefinition, Sou
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::{loaded_asset, release_asset_handle};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiAudioGraphClip, StatusCode};
+use acacia_scripting_core::{FfiAudioGraphClip, FfiAudioMemoryUsage, StatusCode};
 
-use super::support::kept;
+use super::support::{kept, written};
 
 /// Start the prepared graph `handle` with default play options, no
 /// spatializer and no preset.
@@ -26,6 +26,78 @@ fn play(handle: u64, out: Out<'_, u32>) -> StatusCode {
             out,
         )
     }
+}
+
+/// Prepare an oscillator-only program from `bytes` under `memory`.
+fn prepare(memory: u64, bytes: &[u8], out: Out<'_, u64>) -> StatusCode {
+    // SAFETY: the graph bytes are live for the length passed with them and
+    // there are no clip bindings.
+    unsafe {
+        acacia_audio_source_graph_prepare(
+            memory,
+            bytes.as_ptr(),
+            bytes.len() as u32,
+            48_000,
+            0.0,
+            8,
+            std::ptr::null(),
+            0,
+            out,
+        )
+    }
+}
+
+fn dsp_usage(memory: u64) -> FfiAudioMemoryUsage {
+    let blank = FfiAudioMemoryUsage {
+        limit_bytes: 0,
+        reserved_bytes: 0,
+        peak_bytes: 0,
+        rejected_allocations: 0,
+    };
+    let (status, usage) = kept(blank, |out| acacia_audio_memory_usage(memory, 4, out));
+    assert_eq!(status, StatusCode::Ok);
+    usage
+}
+
+#[test]
+fn program_memory_ffi_admits_without_world_and_rejects_released_owners() {
+    let mut definition = SourceGraphDefinition::default();
+    definition
+        .node(
+            1,
+            SourceGraphNodeKind::Oscillator {
+                options: Default::default(),
+            },
+        )
+        .output("audio", GraphPin::new(1, "audio"));
+    let bytes = definition.to_runtime_bytes().unwrap();
+    let memory = written(|out| acacia_audio_memory_create(out)).unwrap();
+    assert_eq!(
+        kept(99, |out| prepare(u64::MAX, &bytes, out)),
+        (StatusCode::InvalidArgument, 99)
+    );
+    assert_eq!(acacia_audio_set_memory_limit(memory, 4, 0), StatusCode::Ok);
+    assert_eq!(
+        kept(99, |out| prepare(memory, &bytes, out)),
+        (StatusCode::PoolFull, 99)
+    );
+    assert_eq!(dsp_usage(memory).reserved_bytes, 0);
+    assert_eq!(
+        acacia_audio_set_memory_limit(memory, 4, u64::MAX),
+        StatusCode::Ok
+    );
+    let program = written(|out| prepare(memory, &bytes, out)).unwrap();
+    let usage = dsp_usage(memory);
+    assert!(usage.peak_bytes > usage.reserved_bytes && usage.reserved_bytes > 0);
+    assert_eq!(acacia_audio_source_graph_release(program), StatusCode::Ok);
+    assert_eq!(dsp_usage(memory).reserved_bytes, 0);
+    let program = written(|out| prepare(memory, &bytes, out)).unwrap();
+    assert_eq!(acacia_audio_memory_release(memory), StatusCode::Ok);
+    assert_eq!(
+        kept(99, |out| prepare(memory, &bytes, out)),
+        (StatusCode::InvalidArgument, 99)
+    );
+    assert_eq!(acacia_audio_source_graph_release(program), StatusCode::Ok);
 }
 
 #[test]
@@ -91,6 +163,7 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
         // passed with them, and the binding's key is a live 6-byte string.
         let status = unsafe {
             acacia_audio_source_graph_prepare(
+                super::support::runtime_memory().0,
                 bytes.as_ptr(),
                 bytes.len() as u32,
                 48_000,
@@ -231,6 +304,7 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
         // passed with them, and the binding's key is a live 4-byte string.
         let prepared = unsafe {
             acacia_audio_source_graph_prepare(
+                super::support::runtime_memory().0,
                 bytes.as_ptr(),
                 bytes.len() as u32,
                 48_000,

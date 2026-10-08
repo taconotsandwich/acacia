@@ -51,6 +51,7 @@ fn graph_replacement_ffi_retains_released_programs_and_reports_completion() {
             // no clip bindings.
             let status = unsafe {
                 acacia_audio_source_graph_prepare(
+                    super::support::runtime_memory().0,
                     bytes.as_ptr(),
                     bytes.len() as u32,
                     48_000,

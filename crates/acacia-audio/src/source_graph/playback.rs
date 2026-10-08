@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use super::{GraphError, GraphLayout, SourceGraphDefinition};
-use crate::{AudioClip, AudioError, AudioState, PlayOptions, VoiceId};
+use super::{GraphLayout, SourceGraphDefinition};
+use crate::{AudioClip, AudioError, AudioMemory, AudioState, PlayOptions, VoiceId};
 
 /// Construction limits for each graph voice.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -38,21 +38,33 @@ impl SourceGraphDefinition {
     /// bounded opening before playback; later frames decode on the stream worker.
     pub fn prepare(
         &self,
+        memory: &AudioMemory,
         sample_rate: u32,
         options: SourceGraphOptions,
         mut resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
-    ) -> Result<SourceGraph, GraphError> {
+    ) -> Result<SourceGraph, AudioError> {
+        let storage = super::runtime::prepare::storage::Storage::admit(self, memory)?;
         let mut clips = BTreeMap::new();
-        let layout = self.validate_assets(sample_rate, |key| {
-            if let Some(clip) = clips.get(key) {
-                return Some(Arc::clone(clip));
-            }
-            let clip = resolve(key)?;
-            clips.insert(key.to_owned(), Arc::clone(&clip));
-            Some(clip)
-        })?;
-        super::runtime::prepare::Program::new(self, layout, sample_rate, options, clips)
-            .map(|program| SourceGraph(Arc::new(program)))
+        let layout = self
+            .validate_assets(sample_rate, |key| {
+                if let Some(clip) = clips.get(key) {
+                    return Some(Arc::clone(clip));
+                }
+                let clip = resolve(key)?;
+                clips.insert(key.to_owned(), Arc::clone(&clip));
+                Some(clip)
+            })
+            .map_err(AudioError::InvalidGraph)?;
+        super::runtime::prepare::Program::new(
+            self,
+            layout,
+            sample_rate,
+            options,
+            clips,
+            storage.retained,
+        )
+        .map_err(AudioError::InvalidGraph)
+        .map(|program| SourceGraph(Arc::new(program)))
     }
 }
 

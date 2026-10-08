@@ -66,6 +66,7 @@ fn graph(definition: &SourceGraphDefinition, clip: AudioClip) -> SourceGraph {
     let clip = Arc::new(clip);
     definition
         .prepare(
+            &crate::AudioMemory::default(),
             48000,
             SourceGraphOptions {
                 tail_seconds: 0.0,

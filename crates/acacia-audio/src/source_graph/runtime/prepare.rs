@@ -1,6 +1,8 @@
 use super::super::{GraphLayout, SourceGraphOptions};
 use super::*;
 
+pub(crate) mod storage;
+
 type ClipFactory<'a> = dyn FnMut(
         u32,
         &AudioClip,
@@ -33,6 +35,7 @@ pub(crate) struct Program {
     output: usize,
     completion: Option<usize>,
     channels: usize,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl Program {
@@ -42,6 +45,7 @@ impl Program {
         rate: u32,
         options: SourceGraphOptions,
         clips: BTreeMap<String, Arc<AudioClip>>,
+        storage: crate::memory::MemoryReservation,
     ) -> Result<Self, GraphError> {
         if !options.tail_seconds.is_finite() || !(0.0..=600.0).contains(&options.tail_seconds) {
             return Err(GraphError::new(
@@ -83,12 +87,10 @@ impl Program {
                 "completion output must carry triggers",
             ));
         }
-        let indices: BTreeMap<_, _> = definition
-            .nodes
-            .iter()
-            .enumerate()
-            .map(|(index, node)| (node.id, index))
-            .collect();
+        let mut indices = BTreeMap::new();
+        for (index, node) in definition.nodes.iter().enumerate() {
+            indices.insert(node.id, index);
+        }
         let mut output_slots = BTreeMap::new();
         let mut values = Vec::new();
         for node in &layout.nodes {
@@ -97,12 +99,10 @@ impl Program {
                 values.push(Sample::zero(pin.signal));
             }
         }
-        let input_names: BTreeMap<_, _> = layout
-            .inputs
-            .iter()
-            .enumerate()
-            .map(|(index, input)| (input.name.clone(), index))
-            .collect();
+        let mut input_names = BTreeMap::new();
+        for (index, input) in layout.inputs.iter().enumerate() {
+            input_names.insert(input.name.clone(), index);
+        }
         let mut input_values: Vec<_> = layout
             .inputs
             .iter()
@@ -187,6 +187,7 @@ impl Program {
             output,
             completion,
             channels: usize::from(channels),
+            _storage: storage,
         })
     }
 

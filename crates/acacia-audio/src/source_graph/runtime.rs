@@ -150,3 +150,7 @@ fn finite(value: f32) -> f32 {
 #[cfg(test)]
 #[path = "../tests/source_graph_memory.rs"]
 mod memory_tests;
+
+#[cfg(test)]
+#[path = "../tests/source_graph_program_memory.rs"]
+mod program_memory_tests;

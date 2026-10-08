@@ -11950,18 +11950,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source_graph_prepare")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_source_graph_prepare_native(IntPtr data, uint length, uint sample_rate, float tail_seconds, uint control_capacity, IntPtr clips, uint clip_count, IntPtr @out);
+    private static partial StatusCode acacia_audio_source_graph_prepare_native(ulong memory, IntPtr data, uint length, uint sample_rate, float tail_seconds, uint control_capacity, IntPtr clips, uint clip_count, IntPtr @out);
 
-    internal static StatusCode acacia_audio_source_graph_prepare(IntPtr data, uint length, uint sample_rate, float tail_seconds, uint control_capacity, IntPtr clips, uint clip_count, IntPtr @out)
+    internal static StatusCode acacia_audio_source_graph_prepare(ulong memory, IntPtr data, uint length, uint sample_rate, float tail_seconds, uint control_capacity, IntPtr clips, uint clip_count, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_source_graph_prepare_native(data, length, sample_rate, tail_seconds, control_capacity, clips, clip_count, @out);
+            return acacia_audio_source_graph_prepare_native(memory, data, length, sample_rate, tail_seconds, control_capacity, clips, clip_count, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_source_graph_prepare_native(data, length, sample_rate, tail_seconds, control_capacity, clips, clip_count, @out);
+            return acacia_audio_source_graph_prepare_native(memory, data, length, sample_rate, tail_seconds, control_capacity, clips, clip_count, @out);
         }
         finally
         {

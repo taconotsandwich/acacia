@@ -42,6 +42,7 @@ pub(super) fn graph(value: f32, name: &str, capacity: u32) -> SourceGraph {
         .output("audio", GraphPin::new(3, "audio"));
     definition
         .prepare(
+            &crate::AudioMemory::default(),
             48000,
             SourceGraphOptions {
                 tail_seconds: 4.0 / 48000.0,
@@ -245,11 +246,10 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     // This test drives the graph between admissions without a mixer callback.
     // The graph registry needs the already captured construction recipe.
     log.commands[0].disposition = AudioCommandDisposition::Dispatched;
-    let mut registry = crate::command_capture::graph_replay::GraphReplayRegistry::new(
-        &log,
-        &crate::AudioMemory::default(),
-    )
-    .unwrap();
+    let replay_memory = crate::AudioMemory::default();
+    let mut registry =
+        crate::command_capture::graph_replay::GraphReplayRegistry::new(&log, &replay_memory)
+            .unwrap();
     let mut streams =
         crate::command_capture::stream::StreamReplayRegistry::new(&log.commands, Vec::new(), None)
             .unwrap();
@@ -259,7 +259,15 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     let RecordedSource::Graph { graph: recipe, .. } = playback.source else {
         panic!("recipe")
     };
+    replay_memory.set_limit(None, 0).unwrap();
+    assert!(matches!(
+        recipe.clone().prepare(48000, &mut registry, &mut streams),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(replay_memory.usage(None).reserved_bytes, 0);
+    replay_memory.set_limit(None, u64::MAX).unwrap();
     let mut replayed = recipe.prepare(48000, &mut registry, &mut streams).unwrap();
+    let prepared = Arc::clone(&replayed.program);
     let actual: Vec<_> = (0..64)
         .map(|tick| replayed.sample(tick, 1.0).0[0])
         .collect();
@@ -267,6 +275,20 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     assert_eq!(&actual[..17], &[0.5; 17]);
     assert_eq!(&actual[17..31], &[0.25; 14]);
     assert_eq!(&actual[31..], &[0.125; 33]);
+    drop(replayed);
+    assert!(
+        replay_memory
+            .usage(Some(crate::AudioMemoryCategory::Dsp))
+            .reserved_bytes
+            > 0
+    );
+    drop(prepared);
+    assert_eq!(
+        replay_memory
+            .usage(Some(crate::AudioMemoryCategory::Dsp))
+            .reserved_bytes,
+        0
+    );
     drop(log);
     drop(capture);
     drop(captured);
@@ -400,17 +422,28 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
         GraphPin::new(if cfg!(feature = "convolution") { 5 } else { 4 }, "audio"),
     );
     let graph = definition
-        .prepare(48000, SourceGraphOptions::default(), |name| {
-            Some(Arc::new(if name == "ir" {
-                AudioClip::buffered(vec![0.3, 0.8, -0.1, 0.2].into(), 48000, 2, 2, 2.0 / 48000.0)
+        .prepare(
+            &crate::AudioMemory::default(),
+            48000,
+            SourceGraphOptions::default(),
+            |name| {
+                Some(Arc::new(if name == "ir" {
+                    AudioClip::buffered(
+                        vec![0.3, 0.8, -0.1, 0.2].into(),
+                        48000,
+                        2,
+                        2,
+                        2.0 / 48000.0,
+                    )
                     .with_speaker_layout(
                         SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
                     )
                     .unwrap()
-            } else {
-                clip()
-            }))
-        })
+                } else {
+                    clip()
+                }))
+            },
+        )
         .unwrap();
     let mut recordings = Vec::new();
     for warmup in [0, 733] {
@@ -501,6 +534,7 @@ fn command_capture_replay_uses_actual_graph_pcm_length_including_empty_clips() {
         let clip = Arc::new(AudioClip::buffered(samples.into(), 48000, 1, 0, 0.0));
         let source = definition
             .prepare(
+                &crate::AudioMemory::default(),
                 48000,
                 SourceGraphOptions {
                     tail_seconds: 0.0,

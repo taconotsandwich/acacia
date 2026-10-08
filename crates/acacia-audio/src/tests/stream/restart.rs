@@ -224,9 +224,12 @@ fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_de
         )
         .output("audio", GraphPin::new(1, "audio"));
     let graph = definition
-        .prepare(48_000, SourceGraphOptions::default(), |_| {
-            Some(Arc::new(clip.clone()))
-        })
+        .prepare(
+            &crate::AudioMemory::default(),
+            48_000,
+            SourceGraphOptions::default(),
+            |_| Some(Arc::new(clip.clone())),
+        )
         .unwrap();
     let config = AudioConfig {
         mix_layout: Some(crate::SpeakerLayout::mono()),
@@ -379,9 +382,12 @@ fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
         )
         .output("audio", GraphPin::new(1, "audio"));
     let graph = definition
-        .prepare(48_000, SourceGraphOptions::default(), |_| {
-            Some(Arc::new(clip.clone()))
-        })
+        .prepare(
+            &crate::AudioMemory::default(),
+            48_000,
+            SourceGraphOptions::default(),
+            |_| Some(Arc::new(clip.clone())),
+        )
         .unwrap();
     let config = AudioConfig {
         mix_layout: Some(crate::SpeakerLayout::mono()),

@@ -23,9 +23,12 @@ fn graph_clip_nodes_normalize_speaker_order_before_graph_processing() {
                 )
                 .output("audio", GraphPin::new(1, "audio"));
             let graph = definition
-                .prepare(48_000, SourceGraphOptions::default(), |_| {
-                    Some(std::sync::Arc::new(source.clone()))
-                })
+                .prepare(
+                    &crate::AudioMemory::default(),
+                    48_000,
+                    SourceGraphOptions::default(),
+                    |_| Some(std::sync::Arc::new(source.clone())),
+                )
                 .unwrap();
             audio.play(&graph, &PlayOptions::default()).unwrap();
         } else {
@@ -172,7 +175,12 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
                     )
                     .output("audio", GraphPin::new(1, "audio"));
                 let graph = definition
-                    .prepare(48_000, SourceGraphOptions::default(), |_| None)
+                    .prepare(
+                        &crate::AudioMemory::default(),
+                        48_000,
+                        SourceGraphOptions::default(),
+                        |_| None,
+                    )
                     .unwrap();
                 audio.play(&graph, &PlayOptions::default()).unwrap();
             }

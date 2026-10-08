@@ -200,9 +200,12 @@ fn inspection_discovers_graph_controls_without_consuming_queue_capacity() {
         16.0 / 48_000.0,
     ));
     let graph = graph
-        .prepare(48_000, SourceGraphOptions::default(), |_| {
-            Some(clip.clone())
-        })
+        .prepare(
+            &crate::AudioMemory::default(),
+            48_000,
+            SourceGraphOptions::default(),
+            |_| Some(clip.clone()),
+        )
         .unwrap();
     let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
     let pending = rx.len();

@@ -77,7 +77,9 @@ fn source_graph_callback_cost_by_channel_count() {
             .map(|index| ((index / width) as f32 * 0.11).sin() * 0.01)
             .collect();
         let graph = definition
-            .prepare(48_000, options(0), |_| Some(clip(&source, channels)))
+            .prepare(&crate::AudioMemory::default(), 48_000, options(0), |_| {
+                Some(clip(&source, channels))
+            })
             .unwrap();
         let config = AudioConfig {
             mix_layout: Some(SpeakerLayout::for_channels(channels).unwrap()),

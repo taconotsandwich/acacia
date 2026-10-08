@@ -142,9 +142,12 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
         .unwrap()
         .get()
         .unwrap()
-        .prepare(48_000, SourceGraphOptions::default(), |reference| {
-            banks.resolve::<AudioClip>(reference)?.ok()?.get()
-        })
+        .prepare(
+            &crate::AudioMemory::default(),
+            48_000,
+            SourceGraphOptions::default(),
+            |reference| banks.resolve::<AudioClip>(reference)?.ok()?.get(),
+        )
         .unwrap();
     drop(source);
     drop(snapshot);

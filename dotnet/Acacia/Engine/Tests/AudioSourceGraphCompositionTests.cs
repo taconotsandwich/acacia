@@ -15,6 +15,7 @@ public class AudioSourceGraphCompositionTests
     [Fact]
     public void SubgraphsComposeThroughNativeValidatorAndRoundTrip()
     {
+        using var memory = AudioMemory.Create();
         var child = Gain();
         byte[] original = child.ToRuntimeBytes();
         var parent = new AudioSourceGraphDefinition().Node(1, AudioSourceGraphNode.Oscillator());
@@ -31,13 +32,14 @@ public class AudioSourceGraphCompositionTests
         Assert.Equal(original, child.ToRuntimeBytes());
         byte[] bytes = parent.ToRuntimeBytes();
         Assert.Equal(bytes, AudioSourceGraphDefinition.FromRuntimeBytes(bytes).ToRuntimeBytes());
-        using var program = parent.Prepare(48000);
+        using var program = parent.Prepare(memory, 48000);
         Assert.Equal(5, program.Layout.Nodes.Count);
     }
 
     [Fact]
     public void InvalidCompositionPreservesParentAndPresetCopiesDefinition()
     {
+        using var memory = AudioMemory.Create();
         var parent = new AudioSourceGraphDefinition().Node(1, AudioSourceGraphNode.Oscillator()).Output("audio", new(1, "audio"));
         byte[] original = parent.ToRuntimeBytes();
         Assert.Throws<InvalidOperationException>(() => parent.Compose("bad", Gain()));

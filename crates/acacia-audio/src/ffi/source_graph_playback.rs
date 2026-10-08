@@ -31,6 +31,7 @@ fn programs() -> Result<MutexGuard<'static, BTreeMap<u64, SourceGraph>>, StatusC
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
+    memory: u64,
     data: *const u8,
     length: u32,
     sample_rate: u32,
@@ -51,6 +52,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
     // as this export's contract states.
     let clips = unsafe { abi::slice(clips, clip_count) };
     let result = (|| {
+        let memory = super::memory::resolve(memory)?;
         let definition = super::source_graph::decode(data.map_err(|err| report("data", err))?)?;
         let bindings = clips.map_err(|err| report("clips", err))?;
         // SAFETY: the caller passes each binding's key readable for its
@@ -59,6 +61,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
         let banks = super::source_graph::banks();
         let graph = definition
             .prepare(
+                &memory,
                 sample_rate,
                 SourceGraphOptions {
                     tail_seconds,
@@ -66,7 +69,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
                 },
                 |key| super::source_graph::resolve(&clips, banks.as_ref(), key),
             )
-            .map_err(|error| value::invalid(&error.to_string()))?;
+            .map_err(super::status_from_audio_error)?;
         let handle = alloc_handle();
         programs()?.insert(handle, graph);
         Ok(handle)

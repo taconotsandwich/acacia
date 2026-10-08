@@ -13,6 +13,7 @@ fn prepare(definition: &SourceGraphDefinition) -> SourceGraph {
     ));
     definition
         .prepare(
+            &crate::AudioMemory::default(),
             48000,
             SourceGraphOptions {
                 tail_seconds: 0.01,
@@ -336,9 +337,12 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
         )
         .output("audio", GraphPin::new(1, "audio"));
     let source = definition
-        .prepare(48000, SourceGraphOptions::default(), |_| {
-            Some(Arc::clone(&clip))
-        })
+        .prepare(
+            &crate::AudioMemory::default(),
+            48000,
+            SourceGraphOptions::default(),
+            |_| Some(Arc::clone(&clip)),
+        )
         .unwrap();
     let (mut producer, stream) = streaming_voice_with_latency(24000, 2, 120).unwrap();
     producer.write_interleaved(&super::streams::pcm(2300, 2));

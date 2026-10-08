@@ -372,9 +372,12 @@ fn ambisonic_graph_output_rotates_across_surround_speakers_without_feeding_lfe()
         )
         .output("audio", GraphPin::new(1, "audio"));
     let graph = definition
-        .prepare(48_000, SourceGraphOptions::default(), |_| {
-            Some(source.clone())
-        })
+        .prepare(
+            &crate::AudioMemory::default(),
+            48_000,
+            SourceGraphOptions::default(),
+            |_| Some(source.clone()),
+        )
         .unwrap();
     let voice = audio.play(&graph, &options()).unwrap();
     let mut output = [0.0; 48];
