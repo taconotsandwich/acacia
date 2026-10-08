@@ -1,12 +1,15 @@
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::*;
 use crate::AudioError;
 use crate::command_capture::graph_inputs::{
     GraphInputApplication, GraphInputDisposition, GraphInputReceipt, RecordedGraphInput,
 };
+use crate::memory::MemoryReservation;
+use storage::{Credits, Storage};
 
 pub(super) mod snapshot;
+mod storage;
 
 #[derive(Debug)]
 struct Event {
@@ -29,12 +32,13 @@ pub(crate) struct GraphControl {
     pub(crate) id: u64,
     producer: std::sync::Mutex<rtrb::Producer<Event>>,
     retired: std::sync::Mutex<rtrb::Consumer<Arc<GraphInputReceipt>>>,
-    available: Arc<AtomicUsize>,
-    inputs: Arc<[super::super::GraphInterfacePin]>,
+    credits: Arc<Credits>,
+    inputs: Box<[super::super::GraphInterfacePin]>,
     capture: Option<(
         Arc<crate::command_capture::CaptureSlot>,
         Arc<crate::DspClock>,
     )>,
+    _input_storage: MemoryReservation,
 }
 
 impl std::fmt::Debug for GraphControl {
@@ -50,13 +54,14 @@ pub(crate) struct PendingControls {
     consumer: rtrb::Consumer<Event>,
     retired: rtrb::Producer<Arc<GraphInputReceipt>>,
     retained: Vec<Arc<GraphInputReceipt>>,
-    available: Arc<AtomicUsize>,
+    credits: Arc<Credits>,
     events: Vec<Event>,
     capacity: usize,
     capture_prepared: bool,
     pub(crate) tick: u64,
     order: u64,
     pub(crate) replay: Option<crate::command_capture::graph_replay::ReplayGraphInputs>,
+    _storage: MemoryReservation,
 }
 
 impl GraphControl {
@@ -110,7 +115,8 @@ impl GraphControl {
         static NEXT_INPUT: AtomicU64 = AtomicU64::new(1);
         let id = NEXT_INPUT.fetch_add(1, Ordering::Relaxed);
         let mut send = |receipt| {
-            self.available
+            self.credits
+                .available
                 .try_update(Ordering::AcqRel, Ordering::Relaxed, |room| {
                     room.checked_sub(1)
                 })
@@ -123,7 +129,7 @@ impl GraphControl {
                 receipt,
             };
             if producer.push(event).is_err() {
-                self.available.fetch_add(1, Ordering::Release);
+                self.credits.available.fetch_add(1, Ordering::Release);
                 return Err(AudioError::CommandQueueFull);
             }
             Ok(())
@@ -157,35 +163,38 @@ impl PendingControls {
     pub(super) fn new(
         capacity: usize,
         inputs: &[super::super::GraphInterfacePin],
-    ) -> (Self, GraphControl) {
+        memory: &crate::AudioMemory,
+    ) -> Result<(Self, GraphControl), AudioError> {
+        let storage = Storage::new(capacity, inputs, memory)?;
         let (producer, consumer) = rtrb::RingBuffer::new(capacity);
         // Each send drains this ring before admitting one input. C+1 covers
         // the C outstanding inputs plus that admission racing the drain.
         let (retire, retired) = rtrb::RingBuffer::new(capacity + 1);
-        let available = Arc::new(AtomicUsize::new(capacity));
         static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-        (
+        Ok((
             Self {
                 consumer,
                 retired: retire,
                 retained: Vec::with_capacity(capacity),
-                available: Arc::clone(&available),
+                credits: Arc::clone(&storage.credits),
                 events: Vec::with_capacity(capacity),
                 capacity,
                 capture_prepared: false,
                 tick: 0,
                 order: 0,
                 replay: None,
+                _storage: storage.pending,
             },
             GraphControl {
                 id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
                 producer: std::sync::Mutex::new(producer),
                 retired: std::sync::Mutex::new(retired),
-                available,
+                credits: storage.credits,
                 inputs: inputs.into(),
                 capture: None,
+                _input_storage: storage.inputs,
             },
-        )
+        ))
     }
 
     fn drain(&mut self) {
@@ -228,7 +237,7 @@ impl PendingControls {
             self.order += 1;
         }
         if due != 0 {
-            self.available.fetch_add(due, Ordering::Release);
+            self.credits.available.fetch_add(due, Ordering::Release);
         }
         if let Some(replay) = &mut self.replay {
             replay.apply(self.tick, at, &mut self.order, |index, value| {
@@ -239,3 +248,7 @@ impl PendingControls {
         self.tick += 1;
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/source_graph_control_memory.rs"]
+mod memory_tests;

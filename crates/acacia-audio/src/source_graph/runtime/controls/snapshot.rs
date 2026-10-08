@@ -91,7 +91,8 @@ impl PendingControls {
                 receipt: None,
             });
         }
-        self.available
+        self.credits
+            .available
             .store(self.capacity - self.events.len(), Ordering::Release);
         self.tick = tick;
         self.order = order;

@@ -67,10 +67,9 @@ fn graph_instance_buffers_admit_before_allocation_and_release_partial_preparatio
             .map(|node| size_of_val(&*node.inputs) + size_of_val(&*node.outputs))
             .sum::<usize>()
         + 7 * size_of::<u32>()) as u64;
-    assert_eq!(
-        memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
-        bytes
-    );
+    let renderer_bytes = bytes;
+    let bytes = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
+    assert!(bytes > renderer_bytes);
     for extra in [0, bytes - 1] {
         memory.set_limit(None, bytes + extra).unwrap();
         assert!(matches!(

@@ -42,11 +42,13 @@ fn command_capture_pending_graph_snapshot_validates_identity_order_type_and_capa
         Sample::Audio([0.0; crate::MAX_AUDIO_CHANNELS]),
     ];
     for saved in malformed {
-        let (mut pending, _control) = PendingControls::new(4, &[]);
+        let (mut pending, _control) =
+            PendingControls::new(4, &[], &crate::AudioMemory::default()).unwrap();
         assert!(pending.restore(17, 3, saved, &inputs).is_err());
     }
     for (tick, order) in [(u64::MAX, 0), (0, u64::MAX)] {
-        let (mut pending, _control) = PendingControls::new(4, &[]);
+        let (mut pending, _control) =
+            PendingControls::new(4, &[], &crate::AudioMemory::default()).unwrap();
         assert!(
             pending
                 .restore(
@@ -67,7 +69,8 @@ fn command_capture_pending_graph_snapshot_restores_typed_values_and_control_cred
         signal: GraphSignal::Float,
         source: crate::GraphPin::new(1, "out"),
     }];
-    let (mut pending, mut control) = PendingControls::new(4, &pins);
+    let (mut pending, mut control) =
+        PendingControls::new(4, &pins, &crate::AudioMemory::default()).unwrap();
     let mut values = [
         Sample::Float(0.0),
         Sample::Integer(0),
@@ -107,6 +110,6 @@ fn command_capture_pending_graph_snapshot_restores_typed_values_and_control_cred
     );
     pending.apply(21, &mut values);
     assert_eq!(values[0], Sample::Float(0.7));
-    assert_eq!(pending.available.load(Ordering::Acquire), 4);
+    assert_eq!(pending.credits.available.load(Ordering::Acquire), 4);
     assert_eq!((pending.tick, pending.order), (20, 8));
 }

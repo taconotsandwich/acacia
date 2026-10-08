@@ -235,7 +235,8 @@ impl Program {
         let (pending, control) = controls::PendingControls::new(
             self.options.control_capacity as usize,
             &self.layout.inputs,
-        );
+            memory,
+        )?;
         Ok(GraphRenderer {
             program: Arc::clone(self),
             recording_assets: Arc::new(super::GraphAssets::new(self, &nodes)),
