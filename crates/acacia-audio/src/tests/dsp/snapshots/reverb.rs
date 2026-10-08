@@ -31,7 +31,9 @@ fn processor_snapshots_keep_partial_convolution_partitions_and_impulse_coefficie
                     .take(if channels == 1 { 1 } else { 2 })
             {
                 let impulse = signal(frames.next_power_of_two() * 3 + 7, impulse_channels);
-                let mut original = ConvolutionReverb::new(frames, channels);
+                let mut original =
+                    ConvolutionReverb::new(frames, channels, &crate::AudioMemory::default())
+                        .unwrap();
                 original
                     .set_impulse_response(&impulse, impulse_channels)
                     .unwrap();
@@ -40,7 +42,9 @@ fn processor_snapshots_keep_partial_convolution_partitions_and_impulse_coefficie
                     original.process(&mut signal(frames, channels), frames, channels, 48000);
                 }
                 let bytes = save(&original);
-                let mut restored = ConvolutionReverb::new(frames, channels);
+                let mut restored =
+                    ConvolutionReverb::new(frames, channels, &crate::AudioMemory::default())
+                        .unwrap();
                 // Same preparation sizes, different coefficients: restoration
                 // must keep the captured impulse spectrum, not recompute it.
                 restored

@@ -137,7 +137,7 @@ fn associated_indices_cover_each_parameter_table_in_order() {
     );
     #[cfg(feature = "convolution")]
     assert_indices(
-        &ConvolutionReverb::new(FRAMES, CHANNELS),
+        &ConvolutionReverb::new(FRAMES, CHANNELS, &crate::AudioMemory::default()).unwrap(),
         &[ConvolutionReverb::MIX, ConvolutionReverb::GAIN_DB],
     );
 }

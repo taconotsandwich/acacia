@@ -1,10 +1,18 @@
+use std::marker::PhantomData;
+
+use serde::de::DeserializeOwned;
+
 use super::{DspEffectKind, DspSnapshotError};
 
 pub(crate) struct Reader<'a> {
     remaining: &'a [u8],
 }
 
-pub(crate) struct FiniteSamples<'a>(&'a [u8]);
+pub(crate) struct Sequence<'a, T> {
+    bytes: &'a [u8],
+    count: usize,
+    value: PhantomData<T>,
+}
 
 impl<'a> Reader<'a> {
     pub(crate) fn new(kind: DspEffectKind, input: &'a [u8]) -> Result<Self, DspSnapshotError> {
@@ -25,17 +33,29 @@ impl<'a> Reader<'a> {
     pub(crate) fn samples(
         &mut self,
         expected: usize,
-    ) -> Result<FiniteSamples<'a>, DspSnapshotError> {
+    ) -> Result<Sequence<'a, f32>, DspSnapshotError> {
+        self.sequence(expected, |_, value: f32| value.is_finite())
+    }
+
+    pub(crate) fn sequence<T: DeserializeOwned>(
+        &mut self,
+        expected: usize,
+        mut validate: impl FnMut(usize, T) -> bool,
+    ) -> Result<Sequence<'a, T>, DspSnapshotError> {
         if self.read::<usize>()? != expected {
             return Err(DspSnapshotError::InvalidState);
         }
         let start = self.remaining;
-        for _ in 0..expected {
-            if !self.read::<f32>()?.is_finite() {
+        for index in 0..expected {
+            if !validate(index, self.read()?) {
                 return Err(DspSnapshotError::InvalidState);
             }
         }
-        Ok(FiniteSamples(&start[..start.len() - self.remaining.len()]))
+        Ok(Sequence {
+            bytes: &start[..start.len() - self.remaining.len()],
+            count: expected,
+            value: PhantomData,
+        })
     }
 
     pub(crate) fn finish(self) -> Result<(), DspSnapshotError> {
@@ -47,31 +67,30 @@ impl<'a> Reader<'a> {
     }
 }
 
-impl FiniteSamples<'_> {
-    pub(crate) fn iter(&self) -> impl Iterator<Item = f32> + '_ {
-        let mut remaining = self.0;
-        std::iter::from_fn(move || {
-            if remaining.is_empty() {
-                return None;
-            }
-            let (value, rest) = postcard::take_from_bytes::<f32>(remaining)
-                .expect("sample bytes were validated before inspecting history");
+impl<T: DeserializeOwned> Sequence<'_, T> {
+    pub(crate) fn iter(&self) -> impl Iterator<Item = T> + '_ {
+        let mut remaining = self.bytes;
+        (0..self.count).map(move |_| {
+            let (value, rest) = postcard::take_from_bytes(remaining)
+                .expect("sequence bytes were validated before inspecting history");
             remaining = rest;
-            Some(value)
+            value
         })
     }
 
-    pub(crate) fn copy_to(self, destination: &mut [f32]) {
-        let mut remaining = self.0;
-        for sample in destination {
-            let (value, rest) = postcard::take_from_bytes::<f32>(remaining)
-                .expect("sample bytes were validated before restoring history");
-            *sample = value;
+    pub(crate) fn copy_to(self, destination: &mut [T]) {
+        assert_eq!(
+            destination.len(),
+            self.count,
+            "validated count matches destination"
+        );
+        let mut remaining = self.bytes;
+        for value in destination {
+            let (next, rest) = postcard::take_from_bytes(remaining)
+                .expect("sequence bytes were validated before restoring history");
+            *value = next;
             remaining = rest;
         }
-        assert!(
-            remaining.is_empty(),
-            "validated sample count matches destination"
-        );
+        assert!(remaining.is_empty(), "validated count matches destination");
     }
 }

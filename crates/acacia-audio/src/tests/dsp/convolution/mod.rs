@@ -5,6 +5,7 @@ use proptest::test_runner::{Config, RngSeed, TestRunner};
 use super::*;
 use crate::test_allocation::measure_memory_operations;
 
+mod memory;
 mod numerical;
 mod storage;
 
@@ -86,7 +87,8 @@ fn partitioned_convolution_matches_direct_convolution_for_seeded_random_data() {
             let expected = direct_convolution(&input, &impulse_response, 1, 1);
             let mut actual = input;
             actual.resize(expected.len(), 0.0);
-            let mut effect = ConvolutionReverb::new(128, 1);
+            let mut effect =
+                ConvolutionReverb::new(128, 1, &crate::AudioMemory::default()).unwrap();
             wet(&mut effect);
             effect.set_impulse_response(&impulse_response, 1).unwrap();
             process_in_chunks(&mut effect, &mut actual, 1, &[128]);
@@ -106,7 +108,7 @@ fn partial_partitions_and_irregular_callbacks_remain_sample_aligned() {
     let expected = direct_convolution(&input, &impulse_response, 1, 1);
     let mut actual = input;
     actual.resize(expected.len(), 0.0);
-    let mut effect = ConvolutionReverb::new(96, 1);
+    let mut effect = ConvolutionReverb::new(96, 1, &crate::AudioMemory::default()).unwrap();
     assert_eq!(effect.partition_size, 128);
     wet(&mut effect);
     effect.set_impulse_response(&impulse_response, 1).unwrap();
@@ -119,7 +121,7 @@ fn partial_partitions_and_irregular_callbacks_remain_sample_aligned() {
 fn mono_and_stereo_impulse_responses_map_channels_independently() {
     let input = [1.0, 0.0, 0.0, 2.0, 0.0, 0.0];
 
-    let mut mono = ConvolutionReverb::new(3, 2);
+    let mut mono = ConvolutionReverb::new(3, 2, &crate::AudioMemory::default()).unwrap();
     wet(&mut mono);
     mono.set_impulse_response(&[1.0, 0.5], 1).unwrap();
     let mut mono_output = input.to_vec();
@@ -127,7 +129,7 @@ fn mono_and_stereo_impulse_responses_map_channels_independently() {
     process_in_chunks(&mut mono, &mut mono_output, 2, &[1, 2]);
     assert_close(&mono_output, &[1.0, 0.0, 0.5, 2.0, 0.0, 1.0, 0.0, 0.0]).unwrap();
 
-    let mut stereo = ConvolutionReverb::new(3, 2);
+    let mut stereo = ConvolutionReverb::new(3, 2, &crate::AudioMemory::default()).unwrap();
     wet(&mut stereo);
     stereo
         .set_impulse_response(&[1.0, 0.25, 0.5, -0.5], 2)
@@ -142,7 +144,8 @@ fn mono_and_stereo_impulse_responses_map_channels_independently() {
 #[test]
 fn process_is_allocation_free_for_full_and_partial_blocks() {
     for (channels, ir_channels) in [(1, 1), (2, 1), (2, 2)] {
-        let mut effect = ConvolutionReverb::new(128, channels);
+        let mut effect =
+            ConvolutionReverb::new(128, channels, &crate::AudioMemory::default()).unwrap();
         wet(&mut effect);
         effect
             .set_impulse_response(&vec![0.25; 300 * ir_channels], ir_channels)
@@ -161,7 +164,7 @@ fn process_is_allocation_free_for_full_and_partial_blocks() {
 
 #[test]
 fn empty_effect_is_pass_through_and_valid_ir_tail_is_its_frame_length() {
-    let mut effect = ConvolutionReverb::new(64, 2);
+    let mut effect = ConvolutionReverb::new(64, 2, &crate::AudioMemory::default()).unwrap();
     wet(&mut effect);
     let mut samples = [0.25, -0.5, 0.75, -1.0];
     effect.process(&mut samples, 2, 2, SAMPLE_RATE);
@@ -174,7 +177,7 @@ fn empty_effect_is_pass_through_and_valid_ir_tail_is_its_frame_length() {
 
 #[test]
 fn loaded_effect_flushes_non_finite_input_and_reports_its_kind() {
-    let mut effect = ConvolutionReverb::new(64, 2);
+    let mut effect = ConvolutionReverb::new(64, 2, &crate::AudioMemory::default()).unwrap();
     effect.set_impulse_response(&[1.0], 1).unwrap();
     let mut samples = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.5];
     effect.process(&mut samples, 2, 2, SAMPLE_RATE);
@@ -185,7 +188,7 @@ fn loaded_effect_flushes_non_finite_input_and_reports_its_kind() {
 
 #[test]
 fn parameter_table_clamps_values_and_rejects_unknown_indices() {
-    let mut effect = ConvolutionReverb::new(64, 2);
+    let mut effect = ConvolutionReverb::new(64, 2, &crate::AudioMemory::default()).unwrap();
     for (index, param) in ConvolutionReverb::PARAMS.iter().enumerate() {
         assert!(effect.set_param(index, (f32::INFINITY).into()));
         assert_eq!(
@@ -208,7 +211,7 @@ fn parameter_table_clamps_values_and_rejects_unknown_indices() {
 
 #[test]
 fn invalid_impulse_response_does_not_replace_the_loaded_one() {
-    let mut effect = ConvolutionReverb::new(64, 2);
+    let mut effect = ConvolutionReverb::new(64, 2, &crate::AudioMemory::default()).unwrap();
     effect.set_impulse_response(&[1.0, 0.5], 1).unwrap();
     assert!(effect.set_impulse_response(&[], 1).is_err());
     assert!(effect.set_impulse_response(&[1.0], 3).is_err());
@@ -223,6 +226,6 @@ fn invalid_impulse_response_does_not_replace_the_loaded_one() {
 
 #[test]
 fn stereo_ir_is_rejected_for_a_mono_effect() {
-    let mut effect = ConvolutionReverb::new(64, 1);
+    let mut effect = ConvolutionReverb::new(64, 1, &crate::AudioMemory::default()).unwrap();
     assert!(effect.set_impulse_response(&[1.0, 1.0], 2).is_err());
 }

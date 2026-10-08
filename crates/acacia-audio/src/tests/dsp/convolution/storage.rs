@@ -7,7 +7,9 @@ fn stored_spectra_have_only_the_nonredundant_bins() {
         let fft_size = 2 * partition_size;
         let bins = fft_size / 2 + 1;
         for (channels, ir_channels) in [(1, 1), (2, 1), (2, 2)] {
-            let mut effect = ConvolutionReverb::new(max_frames, channels);
+            let mut effect =
+                ConvolutionReverb::new(max_frames, channels, &crate::AudioMemory::default())
+                    .unwrap();
             for ir_frames in [1, 3 * partition_size + 1, partition_size] {
                 let impulse_response = vec![0.25; ir_frames * ir_channels];
                 effect

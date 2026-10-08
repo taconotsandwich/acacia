@@ -8,7 +8,7 @@ fn save(effect: &ConvolutionReverb) -> Vec<u8> {
 
 #[test]
 fn convolution_snapshot_rejects_invalid_partitions_and_cursors_before_restoration() {
-    let mut effect = ConvolutionReverb::new(7, 2);
+    let mut effect = ConvolutionReverb::new(7, 2, &crate::AudioMemory::default()).unwrap();
     effect.set_impulse_response(&[0.25; 38], 2).unwrap();
     effect.process(&mut [0.5; 42], 21, 2, 48000);
     let before = save(&effect);
@@ -52,7 +52,8 @@ fn convolution_snapshot_rejects_invalid_partitions_and_cursors_before_restoratio
         assert_eq!(save(&effect), before, "fault {fault}");
     }
     for (frames, channels, impulse_frames) in [(8, 1, 19), (16, 2, 19), (8, 2, 17)] {
-        let mut other = ConvolutionReverb::new(frames, channels);
+        let mut other =
+            ConvolutionReverb::new(frames, channels, &crate::AudioMemory::default()).unwrap();
         other
             .set_impulse_response(&vec![0.25; impulse_frames * channels], channels)
             .unwrap();

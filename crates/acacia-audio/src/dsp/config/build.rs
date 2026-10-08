@@ -68,7 +68,7 @@ impl DspEffectConfig {
             }
             #[cfg(feature = "convolution")]
             Self::ConvolutionReverb { .. } => crate::dsp::owned::build(memory, || {
-                Ok(ConvolutionReverb::new(_max_frames, channels))
+                ConvolutionReverb::new(_max_frames, channels, memory)
             })?,
         };
         self.with_parameters(|values| {
@@ -96,7 +96,7 @@ impl DspEffectConfig {
         };
         let mut diagnostic = None;
         let effect = crate::dsp::owned::build(memory, || {
-            let mut effect = ConvolutionReverb::new(max_frames, channels);
+            let mut effect = ConvolutionReverb::new(max_frames, channels, memory)?;
             let configured_mix = effect.set_param(ConvolutionReverb::MIX, (*mix).into());
             let configured_gain = effect.set_param(ConvolutionReverb::GAIN_DB, (*gain_db).into());
             debug_assert!(configured_mix && configured_gain);

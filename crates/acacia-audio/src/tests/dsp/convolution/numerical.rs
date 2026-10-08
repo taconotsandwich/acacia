@@ -14,7 +14,8 @@ fn wide_convolution_matches_independent_channels_and_resets_without_allocation()
             let mut actual = input;
             actual.resize(expected.len(), 0.0);
             let mut silence = vec![0.0; actual.len()];
-            let mut effect = ConvolutionReverb::new(17, channels);
+            let mut effect =
+                ConvolutionReverb::new(17, channels, &crate::AudioMemory::default()).unwrap();
             wet(&mut effect);
             effect.set_impulse_response(&ir, ir_channels).unwrap();
             let operations = measure_memory_operations(|| {
@@ -32,7 +33,8 @@ fn wide_convolution_matches_independent_channels_and_resets_without_allocation()
     }
     for channels in [0, 65] {
         assert!(
-            ConvolutionReverb::new(17, channels)
+            ConvolutionReverb::new(17, channels, &crate::AudioMemory::default())
+                .unwrap()
                 .set_impulse_response(&[1.0], 1)
                 .is_err()
         );
@@ -59,7 +61,9 @@ fn partition_and_channel_matrix_matches_direct_convolution() {
                 let expected = direct_convolution(&input, &impulse_response, channels, ir_channels);
                 let mut actual = input;
                 actual.resize(expected.len(), 0.0);
-                let mut effect = ConvolutionReverb::new(max_frames, channels);
+                let mut effect =
+                    ConvolutionReverb::new(max_frames, channels, &crate::AudioMemory::default())
+                        .unwrap();
                 wet(&mut effect);
                 effect
                     .set_impulse_response(&impulse_response, ir_channels)
@@ -112,7 +116,8 @@ fn dc_nyquist_and_boundary_impulses_preserve_normalization_mix_and_gain() {
         let convolved = direct_convolution(&input, &impulse_response, 1, 1);
         for mix in [0.0, 0.35, 1.0] {
             for gain_db in [-6.0, 0.0, 6.0] {
-                let mut effect = ConvolutionReverb::new(64, 1);
+                let mut effect =
+                    ConvolutionReverb::new(64, 1, &crate::AudioMemory::default()).unwrap();
                 assert!(effect.set_param(ConvolutionReverb::MIX, mix.into()));
                 assert!(effect.set_param(ConvolutionReverb::GAIN_DB, gain_db.into()));
                 effect.set_impulse_response(&impulse_response, 1).unwrap();
@@ -138,7 +143,7 @@ fn dc_nyquist_and_boundary_impulses_preserve_normalization_mix_and_gain() {
 
 #[test]
 fn reset_and_ir_replacement_discard_partial_blocks_and_delayed_spectra() {
-    let mut effect = ConvolutionReverb::new(16, 2);
+    let mut effect = ConvolutionReverb::new(16, 2, &crate::AudioMemory::default()).unwrap();
     wet(&mut effect);
     effect.set_impulse_response(&[0.25; 74], 2).unwrap();
     let mut prefix = [0.5; 46];
@@ -164,7 +169,8 @@ fn reset_and_ir_replacement_discard_partial_blocks_and_delayed_spectra() {
 fn non_finite_and_overflowing_samples_are_flushed_without_callback_allocations() {
     for max_frames in [1, 2, 64] {
         for bad_sample in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::MAX] {
-            let mut effect = ConvolutionReverb::new(max_frames, 2);
+            let mut effect =
+                ConvolutionReverb::new(max_frames, 2, &crate::AudioMemory::default()).unwrap();
             wet(&mut effect);
             effect.set_impulse_response(&[2.0, 0.5, -0.25], 1).unwrap();
             let mut samples = [bad_sample; 270];
