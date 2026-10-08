@@ -50,6 +50,21 @@ pub fn clear_domain_commands() {
     COMMANDS.with(|commands| commands.borrow_mut().clear());
 }
 
+pub(crate) fn checkpoint() -> usize {
+    COMMANDS.with(|commands| commands.borrow().len())
+}
+
+/// Bind nested dispatch effects to the outer core-command transaction so a
+/// speculative callback cannot flush them or leave them for a later frame.
+pub(crate) fn defer_after(checkpoint: usize) {
+    let commands = COMMANDS.with(|commands| commands.borrow_mut().split_off(checkpoint));
+    if !commands.is_empty() {
+        acacia_scripting_core::script_commands::push_world_command(move |world| {
+            apply_domain_commands(world, commands);
+        });
+    }
+}
+
 /// Apply domain commands to the world.
 pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<DomainCommand>) {
     for cmd in commands {
