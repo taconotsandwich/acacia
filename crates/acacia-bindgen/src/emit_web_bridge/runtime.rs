@@ -12,6 +12,9 @@ export async function installAcaciaManagedBridge(dotnetApi, exportsRoot, rust) {
     throw new Error("Acacia managed bridge could not locate the .NET wasm heap and allocator");
   }
   const exports = await resolveManagedExports(exportsRoot, module);
+  if (functionSpecs.acacia_audio_processor_register_dsp?.audioProcessor) {
+    installAcaciaAudioProcessorHost(rust.memory, module);
+  }
   const bridge = new AcaciaManagedBridge(module, exports, rust);
   bridge.install();
   return bridge;
@@ -27,6 +30,7 @@ class AcaciaWebBridge {
     if (!spec) {
       throw new Error(`Acacia web bridge has no ABI descriptor for ${name}`);
     }
+    if (spec.audioProcessor) return registerAudioProcessor(this, spec.audioProcessor, getDotHeap, args);
     if (spec.unsupportedCallback) {
       throw new Error(`Acacia web bridge cannot transfer callbacks between Wasm instances: ${name}`);
     }

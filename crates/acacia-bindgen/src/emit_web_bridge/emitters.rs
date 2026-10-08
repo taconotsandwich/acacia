@@ -9,6 +9,16 @@ pub fn emit_web_bridge_c(model: &ApiModel) -> String {
     emit_type_definitions(model, &mut out);
     out.push_str(include_str!("managed_callbacks.c"));
     out.push_str(include_str!("audio_worker.c"));
+    if [
+        "AudioProcessorDescriptor",
+        "AudioProcessorFormat",
+        "AudioProcessorValue",
+    ]
+    .iter()
+    .all(|name| model.types.iter().any(|ty| ty.name == *name))
+    {
+        out.push_str(include_str!("audio_processors.c"));
+    }
 
     for func in &model.functions {
         if func.name == "acacia_ui_free_string" {
@@ -36,6 +46,7 @@ pub fn emit_web_bridge_js(model: &ApiModel) -> String {
     out.push_str(include_str!("managed_exports.js"));
     out.push_str(include_str!("audio_worker.js"));
     out.push_str(include_str!("audio_memory.js"));
+    out.push_str(include_str!("audio_processors.js"));
     out.push_str(&WEB_BRIDGE_JS_RUNTIME.replace(
         "__ACACIA_MANAGED_ABI_V1__",
         &crate::WEB_MANAGED_ABI_V1.to_string(),
@@ -221,8 +232,13 @@ fn emit_function_spec_js(model: &ApiModel, func: &FunctionDesc, out: &mut String
     // Managed and engine Wasm instances have separate function tables. Copying
     // a callback index between them can invoke an unrelated engine function.
     let mut visited = HashSet::new();
-    if contains_callback(model, &func.returns, &mut visited)
-        || func.params.iter().any(|param| contains_callback(model, &param.ty, &mut visited))
+    let audio_processor = emit_audio_processor_spec(model, func, out);
+    if !audio_processor
+        && (contains_callback(model, &func.returns, &mut visited)
+            || func
+                .params
+                .iter()
+                .any(|param| contains_callback(model, &param.ty, &mut visited)))
     {
         out.push_str("    unsupportedCallback: true,\n");
     }

@@ -6,6 +6,8 @@ mod registry;
 pub use registry::{AudioProcessor, AudioProcessorId, AudioProcessorKind, AudioProcessors};
 mod spatializer;
 pub use spatializer::NativeSpatializerFactory;
+#[cfg(all(target_arch = "wasm32", feature = "ffi"))]
+pub(crate) mod web;
 
 #[cfg(test)]
 #[path = "../tests/processor/mod.rs"]

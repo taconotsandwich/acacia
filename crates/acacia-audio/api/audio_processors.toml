@@ -31,6 +31,7 @@ fields = [
 name = "AudioProcessorParameter"
 kind = "struct"
 generate_ffi = true
+web_borrows = [{ pointer = "name", length = "name_len" }, { pointer = "data_default", length = "data_default_len" }]
 rust_owner = "acacia_audio_plugin_api"
 csharp_name = "FfiAudioProcessorParameter"
 fields = [

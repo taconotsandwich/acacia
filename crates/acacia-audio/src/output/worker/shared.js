@@ -4,20 +4,33 @@ let started = Promise.resolve();
 
 /**
  * @typedef {{url: string, module: WebAssembly.Module,
- * memory: WebAssembly.Memory, slot: number, generation?: number}} AudioThreadPayload
+ * memory: WebAssembly.Memory, slot: number, generation?: number, bridge?: string}} AudioThreadPayload
  * @typedef {{tls: number, stack: number}} AudioThreadAllocation
  */
 
-/** @param {AudioThreadPayload} data */
-export async function run_audio_thread(data) {
+/**
+ * @param {AudioThreadPayload} data
+ * @param {Record<string, unknown> | undefined} managed
+ */
+export async function run_audio_thread(data, managed) {
     const glue = await import(data.url);
     const sleep = new Int32Array(new SharedArrayBuffer(4));
     const instance = glue.initSync({ module: data.module, memory: data.memory });
     globalThis.postMessage({ acaciaAudio: "thread", generation: data.generation,
         tls: instance.__tls_base.value, stack: instance.__stack_alloc.value });
-    // Nested browser timers are clamped. This dedicated worker may block, so
-    // use the same bounded 1 ms sleep as the native producer.
-    while (glue.pump_audio_producer(data.slot)) Atomics.wait(sleep, 0, 0, 1);
+    let releaseHost;
+    try {
+        if (managed) {
+            if (!data.bridge) throw new Error("Managed audio processor bridge URL is missing");
+            const bridge = await import(data.bridge);
+            releaseHost = bridge.installAcaciaAudioProcessorHost(data.memory, managed);
+        }
+        // Nested browser timers are clamped. This dedicated worker may block,
+        // so use the same bounded 1 ms sleep as the native producer.
+        while (glue.pump_audio_producer(data.slot)) Atomics.wait(sleep, 0, 0, 1);
+    } finally {
+        releaseHost?.();
+    }
 }
 
 /**

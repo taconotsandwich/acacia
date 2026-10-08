@@ -10,6 +10,19 @@ export function pump_audio_producer() { throw new Error("pump failed"); }
 "#,
     )
     .unwrap();
+    std::fs::write(
+        directory.path().join("bridge.mjs"),
+        r#"export function installAcaciaAudioProcessorHost(memory, managed) {
+  if (!memory || managed.token !== 321) throw new Error("invalid managed host");
+  globalThis.hostInstalled = true;
+  return () => {
+    if (globalThis.destroyed !== 2) throw new Error("host released before Rust TLS");
+    globalThis.hostReleased = true;
+  };
+}
+"#,
+    )
+    .unwrap();
     let script = format!(
         "{}\n{}",
         include_str!("../../output/worker/shared.js"),

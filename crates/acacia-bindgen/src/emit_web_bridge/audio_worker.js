@@ -84,6 +84,7 @@ export function installAcaciaAudioProducerHost(module) {
                             }
                             worker.postMessage({
                                 ...payload, url: url.href,
+                                bridge: import.meta.url,
                                 acaciaAudio: "start", generation: current,
                             });
                         } catch (error) {

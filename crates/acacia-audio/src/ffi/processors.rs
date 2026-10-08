@@ -14,6 +14,8 @@ mod parameters;
 pub use parameters::*;
 mod plugins;
 pub use plugins::*;
+#[cfg(target_arch = "wasm32")]
+mod web;
 
 const MAX_NAME_BYTES: i32 = 256;
 

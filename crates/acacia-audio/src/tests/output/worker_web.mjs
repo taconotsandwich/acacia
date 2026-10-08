@@ -66,3 +66,10 @@ await assert.rejects(run_audio_thread({
     url: new URL("./glue.mjs", import.meta.url).href, module: {}, memory, slot: 0,
 }), /pump failed/);
 assert.equal(globalThis.destroyed, 1);
+await assert.rejects(run_audio_thread({
+    url: new URL("./glue.mjs", import.meta.url).href, module: {}, memory, slot: 1,
+    bridge: new URL("./bridge.mjs", import.meta.url).href,
+}, { token: 321 }), /pump failed/);
+assert.equal(globalThis.hostInstalled, true);
+assert.equal(globalThis.hostReleased, true);
+assert.equal(globalThis.destroyed, 2);
