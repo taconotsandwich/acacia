@@ -33,8 +33,22 @@ fn effects_process_all_wide_channels_without_allocations_or_callback_partition_c
         for tag in CONFIG_TAGS {
             let config: DspEffectConfig = toml::from_str(&format!("type = \"{tag}\"")).unwrap();
             let frames = if *tag == "PitchShift" { 4096 } else { 1024 };
-            let mut whole = config.build(frames, channels, SAMPLE_RATE);
-            let mut chunked = config.build(frames, channels, SAMPLE_RATE);
+            let mut whole = config
+                .build(
+                    frames,
+                    channels,
+                    SAMPLE_RATE,
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap();
+            let mut chunked = config
+                .build(
+                    frames,
+                    channels,
+                    SAMPLE_RATE,
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap();
             if *tag == "PitchShift" {
                 whole.set_param(PitchShift::SEMITONES, 7.0.into());
                 chunked.set_param(PitchShift::SEMITONES, 7.0.into());
@@ -91,8 +105,12 @@ fn wide_biquads_and_delay_lines_keep_each_channel_independent() {
         "Delay",
     ] {
         let config: DspEffectConfig = toml::from_str(&format!("type = \"{tag}\"")).unwrap();
-        let mut mono = config.build(1024, 1, SAMPLE_RATE);
-        let mut wide = config.build(1024, channels, SAMPLE_RATE);
+        let mut mono = config
+            .build(1024, 1, SAMPLE_RATE, &crate::AudioMemory::default())
+            .unwrap();
+        let mut wide = config
+            .build(1024, channels, SAMPLE_RATE, &crate::AudioMemory::default())
+            .unwrap();
         let mut expected: Vec<_> = (0..1024)
             .map(|frame| (frame as f32 * 0.03).sin() * 0.5)
             .collect();

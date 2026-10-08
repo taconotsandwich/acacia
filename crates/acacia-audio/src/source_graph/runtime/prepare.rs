@@ -266,8 +266,6 @@ fn node_state(
     memory: &crate::AudioMemory,
 ) -> Result<NodeState, crate::AudioError> {
     use SourceGraphNodeKind as Kind;
-    #[cfg(not(feature = "convolution"))]
-    let _ = memory;
     let fail =
         |message: String| crate::AudioError::InvalidGraph(GraphError::new(Some(id), None, message));
     Ok(match kind {
@@ -303,7 +301,7 @@ fn node_state(
         },
         Kind::Effect { effect, channels } => {
             let channels = usize::from(*channels);
-            let mut processor = effect.effect.build(1, channels, rate);
+            let mut processor = effect.effect.build(1, channels, rate, memory)?;
             #[cfg(feature = "convolution")]
             if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &effect.effect {
                 processor = crate::mixer::control::impulse_response::prepare_impulse_clip(

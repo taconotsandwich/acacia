@@ -374,7 +374,9 @@ fn group_backpressure_leaves_every_start_pending_until_reclamation_catches_up() 
             bypass: false,
             effect: Some(
                 crate::dsp::chain::PreparedEffect::new(
-                    DspEffectConfig::Gain { gain_db: 0.0 }.build(64, 2, 48_000),
+                    DspEffectConfig::Gain { gain_db: 0.0 }
+                        .build(64, 2, 48_000, &crate::AudioMemory::default())
+                        .unwrap(),
                     &crate::AudioMemory::default(),
                 )
                 .unwrap(),

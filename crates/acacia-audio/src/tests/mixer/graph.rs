@@ -323,7 +323,8 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
         feedback: 0.0,
         mix: 0.5,
     }
-    .build(4, 2, 1000);
+    .build(4, 2, 1000, &crate::AudioMemory::default())
+    .unwrap();
     let replacement =
         crate::dsp::chain::PreparedEffect::new(replacement, &crate::AudioMemory::default())
             .unwrap();

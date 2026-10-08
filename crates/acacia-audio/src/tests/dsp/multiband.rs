@@ -205,7 +205,9 @@ bands = [{upper_ratio = 4.0}, {lower_ratio = 2.0}, {gain_db = 100.0}]
 "#,
     )
     .unwrap();
-    let effect = config.build(512, 2, RATE);
+    let effect = config
+        .build(512, 2, RATE, &crate::AudioMemory::default())
+        .unwrap();
     assert_eq!(
         effect
             .param(MultibandDynamics::LOW_CROSSOVER_HZ)

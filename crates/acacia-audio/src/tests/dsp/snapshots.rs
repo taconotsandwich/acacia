@@ -60,7 +60,9 @@ fn processor_snapshots_preserve_history_and_cached_coefficients() {
     for kind in kinds() {
         let config = DspEffectConfig::for_kind(kind).unwrap();
         for channels in [1, 2, 8, MAX_CHANNELS] {
-            let mut original = config.build(64, channels, 1000);
+            let mut original = config
+                .build(64, channels, 1000, &crate::AudioMemory::default())
+                .unwrap();
             for (index, param) in kind.params().iter().enumerate() {
                 let (min, max, _) = param.float_bounds().unwrap();
                 original.set_param(index, (min * 0.6 + max * 0.4).into());
@@ -69,7 +71,9 @@ fn processor_snapshots_preserve_history_and_cached_coefficients() {
                 original.process(&mut signal(frames, channels), frames, channels, 2200);
             }
             let bytes = save(original.as_ref());
-            let mut restored = config.build(64, channels, 1000);
+            let mut restored = config
+                .build(64, channels, 1000, &crate::AudioMemory::default())
+                .unwrap();
             restored.restore_snapshot(&bytes).unwrap();
             assert_eq!(save(restored.as_ref()), bytes, "{kind:?}, {channels}");
             for (frames, rate) in [(79, 2200), (37, 1100), (1999, 1100)] {
@@ -104,9 +108,9 @@ fn processor_snapshots_handle_pan_endpoints_and_delay_zero_without_recomputing()
         restored.process(&mut actual, 1, 2, 48000);
         assert_eq!(actual, expected);
     }
-    let mut delay = Delay::new(2, 0);
+    let mut delay = Delay::new(2, 0, &crate::AudioMemory::default()).unwrap();
     delay.set_param(Delay::TIME_MS, 0.0.into());
-    let mut restored = Delay::new(2, 0);
+    let mut restored = Delay::new(2, 0, &crate::AudioMemory::default()).unwrap();
     restored.restore_snapshot(&save(&delay)).unwrap();
     assert_eq!(save(&restored), save(&delay));
 }
@@ -114,7 +118,10 @@ fn processor_snapshots_handle_pan_endpoints_and_delay_zero_without_recomputing()
 #[test]
 fn processor_snapshot_failures_preserve_the_destination_and_do_not_allocate_when_writing() {
     for kind in kinds() {
-        let mut effect = DspEffectConfig::for_kind(kind).unwrap().build(64, 2, 1000);
+        let mut effect = DspEffectConfig::for_kind(kind)
+            .unwrap()
+            .build(64, 2, 1000, &crate::AudioMemory::default())
+            .unwrap();
         effect.process(&mut signal(317, 2), 317, 2, 1000);
         let bytes = save(effect.as_ref());
         let mut short = vec![0; bytes.len() - 1];
@@ -142,7 +149,7 @@ fn processor_snapshot_failures_preserve_the_destination_and_do_not_allocate_when
 
 #[test]
 fn processor_snapshot_restore_rejects_invalid_buffers_cursors_and_non_finite_state() {
-    let mut delay = Delay::new(2, 1000);
+    let mut delay = Delay::new(2, 1000, &crate::AudioMemory::default()).unwrap();
     delay.process(&mut signal(301, 2), 301, 2, 1000);
     let original = save(&delay);
     for fault in 0..7 {
@@ -174,7 +181,10 @@ fn processor_snapshot_restore_rejects_invalid_buffers_cursors_and_non_finite_sta
         );
         assert_eq!(save(&delay), original);
     }
-    for mut other in [Delay::new(1, 1000), Delay::new(2, 2000)] {
+    for mut other in [
+        Delay::new(1, 1000, &crate::AudioMemory::default()).unwrap(),
+        Delay::new(2, 2000, &crate::AudioMemory::default()).unwrap(),
+    ] {
         let before = save(&other);
         assert_eq!(
             other.restore_snapshot(&original),

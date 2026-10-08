@@ -2,7 +2,9 @@ use crate::dsp::*;
 
 fn effect(kind: DspEffectKind, rate: u32) -> Box<dyn DspEffect> {
     match kind {
-        DspEffectKind::Delay => Box::new(Delay::new(1, rate)),
+        DspEffectKind::Delay => {
+            Box::new(Delay::new(1, rate, &crate::AudioMemory::default()).unwrap())
+        }
         DspEffectKind::Reverb => Box::new(Reverb::new(1, rate)),
         DspEffectKind::Chorus => Box::new(Chorus::new(1, rate)),
         DspEffectKind::Flanger => Box::new(Flanger::new(1, rate)),
@@ -88,7 +90,7 @@ fn parameter_tail_bounds_cover_extrema_without_mutating_audio_state_or_allocatin
 
 #[test]
 fn narrow_tail_ranges_reserve_only_the_reachable_delay_and_include_current_values() {
-    let mut delay = Delay::new(1, 48_000);
+    let mut delay = Delay::new(1, 48_000, &crate::AudioMemory::default()).unwrap();
     delay.set_param(Delay::TIME_MS, (10.0).into());
     delay.set_param(Delay::FEEDBACK, (0.0).into());
     delay.set_param(Delay::MIX, (1.0).into());

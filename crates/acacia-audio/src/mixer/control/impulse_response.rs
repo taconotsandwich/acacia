@@ -291,7 +291,8 @@ pub(crate) fn prepare_impulse_clip(
         limits.out_channels,
         rate,
         Some((samples, usize::from(clip.channels))),
-    );
+        memory,
+    )?;
     if let Some(error) = error {
         return Err(error);
     }

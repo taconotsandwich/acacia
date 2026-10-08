@@ -4,6 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use super::{DspEffectKind, DspParam};
 
+mod reader;
+pub(crate) use reader::Reader;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DspSnapshotError {
     #[error("this processor does not support snapshots")]

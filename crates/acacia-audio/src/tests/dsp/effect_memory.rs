@@ -10,7 +10,9 @@ fn gain() -> DspEffectConfig {
 fn effect_parameter_storage_refuses_before_allocation_and_releases_with_controls() {
     let memory = AudioMemory::default();
     memory.set_limit(None, 0).unwrap();
-    let processor = gain().build(64, 2, 48000);
+    let processor = gain()
+        .build(64, 2, 48000, &crate::AudioMemory::default())
+        .unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
             PreparedEffect::new(processor, &memory),
@@ -20,7 +22,13 @@ fn effect_parameter_storage_refuses_before_allocation_and_releases_with_controls
     assert_eq!(operations.allocations, 0);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(None, u64::MAX).unwrap();
-    let effect = PreparedEffect::new(gain().build(64, 2, 48000), &memory).unwrap();
+    let effect = PreparedEffect::new(
+        gain()
+            .build(64, 2, 48000, &crate::AudioMemory::default())
+            .unwrap(),
+        &memory,
+    )
+    .unwrap();
     assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
     let processor = effect.into_effect();
     assert_eq!(memory.usage(None).reserved_bytes, 0);

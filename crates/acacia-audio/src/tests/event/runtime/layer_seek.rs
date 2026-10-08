@@ -221,7 +221,9 @@ fn pending_transitions_retire_with_scheduled_voices_even_when_reclaims_are_full(
             bypass: false,
             effect: Some(
                 crate::dsp::chain::PreparedEffect::new(
-                    DspEffectConfig::Gain { gain_db: 0.0 }.build(64, 2, 48_000),
+                    DspEffectConfig::Gain { gain_db: 0.0 }
+                        .build(64, 2, 48_000, &crate::AudioMemory::default())
+                        .unwrap(),
                     &crate::AudioMemory::default(),
                 )
                 .unwrap(),

@@ -83,8 +83,12 @@ fn distortion_saturates_symmetrically() {
 fn effect_state_is_continuous_across_callback_sizes() {
     for tag in ["Chorus", "Flanger", "Phaser", "Tremolo", "Bitcrusher", "Eq"] {
         let config: DspEffectConfig = toml::from_str(&format!("type = \"{tag}\"\n")).unwrap();
-        let mut whole = config.build(4_096, 2, SAMPLE_RATE);
-        let mut chunked = config.build(4_096, 2, SAMPLE_RATE);
+        let mut whole = config
+            .build(4_096, 2, SAMPLE_RATE, &crate::AudioMemory::default())
+            .unwrap();
+        let mut chunked = config
+            .build(4_096, 2, SAMPLE_RATE, &crate::AudioMemory::default())
+            .unwrap();
         let mut expected: Vec<_> = (0..8_192)
             .map(|sample| (sample as f32 * 0.031).sin())
             .collect();

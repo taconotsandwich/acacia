@@ -41,7 +41,14 @@ fn default_effects() -> Vec<Box<dyn DspEffect>> {
         .map(|tag| {
             let source = format!("type = \"{tag}\"");
             let config: DspEffectConfig = toml::from_str(&source).unwrap();
-            config.build(FRAMES, CHANNELS, SAMPLE_RATE)
+            config
+                .build(
+                    FRAMES,
+                    CHANNELS,
+                    SAMPLE_RATE,
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap()
         })
         .collect()
 }
@@ -80,7 +87,7 @@ fn associated_indices_cover_each_parameter_table_in_order() {
     assert_indices(&Gain::new(), &[Gain::GAIN_DB]);
     assert_indices(&Pan::new(), &[Pan::PAN]);
     assert_indices(
-        &Delay::new(CHANNELS, SAMPLE_RATE),
+        &Delay::new(CHANNELS, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap(),
         &[Delay::TIME_MS, Delay::FEEDBACK, Delay::MIX],
     );
     assert_indices(

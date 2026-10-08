@@ -3,7 +3,8 @@ use super::*;
 fn round_trip(effect: &dyn DspEffect) -> Box<dyn DspEffect> {
     let mut restored = DspEffectConfig::for_kind(effect.kind())
         .unwrap()
-        .build(64, 2, 1000);
+        .build(64, 2, 1000, &crate::AudioMemory::default())
+        .unwrap();
     restored.restore_snapshot(&save(effect)).unwrap();
     restored
 }
@@ -17,7 +18,10 @@ fn processor_snapshots_preserve_dynamics_and_phase_instead_of_restarting_them() 
         DspEffectKind::Normalize,
         DspEffectKind::Tremolo,
     ] {
-        let mut original = DspEffectConfig::for_kind(kind).unwrap().build(64, 2, 1000);
+        let mut original = DspEffectConfig::for_kind(kind)
+            .unwrap()
+            .build(64, 2, 1000, &crate::AudioMemory::default())
+            .unwrap();
         original.process(&mut vec![0.7; 374], 187, 2, 1000);
         original.process(&mut [0.0; 6], 3, 2, 1000);
         let mut restored = round_trip(original.as_ref());

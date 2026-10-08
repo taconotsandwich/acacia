@@ -16,6 +16,7 @@ pub mod gain_pan;
 pub mod modulated_delay;
 pub mod multiband;
 pub mod normalize;
+mod owned;
 pub mod phaser;
 pub mod pitch_shift;
 pub mod reverb;

@@ -139,7 +139,9 @@ fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() 
         definition.effects = vec![config.clone().into()];
         let mut h = Harness::new(8);
         let id = h.events.create(Arc::new(definition)).unwrap();
-        let processor = config.build(64, 2, 48_000);
+        let processor = config
+            .build(64, 2, 48_000, &crate::AudioMemory::default())
+            .unwrap();
         for index in 0..processor.params().len() {
             assert_eq!(
                 h.events.effect_param(id, 0, index).unwrap(),

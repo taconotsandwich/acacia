@@ -1,4 +1,4 @@
-use acacia_audio::{DspEffectConfig, DspEffectKind};
+use acacia_audio::{AudioMemory, DspEffectConfig, DspEffectKind};
 use std::collections::BTreeMap;
 use std::process::Command;
 
@@ -54,6 +54,7 @@ fn pascal(name: &str) -> String {
 #[test]
 fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
     let managed = managed_enumerations();
+    let memory = AudioMemory::default();
     // AudioEffectType and one parameter enum per built-in kind; a custom
     // effect reports its own table.
     assert_eq!(managed.len(), DspEffectKind::ALL.len());
@@ -78,7 +79,7 @@ fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
             .collect();
         assert_eq!(managed[&name], expected, "{name}");
         let config = DspEffectConfig::for_kind(kind).unwrap();
-        let effect = config.build(512, 2, 48_000);
+        let effect = config.build(512, 2, 48_000, &memory).unwrap();
         assert_eq!(effect.kind(), kind);
         for (index, param) in kind.params().iter().enumerate() {
             assert_eq!(

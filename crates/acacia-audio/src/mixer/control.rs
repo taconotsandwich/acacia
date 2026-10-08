@@ -227,7 +227,17 @@ impl AudioMixer {
                     let bus = &config.buses[index - 1];
                     (bus.name.as_str(), bus.volume_db, &bus.effects)
                 };
-                BusInfo {
+                let mut controls = std::array::from_fn(|_| None);
+                for (control, config) in controls.iter_mut().zip(effects) {
+                    let processor = config.build(
+                        resources.limits.max_frames,
+                        resources.limits.out_channels,
+                        resources.sample_rate,
+                        &state.memory(),
+                    )?;
+                    *control = Some(EffectControl::from_effect(processor.as_ref()));
+                }
+                Ok(BusInfo {
                     automation: Default::default(),
                     id: route.id,
                     path: path.into(),
@@ -239,19 +249,7 @@ impl AudioMixer {
                     paused: false,
                     modulators: [None; crate::MAX_MODULATORS],
                     effect_order: crate::dsp::chain::EffectOrder::from_count(effects.len()),
-                    effects: std::array::from_fn(|slot| {
-                        effects.get(slot).map(|config| {
-                            EffectControl::from_effect(
-                                config
-                                    .build(
-                                        resources.limits.max_frames,
-                                        resources.limits.out_channels,
-                                        resources.sample_rate,
-                                    )
-                                    .as_ref(),
-                            )
-                        })
-                    }),
+                    effects: controls,
                     meter: Arc::clone(&resources.meters[index]),
                     pcm: std::array::from_fn(|_| None),
                     #[cfg(feature = "analysis")]
@@ -264,9 +262,9 @@ impl AudioMixer {
                     onset: None,
                     #[cfg(feature = "wav")]
                     capture: None,
-                }
+                })
             })
-            .collect();
+            .collect::<Result<Box<[_]>, AudioError>>()?;
         let vcas = config
             .vcas
             .iter()

@@ -10,16 +10,22 @@ fn processor_snapshots_keep_compound_filter_and_modulated_delay_tails() {
         DspEffectKind::Phaser,
     ] {
         let config = DspEffectConfig::for_kind(kind).unwrap();
-        let mut original = config.build(64, 2, 1000);
+        let mut original = config
+            .build(64, 2, 1000, &crate::AudioMemory::default())
+            .unwrap();
         if kind == DspEffectKind::Eq {
             original.set_param(Eq::LOW_GAIN_DB, 9.0.into());
             original.set_param(Eq::HIGH_GAIN_DB, (-7.0).into());
         }
         original.process(&mut signal(171, 2), 171, 2, 1000);
         let bytes = save(original.as_ref());
-        let mut restored = config.build(64, 2, 1000);
+        let mut restored = config
+            .build(64, 2, 1000, &crate::AudioMemory::default())
+            .unwrap();
         restored.restore_snapshot(&bytes).unwrap();
-        let mut restarted = config.build(64, 2, 1000);
+        let mut restarted = config
+            .build(64, 2, 1000, &crate::AudioMemory::default())
+            .unwrap();
         restarted.restore_snapshot(&bytes).unwrap();
         restarted.reset();
         let mut expected = [0.0; 82];
@@ -39,7 +45,10 @@ fn processor_snapshots_reject_corrupt_final_filter_before_replacing_any_bands() 
         (DspEffectKind::Eq, 0),
         (DspEffectKind::MultibandDynamics, 9),
     ] {
-        let mut effect = DspEffectConfig::for_kind(kind).unwrap().build(64, 2, 1000);
+        let mut effect = DspEffectConfig::for_kind(kind)
+            .unwrap()
+            .build(64, 2, 1000, &crate::AudioMemory::default())
+            .unwrap();
         effect.set_param(0, 113.0.into());
         effect.process(&mut signal(131, 2), 131, 2, 1000);
         let before = save(effect.as_ref());
@@ -60,7 +69,9 @@ fn processor_snapshots_reject_corrupt_final_filter_before_replacing_any_bands() 
 fn processor_snapshots_reject_invalid_modulated_delay_buffers_and_phase() {
     for kind in [DspEffectKind::Chorus, DspEffectKind::Flanger] {
         let config = DspEffectConfig::for_kind(kind).unwrap();
-        let mut effect = config.build(64, 2, 1000);
+        let mut effect = config
+            .build(64, 2, 1000, &crate::AudioMemory::default())
+            .unwrap();
         let values: [f32; 5] =
             std::array::from_fn(|index| effect.param(index).unwrap().float().unwrap());
         for fault in 0..6 {

@@ -3,9 +3,6 @@
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "convolution")]
-use crate::AudioError;
-
-#[cfg(feature = "convolution")]
 use super::ConvolutionReverb;
 use super::{
     BandPass, Bitcrusher, Chorus, Compressor, Delay, Distortion, DspEffect, DspEffectKind,

@@ -168,7 +168,8 @@ impl EffectPreparation {
                     preparation.channels,
                     preparation.sample_rate,
                     Some((&impulse.samples, impulse.channels)),
-                );
+                    memory,
+                )?;
                 if let Some(error) = error {
                     return Err(error);
                 }
@@ -186,7 +187,8 @@ impl EffectPreparation {
                 preparation.max_frames,
                 preparation.channels,
                 preparation.sample_rate,
-            )
+                memory,
+            )?
         };
         Ok(PreparedEffect {
             preparation: Some(preparation),
@@ -220,7 +222,7 @@ impl PreparedEffect {
         Ok(Self {
             preparation: Some(preparation),
             ..Self::new(
-                config.build(limits.max_frames, limits.out_channels, rate),
+                config.build(limits.max_frames, limits.out_channels, rate, memory)?,
                 memory,
             )?
         })

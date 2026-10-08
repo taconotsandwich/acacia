@@ -341,7 +341,15 @@ fn command_capture_keeps_loaded_convolution_history_and_partial_partitions() {
         gain_db: -6.0,
     };
     let impulse = streams::pcm(321, 1);
-    let (processor, error) = config.build_with_ir(64, 2, 48000, Some((&impulse, 1)));
+    let (processor, error) = config
+        .build_with_ir(
+            64,
+            2,
+            48000,
+            Some((&impulse, 1)),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
     assert!(error.is_none());
     let mut effect = PreparedEffect::configured(
         processor,

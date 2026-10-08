@@ -1,4 +1,5 @@
 use super::*;
+use crate::AudioError;
 
 impl DspEffectConfig {
     pub fn build(
@@ -6,36 +7,69 @@ impl DspEffectConfig {
         _max_frames: usize,
         channels: usize,
         sample_rate: u32,
-    ) -> Box<dyn DspEffect> {
+        memory: &crate::AudioMemory,
+    ) -> Result<Box<dyn DspEffect>, AudioError> {
         let mut effect: Box<dyn DspEffect> = match self {
-            Self::MultibandDynamics { .. } => Box::new(MultibandDynamics::new(sample_rate)),
-            Self::PitchShift { .. } => Box::new(PitchShift::new(channels, sample_rate)),
-            Self::Normalize { .. } => Box::new(Normalize::new(sample_rate)),
-            Self::LowPass { .. } => Box::new(LowPass::new(sample_rate)),
-            Self::HighPass { .. } => Box::new(HighPass::new(sample_rate)),
-            Self::BandPass { .. } => Box::new(BandPass::new(sample_rate)),
-            Self::Notch { .. } => Box::new(Notch::new(sample_rate)),
-            Self::LowShelf { .. } => Box::new(LowShelf::new(sample_rate)),
-            Self::HighShelf { .. } => Box::new(HighShelf::new(sample_rate)),
-            Self::Peaking { .. } => Box::new(Peaking::new(sample_rate)),
-            Self::Compressor { .. } => Box::new(Compressor::new(sample_rate)),
-            Self::Gate { .. } => Box::new(Gate::new(sample_rate)),
-            Self::Phaser { .. } => Box::new(Phaser::new(sample_rate)),
-            Self::Eq { .. } => Box::new(Eq::new(sample_rate)),
-            Self::Gain { .. } => Box::new(Gain::new()),
-            Self::Pan { .. } => Box::new(Pan::new()),
-            Self::Tremolo { .. } => Box::new(Tremolo::new()),
-            Self::Distortion { .. } => Box::new(Distortion::new()),
-            Self::Bitcrusher { .. } => Box::new(Bitcrusher::new()),
-            Self::Delay { .. } => Box::new(Delay::new(channels, sample_rate)),
-            Self::Limiter { .. } => Box::new(Limiter::new(channels, sample_rate)),
-            Self::Reverb { .. } => Box::new(Reverb::new(channels, sample_rate)),
-            Self::Chorus { .. } => Box::new(Chorus::new(channels, sample_rate)),
-            Self::Flanger { .. } => Box::new(Flanger::new(channels, sample_rate)),
-            #[cfg(feature = "convolution")]
-            Self::ConvolutionReverb { .. } => {
-                Box::new(ConvolutionReverb::new(_max_frames, channels))
+            Self::MultibandDynamics { .. } => {
+                crate::dsp::owned::build(memory, || Ok(MultibandDynamics::new(sample_rate)))?
             }
+            Self::PitchShift { .. } => {
+                crate::dsp::owned::build(memory, || Ok(PitchShift::new(channels, sample_rate)))?
+            }
+            Self::Normalize { .. } => {
+                crate::dsp::owned::build(memory, || Ok(Normalize::new(sample_rate)))?
+            }
+            Self::LowPass { .. } => {
+                crate::dsp::owned::build(memory, || Ok(LowPass::new(sample_rate)))?
+            }
+            Self::HighPass { .. } => {
+                crate::dsp::owned::build(memory, || Ok(HighPass::new(sample_rate)))?
+            }
+            Self::BandPass { .. } => {
+                crate::dsp::owned::build(memory, || Ok(BandPass::new(sample_rate)))?
+            }
+            Self::Notch { .. } => crate::dsp::owned::build(memory, || Ok(Notch::new(sample_rate)))?,
+            Self::LowShelf { .. } => {
+                crate::dsp::owned::build(memory, || Ok(LowShelf::new(sample_rate)))?
+            }
+            Self::HighShelf { .. } => {
+                crate::dsp::owned::build(memory, || Ok(HighShelf::new(sample_rate)))?
+            }
+            Self::Peaking { .. } => {
+                crate::dsp::owned::build(memory, || Ok(Peaking::new(sample_rate)))?
+            }
+            Self::Compressor { .. } => {
+                crate::dsp::owned::build(memory, || Ok(Compressor::new(sample_rate)))?
+            }
+            Self::Gate { .. } => crate::dsp::owned::build(memory, || Ok(Gate::new(sample_rate)))?,
+            Self::Phaser { .. } => {
+                crate::dsp::owned::build(memory, || Ok(Phaser::new(sample_rate)))?
+            }
+            Self::Eq { .. } => crate::dsp::owned::build(memory, || Ok(Eq::new(sample_rate)))?,
+            Self::Gain { .. } => crate::dsp::owned::build(memory, || Ok(Gain::new()))?,
+            Self::Pan { .. } => crate::dsp::owned::build(memory, || Ok(Pan::new()))?,
+            Self::Tremolo { .. } => crate::dsp::owned::build(memory, || Ok(Tremolo::new()))?,
+            Self::Distortion { .. } => crate::dsp::owned::build(memory, || Ok(Distortion::new()))?,
+            Self::Bitcrusher { .. } => crate::dsp::owned::build(memory, || Ok(Bitcrusher::new()))?,
+            Self::Delay { .. } => {
+                crate::dsp::owned::build(memory, || Delay::new(channels, sample_rate, memory))?
+            }
+            Self::Limiter { .. } => {
+                crate::dsp::owned::build(memory, || Ok(Limiter::new(channels, sample_rate)))?
+            }
+            Self::Reverb { .. } => {
+                crate::dsp::owned::build(memory, || Ok(Reverb::new(channels, sample_rate)))?
+            }
+            Self::Chorus { .. } => {
+                crate::dsp::owned::build(memory, || Ok(Chorus::new(channels, sample_rate)))?
+            }
+            Self::Flanger { .. } => {
+                crate::dsp::owned::build(memory, || Ok(Flanger::new(channels, sample_rate)))?
+            }
+            #[cfg(feature = "convolution")]
+            Self::ConvolutionReverb { .. } => crate::dsp::owned::build(memory, || {
+                Ok(ConvolutionReverb::new(_max_frames, channels))
+            })?,
         };
         self.with_parameters(|values| {
             for (index, &value) in values.iter().enumerate() {
@@ -43,12 +77,11 @@ impl DspEffectConfig {
                 debug_assert!(configured);
             }
         });
-        effect
+        Ok(effect)
     }
 
-    /// Builds with an already buffered impulse response. A failed or missing
-    /// IR leaves the returned convolution effect empty and therefore exactly
-    /// pass-through while the caller receives the diagnostic to surface.
+    /// Builds with a buffered impulse. Invalid or missing impulse data leaves
+    /// the convolution effect empty; budget refusal aborts construction.
     #[cfg(feature = "convolution")]
     pub fn build_with_ir(
         &self,
@@ -56,21 +89,30 @@ impl DspEffectConfig {
         channels: usize,
         sample_rate: u32,
         impulse_response: Option<(&[f32], usize)>,
-    ) -> (Box<dyn DspEffect>, Option<AudioError>) {
+        memory: &crate::AudioMemory,
+    ) -> Result<(Box<dyn DspEffect>, Option<AudioError>), AudioError> {
         let Self::ConvolutionReverb { ir, mix, gain_db } = self else {
-            return (self.build(max_frames, channels, sample_rate), None);
+            return Ok((self.build(max_frames, channels, sample_rate, memory)?, None));
         };
-
-        let mut effect = ConvolutionReverb::new(max_frames, channels);
-        let configured_mix = effect.set_param(ConvolutionReverb::MIX, (*mix).into());
-        let configured_gain = effect.set_param(ConvolutionReverb::GAIN_DB, (*gain_db).into());
-        debug_assert!(configured_mix && configured_gain);
-        let error = match impulse_response {
-            Some((samples, ir_channels)) => effect.set_impulse_response(samples, ir_channels).err(),
-            None => Some(AudioError::Decode(format!(
-                "convolution impulse response asset `{ir}` was not resolved"
-            ))),
-        };
-        (Box::new(effect), error)
+        let mut diagnostic = None;
+        let effect = crate::dsp::owned::build(memory, || {
+            let mut effect = ConvolutionReverb::new(max_frames, channels);
+            let configured_mix = effect.set_param(ConvolutionReverb::MIX, (*mix).into());
+            let configured_gain = effect.set_param(ConvolutionReverb::GAIN_DB, (*gain_db).into());
+            debug_assert!(configured_mix && configured_gain);
+            diagnostic = match impulse_response {
+                Some((samples, ir_channels)) => {
+                    match effect.set_impulse_response(samples, ir_channels) {
+                        Err(error @ AudioError::MemoryBudget { .. }) => return Err(error),
+                        result => result.err(),
+                    }
+                }
+                None => Some(AudioError::Decode(format!(
+                    "convolution impulse response asset `{ir}` was not resolved"
+                ))),
+            };
+            Ok(effect)
+        })?;
+        Ok((effect, diagnostic))
     }
 }

@@ -83,7 +83,8 @@ fn pitch_shift_reports_its_priming_delay_through_the_effect_trait() {
         semitones: 0.0,
         mix: 1.0,
     }
-    .build(64, 1, 48_000);
+    .build(64, 1, 48_000, &crate::AudioMemory::default())
+    .unwrap();
     let latency = effect.latency_frames();
     assert!(latency > 0);
     let mut effect = effect;

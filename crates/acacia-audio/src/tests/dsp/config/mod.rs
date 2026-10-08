@@ -25,7 +25,9 @@ fn minimal_toml_fills_defaults_and_round_trips_every_config() {
         let config: DspEffectConfig = toml::from_str(&source).unwrap();
         assert_eq!(config.kind(), *expected_kind);
 
-        let effect = config.build(512, 2, 48_000);
+        let effect = config
+            .build(512, 2, 48_000, &crate::AudioMemory::default())
+            .unwrap();
         assert_eq!(effect.kind(), *expected_kind);
         for (index, param) in effect.params().iter().enumerate() {
             assert_eq!(
@@ -51,7 +53,9 @@ gain_db = 1000.0
 "#,
     )
     .unwrap();
-    let effect = config.build(512, 2, 48_000);
+    let effect = config
+        .build(512, 2, 48_000, &crate::AudioMemory::default())
+        .unwrap();
     assert_eq!(
         effect.param(Gain::GAIN_DB).and_then(|value| value.float()),
         Some(Gain::PARAMS[Gain::GAIN_DB].float_bounds().unwrap().1)
@@ -72,13 +76,23 @@ gain_db = -3.0
     .unwrap();
     assert_eq!(config.kind(), DspEffectKind::ConvolutionReverb);
 
-    let (mut missing, error) = config.build_with_ir(128, 2, 48_000, None);
+    let (mut missing, error) = config
+        .build_with_ir(128, 2, 48_000, None, &crate::AudioMemory::default())
+        .unwrap();
     assert!(error.unwrap().to_string().contains("audio/rooms/hall.wav"));
     let mut input = [0.25, -0.5];
     missing.process(&mut input, 1, 2, 48_000);
     assert_eq!(input, [0.25, -0.5]);
 
-    let (loaded, error) = config.build_with_ir(128, 2, 48_000, Some((&[1.0], 1)));
+    let (loaded, error) = config
+        .build_with_ir(
+            128,
+            2,
+            48_000,
+            Some((&[1.0], 1)),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
     assert!(error.is_none());
     assert_eq!(loaded.kind(), DspEffectKind::ConvolutionReverb);
     assert_eq!(

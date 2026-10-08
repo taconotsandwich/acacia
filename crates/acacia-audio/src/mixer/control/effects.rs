@@ -12,13 +12,16 @@ impl AudioMixer {
         if slot >= MAX_EFFECTS {
             return Err(invalid("slot", "effect slot must be in 0..8"));
         }
-        let effect = config.map(|config| {
-            config.build(
-                self.resources.limits.max_frames,
-                self.resources.limits.out_channels,
-                self.resources.sample_rate,
-            )
-        });
+        let effect = config
+            .map(|config| {
+                config.build(
+                    self.resources.limits.max_frames,
+                    self.resources.limits.out_channels,
+                    self.resources.sample_rate,
+                    &self.memory,
+                )
+            })
+            .transpose()?;
         self.install_effect(bus, slot, effect, config)
     }
 
