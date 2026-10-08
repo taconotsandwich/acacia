@@ -29,7 +29,7 @@ fn bus(name: &str) -> BusConfig {
         ..Default::default()
     }
 }
-fn graph(config: &AudioConfig) -> BusGraph {
+fn graph(config: &AudioConfig) -> Box<BusGraph> {
     BusGraph::from_config(
         config,
         &RenderLimits::new(4, 1),
@@ -188,14 +188,14 @@ fn live_send_and_sidechain_cycles_leave_previous_routing_intact() {
             .set_send(BusId(1), BusId(2), 1.0, SendTap::PostFader)
     );
     let order = graph.layout.order;
-    let sends = graph.layout.sends.clone();
+    let sends = graph.layout.sends.to_vec();
     assert!(
         !graph
             .layout
             .set_send(BusId(2), BusId(1), 1.0, SendTap::PostFader)
     );
     assert_eq!(graph.layout.order, order);
-    assert_eq!(graph.layout.sends, sends);
+    assert_eq!(&*graph.layout.sends, sends.as_slice());
     let duck = super::super::super::mixer::topology::SidechainDuck {
         key_bus: BusId(2),
         threshold_db: -20.0,

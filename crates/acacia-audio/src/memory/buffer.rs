@@ -9,6 +9,12 @@ pub struct DspBuffer<T> {
     _storage: Option<MemoryReservation>,
 }
 
+impl<T: PartialEq> PartialEq for DspBuffer<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.values == other.values
+    }
+}
+
 impl<T> Default for DspBuffer<T> {
     fn default() -> Self {
         Self {

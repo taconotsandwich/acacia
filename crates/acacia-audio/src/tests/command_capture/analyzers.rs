@@ -220,9 +220,7 @@ fn command_capture_replays_analyzers_embedded_in_graphs_and_transition_voices() 
     let bus_read = analyzer.shared();
     graph.buses[0].analyzers[4] = Some(Box::new(analyzer));
     run.audio
-        .try_send(AudioCommand::SetBusGraph {
-            graph: Box::new(graph),
-        })
+        .try_send(AudioCommand::SetBusGraph { graph })
         .unwrap();
     let old = transitions::old_voice(&mut run);
     run.render(33);

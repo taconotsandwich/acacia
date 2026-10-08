@@ -103,7 +103,7 @@ impl Serialize for BorrowedBusGraph<'_> {
             limits: self.0.limits,
             buses: Buses(self.0, self.1),
             vcas: Vcas(self.0),
-            sends: &self.0.layout.sends,
+            sends: &*self.0.layout.sends,
             sidechains: Sidechains(self.0),
             send_automation: SendAutomation(self.0),
         }

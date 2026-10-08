@@ -38,19 +38,16 @@ impl AudioState {
             }
             prepared.modulators[slot] = *modulator;
         }
-        let layout = (!preset.sends.is_empty())
-            .then(|| crate::mixer::topology::GraphLayout::from_config(&self.runtime_config))
-            .transpose()?;
-        for send in &preset.sends {
-            if layout
-                .as_ref()
-                .expect("send layout")
-                .index(send.bus)
-                .is_none()
-            {
-                return Err(AudioError::InvalidBus(send.bus.0.to_string()));
-            }
-            update_send(&mut prepared.sends, *send)?;
+        if !preset.sends.is_empty() {
+            crate::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
+                for send in &preset.sends {
+                    if layout.index(send.bus).is_none() {
+                        return Err(AudioError::InvalidBus(send.bus.0.to_string()));
+                    }
+                    update_send(&mut prepared.sends, *send)?;
+                }
+                Ok(())
+            })?;
         }
         let (limits, rate) = self.effect_format();
         for (slot, preset) in preset.effects.iter().enumerate() {

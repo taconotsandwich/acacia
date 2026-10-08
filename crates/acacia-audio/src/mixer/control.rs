@@ -183,8 +183,8 @@ impl AudioMixer {
         resources: &RenderResources,
         memory: &crate::AudioMemory,
     ) -> Result<Box<super::graph::BusGraph>, AudioError> {
-        let mut config = config.clone();
-        config.sample_rate = resources.sample_rate;
+        let mut config = super::graph::config::PreparedConfig::new(config, memory)?;
+        config.set_sample_rate(resources.sample_rate);
         let mut graph = super::graph::BusGraph::from_config(&config, &resources.limits, memory)?;
         if graph.buses.len() != resources.meters.len() {
             return Err(invalid(
@@ -195,11 +195,11 @@ impl AudioMixer {
         for (bus, meter) in graph.buses.iter_mut().zip(resources.meters.iter()) {
             bus.meter = Arc::clone(meter);
         }
-        Ok(Box::new(graph))
+        Ok(graph)
     }
 
     pub fn new(state: &AudioState, config: &AudioConfig) -> Result<Self, AudioError> {
-        let layout = GraphLayout::from_config(config)?;
+        let layout = GraphLayout::from_config(config, &state.memory())?;
         let resources = match state.render_resources() {
             Some(resources) => resources,
             None => {

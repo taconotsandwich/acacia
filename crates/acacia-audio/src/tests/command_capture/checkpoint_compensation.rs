@@ -138,7 +138,11 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
         } else {
             73
         };
-        let layout = crate::mixer::topology::GraphLayout::from_config(&config).unwrap();
+        let layout = crate::mixer::topology::GraphLayout::from_config(
+            &config,
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
         let compensation = crate::mixer::compensation::LatencyCompensation::new(
             frames, &format, 48000, 4, &layout,
         )
@@ -172,9 +176,7 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
             )
             .unwrap();
             run.audio
-                .try_send(AudioCommand::SetBusGraph {
-                    graph: Box::new(graph),
-                })
+                .try_send(AudioCommand::SetBusGraph { graph })
                 .unwrap();
             run.render(17);
         }

@@ -79,9 +79,7 @@ fn warming_uninstalled_output_keeps_updates_callbacks_and_clock_private() {
         &crate::AudioMemory::default(),
     )
     .unwrap();
-    control
-        .updates
-        .publish(generation, receiver, Box::new(graph));
+    control.updates.publish(generation, receiver, graph);
     prepared.access.producer.lock().unwrap().pump();
     assert!(control.updates.take().is_some());
     assert_eq!(clock.output_latency_frames(), 123);

@@ -7,7 +7,7 @@ use crate::mixer::{
 };
 use crate::voice::{fade::FadeState, modulation::ModulatorState};
 
-fn graph() -> BusGraph {
+fn graph() -> Box<BusGraph> {
     let config = AudioConfig {
         buffer_size: 64,
         vcas: vec![crate::config::VcaConfig {
@@ -261,7 +261,7 @@ fn command_capture_bus_checkpoint_rejects_malformed_histories_and_routing() {
         }
         assert!(broken.validate().is_err(), "fault {fault}");
     }
-    let original_layout = graph.layout.clone();
+    let original_layout = graph.layout.copy(&crate::AudioMemory::default()).unwrap();
     let mut sends = recorded.sends.clone();
     sends[0] = sends[1];
     assert!(
@@ -283,9 +283,7 @@ fn command_capture_replays_graph_with_preexisting_history_and_later_runtime_edit
     let mut run = Run::configured(config);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.audio
-        .try_send(AudioCommand::SetBusGraph {
-            graph: Box::new(graph),
-        })
+        .try_send(AudioCommand::SetBusGraph { graph })
         .unwrap();
     run.audio
         .play(

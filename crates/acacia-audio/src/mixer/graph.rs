@@ -13,6 +13,8 @@ use crate::{AudioError, AudioMemory, BusId, ModulationTarget};
 
 mod buffers;
 use buffers::GraphScratch;
+pub(crate) mod config;
+use config::PreparedConfig;
 
 #[derive(Debug)]
 pub struct Vca {
@@ -25,7 +27,7 @@ pub struct Vca {
 
 #[derive(Debug)]
 pub struct BusGraph {
-    preparation: AudioConfig,
+    preparation: PreparedConfig,
     pub buses: DspBuffer<Bus>,
     pub vcas: DspBuffer<Vca>,
     pub(crate) layout: GraphLayout,
@@ -38,6 +40,7 @@ pub struct BusGraph {
     vca_defaults: DspBuffer<f32>,
     pub(crate) limits: RenderLimits,
     pub(crate) sample_rate: u32,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl BusGraph {
@@ -45,9 +48,11 @@ impl BusGraph {
         config: &AudioConfig,
         limits: &RenderLimits,
         memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    ) -> Result<Box<Self>, AudioError> {
         let limits = limits.normalized();
-        let layout = GraphLayout::from_config(config)?;
+        let layout = GraphLayout::from_config(config, memory)?;
+        let storage = memory.reserve(crate::AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
+        let preparation = PreparedConfig::new(config, memory)?;
         let scratch = GraphScratch::new(limits, memory)?;
         let buses = DspBuffer::try_from_fn(layout.routes.len(), memory, |index| {
             let route = &layout.routes[index];
@@ -95,8 +100,8 @@ impl BusGraph {
                 _name_storage: name_storage,
             })
         })?;
-        Ok(Self {
-            preparation: config.clone(),
+        Ok(Box::new(Self {
+            preparation,
             scratch,
             solo: Default::default(),
             profile: Default::default(),
@@ -109,11 +114,12 @@ impl BusGraph {
             send_automation: DspBuffer::try_from_fn(layout.sends.len(), memory, |_| {
                 Ok(Default::default())
             })?,
-            default_layout: layout.clone(),
+            default_layout: layout.copy(memory)?,
             layout,
             buses,
             vcas,
-        })
+            _storage: storage,
+        }))
     }
 
     pub fn find_bus_mut(&mut self, id: BusId) -> Option<&mut Bus> {

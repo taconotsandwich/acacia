@@ -67,14 +67,16 @@ impl RecordedBusGraph {
         {
             return Err(super::replay::invalid("invalid recorded bus graph format"));
         }
-        let mut layout = crate::mixer::topology::GraphLayout::from_config(&self.config)?;
-        layout.restore_recorded(&self.sends, &self.sidechains)?;
-        if self.buses.len() != layout.routes.len()
-            || self.vcas.len() != self.config.vcas.len()
-            || self.send_automation.len() != layout.sends.len()
-        {
-            return Err(super::replay::invalid("invalid recorded bus graph shape"));
-        }
+        crate::mixer::topology::GraphLayout::with_config(&self.config, |mut layout| {
+            layout.restore_recorded(&self.sends, &self.sidechains)?;
+            if self.buses.len() != layout.routes.len()
+                || self.vcas.len() != self.config.vcas.len()
+                || self.send_automation.len() != layout.sends.len()
+            {
+                return Err(super::replay::invalid("invalid recorded bus graph shape"));
+            }
+            Ok(())
+        })?;
         for bus in &self.buses {
             if !bus.volume.is_finite() || !(0.0..=1.0).contains(&bus.duck_gain) {
                 return Err(super::replay::invalid("invalid recorded bus volume"));
@@ -145,6 +147,6 @@ impl RecordedBusGraph {
             vca.volume = recorded.volume;
             vca.fade = recorded.fade.prepare();
         }
-        Ok(Box::new(graph))
+        Ok(graph)
     }
 }

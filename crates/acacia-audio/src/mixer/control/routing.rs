@@ -49,7 +49,7 @@ impl AudioMixer {
         level: f32,
         tap: SendTap,
     ) -> Result<(), AudioError> {
-        let mut proposed = self.layout.clone();
+        let mut proposed = self.layout.copy(&self.memory)?;
         if !proposed.set_send(source, target, level, tap) {
             return Err(invalid(
                 "send",
@@ -107,7 +107,7 @@ impl AudioMixer {
         bus: BusId,
         sidechain: Option<SidechainDuck>,
     ) -> Result<(), AudioError> {
-        let mut proposed = self.layout.clone();
+        let mut proposed = self.layout.copy(&self.memory)?;
         if !proposed.set_sidechain(bus, sidechain) {
             return Err(invalid(
                 "sidechain",

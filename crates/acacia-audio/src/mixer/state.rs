@@ -217,7 +217,7 @@ impl MixerEngine {
         let limits = RenderLimits::new(config.buffer_size as usize, mix_layout.channels());
         let render_scratch = RenderScratch::new(limits, memory)?;
         let master_id = BusId(0);
-        let graph = Box::new(BusGraph::from_config(config, &limits, memory)?);
+        let graph = BusGraph::from_config(config, &limits, memory)?;
         let physical_voices = config.physical_voices as usize;
         let virtual_voices = (config.virtual_voices as usize)
             .max(physical_voices.clamp(1, crate::mixer::voice_table::MAX_PHYSICAL_VOICES))

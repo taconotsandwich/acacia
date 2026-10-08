@@ -130,7 +130,7 @@ impl BusGraph {
         self.scratch = prepared.scratch;
         self.limits = prepared.limits;
         self.sample_rate = prepared.sample_rate;
-        self.preparation.sample_rate = prepared.sample_rate;
+        self.preparation.set_sample_rate(prepared.sample_rate);
     }
 }
 

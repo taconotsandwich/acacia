@@ -284,7 +284,7 @@ impl AudioConfig {
                 });
             }
         }
-        crate::mixer::topology::GraphLayout::from_config(self).map_err(|error| {
+        crate::mixer::topology::GraphLayout::with_config(self, |_| Ok(())).map_err(|error| {
             SettingsError::InvalidValue {
                 field: "buses".into(),
                 message: error.to_string(),

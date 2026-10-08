@@ -183,9 +183,7 @@ fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replace
     graph.send_automation[slot] = curve(0.1, 1.5);
     graph.buses[0].effects = effects();
     run.audio
-        .try_send(AudioCommand::SetBusGraph {
-            graph: Box::new(graph),
-        })
+        .try_send(AudioCommand::SetBusGraph { graph })
         .unwrap();
     run.audio
         .play(

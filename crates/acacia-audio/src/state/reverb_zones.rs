@@ -71,12 +71,14 @@ impl AudioState {
         &mut self,
         zones: Vec<(ReverbZoneId, ReverbZone)>,
     ) -> Result<(), AudioError> {
-        let layout = crate::mixer::topology::GraphLayout::from_config(&self.runtime_config)?;
-        for (_, zone) in &zones {
-            if layout.index(zone.bus).is_none() {
-                return Err(AudioError::InvalidBus(zone.bus.0.to_string()));
+        crate::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
+            for (_, zone) in &zones {
+                if layout.index(zone.bus).is_none() {
+                    return Err(AudioError::InvalidBus(zone.bus.0.to_string()));
+                }
             }
-        }
+            Ok(())
+        })?;
         let prepared = PreparedReverbZones::prepare(
             zones.iter().map(|(_, zone)| *zone),
             &self.reverb_zones.prepared,

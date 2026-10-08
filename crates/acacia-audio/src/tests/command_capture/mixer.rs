@@ -87,9 +87,7 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
         crate::voice::fade::FadeState::new_transition(0.1, 0.7, 29, FadeShape::Linear);
     graph.buses[2].effects.bypass[0] = true;
     run.audio
-        .try_send(AudioCommand::SetBusGraph {
-            graph: Box::new(graph),
-        })
+        .try_send(AudioCommand::SetBusGraph { graph })
         .unwrap();
     run.render(43);
     assert_eq!(
@@ -121,9 +119,7 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
         )
         .unwrap();
         run.audio
-            .try_send(AudioCommand::SetBusGraph {
-                graph: Box::new(graph),
-            })
+            .try_send(AudioCommand::SetBusGraph { graph })
             .unwrap();
         run.render(27);
         assert!(run.mixer.graph.buses[0].volume > 0.9);
@@ -160,7 +156,9 @@ fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
         mixer.latency_compensation().state,
         LatencyCompensationState::BudgetExceeded
     );
-    let layout = crate::mixer::topology::GraphLayout::from_config(&config).unwrap();
+    let layout =
+        crate::mixer::topology::GraphLayout::from_config(&config, &crate::AudioMemory::default())
+            .unwrap();
     for (speakers, rate) in [
         (SpeakerLayout::mono(), 48000),
         (SpeakerLayout::stereo(), 44100),
@@ -273,9 +271,7 @@ fn command_capture_rejects_malformed_mixer_resource_recipes_before_render() {
     )
     .unwrap();
     run.audio
-        .try_send(AudioCommand::SetBusGraph {
-            graph: Box::new(graph),
-        })
+        .try_send(AudioCommand::SetBusGraph { graph })
         .unwrap();
     let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
     mixer.set_latency_compensation(32).unwrap();
@@ -346,14 +342,12 @@ fn command_capture_replays_processed_bus_graphs() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     play(&mut run);
     run.render(17);
-    let replacement = Box::new(
-        BusGraph::from_config(
-            &config,
-            &RenderLimits::new(64, 2),
-            &crate::AudioMemory::default(),
-        )
-        .unwrap(),
-    );
+    let replacement = BusGraph::from_config(
+        &config,
+        &RenderLimits::new(64, 2),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let processed = std::mem::replace(&mut run.mixer.graph, replacement);
     run.audio
         .try_send(AudioCommand::SetBusGraph { graph: processed })
@@ -395,9 +389,7 @@ fn command_capture_does_not_drop_automation_embedded_in_a_replacement_graph() {
         .unwrap()
         .replace_automation(0, &mut curve);
     run.audio
-        .try_send(AudioCommand::SetBusGraph {
-            graph: Box::new(graph),
-        })
+        .try_send(AudioCommand::SetBusGraph { graph })
         .unwrap();
     play(&mut run);
     run.render(67);
@@ -424,9 +416,7 @@ fn command_capture_bounds_large_mixer_resources_without_suppressing_installation
     )
     .unwrap();
     run.audio
-        .try_send(AudioCommand::SetBusGraph {
-            graph: Box::new(graph),
-        })
+        .try_send(AudioCommand::SetBusGraph { graph })
         .unwrap();
     run.render(1);
     capture.stop();

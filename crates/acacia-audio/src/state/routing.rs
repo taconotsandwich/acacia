@@ -14,11 +14,12 @@ impl AudioState {
                 reason: "voice is not active",
             });
         }
-        let layout = crate::mixer::topology::GraphLayout::from_config(&self.runtime_config)?;
-        if layout.index(target).is_none() {
-            return Err(AudioError::InvalidBus(target.0.to_string()));
-        }
-        Ok(())
+        crate::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
+            if layout.index(target).is_none() {
+                return Err(AudioError::InvalidBus(target.0.to_string()));
+            }
+            Ok(())
+        })
     }
 
     pub fn set_send(
