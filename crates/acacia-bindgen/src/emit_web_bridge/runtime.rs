@@ -6,8 +6,13 @@ export function installAcaciaWebBridge(rust) {
   return bridge;
 }
 
-export function installAcaciaManagedBridge(dotnetApi, exportsRoot, rust) {
-  const bridge = new AcaciaManagedBridge(dotnetApi, exportsRoot, rust);
+export async function installAcaciaManagedBridge(dotnetApi, exportsRoot, rust) {
+  const module = dotnetApi.Module ?? dotnetApi.module;
+  if (!module || !module.HEAPU8 || typeof module._malloc !== "function" || typeof module._free !== "function") {
+    throw new Error("Acacia managed bridge could not locate the .NET wasm heap and allocator");
+  }
+  const exports = await resolveManagedExports(exportsRoot, module);
+  const bridge = new AcaciaManagedBridge(module, exports, rust);
   bridge.install();
   return bridge;
 }
@@ -242,19 +247,13 @@ class AcaciaWebBridge {
 }
 
 class AcaciaManagedBridge {
-  constructor(dotnetApi, exportsRoot, rust) {
-    this.dotnetApi = dotnetApi;
-    this.exports = resolveManagedExports(exportsRoot);
-    const managedVersion = Number(this.exports.BrowserManagedVersion());
-    if (managedVersion !== ACACIA_MANAGED_ABI_V1) {
-      throw new Error(`Acacia managed browser ABI mismatch: expected v1, got ${managedVersion}`);
-    }
+  constructor(module, exports, rust) {
+    this.exports = exports;
     this.rust = rust;
     this.responseAllocations = new Map();
-    this.module = dotnetApi.Module ?? dotnetApi.module;
-    if (!this.module || !this.module.HEAPU8 || typeof this.module._malloc !== "function" || typeof this.module._free !== "function") {
-      throw new Error("Acacia managed bridge could not locate the .NET wasm heap and allocator");
-    }
+    this.module = module;
+    this.testDispatcher = exports.BrowserDispatchTests
+      ? request => dispatchManagedTests(this, request) : undefined;
   }
 
   install() {
@@ -307,10 +306,12 @@ class AcaciaManagedBridge {
     const packet = this.managedHeap().subarray(managedPtr, managedPtr + capacity);
     packet.fill(0);
     const detail = packet.subarray(64, Math.min(capacity, 64 + 4096));
+    const encodedDetail = new Uint8Array(detail.length);
     const encoded = new TextEncoder().encodeInto(
       `Managed browser dispatch failed: ${message}`,
-      detail);
+      encodedDetail);
     const detailLength = encoded.written;
+    detail.set(encodedDetail.subarray(0, detailLength));
     const view = new DataView(packet.buffer, packet.byteOffset, packet.byteLength);
     view.setUint32(0, 0x50534341, true);
     view.setUint16(4, 1, true);
@@ -559,27 +560,6 @@ function readI32(view, ptr) {
 
 function writeU32(view, ptr, value) {
   view.setUint32(Number(ptr), Number(value), true);
-}
-
-function resolveManagedExports(exportsRoot) {
-  const names = [
-    "BrowserManagedVersion",
-    "BrowserInitializeForAcaciaHost",
-    "BrowserDispatchPacket",
-    "BrowserPlayEnter",
-    "BrowserPlayBeginGeneration",
-    "BrowserPlayBeginExit",
-    "BrowserPlayExit",
-    "BrowserPlayFree",
-    "BrowserDataLoad",
-    "BrowserDataEvict",
-    "BrowserDataReload",
-  ];
-  const resolved = {};
-  for (const name of names) {
-    resolved[name] = findExport(exportsRoot, name);
-  }
-  return resolved;
 }
 
 function findExport(root, name) {

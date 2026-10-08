@@ -222,7 +222,7 @@ const managed = {
   BrowserDataReload() { return 0; },
 };
 const rust = { memory: rustMemory };
-installAcaciaManagedBridge({ Module: module }, managed, rust);
+await installAcaciaManagedBridge({ Module: module }, managedExportsFixture(module, managed), rust);
 const rustHeap = new Uint8Array(rustMemory.buffer);
 const rustView = new DataView(rustMemory.buffer);
 const packetPtr = 128;
@@ -259,8 +259,8 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
             "const ACACIA_MANAGED_ABI_V1 = {};",
             crate::WEB_MANAGED_ABI_V1
         )));
-        assert!(content.contains("this.exports.BrowserManagedVersion()"));
-        assert!(content.contains("\"BrowserManagedVersion\""));
+        assert!(content.contains("findExport(exportsRoot, \"BrowserGetEntryPoints\")"));
+        assert!(content.contains("addresses[0] !== ACACIA_MANAGED_ABI_V1"));
         assert!(content.contains("globalThis.__acaciaManagedDispatchPacket"));
         assert_eq!(
             content
@@ -371,7 +371,7 @@ assert(align === 1, `response free alignment ${align}`);
 rustResponseFreed++;
   },
 };
-installAcaciaManagedBridge({ Module: module }, managed, rust);
+await installAcaciaManagedBridge({ Module: module }, managedExportsFixture(module, managed), rust);
 const inputPtr = 128;
 const outPtrPtr = 256;
 const outLenPtr = 260;
@@ -458,6 +458,7 @@ for (const pointer of [64, 0]) {
             "acacia-bindgen-web-bridge-{}-{id}.mjs",
             std::process::id()
         ));
+        let script = format!("{}\n{script}", include_str!("managed_fixture.js"));
         std::fs::write(&path, script).unwrap();
         let command = js_runtime_command();
         let output = std::process::Command::new(&command).arg(&path).output();

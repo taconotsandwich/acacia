@@ -4,9 +4,7 @@ use std::time::{Duration, Instant};
 #[test]
 fn browser_test_exports_use_the_static_project_dispatcher() {
     let tests = super::super::web_bridge::emit_web_browser_exports_cs(true);
-    assert!(tests.contains(
-        "public static string BrowserDispatchTests(string request) => global::Acacia.Testing.GeneratedTestBootstrap.DispatchJson(request);"
-    ));
+    assert!(tests.contains("&global::Acacia.Testing.GeneratedTestBootstrap.Dispatch"));
     let shipping = super::super::web_bridge::emit_web_browser_exports_cs(false);
     assert!(!shipping.contains("Acacia.Testing"));
     assert!(!shipping.contains("BrowserDispatchTests"));
@@ -72,8 +70,10 @@ export async function acacia_runtime_run_web(canvas, data, scripts) {
     std::fs::write(
         directory.path().join("scripts/acacia_web_bridge.js"),
         r#"export function installAcaciaWebBridge() {}
-export function installAcaciaManagedBridge() {
+export async function installAcaciaManagedBridge() {
+  await Promise.resolve();
   globalThis.__acaciaManagedHasScripts = () => true;
+  return { testDispatcher: globalThis.managedExports.BrowserDispatchTests };
 }
 "#,
     )

@@ -92,6 +92,7 @@ pub(super) fn build_web_csharp_project(
             .arg("--nologo")
             .arg("-p:WasmAppHost=false")
             .arg("-p:OutputType=Exe")
+            .arg("-p:AllowUnsafeBlocks=true")
             .arg("-p:StartupObject=Acacia.Engine.GeneratedRuntimeBootstrap")
             .arg("-p:InvariantGlobalization=true")
             .arg("-p:UsingMicrosoftNETSdkWebAssembly=true")
