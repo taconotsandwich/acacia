@@ -586,7 +586,7 @@ fn midi_sampler_budget_refusal_preserves_seek_and_existing_monitor() {
 fn midi_sampler_message_admission_holds_budget_after_dispatch_until_reclaim() {
     let mut app = app();
     let category = acacia_audio::AudioMemoryCategory::Dsp;
-    let (memory, monitor, baseline) = enter_world(&mut app.world, |scope| {
+    let (memory, monitor, baseline, bank) = enter_world(&mut app.world, |scope| {
         let bank = bank();
         let options = FfiMidiSamplerOptions {
             max_voices: 2,
@@ -622,7 +622,7 @@ fn midi_sampler_message_admission_holds_budget_after_dispatch_until_reclaim() {
         render(scope, 32);
         assert_eq!(memory.usage(Some(category)).reserved_bytes, baseline + 3);
         assert_eq!(send(voice, 0, 96, &[0x80, 60, 0]), StatusCode::PoolFull);
-        (memory, monitor, baseline)
+        (memory, monitor, baseline, bank)
     })
     .expect("no world is bound");
     drop(app);
@@ -630,5 +630,10 @@ fn midi_sampler_message_admission_holds_budget_after_dispatch_until_reclaim() {
     assert!(monitor_bytes > 0 && monitor_bytes < baseline);
     assert_eq!(status(&monitor).messages, 1);
     drop(monitor);
+    let sample_records = memory.usage(Some(category)).reserved_bytes;
+    assert!(sample_records > 0 && sample_records < monitor_bytes);
+    assert!(memory.samples().pcm_bytes > 0);
+    drop(bank);
     assert_eq!(memory.usage(Some(category)).reserved_bytes, 0);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

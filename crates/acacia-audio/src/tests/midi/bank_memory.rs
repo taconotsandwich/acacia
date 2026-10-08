@@ -9,6 +9,7 @@ fn bank_definition_storage_covers_capacity_and_follows_shared_owners() {
     let memory = AudioMemory::default();
     let sample = clip();
     memory.admit([&sample]).unwrap();
+    let sample_records = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
     let mut inputs = None;
     let definitions = measure_memory_operations(|| {
         let mut definition = instrument();
@@ -24,7 +25,7 @@ fn bank_definition_storage_covers_capacity_and_follows_shared_owners() {
     });
     let retained = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
     assert!(
-        retained
+        retained - sample_records
             >= definitions.allocated_bytes - definitions.deallocated_bytes
                 + construction.allocated_bytes
                 - construction.deallocated_bytes
@@ -47,7 +48,7 @@ fn bank_definition_storage_covers_capacity_and_follows_shared_owners() {
     drop(shared);
     assert_eq!(
         memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
-        0
+        sample_records
     );
     assert_eq!(memory.samples().pcm_bytes, 256);
     drop(exported);

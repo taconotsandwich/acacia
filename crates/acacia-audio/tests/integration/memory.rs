@@ -32,6 +32,7 @@ fn total_budget_rejects_bank_admission_and_preserves_live_limits() {
     enter_world(&mut world, |_| {
         let asset = make_audio_handle();
         let samples = AudioMemoryCategory::Samples as i32;
+        let dsp = AudioMemoryCategory::Dsp as i32;
         let id = written(|out| {
             // SAFETY: the name is readable for 7 bytes.
             unsafe { acacia_audio_bank_create(b"limited".as_ptr(), 7, out) }
@@ -39,28 +40,47 @@ fn total_budget_rejects_bank_admission_and_preserves_live_limits() {
         .unwrap();
         let initial = usage(-1);
         let baseline = initial.reserved_bytes;
-        let insert = || {
+        let insert = |id, asset| {
             // SAFETY: the name is readable for 4 bytes.
             unsafe { acacia_audio_bank_insert_asset(id, b"tone".as_ptr(), 4, asset) }
         };
         assert_eq!(set_limit(-1, baseline + 15), StatusCode::Ok);
-        assert_eq!(insert(), StatusCode::PoolFull);
+        assert_eq!(insert(id, asset), StatusCode::PoolFull);
         assert_eq!(usage(-1).reserved_bytes, baseline);
         assert_eq!(usage(-1).rejected_allocations, 1);
-        assert_eq!(usage(samples).rejected_allocations, 1);
-        assert_eq!(set_limit(-1, baseline + 16), StatusCode::Ok);
-        assert_eq!(insert(), StatusCode::Ok);
-        assert_eq!(usage(-1).reserved_bytes, baseline + 16);
+        assert_eq!(usage(dsp).rejected_allocations, 1);
+        assert_eq!(usage(samples).rejected_allocations, 0);
+        assert_eq!(set_limit(-1, u64::MAX), StatusCode::Ok);
+        assert_eq!(insert(id, asset), StatusCode::Ok);
+        let retained = usage(-1).reserved_bytes;
+        assert!(retained > baseline + 16);
         assert_eq!(usage(samples).reserved_bytes, 16);
-        assert_eq!(set_limit(-1, baseline + 15), StatusCode::PoolFull);
-        assert_eq!(usage(-1).limit_bytes, baseline + 16);
+        assert_eq!(set_limit(-1, retained), StatusCode::Ok);
+        assert_eq!(set_limit(-1, retained - 1), StatusCode::PoolFull);
+        assert_eq!(usage(-1).limit_bytes, retained);
         assert_eq!(set_limit(samples, 15), StatusCode::PoolFull);
         assert_eq!(usage(samples).limit_bytes, u64::MAX);
         assert_eq!(acacia_audio_bank_unload(id), StatusCode::Ok);
-        assert_eq!(usage(-1).reserved_bytes, baseline + 16);
+        assert_eq!(usage(-1).reserved_bytes, retained);
         release_asset_handle(asset).unwrap();
         assert_eq!(usage(-1).reserved_bytes, baseline);
-        assert_eq!(usage(-1).peak_bytes, initial.peak_bytes.max(baseline + 16));
+        assert_eq!(usage(-1).peak_bytes, initial.peak_bytes.max(retained));
+        let asset = make_audio_handle();
+        let id = written(|out| {
+            // SAFETY: the name is readable for 5 bytes.
+            unsafe { acacia_audio_bank_create(b"retry".as_ptr(), 5, out) }
+        })
+        .unwrap();
+        assert_eq!(set_limit(-1, retained - 1), StatusCode::Ok);
+        assert_eq!(insert(id, asset), StatusCode::PoolFull);
+        assert_eq!(usage(-1).reserved_bytes, baseline);
+        assert_eq!(usage(samples).rejected_allocations, 1);
+        assert_eq!(set_limit(-1, retained), StatusCode::Ok);
+        assert_eq!(insert(id, asset), StatusCode::Ok);
+        assert_eq!(usage(-1).reserved_bytes, retained);
+        assert_eq!(acacia_audio_bank_unload(id), StatusCode::Ok);
+        release_asset_handle(asset).unwrap();
+        assert_eq!(usage(-1).reserved_bytes, baseline);
     })
     .expect("no world is bound");
 }

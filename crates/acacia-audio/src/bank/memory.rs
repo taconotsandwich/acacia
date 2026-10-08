@@ -1,7 +1,11 @@
-use std::collections::BTreeMap;
 use std::sync::{Arc, Weak};
 
 use crate::{AudioClip, AudioClipData, AudioError};
+
+mod export;
+mod records;
+pub(crate) use records::Record;
+use records::Records;
 
 /// Sample payloads admitted to this audio runtime. Metadata, DSP working
 /// buffers, decoder internals and separately bounded stream/recording rings
@@ -61,12 +65,12 @@ impl Payload {
 struct Allocation {
     payload: Payload,
     bytes: u64,
-    _reservation: crate::memory::MemoryReservation,
+    _reservation: Option<crate::memory::MemoryReservation>,
 }
 
 #[derive(Default)]
 pub(crate) struct SampleMemory {
-    allocations: BTreeMap<(u8, usize), Allocation>,
+    allocations: Records,
     pub(crate) budget: crate::memory::MemoryBudget,
     pub(crate) resampling: crate::resample::BankCache,
     #[cfg(feature = "hrtf")]
@@ -76,7 +80,7 @@ pub(crate) struct SampleMemory {
 impl SampleMemory {
     pub(crate) fn untracked_bytes(&self, clip: &AudioClip) -> u64 {
         Payload::from_clip(clip)
-            .filter(|payload| !self.allocations.contains_key(&payload.key()))
+            .filter(|payload| !self.allocations.contains(payload))
             .map_or(0, |_| clip.sample_bytes())
     }
 
@@ -90,14 +94,21 @@ impl SampleMemory {
         if self.untracked_bytes(clip) > working_bytes {
             return Err(super::invalid("clip exceeded its memory reservation"));
         }
-        if let Some(payload) = Payload::from_clip(clip) {
-            self.allocations
-                .entry(payload.key())
-                .or_insert_with(|| Allocation {
+        if let Some(payload) = Payload::from_clip(clip)
+            && !self.allocations.contains(&payload)
+        {
+            let bytes = clip.sample_bytes();
+            let mut record = Record::new(
+                Some(Allocation {
                     payload,
-                    bytes: clip.sample_bytes(),
-                    _reservation: reservation.split(clip.sample_bytes()),
-                });
+                    bytes,
+                    _reservation: None,
+                }),
+                &self.budget,
+            )?;
+            record.value.as_mut().expect("sample record")._reservation =
+                Some(reservation.split(bytes));
+            self.allocations.push(record);
         }
         Ok(())
     }
@@ -115,8 +126,7 @@ impl SampleMemory {
         self.resampling.collect();
         #[cfg(feature = "hrtf")]
         self.hrtf.collect();
-        self.allocations
-            .retain(|_, allocation| allocation.payload.alive());
+        self.allocations.collect();
         let usage = self.budget.usage(Some(crate::AudioMemoryCategory::Samples));
         let mut result = AudioSampleMemory {
             limit_bytes: usage.limit_bytes,
@@ -125,7 +135,7 @@ impl SampleMemory {
             peak_bytes: usage.peak_bytes,
             rejected_allocations: usage.rejected_allocations,
         };
-        for allocation in self.allocations.values() {
+        for allocation in self.allocations.iter() {
             match allocation.payload {
                 Payload::Pcm(_) => result.pcm_bytes += allocation.bytes,
                 Payload::Encoded(_) => result.encoded_bytes += allocation.bytes,
@@ -139,33 +149,37 @@ impl SampleMemory {
         clips: impl IntoIterator<Item = &'a AudioClip>,
     ) -> Result<(), AudioError> {
         self.collect();
-        let mut pending = BTreeMap::new();
+        let mut pending = Records::default();
         for clip in clips {
             if let Some(payload) = Payload::from_clip(clip) {
-                let key = payload.key();
-                if !self.allocations.contains_key(&key) {
-                    pending.entry(key).or_insert((payload, clip.sample_bytes()));
+                if self.allocations.contains(&payload) || pending.contains(&payload) {
+                    continue;
                 }
+                pending.push(Record::new(
+                    Some(Allocation {
+                        payload,
+                        bytes: clip.sample_bytes(),
+                        _reservation: None,
+                    }),
+                    &self.budget,
+                )?);
             }
         }
         let bytes = pending
-            .values()
-            .try_fold(0_u64, |total, (_, bytes)| total.checked_add(*bytes))
+            .iter()
+            .try_fold(0_u64, |total, entry| total.checked_add(entry.bytes))
             .ok_or_else(|| super::invalid("sample residency size overflow"))?;
         let mut reservation = self
             .budget
             .reserve(crate::AudioMemoryCategory::Samples, bytes)?;
-        self.allocations
-            .extend(pending.into_iter().map(|(key, (payload, bytes))| {
-                (
-                    key,
-                    Allocation {
-                        payload,
-                        bytes,
-                        _reservation: reservation.split(bytes),
-                    },
-                )
-            }));
+        for entry in pending.iter_mut() {
+            entry._reservation = Some(reservation.split(entry.bytes));
+        }
+        self.allocations.append(pending);
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/bank/sample_registry.rs"]
+mod tests;

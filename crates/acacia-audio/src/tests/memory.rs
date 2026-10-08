@@ -8,9 +8,14 @@ fn clip() -> crate::AudioClip {
 fn sample_payloads_and_other_categories_compete_for_the_same_total() {
     let banks = crate::AudioBanks::default();
     let memory = banks.memory();
-    memory.set_limit(None, 80).unwrap();
     let samples = clip();
     banks.admit([&samples]).unwrap();
+    let retained = memory.usage(None).reserved_bytes;
+    assert!(
+        retained > 64,
+        "sample registry storage is charged separately from its payload"
+    );
+    memory.set_limit(None, retained + 16).unwrap();
     let stream = memory.reserve(AudioMemoryCategory::Streams, 16).unwrap();
     assert!(matches!(
         memory.reserve(AudioMemoryCategory::Analysis, 1),
@@ -20,13 +25,15 @@ fn sample_payloads_and_other_categories_compete_for_the_same_total() {
             ..
         })
     ));
-    assert_eq!(memory.usage(None).reserved_bytes, 80);
+    assert_eq!(memory.usage(None).reserved_bytes, retained + 16);
     drop(banks);
     assert_eq!(memory.samples().pcm_bytes, 64);
     drop(samples);
-    let analysis = memory.reserve(AudioMemoryCategory::Analysis, 64).unwrap();
+    let analysis = memory
+        .reserve(AudioMemoryCategory::Analysis, retained)
+        .unwrap();
     assert_eq!(memory.samples().pcm_bytes, 0);
-    assert_eq!(memory.usage(None).reserved_bytes, 80);
+    assert_eq!(memory.usage(None).reserved_bytes, retained + 16);
     drop((stream, analysis));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
@@ -34,7 +41,9 @@ fn sample_payloads_and_other_categories_compete_for_the_same_total() {
 #[test]
 fn copied_decode_headroom_transfers_to_pcm_and_failed_builds_release_it() {
     let memory = AudioMemory::default();
-    memory.set_limit(None, 100).unwrap();
+    memory
+        .set_limit(Some(AudioMemoryCategory::Samples), 100)
+        .unwrap();
     let copy = memory.reserve(AudioMemoryCategory::Samples, 20).unwrap();
     let result = memory.allocate_clip(100, Some(copy), || {
         Err(AudioError::Decode("fixture failed".into()))
@@ -45,8 +54,17 @@ fn copied_decode_headroom_transfers_to_pcm_and_failed_builds_release_it() {
     let samples = memory
         .allocate_clip(100, Some(copy), || Ok(clip()))
         .unwrap();
-    assert_eq!(memory.usage(None).reserved_bytes, 64);
-    assert_eq!(memory.usage(None).peak_bytes, 100);
+    assert_eq!(
+        memory
+            .usage(Some(AudioMemoryCategory::Samples))
+            .reserved_bytes,
+        64
+    );
+    assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
+    assert_eq!(
+        memory.usage(Some(AudioMemoryCategory::Samples)).peak_bytes,
+        100
+    );
     drop(samples);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
@@ -224,7 +242,11 @@ fn bank_decoding_does_not_block_admission_in_other_categories() {
     use std::sync::mpsc::channel;
     use std::time::Duration;
     let memory = AudioMemory::default();
-    memory.set_limit(None, 164).unwrap();
+    let held = clip();
+    memory.admit([&held]).unwrap();
+    let baseline = memory.usage(None).reserved_bytes;
+    let record = baseline - held.sample_bytes();
+    memory.set_limit(None, baseline + 164 + record).unwrap();
     let (entered_tx, entered_rx) = channel();
     let (resume_tx, resume_rx) = channel();
     let decoding = memory.clone();
@@ -250,8 +272,8 @@ fn bank_decoding_does_not_block_admission_in_other_categories() {
     let stream = admitted
         .expect("stream admission must not wait for bank decoding")
         .unwrap();
-    assert_eq!(memory.usage(None).reserved_bytes, 128);
-    assert_eq!(memory.usage(None).peak_bytes, 164);
-    drop((stream, samples));
+    assert_eq!(memory.usage(None).reserved_bytes, baseline + 128 + record);
+    assert_eq!(memory.usage(None).peak_bytes, baseline + 164 + record);
+    drop((stream, samples, held));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

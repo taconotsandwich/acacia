@@ -318,11 +318,35 @@ impl AudioMemory {
         Ok(clip)
     }
 
+    pub(crate) fn reserve_sample_export(&self) -> Result<SampleExport, AudioError> {
+        Ok(SampleExport {
+            record: self.lock().reserve_export()?,
+            memory: self.clone(),
+        })
+    }
+
     pub(crate) fn admit<'a>(
         &self,
         clips: impl IntoIterator<Item = &'a crate::AudioClip>,
     ) -> Result<(), AudioError> {
         self.lock().admit(clips)
+    }
+}
+
+pub(crate) struct SampleExport {
+    record: Box<crate::bank::memory::Record>,
+    memory: AudioMemory,
+}
+
+impl SampleExport {
+    pub(crate) fn admit(
+        self,
+        clip: &crate::AudioClip,
+        reservation: &mut MemoryReservation,
+    ) -> Result<(), AudioError> {
+        self.memory
+            .lock()
+            .finish_export(self.record, clip, reservation.bytes, reservation)
     }
 }
 

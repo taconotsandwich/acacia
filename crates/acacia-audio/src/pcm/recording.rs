@@ -117,7 +117,7 @@ impl AudioRecording {
             .with_speaker_layout(self.layout.clone())
         };
         let clip = match output {
-            Some(output) => output.finish(count, build),
+            Some(output) => output.finish(build),
             None => build().expect("validated recording layout"),
         };
         AudioRecordedClip { clip, status }

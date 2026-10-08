@@ -450,7 +450,18 @@ fn graph_prefix_headroom_and_residency_share_the_sample_budget() {
     };
     assert_eq!(&*prefix, expected.as_slice());
     assert_eq!(memory.samples().pcm_bytes, 28);
-    assert_eq!(memory.usage(None).peak_bytes, 800);
+    assert_eq!(
+        memory
+            .usage(Some(crate::AudioMemoryCategory::Samples))
+            .peak_bytes,
+        800
+    );
+    assert!(
+        memory
+            .usage(Some(crate::AudioMemoryCategory::Dsp))
+            .reserved_bytes
+            > 0
+    );
     let retained = prefix.clone();
     drop(prefix);
     assert_eq!(memory.samples().pcm_bytes, 28);

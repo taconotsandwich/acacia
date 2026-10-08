@@ -16,6 +16,8 @@ fn granular_storage_refuses_before_allocation_and_monitor_retains_its_reservatio
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     memory.set_limit(dsp, u64::MAX).unwrap();
+    memory.admit([&clip]).unwrap();
+    let sample_records = memory.usage(dsp).reserved_bytes;
     let mut generator = Granulator::new(&clip, options, &memory).unwrap();
     let bytes = memory.usage(dsp).reserved_bytes;
     assert!(bytes > size_of::<Granulator>() as u64);
@@ -30,13 +32,13 @@ fn granular_storage_refuses_before_allocation_and_monitor_retains_its_reservatio
     assert!(monitor_bytes > 0 && monitor_bytes < bytes);
     assert_eq!(monitor.read(), status);
     drop(monitor);
-    assert_eq!(memory.usage(dsp).reserved_bytes, 0);
+    assert_eq!(memory.usage(dsp).reserved_bytes, sample_records);
     memory.set_limit(dsp, bytes - 1).unwrap();
     assert!(matches!(
         Granulator::new(&clip, options, &memory),
         Err(AudioError::MemoryBudget { .. })
     ));
-    assert_eq!(memory.usage(dsp).reserved_bytes, 0);
+    assert_eq!(memory.usage(dsp).reserved_bytes, sample_records);
     memory.set_limit(dsp, bytes).unwrap();
     let generator = Granulator::new(&clip, options, &memory).unwrap();
     assert_eq!(memory.usage(dsp).reserved_bytes, bytes);

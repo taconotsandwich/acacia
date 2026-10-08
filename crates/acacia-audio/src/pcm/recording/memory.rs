@@ -14,23 +14,20 @@ pub(super) struct Reservations {
 }
 
 pub(super) struct Export {
-    memory: AudioMemory,
+    sample: crate::memory::SampleExport,
     reservation: MemoryReservation,
 }
 
 impl Export {
     pub(super) fn finish(
-        self,
-        samples: usize,
+        mut self,
         build: impl FnOnce() -> Result<AudioClip, AudioError>,
     ) -> AudioClip {
-        self.memory
-            .allocate_clip(
-                samples as u64 * (2 * size_of::<f32>()) as u64,
-                Some(self.reservation),
-                build,
-            )
-            .expect("recording start reserved the maximum clip export and validated its layout")
+        let clip = build().expect("recording start validated its clip layout");
+        self.sample
+            .admit(&clip, &mut self.reservation)
+            .expect("recording start prepaid the sample data and its registry entry");
+        clip
     }
 }
 
@@ -62,12 +59,13 @@ impl Reservations {
         let mut reservation = memory.reserve(AudioMemoryCategory::Recording, bytes as u64)?;
         // Finishing briefly owns both a Vec and its new Arc slice. Admit that
         // overlap now so a valid take can always be exported at the limit.
+        let samples = memory.reserve(
+            AudioMemoryCategory::Samples,
+            output_samples as u64 * (2 * size_of::<f32>()) as u64,
+        )?;
         let output = Export {
-            memory: memory.clone(),
-            reservation: memory.reserve(
-                AudioMemoryCategory::Samples,
-                output_samples as u64 * (2 * size_of::<f32>()) as u64,
-            )?,
+            sample: memory.reserve_sample_export()?,
+            reservation: samples,
         };
         Ok(Self {
             tap: Some(reservation.split(size_of::<Tap>() as u64)),

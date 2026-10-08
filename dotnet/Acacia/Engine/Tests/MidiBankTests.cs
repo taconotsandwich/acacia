@@ -151,11 +151,13 @@ public class MidiBankTests
         Assert.Equal(0ul, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Dsp);
         using var bank = Task.Run(() => MidiSampleBank.FromDls(memory, bytes)).GetAwaiter().GetResult();
-        Assert.True(memory.Usage(AudioMemoryCategory.Dsp).ReservedBytes > 0);
+        ulong bankStorage = memory.Usage(AudioMemoryCategory.Dsp).ReservedBytes;
+        Assert.True(bankStorage > 0);
         Assert.Equal(16ul, memory.Samples.PcmBytes);
         using var exported = bank.GetSample(0);
         bank.Dispose();
-        Assert.Equal(0ul, memory.Usage(AudioMemoryCategory.Dsp).ReservedBytes);
+        ulong sampleRecords = memory.Usage(AudioMemoryCategory.Dsp).ReservedBytes;
+        Assert.True(sampleRecords > 0 && sampleRecords < bankStorage);
         Assert.Equal(16ul, memory.Samples.PcmBytes);
         Assert.Equal(16ul, exported.Asset.SampleBytes);
         exported.Dispose();

@@ -71,10 +71,12 @@ fn midi_bank_memory_handles_admit_both_constructors_and_preserve_exported_sample
         let exported = bank_sample(bank.0, 0);
         let pcm = if import { 16 } else { 32 };
         assert_eq!(usage(memory.0, 0), pcm);
-        assert!(usage(memory.0, 4) > 0);
+        let bank_storage = usage(memory.0, 4);
+        assert!(bank_storage > 0);
         drop(source);
         drop(bank);
-        assert_eq!(usage(memory.0, 4), 0);
+        let sample_records = usage(memory.0, 4);
+        assert!(sample_records > 0 && sample_records < bank_storage);
         assert_eq!(usage(memory.0, 0), pcm);
         drop(exported);
         assert_eq!(usage(memory.0, -1), 0);

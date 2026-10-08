@@ -22,6 +22,7 @@ fn recording_budget_rejects_before_storage_allocation_and_rolls_back_export_admi
         None,
         Some(AudioMemoryCategory::Recording),
         Some(AudioMemoryCategory::Samples),
+        Some(AudioMemoryCategory::Dsp),
     ] {
         let memory = AudioMemory::default();
         memory.set_limit(category, 0).unwrap();
@@ -71,6 +72,7 @@ fn recording_finish_uses_reserved_export_space_and_retains_independent_owners() 
             None,
             Some(AudioMemoryCategory::Recording),
             Some(AudioMemoryCategory::Samples),
+            Some(AudioMemoryCategory::Dsp),
         ] {
             memory
                 .set_limit(category, memory.usage(category).reserved_bytes)
@@ -118,8 +120,10 @@ fn recording_finish_uses_reserved_export_space_and_retains_independent_owners() 
             0
         );
         let copy = recorded.clip.clone();
+        let sample_records = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
+        assert!(sample_records > 0);
         drop(recorded);
-        assert_eq!(memory.usage(None).reserved_bytes, 16);
+        assert_eq!(memory.usage(None).reserved_bytes, 16 + sample_records);
         drop(copy);
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
@@ -185,6 +189,7 @@ fn live_recording_admission_and_queue_failure_preserve_the_existing_take() {
             None,
             Some(AudioMemoryCategory::Recording),
             Some(AudioMemoryCategory::Samples),
+            Some(AudioMemoryCategory::Dsp),
         ] {
             let config = crate::AudioConfig {
                 buffer_size: 8,
@@ -240,4 +245,34 @@ fn live_recording_admission_and_queue_failure_preserve_the_existing_take() {
             assert_eq!(memory.usage(None).reserved_bytes, before);
         }
     }
+}
+
+#[test]
+fn prepaid_recording_exports_survive_other_samples_and_registry_growth() {
+    let memory = AudioMemory::default();
+    let (mut first, recording_a) = create(&memory);
+    let (mut second, recording_b) = create(&memory);
+    first.analyze(&[0.25; 4], 2, 48_000, 0);
+    second.analyze(&[0.5; 4], 2, 48_000, 0);
+    let unrelated: Vec<_> = (0..8)
+        .map(|_| AudioClip::buffered(Arc::from([0.75; 8]), 48_000, 1, 8, 8.0 / 48_000.0))
+        .collect();
+    memory.admit(&unrelated).unwrap();
+    for category in [
+        None,
+        Some(AudioMemoryCategory::Dsp),
+        Some(AudioMemoryCategory::Samples),
+    ] {
+        memory
+            .set_limit(category, memory.usage(category).reserved_bytes)
+            .unwrap();
+    }
+    let recorded_b = recording_b.finish();
+    let recorded_a = recording_a.finish();
+    assert_eq!((recorded_a.status.frames, recorded_b.status.frames), (2, 2));
+    assert_eq!(memory.samples().pcm_bytes, 8 * 32 + 2 * 16);
+    drop((unrelated, first, second, recorded_b));
+    assert_eq!(memory.samples().pcm_bytes, 16);
+    drop(recorded_a);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
