@@ -1,6 +1,5 @@
 use super::*;
 use crate::BusId;
-use crate::spatial::attenuation::AttenuationModel;
 use glam::Vec3;
 
 fn make_voice_at(position: Vec3, priority: u8) -> VirtualVoice {
@@ -15,7 +14,7 @@ fn make_voice_at(position: Vec3, priority: u8) -> VirtualVoice {
         protected: false,
         min_distance: 1.0,
         max_distance: 100.0,
-        attenuation_model: AttenuationModel::InverseSquared,
+        attenuation_model: crate::PreparedAttenuation::default(),
         state: VoiceState::Playing,
         bus: BusId(1),
         playback_position: 0,

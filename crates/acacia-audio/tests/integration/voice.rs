@@ -28,7 +28,11 @@ fn virtual_voice(volume: f32, playback_rate: f32) -> VirtualVoice {
         protected: false,
         min_distance: 1.0,
         max_distance: 100.0,
-        attenuation_model: AttenuationModel::Linear,
+        attenuation_model: acacia_audio::PreparedAttenuation::copy(
+            &AttenuationModel::Linear,
+            &acacia_audio::AudioMemory::default(),
+        )
+        .unwrap(),
         state: VoiceState::Playing,
         bus: BusId(1),
         playback_position: 0,

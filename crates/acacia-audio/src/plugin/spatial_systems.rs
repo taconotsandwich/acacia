@@ -164,7 +164,11 @@ pub(super) fn update_source_spatial(
     let velocity = velocity_from_delta(prev, position, dt);
     velocity_cache.positions.insert(entity, position);
 
-    let mut spatial = source.spatial_params_at_with_velocity(position, velocity);
+    let Ok(mut spatial) =
+        source.spatial_params_at_with_velocity(position, velocity, &state.memory())
+    else {
+        return;
+    };
     if let Some(cone) = &mut spatial.cone {
         cone.forward = pose.forward(domain);
     }

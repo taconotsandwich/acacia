@@ -14,6 +14,11 @@ mod ambisonics;
 mod lifecycle;
 mod spatial;
 
+fn linear_attenuation() -> crate::PreparedAttenuation {
+    let memory = crate::AudioMemory::default();
+    crate::PreparedAttenuation::copy(&crate::AttenuationModel::Linear, &memory).unwrap()
+}
+
 fn source3d_key(entity: Entity) -> AudioSourceKey {
     AudioSourceKey {
         entity,
@@ -406,7 +411,7 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
             protected: false,
             min_distance: 1.0,
             max_distance: 100.0,
-            attenuation_model: crate::AttenuationModel::Linear,
+            attenuation_model: linear_attenuation(),
             state: crate::VoiceState::Playing,
             bus: crate::BusId(1),
             playback_position: 0,
@@ -533,7 +538,7 @@ fn spatial_update_sends_component_runtime_properties() {
     assert_eq!(spatial.min_distance, 4.0);
     assert_eq!(spatial.max_distance, 64.0);
     assert!(matches!(
-        spatial.attenuation_model,
+        *spatial.attenuation_model,
         crate::AttenuationModel::Logarithmic
     ));
     assert!(rx.try_recv().is_err(), "first update must emit one command");
@@ -591,7 +596,7 @@ fn component_cleanup_frees_voices() {
             protected: false,
             min_distance: 1.0,
             max_distance: 100.0,
-            attenuation_model: crate::AttenuationModel::Linear,
+            attenuation_model: linear_attenuation(),
             state: crate::VoiceState::Playing,
             bus: crate::BusId(1),
             playback_position: 0,

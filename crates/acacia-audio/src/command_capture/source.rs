@@ -53,7 +53,7 @@ impl<'a>
         BorrowedTimeStretch<'a>,
         super::spatializers::BorrowedSpatializers<'a>,
         &'a crate::ChannelMixMatrix,
-        &'a crate::SpatialParams,
+        &'a crate::PreparedSpatialParams,
     >
 {
     fn capture(start: &'a VoiceStart) -> Option<Self> {
@@ -158,7 +158,10 @@ impl RecordedVoiceStart {
             volume: self.volume,
             playback_rate: self.playback_rate,
             pan: self.pan,
-            spatial: self.spatial,
+            spatial: self
+                .spatial
+                .map(|spatial| spatial.prepare(memory))
+                .transpose()?,
             ..Default::default()
         })
     }
@@ -264,7 +267,7 @@ pub(crate) struct BorrowedPlayback<'a> {
         BorrowedTimeStretch<'a>,
         super::spatializers::BorrowedSpatializers<'a>,
         &'a crate::ChannelMixMatrix,
-        &'a crate::SpatialParams,
+        &'a crate::PreparedSpatialParams,
     >,
 }
 

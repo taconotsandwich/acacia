@@ -125,37 +125,34 @@ impl AudioState {
                 reason: "must be finite",
             });
         }
-        let attenuation = position.map(|_| options.attenuation.clone().unwrap_or_default());
-        let spatial = position
-            .zip(attenuation.as_ref())
-            .map(|(position, attenuation)| SpatialParams {
-                position,
-                velocity: Vec3::ZERO,
-                min_distance: attenuation.min_distance,
-                max_distance: attenuation.max_distance,
-                attenuation_model: attenuation.model.clone(),
-                cone: options.cone.map(|mut cone| {
-                    if let (Some(pose), Some(key)) = (pose, tracked_source) {
-                        cone.forward = pose.forward(key.domain);
-                    }
-                    cone
-                }),
-                occlusion: options.occlusion,
-            });
-        let voice_position = position.unwrap_or(Vec3::ZERO);
-        let (min_distance, max_distance, attenuation_model) = attenuation
+        let default_attenuation = crate::Attenuation::default();
+        let attenuation =
+            position.map(|_| options.attenuation.as_ref().unwrap_or(&default_attenuation));
+        let (min_distance, max_distance, model) = attenuation
             .map(|attenuation| {
                 (
                     attenuation.min_distance,
                     attenuation.max_distance,
-                    attenuation.model,
+                    &attenuation.model,
                 )
             })
-            .unwrap_or((
-                1.0,
-                100.0,
-                crate::spatial::attenuation::AttenuationModel::Linear,
-            ));
+            .unwrap_or((1.0, 100.0, &crate::AttenuationModel::Linear));
+        let attenuation_model = crate::PreparedAttenuation::copy(model, &self.memory())?;
+        let spatial = position.map(|position| SpatialParams {
+            position,
+            velocity: Vec3::ZERO,
+            min_distance,
+            max_distance,
+            attenuation_model: attenuation_model.clone(),
+            cone: options.cone.map(|mut cone| {
+                if let (Some(pose), Some(key)) = (pose, tracked_source) {
+                    cone.forward = pose.forward(key.domain);
+                }
+                cone
+            }),
+            occlusion: options.occlusion,
+        });
+        let voice_position = position.unwrap_or(Vec3::ZERO);
         let playback_rate = options
             .playback_rate
             .clamp(MIN_PLAYBACK_RATE, MAX_PLAYBACK_RATE);

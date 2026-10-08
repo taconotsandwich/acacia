@@ -154,25 +154,32 @@ fn update_source(
         #[allow(unreachable_patterns)]
         _ => None,
     };
-    let options = PlayOptions {
-        listeners: source.listeners,
-        bus: source.bus,
-        volume: source.volume,
-        playback_rate: source.playback_rate,
-        time_stretch: source.time_stretch,
-        pan: source.pan,
-        looping: source.loop_enabled,
-        attenuation: Some(Attenuation {
-            min_distance: source.min_distance,
-            max_distance: source.max_distance,
-            model: source.attenuation_model.clone(),
-        }),
-        cone: source.cone,
-        occlusion: source.occlusion,
-        placement,
-        ..PlayOptions::default()
-    };
-    match state.play(&clip, &options) {
+    let result = (|| {
+        let _attenuation_storage = state.memory().reserve(
+            crate::AudioMemoryCategory::Dsp,
+            source.attenuation_model.copy_storage_bytes() as u64,
+        )?;
+        let options = PlayOptions {
+            listeners: source.listeners,
+            bus: source.bus,
+            volume: source.volume,
+            playback_rate: source.playback_rate,
+            time_stretch: source.time_stretch,
+            pan: source.pan,
+            looping: source.loop_enabled,
+            attenuation: Some(Attenuation {
+                min_distance: source.min_distance,
+                max_distance: source.max_distance,
+                model: source.attenuation_model.clone(),
+            }),
+            cone: source.cone,
+            occlusion: source.occlusion,
+            placement,
+            ..PlayOptions::default()
+        };
+        state.play(&clip, &options)
+    })();
+    match result {
         Ok(voice) => {
             source.instances.push(voice);
             starts.finished.insert(key);

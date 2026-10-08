@@ -145,6 +145,7 @@ fn update_voice_defers_replaced_spatial_storage() {
     use crate::spatial::attenuation::AttenuationModel;
     use crate::test_allocation::measure_memory_operations;
 
+    let curve_memory = crate::AudioMemory::default();
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
     let voice_id = VoiceId(8);
     let mut command = fixed_capacity_voice(voice_id.0, 128, None, 48_000, 1, 1.0);
@@ -152,13 +153,19 @@ fn update_voice_defers_replaced_spatial_storage() {
         unreachable!();
     };
     start.spatial = Some(SpatialParams {
-        attenuation_model: AttenuationModel::Custom {
-            curve: vec![(0.0, 1.0), (10.0, 0.0)],
-        },
+        attenuation_model: crate::PreparedAttenuation::new(
+            AttenuationModel::Custom {
+                curve: vec![(0.0, 1.0), (10.0, 0.0)],
+            },
+            &curve_memory,
+        )
+        .unwrap(),
         ..SpatialParams::default()
     });
     mixer.apply_command(command).unwrap();
 
+    let curve_bytes = curve_memory.usage(None).reserved_bytes;
+    assert!(curve_bytes > 0);
     let operations = measure_memory_operations(|| {
         mixer.apply_command(AudioCommand::UpdateVoice {
             source_rotation: None,
@@ -178,7 +185,9 @@ fn update_voice_defers_replaced_spatial_storage() {
     assert_eq!(voice.playback_rate, 2.0);
     assert_eq!(voice.pan, -0.25);
     assert!(voice.spatial.is_none());
+    assert_eq!(curve_memory.usage(None).reserved_bytes, curve_bytes);
     assert_eq!(mixer.drain_reclaims(), 1);
+    assert_eq!(curve_memory.usage(None).reserved_bytes, 0);
 }
 
 #[test]
@@ -374,6 +383,7 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
 
     let (_producer, consumer) = crate::streaming_voice(48_000, 1).expect("valid stream");
     let (_release_producer, release) = crate::streaming_voice(48_000, 1).expect("valid stream");
+    let curve_memory = crate::AudioMemory::default();
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(2));
     // An outro stream without a loop region to leave is rejected.
     let rejected = AudioCommand::PlayStream {
@@ -382,19 +392,27 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
         release: Some(release),
         start: VoiceStart {
             spatial: Some(SpatialParams {
-                attenuation_model: AttenuationModel::Custom {
-                    curve: vec![(0.0, 1.0), (1.0, 0.0)],
-                },
+                attenuation_model: crate::PreparedAttenuation::new(
+                    AttenuationModel::Custom {
+                        curve: vec![(0.0, 1.0), (1.0, 0.0)],
+                    },
+                    &curve_memory,
+                )
+                .unwrap(),
                 ..SpatialParams::default()
             }),
             ..VoiceStart::default()
         },
     };
 
+    let curve_bytes = curve_memory.usage(None).reserved_bytes;
+    assert!(curve_bytes > 0);
     let operations = measure_memory_operations(|| mixer.apply_command(rejected).unwrap());
 
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     assert_eq!(mixer.diagnostics().voices_rejected, 1);
+    assert_eq!(curve_memory.usage(None).reserved_bytes, curve_bytes);
     assert_eq!(mixer.drain_reclaims(), 1);
+    assert_eq!(curve_memory.usage(None).reserved_bytes, 0);
 }

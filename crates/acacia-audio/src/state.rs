@@ -10,7 +10,7 @@ use crate::VoiceId;
 use crate::clock::DspClock;
 use crate::command::AudioCommand;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::command::SpatialParams;
+use crate::command::PreparedSpatialParams;
 use crate::config::AudioConfig;
 use crate::mixer::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
 use crate::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
@@ -486,7 +486,7 @@ pub(crate) struct CachedVoiceUpdate {
     pub(crate) volume: f32,
     pub(crate) playback_rate: f32,
     pub(crate) pan: f32,
-    pub(crate) spatial: Option<SpatialParams>,
+    pub(crate) spatial: Option<PreparedSpatialParams>,
 }
 
 #[derive(Debug, Default)]

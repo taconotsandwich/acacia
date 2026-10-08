@@ -10,7 +10,9 @@ impl MixerEngine {
             } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     rotate_attached_soundfield(voice, source_rotation);
-                    let spatial = voice.spatial.get_or_insert_with(SpatialParams::default);
+                    let spatial = voice
+                        .spatial
+                        .get_or_insert_with(PreparedSpatialParams::default);
                     spatial.position = position;
                     spatial.velocity = glam::Vec3::ZERO;
                 }

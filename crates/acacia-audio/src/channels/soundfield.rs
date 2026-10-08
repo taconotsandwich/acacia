@@ -1,6 +1,6 @@
 use crate::{
-    AmbisonicFormat, AudioError, ChannelMixMatrix, ListenerSelection, ListenerSet, SpatialParams,
-    SpeakerLayout,
+    AmbisonicFormat, AudioError, ChannelMixMatrix, ListenerSelection, ListenerSet,
+    PreparedSpatialParams, SpeakerLayout,
 };
 use glam::{Mat3, Quat, Vec3};
 use serde::{Deserialize, Serialize};
@@ -118,7 +118,7 @@ impl PreparedAmbisonic {
         &mut self,
         listeners: &ListenerSet,
         selection: ListenerSelection,
-        spatial: Option<&SpatialParams>,
+        spatial: Option<&PreparedSpatialParams>,
     ) {
         let selected = listeners.select(
             selection,
@@ -196,7 +196,7 @@ impl PreparedAmbisonic {
         samples: &mut [f32],
         channels: usize,
         rate: u32,
-        spatial: Option<&SpatialParams>,
+        spatial: Option<&PreparedSpatialParams>,
     ) {
         self.filter.configure(
             spatial.map_or(Default::default(), |spatial| spatial.occlusion),

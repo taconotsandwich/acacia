@@ -5,7 +5,7 @@ use super::{
     occlusion::OcclusionFilter,
     renderers::PreparedSpatializers,
 };
-use crate::{SpatialParams, VoiceId};
+use crate::{PreparedSpatialParams, VoiceId};
 mod state;
 pub use state::{RecordedSpatialListener, RecordedSpatialVoice};
 
@@ -63,7 +63,7 @@ impl SpatialVoiceState {
     }
     pub fn configure(
         &mut self,
-        spatial: &SpatialParams,
+        spatial: &PreparedSpatialParams,
         mix: &ListenerMix<'_>,
         occlusion: &[Option<crate::OcclusionParams>; MAX_LISTENERS],
         rate: u32,
@@ -144,7 +144,7 @@ impl SpatialListenerState {
 
     fn configure(
         &mut self,
-        spatial: &SpatialParams,
+        spatial: &PreparedSpatialParams,
         listener: &ListenerState,
         rate: u32,
         renderer: Option<&mut dyn HrtfSpatializer>,

@@ -165,7 +165,7 @@ fn source3d_play_tracks_domain_and_world_position() {
                 assert_eq!(spatial.min_distance, 3.0);
                 assert_eq!(spatial.max_distance, 42.0);
                 assert!(matches!(
-                    spatial.attenuation_model,
+                    *spatial.attenuation_model,
                     AttenuationModel::Logarithmic
                 ));
             }
@@ -240,7 +240,7 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
                 assert_eq!(spatial.min_distance, 2.0);
                 assert_eq!(spatial.max_distance, 24.0);
                 assert!(matches!(
-                    spatial.attenuation_model,
+                    *spatial.attenuation_model,
                     AttenuationModel::Inverse
                 ));
             }

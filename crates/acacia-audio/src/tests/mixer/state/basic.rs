@@ -8,18 +8,20 @@ fn apply_test_voice(
     clip: Arc<[f32]>,
     spatial: Option<SpatialParams>,
 ) {
-    mixer.apply_command(AudioCommand::PlayVoice {
-        voice_id: VoiceId(voice_id),
-        source: VoiceSource::Buffer,
-        clip_data: clip,
-        clip_sample_rate: 48_000,
-        clip_channels: 1,
-        start: VoiceStart {
-            bus,
-            spatial,
-            ..VoiceStart::default()
-        },
-    }).unwrap();
+    mixer
+        .apply_command(AudioCommand::PlayVoice {
+            voice_id: VoiceId(voice_id),
+            source: VoiceSource::Buffer,
+            clip_data: clip,
+            clip_sample_rate: 48_000,
+            clip_channels: 1,
+            start: VoiceStart {
+                bus,
+                spatial,
+                ..VoiceStart::default()
+            },
+        })
+        .unwrap();
 }
 
 fn render_test_clip(
@@ -34,17 +36,21 @@ fn render_test_clip(
     let clip: Arc<[f32]> = vec![0.5f32; frames].into();
     apply_test_voice(&mut mixer, 1, bus, clip, spatial);
     if let Some(volume) = bus_volume {
-        mixer.apply_command(AudioCommand::SetBusVolume {
-            bus,
-            volume,
-            fade: Fade::NONE,
-        }).unwrap();
+        mixer
+            .apply_command(AudioCommand::SetBusVolume {
+                bus,
+                volume,
+                fade: Fade::NONE,
+            })
+            .unwrap();
     }
     if muted {
-        mixer.apply_command(AudioCommand::SetBusMute {
-            bus_id: bus,
-            muted: true,
-        }).unwrap();
+        mixer
+            .apply_command(AudioCommand::SetBusMute {
+                bus_id: bus,
+                muted: true,
+            })
+            .unwrap();
     }
 
     let mut output = vec![0.0f32; frames * 2];
@@ -107,30 +113,60 @@ fn apply_bus_mute() {
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     let sfx_id = BusId(2); // "SFX" bus
-    assert!(!mixer.graph.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
+    assert!(
+        !mixer
+            .graph
+            .buses
+            .iter()
+            .find(|b| b.id == sfx_id)
+            .unwrap()
+            .muted
+    );
 
-    mixer.apply_command(AudioCommand::SetBusMute {
-        bus_id: sfx_id,
-        muted: true,
-    }).unwrap();
-    assert!(mixer.graph.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
+    mixer
+        .apply_command(AudioCommand::SetBusMute {
+            bus_id: sfx_id,
+            muted: true,
+        })
+        .unwrap();
+    assert!(
+        mixer
+            .graph
+            .buses
+            .iter()
+            .find(|b| b.id == sfx_id)
+            .unwrap()
+            .muted
+    );
 
-    mixer.apply_command(AudioCommand::SetBusMute {
-        bus_id: sfx_id,
-        muted: false,
-    }).unwrap();
-    assert!(!mixer.graph.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
+    mixer
+        .apply_command(AudioCommand::SetBusMute {
+            bus_id: sfx_id,
+            muted: false,
+        })
+        .unwrap();
+    assert!(
+        !mixer
+            .graph
+            .buses
+            .iter()
+            .find(|b| b.id == sfx_id)
+            .unwrap()
+            .muted
+    );
 }
 
 #[test]
 fn apply_bus_volume() {
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
-    mixer.apply_command(AudioCommand::SetBusVolume {
-        bus: BusId(1),
-        volume: 0.5,
-        fade: Fade::NONE,
-    }).unwrap();
+    mixer
+        .apply_command(AudioCommand::SetBusVolume {
+            bus: BusId(1),
+            volume: 0.5,
+            fade: Fade::NONE,
+        })
+        .unwrap();
     let bus = mixer.graph.buses.iter().find(|b| b.id == BusId(1)).unwrap();
     assert!((bus.volume - 0.5).abs() < 1e-6);
 }
@@ -139,21 +175,37 @@ fn apply_bus_volume() {
 fn apply_listener_state() {
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
-    mixer.apply_command(AudioCommand::SetListener { index: 0, listener: Some(crate::AudioListener { state: crate::ListenerState {
-        position: Vec3::new(1.0, 2.0, 3.0),
-        forward: Vec3::NEG_Z,
-        up: Vec3::Y,
-        velocity: Vec3::new(0.0, 0.0, -5.0),
-    }, ..Default::default() }) }).unwrap();
-    assert_eq!(mixer.listeners.get(0).unwrap().state.position, Vec3::new(1.0, 2.0, 3.0));
-    assert_eq!(mixer.listeners.get(0).unwrap().state.velocity, Vec3::new(0.0, 0.0, -5.0));
+    mixer
+        .apply_command(AudioCommand::SetListener {
+            index: 0,
+            listener: Some(crate::AudioListener {
+                state: crate::ListenerState {
+                    position: Vec3::new(1.0, 2.0, 3.0),
+                    forward: Vec3::NEG_Z,
+                    up: Vec3::Y,
+                    velocity: Vec3::new(0.0, 0.0, -5.0),
+                },
+                ..Default::default()
+            }),
+        })
+        .unwrap();
+    assert_eq!(
+        mixer.listeners.get(0).unwrap().state.position,
+        Vec3::new(1.0, 2.0, 3.0)
+    );
+    assert_eq!(
+        mixer.listeners.get(0).unwrap().state.velocity,
+        Vec3::new(0.0, 0.0, -5.0)
+    );
 }
 
 #[test]
 fn apply_master_volume() {
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
-    mixer.apply_command(AudioCommand::SetMasterVolume { volume: 0.75 }).unwrap();
+    mixer
+        .apply_command(AudioCommand::SetMasterVolume { volume: 0.75 })
+        .unwrap();
     assert!((mixer.master_volume - 0.75).abs() < 1e-6);
 }
 
@@ -162,7 +214,9 @@ fn apply_clock_pause() {
     let config = AudioConfig::default();
     let mut mixer = MixerEngine::new_from_config(&config);
     assert!(!mixer.clock.is_paused());
-    mixer.apply_command(AudioCommand::SetDspClockPause { paused: true }).unwrap();
+    mixer
+        .apply_command(AudioCommand::SetDspClockPause { paused: true })
+        .unwrap();
     assert!(mixer.clock.is_paused());
 }
 
@@ -234,21 +288,23 @@ fn spatial_voice_pan_biases_rendered_channels() {
     let frames = 4usize;
     let clip: Arc<[f32]> = vec![1.0f32; frames].into();
 
-    mixer.apply_command(AudioCommand::PlayVoice {
-        voice_id: VoiceId(31),
-        source: VoiceSource::Buffer,
-        clip_data: clip,
-        clip_sample_rate: 48000,
-        clip_channels: 1,
-        start: VoiceStart {
-            pan: 1.0,
-            spatial: Some(SpatialParams {
-                position: Vec3::NEG_Z,
-                ..Default::default()
-            }),
-            ..VoiceStart::default()
-        },
-    }).unwrap();
+    mixer
+        .apply_command(AudioCommand::PlayVoice {
+            voice_id: VoiceId(31),
+            source: VoiceSource::Buffer,
+            clip_data: clip,
+            clip_sample_rate: 48000,
+            clip_channels: 1,
+            start: VoiceStart {
+                pan: 1.0,
+                spatial: Some(SpatialParams {
+                    position: Vec3::NEG_Z,
+                    ..Default::default()
+                }),
+                ..VoiceStart::default()
+            },
+        })
+        .unwrap();
 
     let mut output = vec![0.0f32; frames * 2];
     mixer.render(&mut output, frames, 2, 48000);
@@ -265,7 +321,11 @@ fn spatial_with_velocity(velocity: Vec3) -> SpatialParams {
         velocity,
         min_distance: 0.1,
         max_distance: 1000.0,
-        attenuation_model: AttenuationModel::Linear,
+        attenuation_model: crate::PreparedAttenuation::copy(
+            &AttenuationModel::Linear,
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
         ..Default::default()
     }
 }

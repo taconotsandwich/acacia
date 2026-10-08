@@ -1,32 +1,33 @@
 use super::*;
+use crate::AttenuationModel;
 
 #[test]
 fn spatial_params_default_position_is_zero() {
-    let params = SpatialParams::default();
+    let params: SpatialParams = SpatialParams::default();
     assert_eq!(params.position, Vec3::ZERO);
 }
 
 #[test]
 fn spatial_params_default_velocity_is_zero() {
-    let params = SpatialParams::default();
+    let params: SpatialParams = SpatialParams::default();
     assert_eq!(params.velocity, Vec3::ZERO);
 }
 
 #[test]
 fn spatial_params_default_min_distance_is_one() {
-    let params = SpatialParams::default();
+    let params: SpatialParams = SpatialParams::default();
     assert!((params.min_distance - 1.0).abs() < f32::EPSILON);
 }
 
 #[test]
 fn spatial_params_default_max_distance_is_100() {
-    let params = SpatialParams::default();
+    let params: SpatialParams = SpatialParams::default();
     assert!((params.max_distance - 100.0).abs() < f32::EPSILON);
 }
 
 #[test]
 fn spatial_params_default_attenuation_model() {
-    let params = SpatialParams::default();
+    let params: SpatialParams = SpatialParams::default();
     assert!(matches!(
         params.attenuation_model,
         AttenuationModel::InverseSquared

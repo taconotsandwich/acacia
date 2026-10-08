@@ -31,7 +31,7 @@ fn start_spatial_voice(
                 priority,
                 spatial: Some(SpatialParams {
                     position,
-                    attenuation_model: AttenuationModel::InverseSquared,
+                    attenuation_model: crate::PreparedAttenuation::default(),
                     ..Default::default()
                 }),
                 ..Default::default()
@@ -327,7 +327,10 @@ fn spatial_commands_emitted_on_transform_change() {
 
     let cmd = AudioCommand::SetVoiceSpatial {
         voice_id,
-        spatial: spatial.clone(),
+        spatial: spatial
+            .clone()
+            .prepare(&crate::AudioMemory::default())
+            .unwrap(),
     };
 
     if let AudioCommand::SetVoiceSpatial {

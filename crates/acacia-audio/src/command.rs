@@ -1,42 +1,16 @@
 use std::sync::Arc;
 
-use crate::spatial::attenuation::AttenuationModel;
 use crate::voice::fade::Fade;
 use crate::voice::source::VoiceSource;
 use crate::voice::stream::StreamingVoiceConsumer;
 use crate::{BusId, VoiceId};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
+mod spatial;
+pub use spatial::{PreparedSpatialParams, SpatialParams};
 mod transition;
 pub(crate) use transition::TransitionBridge;
 pub use transition::VoiceTransition;
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SpatialParams {
-    pub position: Vec3,
-    pub velocity: Vec3,
-    pub min_distance: f32,
-    pub max_distance: f32,
-    pub attenuation_model: AttenuationModel,
-    #[serde(default)]
-    pub cone: Option<crate::spatial::cone::DirectionalCone>,
-    #[serde(default)]
-    pub occlusion: crate::spatial::occlusion::OcclusionParams,
-}
-
-impl Default for SpatialParams {
-    fn default() -> Self {
-        Self {
-            position: Vec3::ZERO,
-            velocity: Vec3::ZERO,
-            min_distance: 1.0,
-            max_distance: 100.0,
-            attenuation_model: AttenuationModel::InverseSquared,
-            cone: None,
-            occlusion: Default::default(),
-        }
-    }
-}
 
 #[derive(Debug)]
 pub struct VoiceStart {
@@ -66,7 +40,7 @@ pub struct VoiceStart {
     pub volume: f32,
     pub playback_rate: f32,
     pub pan: f32,
-    pub spatial: Option<SpatialParams>,
+    pub spatial: Option<PreparedSpatialParams>,
 }
 
 /// Prepared concurrency gain on the output clock, independent of user volume.
@@ -367,7 +341,7 @@ pub enum AudioCommand {
     },
     SetVoiceSpatial {
         voice_id: VoiceId,
-        spatial: SpatialParams,
+        spatial: PreparedSpatialParams,
     },
     SetVoicePosition {
         source_rotation: Option<glam::Quat>,
@@ -398,7 +372,7 @@ pub enum AudioCommand {
         volume: f32,
         playback_rate: f32,
         pan: f32,
-        spatial: Option<SpatialParams>,
+        spatial: Option<PreparedSpatialParams>,
     },
     SetBusVolume {
         bus: BusId,

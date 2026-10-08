@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::ListenerSet;
 use crate::clock::DspClock;
-use crate::command::SpatialParams;
+use crate::command::PreparedSpatialParams;
 use crate::config::AudioConfig;
 use crate::mixer::bus::Bus;
 use crate::mixer::diagnostics::AudioDiagnostics;
@@ -85,7 +85,7 @@ pub struct ActiveVoice {
     pub(crate) pending_seek: Option<playhead::PendingSeek>,
     pub(crate) start_at: Option<crate::ScheduledTime>,
     pub(crate) pending_stop: Option<stop::PendingStop>,
-    pub spatial: Option<SpatialParams>,
+    pub spatial: Option<PreparedSpatialParams>,
 }
 
 impl ActiveVoice {

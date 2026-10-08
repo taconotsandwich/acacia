@@ -155,9 +155,13 @@ fn command_capture_voice_capture_borrows_matrices_and_custom_attenuation() {
         .unwrap(),
     );
     voice.spatial = Some(SpatialParams {
-        attenuation_model: AttenuationModel::Custom {
-            curve: vec![(0.0, 1.0), (13.0, 0.3), (37.0, 0.0)],
-        },
+        attenuation_model: PreparedAttenuation::new(
+            AttenuationModel::Custom {
+                curve: vec![(0.0, 1.0), (13.0, 0.3), (37.0, 0.0)],
+            },
+            &original.audio.memory(),
+        )
+        .unwrap(),
         ..Default::default()
     });
     let recorded = record(&original);
@@ -170,7 +174,12 @@ fn command_capture_voice_capture_borrows_matrices_and_custom_attenuation() {
         recorded.playback.start.default_mix_matrix.as_ref(),
         voice.default_mix_matrix.as_deref()
     );
-    assert_eq!(recorded.playback.start.spatial, voice.spatial);
+    assert_eq!(
+        serde_json::to_value(&recorded.playback.start.spatial).unwrap(),
+        serde_json::to_value(&voice.spatial).unwrap()
+    );
+    let restored = restore(&original);
+    compare(original, restored);
 }
 
 #[test]

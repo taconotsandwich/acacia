@@ -7,6 +7,9 @@ macro_rules! value_commands {
         #[derive(Debug, Clone, Serialize, Deserialize)]
         #[serde(tag = "operation", rename_all = "snake_case")]
         pub enum RecordedAudioCommand {
+            SetVoiceSpatial { voice_id: VoiceId, spatial: crate::SpatialParams },
+            UpdateVoice { source_rotation: Option<glam::Quat>, voice_id: VoiceId, listeners: crate::ListenerSelection,
+                volume: f32, playback_rate: f32, pan: f32, spatial: Option<crate::SpatialParams> },
             SetVoiceMixMatrix { voice_id: VoiceId, matrix: Option<crate::ChannelMixMatrix> },
             $($name { $($field: $ty),* },)*
             Playback { playback: Box<super::source::RecordedPlayback> },
@@ -25,6 +28,9 @@ macro_rules! value_commands {
         #[derive(Serialize)]
         #[serde(tag = "operation", rename_all = "snake_case")]
         enum BorrowedCommand<'a> {
+            SetVoiceSpatial { voice_id: &'a VoiceId, spatial: &'a crate::PreparedSpatialParams },
+            UpdateVoice { source_rotation: &'a Option<glam::Quat>, voice_id: &'a VoiceId, listeners: &'a crate::ListenerSelection,
+                volume: &'a f32, playback_rate: &'a f32, pan: &'a f32, spatial: &'a Option<crate::PreparedSpatialParams> },
             SetVoiceMixMatrix { voice_id: &'a VoiceId, matrix: Option<&'a crate::ChannelMixMatrix> },
             $($name { $($field: &'a $ty),* },)*
             Playback { playback: Box<super::source::BorrowedPlayback<'a>> },
@@ -41,6 +47,8 @@ macro_rules! value_commands {
 
         pub(super) fn encode(command: &AudioCommand, limit: usize) -> Option<(RecordedAudioCommand, usize)> {
             let borrowed = match command {
+                AudioCommand::SetVoiceSpatial { voice_id, spatial } => BorrowedCommand::SetVoiceSpatial { voice_id, spatial },
+                AudioCommand::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial } => BorrowedCommand::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial },
                 AudioCommand::SetVoiceMixMatrix { voice_id, matrix } => BorrowedCommand::SetVoiceMixMatrix { voice_id, matrix: matrix.as_deref() },
                 $(AudioCommand::$name { $($field),* } => BorrowedCommand::$name { $($field),* },)*
                 other @ (AudioCommand::SetBusAnalyzer { .. } | AudioCommand::SetVoiceAnalyzer { .. }) =>
@@ -84,6 +92,8 @@ macro_rules! value_commands {
         impl RecordedAudioCommand {
             pub(super) fn prepare(self, layout: &crate::SpeakerLayout, rate: u32, context: &mut super::graph_replay::ReplayContext) -> Result<AudioCommand, crate::AudioError> {
                 Ok(match self {
+                    Self::SetVoiceSpatial { voice_id, spatial } => AudioCommand::SetVoiceSpatial { voice_id, spatial: spatial.prepare(&context.graphs.memory)? },
+                    Self::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial } => AudioCommand::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial: spatial.map(|spatial| spatial.prepare(&context.graphs.memory)).transpose()? },
                     Self::SetVoiceMixMatrix { voice_id, matrix } => AudioCommand::SetVoiceMixMatrix { voice_id, matrix: matrix.map(|matrix| crate::PreparedMixMatrix::new(matrix, &context.graphs.memory)).transpose()? },
                     $(Self::$name { $($field),* } => AudioCommand::$name { $($field),* },)*
                     Self::Playback { playback } => return playback.prepare(layout, rate, context),
@@ -123,14 +133,11 @@ value_commands! {
     SetVoiceTapeSpeed { voice_id: VoiceId, speed: f32, ramp: Fade },
     SetVoicePlaybackRate { voice_id: VoiceId, playback_rate: f32 },
     SetVoicePan { voice_id: VoiceId, pan: f32 },
-    SetVoiceSpatial { voice_id: VoiceId, spatial: crate::SpatialParams },
     SetVoicePosition { source_rotation: Option<glam::Quat>, voice_id: VoiceId, position: glam::Vec3 },
     SetVoiceCone { voice_id: VoiceId, cone: Option<crate::DirectionalCone> },
     SetVoiceOcclusion { voice_id: VoiceId, occlusion: crate::OcclusionParams },
     SetVoiceListenerOcclusion { voice_id: VoiceId, listener: usize, occlusion: Option<crate::OcclusionParams> },
     SetVoiceListenerOcclusions { voice_id: VoiceId, occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS] },
-    UpdateVoice { source_rotation: Option<glam::Quat>, voice_id: VoiceId, listeners: crate::ListenerSelection,
-        volume: f32, playback_rate: f32, pan: f32, spatial: Option<crate::SpatialParams> },
     SetBusVolume { bus: BusId, volume: f32, fade: Fade },
     SetVoiceSend { voice_id: VoiceId, send: crate::VoiceSend },
     SetVoiceReverbLevel { voice_id: VoiceId, level: f32 },

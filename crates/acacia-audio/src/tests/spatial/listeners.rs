@@ -26,7 +26,7 @@ fn nearest_obeys_masks_enablement_and_zero_weight_without_falling_back() {
     listeners.set(7, Some(at(8.0, 1.0))).unwrap();
     listeners.set(2, Some(at(2.0, 1.0))).unwrap();
     let selection = ListenerSelection::default();
-    let spatial = SpatialParams {
+    let spatial: SpatialParams = SpatialParams {
         position: Vec3::X * 7.0,
         ..Default::default()
     };
@@ -99,7 +99,7 @@ fn weighted_distance_and_gain_keep_volume_separate_from_weight() {
             }),
         )
         .unwrap();
-    let spatial = SpatialParams {
+    let spatial: SpatialParams = SpatialParams {
         min_distance: 1.0,
         max_distance: 5.0,
         attenuation_model: AttenuationModel::Linear,
@@ -134,7 +134,7 @@ fn dominant_listener_accounts_for_attenuation_and_source_cone() {
     let mut listeners = ListenerSet::default();
     listeners.set(0, Some(at(1.0, 1.0))).unwrap();
     listeners.set(1, Some(at(-4.0, 2.0))).unwrap();
-    let mut spatial = SpatialParams::default();
+    let mut spatial: SpatialParams = SpatialParams::default();
     assert_eq!(
         listeners
             .select(weighted(), Vec3::ZERO)
@@ -165,7 +165,7 @@ fn selection_ties_are_stable_and_nearest_does_not_follow_listener_volume() {
     listeners.set(0, None).unwrap();
     listeners.set(6, Some(at(-1.0, 1.0))).unwrap();
     listeners.set(3, Some(at(1.0, 1.0))).unwrap();
-    let spatial = SpatialParams::default();
+    let spatial: SpatialParams = SpatialParams::default();
     for selection in [ListenerSelection::default(), weighted()] {
         assert_eq!(
             listeners
@@ -203,7 +203,7 @@ fn finite_extreme_coordinates_and_weights_do_not_overflow_selection() {
     let mut listeners = ListenerSet::default();
     listeners.set(0, Some(at(-f32::MAX, f32::MAX))).unwrap();
     listeners.set(1, Some(at(f32::MAX, f32::MAX))).unwrap();
-    let spatial = SpatialParams {
+    let spatial: SpatialParams = SpatialParams {
         position: Vec3::X * f32::MAX,
         ..Default::default()
     };
@@ -294,7 +294,7 @@ fn eight_listener_selection_and_gain_evaluation_allocate_nothing() {
             .set(index, Some(at(index as f32, (index + 1) as f32)))
             .unwrap();
     }
-    let spatial = SpatialParams::default();
+    let spatial: SpatialParams = SpatialParams::default();
     let mut observed = 0.0;
     let operations = measure_memory_operations(|| {
         for selection in [ListenerSelection::default(), weighted()] {

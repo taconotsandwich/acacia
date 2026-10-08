@@ -35,12 +35,14 @@ fn component_spatial_params_use_stored_properties() {
             ..AudioSourceSettings::default()
         },
     };
-    let spatial = e.spatial_params_at(Vec3::new(1.0, 2.0, 3.0));
+    let spatial = e
+        .spatial_params_at(Vec3::new(1.0, 2.0, 3.0), &crate::AudioMemory::default())
+        .unwrap();
     assert_eq!(spatial.position, Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(spatial.min_distance, 2.0);
     assert_eq!(spatial.max_distance, 30.0);
     assert!(matches!(
-        spatial.attenuation_model,
+        *spatial.attenuation_model,
         AttenuationModel::Logarithmic
     ));
 }
@@ -48,8 +50,13 @@ fn component_spatial_params_use_stored_properties() {
 #[test]
 fn component_spatial_params_with_velocity_carries_velocity() {
     let e = AudioSource3D::default();
-    let spatial =
-        e.spatial_params_at_with_velocity(Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 2.0, 0.0));
+    let spatial = e
+        .spatial_params_at_with_velocity(
+            Vec3::new(1.0, 0.0, 0.0),
+            Vec3::new(0.0, 2.0, 0.0),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
     assert_eq!(spatial.position, Vec3::new(1.0, 0.0, 0.0));
     assert_eq!(spatial.velocity, Vec3::new(0.0, 2.0, 0.0));
 }

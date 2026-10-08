@@ -1,6 +1,6 @@
 use crate::BusId;
+use crate::PreparedAttenuation;
 use crate::VoiceId;
-use crate::spatial::attenuation::AttenuationModel;
 use crate::voice::source::VoiceState;
 use glam::Vec3;
 
@@ -16,7 +16,7 @@ pub struct VirtualVoice {
     pub protected: bool,
     pub min_distance: f32,
     pub max_distance: f32,
-    pub attenuation_model: AttenuationModel,
+    pub attenuation_model: PreparedAttenuation,
     pub state: VoiceState,
     pub bus: BusId,
     pub playback_position: u64,

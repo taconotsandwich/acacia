@@ -52,20 +52,29 @@ impl Default for AudioSourceSettings {
 }
 
 impl AudioSourceSettings {
-    pub fn spatial_params_at(&self, position: Vec3) -> SpatialParams {
-        self.spatial_params_at_with_velocity(position, Vec3::ZERO)
+    pub fn spatial_params_at(
+        &self,
+        position: Vec3,
+        memory: &crate::AudioMemory,
+    ) -> Result<crate::PreparedSpatialParams, crate::AudioError> {
+        self.spatial_params_at_with_velocity(position, Vec3::ZERO, memory)
     }
 
-    pub fn spatial_params_at_with_velocity(&self, position: Vec3, velocity: Vec3) -> SpatialParams {
-        SpatialParams {
+    pub fn spatial_params_at_with_velocity(
+        &self,
+        position: Vec3,
+        velocity: Vec3,
+        memory: &crate::AudioMemory,
+    ) -> Result<crate::PreparedSpatialParams, crate::AudioError> {
+        Ok(SpatialParams {
             position,
             velocity,
             min_distance: self.min_distance,
             max_distance: self.max_distance,
-            attenuation_model: self.attenuation_model.clone(),
+            attenuation_model: crate::PreparedAttenuation::copy(&self.attenuation_model, memory)?,
             cone: self.cone,
             occlusion: self.occlusion,
-        }
+        })
     }
 }
 

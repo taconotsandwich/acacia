@@ -110,7 +110,7 @@ pub(super) fn spatial_builtins(
     speed: f32,
 ) -> [f32; 4] {
     let mix = listeners.select(selection, location);
-    let spatial = crate::SpatialParams {
+    let spatial: crate::SpatialParams = crate::SpatialParams {
         position: location,
         ..Default::default()
     };

@@ -5,6 +5,8 @@ pub mod hrtf;
 pub mod listeners;
 pub mod occlusion;
 pub mod panning;
+mod prepared_attenuation;
+pub use prepared_attenuation::PreparedAttenuation;
 pub mod renderers;
 pub(crate) mod speaker_output;
 pub(crate) mod speakers;

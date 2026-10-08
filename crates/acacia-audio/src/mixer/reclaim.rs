@@ -52,7 +52,7 @@ impl ReclaimReceiver {
 use super::diagnostics::AudioDiagnostics;
 use super::state::ActiveVoice;
 use super::voice_table::MAX_VIRTUAL_VOICES;
-use crate::command::{AudioCommand, SpatialParams};
+use crate::command::{AudioCommand, PreparedSpatialParams};
 
 const RECLAIM_QUEUE_SPARE: usize = 64;
 
@@ -70,7 +70,7 @@ pub(crate) enum Reclaim {
     TimeStretchRoutes([Option<crate::voice::stream::StreamPlaybackRoute>; 2]),
     Voice(ActiveVoice),
     Command(AudioCommand),
-    Spatial(SpatialParams),
+    Spatial(PreparedSpatialParams),
     AutomationCurve(crate::AutomationCurve),
     SnapshotMix(super::snapshot_ramp::SnapshotMix),
     VoicePreset {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::PreparedSpatialParams as SpatialParams;
 use crate::command::{AudioCommand, VoiceStart};
 use crate::voice::fade::Fade;
 use crate::voice::source::VoiceSource;

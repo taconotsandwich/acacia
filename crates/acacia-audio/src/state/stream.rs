@@ -3,7 +3,6 @@ use glam::Vec3;
 use super::play::{validate_non_negative, validate_render_format};
 use super::{AudioState, TrackedVoice};
 use crate::command::{AudioCommand, VoiceStart};
-use crate::spatial::attenuation::AttenuationModel;
 use crate::voice::fade::Fade;
 use crate::voice::scoring::VirtualVoice;
 use crate::voice::source::VoiceState;
@@ -132,7 +131,10 @@ impl AudioState {
             protected: play.concurrency.protected,
             min_distance: 1.0,
             max_distance: 100.0,
-            attenuation_model: AttenuationModel::Linear,
+            attenuation_model: crate::PreparedAttenuation::copy(
+                &crate::AttenuationModel::Linear,
+                &self.memory(),
+            )?,
             state: VoiceState::Playing,
             bus: play.bus,
             playback_position: 0,

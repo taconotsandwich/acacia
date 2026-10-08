@@ -185,7 +185,7 @@ pub use clock::{
     AutomationCurve, AutomationHandle, AutomationPoint, BeatClock, ClockAutomationTarget, DspClock,
     MusicalTime, Quantization, ScheduledTime,
 };
-pub use command::{AudioCommand, SpatialParams, VoiceStart};
+pub use command::{AudioCommand, PreparedSpatialParams, SpatialParams, VoiceStart};
 pub use components::{
     AudioListener2D, AudioListener3D, AudioSource2D, AudioSource3D, AudioSourceComponent,
     AudioSourceSettings,
@@ -263,6 +263,7 @@ pub use source_graph::{
     GraphSignal, GraphValue, SourceGraph, SourceGraphDefinition, SourceGraphNode,
     SourceGraphNodeKind, SourceGraphOptions,
 };
+pub use spatial::PreparedAttenuation;
 pub use spatial::listeners::{
     AudioListener, ListenerBlend, ListenerSelection, ListenerSet, MAX_LISTENERS,
 };
