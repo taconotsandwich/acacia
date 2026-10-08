@@ -80,7 +80,8 @@ pub struct MidiInput {
     port: MidiPortInfo,
     connection: Option<super::backend::Input>,
     reader: queue::Reader,
-    last_error: Option<String>,
+    last_error: Option<super::output::failure::Failure>,
+    port_storage: crate::memory::MemoryReservation,
 }
 
 impl MidiInput {
@@ -90,12 +91,19 @@ impl MidiInput {
         options: MidiInputOptions,
     ) -> Result<Self, AudioError> {
         let (producer, reader) = queue::channel(audio, options)?;
-        let (port, connection) = super::backend::open_input(port_id, producer)?;
+        let (port, connection) = super::backend::open_input(&audio.memory(), port_id, producer)?;
+        let port_storage = audio.memory().reserve(
+            crate::AudioMemoryCategory::Dsp,
+            (port.id.capacity() as u64)
+                .checked_add(port.name.capacity() as u64)
+                .ok_or_else(|| super::invalid("MIDI port text capacity overflow"))?,
+        )?;
         Ok(Self {
             port,
             connection: Some(connection),
             reader,
             last_error: None,
+            port_storage,
         })
     }
 
@@ -112,7 +120,10 @@ impl MidiInput {
         status.connected = matches!(ready, Some(Ok(true))) && !status.closed;
         status.last_error = match ready {
             Some(Err(error)) => Some(error.to_string()),
-            _ => self.last_error.clone(),
+            _ => self
+                .last_error
+                .as_ref()
+                .map(|error| error.as_str().to_owned()),
         };
         status.closed |= status.last_error.is_some();
         status
@@ -136,7 +147,10 @@ impl MidiInput {
     pub fn close(&mut self) {
         if let Some(connection) = self.connection.take() {
             if let Err(error) = connection.ready() {
-                self.last_error = Some(error.to_string());
+                self.last_error = Some(super::output::failure::Failure::new(
+                    &error,
+                    &self.port_storage,
+                ));
             }
             connection.close();
         }

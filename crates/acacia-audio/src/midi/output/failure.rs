@@ -3,20 +3,20 @@ use crate::memory::MemoryReservation;
 use std::borrow::Cow;
 use std::fmt::Write;
 
-pub(super) struct Failure {
+pub(crate) struct Failure {
     text: Cow<'static, str>,
     _storage: Option<MemoryReservation>,
 }
 
 impl Failure {
-    pub(super) fn literal(text: &'static str) -> Self {
+    pub(crate) fn literal(text: &'static str) -> Self {
         Self {
             text: Cow::Borrowed(text),
             _storage: None,
         }
     }
 
-    pub(super) fn new(error: &AudioError, owner: &MemoryReservation) -> Self {
+    pub(crate) fn new(error: &AudioError, owner: &MemoryReservation) -> Self {
         let mut size = Length(0);
         if write!(&mut size, "{error}").is_err() {
             return Self::literal("MIDI failure; error text exceeded the addressable range");
@@ -32,7 +32,7 @@ impl Failure {
         }
     }
 
-    pub(super) fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.text
     }
 }

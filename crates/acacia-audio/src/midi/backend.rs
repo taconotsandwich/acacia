@@ -1,5 +1,8 @@
 use super::{MidiAccessState, MidiAccessStatus, MidiPortInfo, input::Producer};
-use crate::AudioError;
+use crate::{AudioError, AudioMemory};
+
+#[cfg(any(target_os = "android", test))]
+mod registry;
 
 #[cfg(target_os = "android")]
 mod android;
@@ -80,10 +83,17 @@ mod unavailable {
     pub(crate) fn outputs() -> Result<Vec<MidiPortInfo>, AudioError> {
         Err(error())
     }
-    pub(crate) fn open_input(_: &str, _: Producer) -> Result<(MidiPortInfo, Input), AudioError> {
+    pub(crate) fn open_input(
+        _: &AudioMemory,
+        _: &str,
+        _: Producer,
+    ) -> Result<(MidiPortInfo, Input), AudioError> {
         Err(error())
     }
-    pub(crate) fn open_output(_: &str) -> Result<(MidiPortInfo, OutputSink), AudioError> {
+    pub(crate) fn open_output(
+        _: &AudioMemory,
+        _: &str,
+    ) -> Result<(MidiPortInfo, OutputSink), AudioError> {
         Err(error())
     }
 }

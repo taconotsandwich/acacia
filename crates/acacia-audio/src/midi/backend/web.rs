@@ -69,6 +69,7 @@ impl Drop for Input {
 }
 
 pub(crate) fn open_input(
+    _memory: &AudioMemory,
     id: &str,
     mut producer: Producer,
 ) -> Result<(MidiPortInfo, Input), AudioError> {
@@ -113,7 +114,10 @@ impl Output for WebOutput {
     }
 }
 
-pub(crate) fn open_output(id: &str) -> Result<(MidiPortInfo, OutputSink), AudioError> {
+pub(crate) fn open_output(
+    _memory: &AudioMemory,
+    id: &str,
+) -> Result<(MidiPortInfo, OutputSink), AudioError> {
     let port = access::get()?
         .outputs()
         .get(id)

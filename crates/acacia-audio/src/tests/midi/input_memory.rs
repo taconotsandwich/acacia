@@ -86,3 +86,47 @@ fn input_budget_rejection_allocates_nothing_and_preserves_existing_input() {
         memory.set_limit(category, u64::MAX).unwrap();
     }
 }
+
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_os = "ios"
+))]
+#[test]
+fn native_midi_contexts_refuse_before_opening_ports() {
+    let (tx, _rx) = crossbeam_channel::bounded(4);
+    let audio = AudioState::new(tx, &AudioConfig::default());
+    let memory = audio.memory();
+    let baseline = memory.usage(None).reserved_bytes;
+    let (producer, reader) = channel(
+        &audio,
+        MidiInputOptions {
+            capacity: 1,
+            max_message_bytes: 3,
+        },
+    )
+    .unwrap();
+    let retained = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, retained).unwrap();
+    let allocations = measure_memory_operations(|| {
+        assert!(matches!(
+            crate::midi::backend::open_input(&memory, "no-port-should-be-opened", producer),
+            Err(AudioError::MemoryBudget { .. })
+        ));
+    });
+    assert_eq!(allocations.allocations, 0);
+    assert!(reader.status().closed);
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    drop(reader);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    memory.set_limit(None, baseline).unwrap();
+    let allocations = measure_memory_operations(|| {
+        assert!(matches!(
+            crate::midi::backend::open_output(&memory, "no-port-should-be-opened"),
+            Err(AudioError::MemoryBudget { .. })
+        ));
+    });
+    assert_eq!((allocations.allocations, allocations.deallocations), (0, 0));
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+}

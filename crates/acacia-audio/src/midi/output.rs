@@ -6,7 +6,7 @@ use crate::{AudioError, AudioState, ScheduledTime};
 use std::sync::Condvar;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-mod failure;
+pub(super) mod failure;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 mod pump;
@@ -72,7 +72,9 @@ impl MidiOutput {
         port_id: &str,
         options: MidiQueueOptions,
     ) -> Result<Self, AudioError> {
-        Self::connect(audio, options, || super::backend::open_output(port_id))
+        Self::connect(audio, options, || {
+            super::backend::open_output(&audio.memory(), port_id)
+        })
     }
 
     fn connect(

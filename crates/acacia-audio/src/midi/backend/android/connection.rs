@@ -6,14 +6,17 @@ pub(super) struct Connection {
     receiver: Option<receiver::Registration>,
     object: Global<JObject<'static>>,
     vm: JavaVM,
+    pub(super) storage: crate::memory::MemoryReservation,
 }
 
 impl Connection {
     pub fn open(
+        memory: &AudioMemory,
         device: i32,
         port: i32,
         receiver: Option<receiver::Registration>,
     ) -> Result<Self, AudioError> {
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, 0)?;
         let id = receiver.as_ref().map_or(0, |value| value.0);
         let (object, vm) = with_activity(|env, activity| {
             Ok(call(env, |env| {
@@ -68,6 +71,7 @@ impl Connection {
             receiver,
             object,
             vm,
+            storage,
         })
     }
 
@@ -91,6 +95,7 @@ impl Connection {
     }
 
     pub fn send(&self, bytes: &[u8]) -> Result<(), AudioError> {
+        let _transfer = self.storage.reserve_additional(bytes.len() as u64)?;
         self.invoke(|env, object| {
             let bytes = env.byte_array_from_slice(bytes)?;
             env.call_method(

@@ -29,6 +29,8 @@ fn native_virtual_ports_round_trip_input_and_scheduled_output() {
     let (tx, _rx) = crossbeam_channel::bounded(4);
     let audio = AudioState::new(tx, &AudioConfig::default());
     audio.clock_handle().advance(500);
+    let memory = audio.memory();
+    let baseline = memory.usage(None).reserved_bytes;
     let source_port = MidiDevices::inputs()
         .unwrap()
         .into_iter()
@@ -66,12 +68,17 @@ fn native_virtual_ports_round_trip_input_and_scheduled_output() {
             message
         );
     }
+    let running = memory.usage(None).reserved_bytes;
     output.close();
     input.close();
+    assert!(memory.usage(None).reserved_bytes < running);
     assert!(output.status().closed);
     assert_eq!(output.status().sent, 3);
     assert!(input.status().closed);
     assert_eq!(input.status().dropped, 0);
+    drop(output);
+    drop(input);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
     source.close();
     sink.close();
 }

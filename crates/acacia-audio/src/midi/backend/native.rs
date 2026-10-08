@@ -1,4 +1,5 @@
 use super::*;
+use crate::AudioMemoryCategory;
 use crate::midi::MidiDirection;
 
 pub(crate) fn access_status() -> MidiAccessStatus {
@@ -45,7 +46,22 @@ pub(crate) fn outputs() -> Result<Vec<MidiPortInfo>, AudioError> {
         .collect()
 }
 
-pub(crate) struct Input(Option<midir::MidiInputConnection<Producer>>);
+struct Context {
+    producer: Producer,
+    _storage: crate::memory::MemoryReservation,
+}
+
+impl Context {
+    fn new(memory: &AudioMemory, producer: Producer) -> Result<Self, AudioError> {
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
+        Ok(Self {
+            producer,
+            _storage: storage,
+        })
+    }
+}
+
+pub(crate) struct Input(Option<midir::MidiInputConnection<Context>>);
 
 impl Input {
     pub fn ready(&self) -> Result<bool, AudioError> {
@@ -67,9 +83,11 @@ impl Drop for Input {
 }
 
 pub(crate) fn open_input(
+    memory: &AudioMemory,
     id: &str,
     producer: Producer,
 ) -> Result<(MidiPortInfo, Input), AudioError> {
+    let context = Context::new(memory, producer)?;
     let mut midi = midir::MidiInput::new("Acacia MIDI input").map_err(error)?;
     midi.ignore(midir::Ignore::None);
     let port = midi
@@ -84,18 +102,21 @@ pub(crate) fn open_input(
         .connect(
             &port,
             "Acacia MIDI input",
-            |timestamp, bytes, producer| producer.push(timestamp, bytes),
-            producer,
+            |timestamp, bytes, context| context.producer.push(timestamp, bytes),
+            context,
         )
         .map_err(error)?;
     Ok((info, Input(Some(connection))))
 }
 
-struct NativeOutput(Option<midir::MidiOutputConnection>);
+struct NativeOutput {
+    connection: Option<midir::MidiOutputConnection>,
+    _storage: crate::memory::MemoryReservation,
+}
 
 impl Output for NativeOutput {
     fn send(&mut self, bytes: &[u8]) -> Result<(), AudioError> {
-        self.0
+        self.connection
             .as_mut()
             .expect("open output connection")
             .send(bytes)
@@ -105,13 +126,17 @@ impl Output for NativeOutput {
 
 impl Drop for NativeOutput {
     fn drop(&mut self) {
-        if let Some(connection) = self.0.take() {
+        if let Some(connection) = self.connection.take() {
             connection.close();
         }
     }
 }
 
-pub(crate) fn open_output(id: &str) -> Result<(MidiPortInfo, OutputSink), AudioError> {
+pub(crate) fn open_output(
+    memory: &AudioMemory,
+    id: &str,
+) -> Result<(MidiPortInfo, OutputSink), AudioError> {
+    let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<NativeOutput>() as u64)?;
     let midi = midir::MidiOutput::new("Acacia MIDI output").map_err(error)?;
     let port = midi
         .find_port_by_id(id)
@@ -122,5 +147,11 @@ pub(crate) fn open_output(id: &str) -> Result<(MidiPortInfo, OutputSink), AudioE
         direction: MidiDirection::Output,
     };
     let connection = midi.connect(&port, "Acacia MIDI output").map_err(error)?;
-    Ok((info, Box::new(NativeOutput(Some(connection)))))
+    Ok((
+        info,
+        Box::new(NativeOutput {
+            connection: Some(connection),
+            _storage: storage,
+        }),
+    ))
 }

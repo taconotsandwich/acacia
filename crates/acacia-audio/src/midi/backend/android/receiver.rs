@@ -1,21 +1,21 @@
+use super::super::registry::Registry;
 use super::*;
 use jni::objects::{JByteArray, JClass};
 use jni::{EnvUnowned, errors::ThrowRuntimeExAndDefault};
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-static RECEIVERS: OnceLock<Mutex<HashMap<u64, Producer>>> = OnceLock::new();
+static RECEIVERS: OnceLock<Mutex<Registry<Producer>>> = OnceLock::new();
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
-fn receivers() -> &'static Mutex<HashMap<u64, Producer>> {
+fn receivers() -> &'static Mutex<Registry<Producer>> {
     RECEIVERS.get_or_init(Mutex::default)
 }
 
 pub(super) struct Registration(pub u64);
 
 impl Registration {
-    pub fn new(producer: Producer) -> Result<Self, AudioError> {
+    pub fn new(memory: &AudioMemory, producer: Producer) -> Result<Self, AudioError> {
         let id = NEXT_ID
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| {
                 (id < i64::MAX as u64).then_some(id + 1)
@@ -24,7 +24,7 @@ impl Registration {
         receivers()
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .insert(id, producer);
+            .insert(memory, id, producer)?;
         Ok(Self(id))
     }
 }
@@ -34,7 +34,7 @@ impl Drop for Registration {
         receivers()
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .remove(&self.0);
+            .remove(self.0);
     }
 }
 
@@ -61,7 +61,7 @@ pub(super) extern "system" fn native_receive<'local>(
                 ));
             }
             let mut receivers = receivers().lock().unwrap_or_else(PoisonError::into_inner);
-            let Some(producer) = receivers.get_mut(&(id as u64)) else {
+            let Some(producer) = receivers.get_mut(id as u64) else {
                 return Ok(());
             };
             let mut signed = [0_i8; 1024];

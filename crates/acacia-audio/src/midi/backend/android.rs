@@ -1,4 +1,5 @@
 use super::*;
+use crate::AudioMemoryCategory;
 use crate::android::{call, load_class, with_activity};
 use crate::midi::MidiDirection;
 use jni::objects::{JObjectArray, JString, JValue};
@@ -134,12 +135,16 @@ impl Input {
 }
 
 pub(crate) fn open_input(
+    memory: &AudioMemory,
     id: &str,
     producer: Producer,
 ) -> Result<(MidiPortInfo, Input), AudioError> {
+    let receiver = receiver::Registration::new(memory, producer)?;
     let (info, device, port) = select(id, true)?;
-    let receiver = receiver::Registration::new(producer)?;
-    Ok((info, Input(Connection::open(device, port, Some(receiver))?)))
+    Ok((
+        info,
+        Input(Connection::open(memory, device, port, Some(receiver))?),
+    ))
 }
 
 impl Output for Connection {
@@ -151,7 +156,13 @@ impl Output for Connection {
     }
 }
 
-pub(crate) fn open_output(id: &str) -> Result<(MidiPortInfo, OutputSink), AudioError> {
+pub(crate) fn open_output(
+    memory: &AudioMemory,
+    id: &str,
+) -> Result<(MidiPortInfo, OutputSink), AudioError> {
+    let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Connection>() as u64)?;
     let (info, device, port) = select(id, false)?;
-    Ok((info, Box::new(Connection::open(device, port, None)?)))
+    let mut connection = Connection::open(memory, device, port, None)?;
+    connection.storage = storage;
+    Ok((info, Box::new(connection)))
 }
