@@ -4,7 +4,8 @@ use crate::{AudioClip, AudioClipData, AudioError};
 
 mod export;
 mod records;
-pub(crate) use records::Record;
+pub(crate) use export::ExportRecords;
+use records::Record;
 use records::Records;
 
 /// Sample payloads admitted to this audio runtime. Metadata, DSP working
@@ -31,6 +32,7 @@ impl AudioSampleMemory {
 enum Payload {
     Pcm(Weak<[f32]>),
     Encoded(Weak<[u8]>),
+    Metadata(Weak<crate::AudioClipMetadata>),
 }
 
 impl Payload {
@@ -51,6 +53,14 @@ impl Payload {
         match self {
             Self::Pcm(value) => (0, value.as_ptr().cast::<f32>() as usize),
             Self::Encoded(value) => (1, value.as_ptr().cast::<u8>() as usize),
+            Self::Metadata(value) => (2, value.as_ptr() as usize),
+        }
+    }
+
+    fn category(&self) -> crate::AudioMemoryCategory {
+        match self {
+            Self::Pcm(_) | Self::Encoded(_) => crate::AudioMemoryCategory::Samples,
+            Self::Metadata(_) => crate::AudioMemoryCategory::Dsp,
         }
     }
 
@@ -58,6 +68,7 @@ impl Payload {
         match self {
             Self::Pcm(value) => value.strong_count() != 0,
             Self::Encoded(value) => value.strong_count() != 0,
+            Self::Metadata(value) => value.strong_count() != 0,
         }
     }
 }
@@ -90,27 +101,7 @@ impl SampleMemory {
         working_bytes: u64,
         reservation: &mut crate::memory::MemoryReservation,
     ) -> Result<(), AudioError> {
-        self.collect();
-        if self.untracked_bytes(clip) > working_bytes {
-            return Err(super::invalid("clip exceeded its memory reservation"));
-        }
-        if let Some(payload) = Payload::from_clip(clip)
-            && !self.allocations.contains(&payload)
-        {
-            let bytes = clip.sample_bytes();
-            let mut record = Record::new(
-                Some(Allocation {
-                    payload,
-                    bytes,
-                    _reservation: None,
-                }),
-                &self.budget,
-            )?;
-            record.value.as_mut().expect("sample record")._reservation =
-                Some(reservation.split(bytes));
-            self.allocations.push(record);
-        }
-        Ok(())
+        self.admit_inner([clip], Some((working_bytes, reservation)))
     }
 
     pub(crate) fn reserve_working(
@@ -139,6 +130,7 @@ impl SampleMemory {
             match allocation.payload {
                 Payload::Pcm(_) => result.pcm_bytes += allocation.bytes,
                 Payload::Encoded(_) => result.encoded_bytes += allocation.bytes,
+                Payload::Metadata(_) => {}
             }
         }
         result
@@ -148,37 +140,82 @@ impl SampleMemory {
         &mut self,
         clips: impl IntoIterator<Item = &'a AudioClip>,
     ) -> Result<(), AudioError> {
+        self.admit_inner(clips, None)
+    }
+}
+
+impl SampleMemory {
+    fn admit_inner<'a>(
+        &mut self,
+        clips: impl IntoIterator<Item = &'a AudioClip>,
+        initial: Option<(u64, &mut crate::memory::MemoryReservation)>,
+    ) -> Result<(), AudioError> {
         self.collect();
         let mut pending = Records::default();
         for clip in clips {
-            if let Some(payload) = Payload::from_clip(clip) {
+            let records = Payload::from_clip(clip)
+                .map(|payload| (payload, clip.sample_bytes()))
+                .into_iter()
+                .chain(std::iter::once((
+                    Payload::Metadata(Arc::downgrade(&clip.metadata)),
+                    clip.metadata.storage_bytes()?,
+                )));
+            for (payload, bytes) in records {
                 if self.allocations.contains(&payload) || pending.contains(&payload) {
                     continue;
                 }
                 pending.push(Record::new(
                     Some(Allocation {
                         payload,
-                        bytes: clip.sample_bytes(),
+                        bytes,
                         _reservation: None,
                     }),
                     &self.budget,
                 )?);
             }
         }
-        let bytes = pending
-            .iter()
-            .try_fold(0_u64, |total, entry| total.checked_add(entry.bytes))
-            .ok_or_else(|| super::invalid("sample residency size overflow"))?;
-        let mut reservation = self
+        let bytes = |category| {
+            pending
+                .iter()
+                .filter(|entry| entry.payload.category() == category)
+                .try_fold(0_u64, |total, entry| total.checked_add(entry.bytes))
+                .ok_or_else(|| super::invalid("clip residency size overflow"))
+        };
+        let sample_bytes = bytes(crate::AudioMemoryCategory::Samples)?;
+        let metadata_bytes = bytes(crate::AudioMemoryCategory::Dsp)?;
+        let mut owned = initial
+            .is_none()
+            .then(|| {
+                self.budget
+                    .reserve(crate::AudioMemoryCategory::Samples, sample_bytes)
+            })
+            .transpose()?;
+        let sample_storage = match initial {
+            Some((working_bytes, reservation)) => {
+                if sample_bytes > working_bytes {
+                    return Err(super::invalid("clip exceeded its memory reservation"));
+                }
+                reservation
+            }
+            None => owned.as_mut().expect("new sample reservation"),
+        };
+        let mut metadata_storage = self
             .budget
-            .reserve(crate::AudioMemoryCategory::Samples, bytes)?;
+            .reserve(crate::AudioMemoryCategory::Dsp, metadata_bytes)?;
         for entry in pending.iter_mut() {
-            entry._reservation = Some(reservation.split(entry.bytes));
+            entry._reservation = Some(match entry.payload.category() {
+                crate::AudioMemoryCategory::Samples => sample_storage.split(entry.bytes),
+                _ => metadata_storage.split(entry.bytes),
+            });
         }
         self.allocations.append(pending);
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/bank/clip_metadata.rs"]
+mod metadata_tests;
 
 #[cfg(test)]
 #[path = "../tests/bank/sample_registry.rs"]

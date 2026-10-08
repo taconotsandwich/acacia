@@ -14,11 +14,18 @@ impl Record {
         budget: &MemoryBudget,
     ) -> Result<Box<Self>, AudioError> {
         let storage = budget.reserve(AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
-        Ok(Box::new(Self {
+        Ok(Self::from_reservation(value, storage))
+    }
+
+    pub(super) fn from_reservation(
+        value: Option<Allocation>,
+        storage: MemoryReservation,
+    ) -> Box<Self> {
+        Box::new(Self {
             value,
             next: None,
             _storage: storage,
-        }))
+        })
     }
 }
 

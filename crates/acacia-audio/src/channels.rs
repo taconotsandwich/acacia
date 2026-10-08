@@ -125,6 +125,13 @@ impl SpeakerLayout {
         }
     }
 
+    pub(crate) fn storage_bytes(&self) -> usize {
+        match &self.0 {
+            LayoutData::Discrete { .. } => 0,
+            LayoutData::Speakers { speakers } => speakers.capacity() * size_of::<Speaker>(),
+        }
+    }
+
     pub fn speakers(&self) -> Option<&[Speaker]> {
         match &self.0 {
             LayoutData::Discrete { .. } => None,

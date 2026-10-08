@@ -103,22 +103,26 @@ impl AudioRecording {
         let status = self.status();
         let count = status.frames as usize * usize::from(self.format.channels);
         let output = self.output.take();
-        let mut build = || {
+        let mut build = |metadata| {
             let mut samples = vec![0.0; count];
             let (_, rest) = self.consumer.pop_partial_slice(&mut samples);
             debug_assert!(rest.is_empty());
-            AudioClip::buffered(
-                samples.into(),
-                self.format.sample_rate,
-                self.format.channels,
-                status.frames,
-                status.frames as f64 / f64::from(self.format.sample_rate),
-            )
-            .with_speaker_layout(self.layout.clone())
+            AudioClip {
+                metadata,
+                load_type: crate::AudioClipLoadType::Buffer,
+                data: crate::AudioClipData::Buffer(samples.into()),
+                sample_rate: self.format.sample_rate,
+                channels: self.format.channels,
+                frames: status.frames,
+                duration: status.frames as f64 / f64::from(self.format.sample_rate),
+            }
         };
         let clip = match output {
             Some(output) => output.finish(build),
-            None => build().expect("validated recording layout"),
+            None => build(Arc::new(crate::AudioClipMetadata {
+                speaker_layout: Some(self.layout.clone()),
+                ..Default::default()
+            })),
         };
         AudioRecordedClip { clip, status }
     }
@@ -257,6 +261,7 @@ pub(crate) fn start_with_capacity(
         memory,
         samples,
         samples.min(options.max_frames as usize * usize::from(format.channels)),
+        &layout,
     )?;
     let (producer, consumer) = rtrb::RingBuffer::new(samples);
     let shared = Arc::new(Shared {

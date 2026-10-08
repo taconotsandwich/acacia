@@ -313,9 +313,14 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
     let clip = banks.asset::<AudioClip>(id, "clip").unwrap().get().unwrap();
     assert_eq!(clip.metadata.cues[0].frame, 2);
     assert_eq!(memory.usage(category).peak_bytes, reader);
-    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert_eq!(memory.usage(category).reserved_bytes, 0);
+    let retained = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
+    assert!(retained > clip.metadata.storage_bytes().unwrap());
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
     banks.remove_asset(id, "clip").unwrap();
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
     drop(clip);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
 
     let mut bytes = wave().to_vec();
     let last = bytes.len() - 4;

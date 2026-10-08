@@ -74,7 +74,8 @@ fn total_budget_rejects_bank_admission_and_preserves_live_limits() {
         assert_eq!(set_limit(-1, retained - 1), StatusCode::Ok);
         assert_eq!(insert(id, asset), StatusCode::PoolFull);
         assert_eq!(usage(-1).reserved_bytes, baseline);
-        assert_eq!(usage(samples).rejected_allocations, 1);
+        assert_eq!(usage(samples).rejected_allocations, 0);
+        assert_eq!(usage(dsp).rejected_allocations, 2);
         assert_eq!(set_limit(-1, retained), StatusCode::Ok);
         assert_eq!(insert(id, asset), StatusCode::Ok);
         assert_eq!(usage(-1).reserved_bytes, retained);

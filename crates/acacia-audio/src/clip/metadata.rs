@@ -37,3 +37,29 @@ pub struct AudioClipMetadata {
     /// Stored in the sampler's original loop order.
     pub loops: Vec<AudioSampleLoop>,
 }
+
+impl AudioClipMetadata {
+    pub(crate) fn storage_bytes(&self) -> Result<u64, crate::AudioError> {
+        let mut bytes = crate::memory::arc_storage_bytes::<Self>() as u64;
+        let mut add = |count: usize, width: usize| {
+            bytes = (count as u64)
+                .checked_mul(width as u64)
+                .and_then(|amount| bytes.checked_add(amount))
+                .ok_or(crate::AudioError::InvalidParameter {
+                    name: "clip metadata",
+                    reason: "storage size exceeds the addressable range",
+                })?;
+            Ok::<(), crate::AudioError>(())
+        };
+        add(self.cues.capacity(), size_of::<AudioCue>())?;
+        add(self.loops.capacity(), size_of::<AudioSampleLoop>())?;
+        for cue in &self.cues {
+            add(cue.label.capacity(), 1)?;
+            add(cue.note.capacity(), 1)?;
+        }
+        if let Some(layout) = &self.speaker_layout {
+            add(layout.storage_bytes(), 1)?;
+        }
+        Ok(bytes)
+    }
+}

@@ -18,6 +18,7 @@ fn create(memory: &AudioMemory) -> (Tap, AudioRecording) {
 
 #[test]
 fn recording_budget_rejects_before_storage_allocation_and_rolls_back_export_admission() {
+    let layout = crate::SpeakerLayout::stereo();
     for category in [
         None,
         Some(AudioMemoryCategory::Recording),
@@ -28,7 +29,7 @@ fn recording_budget_rejects_before_storage_allocation_and_rolls_back_export_admi
         memory.set_limit(category, 0).unwrap();
         let operations = measure_memory_operations(|| {
             assert!(matches!(
-                memory::Reservations::new(Some(&memory), 8, 8),
+                memory::Reservations::new(Some(&memory), 8, 8, &layout),
                 Err(AudioError::MemoryBudget { .. })
             ));
         });
@@ -44,7 +45,7 @@ fn recording_budget_rejects_before_storage_allocation_and_rolls_back_export_admi
     memory.set_limit(None, needed - 1).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
-            memory::Reservations::new(Some(&memory), 8, 8),
+            memory::Reservations::new(Some(&memory), 8, 8, &layout),
             Err(AudioError::MemoryBudget { .. })
         ));
     });
@@ -236,6 +237,7 @@ fn live_recording_admission_and_queue_failure_preserve_the_existing_take() {
             drop(command);
             let recorded = recording.finish();
             assert_eq!(recorded.status.frames, 0);
+            drop(recorded);
             if voice_tap {
                 audio.reap_pcm();
             } else {

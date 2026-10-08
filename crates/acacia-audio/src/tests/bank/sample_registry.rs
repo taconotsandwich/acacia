@@ -28,6 +28,8 @@ fn sample_registry_accounts_for_tables_while_deduplicating_shared_payloads() {
     assert_eq!(
         table,
         operations.allocated_bytes - operations.deallocated_bytes
+            + clip.metadata.storage_bytes().unwrap()
+            + encoded.metadata.storage_bytes().unwrap()
     );
     assert_eq!(memory.samples().pcm_bytes, 64);
     assert_eq!(memory.samples().encoded_bytes, 8);
@@ -144,7 +146,7 @@ fn sample_registry_growth_failure_keeps_existing_residency_and_sample_quota() {
         .unwrap();
     let operations = measure_memory_operations(|| memory.admit([&third]).unwrap());
     assert_eq!(
-        memory.usage(None).reserved_bytes - retained - 64,
+        memory.usage(None).reserved_bytes - retained - 64 - third.metadata.storage_bytes().unwrap(),
         operations.allocated_bytes - operations.deallocated_bytes
     );
     assert_eq!(memory.samples().pcm_bytes, 192);

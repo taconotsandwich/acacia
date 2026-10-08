@@ -21,12 +21,12 @@ pub(super) struct Export {
 impl Export {
     pub(super) fn finish(
         mut self,
-        build: impl FnOnce() -> Result<AudioClip, AudioError>,
+        build: impl FnOnce(Arc<crate::AudioClipMetadata>) -> AudioClip,
     ) -> AudioClip {
-        let clip = build().expect("recording start validated its clip layout");
+        let clip = build(self.sample.metadata());
         self.sample
             .admit(&clip, &mut self.reservation)
-            .expect("recording start prepaid the sample data and its registry entry");
+            .expect("recording start prepaid the clip data, metadata and registry entries");
         clip
     }
 }
@@ -36,6 +36,7 @@ impl Reservations {
         memory: Option<&AudioMemory>,
         ring_samples: usize,
         output_samples: usize,
+        layout: &crate::SpeakerLayout,
     ) -> Result<Self, AudioError> {
         let bytes = ring_samples
             .checked_mul(size_of::<f32>())
@@ -64,7 +65,7 @@ impl Reservations {
             output_samples as u64 * (2 * size_of::<f32>()) as u64,
         )?;
         let output = Export {
-            sample: memory.reserve_sample_export()?,
+            sample: memory.reserve_sample_export(layout)?,
             reservation: samples,
         };
         Ok(Self {

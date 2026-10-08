@@ -318,9 +318,12 @@ impl AudioMemory {
         Ok(clip)
     }
 
-    pub(crate) fn reserve_sample_export(&self) -> Result<SampleExport, AudioError> {
+    pub(crate) fn reserve_sample_export(
+        &self,
+        layout: &crate::SpeakerLayout,
+    ) -> Result<SampleExport, AudioError> {
         Ok(SampleExport {
-            record: self.lock().reserve_export()?,
+            records: self.lock().reserve_export(layout)?,
             memory: self.clone(),
         })
     }
@@ -334,11 +337,15 @@ impl AudioMemory {
 }
 
 pub(crate) struct SampleExport {
-    record: Box<crate::bank::memory::Record>,
+    records: crate::bank::memory::ExportRecords,
     memory: AudioMemory,
 }
 
 impl SampleExport {
+    pub(crate) fn metadata(&self) -> Arc<crate::AudioClipMetadata> {
+        self.records.metadata.clone()
+    }
+
     pub(crate) fn admit(
         self,
         clip: &crate::AudioClip,
@@ -346,7 +353,7 @@ impl SampleExport {
     ) -> Result<(), AudioError> {
         self.memory
             .lock()
-            .finish_export(self.record, clip, reservation.bytes, reservation)
+            .finish_export(self.records, clip, reservation.bytes, reservation)
     }
 }
 
