@@ -35,6 +35,7 @@ pub fn emit_web_bridge_js(model: &ApiModel) -> String {
     out.push_str(include_str!("borrows.js"));
     out.push_str(include_str!("managed_exports.js"));
     out.push_str(include_str!("audio_worker.js"));
+    out.push_str(include_str!("audio_memory.js"));
     out.push_str(&WEB_BRIDGE_JS_RUNTIME.replace(
         "__ACACIA_MANAGED_ABI_V1__",
         &crate::WEB_MANAGED_ABI_V1.to_string(),
