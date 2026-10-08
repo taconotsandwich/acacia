@@ -37,23 +37,6 @@ impl Serialize for Responses<'_> {
     }
 }
 
-impl DatasetState {
-    fn matches(&self, dataset: &HrtfDataset) -> bool {
-        self.sample_rate == dataset.sample_rate()
-            && self.frames == dataset.frames
-            && self.responses.as_ref().map_or(dataset.kemar, |responses| {
-                responses.len() == dataset.responses.len()
-                    && responses
-                        .iter()
-                        .zip(&dataset.responses)
-                        .all(|(saved, current)| {
-                            saved.direction == current.direction
-                                && saved.samples.as_slice() == current.samples.as_ref()
-                        })
-            })
-    }
-}
-
 impl MeasuredHrtf {
     pub(super) fn snapshot_state(&self) -> impl Serialize + '_ {
         State {
@@ -72,30 +55,50 @@ impl MeasuredHrtf {
     }
 
     pub(super) fn restore_state(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
-        let saved: State = super::super::snapshot::read(super::super::Spatializer::Hrtf, input)?;
-        let valid = |values: &[[f32; 2]]| {
-            values.len() == self.history.len()
-                && values.iter().flatten().all(|value| value.is_finite())
-        };
-        if !saved.dataset.matches(&self.dataset)
-            || !valid(&saved.filter)
-            || !valid(&saved.target)
-            || !valid(&saved.history)
-            || saved.cursor >= self.history.len()
-            || saved.transition > (self.dataset.sample_rate() as usize / 1000).max(1)
-            || saved.direction.is_some_and(|direction| {
-                !direction.is_finite() || (direction.length_squared() - 1.0).abs() > 1e-5
-            })
-            || (saved.direction.is_none() && saved.transition != 0)
+        let mut reader = super::super::snapshot::reader(super::super::Spatializer::Hrtf, input)?;
+        if reader.read::<u32>()? != self.dataset.sample_rate()
+            || reader.read::<usize>()? != self.dataset.frames
         {
             return Err(DspSnapshotError::InvalidState);
         }
-        self.filter.copy_from_slice(&saved.filter);
-        self.target.copy_from_slice(&saved.target);
-        self.history.copy_from_slice(&saved.history);
-        self.cursor = saved.cursor;
-        self.direction = saved.direction;
-        self.transition = saved.transition;
+        if reader.read::<Option<()>>()?.is_some() {
+            if reader.read::<usize>()? != self.dataset.responses.len() {
+                return Err(DspSnapshotError::InvalidState);
+            }
+            for response in &self.dataset.responses {
+                if reader.read::<Vec3>()? != response.direction {
+                    return Err(DspSnapshotError::InvalidState);
+                }
+                reader.sequence(response.samples.len(), |index, pair: [f32; 2]| {
+                    pair == response.samples[index]
+                })?;
+            }
+        } else if !self.dataset.kemar {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        let finite = |_, pair: [f32; 2]| pair.iter().all(|sample| sample.is_finite());
+        let filter = reader.sequence(self.filter.len(), finite)?;
+        let target = reader.sequence(self.target.len(), finite)?;
+        let history = reader.sequence(self.history.len(), finite)?;
+        let cursor: usize = reader.read()?;
+        let direction: Option<Vec3> = reader.read()?;
+        let transition: usize = reader.read()?;
+        reader.finish()?;
+        if cursor >= self.history.len()
+            || transition > (self.dataset.sample_rate() as usize / 1000).max(1)
+            || direction.is_some_and(|direction| {
+                !direction.is_finite() || (direction.length_squared() - 1.0).abs() > 1e-5
+            })
+            || (direction.is_none() && transition != 0)
+        {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        filter.copy_to(&mut self.filter);
+        target.copy_to(&mut self.target);
+        history.copy_to(&mut self.history);
+        self.cursor = cursor;
+        self.direction = direction;
+        self.transition = transition;
         Ok(())
     }
 }

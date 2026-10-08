@@ -47,11 +47,14 @@ fn measured_snapshot_validates_custom_dataset_and_state_before_mutating() {
         }
         let mut invalid = Vec::new();
         snapshot::write(Spatializer::Hrtf, recorded, &mut invalid).unwrap();
-        assert_eq!(
-            original.restore_snapshot(&invalid),
-            Err(DspSnapshotError::InvalidState),
-            "fault {fault}"
-        );
+        let operations = crate::test_allocation::measure_memory_operations(|| {
+            assert_eq!(
+                original.restore_snapshot(&invalid),
+                Err(DspSnapshotError::InvalidState),
+                "fault {fault}"
+            );
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(save(&original), bytes);
     }
     assert_eq!(
@@ -63,7 +66,14 @@ fn measured_snapshot_validates_custom_dataset_and_state_before_mutating() {
         Err(DspSnapshotError::InvalidState)
     );
     let mut restored = MeasuredHrtf::new(dataset(0.7));
-    restored.restore_snapshot(&bytes).unwrap();
+    restored.set_direction(-0.8, 0.6);
+    for _ in 0..11 {
+        restored.process([-0.2, 0.9]);
+    }
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        restored.restore_snapshot(&bytes).unwrap();
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     for _ in 0..173 {
         assert_eq!(original.process([0.3, -0.2]), restored.process([0.3, -0.2]));
     }
@@ -87,10 +97,13 @@ fn measured_snapshot_rejects_rate_changes_wrong_kind_and_trailing_or_truncated_d
         extra.as_slice(),
         save(&PanningSpatializer::default()).as_slice(),
     ] {
-        assert_eq!(
-            original.restore_snapshot(invalid),
-            Err(DspSnapshotError::InvalidState)
-        );
+        let operations = crate::test_allocation::measure_memory_operations(|| {
+            assert_eq!(
+                original.restore_snapshot(invalid),
+                Err(DspSnapshotError::InvalidState)
+            );
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(save(&original), bytes);
     }
     let mut other = MeasuredHrtf::new(HrtfDataset::kemar(44100).unwrap());

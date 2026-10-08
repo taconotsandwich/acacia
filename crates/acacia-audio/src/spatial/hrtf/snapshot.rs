@@ -21,10 +21,15 @@ pub(super) fn read<'a, T: Deserialize<'a>>(
     kind: Spatializer,
     input: &'a [u8],
 ) -> Result<T, DspSnapshotError> {
-    let ((magic, saved_kind, state), remaining): (([u8; 4], Spatializer, T), _) =
-        postcard::take_from_bytes(input).map_err(|_| DspSnapshotError::InvalidState)?;
-    if magic != MAGIC || kind != saved_kind || !remaining.is_empty() {
-        return Err(DspSnapshotError::InvalidState);
-    }
+    let mut reader = reader(kind, input)?;
+    let state = reader.read()?;
+    reader.finish()?;
     Ok(state)
+}
+
+pub(super) fn reader(
+    kind: Spatializer,
+    input: &[u8],
+) -> Result<crate::dsp::snapshot::Reader<'_>, DspSnapshotError> {
+    crate::dsp::snapshot::Reader::with_header((MAGIC, kind), input)
 }
