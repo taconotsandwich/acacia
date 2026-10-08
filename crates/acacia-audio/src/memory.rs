@@ -169,6 +169,10 @@ impl std::fmt::Debug for MemoryReservation {
 }
 
 impl MemoryReservation {
+    pub(crate) fn reserve_additional(&self, bytes: u64) -> Result<Self, AudioError> {
+        self.budget.reserve(self.category, bytes)
+    }
+
     pub(crate) fn grow_to(&mut self, bytes: u64) -> Result<(), AudioError> {
         if bytes > self.bytes {
             let mut extra = self.budget.reserve(self.category, bytes - self.bytes)?;

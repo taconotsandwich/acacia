@@ -1,6 +1,8 @@
 use super::*;
+use crate::memory::buffer::DspBuffer;
 use crate::voice::effect_modulation::Modulators;
 use crate::voice::modulation::block::ModulationBlock;
+use crate::{AudioError, AudioMemory};
 
 #[derive(Debug)]
 pub(super) struct ParameterState {
@@ -13,28 +15,28 @@ pub(super) struct ParameterState {
 #[derive(Debug)]
 pub struct PreparedEffect {
     pub(crate) processor: Box<dyn DspEffect>,
-    pub(super) parameters: Box<[ParameterState]>,
+    pub(super) parameters: DspBuffer<ParameterState>,
     pub(crate) reload: bool,
-    pub(crate) preparation: Option<Box<super::EffectPreparation>>,
+    pub(crate) preparation: Option<super::preparation::RetainedPreparation>,
     pub(crate) processed: bool,
 }
 
 impl PreparedEffect {
-    pub fn new(processor: Box<dyn DspEffect>) -> Self {
-        let parameters = (0..processor.params().len())
-            .map(|index| ParameterState {
+    pub fn new(processor: Box<dyn DspEffect>, memory: &AudioMemory) -> Result<Self, AudioError> {
+        let parameters = DspBuffer::try_from_fn(processor.params().len(), memory, |index| {
+            Ok(ParameterState {
                 base: processor.param(index).and_then(|value| value.float()),
                 modulated: false,
                 curve: Default::default(),
             })
-            .collect();
-        Self {
+        })?;
+        Ok(Self {
             processor,
             parameters,
             reload: false,
             preparation: None,
             processed: false,
-        }
+        })
     }
 
     pub fn effect(&self) -> &dyn DspEffect {

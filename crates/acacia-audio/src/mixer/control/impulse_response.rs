@@ -116,6 +116,7 @@ impl AudioMixer {
             self.resources.limits,
             self.resources.sample_rate,
             &self.resources.mix_layout,
+            &self.memory,
             resolve,
         )?
         else {
@@ -152,6 +153,7 @@ impl AudioMixer {
             self.resources.limits,
             self.resources.sample_rate,
             &self.resources.mix_layout,
+            &self.memory,
         )?;
         self.submit_impulse(handle, effect)
             .map_err(|_| AudioError::CommandQueueFull)?;
@@ -221,6 +223,7 @@ pub(crate) fn prepare_impulse_clip(
     limits: RenderLimits,
     rate: u32,
     layout: &crate::SpeakerLayout,
+    memory: &crate::AudioMemory,
 ) -> Result<PreparedEffect, AudioError> {
     let AudioClipData::Buffer(samples) = &clip.data else {
         return Err(AudioError::Decode(
@@ -292,7 +295,8 @@ pub(crate) fn prepare_impulse_clip(
     if let Some(error) = error {
         return Err(error);
     }
-    Ok(PreparedEffect::configured(effect, config, limits, rate).with_impulse(samples, channels))
+    PreparedEffect::configured(effect, config, limits, rate, memory)?
+        .with_impulse(samples, channels)
 }
 
 impl PendingImpulse {
@@ -321,6 +325,7 @@ impl PendingImpulse {
         limits: RenderLimits,
         rate: u32,
         layout: &crate::SpeakerLayout,
+        memory: &crate::AudioMemory,
         resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
     ) -> Result<Option<PreparedEffect>, AudioError> {
         if self.prepared.is_none() {
@@ -346,6 +351,7 @@ impl PendingImpulse {
                 limits,
                 rate,
                 layout,
+                memory,
             )?));
         }
         Ok(Some(

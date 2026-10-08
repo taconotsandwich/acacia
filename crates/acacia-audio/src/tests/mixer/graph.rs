@@ -324,7 +324,9 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
         mix: 0.5,
     }
     .build(4, 2, 1000);
-    let replacement = crate::dsp::chain::PreparedEffect::new(replacement);
+    let replacement =
+        crate::dsp::chain::PreparedEffect::new(replacement, &crate::AudioMemory::default())
+            .unwrap();
     let operations = measure_memory_operations(|| {
         engine
             .apply_command(AudioCommand::SetBusEffect {

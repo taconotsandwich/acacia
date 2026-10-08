@@ -90,15 +90,18 @@ pub fn delay_producer() -> Result<(), JsValue> {
         let app = slot
             .as_ref()
             .ok_or_else(|| JsValue::from_str("no play session"))?;
-        app.world
-            .resource::<AudioState>()
+        let state = app.world.resource::<AudioState>();
+        let effect = acacia_audio::dsp::chain::PreparedEffect::new(
+            Box::new(deadline::DeadlineProbe(true)),
+            &state.memory(),
+        )
+        .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        state
             .try_send(acacia_audio::AudioCommand::SetBusEffect {
                 bus: BusId(0),
                 slot: 0,
                 bypass: false,
-                effect: Some(acacia_audio::dsp::chain::PreparedEffect::new(Box::new(
-                    deadline::DeadlineProbe(true),
-                ))),
+                effect: Some(effect),
             })
             .map_err(|_| JsValue::from_str("audio command rejected"))
     })

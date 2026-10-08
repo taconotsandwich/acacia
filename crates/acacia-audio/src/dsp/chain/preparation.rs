@@ -1,6 +1,10 @@
-use super::{DspEffect, DspEffectConfig, PreparedEffect, RenderLimits};
-use crate::AudioError;
+use std::ops::Deref;
+
 use serde::{Deserialize, Serialize};
+
+use super::{DspEffect, DspEffectConfig, PreparedEffect, RenderLimits};
+use crate::memory::MemoryReservation;
+use crate::{AudioError, AudioMemory, AudioMemoryCategory};
 
 /// Construction inputs retained outside the processor's mutable DSP history.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -16,6 +20,111 @@ pub struct EffectPreparation {
 pub struct EffectImpulse {
     pub samples: Vec<f32>,
     pub channels: usize,
+}
+
+#[derive(Debug)]
+pub(crate) struct RetainedPreparation {
+    value: Box<EffectPreparation>,
+    _storage: MemoryReservation,
+    _impulse_storage: Option<MemoryReservation>,
+}
+
+impl Deref for RetainedPreparation {
+    type Target = EffectPreparation;
+    fn deref(&self) -> &EffectPreparation {
+        &self.value
+    }
+}
+
+impl RetainedPreparation {
+    fn metadata(
+        config: &DspEffectConfig,
+        capacity: bool,
+        memory: &AudioMemory,
+    ) -> Result<MemoryReservation, AudioError> {
+        let string_bytes = match config {
+            #[cfg(feature = "convolution")]
+            DspEffectConfig::ConvolutionReverb { ir, .. } => {
+                if capacity {
+                    ir.capacity()
+                } else {
+                    ir.len()
+                }
+            }
+            _ => {
+                let _ = capacity;
+                0
+            }
+        };
+        let bytes = size_of::<EffectPreparation>()
+            .checked_add(string_bytes)
+            .filter(|bytes| *bytes <= isize::MAX as usize)
+            .ok_or_else(capacity_error)?;
+        memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)
+    }
+
+    fn from_config(
+        config: &DspEffectConfig,
+        limits: RenderLimits,
+        rate: u32,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let storage = Self::metadata(config, false, memory)?;
+        Ok(Self {
+            value: Box::new(EffectPreparation {
+                config: config.clone(),
+                max_frames: limits.max_frames,
+                channels: limits.out_channels,
+                sample_rate: rate,
+                impulse: None,
+            }),
+            _storage: storage,
+            _impulse_storage: None,
+        })
+    }
+
+    fn from_owned(value: EffectPreparation, memory: &AudioMemory) -> Result<Self, AudioError> {
+        let storage = Self::metadata(&value.config, true, memory)?;
+        let impulse_storage = value
+            .impulse
+            .as_ref()
+            .map(|impulse| storage.reserve_additional(impulse_bytes(impulse.samples.capacity())?))
+            .transpose()?;
+        Ok(Self {
+            value: Box::new(value),
+            _storage: storage,
+            _impulse_storage: impulse_storage,
+        })
+    }
+
+    #[cfg(feature = "convolution")]
+    fn set_impulse(&mut self, samples: &[f32], channels: usize) -> Result<(), AudioError> {
+        let storage = self
+            ._storage
+            .reserve_additional(impulse_bytes(samples.len())?)?;
+        let impulse = EffectImpulse {
+            samples: samples.to_vec(),
+            channels,
+        };
+        self.value.impulse = Some(impulse);
+        self._impulse_storage = Some(storage);
+        Ok(())
+    }
+}
+
+fn capacity_error() -> AudioError {
+    AudioError::InvalidParameter {
+        name: "effect preparation",
+        reason: "storage exceeds the addressable range",
+    }
+}
+
+fn impulse_bytes(samples: usize) -> Result<u64, AudioError> {
+    let bytes = samples
+        .checked_mul(size_of::<f32>())
+        .filter(|bytes| *bytes <= isize::MAX as usize)
+        .ok_or_else(capacity_error)?;
+    Ok(bytes as u64)
 }
 
 impl EffectPreparation {
@@ -48,15 +157,16 @@ impl EffectPreparation {
         Ok(())
     }
 
-    pub(crate) fn build(self) -> Result<PreparedEffect, AudioError> {
+    pub(crate) fn build(self, memory: &AudioMemory) -> Result<PreparedEffect, AudioError> {
         self.validate()?;
-        let effect = if let Some(impulse) = &self.impulse {
+        let preparation = RetainedPreparation::from_owned(self, memory)?;
+        let effect = if let Some(impulse) = &preparation.impulse {
             #[cfg(feature = "convolution")]
             {
-                let (effect, error) = self.config.build_with_ir(
-                    self.max_frames,
-                    self.channels,
-                    self.sample_rate,
+                let (effect, error) = preparation.config.build_with_ir(
+                    preparation.max_frames,
+                    preparation.channels,
+                    preparation.sample_rate,
                     Some((&impulse.samples, impulse.channels)),
                 );
                 if let Some(error) = error {
@@ -72,12 +182,15 @@ impl EffectPreparation {
                 ));
             }
         } else {
-            self.config
-                .build(self.max_frames, self.channels, self.sample_rate)
+            preparation.config.build(
+                preparation.max_frames,
+                preparation.channels,
+                preparation.sample_rate,
+            )
         };
         Ok(PreparedEffect {
-            preparation: Some(Box::new(self)),
-            ..PreparedEffect::new(effect)
+            preparation: Some(preparation),
+            ..PreparedEffect::new(effect, memory)?
         })
     }
 }
@@ -88,37 +201,45 @@ impl PreparedEffect {
         config: &DspEffectConfig,
         limits: RenderLimits,
         rate: u32,
-    ) -> Self {
-        Self {
-            preparation: Some(Box::new(EffectPreparation {
-                config: config.clone(),
-                max_frames: limits.max_frames,
-                channels: limits.out_channels,
-                sample_rate: rate,
-                impulse: None,
-            })),
-            ..Self::new(effect)
-        }
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let preparation = RetainedPreparation::from_config(config, limits, rate, memory)?;
+        Ok(Self {
+            preparation: Some(preparation),
+            ..Self::new(effect, memory)?
+        })
     }
 
-    pub(crate) fn from_config(config: &DspEffectConfig, limits: RenderLimits, rate: u32) -> Self {
-        Self::configured(
-            config.build(limits.max_frames, limits.out_channels, rate),
-            config,
-            limits,
-            rate,
-        )
+    pub(crate) fn from_config(
+        config: &DspEffectConfig,
+        limits: RenderLimits,
+        rate: u32,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let preparation = RetainedPreparation::from_config(config, limits, rate, memory)?;
+        Ok(Self {
+            preparation: Some(preparation),
+            ..Self::new(
+                config.build(limits.max_frames, limits.out_channels, rate),
+                memory,
+            )?
+        })
     }
 
     #[cfg(feature = "convolution")]
-    pub(crate) fn with_impulse(mut self, samples: &[f32], channels: usize) -> Self {
+    pub(crate) fn with_impulse(
+        mut self,
+        samples: &[f32],
+        channels: usize,
+    ) -> Result<Self, AudioError> {
         self.preparation
             .as_mut()
             .expect("configured convolution")
-            .impulse = Some(EffectImpulse {
-            samples: samples.to_vec(),
-            channels,
-        });
-        self
+            .set_impulse(samples, channels)?;
+        Ok(self)
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/dsp/effect_memory.rs"]
+mod tests;

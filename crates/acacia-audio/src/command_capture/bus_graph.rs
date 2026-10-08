@@ -126,7 +126,7 @@ impl RecordedBusGraph {
             bus.muted = recorded.muted;
             bus.soloed = recorded.soloed;
             bus.paused = recorded.paused;
-            bus.effects = recorded.effects.prepare()?;
+            bus.effects = recorded.effects.prepare(&memory)?;
             bus.gain_automation = AutomationCurve::new(&recorded.gain_automation)?;
             bus.snapshot = recorded.snapshot.prepare(schedule)?;
             bus.duck_gain = recorded.duck_gain;

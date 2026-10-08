@@ -226,6 +226,7 @@ impl RecordedPreparedCommand {
         self,
         rate: u32,
         schedule: &mut crate::clock::deadline::ReplaySchedule,
+        memory: &crate::AudioMemory,
     ) -> Result<AudioCommand, AudioError> {
         self.validate()?;
         Ok(match self {
@@ -239,7 +240,7 @@ impl RecordedPreparedCommand {
                 effect,
                 bypass,
             } => {
-                let effect = effect.map(RecordedEffect::prepare).transpose()?;
+                let effect = effect.map(|effect| effect.prepare(memory)).transpose()?;
                 match target {
                     EffectTarget::Bus(bus) => AudioCommand::SetBusEffect {
                         bus,
@@ -263,7 +264,7 @@ impl RecordedPreparedCommand {
                 time_stretch,
             } => AudioCommand::SetVoicePreset {
                 voice_id,
-                effects: (*effects).prepare()?,
+                effects: (*effects).prepare(memory)?,
                 sends,
                 modulators: *modulators,
                 time_stretch: time_stretch.map(RecordedTimeStretch::prepare).transpose()?,

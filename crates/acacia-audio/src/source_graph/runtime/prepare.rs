@@ -199,13 +199,14 @@ impl Program {
         streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
         memory: &crate::AudioMemory,
     ) -> Result<GraphRenderer, crate::AudioError> {
-        self.instantiate_clips(&mut |_, clip, looping, autoplay| {
+        self.instantiate_clips(memory, &mut |_, clip, looping, autoplay| {
             crate::mixer::state::GraphClip::new(clip, self.rate, looping, autoplay, streams, memory)
         })
     }
 
     pub(crate) fn instantiate_clips(
         self: &Arc<Self>,
+        memory: &crate::AudioMemory,
         clips: &mut ClipFactory<'_>,
     ) -> Result<GraphRenderer, crate::AudioError> {
         let input_values = self.input_values.clone();
@@ -223,6 +224,7 @@ impl Program {
                         &self.clips,
                         &self.input_names,
                         clips,
+                        memory,
                     )?,
                 })
             })
@@ -261,8 +263,11 @@ fn node_state(
     clips: &BTreeMap<String, Arc<AudioClip>>,
     inputs: &BTreeMap<String, usize>,
     prepare_clip: &mut ClipFactory<'_>,
+    memory: &crate::AudioMemory,
 ) -> Result<NodeState, crate::AudioError> {
     use SourceGraphNodeKind as Kind;
+    #[cfg(not(feature = "convolution"))]
+    let _ = memory;
     let fail =
         |message: String| crate::AudioError::InvalidGraph(GraphError::new(Some(id), None, message));
     Ok(match kind {
@@ -307,8 +312,12 @@ fn node_state(
                     crate::RenderLimits::new(1, channels),
                     rate,
                     &crate::SpeakerLayout::for_channels(channels as u16)?,
+                    memory,
                 )
-                .map_err(|error| fail(error.to_string()))?
+                .map_err(|error| match error {
+                    crate::AudioError::MemoryBudget { .. } => error,
+                    _ => fail(error.to_string()),
+                })?
                 .into_effect();
             }
             for (index, value) in effect

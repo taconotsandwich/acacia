@@ -2,7 +2,13 @@ use super::*;
 use crate::dsp::chain::{EffectChain, PreparedEffect, ProcessBlock};
 
 fn processed(config: &DspEffectConfig) -> PreparedEffect {
-    let mut effect = PreparedEffect::from_config(config, RenderLimits::new(64, 2), 48000);
+    let mut effect = PreparedEffect::from_config(
+        config,
+        RenderLimits::new(64, 2),
+        48000,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let (min, max, _) = config.kind().params()[0].float_bounds().unwrap();
     effect.replace_automation(
         0,
@@ -130,7 +136,13 @@ fn command_capture_keeps_a_delay_tail_when_a_processed_effect_is_installed() {
         feedback: 0.7,
         mix: 1.0,
     };
-    let mut effect = PreparedEffect::from_config(&config, RenderLimits::new(64, 2), 48000);
+    let mut effect = PreparedEffect::from_config(
+        &config,
+        RenderLimits::new(64, 2),
+        48000,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let mut impulse = [0.0; 34];
     impulse[0] = 1.0;
     impulse[1] = -0.5;
@@ -266,7 +278,13 @@ fn command_capture_keeps_pitch_shift_history_after_priming_and_transposition_cha
         semitones: 7.13,
         mix: 0.7,
     };
-    let mut effect = PreparedEffect::from_config(&config, RenderLimits::new(64, 2), 48000);
+    let mut effect = PreparedEffect::from_config(
+        &config,
+        RenderLimits::new(64, 2),
+        48000,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     for (frames, semitones) in [(2179, 7.13f32), (173, -19.1), (137, 0.0)] {
         effect.set_param(crate::dsp::PitchShift::SEMITONES, semitones.into());
         effect.process(
@@ -325,9 +343,16 @@ fn command_capture_keeps_loaded_convolution_history_and_partial_partitions() {
     let impulse = streams::pcm(321, 1);
     let (processor, error) = config.build_with_ir(64, 2, 48000, Some((&impulse, 1)));
     assert!(error.is_none());
-    let mut effect =
-        PreparedEffect::configured(processor, &config, RenderLimits::new(64, 2), 48000)
-            .with_impulse(&impulse, 1);
+    let mut effect = PreparedEffect::configured(
+        processor,
+        &config,
+        RenderLimits::new(64, 2),
+        48000,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap()
+    .with_impulse(&impulse, 1)
+    .unwrap();
     effect.process(
         &mut streams::pcm(87, 2),
         ProcessBlock {

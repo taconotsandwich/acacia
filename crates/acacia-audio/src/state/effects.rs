@@ -185,7 +185,8 @@ impl AudioState {
     ) -> Result<EffectHandle, AudioError> {
         let slot = self.free_effect_slot(voice)?;
         let (limits, rate) = self.effect_format();
-        let effect = crate::dsp::chain::PreparedEffect::from_config(config, limits, rate);
+        let effect =
+            crate::dsp::chain::PreparedEffect::from_config(config, limits, rate, &self.memory())?;
         self.install_voice_effect(voice, slot, Some(effect))?;
         #[cfg(feature = "convolution")]
         self.queue_voice_impulse(voice, slot, config);
@@ -237,7 +238,10 @@ impl AudioState {
         self.install_voice_effect(
             voice,
             slot,
-            Some(crate::dsp::chain::PreparedEffect::new(effect)),
+            Some(crate::dsp::chain::PreparedEffect::new(
+                effect,
+                &self.memory(),
+            )?),
         )?;
         let effect = self.tracked_voices[&voice].effects[slot]
             .as_ref()

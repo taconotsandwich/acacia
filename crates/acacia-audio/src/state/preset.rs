@@ -52,8 +52,12 @@ impl AudioState {
         let (limits, rate) = self.effect_format();
         for (slot, preset) in preset.effects.iter().enumerate() {
             let values = preset.parameter_values()?;
-            let mut effect =
-                crate::dsp::chain::PreparedEffect::from_config(&preset.effect, limits, rate);
+            let mut effect = crate::dsp::chain::PreparedEffect::from_config(
+                &preset.effect,
+                limits,
+                rate,
+                &self.memory(),
+            )?;
             for (index, value) in values.into_iter().enumerate() {
                 effect.set_param(index, value.into());
             }

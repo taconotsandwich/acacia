@@ -114,9 +114,9 @@ impl RecordedEffect {
         Ok(())
     }
 
-    pub(super) fn prepare(self) -> Result<PreparedEffect, AudioError> {
+    pub(super) fn prepare(self, memory: &crate::AudioMemory) -> Result<PreparedEffect, AudioError> {
         self.validate()?;
-        let mut effect = self.preparation.build()?;
+        let mut effect = self.preparation.build(memory)?;
         for (index, value) in self.parameters.iter().copied().enumerate() {
             if !effect.set_param(index, value.into()) {
                 return Err(super::replay::invalid(
@@ -202,12 +202,12 @@ impl RecordedEffectChain {
         Ok(())
     }
 
-    pub(super) fn prepare(self) -> Result<EffectChain, AudioError> {
+    pub(super) fn prepare(self, memory: &crate::AudioMemory) -> Result<EffectChain, AudioError> {
         self.validate()?;
         let mut chain = EffectChain::default();
         for (slot, effect) in self.slots.into_iter().enumerate() {
             if let Some(effect) = effect {
-                chain.install(slot, Some(effect.prepare()?));
+                chain.install(slot, Some(effect.prepare(memory)?));
             }
         }
         for (position, slot) in self.order.into_iter().enumerate() {

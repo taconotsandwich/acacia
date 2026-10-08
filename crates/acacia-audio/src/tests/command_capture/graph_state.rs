@@ -346,20 +346,23 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
     let mut stream = Some(stream);
     let mut renderer = source
         .0
-        .instantiate_clips(&mut |_, clip, looping, autoplay| {
-            crate::mixer::state::GraphClip::with_source(
-                clip,
-                48000,
-                looping,
-                autoplay,
-                &crate::AudioMemory::default(),
-                || {
-                    Ok(crate::mixer::state::VoiceSampleSource::Stream(
-                        stream.take().unwrap().claim(),
-                    ))
-                },
-            )
-        })
+        .instantiate_clips(
+            &crate::AudioMemory::default(),
+            &mut |_, clip, looping, autoplay| {
+                crate::mixer::state::GraphClip::with_source(
+                    clip,
+                    48000,
+                    looping,
+                    autoplay,
+                    &crate::AudioMemory::default(),
+                    || {
+                        Ok(crate::mixer::state::VoiceSampleSource::Stream(
+                            stream.take().unwrap().claim(),
+                        ))
+                    },
+                )
+            },
+        )
         .unwrap();
     renderer.control.take();
     for sample in 0..213 {

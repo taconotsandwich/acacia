@@ -1,5 +1,39 @@
 use super::*;
 
+#[test]
+fn replay_effect_preparation_uses_supplied_memory_and_releases_refused_work() {
+    use crate::dsp::chain::PreparedEffect;
+    let source_memory = crate::AudioMemory::default();
+    let original = PreparedEffect::from_config(
+        &DspEffectConfig::Gain { gain_db: -3.0 },
+        RenderLimits::new(64, 2),
+        48000,
+        &source_memory,
+    )
+    .unwrap();
+    let borrowed = crate::command_capture::effects::BorrowedEffect::capture(&original).unwrap();
+    let record: crate::RecordedEffect =
+        serde_json::from_value(serde_json::to_value(borrowed).unwrap()).unwrap();
+    let source_bytes = source_memory.usage(None).reserved_bytes;
+    let memory = crate::AudioMemory::default();
+    memory.set_limit(None, 0).unwrap();
+    assert!(matches!(
+        record.clone().prepare(&memory),
+        Err(AudioError::MemoryBudget { available: 0, .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert_eq!(source_memory.usage(None).reserved_bytes, source_bytes);
+    memory.set_limit(None, u64::MAX).unwrap();
+    let restored = record.prepare(&memory).unwrap();
+    assert!(memory.usage(None).reserved_bytes > 0);
+    assert_eq!(restored.effect().param(0).unwrap().float(), Some(-3.0));
+    drop(original);
+    assert_eq!(source_memory.usage(None).reserved_bytes, 0);
+    assert!(memory.usage(None).reserved_bytes > 0);
+    drop(restored);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
 fn looping() -> PlayOptions {
     PlayOptions {
         looping: true,
@@ -80,7 +114,13 @@ fn command_capture_replay_preserves_preset_replacement_and_sparse_chain_order() 
         DspEffectConfig::Pan { pan: 0.1 },
         DspEffectConfig::Gain { gain_db: -8.0 },
     ];
-    let mut chain = EffectChain::from_config(&configs, RenderLimits::new(64, 2), 48000);
+    let mut chain = EffectChain::from_config(
+        &configs,
+        RenderLimits::new(64, 2),
+        48000,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     chain.install(1, None);
     chain.order.move_to(2, 0).unwrap();
     run.audio

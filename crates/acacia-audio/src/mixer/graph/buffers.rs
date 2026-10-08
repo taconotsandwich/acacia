@@ -94,7 +94,7 @@ impl BusGraph {
             } else {
                 &self.preparation.buses[index - 1].effects
             };
-            let mut effects = EffectChain::from_config(config, limits, sample_rate);
+            let mut effects = EffectChain::from_config(config, limits, sample_rate, memory)?;
             effects.sync_modulation(&self.buses[index].modulators);
             Ok(BusPreparation {
                 mix,

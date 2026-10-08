@@ -51,15 +51,20 @@ impl Default for EffectChain {
 }
 
 impl EffectChain {
-    pub(crate) fn from_config(config: &[DspEffectConfig], limits: RenderLimits, rate: u32) -> Self {
+    pub(crate) fn from_config(
+        config: &[DspEffectConfig],
+        limits: RenderLimits,
+        rate: u32,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
         let mut chain = Self {
             order: EffectOrder::from_count(config.len()),
             ..Self::default()
         };
         for (slot, config) in chain.slots.iter_mut().zip(config) {
-            *slot = Some(PreparedEffect::from_config(config, limits, rate));
+            *slot = Some(PreparedEffect::from_config(config, limits, rate, memory)?);
         }
-        chain
+        Ok(chain)
     }
 
     /// Run every effect that is not bypassed and time each occupied slot

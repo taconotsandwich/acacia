@@ -43,7 +43,9 @@ fn effects() -> EffectChain {
         &[DspEffectConfig::Gain { gain_db: -3.0 }],
         RenderLimits::new(64, 2),
         48000,
-    );
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let effect = effects.slots[0].as_mut().unwrap();
     effect.replace_automation(0, &mut curve(-39.0, -9.0));
     assert!(effect.set_param(0, (-15.0).into()));

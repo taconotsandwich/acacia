@@ -66,6 +66,7 @@ fn impulse_preparation_resamples_and_reorders_named_channels() {
             RenderLimits::new(8, destination.channels()),
             48_000,
             &destination,
+            &crate::AudioMemory::default(),
         )
         .unwrap();
         verify(effect.processor.as_mut(), &destination);
@@ -76,7 +77,17 @@ fn impulse_preparation_resamples_and_reorders_named_channels() {
         SpeakerLayout::mono(),
         SpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::LowFrequency]).unwrap(),
     ] {
-        assert!(prepare_impulse_clip(&convolution(), &stereo, limits, 48_000, &layout).is_err());
+        assert!(
+            prepare_impulse_clip(
+                &convolution(),
+                &stereo,
+                limits,
+                48_000,
+                &layout,
+                &crate::AudioMemory::default()
+            )
+            .is_err()
+        );
     }
 }
 

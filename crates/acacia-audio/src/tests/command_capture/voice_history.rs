@@ -75,7 +75,9 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
                     }],
                     RenderLimits::new(64, 2),
                     48000,
-                ),
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap(),
                 time_stretch: stretch.then(|| {
                     Box::new(crate::voice::time_stretch::PreparedTimeStretch::new(
                         TimeStretchOptions {

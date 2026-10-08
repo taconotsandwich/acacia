@@ -76,7 +76,7 @@ impl BusGraph {
             bus.volume = db_to_linear(volume_db);
             bus.sidechain_levels.prepare(limits.max_frames, memory)?;
             bus.fade = FadeState::new_instant(bus.volume);
-            bus.effects = EffectChain::from_config(effects, limits, config.sample_rate);
+            bus.effects = EffectChain::from_config(effects, limits, config.sample_rate, memory)?;
             let mut children = layout
                 .routes
                 .iter()

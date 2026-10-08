@@ -150,6 +150,7 @@ impl RecordedGraph {
             .map_err(AudioError::InvalidGraph)?;
         let mut nodes: BTreeMap<_, _> = self.clip_nodes.into_iter().collect();
         let mut renderer = Box::new(graph.0.instantiate_clips(
+            &graphs.memory,
             &mut |id, clip, looping, autoplay| {
                 crate::mixer::state::GraphClip::with_source(
                     clip,

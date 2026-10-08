@@ -109,6 +109,7 @@ impl RecordedVoiceStart {
         channels: u16,
         layout: &crate::SpeakerLayout,
         schedule: &mut crate::clock::deadline::ReplaySchedule,
+        memory: &crate::AudioMemory,
     ) -> Result<VoiceStart, AudioError> {
         let ambisonic = self
             .ambisonic
@@ -125,7 +126,7 @@ impl RecordedVoiceStart {
                 .spatializer
                 .map(super::RecordedSpatializers::prepare)
                 .transpose()?,
-            effects: self.effects.prepare()?,
+            effects: self.effects.prepare(memory)?,
             ambisonic,
             resample_history: crate::PreparedResampleHistory::new(channels)?,
             mix_matrix: self.mix_matrix,
@@ -469,7 +470,9 @@ impl RecordedPlayback {
             RecordedSource::Midi { sampler } => AudioCommand::PlayMidi {
                 voice_id,
                 sampler: sampler.prepare(output_rate, schedule)?,
-                start: self.start.prepare(2, layout, schedule)?,
+                start: self
+                    .start
+                    .prepare(2, layout, schedule, &context.graphs.memory)?,
             },
             RecordedSource::Stream { stream, release } => {
                 let channels = stream.channels;
@@ -479,7 +482,12 @@ impl RecordedPlayback {
                     release: release
                         .map(|release| context.streams.prepare(release))
                         .transpose()?,
-                    start: self.start.prepare(channels, layout, schedule)?,
+                    start: self.start.prepare(
+                        channels,
+                        layout,
+                        schedule,
+                        &context.graphs.memory,
+                    )?,
                 }
             }
             RecordedSource::Graph { graph, replacement } => {
@@ -501,7 +509,12 @@ impl RecordedPlayback {
                 AudioCommand::PlaySourceGraph {
                     voice_id,
                     graph: Box::new(graph),
-                    start: self.start.prepare(channels, layout, schedule)?,
+                    start: self.start.prepare(
+                        channels,
+                        layout,
+                        schedule,
+                        &context.graphs.memory,
+                    )?,
                 }
             }
             RecordedSource::Buffer {
@@ -517,7 +530,12 @@ impl RecordedPlayback {
                     clip_data: samples.into(),
                     clip_sample_rate: sample_rate,
                     clip_channels: channels,
-                    start: self.start.prepare(channels, layout, schedule)?,
+                    start: self.start.prepare(
+                        channels,
+                        layout,
+                        schedule,
+                        &context.graphs.memory,
+                    )?,
                 }
             }
             RecordedSource::Oscillator { options } => {
@@ -525,7 +543,9 @@ impl RecordedPlayback {
                 AudioCommand::PlayOscillator {
                     voice_id,
                     oscillator: options,
-                    start: self.start.prepare(1, layout, schedule)?,
+                    start: self
+                        .start
+                        .prepare(1, layout, schedule, &context.graphs.memory)?,
                 }
             }
             RecordedSource::Granular {
@@ -547,7 +567,9 @@ impl RecordedPlayback {
                 AudioCommand::PlayGranular {
                     voice_id,
                     granular,
-                    start: self.start.prepare(2, layout, schedule)?,
+                    start: self
+                        .start
+                        .prepare(2, layout, schedule, &context.graphs.memory)?,
                 }
             }
         })
