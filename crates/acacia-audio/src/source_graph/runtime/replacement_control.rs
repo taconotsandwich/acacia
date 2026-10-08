@@ -1,15 +1,12 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicU8, Ordering},
-};
+use std::sync::{Arc, atomic::Ordering};
 
-use super::controls::GraphControl;
+use super::{controls::GraphControl, replacement::ReplacementStatus};
 use crate::{AudioError, GraphReplacementState, GraphValue};
 
 pub(crate) struct VoiceGraphControl {
     active: GraphControl,
     pending: Option<GraphControl>,
-    status: Option<Arc<AtomicU8>>,
+    status: Option<Arc<ReplacementStatus>>,
     pub(crate) channels: usize,
 }
 
@@ -35,7 +32,7 @@ impl VoiceGraphControl {
         self.status
             .as_ref()
             .map_or(GraphReplacementState::Idle, |status| {
-                GraphReplacementState::read(status.load(Ordering::Acquire))
+                GraphReplacementState::read(status.value.load(Ordering::Acquire))
             })
     }
 
@@ -64,7 +61,7 @@ impl VoiceGraphControl {
         Ok(())
     }
 
-    pub(crate) fn accept(&mut self, control: GraphControl, status: Arc<AtomicU8>) {
+    pub(crate) fn accept(&mut self, control: GraphControl, status: Arc<ReplacementStatus>) {
         self.pending = Some(control);
         self.status = Some(status);
     }

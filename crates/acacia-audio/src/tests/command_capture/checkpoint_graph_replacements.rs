@@ -141,20 +141,16 @@ fn command_capture_replays_prepared_graph_replacements_including_unreclaimed_com
                 .unwrap();
             old.control.take();
             new.control.take();
-            let mut graph = GraphVoice::new(old);
+            let mut graph = GraphVoice::new(old).unwrap();
             graph
-                .replace(Box::new(GraphReplacement::new(
-                    new,
-                    5,
-                    Fade::linear(7.0 / 48000.0),
-                )))
+                .replace(GraphReplacement::new(new, 5, Fade::linear(7.0 / 48000.0)).unwrap())
                 .unwrap();
             for at in 0..before {
                 graph.sample(at, 0.731);
             }
             let command = AudioCommand::PlaySourceGraph {
                 voice_id: VoiceId(71),
-                graph: Box::new(graph),
+                graph,
                 start: VoiceStart::default(),
             };
             let capture = if checkpoint {

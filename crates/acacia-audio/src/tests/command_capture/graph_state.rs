@@ -52,7 +52,7 @@ fn oscillator(waveform: Waveform) -> SourceGraphDefinition {
     definition
 }
 
-fn round_trip(source: &SourceGraph, mut original: GraphRenderer) {
+fn round_trip(source: &SourceGraph, original: &mut GraphRenderer) {
     for sample in 0..271 {
         original.sample(sample, 0.791);
     }
@@ -110,7 +110,7 @@ fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect(
         let source = prepare(&oscillator(waveform));
         round_trip(
             &source,
-            source
+            &mut source
                 .0
                 .instantiate(None, &crate::AudioMemory::default())
                 .unwrap(),
@@ -134,7 +134,7 @@ fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect(
         let source = prepare(&definition);
         round_trip(
             &source,
-            source
+            &mut source
                 .0
                 .instantiate(None, &crate::AudioMemory::default())
                 .unwrap(),
@@ -201,7 +201,7 @@ fn command_capture_graph_history_preserves_typed_delays_hold_and_trigger_phase()
     let source = prepare(&definition);
     round_trip(
         &source,
-        source
+        &mut source
             .0
             .instantiate(None, &crate::AudioMemory::default())
             .unwrap(),
@@ -240,7 +240,7 @@ fn command_capture_graph_history_preserves_fractional_clips_grains_and_tail_drai
         let source = prepare(&definition);
         round_trip(
             &source,
-            source
+            &mut source
                 .0
                 .instantiate(None, &crate::AudioMemory::default())
                 .unwrap(),
@@ -253,7 +253,7 @@ fn command_capture_graph_history_preserves_fractional_clips_grains_and_tail_drai
             draining.sample(sample, 1.0);
         }
         draining.begin_tail();
-        round_trip(&source, draining);
+        round_trip(&source, &mut draining);
     }
 }
 
@@ -273,7 +273,7 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
             voice_id: VoiceId(41),
-            graph: Box::new(GraphVoice::new(renderer)),
+            graph: GraphVoice::new(renderer).unwrap(),
             start: VoiceStart::default(),
         })
         .unwrap();
@@ -308,7 +308,7 @@ fn command_capture_graph_history_preserves_pending_controls_without_releasing_cr
         Err(DspSnapshotError::Unsupported)
     ));
     renderer.prepare_capture();
-    round_trip(&source, renderer);
+    round_trip(&source, &mut renderer);
 }
 
 #[cfg(feature = "wav")]
@@ -372,7 +372,7 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
             voice_id: VoiceId(41),
-            graph: Box::new(GraphVoice::new(Box::new(renderer))),
+            graph: GraphVoice::new(renderer).unwrap(),
             start: VoiceStart::default(),
         })
         .unwrap();

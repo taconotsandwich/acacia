@@ -26,9 +26,7 @@ impl AudioState {
             let renderer = self.prepare_graph(graph)?;
             return Ok(AudioCommand::PlaySourceGraph {
                 voice_id,
-                graph: Box::new(crate::source_graph::runtime::replacement::GraphVoice::new(
-                    renderer,
-                )),
+                graph: crate::source_graph::runtime::replacement::GraphVoice::new(renderer)?,
                 start,
             });
         }
@@ -121,7 +119,7 @@ impl AudioState {
             .as_mut()
             .expect("new graph controller")
             .bind_capture(Arc::clone(&self.command_capture), Arc::clone(&self.clock));
-        Ok(Box::new(renderer))
+        Ok(renderer)
     }
 
     fn stream_driver(&mut self) -> Result<Arc<crate::stream::worker::StreamDriver>, AudioError> {

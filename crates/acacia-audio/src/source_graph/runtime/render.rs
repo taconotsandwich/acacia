@@ -252,7 +252,7 @@ fn execute(
         }
         NodeState::TriggerMerge => Sample::Trigger((0..node.inputs.len()).any(trigger)),
         NodeState::TriggerGate => Sample::Trigger(trigger(0) && trigger(1)),
-        NodeState::SampleHold(value) => {
+        NodeState::SampleHold { value, .. } => {
             if trigger(1) {
                 **value = read(0, **value);
             }

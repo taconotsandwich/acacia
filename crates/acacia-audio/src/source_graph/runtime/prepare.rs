@@ -1,7 +1,12 @@
 use super::super::{GraphLayout, SourceGraphOptions};
 use super::*;
 
-type ClipFactory<'a> = dyn FnMut(u32, &AudioClip, bool, bool) -> Result<crate::mixer::state::GraphClip, crate::AudioError>
+type ClipFactory<'a> = dyn FnMut(
+        u32,
+        &AudioClip,
+        bool,
+        bool,
+    ) -> Result<Box<crate::mixer::state::GraphClip>, crate::AudioError>
     + 'a;
 
 #[derive(Debug)]
@@ -198,7 +203,7 @@ impl Program {
         self: &Arc<Self>,
         streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
         memory: &crate::AudioMemory,
-    ) -> Result<GraphRenderer, crate::AudioError> {
+    ) -> Result<Box<GraphRenderer>, crate::AudioError> {
         self.instantiate_clips(memory, &mut |_, clip, looping, autoplay| {
             crate::mixer::state::GraphClip::new(clip, self.rate, looping, autoplay, streams, memory)
         })
@@ -208,7 +213,11 @@ impl Program {
         self: &Arc<Self>,
         memory: &crate::AudioMemory,
         clips: &mut ClipFactory<'_>,
-    ) -> Result<GraphRenderer, crate::AudioError> {
+    ) -> Result<Box<GraphRenderer>, crate::AudioError> {
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            size_of::<GraphRenderer>() as u64,
+        )?;
         let nodes = DspBuffer::try_from_fn(self.nodes.len(), memory, |index| {
             let node = &self.nodes[index];
             Ok(Node {
@@ -237,7 +246,7 @@ impl Program {
             &self.layout.inputs,
             memory,
         )?;
-        Ok(GraphRenderer {
+        Ok(Box::new(GraphRenderer {
             program: Arc::clone(self),
             recording_assets: super::GraphAssets::new(self, &nodes, memory)?,
             id: control.id,
@@ -256,7 +265,8 @@ impl Program {
             tail_remaining: None,
             pending,
             control: Some(control),
-        })
+            _storage: storage,
+        }))
     }
 }
 
@@ -284,14 +294,14 @@ fn node_state(
             looping,
             autoplay,
             ..
-        } => NodeState::Clip(Box::new(
-            prepare_clip(id, &clips[clip], *looping, *autoplay).map_err(|error| match error {
+        } => NodeState::Clip(prepare_clip(id, &clips[clip], *looping, *autoplay).map_err(
+            |error| match error {
                 crate::AudioError::NoVoiceSlot
                 | crate::AudioError::CommandQueueFull
                 | crate::AudioError::MemoryBudget { .. } => error,
                 _ => fail(error.to_string()),
-            })?,
-        )),
+            },
+        )?),
         Kind::Granular {
             clip,
             options,
@@ -357,6 +367,13 @@ fn node_state(
         },
         Kind::TriggerMerge { .. } => NodeState::TriggerMerge,
         Kind::TriggerGate => NodeState::TriggerGate,
-        Kind::SampleHold { initial } => NodeState::SampleHold(Box::new((*initial).into())),
+        Kind::SampleHold { initial } => {
+            let storage =
+                memory.reserve(crate::AudioMemoryCategory::Dsp, size_of::<Sample>() as u64)?;
+            NodeState::SampleHold {
+                value: Box::new((*initial).into()),
+                _storage: storage,
+            }
+        }
     })
 }

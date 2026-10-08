@@ -149,31 +149,33 @@ impl RecordedGraph {
             .prepare(rate, self.options, |name| clips.get(name).cloned())
             .map_err(AudioError::InvalidGraph)?;
         let mut nodes: BTreeMap<_, _> = self.clip_nodes.into_iter().collect();
-        let mut renderer = Box::new(graph.0.instantiate_clips(
-            &graphs.memory,
-            &mut |id, clip, looping, autoplay| {
-                crate::mixer::state::GraphClip::with_source(
-                    clip,
-                    rate,
-                    looping,
-                    autoplay,
-                    &graphs.memory,
-                    || {
-                        Ok(match &clip.data {
-                            AudioClipData::Buffer(samples) => {
-                                crate::mixer::state::VoiceSampleSource::Buffer(Arc::clone(samples))
-                            }
-                            AudioClipData::Streaming { .. } => nodes
-                                .remove(&id)
-                                .ok_or_else(|| {
-                                    super::replay::invalid("missing recorded graph node source")
-                                })?
-                                .prepare(streams)?,
-                        })
-                    },
-                )
-            },
-        )?);
+        let mut renderer =
+            graph
+                .0
+                .instantiate_clips(&graphs.memory, &mut |id, clip, looping, autoplay| {
+                    crate::mixer::state::GraphClip::with_source(
+                        clip,
+                        rate,
+                        looping,
+                        autoplay,
+                        &graphs.memory,
+                        || {
+                            Ok(match &clip.data {
+                                AudioClipData::Buffer(samples) => {
+                                    crate::mixer::state::VoiceSampleSource::Buffer(Arc::clone(
+                                        samples,
+                                    ))
+                                }
+                                AudioClipData::Streaming { .. } => nodes
+                                    .remove(&id)
+                                    .ok_or_else(|| {
+                                        super::replay::invalid("missing recorded graph node source")
+                                    })?
+                                    .prepare(streams)?,
+                            })
+                        },
+                    )
+                })?;
         if !nodes.is_empty() {
             return Err(super::replay::invalid("unused recorded graph node source"));
         }
@@ -236,11 +238,11 @@ impl RecordedGraphReplacement {
         self.validate(rate)?;
         Ok(AudioCommand::ReplaceSourceGraph {
             voice_id: self.voice_id,
-            replacement: Box::new(GraphReplacement::new(
+            replacement: GraphReplacement::new(
                 self.graph.prepare(rate, graphs, streams)?,
                 self.at,
                 self.fade,
-            )),
+            )?,
         })
     }
 }

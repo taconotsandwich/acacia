@@ -2,7 +2,7 @@ use super::{RecordedFade, RecordedGraph, graph::BorrowedGraph};
 use crate::source_graph::runtime::replacement::{GraphReplacement, GraphVoice};
 use crate::{AudioError, Fade, GraphReplacementState};
 use serde::{Deserialize, Serialize};
-use std::sync::{Arc, atomic::AtomicU8};
+use std::sync::atomic::Ordering;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedGraphReplacementState<G = Box<RecordedGraph>> {
@@ -78,19 +78,22 @@ impl RecordedGraphReplacementState {
         graphs: &mut super::graph_replay::GraphReplayRegistry,
         streams: &mut super::stream::StreamReplayRegistry,
     ) -> Result<Box<GraphReplacement>, AudioError> {
-        let replacement = Box::new(GraphReplacement {
-            renderer: self.graph.prepare(rate, graphs, streams)?,
-            status: Arc::new(AtomicU8::new(if self.started {
+        let mut replacement = GraphReplacement::new(
+            self.graph.prepare(rate, graphs, streams)?,
+            self.at,
+            self.requested_fade,
+        )?;
+        replacement.status.value.store(
+            if self.started {
                 GraphReplacementState::Active as u8
             } else {
                 GraphReplacementState::Pending as u8
-            })),
-            at: self.at,
-            requested_fade: self.requested_fade,
-            fade: self.fade.prepare(),
-            started: self.started,
-            complete: self.complete,
-        });
+            },
+            Ordering::Release,
+        );
+        replacement.fade = self.fade.prepare();
+        replacement.started = self.started;
+        replacement.complete = self.complete;
         if !replacement.has_valid_history() {
             return Err(super::replay::invalid(
                 "graph replacement completion disagrees with its tail",

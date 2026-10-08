@@ -49,7 +49,7 @@ fn renderer(rate: u32) -> (Box<GraphRenderer>, StreamingVoiceProducer) {
         )
         .unwrap();
     renderer.control.take();
-    (Box::new(renderer), producer)
+    (renderer, producer)
 }
 
 #[test]
@@ -61,18 +61,15 @@ fn command_capture_checkpoint_preserves_both_streaming_graphs_across_repeated_ca
         run.audio
             .try_send(AudioCommand::PlaySourceGraph {
                 voice_id: VoiceId(71),
-                graph: Box::new(GraphVoice::new(old)),
+                graph: GraphVoice::new(old).unwrap(),
                 start: VoiceStart::default(),
             })
             .unwrap();
         run.audio
             .try_send(AudioCommand::ReplaceSourceGraph {
                 voice_id: VoiceId(71),
-                replacement: Box::new(GraphReplacement::new(
-                    new,
-                    1000,
-                    Fade::ease_in(601.0 / 48000.0),
-                )),
+                replacement: GraphReplacement::new(new, 1000, Fade::ease_in(601.0 / 48000.0))
+                    .unwrap(),
             })
             .unwrap();
         run.render(before);

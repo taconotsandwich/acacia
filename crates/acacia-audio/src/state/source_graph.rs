@@ -41,9 +41,8 @@ impl AudioState {
         }
         let mut renderer = self.prepare_graph(graph)?;
         let control = renderer.control.take().expect("prepared graph control");
-        let replacement = Box::new(
-            crate::source_graph::runtime::replacement::GraphReplacement::new(renderer, at, fade),
-        );
+        let replacement =
+            crate::source_graph::runtime::replacement::GraphReplacement::new(renderer, at, fade)?;
         let status = std::sync::Arc::clone(&replacement.status);
         self.try_send(crate::AudioCommand::ReplaceSourceGraph {
             voice_id: voice,

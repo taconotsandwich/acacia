@@ -119,3 +119,120 @@ fn captured_graph_assets_keep_their_budget_after_the_renderer_is_released() {
     drop(consumer);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn graph_voice_and_replacement_boxes_refuse_before_allocation_and_release_preparation() {
+    use replacement::{GraphReplacement, GraphVoice, ReplacementStatus};
+    let graph = program();
+    let memory = AudioMemory::default();
+    for (voice, extra) in [
+        (true, size_of::<GraphVoice>() - 1),
+        (false, size_of::<GraphReplacement>() - 1),
+        (
+            false,
+            size_of::<GraphReplacement>() + crate::memory::arc_storage_bytes::<ReplacementStatus>()
+                - 1,
+        ),
+    ] {
+        memory.set_limit(None, u64::MAX).unwrap();
+        let renderer = graph.0.instantiate(None, &memory).unwrap();
+        let retained = memory.usage(None).reserved_bytes;
+        memory.set_limit(None, retained + extra as u64).unwrap();
+        let operations = measure_memory_operations(|| {
+            if voice {
+                assert!(matches!(
+                    GraphVoice::new(renderer),
+                    Err(AudioError::MemoryBudget { .. })
+                ));
+            } else {
+                assert!(matches!(
+                    GraphReplacement::new(renderer, 0, crate::Fade::NONE),
+                    Err(AudioError::MemoryBudget { .. })
+                ));
+            }
+        });
+        assert_eq!(operations.allocations, 0);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+    memory.set_limit(None, u64::MAX).unwrap();
+    let renderer = graph.0.instantiate(None, &memory).unwrap();
+    let retained = memory.usage(None).reserved_bytes;
+    let voice = GraphVoice::new(renderer).unwrap();
+    assert_eq!(
+        memory.usage(None).reserved_bytes,
+        retained + size_of::<GraphVoice>() as u64
+    );
+    drop(voice);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn graph_replacement_status_budget_follows_the_final_control_or_playback_owner() {
+    use replacement::{GraphReplacement, ReplacementStatus};
+    use std::sync::atomic::Ordering;
+    let graph = program();
+    let memory = AudioMemory::default();
+    let status_bytes = crate::memory::arc_storage_bytes::<ReplacementStatus>() as u64;
+    for drop_control_first in [false, true] {
+        let renderer = graph.0.instantiate(None, &memory).unwrap();
+        let retained = memory.usage(None).reserved_bytes;
+        let replacement = GraphReplacement::new(renderer, 17, crate::Fade::NONE).unwrap();
+        assert_eq!(
+            memory.usage(None).reserved_bytes,
+            retained + size_of::<GraphReplacement>() as u64 + status_bytes
+        );
+        let control = Arc::clone(&replacement.status);
+        assert_eq!(
+            control.value.load(Ordering::Acquire),
+            crate::GraphReplacementState::Pending as u8
+        );
+        if drop_control_first {
+            drop(control);
+            assert_eq!(
+                memory.usage(None).reserved_bytes,
+                retained + size_of::<GraphReplacement>() as u64 + status_bytes
+            );
+            drop(replacement);
+        } else {
+            drop(replacement);
+            assert_eq!(memory.usage(None).reserved_bytes, status_bytes);
+            assert_eq!(
+                control.value.load(Ordering::Acquire),
+                crate::GraphReplacementState::Rejected as u8
+            );
+            drop(control);
+        }
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+}
+
+#[test]
+fn graph_clip_box_admission_precedes_source_factory_and_failed_open_releases_storage() {
+    use crate::mixer::state::GraphClip;
+    let clip = AudioClip::buffered(vec![0.3; 73].into(), 24_000, 1, 73, 73.0 / 24_000.0);
+    let memory = AudioMemory::default();
+    memory
+        .set_limit(None, size_of::<GraphClip>() as u64 - 1)
+        .unwrap();
+    let operations = measure_memory_operations(|| {
+        assert!(matches!(
+            GraphClip::with_source(&clip, 48_000, false, true, &memory, || panic!(
+                "source opened without budget"
+            )),
+            Err(AudioError::MemoryBudget { .. })
+        ));
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    memory.set_limit(None, u64::MAX).unwrap();
+    let mut opened = false;
+    assert!(matches!(
+        GraphClip::with_source(&clip, 48_000, false, true, &memory, || {
+            opened = true;
+            Err(AudioError::CommandQueueFull)
+        }),
+        Err(AudioError::CommandQueueFull)
+    ));
+    assert!(opened);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}

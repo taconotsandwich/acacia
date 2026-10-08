@@ -46,7 +46,9 @@ impl<'a> SavedNode<BorrowedSampleBits<'a>> {
             NodeState::Delay(_) => return Err(DspSnapshotError::Unsupported),
             NodeState::OnStart(value) => Self::OnStart(*value),
             NodeState::Interval { phase, .. } => Self::Interval(*phase),
-            NodeState::SampleHold(value) => Self::SampleHold(values::SavedSample::capture(value)),
+            NodeState::SampleHold { value, .. } => {
+                Self::SampleHold(values::SavedSample::capture(value))
+            }
             _ => Self::Stateless,
         })
     }
@@ -139,7 +141,7 @@ impl SavedNode {
                     period,
                 },
             ) if (0.0..=*period).contains(&phase) => *target = phase,
-            (Self::SampleHold(value), NodeState::SampleHold(target)) => {
+            (Self::SampleHold(value), NodeState::SampleHold { value: target, .. }) => {
                 **target = value.prepare(target)?
             }
             (

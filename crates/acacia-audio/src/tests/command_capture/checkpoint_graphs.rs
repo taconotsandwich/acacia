@@ -205,7 +205,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
         run.audio
             .try_send(AudioCommand::PlaySourceGraph {
                 voice_id: VoiceId(71),
-                graph: Box::new(GraphVoice::new(Box::new(renderer))),
+                graph: GraphVoice::new(renderer).unwrap(),
                 start: VoiceStart {
                     playback_rate: 0.719,
                     ..Default::default()
@@ -293,7 +293,7 @@ fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
             voice_id: VoiceId(71),
-            graph: Box::new(GraphVoice::new(Box::new(renderer))),
+            graph: GraphVoice::new(renderer).unwrap(),
             start: VoiceStart {
                 playback_rate: 0.719,
                 ..Default::default()

@@ -13,7 +13,7 @@ fn command_capture_checkpoint_orders_graph_inputs_against_concurrent_capture_sta
         run.audio
             .try_send(AudioCommand::PlaySourceGraph {
                 voice_id: VoiceId(99),
-                graph: Box::new(GraphVoice::new(renderer)),
+                graph: GraphVoice::new(renderer).unwrap(),
                 start: VoiceStart::default(),
             })
             .unwrap();
@@ -65,7 +65,7 @@ fn command_capture_graph_history_skips_recorded_controls_already_applied_before_
     run.audio
         .try_send(AudioCommand::PlaySourceGraph {
             voice_id: VoiceId(99),
-            graph: Box::new(GraphVoice::new(renderer)),
+            graph: GraphVoice::new(renderer).unwrap(),
             start: VoiceStart::default(),
         })
         .unwrap();
@@ -234,7 +234,7 @@ fn command_capture_replays_graph_commands_with_preexisting_pending_controls() {
         run.audio
             .try_send(AudioCommand::PlaySourceGraph {
                 voice_id: VoiceId(99),
-                graph: Box::new(GraphVoice::new(renderer)),
+                graph: GraphVoice::new(renderer).unwrap(),
                 start: VoiceStart::default(),
             })
             .unwrap();

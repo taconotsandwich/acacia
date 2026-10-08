@@ -354,9 +354,7 @@ fn command_capture_graph_stream_queue_failure_detaches_before_retry() {
     let command = AudioCommand::PlaySourceGraph {
         voice_id: VoiceId(91),
         start: VoiceStart::default(),
-        graph: Box::new(crate::source_graph::runtime::replacement::GraphVoice::new(
-            renderer,
-        )),
+        graph: crate::source_graph::runtime::replacement::GraphVoice::new(renderer).unwrap(),
     };
     let returned = run.audio.try_send(command).unwrap_err();
     capture.stop();

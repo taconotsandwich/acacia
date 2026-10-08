@@ -108,7 +108,7 @@ fn command_capture_checkpoint_restores_pending_graph_history_and_assets() {
     );
     let mut renderer = run.audio.prepare_graph(&source).unwrap();
     renderer.control.take();
-    let mut graph = GraphVoice::new(renderer);
+    let mut graph = GraphVoice::new(renderer).unwrap();
     for at in 0..131 {
         graph.sample(at, 0.7);
     }
@@ -118,7 +118,7 @@ fn command_capture_checkpoint_restores_pending_graph_history_and_assets() {
         ActiveVoice::from_prepared(
             AudioCommand::PlaySourceGraph {
                 voice_id: VoiceId(90),
-                graph: Box::new(graph),
+                graph,
                 start: VoiceStart {
                     start_at: Some(80.into()),
                     ..Default::default()

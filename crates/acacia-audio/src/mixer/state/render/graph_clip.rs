@@ -11,6 +11,7 @@ pub(crate) struct GraphClip {
     scratch: RenderScratch,
     sample_rate: u32,
     playing: bool,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl GraphClip {
@@ -21,7 +22,7 @@ impl GraphClip {
         autoplay: bool,
         streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
         memory: &crate::AudioMemory,
-    ) -> Result<Self, AudioError> {
+    ) -> Result<Box<Self>, AudioError> {
         Self::with_source(clip, sample_rate, looping, autoplay, memory, || {
             Ok(match &clip.data {
                 AudioClipData::Buffer(data) => VoiceSampleSource::Buffer(Arc::clone(data)),
@@ -50,8 +51,9 @@ impl GraphClip {
         autoplay: bool,
         memory: &crate::AudioMemory,
         source: impl FnOnce() -> Result<VoiceSampleSource, AudioError>,
-    ) -> Result<Self, AudioError> {
+    ) -> Result<Box<Self>, AudioError> {
         crate::state::validate_clip(clip, sample_rate)?;
+        let storage = memory.reserve(crate::AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
         let scratch = RenderScratch::new(RenderLimits::new(1, usize::from(clip.channels)), memory)?;
         let default_mix_matrix = crate::ChannelMixMatrix::for_layouts(
             &clip.speaker_layout()?,
@@ -73,12 +75,13 @@ impl GraphClip {
             sample_rate,
             4.0,
         );
-        Ok(Self {
+        Ok(Box::new(Self {
             voice,
             scratch,
             sample_rate,
             playing: autoplay,
-        })
+            _storage: storage,
+        }))
     }
 
     pub(crate) fn recording_source(&self) -> &VoiceSampleSource {

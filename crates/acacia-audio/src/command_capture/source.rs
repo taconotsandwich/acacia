@@ -495,7 +495,7 @@ impl RecordedPlayback {
                     graph.prepare(output_rate, &mut context.graphs, &mut context.streams)?;
                 let channels = renderer.channels() as u16;
                 let mut graph =
-                    crate::source_graph::runtime::replacement::GraphVoice::new(renderer);
+                    crate::source_graph::runtime::replacement::GraphVoice::new(renderer)?;
                 if let Some(replacement) = replacement {
                     let replacement = replacement.prepare(
                         output_rate,
@@ -508,7 +508,7 @@ impl RecordedPlayback {
                 }
                 AudioCommand::PlaySourceGraph {
                     voice_id,
-                    graph: Box::new(graph),
+                    graph,
                     start: self.start.prepare(
                         channels,
                         layout,

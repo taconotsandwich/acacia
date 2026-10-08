@@ -4,17 +4,25 @@ use std::sync::{
 };
 
 use super::{GraphRenderer, controls::GraphControl};
-use crate::{Fade, GraphReplacementState, voice::fade::FadeState};
+use crate::memory::{MemoryReservation, arc_storage_bytes};
+use crate::{AudioError, Fade, GraphReplacementState, voice::fade::FadeState};
+
+#[derive(Debug)]
+pub(crate) struct ReplacementStatus {
+    pub(crate) value: AtomicU8,
+    _storage: MemoryReservation,
+}
 
 #[derive(Debug)]
 pub struct GraphReplacement {
     pub(crate) renderer: Box<GraphRenderer>,
-    pub(crate) status: Arc<AtomicU8>,
+    pub(crate) status: Arc<ReplacementStatus>,
     pub(crate) at: u64,
     pub(crate) requested_fade: Fade,
     pub(crate) fade: FadeState,
     pub(crate) started: bool,
     pub(crate) complete: bool,
+    _storage: MemoryReservation,
 }
 
 impl GraphReplacement {
@@ -24,21 +32,35 @@ impl GraphReplacement {
             && (!self.started || self.fade.active || self.renderer.tail_remaining.is_some())
     }
 
-    pub(crate) fn new(renderer: Box<GraphRenderer>, at: u64, fade: Fade) -> Self {
+    pub(crate) fn new(
+        renderer: Box<GraphRenderer>,
+        at: u64,
+        fade: Fade,
+    ) -> Result<Box<Self>, AudioError> {
+        let storage = renderer
+            ._storage
+            .reserve_additional(size_of::<Self>() as u64)?;
+        let status_storage =
+            storage.reserve_additional(arc_storage_bytes::<ReplacementStatus>() as u64)?;
         let duration = fade.duration_samples(renderer.sample_rate());
-        Self {
+        Ok(Box::new(Self {
             renderer,
             at,
             requested_fade: fade,
-            status: Arc::new(AtomicU8::new(GraphReplacementState::Pending as u8)),
+            status: Arc::new(ReplacementStatus {
+                value: AtomicU8::new(GraphReplacementState::Pending as u8),
+                _storage: status_storage,
+            }),
             fade: FadeState::new_fade_in(duration, fade.shape),
             started: false,
             complete: false,
-        }
+            _storage: storage,
+        }))
     }
 
     pub(crate) fn reject(&self) {
         self.status
+            .value
             .store(GraphReplacementState::Rejected as u8, Ordering::Release);
     }
 }
@@ -58,6 +80,7 @@ pub struct GraphVoice {
     current: Box<GraphRenderer>,
     replacement: Option<Box<GraphReplacement>>,
     pub(crate) control: Option<GraphControl>,
+    _storage: MemoryReservation,
 }
 
 impl GraphVoice {
@@ -85,12 +108,16 @@ impl GraphVoice {
         )
     }
 
-    pub(crate) fn new(mut renderer: Box<GraphRenderer>) -> Self {
-        Self {
+    pub(crate) fn new(mut renderer: Box<GraphRenderer>) -> Result<Box<Self>, AudioError> {
+        let storage = renderer
+            ._storage
+            .reserve_additional(size_of::<Self>() as u64)?;
+        Ok(Box::new(Self {
             control: renderer.control.take(),
             current: renderer,
             replacement: None,
-        }
+            _storage: storage,
+        }))
     }
 
     pub(crate) fn sample_rate(&self) -> u32 {
@@ -143,6 +170,7 @@ impl GraphVoice {
             replacement.started = true;
             replacement
                 .status
+                .value
                 .store(GraphReplacementState::Active as u8, Ordering::Release);
         }
         let weight = replacement.fade.advance();
@@ -172,6 +200,7 @@ impl GraphVoice {
         let retired = self.replacement.take().expect("completed replacement");
         retired
             .status
+            .value
             .store(GraphReplacementState::Complete as u8, Ordering::Release);
         Some(retired)
     }

@@ -1,5 +1,5 @@
 use super::{GraphError, GraphSignal, GraphValue, SourceGraphDefinition, SourceGraphNodeKind};
-use crate::memory::buffer::DspBuffer;
+use crate::memory::{MemoryReservation, buffer::DspBuffer};
 use crate::{AudioClip, DspEffect, GraphMath};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -112,7 +112,10 @@ enum NodeState {
     },
     TriggerMerge,
     TriggerGate,
-    SampleHold(Box<Sample>),
+    SampleHold {
+        value: Box<Sample>,
+        _storage: MemoryReservation,
+    },
 }
 
 /// All buffers and processors are constructed off the render thread. Every
@@ -137,6 +140,7 @@ pub struct GraphRenderer {
     tail_remaining: Option<u64>,
     pub(crate) pending: controls::PendingControls,
     pub(crate) control: Option<controls::GraphControl>,
+    _storage: MemoryReservation,
 }
 
 fn finite(value: f32) -> f32 {
