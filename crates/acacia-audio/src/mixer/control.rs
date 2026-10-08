@@ -5,6 +5,7 @@ use super::topology::GraphLayout;
 use crate::config::db_to_linear;
 use crate::dsp::chain::MAX_EFFECTS;
 use crate::dsp::{DspEffect, DspEffectKind};
+use crate::memory::{MemoryReservation, buffer::DspBuffer};
 use crate::state::command_sink::CommandSink;
 use crate::{AudioCommand, AudioConfig, AudioError, AudioState, BusId, Fade, VcaId};
 use acacia_ecs::Resource;
@@ -47,6 +48,7 @@ pub struct BusInfo {
     onset: Option<Arc<crate::analysis::OnsetShared>>,
     #[cfg(feature = "wav")]
     capture: Option<super::capture::CaptureHandle>,
+    _path_storage: MemoryReservation,
 }
 
 impl BusInfo {
@@ -80,6 +82,7 @@ pub struct VcaInfo {
     pub id: VcaId,
     pub name: String,
     pub volume: f32,
+    _name_storage: MemoryReservation,
 }
 
 pub struct AudioMixer {
@@ -92,10 +95,10 @@ pub struct AudioMixer {
     physical_voices: usize,
     compensation: Option<Arc<super::compensation::CompensationMeter>>,
     clock: Arc<crate::DspClock>,
-    buses: Box<[BusInfo]>,
-    vcas: Box<[VcaInfo]>,
+    buses: DspBuffer<BusInfo>,
+    vcas: DspBuffer<VcaInfo>,
     layout: GraphLayout,
-    send_automation: Box<[crate::clock::automation::AutomationTrack]>,
+    send_automation: DspBuffer<crate::clock::automation::AutomationTrack>,
     sender: CommandSink,
     resources: RenderResources,
 }
@@ -141,68 +144,68 @@ impl AudioMixer {
                 }
             }
         };
-        let buses = layout
-            .routes
-            .iter()
-            .enumerate()
-            .map(|(index, route)| {
-                let (path, volume, effects) = if index == 0 {
-                    ("Master", config.master.volume_db, &config.master.effects)
-                } else {
-                    let bus = &config.buses[index - 1];
-                    (bus.name.as_str(), bus.volume_db, &bus.effects)
-                };
-                let mut controls = std::array::from_fn(|_| None);
-                for (control, config) in controls.iter_mut().zip(effects) {
-                    let processor = config.build(
-                        resources.limits.max_frames,
-                        resources.limits.out_channels,
-                        resources.sample_rate,
-                        &state.memory(),
-                    )?;
-                    *control = Some(EffectControl::from_effect(
-                        processor.as_ref(),
-                        &state.memory(),
-                    )?);
-                }
-                Ok(BusInfo {
-                    automation: Default::default(),
-                    id: route.id,
-                    path: path.into(),
-                    parent: route.parent.map(|p| layout.routes[p as usize].id),
-                    vca: route.vca.map(|vca| VcaId(u32::from(vca))),
-                    volume: db_to_linear(volume),
-                    muted: false,
-                    soloed: false,
-                    paused: false,
-                    modulators: [None; crate::MAX_MODULATORS],
-                    effect_order: crate::dsp::chain::EffectOrder::from_count(effects.len()),
-                    effects: controls,
-                    meter: Arc::clone(&resources.meters[index]),
-                    pcm: std::array::from_fn(|_| None),
-                    #[cfg(feature = "analysis")]
-                    spectrum: None,
-                    #[cfg(feature = "analysis")]
-                    constant_q: None,
-                    loudness: None,
-                    envelope: None,
-                    #[cfg(feature = "analysis")]
-                    onset: None,
-                    #[cfg(feature = "wav")]
-                    capture: None,
-                })
+        let memory = state.memory();
+        let buses = DspBuffer::try_from_fn(layout.routes.len(), &memory, |index| {
+            let route = &layout.routes[index];
+            let (path, volume, effects) = if index == 0 {
+                ("Master", config.master.volume_db, &config.master.effects)
+            } else {
+                let bus = &config.buses[index - 1];
+                (bus.name.as_str(), bus.volume_db, &bus.effects)
+            };
+            let path_storage =
+                memory.reserve(crate::AudioMemoryCategory::Dsp, path.len() as u64)?;
+            let mut controls = std::array::from_fn(|_| None);
+            for (control, config) in controls.iter_mut().zip(effects) {
+                let processor = config.build(
+                    resources.limits.max_frames,
+                    resources.limits.out_channels,
+                    resources.sample_rate,
+                    &state.memory(),
+                )?;
+                *control = Some(EffectControl::from_effect(
+                    processor.as_ref(),
+                    &state.memory(),
+                )?);
+            }
+            Ok(BusInfo {
+                automation: Default::default(),
+                id: route.id,
+                path: path.into(),
+                parent: route.parent.map(|p| layout.routes[p as usize].id),
+                vca: route.vca.map(|vca| VcaId(u32::from(vca))),
+                volume: db_to_linear(volume),
+                muted: false,
+                soloed: false,
+                paused: false,
+                modulators: [None; crate::MAX_MODULATORS],
+                effect_order: crate::dsp::chain::EffectOrder::from_count(effects.len()),
+                effects: controls,
+                meter: Arc::clone(&resources.meters[index]),
+                pcm: std::array::from_fn(|_| None),
+                #[cfg(feature = "analysis")]
+                spectrum: None,
+                #[cfg(feature = "analysis")]
+                constant_q: None,
+                loudness: None,
+                envelope: None,
+                #[cfg(feature = "analysis")]
+                onset: None,
+                #[cfg(feature = "wav")]
+                capture: None,
+                _path_storage: path_storage,
             })
-            .collect::<Result<Box<[_]>, AudioError>>()?;
-        let vcas = config
-            .vcas
-            .iter()
-            .enumerate()
-            .map(|(index, vca)| VcaInfo {
+        })?;
+        let vcas = DspBuffer::try_from_fn(config.vcas.len(), &memory, |index| {
+            let vca = &config.vcas[index];
+            let storage = memory.reserve(crate::AudioMemoryCategory::Dsp, vca.name.len() as u64)?;
+            Ok(VcaInfo {
                 id: VcaId(index as u32),
                 name: vca.name.clone(),
                 volume: db_to_linear(vca.volume_db),
+                _name_storage: storage,
             })
-            .collect();
+        })?;
         #[allow(unused_mut)]
         let mut mixer = Self {
             memory: state.memory(),
@@ -216,9 +219,9 @@ impl AudioMixer {
             clock: state.clock_handle(),
             buses,
             vcas,
-            send_automation: (0..layout.sends.len())
-                .map(|_| Default::default())
-                .collect(),
+            send_automation: DspBuffer::try_from_fn(layout.sends.len(), &memory, |_| {
+                Ok(Default::default())
+            })?,
             layout,
             sender: state.command_sink(),
             resources,
@@ -378,3 +381,7 @@ mod snapshots;
 mod spectrum;
 #[cfg(feature = "convolution")]
 pub(crate) use impulse_response::audio_impulse_response_update;
+
+#[cfg(test)]
+#[path = "../tests/mixer/control_memory.rs"]
+mod memory_tests;
