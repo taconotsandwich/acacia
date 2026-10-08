@@ -495,6 +495,7 @@ fn dotnet_boot_config_cache_busts_wasm_and_keeps_loader_js_names_plain() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("dotnet.native.wasm"), "wasm").unwrap();
     std::fs::write(dir.path().join("dotnet.native.js"), "native-js").unwrap();
+    std::fs::write(dir.path().join("dotnet.native.worker.mjs"), "worker-js").unwrap();
     std::fs::write(dir.path().join("dotnet.runtime.js"), "runtime-js").unwrap();
     std::fs::write(dir.path().join("dotnet.diagnostics.js"), "diagnostics-js").unwrap();
     std::fs::write(dir.path().join("GameAssembly.dll"), "assembly").unwrap();
@@ -504,10 +505,12 @@ fn dotnet_boot_config_cache_busts_wasm_and_keeps_loader_js_names_plain() {
     let boot = std::fs::read_to_string(dir.path().join("dotnet.boot.js")).unwrap();
     assert!(boot.contains(r#"{ name: "dotnet.native.wasm?v=abc123" }"#));
     assert!(boot.contains(r#"{ name: "dotnet.native.js" }"#));
+    assert!(boot.contains(r#"jsModuleWorker: [{ name: "dotnet.native.worker.mjs" }]"#));
     assert!(boot.contains(r#"{ name: "dotnet.runtime.js" }"#));
     assert!(boot.contains(r#"{ name: "dotnet.diagnostics.js" }"#));
     assert!(boot.contains(r#"{ name: "GameAssembly.dll" }"#));
     assert!(!boot.contains(r#"dotnet.native.js?v="#));
+    assert!(!boot.contains(r#"dotnet.native.worker.mjs?v="#));
     assert!(!boot.contains(r#"dotnet.runtime.js?v="#));
     assert!(!boot.contains(r#"dotnet.diagnostics.js?v="#));
 }

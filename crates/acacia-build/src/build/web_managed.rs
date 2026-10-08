@@ -137,6 +137,7 @@ pub(super) fn build_web_csharp_project(
         &[
             "dotnet.native.wasm",
             "dotnet.native.js",
+            "dotnet.native.worker.mjs",
             "dotnet.runtime.js",
             "dotnet.diagnostics.js",
         ],

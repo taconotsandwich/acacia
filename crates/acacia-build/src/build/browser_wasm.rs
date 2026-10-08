@@ -128,12 +128,14 @@ pub(super) fn stage_relinked_browser_native_assets(
         std::fs::copy(&src, output_dir.join(name))?;
     }
 
-    let symbols_src = native_dir.join("dotnet.native.js.symbols");
-    let symbols_dst = output_dir.join("dotnet.native.js.symbols");
-    if symbols_src.exists() {
-        std::fs::copy(symbols_src, symbols_dst)?;
-    } else if symbols_dst.exists() {
-        std::fs::remove_file(symbols_dst)?;
+    for name in ["dotnet.native.js.symbols", "dotnet.native.worker.mjs"] {
+        let source = native_dir.join(name);
+        let destination = output_dir.join(name);
+        if source.is_file() {
+            std::fs::copy(source, destination)?;
+        } else if destination.exists() {
+            std::fs::remove_file(destination)?;
+        }
     }
 
     Ok(())
@@ -154,7 +156,10 @@ pub(super) fn stage_browser_wasm_release_runtime(
         let is_runtime_file = RELEASE_RUNTIME_FILES
             .iter()
             .any(|runtime_file| name == OsStr::new(runtime_file));
-        if is_runtime_file || path.extension() == Some(OsStr::new("dll")) {
+        if is_runtime_file
+            || name == OsStr::new("dotnet.native.worker.mjs")
+            || path.extension() == Some(OsStr::new("dll"))
+        {
             std::fs::copy(&path, output_dir.join(name))?;
         }
     }

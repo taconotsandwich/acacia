@@ -385,6 +385,7 @@ fn browser_release_stages_only_runtime_files_and_managed_assemblies() {
     let runtime_files = [
         "dotnet.js",
         "dotnet.native.js",
+        "dotnet.native.worker.mjs",
         "dotnet.native.wasm",
         "dotnet.runtime.js",
         "GameAssembly.dll",
@@ -447,6 +448,7 @@ fn browser_release_stages_only_runtime_files_and_managed_assemblies() {
     assert!(boot.contains("dotnet.native.wasm?v=release"));
     assert!(boot.contains("dotnet.native.js"));
     assert!(boot.contains("dotnet.runtime.js"));
+    assert!(boot.contains(r#"jsModuleWorker: [{ name: "dotnet.native.worker.mjs" }]"#));
     for artifact in publish_only_artifacts {
         assert!(
             !boot.contains(artifact),

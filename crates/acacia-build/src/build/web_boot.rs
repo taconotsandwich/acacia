@@ -14,6 +14,7 @@ pub(super) fn write_dotnet_boot_config(
     let mut has_native_wasm = false;
     let mut has_native_js = false;
     let mut has_runtime_js = false;
+    let mut has_worker_js = false;
     let mut has_diagnostics_js = false;
 
     for entry in std::fs::read_dir(output_dir)? {
@@ -27,6 +28,7 @@ pub(super) fn write_dotnet_boot_config(
             "dotnet.native.wasm" => has_native_wasm = true,
             "dotnet.native.js" => has_native_js = true,
             "dotnet.runtime.js" => has_runtime_js = true,
+            "dotnet.native.worker.mjs" => has_worker_js = true,
             "dotnet.diagnostics.js" => has_diagnostics_js = true,
             _ => {
                 if name.ends_with(".dll") {
@@ -75,6 +77,11 @@ pub(super) fn write_dotnet_boot_config(
     config.push_str("    jsModuleRuntime: [{ name: ");
     config.push_str(&js_string_literal("dotnet.runtime.js"));
     config.push_str(" }],\n");
+    if has_worker_js {
+        config.push_str("    jsModuleWorker: [{ name: ");
+        config.push_str(&js_string_literal("dotnet.native.worker.mjs"));
+        config.push_str(" }],\n");
+    }
     if has_diagnostics_js {
         config.push_str("    jsModuleDiagnostics: [{ name: ");
         config.push_str(&js_string_literal("dotnet.diagnostics.js"));

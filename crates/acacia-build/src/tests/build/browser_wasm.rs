@@ -16,7 +16,11 @@ fn context(project: &Path, testing: bool) -> BuildContext {
 
 fn write_native_assets(directory: &Path, content: &str) {
     std::fs::create_dir_all(directory).unwrap();
-    for name in ["dotnet.native.wasm", "dotnet.native.js"] {
+    for name in [
+        "dotnet.native.wasm",
+        "dotnet.native.js",
+        "dotnet.native.worker.mjs",
+    ] {
         std::fs::write(directory.join(name), content).unwrap();
     }
 }
@@ -49,7 +53,11 @@ fn browser_relinked_staging_and_cleanup_follow_the_selected_build_cache() {
         std::fs::create_dir(&output).unwrap();
 
         stage_relinked_browser_native_assets(&context, &output, "Debug").unwrap();
-        for name in ["dotnet.native.wasm", "dotnet.native.js"] {
+        for name in [
+            "dotnet.native.wasm",
+            "dotnet.native.js",
+            "dotnet.native.worker.mjs",
+        ] {
             assert_eq!(
                 std::fs::read_to_string(output.join(name)).unwrap(),
                 if testing { "test" } else { "ordinary" },
@@ -93,6 +101,8 @@ fn browser_test_staging_rejects_missing_or_ambiguous_relinked_output() {
             .join(project)
             .join(suffix)
             .join("dotnet.native.wasm")
+            .canonicalize()
+            .unwrap()
     });
     assert_eq!(
         error.to_string(),
@@ -103,4 +113,24 @@ fn browser_test_staging_rejects_missing_or_ambiguous_relinked_output() {
         )
     );
     assert!(std::fs::read_dir(output).unwrap().next().is_none());
+}
+
+#[test]
+fn browser_relinked_nonthreaded_runtime_removes_stale_worker() {
+    let directory = tempfile::tempdir().unwrap();
+    let context = context(directory.path(), false);
+    let native = script_build_cache_dir(&context)
+        .join("obj/Game/Debug/net10.0/browser-wasm/wasm/for-publish");
+    write_native_assets(&native, "threaded");
+    let output = directory.path().join("staged");
+    std::fs::create_dir(&output).unwrap();
+    stage_relinked_browser_native_assets(&context, &output, "Debug").unwrap();
+    assert!(output.join("dotnet.native.worker.mjs").is_file());
+    std::fs::remove_file(native.join("dotnet.native.worker.mjs")).unwrap();
+    stage_relinked_browser_native_assets(&context, &output, "Debug").unwrap();
+    assert!(!output.join("dotnet.native.worker.mjs").exists());
+    std::fs::write(output.join("dotnet.runtime.js"), "runtime").unwrap();
+    super::super::web_boot::write_dotnet_boot_config(&output, "Game", None).unwrap();
+    let boot = std::fs::read_to_string(output.join("dotnet.boot.js")).unwrap();
+    assert!(!boot.contains("jsModuleWorker"));
 }
