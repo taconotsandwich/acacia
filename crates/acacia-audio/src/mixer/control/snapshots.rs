@@ -43,8 +43,7 @@ impl AudioMixer {
 
     pub fn register_snapshot(&mut self, snapshot: &SnapshotData) -> Result<(), AudioError> {
         self.validate_snapshot(snapshot)?;
-        self.snapshots.register(snapshot);
-        Ok(())
+        self.snapshots.register(snapshot)
     }
 
     pub fn snapshot(&self, name: &str) -> Option<&SnapshotData> {

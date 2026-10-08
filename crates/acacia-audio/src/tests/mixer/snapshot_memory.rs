@@ -75,8 +75,9 @@ fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread
             fade_out_seconds: 0.0,
         })
         .unwrap();
-    mixer.activate_snapshot("Room", crate::Fade::NONE).unwrap();
     let baseline = memory.usage(None).reserved_bytes;
+    mixer.activate_snapshot("Room", crate::Fade::NONE).unwrap();
+    let activation_bytes = memory.usage(None).reserved_bytes - baseline;
     mixer.update_snapshots().unwrap();
     let command = receiver.try_recv().unwrap();
     let operations = measure_memory_operations(|| engine.apply_command(command).unwrap());
@@ -104,7 +105,10 @@ fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread
     let command = receiver.try_recv().unwrap();
     let operations = measure_memory_operations(|| engine.apply_command(command).unwrap());
     assert_eq!(operations, MemoryOperations::default());
-    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    assert_eq!(
+        memory.usage(None).reserved_bytes,
+        retained - activation_bytes
+    );
     assert_eq!(engine.graph.buses[0].snapshot.gain_at(0), 1.0);
     engine.drain_reclaims();
     assert_eq!(memory.usage(None).reserved_bytes, baseline);

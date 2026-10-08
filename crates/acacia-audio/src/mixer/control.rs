@@ -215,7 +215,7 @@ impl AudioMixer {
             banks: state.banks().clone(),
             #[cfg(feature = "convolution")]
             pending_impulses: Default::default(),
-            snapshots: Default::default(),
+            snapshots: super::snapshots::Snapshots::new(state.memory()),
             physical_voices: config.physical_voices as usize,
             compensation: None,
             clock: state.clock_handle(),

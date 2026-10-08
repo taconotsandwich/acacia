@@ -6,6 +6,7 @@ use crate::AudioError;
 pub(crate) mod buffer;
 pub(crate) mod error;
 pub(crate) mod fft;
+pub(crate) mod vector;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
