@@ -15,13 +15,17 @@ pub struct MeasuredHrtf {
     cursor: usize,
     direction: Option<Vec3>,
     transition: usize,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl MeasuredHrtf {
     /// The dataset must already match the output sample rate.
-    pub fn new(dataset: Arc<HrtfDataset>) -> Self {
+    pub fn new(dataset: Arc<HrtfDataset>) -> Result<Box<Self>, crate::AudioError> {
+        let storage = dataset.storage.reserve_additional(
+            (size_of::<Self>() + 3 * dataset.frames * size_of::<[f32; 2]>()) as u64,
+        )?;
         let zeros = || vec![[0.0; 2]; dataset.frames].into_boxed_slice();
-        Self {
+        Ok(Box::new(Self {
             filter: zeros(),
             target: zeros(),
             history: zeros(),
@@ -29,7 +33,8 @@ impl MeasuredHrtf {
             cursor: 0,
             direction: None,
             transition: 0,
-        }
+            _storage: storage,
+        }))
     }
 }
 

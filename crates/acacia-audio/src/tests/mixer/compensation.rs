@@ -265,13 +265,7 @@ fn compensation_install_render_and_retirement_do_not_allocate() {
             .apply_command(AudioCommand::SetLatencyCompensation { compensation: None })
             .unwrap();
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert_eq!(output[8], 0.25);
 }
 
@@ -316,13 +310,7 @@ fn runtime_restart_disables_compensation_and_discards_old_delay_history() {
     h.play(&[0.25], 0, false);
     assert_eq!(h.render::<4>(), [0.0; 4]);
     let operations = measure_memory_operations(|| h.engine.reset_runtime_generation());
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert_eq!(
         h.mixer.latency_compensation(),
         LatencyCompensationStatus::default()
@@ -470,13 +458,7 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
         h.drain();
         h.engine.render(&mut output, 16, 2, 1_000);
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert!(output[..16].iter().all(|sample| sample.abs() < 1e-6));
     assert!(output[16] > 0.3 && output[17] > 0.3, "{output:?}");
     assert!(
@@ -489,13 +471,7 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
     let operations = measure_memory_operations(|| {
         h.engine.render(&mut silence, 32, 2, 1_000);
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert_eq!(
         counts.destroyed.load(std::sync::atomic::Ordering::Relaxed),
         0

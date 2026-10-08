@@ -132,13 +132,7 @@ fn analyzers_see_the_post_fader_block_and_retire_without_callback_frees() {
             })
             .unwrap();
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert_eq!(engine.drain_reclaims(), 1);
     assert_eq!(seen.blocks(), 1);
     assert_eq!(seen.samples.load(Ordering::Relaxed), 4);

@@ -199,8 +199,11 @@ impl AudioState {
         let spatializer = if ambisonic.is_some() {
             None
         } else {
-            self.spatializers
-                .prepare(options.spatializer.as_deref(), output_sample_rate)?
+            self.spatializers.prepare(
+                options.spatializer.as_deref(),
+                output_sample_rate,
+                &self.memory(),
+            )?
         };
         let preset = self.prepare_voice_preset(
             options

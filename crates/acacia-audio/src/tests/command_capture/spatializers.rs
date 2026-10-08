@@ -13,8 +13,10 @@ fn kinds() -> &'static [Spatializer] {
     }
 }
 
-fn prepared(kind: Spatializer) -> PreparedSpatializers {
-    let mut prepared = PreparedSpatializers::new(|| Ok(hrtf::build(kind, 48000))).unwrap();
+fn prepared(kind: Spatializer) -> Box<PreparedSpatializers> {
+    let memory = crate::AudioMemory::default();
+    let mut prepared =
+        PreparedSpatializers::new(|| hrtf::build(kind, 48000, &memory), &memory).unwrap();
     prepared.builtin = Some(kind);
     prepared.sample_rate = Some(48000);
     prepared
@@ -47,7 +49,7 @@ fn command_capture_spatializers_preserve_each_listener_history_without_allocatin
         let recorded = record(&original);
         let json = serde_json::to_vec(&recorded).unwrap();
         let recorded: RecordedSpatializers = serde_json::from_slice(&json).unwrap();
-        let mut restored = recorded.prepare().unwrap();
+        let mut restored = recorded.prepare(&crate::AudioMemory::default()).unwrap();
         for frame in 0..313 {
             for listener in 0..MAX_LISTENERS {
                 let a = original.renderer_mut(listener);
@@ -171,10 +173,17 @@ fn command_capture_spatializers_reject_invalid_preparation_and_processing_state(
                 }
                 _ => unreachable!(),
             }
-            assert!(invalid.prepare().is_err(), "{kind:?}, fault {fault}");
+            assert!(
+                invalid.prepare(&crate::AudioMemory::default()).is_err(),
+                "{kind:?}, fault {fault}"
+            );
         }
     }
-    let custom = PreparedSpatializers::new(|| Ok(Box::new(PanningSpatializer::default()))).unwrap();
+    let custom = PreparedSpatializers::new(
+        || Ok(Box::new(PanningSpatializer::default())),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     assert!(BorrowedSpatializers::capture(&custom).is_none());
 }
 
@@ -197,7 +206,7 @@ fn command_capture_spatializer_payload_limit_does_not_suppress_live_playback() {
                 clip_sample_rate: 48000,
                 clip_channels: 1,
                 start: VoiceStart {
-                    spatializer: Some(Box::new(prepared(kind))),
+                    spatializer: Some(prepared(kind)),
                     spatial: Some(SpatialParams {
                         position: glam::Vec3::Z,
                         ..Default::default()

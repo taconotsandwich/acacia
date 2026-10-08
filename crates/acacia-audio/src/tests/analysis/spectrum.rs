@@ -225,10 +225,7 @@ fn analyzing_resetting_and_reading_never_allocate() {
         SpectrumAnalyzer::new(&options(SpectrumWindow::Blackman), RATE, None).unwrap();
     let shared = analyzer.shared();
     let block = sine(BIN, 0.5, WINDOW, 2, 1.0);
-    let none = MemoryOperations {
-        allocations: 0,
-        deallocations: 0,
-    };
+    let none = MemoryOperations::default();
     assert_eq!(
         measure_memory_operations(|| analyzer.analyze(&block, 2, RATE, 0)),
         none

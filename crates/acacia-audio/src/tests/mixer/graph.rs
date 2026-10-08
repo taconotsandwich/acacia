@@ -355,13 +355,7 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
             })
             .unwrap();
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert_eq!(engine.drain_reclaims(), 2);
 }
 
@@ -419,13 +413,7 @@ fn graph_replacement_retires_all_old_effects_without_callback_destruction() {
             .apply_command(AudioCommand::SetBusGraph { graph: replacement })
             .unwrap();
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert!(Arc::ptr_eq(
         &engine.graph.buses[1].meter,
         &resources.meters[1]

@@ -160,13 +160,7 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
         engine.apply_command(start).unwrap();
         engine.render(&mut output, 4, 1, 1_000);
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     for sample in output {
         assert!((sample - 0.75).abs() < 1e-5);
     }
@@ -189,13 +183,7 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
         engine.apply_command(command).unwrap();
         engine.render(&mut output, 4, 1, 1_000);
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     for sample in output {
         assert!((sample - 0.375).abs() < 1e-5);
     }

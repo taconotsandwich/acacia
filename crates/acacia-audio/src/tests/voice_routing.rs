@@ -180,13 +180,7 @@ fn routing_and_rendering_voice_sends_are_allocation_free() {
         engine.apply_command(command).unwrap();
         engine.render(&mut output, 512, 1, 1_000);
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     for sample in output {
         assert!((sample - 2.0).abs() < 1e-5);
     }

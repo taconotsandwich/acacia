@@ -304,11 +304,5 @@ fn eight_listener_selection_and_gain_evaluation_allocate_nothing() {
         }
     });
     assert!(observed > 1.0);
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
 }

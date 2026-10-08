@@ -136,13 +136,7 @@ fn musical_snapshot_render_and_retirement_do_not_allocate_or_free() {
         }
         h.engine.render(&mut output, 64, 2, 48_000);
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     h.engine.advance_clock(64);
     h.engine.drain_reclaims();
     h.events.stop(id, Fade::NONE).unwrap();
@@ -153,13 +147,7 @@ fn musical_snapshot_render_and_retirement_do_not_allocate_or_free() {
         }
         h.engine.render(&mut output, 64, 2, 48_000);
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert!(h.engine.drain_reclaims() > 0);
 }
 

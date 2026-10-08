@@ -43,6 +43,7 @@ impl std::fmt::Debug for dyn HrtfSpatializer {
 #[derive(Debug)]
 pub struct PanningSpatializer {
     gains: [f32; 2],
+    _storage: Option<crate::memory::MemoryReservation>,
 }
 
 impl Default for PanningSpatializer {
@@ -50,6 +51,7 @@ impl Default for PanningSpatializer {
         let (left, right) = constant_power_pan(0.0);
         Self {
             gains: [left, right],
+            _storage: None,
         }
     }
 }
@@ -91,6 +93,8 @@ impl HrtfSpatializer for PanningSpatializer {
 }
 
 #[cfg(feature = "hrtf")]
+pub(crate) mod cache;
+#[cfg(feature = "hrtf")]
 mod dataset;
 #[cfg(feature = "hrtf")]
 mod measured;
@@ -99,20 +103,34 @@ pub use dataset::{HrtfDataset, HrtfMeasurement};
 #[cfg(feature = "hrtf")]
 pub use measured::MeasuredHrtf;
 
-pub(crate) fn build(kind: Spatializer, sample_rate: u32) -> Box<dyn HrtfSpatializer> {
+pub(crate) fn build(
+    kind: Spatializer,
+    sample_rate: u32,
+    memory: &crate::AudioMemory,
+) -> Result<Box<dyn HrtfSpatializer>, crate::AudioError> {
     match kind {
-        Spatializer::Panning => Box::new(PanningSpatializer::default()),
+        Spatializer::Panning => {
+            let storage = memory.reserve(
+                crate::AudioMemoryCategory::Dsp,
+                size_of::<PanningSpatializer>() as u64,
+            )?;
+            Ok(Box::new(PanningSpatializer {
+                _storage: Some(storage),
+                ..Default::default()
+            }))
+        }
         Spatializer::Hrtf => {
             #[cfg(feature = "hrtf")]
             {
-                Box::new(MeasuredHrtf::new(
-                    HrtfDataset::kemar(sample_rate).expect("validated HRTF output rate"),
-                ))
+                Ok(MeasuredHrtf::new(HrtfDataset::kemar(sample_rate, memory)?)?)
             }
             #[cfg(not(feature = "hrtf"))]
             {
                 let _ = sample_rate;
-                panic!("Hrtf requires the hrtf feature");
+                Err(crate::AudioError::InvalidParameter {
+                    name: "spatializer",
+                    reason: "HRTF requires the hrtf feature",
+                })
             }
         }
     }
@@ -125,3 +143,11 @@ mod tests;
 #[cfg(test)]
 #[path = "../tests/spatial/snapshots.rs"]
 mod snapshot_tests;
+
+#[cfg(all(test, feature = "hrtf"))]
+#[path = "../tests/spatial/memory.rs"]
+mod memory_tests;
+
+#[cfg(test)]
+#[path = "../tests/spatial/renderer_memory.rs"]
+mod renderer_memory;

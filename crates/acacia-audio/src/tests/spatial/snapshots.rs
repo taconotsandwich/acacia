@@ -49,9 +49,9 @@ fn panning_snapshot_preserves_gains_and_rejects_incomplete_writes_without_alloca
 #[test]
 fn measured_snapshot_keeps_convolution_and_direction_crossfades_at_every_output_rate() {
     for rate in [8000, 44100, 48000, 96000, 192000] {
-        let dataset = HrtfDataset::kemar(rate).unwrap();
+        let dataset = HrtfDataset::kemar(rate, &crate::AudioMemory::default()).unwrap();
         for history in [0, 1, 37, 293] {
-            let mut original = MeasuredHrtf::new(std::sync::Arc::clone(&dataset));
+            let mut original = MeasuredHrtf::new(std::sync::Arc::clone(&dataset)).unwrap();
             if history > 0 {
                 original.set_direction(-0.73, 0.13);
             }
@@ -64,12 +64,12 @@ fn measured_snapshot_keeps_convolution_and_direction_crossfades_at_every_output_
                     original.process([0.31, -0.19]);
                 }
             }
-            let bytes = save(&original);
+            let bytes = save(original.as_ref());
             assert!(
                 bytes.len() < 16000,
                 "KEMAR snapshot must omit immutable responses"
             );
-            let mut restored = MeasuredHrtf::new(std::sync::Arc::clone(&dataset));
+            let mut restored = MeasuredHrtf::new(std::sync::Arc::clone(&dataset)).unwrap();
             restored.restore_snapshot(&bytes).unwrap();
             for frame in 0..500 {
                 if frame == 53 {
@@ -87,8 +87,8 @@ fn measured_snapshot_keeps_convolution_and_direction_crossfades_at_every_output_
                 );
             }
             original.reset();
-            let mut reset = MeasuredHrtf::new(std::sync::Arc::clone(&dataset));
-            reset.restore_snapshot(&save(&original)).unwrap();
+            let mut reset = MeasuredHrtf::new(std::sync::Arc::clone(&dataset)).unwrap();
+            reset.restore_snapshot(&save(original.as_ref())).unwrap();
             for _ in 0..5 {
                 assert_eq!(original.process([0.2; 2]), reset.process([0.2; 2]));
             }

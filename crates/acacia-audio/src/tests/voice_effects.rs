@@ -174,13 +174,7 @@ fn effects_rejected_after_voice_completion_are_reclaimed_off_the_callback() {
         h.engine.render(&mut output, 1, 1, 1_000);
         h.engine.apply_command(install).unwrap();
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert_eq!(h.engine.drain_reclaims(), 2);
     assert!(h.audio.effect(handle).is_none());
 }
@@ -292,13 +286,7 @@ fn installing_rendering_and_retiring_voice_effects_never_allocate_or_free() {
         h.engine.render(&mut output, 512, 1, 1_000);
         h.engine.apply_command(remove).unwrap();
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert_eq!(h.engine.drain_reclaims(), 1);
 }
 

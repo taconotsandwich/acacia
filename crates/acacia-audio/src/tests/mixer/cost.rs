@@ -171,11 +171,5 @@ fn timing_metering_and_reset_never_allocate_or_free() {
         let _ = group.read_all();
         group.reset();
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
 }

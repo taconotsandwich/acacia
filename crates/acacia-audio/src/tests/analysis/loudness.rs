@@ -306,10 +306,7 @@ fn measuring_resetting_and_reading_never_allocate() {
     let mut analyzer = LoudnessAnalyzer::new(RATE, &crate::SpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     let block = stereo(-23.0, 1.0);
-    let none = MemoryOperations {
-        allocations: 0,
-        deallocations: 0,
-    };
+    let none = MemoryOperations::default();
     assert_eq!(
         measure_memory_operations(|| analyzer.analyze(&block, 2, RATE, 0)),
         none

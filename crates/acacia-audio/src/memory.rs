@@ -216,6 +216,26 @@ impl Drop for MemoryReservation {
 pub struct AudioMemory(Arc<Mutex<crate::bank::memory::SampleMemory>>);
 
 impl AudioMemory {
+    #[cfg(feature = "hrtf")]
+    pub(crate) fn kemar_dataset(
+        &self,
+        sample_rate: u32,
+        build: impl FnOnce() -> Result<Arc<crate::HrtfDataset>, AudioError>,
+    ) -> Result<Arc<crate::HrtfDataset>, AudioError> {
+        let budget = {
+            let mut samples = self.lock();
+            samples.collect();
+            if let Some(dataset) = samples.hrtf.get(sample_rate) {
+                return Ok(dataset);
+            }
+            samples.budget.clone()
+        };
+        let dataset = build()?;
+        let mut samples = self.lock();
+        samples.collect();
+        samples.hrtf.insert(dataset, &budget)
+    }
+
     pub(crate) fn is_same(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }

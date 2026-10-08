@@ -52,10 +52,13 @@ impl RecordedSpatializers {
         Ok(())
     }
 
-    pub(crate) fn prepare(self) -> Result<Box<PreparedSpatializers>, AudioError> {
+    pub(crate) fn prepare(
+        self,
+        memory: &crate::AudioMemory,
+    ) -> Result<Box<PreparedSpatializers>, AudioError> {
         self.validate()?;
         let mut prepared =
-            PreparedSpatializers::new(|| Ok(hrtf::build(self.kind, self.sample_rate)))?;
+            PreparedSpatializers::new(|| hrtf::build(self.kind, self.sample_rate, memory), memory)?;
         prepared.builtin = Some(self.kind);
         prepared.sample_rate = Some(self.sample_rate);
         for (index, saved) in self.renderers.iter().enumerate() {
@@ -64,6 +67,6 @@ impl RecordedSpatializers {
                 .restore_snapshot(saved)
                 .map_err(|_| invalid("invalid recorded spatializer history"))?;
         }
-        Ok(Box::new(prepared))
+        Ok(prepared)
     }
 }

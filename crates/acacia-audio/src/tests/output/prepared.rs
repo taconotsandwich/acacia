@@ -129,10 +129,7 @@ fn consumer_copies_prepared_pitch_conversion_and_delivers_completion_after_consu
         measure_memory_operations(|| {
             assert_eq!(consumer.render(&mut output), 0);
         }),
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
+        MemoryOperations::default()
     );
     assert_eq!(output, [0.25; 8]);
     producer.pump();
@@ -193,10 +190,7 @@ fn generation_change_discards_prepared_audio_without_callback_destruction() {
         measure_memory_operations(|| {
             consumer.render(&mut output);
         }),
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
+        MemoryOperations::default()
     );
     assert_eq!(output, [0.0; 8]);
     producer.pump();
@@ -259,13 +253,7 @@ fn streaming_pitch_changes_publish_only_the_pcm_consumed_by_the_device() {
     let operations = measure_memory_operations(|| {
         assert_eq!(consumer.render(&mut output), 0);
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert_eq!(observed.cursor().unwrap().consumed_frames, 128);
     producer.pump();
     let converted = observed.cursor().unwrap().consumed_frames;

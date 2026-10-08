@@ -68,6 +68,8 @@ struct Allocation {
 pub(crate) struct SampleMemory {
     allocations: BTreeMap<(u8, usize), Allocation>,
     pub(crate) budget: crate::memory::MemoryBudget,
+    #[cfg(feature = "hrtf")]
+    pub(crate) hrtf: crate::spatial::hrtf::cache::Cache,
 }
 
 impl SampleMemory {
@@ -109,6 +111,8 @@ impl SampleMemory {
     }
 
     pub(crate) fn collect(&mut self) -> AudioSampleMemory {
+        #[cfg(feature = "hrtf")]
+        self.hrtf.collect();
         self.allocations
             .retain(|_, allocation| allocation.payload.alive());
         let usage = self.budget.usage(Some(crate::AudioMemoryCategory::Samples));

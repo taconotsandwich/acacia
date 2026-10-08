@@ -113,10 +113,7 @@ fn windows_are_frequency_dependent_and_bounded_before_allocation() {
 fn rendering_reading_and_reset_use_no_allocations() {
     let mut analyzer = ConstantQAnalyzer::new(&ConstantQOptions::default(), RATE, None).unwrap();
     let samples = tone(440.0, 16384);
-    let none = MemoryOperations {
-        allocations: 0,
-        deallocations: 0,
-    };
+    let none = MemoryOperations::default();
     assert_eq!(
         measure_memory_operations(|| analyzer.analyze(&samples, 1, RATE, 0)),
         none

@@ -429,13 +429,7 @@ fn installing_rendering_and_retiring_a_custom_effect_never_allocate_or_free() {
         h.engine.render(&mut output, 512, 1, 1_000);
         h.engine.apply_command(retire).unwrap();
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert_eq!(h.engine.drain_reclaims(), 1);
 }
 

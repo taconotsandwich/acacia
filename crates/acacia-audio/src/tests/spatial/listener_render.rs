@@ -176,16 +176,17 @@ impl HrtfSpatializer for Echo {
 }
 
 fn echoes() -> Box<PreparedSpatializers> {
-    Box::new(
-        PreparedSpatializers::new(|| {
+    PreparedSpatializers::new(
+        || {
             Ok(Box::new(Echo {
                 previous: [0.0; 2],
                 pan: PanningSpatializer::default(),
                 latency: 1,
             }))
-        })
-        .unwrap(),
+        },
+        &crate::AudioMemory::default(),
     )
+    .unwrap()
 }
 
 #[test]
@@ -323,14 +324,17 @@ fn physical_voice_selection_uses_each_voices_listener_mask() {
 fn mismatched_spatializer_latency_is_rejected_during_preparation() {
     let mut count = 0;
     assert!(
-        PreparedSpatializers::new(|| {
-            count += 1;
-            Ok(Box::new(Echo {
-                previous: [0.0; 2],
-                pan: PanningSpatializer::default(),
-                latency: count,
-            }))
-        })
+        PreparedSpatializers::new(
+            || {
+                count += 1;
+                Ok(Box::new(Echo {
+                    previous: [0.0; 2],
+                    pan: PanningSpatializer::default(),
+                    latency: count,
+                }))
+            },
+            &crate::AudioMemory::default()
+        )
         .is_err()
     );
     assert_eq!(count, 2);

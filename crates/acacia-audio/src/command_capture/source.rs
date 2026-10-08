@@ -124,7 +124,7 @@ impl RecordedVoiceStart {
         Ok(VoiceStart {
             spatializer: self
                 .spatializer
-                .map(super::RecordedSpatializers::prepare)
+                .map(|spatializers| spatializers.prepare(memory))
                 .transpose()?,
             effects: self.effects.prepare(memory)?,
             ambisonic,

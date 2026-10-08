@@ -345,13 +345,7 @@ fn paused_and_finished_taps_do_not_allocate_or_accept_more_audio() {
         tap.finish();
         tap.analyze(&block, 2, RATE, BLOCK as u64);
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert!(handle.set_paused(false).is_err());
     let status = handle.finish();
     assert_eq!((status.frames, status.dropped_frames), (0, 0));
@@ -423,13 +417,7 @@ fn the_tap_never_allocates_on_the_callback() {
         }
         tap.reset();
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0,
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     let status = handle.finish();
     assert!(status.finished);
     assert_eq!(status.frames + status.dropped_frames, BLOCK as u64 * 4);

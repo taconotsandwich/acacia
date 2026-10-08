@@ -27,19 +27,24 @@ pub(crate) struct SpatialListenerState {
 }
 
 impl SpatialVoiceState {
-    pub fn new(kind: Spatializer, rate: u32) -> Self {
-        Self {
+    pub fn new(
+        kind: Spatializer,
+        rate: u32,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        let renderers = super::renderers::prepare_renderers(|| hrtf::build(kind, rate, memory))?;
+        Ok(Self {
             voice: None,
             kind,
-            listeners: std::array::from_fn(|_| SpatialListenerState {
-                renderer: hrtf::build(kind, rate),
+            listeners: renderers.map(|renderer| SpatialListenerState {
+                renderer,
                 filter: OcclusionFilter::default(),
                 path_filter: OcclusionFilter::default(),
                 path_enabled: false,
                 direction: glam::Vec3::Z,
                 active: false,
             }),
-        }
+        })
     }
     pub fn uses_speaker_panning(&self, custom: Option<&PreparedSpatializers>) -> bool {
         custom.map_or(Some(self.kind), |custom| custom.builtin) == Some(Spatializer::Panning)

@@ -288,16 +288,18 @@ impl MixerEngine {
         if used_groups.len() != groups.len() {
             return Err(invalid());
         }
-        let spatial = state
-            .spatial
-            .into_iter()
-            .map(|saved| {
-                saved.map_or_else(
-                    || Ok(SpatialVoiceState::new(state.spatializer, state.sample_rate)),
-                    |saved| saved.prepare(state.spatializer, state.sample_rate),
+        let count = state.spatial.len();
+        let mut saved_spatial = state.spatial.into_iter();
+        let memory = self.render_scratch.memory();
+        let spatial = crate::memory::buffer::DspBuffer::try_from_fn(count, memory, |_| {
+            saved_spatial
+                .next()
+                .expect("validated spatial slots")
+                .map_or_else(
+                    || SpatialVoiceState::new(state.spatializer, state.sample_rate, memory),
+                    |saved| saved.prepare(state.spatializer, state.sample_rate, memory),
                 )
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        })?;
         let compensation = state
             .compensation
             .map(|snapshot| {
@@ -310,7 +312,7 @@ impl MixerEngine {
         self.active_voices.restore_slots(active, active_storage);
         self.scheduled_voices
             .restore_slots(scheduled, scheduled_storage);
-        self.spatial_voices = spatial.into_boxed_slice();
+        self.spatial_voices = spatial;
         self.transitions = transitions;
         self.master_id = state.master_id;
         self.master_volume = state.master_volume;

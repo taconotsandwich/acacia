@@ -180,13 +180,7 @@ fn deadline_updates_stop_replacement_and_retirement_do_not_allocate_or_free() {
         h.drain();
         h.engine.render(&mut output, 32, 1, 1_000);
     });
-    assert_eq!(
-        operations,
-        MemoryOperations {
-            allocations: 0,
-            deallocations: 0
-        }
-    );
+    assert_eq!(operations, MemoryOperations::default());
     assert_eq!(output[4], 0.0);
     assert_eq!(output[5], 1.0);
     assert_eq!(

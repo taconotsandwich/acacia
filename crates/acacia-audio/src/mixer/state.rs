@@ -146,7 +146,7 @@ pub struct MixerEngine {
     output_sample_rate: u32,
     mix_layout: Arc<crate::mixer::prepared_layout::PreparedLayout>,
     render_scratch: RenderScratch,
-    spatial_voices: Box<[crate::spatial::voice::SpatialVoiceState]>,
+    spatial_voices: crate::memory::buffer::DspBuffer<crate::spatial::voice::SpatialVoiceState>,
     voice_ranking: Vec<(usize, f32)>,
     spatializer: crate::spatial::hrtf::Spatializer,
     diagnostics: AudioDiagnostics,
@@ -242,14 +242,17 @@ impl MixerEngine {
             output_sample_rate: config.sample_rate,
             mix_layout,
             render_scratch,
-            spatial_voices: (0..physical_voices.clamp(1, 256))
-                .map(|_| {
+            spatial_voices: crate::memory::buffer::DspBuffer::try_from_fn(
+                physical_voices.clamp(1, 256),
+                memory,
+                |_| {
                     crate::spatial::voice::SpatialVoiceState::new(
                         config.spatializer,
                         config.sample_rate,
+                        memory,
                     )
-                })
-                .collect(),
+                },
+            )?,
             spatializer: config.spatializer,
             diagnostics: diagnostics.clone(),
             reclaimer: Reclaimer::new(reclaim_tx, virtual_voices, diagnostics, memory)?,
@@ -290,16 +293,28 @@ impl MixerEngine {
         } else {
             None
         };
+        let spatial_voices = if sample_rate != self.output_sample_rate {
+            Some(crate::memory::buffer::DspBuffer::try_from_fn(
+                self.spatial_voices.len(),
+                self.render_scratch.memory(),
+                |_| {
+                    crate::spatial::voice::SpatialVoiceState::new(
+                        self.spatializer,
+                        sample_rate,
+                        self.render_scratch.memory(),
+                    )
+                },
+            )?)
+        } else {
+            None
+        };
         let graph = self.graph.prepare_buffers(limits, sample_rate)?;
         self.render_scratch.prepare(limits)?;
         crate::resample::prepare_resampling();
         crate::voice::oscillator::Oscillator::prepare();
         self.mix_layout = mix_layout;
-        if sample_rate != self.output_sample_rate {
-            for spatial in &mut self.spatial_voices {
-                *spatial =
-                    crate::spatial::voice::SpatialVoiceState::new(self.spatializer, sample_rate);
-            }
+        if let Some(spatial_voices) = spatial_voices {
+            self.spatial_voices = spatial_voices;
         }
         self.graph.install_buffers(graph);
         if let Some(output) = speaker_output {
@@ -421,3 +436,7 @@ pub(crate) mod stop;
 #[cfg(test)]
 #[path = "../tests/mixer/state/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/mixer/spatial_memory.rs"]
+mod spatial_memory_tests;

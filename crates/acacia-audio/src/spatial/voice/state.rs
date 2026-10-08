@@ -51,18 +51,20 @@ impl RecordedSpatialVoice {
         self,
         kind: Spatializer,
         rate: u32,
+        memory: &crate::AudioMemory,
     ) -> Result<SpatialVoiceState, AudioError> {
         if self.renderers.kind != kind || self.renderers.sample_rate != rate {
             return Err(invalid());
         }
-        let renderers = self.renderers.prepare()?.into_renderers();
-        let mut listeners = Vec::with_capacity(MAX_LISTENERS);
+        let renderers = self.renderers.prepare(memory)?.into_renderers();
+        let mut listeners = std::array::from_fn::<_, MAX_LISTENERS, _>(|_| None);
+        let mut destinations = listeners.iter_mut();
         for (saved, renderer) in self.listeners.into_iter().zip(renderers) {
             if !saved.direction.is_finite() || (saved.direction.length_squared() - 1.0).abs() > 1e-5
             {
                 return Err(invalid());
             }
-            listeners.push(SpatialListenerState {
+            *destinations.next().expect("eight listener slots") = Some(SpatialListenerState {
                 renderer,
                 filter: saved.filter.prepare()?,
                 path_filter: saved.path_filter.prepare()?,
@@ -74,7 +76,7 @@ impl RecordedSpatialVoice {
         Ok(SpatialVoiceState {
             voice: Some(self.voice),
             kind,
-            listeners: listeners.try_into().expect("eight restored listeners"),
+            listeners: listeners.map(|listener| listener.expect("eight restored listeners")),
         })
     }
 }
