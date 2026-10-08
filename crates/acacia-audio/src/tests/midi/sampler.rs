@@ -8,6 +8,8 @@ use crate::{
 mod acceptance;
 #[path = "sampler_controls.rs"]
 mod controls;
+#[path = "sampler_memory.rs"]
+mod memory;
 #[path = "sampler_recording.rs"]
 mod recording;
 #[path = "sampler_render.rs"]
@@ -51,7 +53,7 @@ fn bank(regions: Vec<MidiRegion>, art: MidiArticulation) -> MidiSampleBank {
     .unwrap()
 }
 
-fn sampler(art: MidiArticulation) -> Sampler {
+fn sampler(art: MidiArticulation) -> Box<Sampler> {
     let mut value = Sampler::new(
         &crate::AudioMemory::default(),
         bank(vec![region()], art),

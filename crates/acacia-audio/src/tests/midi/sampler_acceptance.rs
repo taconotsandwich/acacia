@@ -27,7 +27,7 @@ fn tone_bank() -> MidiSampleBank {
     .unwrap()
 }
 
-fn fresh(bank: &MidiSampleBank, file: Option<MidiFileTimeline>, voices: u16) -> Sampler {
+fn fresh(bank: &MidiSampleBank, file: Option<MidiFileTimeline>, voices: u16) -> Box<Sampler> {
     Sampler::new(
         &crate::AudioMemory::default(),
         bank.clone(),

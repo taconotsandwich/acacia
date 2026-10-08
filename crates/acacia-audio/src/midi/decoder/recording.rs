@@ -21,7 +21,8 @@ impl MidiDecoder {
 }
 
 impl RecordedDecoder {
-    pub(crate) fn prepare(self, limit: usize) -> Result<MidiDecoder, AudioError> {
+    pub(crate) fn restore(self, decoder: &mut MidiDecoder) -> Result<(), AudioError> {
+        let limit = decoder.limit;
         let invalid = || crate::midi::invalid("invalid recorded MIDI decoder state");
         if self.status.partial_bytes != self.bytes.len()
             || self.bytes.len() > limit
@@ -46,11 +47,11 @@ impl RecordedDecoder {
                 return Err(invalid());
             }
         }
-        let mut decoder = MidiDecoder::new(limit)?;
+        decoder.bytes.clear();
         decoder.bytes.extend_from_slice(&self.bytes);
         decoder.running = self.running;
         decoder.dropping_sysex = self.dropping_sysex;
         decoder.status = self.status;
-        Ok(decoder)
+        Ok(())
     }
 }

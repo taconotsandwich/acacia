@@ -88,10 +88,7 @@ impl AudioState {
         )?;
         sampler.seek_file(frame, self.voice_playback_rate(voice_id).unwrap_or(1.0))?;
         sampler.bind_monitor(source.monitor.clone());
-        self.send_control(AudioCommand::ReplaceMidi {
-            voice_id,
-            sampler: Box::new(sampler),
-        })
+        self.send_control(AudioCommand::ReplaceMidi { voice_id, sampler })
     }
 
     pub fn set_midi_looping(&mut self, voice_id: VoiceId, looping: bool) -> Result<(), AudioError> {

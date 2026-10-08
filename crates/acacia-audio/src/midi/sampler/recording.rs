@@ -134,13 +134,6 @@ impl RecordedMidiSampler {
         {
             return Err(invalid("invalid recorded MIDI file or note state"));
         }
-        let decoder = self
-            .decoder
-            .prepare(self.options.max_message_bytes as usize)?;
-        let queue = self.queue.prepare(self.options, schedule)?;
-        if (self.file_ended || self.keyed_off) && queue.pending != 0 {
-            return Err(invalid("ended sampler retains live MIDI input"));
-        }
         let mut sampler = Sampler::new(
             memory,
             bank,
@@ -149,8 +142,12 @@ impl RecordedMidiSampler {
             self.options,
         )?;
         sampler.cursor = cursor;
-        sampler.decoder = decoder;
-        sampler.queue = queue;
+        self.decoder.restore(&mut sampler.decoder)?;
+        self.queue
+            .restore(&mut sampler.queue, self.options, schedule, memory)?;
+        if (self.file_ended || self.keyed_off) && sampler.queue.pending != 0 {
+            return Err(invalid("ended sampler retains live MIDI input"));
+        }
         sampler.elapsed = self.elapsed;
         sampler.keyed_off = self.keyed_off;
         sampler.file_ended = self.file_ended;
@@ -163,6 +160,6 @@ impl RecordedMidiSampler {
             slot.note = note;
         }
         sampler.publish();
-        Ok(Box::new(sampler))
+        Ok(sampler)
     }
 }

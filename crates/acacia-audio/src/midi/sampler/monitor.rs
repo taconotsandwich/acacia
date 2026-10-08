@@ -22,16 +22,29 @@ pub struct MidiSamplerStatus {
     pub late_messages: u64,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct Shared {
     sequence: AtomicU64,
     values: [AtomicU64; 13],
+    _storage: crate::memory::MemoryReservation,
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Clone)]
 pub struct MidiSamplerMonitor(Arc<Shared>);
 
 impl MidiSamplerMonitor {
+    pub(super) fn new(memory: &crate::AudioMemory) -> Result<Self, crate::AudioError> {
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            crate::memory::arc_storage_bytes::<Shared>() as u64,
+        )?;
+        Ok(Self(Arc::new(Shared {
+            sequence: AtomicU64::new(0),
+            values: std::array::from_fn(|_| AtomicU64::new(0)),
+            _storage: storage,
+        })))
+    }
+
     pub fn read(&self) -> MidiSamplerStatus {
         loop {
             let before = self.0.sequence.load(Ordering::Acquire);

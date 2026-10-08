@@ -16,7 +16,7 @@ struct Slot {
 /// Consumed packets stay in their slots until a command swaps them out for
 /// deferred reclamation. Dispatching must never free a message or deadline.
 pub(super) struct Queue {
-    slots: Box<[Slot]>,
+    slots: crate::memory::buffer::DspBuffer<Slot>,
     max_bytes: u64,
     pending_bytes: u64,
     next_serial: u64,
@@ -26,23 +26,29 @@ pub(super) struct Queue {
 }
 
 impl Queue {
-    pub fn new(options: MidiQueueOptions) -> Self {
-        Self {
-            slots: (0..options.capacity)
-                .map(|_| Slot {
-                    packet: None,
-                    pending: false,
-                    serial: 0,
-                })
-                .collect::<Vec<_>>()
-                .into_boxed_slice(),
+    pub fn new(
+        options: MidiQueueOptions,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        Ok(Self {
+            slots: crate::memory::buffer::DspBuffer::try_from_fn(
+                options.capacity as usize,
+                memory,
+                |_| {
+                    Ok(Slot {
+                        packet: None,
+                        pending: false,
+                        serial: 0,
+                    })
+                },
+            )?,
             max_bytes: u64::from(options.max_bytes),
             pending_bytes: 0,
             next_serial: 0,
             pending: 0,
             rejected: 0,
             late: 0,
-        }
+        })
     }
 
     pub fn push(&mut self, packet: Packet) -> Result<Option<Packet>, Packet> {

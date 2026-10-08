@@ -54,25 +54,32 @@ impl Queue {
 }
 
 impl RecordedQueue {
-    pub(in crate::midi::sampler) fn prepare(
+    pub(in crate::midi::sampler) fn restore(
         self,
+        queue: &mut Queue,
         options: crate::MidiSamplerOptions,
         schedule: &mut crate::clock::deadline::ReplaySchedule,
-    ) -> Result<Queue, AudioError> {
+        memory: &crate::AudioMemory,
+    ) -> Result<(), AudioError> {
         options.validate()?;
         let invalid = || super::super::invalid("invalid recorded MIDI input queue");
         if self.packets.len() > options.queue.capacity as usize {
             return Err(invalid());
         }
-        let mut queue = Queue::new(options.queue);
-        let mut serials = std::collections::BTreeSet::new();
+        let mut serials =
+            crate::memory::buffer::DspBuffer::try_from_fn(self.packets.len(), memory, |index| {
+                Ok(self.packets[index].serial)
+            })?;
+        serials.sort_unstable();
+        if serials.windows(2).any(|pair| pair[0] == pair[1]) {
+            return Err(invalid());
+        }
         for packet in self.packets {
             let bytes = packet.message.as_bytes().len();
             let Some(slot) = queue.slots.get_mut(packet.slot) else {
                 return Err(invalid());
             };
             if slot.pending
-                || !serials.insert(packet.serial)
                 || bytes > options.max_message_bytes as usize
                 || queue.pending_bytes + bytes as u64 > queue.max_bytes
             {
@@ -90,6 +97,6 @@ impl RecordedQueue {
         queue.next_serial = self.next_serial;
         queue.rejected = self.rejected;
         queue.late = self.late;
-        Ok(queue)
+        Ok(())
     }
 }

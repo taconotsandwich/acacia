@@ -22,6 +22,7 @@ pub struct Sampler {
     options: MidiSamplerOptions,
     queue: queue::Queue,
     monitor: MidiSamplerMonitor,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl std::fmt::Debug for Sampler {
@@ -41,13 +42,17 @@ impl Sampler {
         timeline: Option<MidiFileTimeline>,
         rate: u32,
         options: MidiSamplerOptions,
-    ) -> Result<Self, AudioError> {
+    ) -> Result<Box<Self>, AudioError> {
         options.validate_timeline(timeline.as_ref(), rate)?;
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            size_of::<Self>() as u64 + u64::from(options.max_message_bytes),
+        )?;
         let mut cursor = timeline.map(Cursor::new);
         if options.looping {
             cursor.as_mut().expect("validated file").set_looping(true)?;
         }
-        Ok(Self {
+        Ok(Box::new(Self {
             engine: engine::Engine::new(
                 memory,
                 bank,
@@ -61,10 +66,11 @@ impl Sampler {
             elapsed: 0,
             keyed_off: false,
             file_ended: false,
-            queue: queue::Queue::new(options.queue),
+            queue: queue::Queue::new(options.queue, memory)?,
             options,
-            monitor: MidiSamplerMonitor::default(),
-        })
+            monitor: MidiSamplerMonitor::new(memory)?,
+            _storage: storage,
+        }))
     }
 
     #[cfg(test)]

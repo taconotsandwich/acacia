@@ -19,7 +19,7 @@ pub(super) struct Counters {
 pub(super) struct Engine {
     pub bank: MidiSampleBank,
     pub channels: [Channel; 16],
-    pub slots: Box<[Slot]>,
+    pub slots: crate::memory::buffer::DspBuffer<Slot>,
     pub rate: u32,
     pub drum_channels: u16,
     pub static_priority: bool,
@@ -27,6 +27,7 @@ pub(super) struct Engine {
     pub master_gain: f32,
     pub serial: u64,
     pub device_id: u8,
+    _scratch_storage: crate::memory::MemoryReservation,
 }
 
 impl Engine {
@@ -43,15 +44,17 @@ impl Engine {
                 "sampler needs a positive rate, 1..=256 voices and device ID 0..=126",
             ));
         }
-        let slots = (0..voices)
-            .map(|_| {
-                Ok::<_, AudioError>(Slot {
+        let scratch_storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            u64::from(voices) * ResampleScratch::storage_bytes() as u64,
+        )?;
+        let slots =
+            crate::memory::buffer::DspBuffer::try_from_fn(usize::from(voices), memory, |_| {
+                Ok(Slot {
                     note: None,
                     scratch: ResampleScratch::new(memory)?,
                 })
-            })
-            .collect::<Result<Vec<_>, _>>()?
-            .into_boxed_slice();
+            })?;
         Ok(Self {
             bank,
             channels: [Channel::default(); 16],
@@ -63,6 +66,7 @@ impl Engine {
             master_gain: 1.0,
             serial: 0,
             device_id,
+            _scratch_storage: scratch_storage,
         })
     }
 

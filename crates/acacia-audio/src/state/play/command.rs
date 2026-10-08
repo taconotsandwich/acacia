@@ -13,13 +13,13 @@ impl AudioState {
         if let StartSource::Midi(bank, timeline, options) = source {
             return Ok(AudioCommand::PlayMidi {
                 voice_id,
-                sampler: Box::new(crate::midi::sampler::Sampler::new(
+                sampler: crate::midi::sampler::Sampler::new(
                     &self.memory(),
                     bank.clone(),
                     timeline.cloned(),
                     self.clock.sample_rate(),
                     options,
-                )?),
+                )?,
                 start,
             });
         }

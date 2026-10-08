@@ -540,3 +540,43 @@ fn midi_sampler_spatial_creation_and_attachment_reject_invalid_placement() {
         &[VoiceId(voice)]
     );
 }
+
+#[test]
+fn midi_sampler_budget_refusal_preserves_seek_and_existing_monitor() {
+    let mut app = app();
+    enter_world(&mut app.world, |scope| {
+        let (bank, timeline) = (bank(), timeline());
+        let options = FfiMidiSamplerOptions {
+            max_voices: 2,
+            ..defaults()
+        };
+        let voice = play(&bank, timeline.0, &options);
+        let monitor = monitor(voice);
+        render(scope, 32);
+        let before = status(&monitor);
+        let memory = scope.with_mut(|world| world.resource::<AudioState>().memory());
+        let dsp = acacia_audio::AudioMemoryCategory::Dsp;
+        let bytes = memory.usage(Some(dsp)).reserved_bytes;
+        let handle = super::support::runtime_memory();
+        assert_eq!(
+            acacia_audio_set_memory_limit(handle.0, dsp as i32, bytes),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_voice_seek_midi(voice, 0), StatusCode::PoolFull);
+        assert_eq!(status(&monitor), before);
+        assert_eq!(memory.usage(Some(dsp)).reserved_bytes, bytes);
+        assert!(render(scope, 32).iter().any(|sample| sample.abs() > 0.001));
+        assert_eq!(
+            status(&monitor).position_frames,
+            before.position_frames + 32
+        );
+        assert_eq!(
+            acacia_audio_set_memory_limit(handle.0, dsp as i32, u64::MAX),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_voice_seek_midi(voice, 0), StatusCode::Ok);
+        render(scope, 512);
+        assert!(status(&monitor).position_frames > 0);
+    })
+    .expect("no world is bound");
+}
