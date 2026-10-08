@@ -63,7 +63,11 @@ pub(crate) fn app_with_dead_runtime() -> (App, AudioRuntimeControl, u64, Runtime
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, command_rx) = runtime_channel(4);
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(
+        config.physical_voices as usize,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let state = AudioState::from_runtime(
         command_tx,
         Arc::new(DspClock::new(config.sample_rate)),

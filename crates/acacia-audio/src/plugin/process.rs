@@ -110,7 +110,7 @@ fn prepare_process_runtime(
                 |requested| format!("{requested}; default output also failed: {err}"),
             );
             let (command_tx, _command_rx) = runtime_channel(config.command_queue_capacity);
-            let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
+            let reclaim_rx = ReclaimReceiver::empty();
             AudioRuntimeHandles {
                 command_tx,
                 clock: Arc::new(DspClock::new(config.sample_rate)),

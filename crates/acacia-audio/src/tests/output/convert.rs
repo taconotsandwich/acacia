@@ -41,8 +41,9 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                 ..Default::default()
             };
             let (sender, receiver) = crate::transport::runtime_channel(8);
-            let (reclaim_tx, reclaim_rx) = crate::mixer::reclaim::reclaim_channel(1);
             let control = AudioRuntimeControl::new(Default::default());
+            let (reclaim_tx, reclaim_rx) =
+                crate::mixer::reclaim::reclaim_channel(1, &control.memory).unwrap();
             let generation = control.begin_generation();
             let mixer = crate::mixer::MixerEngine::new_realtime(
                 &config,
@@ -138,8 +139,9 @@ fn bridge(
         ..Default::default()
     };
     let (sender, receiver) = crate::transport::runtime_channel(32);
-    let (reclaim_tx, reclaim_rx) = crate::mixer::reclaim::reclaim_channel(2);
     let control = AudioRuntimeControl::new(Default::default());
+    let (reclaim_tx, reclaim_rx) =
+        crate::mixer::reclaim::reclaim_channel(2, &control.memory).unwrap();
     let generation = control.begin_generation();
     let mixer = crate::mixer::MixerEngine::new_realtime(
         &config,

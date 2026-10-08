@@ -23,7 +23,11 @@ fn registering_the_same_runtime_lifecycle_keeps_the_generation_live() {
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, mut command_rx) = runtime_channel(1);
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(
+        config.physical_voices as usize,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let state = AudioState::from_runtime(
         command_tx,
         Arc::new(DspClock::new(config.sample_rate)),
@@ -55,7 +59,11 @@ fn audio_shutdown_retires_its_guard_without_state_and_only_once() {
     let generation = control.begin_generation();
     let (command_tx, _command_rx) = runtime_channel(1);
     let diagnostics = AudioDiagnostics::default();
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(
+        config.physical_voices as usize,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let clock = Arc::new(DspClock::new(config.sample_rate));
     let state = AudioState::from_runtime(
         command_tx,
@@ -105,7 +113,11 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, _command_rx) = runtime_channel(1);
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(runtime_config.physical_voices as usize);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(
+        runtime_config.physical_voices as usize,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let state = AudioState::from_runtime(
         command_tx,
         Arc::new(DspClock::new(runtime_config.sample_rate)),

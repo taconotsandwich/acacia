@@ -13,7 +13,7 @@ use crate::command::AudioCommand;
 use crate::command::SpatialParams;
 use crate::config::AudioConfig;
 use crate::mixer::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
-use crate::mixer::reclaim::{ReclaimReceiver, drain_reclaims, reclaim_channel};
+use crate::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
 use crate::transport::{RuntimeMailbox, RuntimeSender};
 use crate::voice::pool::VoicePool;
 
@@ -239,7 +239,7 @@ impl AudioRuntimeControl {
 impl AudioState {
     pub fn new(command_tx: Sender<AudioCommand>, config: &AudioConfig) -> Self {
         let diagnostics = AudioDiagnostics::default();
-        let (_reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
+        let reclaim_rx = ReclaimReceiver::empty();
         let clock = Arc::new(DspClock::new(config.sample_rate));
         Self::build(
             AudioCommandSender::Direct(command_tx),

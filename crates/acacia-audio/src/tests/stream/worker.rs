@@ -39,7 +39,7 @@ impl DspEffect for DropNotice {
 #[test]
 fn runtime_reuses_worker_and_reclaims_between_play_generations() {
     let control = AudioRuntimeControl::new(Default::default());
-    let (mut reclaim_tx, reclaim_rx) = reclaim_channel(2);
+    let (mut reclaim_tx, reclaim_rx) = reclaim_channel(2, &control.memory).unwrap();
     let (notice_tx, notice_rx) = crossbeam_channel::bounded(4);
     let diagnostics = AudioDiagnostics::default();
     let driver = control
@@ -142,7 +142,7 @@ fn wav_open(source: StreamSource, looping: bool) -> StreamOpen {
 #[test]
 #[cfg(feature = "wav")]
 fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &crate::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         1,
         AudioDiagnostics::default(),
@@ -170,7 +170,7 @@ fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
 #[test]
 #[cfg(feature = "wav")]
 fn a_replacement_may_take_one_extra_slot_per_voice() {
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &crate::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         1,
         AudioDiagnostics::default(),
@@ -197,7 +197,7 @@ fn a_replacement_may_take_one_extra_slot_per_voice() {
 #[test]
 #[cfg(feature = "wav")]
 fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped() {
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &crate::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         1,
         AudioDiagnostics::default(),
@@ -236,7 +236,7 @@ fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped()
 #[cfg(feature = "wav")]
 #[test]
 fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &crate::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         1,
         AudioDiagnostics::default(),
@@ -288,7 +288,7 @@ fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
 #[cfg(feature = "wav")]
 #[test]
 fn release_decoder_capacity_is_admitted_before_queueing_the_body() {
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &crate::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         1,
         AudioDiagnostics::default(),

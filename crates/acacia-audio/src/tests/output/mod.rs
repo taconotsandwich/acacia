@@ -422,8 +422,8 @@ fn native_output_reports_autoplay_resumed_from_open() {
 fn autoplay_status_is_shared_with_the_audio_resource() {
     let config = AudioConfig::default();
     let (sender, _receiver) = runtime_channel(1);
-    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1);
     let control = AudioRuntimeControl::new(Default::default());
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &control.memory).unwrap();
     let generation = control.begin_generation();
     let state = crate::AudioState::from_runtime(
         sender,

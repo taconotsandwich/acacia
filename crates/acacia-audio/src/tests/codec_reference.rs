@@ -187,7 +187,8 @@ fn measure_flac_seek(rate: u32, channels: u16) {
     let steady_clip = directory.path().join("steady.wav");
     write_signal(&steady_clip, 48_000, 2);
     let diagnostics = crate::mixer::diagnostics::AudioDiagnostics::default();
-    let (_reclaim_tx, reclaim_rx) = crate::mixer::reclaim::reclaim_channel(2);
+    let (_reclaim_tx, reclaim_rx) =
+        crate::mixer::reclaim::reclaim_channel(2, &crate::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         2,
         diagnostics.clone(),

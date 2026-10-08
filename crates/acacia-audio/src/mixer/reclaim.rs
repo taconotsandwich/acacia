@@ -1,13 +1,51 @@
 use std::sync::{Arc, Mutex};
 
-pub(crate) type ReclaimSender = rtrb::Producer<Reclaim>;
+use crate::memory::{MemoryReservation, arc_storage_bytes};
+use crate::{AudioError, AudioMemory, AudioMemoryCategory};
+
+#[derive(Debug)]
+pub(crate) struct ReclaimSender {
+    producer: rtrb::Producer<Reclaim>,
+    _storage: Arc<MemoryReservation>,
+}
+
+impl ReclaimSender {
+    #[allow(
+        clippy::result_large_err,
+        reason = "a full queue must return ownership without allocating on the callback"
+    )]
+    pub(crate) fn push(&mut self, value: Reclaim) -> Result<(), rtrb::PushError<Reclaim>> {
+        self.producer.push(value)
+    }
+
+    fn is_abandoned(&self) -> bool {
+        self.producer.is_abandoned()
+    }
+}
+
+#[derive(Debug)]
+struct ReceiverData {
+    consumer: Mutex<rtrb::Consumer<Reclaim>>,
+    _shared_storage: Arc<MemoryReservation>,
+    _storage: MemoryReservation,
+}
 
 #[derive(Clone, Debug)]
-pub(crate) struct ReclaimReceiver(Arc<Mutex<rtrb::Consumer<Reclaim>>>);
+pub(crate) struct ReclaimReceiver(Option<Arc<ReceiverData>>);
 
 impl ReclaimReceiver {
+    pub(crate) fn empty() -> Self {
+        Self(None)
+    }
+
     pub(crate) fn try_recv(&self) -> Result<Reclaim, rtrb::PopError> {
-        self.0.try_lock().map_err(|_| rtrb::PopError::Empty)?.pop()
+        self.0
+            .as_ref()
+            .ok_or(rtrb::PopError::Empty)?
+            .consumer
+            .try_lock()
+            .map_err(|_| rtrb::PopError::Empty)?
+            .pop()
     }
 }
 
@@ -54,6 +92,7 @@ pub(crate) struct Reclaimer {
     pending: Box<[Option<Reclaim>]>,
     diagnostics: AudioDiagnostics,
     voice_reserve: usize,
+    _storage: MemoryReservation,
 }
 
 impl Reclaimer {
@@ -61,15 +100,22 @@ impl Reclaimer {
         sender: ReclaimSender,
         virtual_voices: usize,
         diagnostics: AudioDiagnostics,
-    ) -> Self {
-        let mut pending = Vec::with_capacity(reclaim_capacity(virtual_voices));
-        pending.resize_with(reclaim_capacity(virtual_voices), || None);
-        Self {
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let capacity = reclaim_capacity(virtual_voices);
+        let storage = memory.reserve(
+            AudioMemoryCategory::Dsp,
+            storage_bytes::<Option<Reclaim>>(capacity)? as u64,
+        )?;
+        let mut pending = Vec::with_capacity(capacity);
+        pending.resize_with(capacity, || None);
+        Ok(Self {
             sender,
             pending: pending.into_boxed_slice(),
             diagnostics,
             voice_reserve: 4 * virtual_voices.clamp(1, MAX_VIRTUAL_VOICES),
-        }
+            _storage: storage,
+        })
     }
 
     pub(crate) fn prepare_command(&mut self) -> bool {
@@ -127,9 +173,55 @@ impl Reclaimer {
     }
 }
 
-pub(crate) fn reclaim_channel(virtual_voices: usize) -> (ReclaimSender, ReclaimReceiver) {
-    let (sender, receiver) = rtrb::RingBuffer::new(reclaim_capacity(virtual_voices));
-    (sender, ReclaimReceiver(Arc::new(Mutex::new(receiver))))
+pub(crate) fn reclaim_channel(
+    virtual_voices: usize,
+    memory: &AudioMemory,
+) -> Result<(ReclaimSender, ReclaimReceiver), AudioError> {
+    let capacity = reclaim_capacity(virtual_voices);
+    let shared_bytes = storage_bytes::<Reclaim>(capacity)?
+        .checked_add(arc_storage_bytes::<rtrb::RingBuffer<Reclaim>>())
+        .and_then(|bytes| bytes.checked_add(arc_storage_bytes::<MemoryReservation>()))
+        .ok_or_else(storage_overflow)?;
+    let total = shared_bytes
+        .checked_add(arc_storage_bytes::<ReceiverData>())
+        .filter(|bytes| *bytes <= isize::MAX as usize)
+        .ok_or_else(storage_overflow)?;
+    let mut storage = memory.reserve(AudioMemoryCategory::Dsp, total as u64)?;
+    let shared = Arc::new(storage.split(shared_bytes as u64));
+    let (producer, consumer) = rtrb::RingBuffer::new(capacity);
+    let receiver = Arc::new(ReceiverData {
+        consumer: Mutex::new(consumer),
+        _shared_storage: Arc::clone(&shared),
+        _storage: storage,
+    });
+    // Initialize the lazy pthread mutex on Apple hosts during preparation.
+    drop(
+        receiver
+            .consumer
+            .try_lock()
+            .expect("new reclamation receiver"),
+    );
+    Ok((
+        ReclaimSender {
+            producer,
+            _storage: shared,
+        },
+        ReclaimReceiver(Some(receiver)),
+    ))
+}
+
+fn storage_bytes<T>(capacity: usize) -> Result<usize, AudioError> {
+    capacity
+        .checked_mul(size_of::<T>())
+        .filter(|bytes| *bytes <= isize::MAX as usize)
+        .ok_or_else(storage_overflow)
+}
+
+fn storage_overflow() -> AudioError {
+    AudioError::InvalidParameter {
+        name: "reclamation storage",
+        reason: "capacity exceeds the addressable range",
+    }
 }
 
 pub(crate) fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
@@ -167,3 +259,7 @@ pub(crate) fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
 fn reclaim_capacity(virtual_voices: usize) -> usize {
     4 * virtual_voices.clamp(1, MAX_VIRTUAL_VOICES) + RECLAIM_QUEUE_SPARE
 }
+
+#[cfg(test)]
+#[path = "../tests/mixer/reclaim_memory.rs"]
+mod memory_tests;

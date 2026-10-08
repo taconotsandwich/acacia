@@ -18,8 +18,7 @@ use crate::config::AudioConfig;
 use crate::event::{AudioEventLoader, AudioSnapshotLoader};
 use crate::mixer::AudioMixer;
 use crate::mixer::diagnostics::AudioDiagnostics;
-use crate::mixer::reclaim::drain_reclaims;
-use crate::mixer::reclaim::{ReclaimReceiver, reclaim_channel};
+use crate::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
 #[cfg(feature = "dimension-2d")]
 use crate::node_descriptors::{
     register_audio_listener2d_descriptor, register_audio_source2d_descriptor,

@@ -193,7 +193,7 @@ impl MixerEngine {
         diagnostics: AudioDiagnostics,
         memory: &crate::AudioMemory,
     ) -> Result<Self, crate::AudioError> {
-        let (reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize);
+        let (reclaim_tx, reclaim_rx) = reclaim_channel(config.virtual_voices as usize, memory)?;
         Self::build(config, diagnostics, reclaim_tx, Some(reclaim_rx), memory)
     }
 
@@ -253,7 +253,7 @@ impl MixerEngine {
                 .collect(),
             spatializer: config.spatializer,
             diagnostics: diagnostics.clone(),
-            reclaimer: Reclaimer::new(reclaim_tx, virtual_voices, diagnostics),
+            reclaimer: Reclaimer::new(reclaim_tx, virtual_voices, diagnostics, memory)?,
             local_reclaim_rx,
             default_speed_of_sound: config.speed_of_sound,
             delivery: None,

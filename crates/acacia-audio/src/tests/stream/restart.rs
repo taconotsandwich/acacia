@@ -9,7 +9,7 @@ use crate::{
 
 #[test]
 fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
-    let (_, reclaims) = reclaim_channel(1);
+    let (_, reclaims) = reclaim_channel(1, &crate::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         1,
         AudioDiagnostics::default(),
@@ -97,7 +97,7 @@ fn clip(frames: usize, rate: u32) -> (AudioClip, Vec<f32>) {
 
 #[test]
 fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof() {
-    let (_, reclaims) = reclaim_channel(4);
+    let (_, reclaims) = reclaim_channel(4, &crate::AudioMemory::default()).unwrap();
     let diagnostics = AudioDiagnostics::default();
     let driver = StreamDriver::new(
         4,
@@ -162,7 +162,7 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
 
 #[test]
 fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary() {
-    let (_, reclaims) = reclaim_channel(4);
+    let (_, reclaims) = reclaim_channel(4, &crate::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         4,
         AudioDiagnostics::default(),
@@ -296,7 +296,7 @@ fn stale_worker_replies_cannot_replace_a_new_prefix_or_clear_retained_samples() 
 
 #[test]
 fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
-    let (_, reclaims) = reclaim_channel(4);
+    let (_, reclaims) = reclaim_channel(4, &crate::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         4,
         AudioDiagnostics::default(),
@@ -409,7 +409,7 @@ fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
 
 #[test]
 fn graph_prefix_headroom_and_residency_share_the_sample_budget() {
-    let (_, reclaims) = reclaim_channel(4);
+    let (_, reclaims) = reclaim_channel(4, &crate::AudioMemory::default()).unwrap();
     let driver = StreamDriver::new(
         4,
         AudioDiagnostics::default(),

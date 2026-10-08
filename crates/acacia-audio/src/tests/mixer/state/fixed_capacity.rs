@@ -286,7 +286,7 @@ fn disconnected_reclaimer_keeps_payloads_off_the_callback_destructor_path() {
     use crate::mixer::reclaim::reclaim_channel;
     use crate::test_allocation::measure_memory_operations;
 
-    let (sender, receiver) = reclaim_channel(1);
+    let (sender, receiver) = reclaim_channel(1, &crate::AudioMemory::default()).unwrap();
     drop(receiver);
     let mut mixer = MixerEngine::new_realtime(
         &fixed_capacity_config(1), AudioDiagnostics::default(), sender,

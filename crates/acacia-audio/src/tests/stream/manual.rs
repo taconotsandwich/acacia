@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks() {
-    let (_, reclaims) = reclaim_channel(4);
+    let (_, reclaims) = reclaim_channel(4, &crate::AudioMemory::default()).unwrap();
     let clock = Arc::new(crate::DspClock::new(48_000));
     clock.set_manual_output(true);
     let driver = StreamDriver::new(

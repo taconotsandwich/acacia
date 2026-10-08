@@ -124,7 +124,8 @@ fn mixed_plays(default_mix_matrix: Option<crate::ChannelMixMatrix>) {
     {
         let config = config();
         let diagnostics = AudioDiagnostics::default();
-        let (reclaim_tx, reclaim_rx) = reclaim_channel(PLAYS);
+        let (reclaim_tx, reclaim_rx) =
+            reclaim_channel(PLAYS, &crate::AudioMemory::default()).unwrap();
         let mut mixer = MixerEngine::new_realtime(
             &config,
             diagnostics.clone(),

@@ -245,7 +245,8 @@ fn stopped_and_retired_playback_cannot_dispatch_or_be_revived() {
     let control = crate::state::AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (tx, _rx) = crate::transport::runtime_channel(4);
-    let (_reclaim_tx, reclaim_rx) = crate::mixer::reclaim::reclaim_channel(4);
+    let (_reclaim_tx, reclaim_rx) =
+        crate::mixer::reclaim::reclaim_channel(4, &crate::AudioMemory::default()).unwrap();
     let state = AudioState::from_runtime(
         tx,
         Arc::new(DspClock::new(config.sample_rate)),

@@ -105,6 +105,8 @@ fn refused_output_replacement_preserves_published_resources_and_playback() {
     let memory = control.memory.clone();
     assert!(memory.usage(None).reserved_bytes > 0);
     drop((previous, retained, published, control));
+    assert!(memory.usage(None).reserved_bytes > 0);
+    drop(resources);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
 

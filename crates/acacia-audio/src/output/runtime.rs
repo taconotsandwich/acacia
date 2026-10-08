@@ -21,7 +21,8 @@ pub(super) fn prepare(
     config.validate().map_err(|error| error.to_string())?;
     let channels = config.resolved_mix_layout(device_channels).channels();
     let (commands, receiver) = runtime_channel(config.command_queue_capacity);
-    let (reclaim, reclaims) = reclaim_channel(config.virtual_voices as usize);
+    let (reclaim, reclaims) = reclaim_channel(config.virtual_voices as usize, &control.memory)
+        .map_err(|error| error.to_string())?;
     let mut mixer =
         MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim, &control.memory)
             .map_err(|error| error.to_string())?;
