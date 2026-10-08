@@ -92,3 +92,30 @@ fn graph_instance_buffers_admit_before_allocation_and_release_partial_preparatio
     drop(second);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn captured_graph_assets_keep_their_budget_after_the_renderer_is_released() {
+    let graph = program();
+    let memory = AudioMemory::default();
+    let renderer = graph.0.instantiate(None, &memory).unwrap();
+    let denied = AudioMemory::default();
+    denied.set_limit(None, 0).unwrap();
+    let operations = measure_memory_operations(|| {
+        assert!(matches!(
+            GraphAssets::new(&renderer.program, &renderer.nodes, &denied),
+            Err(AudioError::MemoryBudget { .. })
+        ));
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    let captured = Arc::clone(&renderer.recording_assets);
+    let total = memory.usage(None).reserved_bytes;
+    drop(renderer);
+    let retained = memory.usage(None).reserved_bytes;
+    assert!(retained > 0 && retained < total);
+    let consumer = Arc::clone(&captured);
+    drop(captured);
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    assert_eq!(consumer.sample_bytes, Some(0));
+    drop(consumer);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}

@@ -1,44 +1,59 @@
 use super::{GraphRenderer, NodeState};
+use crate::memory::{MemoryReservation, arc_storage_bytes, buffer::DspBuffer};
 use crate::mixer::state::GraphClip;
-use std::{collections::BTreeMap, sync::Arc};
+use crate::{AudioError, AudioMemory, AudioMemoryCategory};
+use std::sync::Arc;
 
 /// Immutable data retained by a capture with one reference per graph. The
 /// cached stream buffers are collected during preparation, off the callback.
 #[derive(Debug)]
 pub(crate) struct GraphAssets {
     pub(crate) program: Arc<super::prepare::Program>,
-    pub(crate) buffers: BTreeMap<u32, Arc<[f32]>>,
+    pub(crate) buffers: DspBuffer<(u32, Arc<[f32]>)>,
     pub(crate) sample_bytes: Option<usize>,
+    _storage: MemoryReservation,
 }
 
 impl GraphAssets {
-    pub(super) fn new(program: &Arc<super::prepare::Program>, nodes: &[super::Node]) -> Self {
-        let buffers: BTreeMap<_, _> = program
-            .definition
-            .nodes
-            .iter()
-            .zip(nodes)
-            .filter_map(|(definition, node)| {
-                let crate::SourceGraphNodeKind::Clip { clip: name, .. } = &definition.kind else {
-                    return None;
-                };
-                if !matches!(
-                    program.clips[name].data,
-                    crate::AudioClipData::Streaming { .. }
-                ) {
-                    return None;
-                }
-                let NodeState::Clip(clip) = &node.state else {
-                    return None;
-                };
-                let crate::mixer::state::VoiceSampleSource::Buffer(samples) =
-                    clip.recording_source()
-                else {
-                    return None;
-                };
-                Some((definition.id, Arc::clone(samples)))
-            })
-            .collect();
+    pub(super) fn new(
+        program: &Arc<super::prepare::Program>,
+        nodes: &[super::Node],
+        memory: &AudioMemory,
+    ) -> Result<Arc<Self>, AudioError> {
+        let storage =
+            memory.reserve(AudioMemoryCategory::Dsp, arc_storage_bytes::<Self>() as u64)?;
+        let mut sources =
+            program
+                .definition
+                .nodes
+                .iter()
+                .zip(nodes)
+                .filter_map(|(definition, node)| {
+                    let crate::SourceGraphNodeKind::Clip { clip: name, .. } = &definition.kind
+                    else {
+                        return None;
+                    };
+                    if !matches!(
+                        program.clips[name].data,
+                        crate::AudioClipData::Streaming { .. }
+                    ) {
+                        return None;
+                    }
+                    let NodeState::Clip(clip) = &node.state else {
+                        return None;
+                    };
+                    let crate::mixer::state::VoiceSampleSource::Buffer(samples) =
+                        clip.recording_source()
+                    else {
+                        return None;
+                    };
+                    Some((definition.id, samples))
+                });
+        let mut buffers = DspBuffer::try_from_fn(sources.clone().count(), memory, |_| {
+            let (id, samples) = sources.next().expect("counted graph recording sources");
+            Ok((id, Arc::clone(samples)))
+        })?;
+        buffers.sort_unstable_by_key(|(id, _)| *id);
         let sample_bytes = program
             .clips
             .values()
@@ -46,15 +61,23 @@ impl GraphAssets {
                 crate::AudioClipData::Buffer(samples) => Some(samples),
                 _ => None,
             })
-            .chain(buffers.values())
+            .chain(buffers.iter().map(|(_, samples)| samples))
             .try_fold(0usize, |bytes, samples| {
-                bytes.checked_add(samples.len().checked_mul(std::mem::size_of::<f32>())?)
+                bytes.checked_add(samples.len().checked_mul(size_of::<f32>())?)
             });
-        Self {
+        Ok(Arc::new(Self {
             program: Arc::clone(program),
             buffers,
             sample_bytes,
-        }
+            _storage: storage,
+        }))
+    }
+
+    pub(crate) fn buffer(&self, id: u32) -> Option<&Arc<[f32]>> {
+        self.buffers
+            .binary_search_by_key(&id, |(id, _)| *id)
+            .ok()
+            .map(|index| &self.buffers[index].1)
     }
 }
 

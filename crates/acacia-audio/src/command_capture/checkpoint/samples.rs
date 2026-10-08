@@ -197,7 +197,7 @@ fn restore_graph(
     let mut copied = 0;
     for (id, source) in &mut graph.clip_nodes {
         if let RecordedGraphClipSource::Buffer { samples } = source {
-            let Some(data) = assets.buffers.get(id) else {
+            let Some(data) = assets.buffer(*id) else {
                 return false;
             };
             if !samples.is_empty() {

@@ -239,7 +239,7 @@ impl Program {
         )?;
         Ok(GraphRenderer {
             program: Arc::clone(self),
-            recording_assets: Arc::new(super::GraphAssets::new(self, &nodes)),
+            recording_assets: super::GraphAssets::new(self, &nodes, memory)?,
             id: control.id,
             nodes,
             order,
