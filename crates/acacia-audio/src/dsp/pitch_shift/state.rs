@@ -24,21 +24,25 @@ impl PitchShift {
     }
 
     pub(super) fn restore_state(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
-        let saved: PitchShiftState = snapshot::read(self.kind(), input)?;
-        if !snapshot::parameters(&saved.values, Self::PARAMS)
-            || saved.channels != self.channels
-            || saved.dry.len() != self.dry.len()
-            || !saved.dry.iter().all(|value| value.is_finite())
-            || saved.elapsed != saved.processor.input_frames()
+        let mut reader = snapshot::Reader::new(self.kind(), input)?;
+        let values: [f32; 2] = reader.read()?;
+        let channels: usize = reader.read()?;
+        let processor = self.processor.read_snapshot(&mut reader)?;
+        let dry = reader.samples(self.dry.len())?;
+        let elapsed = reader.read()?;
+        let pristine_unity = reader.read()?;
+        reader.finish()?;
+        if !snapshot::parameters(&values, Self::PARAMS)
+            || channels != self.channels
+            || elapsed != processor.input_frames()
         {
             return Err(DspSnapshotError::InvalidState);
         }
-        let processor = self.processor.restored(saved.processor)?;
-        self.values = saved.values;
-        self.processor = processor;
-        self.dry = saved.dry.into_boxed_slice();
-        self.elapsed = saved.elapsed;
-        self.pristine_unity = saved.pristine_unity;
+        self.values = values;
+        self.processor.restore_snapshot(processor);
+        dry.copy_to(&mut self.dry);
+        self.elapsed = elapsed;
+        self.pristine_unity = pristine_unity;
         Ok(())
     }
 }

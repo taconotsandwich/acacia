@@ -15,7 +15,7 @@ const MAX_STRETCH: f64 = MAX_RATE / MIN_RATE;
 
 mod state;
 mod vocoder;
-pub(crate) use state::TimePitchState;
+pub(crate) use state::{Snapshot, TimePitchState};
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Segment {

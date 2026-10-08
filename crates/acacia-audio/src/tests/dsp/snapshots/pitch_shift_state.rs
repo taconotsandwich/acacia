@@ -31,7 +31,14 @@ fn pitch_snapshots_keep_dry_delay_phase_history_and_unity_transition() {
             original.process(&mut signal(frames, channels), frames, channels, 48000);
             let bytes = save(&original);
             let mut restored = PitchShift::new(channels, 48000);
-            restored.restore_snapshot(&bytes).unwrap();
+            restored.set_param(PitchShift::SEMITONES, (-13.7).into());
+            restored.process(
+                &mut signal(frames + 173, channels),
+                frames + 173,
+                channels,
+                48000,
+            );
+            restore(&mut restored, &bytes).unwrap();
             for (frames, shift) in [(37, 0.0f32), (2091, -13.7), (67, 24.0)] {
                 original.set_param(PitchShift::SEMITONES, shift.into());
                 restored.set_param(PitchShift::SEMITONES, shift.into());
@@ -72,7 +79,7 @@ fn pitch_snapshot_rejects_corrupt_delay_and_parameters_without_changing_history(
         }
         let invalid = postcard::to_stdvec(&(effect.kind() as u8, state)).unwrap();
         assert_eq!(
-            effect.restore_snapshot(&invalid),
+            restore(&mut effect, &invalid),
             Err(DspSnapshotError::InvalidState)
         );
         assert_eq!(save(&effect), original);
@@ -80,9 +87,18 @@ fn pitch_snapshot_rejects_corrupt_delay_and_parameters_without_changing_history(
     for mut other in [PitchShift::new(1, 48000), PitchShift::new(2, 44100)] {
         let before = save(&other);
         assert_eq!(
-            other.restore_snapshot(&original),
+            restore(&mut other, &original),
             Err(DspSnapshotError::InvalidState)
         );
         assert_eq!(save(&other), before);
     }
+}
+
+fn restore(source: &mut PitchShift, bytes: &[u8]) -> Result<(), DspSnapshotError> {
+    let mut result = Ok(());
+    let operations = measure_memory_operations(|| {
+        result = source.restore_snapshot(bytes);
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    result
 }

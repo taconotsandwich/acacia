@@ -1,7 +1,15 @@
 use super::super::mapping::SourceMapState;
 use super::*;
+use crate::dsp::snapshot::Sequence;
 use crate::{DspSnapshotError, time_pitch::TimePitchState};
 use serde::{Deserialize, Serialize};
+
+type ReadState<'a> = State<
+    crate::time_pitch::Snapshot<'a>,
+    SourceMapState<Sequence<'a, SourceFrame>>,
+    Sequence<'a, f32>,
+    Sequence<'a, f64>,
+>;
 
 #[derive(Serialize, Deserialize)]
 struct State<C = TimePitchState, M = SourceMapState, F = Vec<f32>, P = Vec<f64>> {
@@ -58,35 +66,63 @@ impl PreparedTimeStretch {
     }
 
     pub(crate) fn restore_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {
-        let (saved, remaining): (State, _) =
-            postcard::take_from_bytes(bytes).map_err(|_| DspSnapshotError::InvalidState)?;
-        if !remaining.is_empty() || !self.valid_state(&saved) {
-            return Err(DspSnapshotError::InvalidState);
-        }
-        let core = self.core.restored(saved.core)?;
-        let mut mapping = SourceMap::new();
-        mapping.restore_state(saved.mapping, saved.input_frames)?;
-        if saved.input_frames > 0 && mapping.get(saved.input_frames - 1) != saved.last_input {
+        let mut reader = crate::dsp::snapshot::Reader::from_bytes(bytes);
+        let options = reader.read()?;
+        let channels = reader.read()?;
+        let sample_rate = reader.read()?;
+        let read_frame = reader.read()?;
+        let emitted_position = reader.read()?;
+        let core = self.core.read_snapshot(&mut reader)?;
+        let input_frames = reader.read()?;
+        let source_end = reader.read()?;
+        let ended = reader.read()?;
+        let last_input = reader.read()?;
+        let mapping = self.mapping.read_snapshot(&mut reader, input_frames)?;
+        let samples = reader.bounded_sequence(PCM_CAPACITY * self.channels, |_, value: f32| {
+            value.is_finite()
+        })?;
+        let positions = reader.bounded_sequence(PCM_CAPACITY, |_, value: f64| value.is_finite())?;
+        let next_position = reader.read()?;
+        reader.finish()?;
+        let saved = State {
+            options,
+            channels,
+            sample_rate,
+            read_frame,
+            emitted_position,
+            core,
+            input_frames,
+            source_end,
+            ended,
+            last_input,
+            mapping,
+            samples,
+            positions,
+            next_position,
+        };
+        if !self.valid_state(&saved)
+            || (input_frames > 0 && saved.mapping.last_frame() != Some(last_input))
+        {
             return Err(DspSnapshotError::InvalidState);
         }
         self.options = saved.options;
         self.read_frame = saved.read_frame;
         self.emitted_position = saved.emitted_position;
-        self.core = core;
+        self.core.restore_snapshot(saved.core);
         self.input_frames = saved.input_frames;
         self.source_end = saved.source_end;
         self.ended = saved.ended;
         self.last_input = saved.last_input;
-        self.mapping = mapping;
+        self.mapping.restore_state(saved.mapping);
         self.samples.clear();
-        self.samples.extend(saved.samples);
+        self.samples.extend(saved.samples.iter());
         self.positions.clear();
-        self.positions.extend(saved.positions);
+        self.positions.extend(saved.positions.iter());
         self.next_position = saved.next_position;
         Ok(())
     }
 
-    fn valid_state(&self, saved: &State) -> bool {
+    fn valid_state(&self, saved: &ReadState<'_>) -> bool {
         let first = saved
             .input_frames
             .saturating_sub(super::super::mapping::CAPACITY as u64);
@@ -110,7 +146,7 @@ impl PreparedTimeStretch {
             && saved.positions.len() <= PCM_CAPACITY
             && saved.samples.len() == saved.positions.len() * self.channels
             && saved.samples.iter().all(|value| value.is_finite())
-            && saved.positions.iter().copied().all(valid_position)
+            && saved.positions.iter().all(valid_position)
             && valid_position(saved.next_position)
     }
 }

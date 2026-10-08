@@ -15,6 +15,14 @@ pub(crate) struct Sequence<'a, T> {
 }
 
 impl<'a> Reader<'a> {
+    pub(crate) fn from_bytes(input: &'a [u8]) -> Self {
+        Self { remaining: input }
+    }
+
+    pub(crate) fn remaining(&self) -> &'a [u8] {
+        self.remaining
+    }
+
     pub(crate) fn new(kind: DspEffectKind, input: &'a [u8]) -> Result<Self, DspSnapshotError> {
         Self::with_header(kind as u8, input)
     }
@@ -23,7 +31,7 @@ impl<'a> Reader<'a> {
         header: T,
         input: &'a [u8],
     ) -> Result<Self, DspSnapshotError> {
-        let mut reader = Self { remaining: input };
+        let mut reader = Self::from_bytes(input);
         if reader.read::<T>()? != header {
             return Err(DspSnapshotError::InvalidState);
         }
@@ -47,20 +55,40 @@ impl<'a> Reader<'a> {
     pub(crate) fn sequence<T: DeserializeOwned>(
         &mut self,
         expected: usize,
-        mut validate: impl FnMut(usize, T) -> bool,
+        validate: impl FnMut(usize, T) -> bool,
     ) -> Result<Sequence<'a, T>, DspSnapshotError> {
         if self.read::<usize>()? != expected {
             return Err(DspSnapshotError::InvalidState);
         }
+        self.sequence_values(expected, validate)
+    }
+
+    pub(crate) fn bounded_sequence<T: DeserializeOwned>(
+        &mut self,
+        maximum: usize,
+        validate: impl FnMut(usize, T) -> bool,
+    ) -> Result<Sequence<'a, T>, DspSnapshotError> {
+        let count = self.read::<usize>()?;
+        if count > maximum {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        self.sequence_values(count, validate)
+    }
+
+    fn sequence_values<T: DeserializeOwned>(
+        &mut self,
+        count: usize,
+        mut validate: impl FnMut(usize, T) -> bool,
+    ) -> Result<Sequence<'a, T>, DspSnapshotError> {
         let start = self.remaining;
-        for index in 0..expected {
+        for index in 0..count {
             if !validate(index, self.read()?) {
                 return Err(DspSnapshotError::InvalidState);
             }
         }
         Ok(Sequence {
             bytes: &start[..start.len() - self.remaining.len()],
-            count: expected,
+            count,
             value: PhantomData,
         })
     }
@@ -75,7 +103,11 @@ impl<'a> Reader<'a> {
 }
 
 impl<T: DeserializeOwned> Sequence<'_, T> {
-    pub(crate) fn iter(&self) -> impl Iterator<Item = T> + '_ {
+    pub(crate) fn len(&self) -> usize {
+        self.count
+    }
+
+    pub(crate) fn iter(&self) -> impl ExactSizeIterator<Item = T> + '_ {
         let mut remaining = self.bytes;
         (0..self.count).map(move |_| {
             let (value, rest) = postcard::take_from_bytes(remaining)

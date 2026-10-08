@@ -1,5 +1,5 @@
 use super::Vocoder;
-use crate::dsp::DspSnapshotError;
+use crate::dsp::{DspSnapshotError, snapshot::Reader};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
@@ -30,40 +30,41 @@ impl Vocoder {
         }
     }
 
-    pub(in crate::time_pitch) fn restore_state(
+    pub(in crate::time_pitch) fn read_state(
         &mut self,
-        saved: VocoderState,
+        reader: &mut Reader<'_>,
+        apply: bool,
     ) -> Result<(), DspSnapshotError> {
-        let length = self.window.len();
-        let phases = |value: &f64| value.is_finite() && value.abs() <= std::f64::consts::PI;
-        let previous =
-            |value: &f64| value.is_finite() && value.abs() <= f64::from(std::f32::consts::PI);
-        if saved.length != length
-            || saved.hop != self.hop
-            || !(0.0..1.0).contains(&saved.fraction)
-            || saved.advance > saved.hop * super::super::MAX_STRETCH as usize + 1
-            || (!saved.initialized && (saved.advance != 0 || saved.fraction != 0.0))
-            || saved.phase_accum.len() != self.phase_accum.len()
-            || !saved.phase_accum.iter().all(phases)
-            || saved.prev_phase.len() != self.prev_phase.len()
-            || !saved.prev_phase.iter().all(previous)
-            || saved.overlap.len() != length
-            || !saved.overlap.iter().all(|value| value.is_finite())
-            || saved.weight.len() != length
-            || !saved
-                .weight
-                .iter()
-                .all(|value| value.is_finite() && *value >= 0.0)
+        let length: usize = reader.read()?;
+        let hop: usize = reader.read()?;
+        let fraction: f64 = reader.read()?;
+        let advance: usize = reader.read()?;
+        let initialized: bool = reader.read()?;
+        if length != self.window.len()
+            || hop != self.hop
+            || !(0.0..1.0).contains(&fraction)
+            || advance > hop * super::super::MAX_STRETCH as usize + 1
+            || (!initialized && (advance != 0 || fraction != 0.0))
         {
             return Err(DspSnapshotError::InvalidState);
         }
-        self.phase_accum.copy_from_slice(&saved.phase_accum);
-        self.prev_phase.copy_from_slice(&saved.prev_phase);
-        self.overlap.copy_from_slice(&saved.overlap);
-        self.weight.copy_from_slice(&saved.weight);
-        self.fraction = saved.fraction;
-        self.advance = saved.advance;
-        self.initialized = saved.initialized;
+        let phases =
+            |_: usize, value: f64| value.is_finite() && value.abs() <= std::f64::consts::PI;
+        let accumulated = reader.sequence(self.phase_accum.len(), phases)?;
+        let previous = reader.sequence(self.prev_phase.len(), |_, value: f64| {
+            value.is_finite() && value.abs() <= f64::from(std::f32::consts::PI)
+        })?;
+        let overlap = reader.samples(length)?;
+        let weight = reader.sequence(length, |_, value: f32| value.is_finite() && value >= 0.0)?;
+        if apply {
+            accumulated.copy_to(&mut self.phase_accum);
+            previous.copy_to(&mut self.prev_phase);
+            overlap.copy_to(&mut self.overlap);
+            weight.copy_to(&mut self.weight);
+            self.fraction = fraction;
+            self.advance = advance;
+            self.initialized = initialized;
+        }
         Ok(())
     }
 }

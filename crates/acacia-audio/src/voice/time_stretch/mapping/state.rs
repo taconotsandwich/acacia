@@ -1,5 +1,6 @@
 use super::*;
 use crate::DspSnapshotError;
+use crate::dsp::snapshot::Sequence;
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 
 #[derive(Serialize, Deserialize)]
@@ -39,23 +40,30 @@ impl SourceMap {
         }
     }
 
-    pub(in crate::voice::time_stretch) fn restore_state(
-        &mut self,
-        saved: SourceMapState,
+    pub(in crate::voice::time_stretch) fn read_snapshot<'a>(
+        &self,
+        reader: &mut crate::dsp::snapshot::Reader<'a>,
         input_frames: u64,
-    ) -> Result<(), DspSnapshotError> {
+    ) -> Result<SourceMapState<Sequence<'a, SourceFrame>>, DspSnapshotError> {
         let count = input_frames.min(self.frames.len() as u64);
-        if saved.first != input_frames - count
-            || saved.frames.len() as u64 != count
-            || !saved.frames.iter().all(SourceFrame::valid_snapshot)
-        {
+        let first = reader.read()?;
+        if first != input_frames - count {
             return Err(DspSnapshotError::InvalidState);
         }
+        let frames = reader.sequence(count as usize, |_, frame: SourceFrame| {
+            frame.valid_snapshot()
+        })?;
+        Ok(SourceMapState { first, frames })
+    }
+
+    pub(in crate::voice::time_stretch) fn restore_state(
+        &mut self,
+        saved: SourceMapState<Sequence<'_, SourceFrame>>,
+    ) {
         self.reset();
-        for (offset, frame) in saved.frames.into_iter().enumerate() {
+        for (offset, frame) in saved.frames.iter().enumerate() {
             self.push(saved.first + offset as u64, frame);
         }
-        Ok(())
     }
 }
 
@@ -72,5 +80,11 @@ impl SourceFrame {
         .all(|value| value.is_finite() && value >= 0.0)
             && (0.0..=1.0).contains(&self.advanced)
             && self.stream.is_none_or(|stream| stream.route < 2)
+    }
+}
+
+impl SourceMapState<Sequence<'_, SourceFrame>> {
+    pub(in crate::voice::time_stretch) fn last_frame(&self) -> Option<SourceFrame> {
+        self.frames.iter().last()
     }
 }

@@ -53,8 +53,11 @@ fn time_pitch_snapshots_keep_partial_windows_queues_positions_and_changing_rates
                 let mut original = TimePitchProcessor::new(channels, 44100, window);
                 warm(&mut original, frames);
                 let bytes = save(&original);
-                let state = postcard::from_bytes(&bytes).unwrap();
-                let mut restored = original.restored(state).unwrap();
+                let mut restored = TimePitchProcessor::new(channels, 44100, window);
+                warm(&mut restored, frames + window + 379);
+                restore(&mut restored, &bytes).unwrap_or_else(|error| {
+                    panic!("window {window}, channels {channels}, frames {frames}: {error:?}")
+                });
                 assert_eq!(save(&restored), bytes);
                 let mut expected = [0.0; crate::dsp::MAX_CHANNELS];
                 let mut actual = expected;
@@ -175,7 +178,7 @@ fn time_pitch_restore_rejects_bad_shapes_cursors_and_a_later_channel_atomically(
         }
         assert!(
             matches!(
-                processor.restored(state),
+                restore(&mut processor, &postcard::to_stdvec(&state).unwrap()),
                 Err(DspSnapshotError::InvalidState)
             ),
             "fault {fault}"
@@ -189,9 +192,8 @@ fn time_pitch_restored_full_output_keeps_backpressure_and_storage_capacity() {
     let mut original = TimePitchProcessor::new(2, 48000, 512);
     while original.push(&[0.2, -0.1], 0.25, 4.0) {}
     let bytes = save(&original);
-    let mut restored = original
-        .restored(postcard::from_bytes(&bytes).unwrap())
-        .unwrap();
+    let mut restored = TimePitchProcessor::new(2, 48000, 512);
+    restore(&mut restored, &bytes).unwrap();
     let mut expected = [0.0; 2];
     let mut actual = expected;
     let operations = measure_memory_operations(|| {
@@ -210,4 +212,19 @@ fn time_pitch_restored_full_output_keeps_backpressure_and_storage_capacity() {
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     assert_eq!(save(&restored), save(&original));
+}
+
+fn restore(processor: &mut TimePitchProcessor, bytes: &[u8]) -> Result<(), DspSnapshotError> {
+    let mut result = Ok(());
+    let operations = measure_memory_operations(|| {
+        result = (|| {
+            let mut reader = crate::dsp::snapshot::Reader::from_bytes(bytes);
+            let saved = processor.read_snapshot(&mut reader)?;
+            reader.finish()?;
+            processor.restore_snapshot(saved);
+            Ok(())
+        })();
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    result
 }

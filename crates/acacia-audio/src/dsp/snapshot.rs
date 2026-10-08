@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::{DspEffectKind, DspParam};
 
 mod reader;
-pub(crate) use reader::Reader;
+pub(crate) use reader::{Reader, Sequence};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DspSnapshotError {

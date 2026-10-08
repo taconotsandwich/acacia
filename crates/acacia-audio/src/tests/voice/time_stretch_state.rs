@@ -78,7 +78,9 @@ fn time_stretch_snapshots_keep_stream_gaps_loops_mapping_wrap_and_pcm_queues() {
                 }
                 let bytes = save(&original);
                 let mut restored = PreparedTimeStretch::new(options, channels, 48000);
-                restored.restore_snapshot(&bytes).unwrap();
+                fill(&mut restored, 173, u64::MAX, true);
+                restored.discard(89);
+                restore(&mut restored, &bytes).unwrap();
                 assert_eq!(save(&restored), bytes);
                 let operations = measure_memory_operations(|| {
                     for index in 0..97 {
@@ -124,7 +126,7 @@ fn time_stretch_snapshots_keep_end_draining_and_reset_positions() {
     fill(&mut original, 173, u64::MAX, false);
     assert!(original.source_end.is_some());
     let mut restored = PreparedTimeStretch::new(options, 2, 48000);
-    restored.restore_snapshot(&save(&original)).unwrap();
+    restore(&mut restored, &save(&original)).unwrap();
     for _ in 0..100 {
         assert_eq!(original.samples(), restored.samples());
         assert_eq!(original.ended(), restored.ended());
@@ -138,11 +140,11 @@ fn time_stretch_snapshots_keep_end_draining_and_reset_positions() {
     }
     assert!(original.ended());
     let bytes = save(&original);
-    restored.restore_snapshot(&bytes).unwrap();
+    restore(&mut restored, &bytes).unwrap();
     assert_eq!(save(&restored), bytes);
     original.reset(1234);
     let bytes = save(&original);
-    restored.restore_snapshot(&bytes).unwrap();
+    restore(&mut restored, &bytes).unwrap();
     assert_eq!(save(&restored), bytes);
     fill(&mut original, 17, u64::MAX, false);
     fill(&mut restored, 17, u64::MAX, false);
@@ -182,7 +184,7 @@ fn invalid_time_stretch_snapshot_preserves_live_processor_and_mapping() {
         }
         let invalid = postcard::to_stdvec(&saved).unwrap();
         assert_eq!(
-            original.restore_snapshot(&invalid),
+            restore(&mut original, &invalid),
             Err(DspSnapshotError::InvalidState),
             "fault {fault}"
         );
@@ -192,7 +194,7 @@ fn invalid_time_stretch_snapshot_preserves_live_processor_and_mapping() {
     trailing.push(0);
     for invalid in [&[][..], &bytes[..bytes.len() - 1], &trailing] {
         assert_eq!(
-            original.restore_snapshot(invalid),
+            restore(&mut original, invalid),
             Err(DspSnapshotError::InvalidState)
         );
         assert_eq!(save(&original), bytes);
@@ -219,8 +221,17 @@ fn time_stretch_snapshot_rejects_queued_positions_older_than_the_retained_mappin
     saved.core = serde_json::from_value(json).unwrap();
     let invalid = postcard::to_stdvec(&saved).unwrap();
     assert_eq!(
-        source.restore_snapshot(&invalid),
+        restore(&mut source, &invalid),
         Err(DspSnapshotError::InvalidState)
     );
     assert_eq!(save(&source), before);
+}
+
+fn restore(source: &mut PreparedTimeStretch, bytes: &[u8]) -> Result<(), DspSnapshotError> {
+    let mut result = Ok(());
+    let operations = measure_memory_operations(|| {
+        result = source.restore_snapshot(bytes);
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+    result
 }
