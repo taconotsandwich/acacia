@@ -99,7 +99,7 @@ fn master_bus_children_match_sub_buses() {
     let config = AudioConfig::default();
     let mixer = MixerEngine::new_from_config(&config);
     assert_eq!(mixer.graph.buses[0].children.len(), 4);
-    assert_eq!(mixer.graph.buses[0].children, vec![BusId(1), BusId(2), BusId(3), BusId(4)]);
+    assert_eq!(&*mixer.graph.buses[0].children, &[BusId(1), BusId(2), BusId(3), BusId(4)]);
 }
 
 #[test]

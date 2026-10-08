@@ -207,7 +207,7 @@ impl AudioMixer {
                     super::prepared_layout::PreparedLayout::from_config(config, &state.memory())?;
                 RenderResources {
                     meters: super::prepared_meters::PreparedMeters::new(
-                        (0..layout.routes.len()).map(|_| Arc::new(BusMeter::default())),
+                        (0..layout.routes.len()).map(|_| BusMeter::new(&state.memory())),
                         &state.memory(),
                     )?,
                     limits: RenderLimits::new(config.buffer_size as usize, mix_layout.channels()),

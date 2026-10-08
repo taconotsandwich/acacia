@@ -89,8 +89,12 @@ impl BusGraph {
             let mix = DspBuffer::filled(limits.sample_capacity(), 0.0, memory)?;
             let mut history = crate::mixer::sidechain::SidechainHistory::default();
             history.prepare(limits.max_frames, memory)?;
-            let mut effects =
-                EffectChain::from_config(&self.effect_configs[index], limits, sample_rate);
+            let config = if index == 0 {
+                &self.preparation.master.effects
+            } else {
+                &self.preparation.buses[index - 1].effects
+            };
+            let mut effects = EffectChain::from_config(config, limits, sample_rate);
             effects.sync_modulation(&self.buses[index].modulators);
             Ok(BusPreparation {
                 mix,

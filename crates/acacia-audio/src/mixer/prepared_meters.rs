@@ -11,7 +11,7 @@ pub(crate) struct PreparedMeters {
 
 impl PreparedMeters {
     pub(crate) fn new(
-        meters: impl ExactSizeIterator<Item = Arc<BusMeter>>,
+        meters: impl ExactSizeIterator<Item = Result<Arc<BusMeter>, AudioError>>,
         memory: &AudioMemory,
     ) -> Result<Arc<Self>, AudioError> {
         let bytes = meters
@@ -25,8 +25,12 @@ impl PreparedMeters {
             })?;
         // This reservation owns the index. Each shared meter keeps its own lifetime.
         let reservation = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
+        let mut values = Vec::with_capacity(meters.len());
+        for meter in meters {
+            values.push(meter?);
+        }
         Ok(Arc::new(Self {
-            meters: meters.collect(),
+            meters: values.into_boxed_slice(),
             _reservation: reservation,
         }))
     }

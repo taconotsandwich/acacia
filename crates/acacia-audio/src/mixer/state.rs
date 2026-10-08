@@ -315,7 +315,10 @@ impl MixerEngine {
     ) -> Result<crate::mixer::control::RenderResources, crate::AudioError> {
         Ok(crate::mixer::control::RenderResources {
             meters: super::prepared_meters::PreparedMeters::new(
-                self.graph.buses.iter().map(|bus| Arc::clone(&bus.meter)),
+                self.graph
+                    .buses
+                    .iter()
+                    .map(|bus| Ok(Arc::clone(&bus.meter))),
                 self.render_scratch.memory(),
             )?,
             limits: self.render_limits,

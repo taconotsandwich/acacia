@@ -20,22 +20,22 @@ pub struct Vca {
     pub volume: f32,
     pub(crate) fade: FadeState,
     gains: DspBuffer<f32>,
+    _name_storage: crate::memory::MemoryReservation,
 }
 
 #[derive(Debug)]
 pub struct BusGraph {
     preparation: AudioConfig,
-    pub buses: Box<[Bus]>,
-    pub vcas: Box<[Vca]>,
+    pub buses: DspBuffer<Bus>,
+    pub vcas: DspBuffer<Vca>,
     pub(crate) layout: GraphLayout,
-    pub(crate) send_automation: Box<[crate::AutomationCurve]>,
+    pub(crate) send_automation: DspBuffer<crate::AutomationCurve>,
     scratch: GraphScratch,
     pub(crate) solo: super::solo::SoloRouting,
     pub(crate) profile: super::profile::RenderProfile,
     default_layout: GraphLayout,
-    defaults: Box<[f32]>,
-    vca_defaults: Box<[f32]>,
-    effect_configs: Box<[Vec<crate::dsp::DspEffectConfig>]>,
+    defaults: DspBuffer<f32>,
+    vca_defaults: DspBuffer<f32>,
     pub(crate) limits: RenderLimits,
     pub(crate) sample_rate: u32,
 }
@@ -49,8 +49,8 @@ impl BusGraph {
         let limits = limits.normalized();
         let layout = GraphLayout::from_config(config)?;
         let scratch = GraphScratch::new(limits, memory)?;
-        let mut buses = Vec::with_capacity(layout.routes.len());
-        for (index, route) in layout.routes.iter().enumerate() {
+        let buses = DspBuffer::try_from_fn(layout.routes.len(), memory, |index| {
+            let route = &layout.routes[index];
             let (name, volume_db, effects) = if index == 0 {
                 (
                     "Master",
@@ -63,7 +63,7 @@ impl BusGraph {
             };
             let mut bus = Bus::new(
                 route.id,
-                name.into(),
+                name,
                 route.parent.map(|p| layout.routes[p as usize].id),
                 limits.sample_capacity(),
                 memory,
@@ -72,46 +72,47 @@ impl BusGraph {
             bus.sidechain_levels.prepare(limits.max_frames, memory)?;
             bus.fade = FadeState::new_instant(bus.volume);
             bus.effects = EffectChain::from_config(effects, limits, config.sample_rate);
-            bus.children = layout
+            let mut children = layout
                 .routes
                 .iter()
                 .filter(|r| r.parent == Some(index as u16))
-                .map(|r| r.id)
-                .collect();
-            buses.push(bus);
-        }
-        let vcas: Vec<Vca> = config
-            .vcas
-            .iter()
-            .map(|vca| {
-                let volume = db_to_linear(vca.volume_db);
-                Ok(Vca {
-                    name: vca.name.clone(),
-                    volume,
-                    fade: FadeState::new_instant(volume),
-                    gains: DspBuffer::filled(limits.max_frames, volume, memory)?,
-                })
+                .map(|r| r.id);
+            bus.children = DspBuffer::try_from_fn(children.clone().count(), memory, |_| {
+                Ok(children.next().expect("counted bus children"))
+            })?;
+            Ok(bus)
+        })?;
+        let vcas = DspBuffer::try_from_fn(config.vcas.len(), memory, |index| {
+            let vca = &config.vcas[index];
+            let volume = db_to_linear(vca.volume_db);
+            let name_storage =
+                memory.reserve(crate::AudioMemoryCategory::Dsp, vca.name.len() as u64)?;
+            Ok(Vca {
+                name: vca.name.clone(),
+                volume,
+                fade: FadeState::new_instant(volume),
+                gains: DspBuffer::filled(limits.max_frames, volume, memory)?,
+                _name_storage: name_storage,
             })
-            .collect::<Result<_, AudioError>>()?;
+        })?;
         Ok(Self {
             preparation: config.clone(),
             scratch,
             solo: Default::default(),
             profile: Default::default(),
-            effect_configs: std::iter::once(config.master.effects.clone())
-                .chain(config.buses.iter().map(|bus| bus.effects.clone()))
-                .collect(),
             limits,
             sample_rate: config.sample_rate,
-            defaults: buses.iter().map(|bus| bus.volume).collect(),
-            vca_defaults: vcas.iter().map(|vca| vca.volume).collect(),
-            send_automation: (0..layout.sends.len())
-                .map(|_| Default::default())
-                .collect(),
+            defaults: DspBuffer::try_from_fn(buses.len(), memory, |index| Ok(buses[index].volume))?,
+            vca_defaults: DspBuffer::try_from_fn(vcas.len(), memory, |index| {
+                Ok(vcas[index].volume)
+            })?,
+            send_automation: DspBuffer::try_from_fn(layout.sends.len(), memory, |_| {
+                Ok(Default::default())
+            })?,
             default_layout: layout.clone(),
             layout,
-            buses: buses.into_boxed_slice(),
-            vcas: vcas.into_boxed_slice(),
+            buses,
+            vcas,
         })
     }
 

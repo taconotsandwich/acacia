@@ -72,6 +72,7 @@ pub struct BusMeter {
     rms: [AtomicU32; MAX_AUDIO_CHANNELS],
     /// What each effect slot of the bus costs, written where the chain runs.
     pub(crate) effects: [EffectMeter; MAX_EFFECTS],
+    _storage: Option<crate::memory::MemoryReservation>,
 }
 
 impl Default for BusMeter {
@@ -83,11 +84,25 @@ impl Default for BusMeter {
             peak: std::array::from_fn(|_| AtomicU32::new(0)),
             rms: std::array::from_fn(|_| AtomicU32::new(0)),
             effects: std::array::from_fn(|_| EffectMeter::default()),
+            _storage: None,
         }
     }
 }
 
 impl BusMeter {
+    pub(crate) fn new(
+        memory: &crate::AudioMemory,
+    ) -> Result<std::sync::Arc<Self>, crate::AudioError> {
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            crate::memory::arc_storage_bytes::<Self>() as u64,
+        )?;
+        Ok(std::sync::Arc::new(Self {
+            _storage: Some(storage),
+            ..Self::default()
+        }))
+    }
+
     pub fn read(&self) -> BusMeterSnapshot {
         BusMeterSnapshot {
             channels: self.channels.load(Ordering::Relaxed),

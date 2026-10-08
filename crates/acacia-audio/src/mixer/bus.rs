@@ -12,7 +12,7 @@ pub struct Bus {
     pub id: BusId,
     pub name: String,
     pub parent: Option<BusId>,
-    pub children: Vec<BusId>,
+    pub children: DspBuffer<BusId>,
     pub volume: f32,
     pub(crate) fade: FadeState,
     pub(crate) gain_automation: crate::AutomationCurve,
@@ -26,23 +26,26 @@ pub struct Bus {
     pub soloed: bool,
     pub paused: bool,
     pub mix_buffer: DspBuffer<f32>,
+    _name_storage: crate::memory::MemoryReservation,
 }
 
 impl Bus {
     pub fn new(
         id: BusId,
-        name: String,
+        name: &str,
         parent: Option<BusId>,
         buffer_size: usize,
         memory: &crate::AudioMemory,
     ) -> Result<Self, crate::AudioError> {
         let mix_buffer = DspBuffer::filled(buffer_size, 0.0, memory)?;
+        let name_storage = memory.reserve(crate::AudioMemoryCategory::Dsp, name.len() as u64)?;
+        let meter = BusMeter::new(memory)?;
         Ok(Self {
             sidechain_levels: Default::default(),
             id,
-            name,
+            name: name.to_owned(),
             parent,
-            children: Vec::new(),
+            children: DspBuffer::default(),
             volume: 1.0,
             fade: FadeState::new_instant(1.0),
             gain_automation: Default::default(),
@@ -50,12 +53,13 @@ impl Bus {
             modulators: [None; crate::MAX_MODULATORS],
             effects: EffectChain::default(),
             analyzers: empty_slots(),
-            meter: Arc::new(BusMeter::default()),
+            meter,
             duck_gain: 1.0,
             muted: false,
             soloed: false,
             paused: false,
             mix_buffer,
+            _name_storage: name_storage,
         })
     }
 

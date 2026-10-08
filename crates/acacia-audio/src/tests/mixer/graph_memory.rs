@@ -50,12 +50,35 @@ fn partial_graph_construction_releases_previously_admitted_buffers() {
     let retained = memory.usage(None).reserved_bytes;
     drop(graph);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    // Permit the entire graph except the final VCA gain buffer.
+    // Refuse the final allocation after admitting the earlier graph owners.
     memory.set_limit(None, retained - 1).unwrap();
     assert!(matches!(
         BusGraph::from_config(&config, &limits, &memory),
         Err(AudioError::MemoryBudget { .. })
     ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn graph_retirement_releases_indexes_but_keeps_shared_meter_storage() {
+    let memory = AudioMemory::default();
+    let config = config();
+    let limits = RenderLimits::new(8, 2);
+    let mut graph = BusGraph::from_config(&config, &limits, &memory).unwrap();
+    let retained = memory.usage(None).reserved_bytes;
+    let index_bytes = graph.buses.len() * size_of::<crate::mixer::bus::Bus>()
+        + graph.vcas.len() * size_of::<super::super::Vca>()
+        + graph.send_automation.len() * size_of::<crate::AutomationCurve>();
+    assert!(retained > index_bytes as u64);
+    let observer = std::sync::Arc::clone(&graph.buses[0].meter);
+    let meter_bytes = crate::memory::arc_storage_bytes::<crate::mixer::meter::BusMeter>() as u64;
+    graph.buses[1].mix_buffer.fill(0.25);
+    graph.process(8, 2, config.sample_rate, 0, None);
+    assert_eq!(observer.read().rms_level(), 0.25);
+    drop(graph);
+    assert_eq!(memory.usage(None).reserved_bytes, meter_bytes);
+    assert_eq!(observer.read().rms_level(), 0.25);
+    drop(observer);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
 
