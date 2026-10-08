@@ -67,18 +67,17 @@ fn engine(
         }
         Source::Granular => AudioCommand::PlayGranular {
             voice_id,
-            granular: Box::new(
-                crate::voice::granular::Granulator::new(
-                    &AudioClip::buffered(data, 48_000, 1, 8192, 8192.0 / 48_000.0),
-                    GranularOptions {
-                        grain_seconds: 0.02,
-                        grains_per_second: 200.0,
-                        position_spread_seconds: 0.01,
-                        ..Default::default()
-                    },
-                )
-                .unwrap(),
-            ),
+            granular: crate::voice::granular::Granulator::new(
+                &AudioClip::buffered(data, 48_000, 1, 8192, 8192.0 / 48_000.0),
+                GranularOptions {
+                    grain_seconds: 0.02,
+                    grains_per_second: 200.0,
+                    position_spread_seconds: 0.01,
+                    ..Default::default()
+                },
+                &crate::AudioMemory::default(),
+            )
+            .unwrap(),
             start,
         },
         Source::Oscillator => AudioCommand::PlayOscillator {

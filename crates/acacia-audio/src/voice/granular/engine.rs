@@ -1,4 +1,6 @@
 use super::*;
+use crate::memory::{MemoryReservation, buffer::DspBuffer};
+use crate::{AudioMemory, AudioMemoryCategory};
 
 mod snapshot;
 
@@ -21,7 +23,7 @@ pub struct Granulator {
     channels: usize,
     rate: u32,
     options: GranularOptions,
-    grains: Box<[Option<Grain>]>,
+    grains: DspBuffer<Option<Grain>>,
     position: f64,
     seek_target: f64,
     seek_left: u64,
@@ -30,18 +32,27 @@ pub struct Granulator {
     dropped: u64,
     keyed_off: bool,
     monitor: GranularMonitor,
+    _storage: MemoryReservation,
 }
 
 impl Granulator {
-    pub(crate) fn new(clip: &AudioClip, options: GranularOptions) -> Result<Self, AudioError> {
+    pub(crate) fn new(
+        clip: &AudioClip,
+        options: GranularOptions,
+        memory: &AudioMemory,
+    ) -> Result<Box<Self>, AudioError> {
         options.validate()?;
-        let data = Arc::clone(validate_clip(clip)?);
-        Ok(Self {
-            data,
+        let data = validate_clip(clip)?;
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
+        let grains = DspBuffer::filled(usize::from(options.max_grains), None, memory)?;
+        let monitor = GranularMonitor::new(memory)?;
+        memory.admit(std::iter::once(clip))?;
+        Ok(Box::new(Self {
+            data: Arc::clone(data),
             channels: usize::from(clip.channels),
             rate: clip.sample_rate,
             options,
-            grains: vec![None; usize::from(options.max_grains)].into_boxed_slice(),
+            grains,
             position: 0.0,
             seek_target: 0.0,
             seek_left: 0,
@@ -49,8 +60,9 @@ impl Granulator {
             noise: options.seed.max(1),
             dropped: 0,
             keyed_off: false,
-            monitor: GranularMonitor::default(),
-        })
+            monitor,
+            _storage: storage,
+        }))
     }
 
     pub(crate) fn monitor(&self) -> GranularMonitor {
@@ -254,3 +266,7 @@ fn sample(data: &[f32], channels: usize, channel: usize, position: f64, looping:
     let left = at(index);
     left + (at(index + 1) - left) * (position - position.floor()) as f32
 }
+
+#[cfg(test)]
+#[path = "../../tests/voice/granular_memory.rs"]
+mod memory_tests;

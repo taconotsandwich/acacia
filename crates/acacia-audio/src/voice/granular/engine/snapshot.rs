@@ -48,33 +48,44 @@ impl Granulator {
     }
 
     pub(crate) fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {
-        type Saved = ([u8; 4], State<Vec<Option<Grain>>>);
-        let ((magic, state), remaining): (Saved, _) =
-            postcard::take_from_bytes(bytes).map_err(|_| DspSnapshotError::InvalidState)?;
-        if magic != *b"GRAN"
-            || !remaining.is_empty()
-            || state.options != self.options
+        let mut reader = crate::dsp::snapshot::Reader::with_header(*b"GRAN", bytes)?;
+        let state = State {
+            options: reader.read()?,
+            channels: reader.read()?,
+            rate: reader.read()?,
+            samples: reader.read()?,
+            grains: reader.sequence(self.grains.len(), |_, grain: Option<Grain>| {
+                grain.is_none_or(|grain| {
+                    grain.position.is_finite()
+                        && grain.step.is_finite()
+                        && grain.step.abs() <= 64.0 * f64::from(self.rate)
+                        && grain.frames >= 2
+                        && grain.age < grain.frames
+                        && grain.gains.iter().all(|gain| (0.0..=4.0).contains(gain))
+                })
+            })?,
+            position: reader.read()?,
+            seek_target: reader.read()?,
+            seek_left: reader.read()?,
+            spawn_phase: reader.read()?,
+            noise: reader.read()?,
+            dropped: reader.read()?,
+            keyed_off: reader.read()?,
+        };
+        reader.finish()?;
+        if state.options != self.options
             || state.channels != self.channels
             || state.rate != self.rate
             || state.samples != self.data.len()
-            || state.grains.len() != self.grains.len()
             || !state.position.is_finite()
             || !(-1.0..=self.frames()).contains(&state.position)
             || !(0.0..=self.frames()).contains(&state.seek_target)
             || !(0.0..=1001.0).contains(&state.spawn_phase)
             || state.noise == 0
-            || state.grains.iter().flatten().any(|grain| {
-                !grain.position.is_finite()
-                    || !grain.step.is_finite()
-                    || grain.step.abs() > 64.0 * f64::from(self.rate)
-                    || grain.frames < 2
-                    || grain.age >= grain.frames
-                    || grain.gains.iter().any(|gain| !(0.0..=4.0).contains(gain))
-            })
         {
             return Err(DspSnapshotError::InvalidState);
         }
-        self.grains.copy_from_slice(&state.grains);
+        state.grains.copy_to(&mut self.grains);
         self.position = state.position;
         self.seek_target = state.seek_target;
         self.seek_left = state.seek_left;

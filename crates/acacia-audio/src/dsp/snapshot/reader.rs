@@ -16,8 +16,15 @@ pub(crate) struct Sequence<'a, T> {
 
 impl<'a> Reader<'a> {
     pub(crate) fn new(kind: DspEffectKind, input: &'a [u8]) -> Result<Self, DspSnapshotError> {
+        Self::with_header(kind as u8, input)
+    }
+
+    pub(crate) fn with_header<T: serde::Deserialize<'a> + PartialEq>(
+        header: T,
+        input: &'a [u8],
+    ) -> Result<Self, DspSnapshotError> {
         let mut reader = Self { remaining: input };
-        if reader.read::<u8>()? != kind as u8 {
+        if reader.read::<T>()? != header {
             return Err(DspSnapshotError::InvalidState);
         }
         Ok(reader)

@@ -3,6 +3,9 @@ use std::sync::{
     atomic::{AtomicU32, AtomicU64, Ordering},
 };
 
+use crate::memory::{MemoryReservation, arc_storage_bytes};
+use crate::{AudioError, AudioMemory, AudioMemoryCategory};
+
 /// The last rendered grain block. VoiceMonitor reports the generator's elapsed
 /// time; this reports its independent source playhead and grain pool occupancy.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -12,18 +15,33 @@ pub struct GranularStatus {
     pub dropped_grains: u64,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct Shared {
     sequence: AtomicU32,
     position: AtomicU64,
     active: AtomicU32,
     dropped: AtomicU64,
+    _storage: MemoryReservation,
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Clone)]
 pub struct GranularMonitor(Arc<Shared>);
 
 impl GranularMonitor {
+    pub(super) fn new(memory: &AudioMemory) -> Result<Self, AudioError> {
+        let storage = memory.reserve(
+            AudioMemoryCategory::Dsp,
+            arc_storage_bytes::<Shared>() as u64,
+        )?;
+        Ok(Self(Arc::new(Shared {
+            sequence: AtomicU32::new(0),
+            position: AtomicU64::new(0),
+            active: AtomicU32::new(0),
+            dropped: AtomicU64::new(0),
+            _storage: storage,
+        })))
+    }
+
     pub fn read(&self) -> GranularStatus {
         loop {
             let before = self.0.sequence.load(Ordering::Acquire);

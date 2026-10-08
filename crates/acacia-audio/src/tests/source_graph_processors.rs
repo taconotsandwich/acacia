@@ -357,7 +357,9 @@ fn graph_granular_node_reuses_the_generator_and_releases_on_key_off() {
         .unwrap();
     let (mut audio, mut mixer, rx) = engine_channels(2);
     let voice = audio.play(&program, &PlayOptions::default()).unwrap();
-    let mut expected = crate::voice::granular::Granulator::new(&data, granular).unwrap();
+    let mut expected =
+        crate::voice::granular::Granulator::new(&data, granular, &crate::AudioMemory::default())
+            .unwrap();
     let mut output = [0.0; 128];
     let memory = crate::test_allocation::measure_memory_operations(|| {
         apply(&mut mixer, &rx);

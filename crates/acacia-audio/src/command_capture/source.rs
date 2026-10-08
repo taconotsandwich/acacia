@@ -563,7 +563,11 @@ impl RecordedPlayback {
                     frames,
                     frames as f64 / f64::from(sample_rate),
                 );
-                let granular = Box::new(crate::voice::granular::Granulator::new(&clip, options)?);
+                let granular = crate::voice::granular::Granulator::new(
+                    &clip,
+                    options,
+                    &context.graphs.memory,
+                )?;
                 AudioCommand::PlayGranular {
                     voice_id,
                     granular,

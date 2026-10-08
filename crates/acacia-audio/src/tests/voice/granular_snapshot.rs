@@ -3,11 +3,12 @@ use super::*;
 #[test]
 fn granular_snapshot_rejects_invalid_history_before_mutating_the_source() {
     let clip = AudioClip::buffered(vec![0.3; 73].into(), 24000, 1, 73, 73.0 / 24000.0);
+    let memory = crate::AudioMemory::default();
     let options = GranularOptions {
         grains_per_second: 913.0,
         ..Default::default()
     };
-    let mut source = Granulator::new(&clip, options).unwrap();
+    let mut source = Granulator::new(&clip, options, &memory).unwrap();
     for _ in 0..37 {
         source.sample(48000, 0.731);
     }
@@ -44,13 +45,22 @@ fn granular_snapshot_rejects_invalid_history_before_mutating_the_source() {
             _ => unreachable!(),
         }
         let invalid = postcard::to_allocvec(&(magic, state)).unwrap();
-        assert!(source.load_snapshot(&invalid).is_err(), "fault {fault}");
+        let operations = crate::test_allocation::measure_memory_operations(|| {
+            assert!(source.load_snapshot(&invalid).is_err(), "fault {fault}");
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         let mut actual = vec![0; original.len()];
         source.write_snapshot(&mut actual.as_mut_slice()).unwrap();
         assert_eq!(actual, original);
     }
-    let mut restored = Granulator::new(&clip, options).unwrap();
-    restored.load_snapshot(&original).unwrap();
+    let mut restored = Granulator::new(&clip, options, &memory).unwrap();
+    memory
+        .set_limit(None, memory.usage(None).reserved_bytes)
+        .unwrap();
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        restored.load_snapshot(&original).unwrap();
+    });
+    assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     for _ in 0..919 {
         assert_eq!(source.sample(48000, 1.371), restored.sample(48000, 1.371));
     }

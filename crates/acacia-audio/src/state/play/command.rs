@@ -35,7 +35,7 @@ impl AudioState {
         if let StartSource::Granular(clip, options) = source {
             return Ok(AudioCommand::PlayGranular {
                 voice_id,
-                granular: Box::new(crate::voice::granular::Granulator::new(clip, options)?),
+                granular: crate::voice::granular::Granulator::new(clip, options, &self.memory())?,
                 start,
             });
         }

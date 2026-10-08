@@ -297,10 +297,11 @@ fn node_state(
             options,
             autoplay,
         } => NodeState::Granular {
-            source: Box::new(
-                crate::voice::granular::Granulator::new(&clips[clip], *options)
-                    .map_err(|error| fail(error.to_string()))?,
-            ),
+            source: crate::voice::granular::Granulator::new(&clips[clip], *options, memory)
+                .map_err(|error| match error {
+                    crate::AudioError::MemoryBudget { .. } => error,
+                    _ => fail(error.to_string()),
+                })?,
             playing: *autoplay,
         },
         Kind::Effect { effect, channels } => {

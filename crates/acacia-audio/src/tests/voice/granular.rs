@@ -31,6 +31,7 @@ fn grains_apply_windows_and_preserve_stereo_and_pan() {
                 envelope,
                 ..Default::default()
             },
+            &crate::AudioMemory::default(),
         )
         .unwrap();
         let values: Vec<_> = (0..9).map(|_| engine.sample(1000, 1.0)).collect();
@@ -58,7 +59,7 @@ fn scrub_seek_and_reverse_playhead_are_independent_of_pitch() {
         grain_pitch: 0.0,
         ..Default::default()
     };
-    let mut engine = Granulator::new(&source, options).unwrap();
+    let mut engine = Granulator::new(&source, options, &crate::AudioMemory::default()).unwrap();
     engine.seek(0.5, 0.0, 1000);
     for _ in 0..10 {
         engine.sample(1000, 4.0);
@@ -101,7 +102,7 @@ fn grain_pitch_changes_wave_frequency_without_changing_playhead() {
         grain_pitch: 2.0,
         ..Default::default()
     };
-    let mut engine = Granulator::new(&source, options).unwrap();
+    let mut engine = Granulator::new(&source, options, &crate::AudioMemory::default()).unwrap();
     let samples: Vec<_> = (0..2400).map(|_| engine.sample(48_000, 1.0)[0]).collect();
     let crossings = samples
         .windows(2)
@@ -126,8 +127,8 @@ fn pool_is_bounded_and_seeded_randomization_is_repeatable() {
         volume_spread: 0.5,
         ..Default::default()
     };
-    let mut a = Granulator::new(&source, options).unwrap();
-    let mut b = Granulator::new(&source, options).unwrap();
+    let mut a = Granulator::new(&source, options, &crate::AudioMemory::default()).unwrap();
+    let mut b = Granulator::new(&source, options, &crate::AudioMemory::default()).unwrap();
     for _ in 0..40 {
         assert_eq!(a.sample(1000, 1.0), b.sample(1000, 1.0));
     }
@@ -156,6 +157,7 @@ fn probability_zero_and_non_looping_end_drain_cleanly() {
                 probability: 0.0,
                 ..Default::default()
             },
+            &crate::AudioMemory::default(),
         )
         .unwrap();
         for _ in 0..20 {
@@ -251,8 +253,8 @@ fn live_edits_do_not_rewindow_existing_grains_and_invalid_edits_do_not_queue() {
         grain_seconds: 0.1,
         ..Default::default()
     };
-    let mut a = Granulator::new(&source, options).unwrap();
-    let mut b = Granulator::new(&source, options).unwrap();
+    let mut a = Granulator::new(&source, options, &crate::AudioMemory::default()).unwrap();
+    let mut b = Granulator::new(&source, options, &crate::AudioMemory::default()).unwrap();
     assert_eq!(a.sample(1000, 1.0), b.sample(1000, 1.0));
     a.set_options(GranularOptions {
         envelope: GrainEnvelope::Trapezoid,
