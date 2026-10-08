@@ -1,0 +1,30 @@
+#[test]
+fn browser_producer_keeps_failed_borrows_until_explicit_release() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::write(
+        directory.path().join("glue.mjs"),
+        r#"export function initSync() {
+  return { __wbindgen_thread_destroy() { globalThis.destroyed++; } };
+}
+export function pump_audio_producer() { throw new Error("pump failed"); }
+"#,
+    )
+    .unwrap();
+    let script = format!(
+        "{}\n{}",
+        include_str!("../../output/worker/shared.js"),
+        include_str!("worker_web.mjs")
+    );
+    let path = directory.path().join("producer.mjs");
+    std::fs::write(&path, script).unwrap();
+    let output = std::process::Command::new("bun")
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

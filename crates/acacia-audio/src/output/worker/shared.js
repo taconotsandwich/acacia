@@ -2,39 +2,84 @@
 // shared temporary stack lock, which an AudioWorklet start cannot wait on.
 let started = Promise.resolve();
 
-// The worker's state word: inside WASM, sleeping between pumps, or stopped.
-const RUNNING = 0;
-const SLEEPING = 1;
-const STOPPED = 2;
+/**
+ * @typedef {{url: string, module: WebAssembly.Module,
+ * memory: WebAssembly.Memory, slot: number, generation?: number}} AudioThreadPayload
+ * @typedef {{tls: number, stack: number}} AudioThreadAllocation
+ */
+
+/** @param {AudioThreadPayload} data */
+export async function run_audio_thread(data) {
+    const glue = await import(data.url);
+    const sleep = new Int32Array(new SharedArrayBuffer(4));
+    const instance = glue.initSync({ module: data.module, memory: data.memory });
+    globalThis.postMessage({ acaciaAudio: "thread", generation: data.generation,
+        tls: instance.__tls_base.value, stack: instance.__stack_alloc.value });
+    // Nested browser timers are clamped. This dedicated worker may block, so
+    // use the same bounded 1 ms sleep as the native producer.
+    while (glue.pump_audio_producer(data.slot)) Atomics.wait(sleep, 0, 0, 1);
+}
 
 /**
  * Keep rendering independent of both the document and the device callback.
  * `ready` settles once this and every earlier worker finished its thread start;
- * `done` settles after the worker stopped and its stack was released.
- * `stop` releases a sleeping worker's stack before it returns.
+ * `done` settles once the worker can no longer enter WASM and its stack was released.
  * @param {string} url
  * @param {WebAssembly.Module} module
  * @param {WebAssembly.Memory} memory
- * @param {{ __wbindgen_thread_destroy(tls: number, stack: number, size: number): void }} exports
+ * @param {{ __wbindgen_thread_destroy(tls: number, stack: number, size: number): void,
+ *     audio_producer_failed(slot: number): void }} exports
  * @param {number} slot
  * @returns {{ ready: Promise<void>, done: Promise<void>, stop(): void }}
  */
 export function run_audio_producer(url, module, memory, exports, slot) {
+    let markStarted;
+    let markFailed;
+    const start = new Promise((resolve, reject) => {
+        markStarted = resolve;
+        markFailed = reject;
+    });
+    const ready = Promise.allSettled([started, start]).then(() => start);
+    started = ready.catch(() => {});
+    /** @type {AudioThreadAllocation | undefined} */
+    let thread;
+    const onThread = allocation => { thread = allocation; markStarted(); };
+    const release = () => {
+        // The borrower has finished. The document-side destroy hook does not
+        // acquire the temporary stack lock used by AudioWorklet startup.
+        if (thread) exports.__wbindgen_thread_destroy(thread.tls, thread.stack, 0);
+        thread = undefined;
+    };
+    const lifecycle = completion => ({
+        ready,
+        done: completion.then(() => { release(); }, error => {
+            release();
+            markFailed(error);
+            throw error;
+        }),
+        // Rust publishes WorkerControl.stopped before requesting shutdown.
+        stop() {},
+    });
+    const reportFailure = error => {
+        exports.audio_producer_failed(slot);
+        markFailed(error);
+        console.error("Audio render worker failed", error);
+    };
+    const payload = { url, module, memory, slot, runner: import.meta.url };
+    if (typeof globalThis.__acaciaAudioProducerHost === "function") {
+        return lifecycle(globalThis.__acaciaAudioProducerHost(payload, reportFailure, onThread));
+    }
     const source = `
-        import { initSync, pump_audio_producer } from ${JSON.stringify(url)};
-        self.onmessage = ({ data }) => {
-            const instance = initSync({ module: data.module, memory: data.memory });
-            self.postMessage({ tls: instance.__tls_base.value, stack: instance.__stack_alloc.value });
-            // Nested browser timers are clamped. This dedicated worker may
-            // block, so use the same bounded 1 ms sleep as the native producer.
-            // It leaves and reenters WASM only through the state word.
-            const state = data.state;
-            do {
-                pump_audio_producer(data.slot);
-                if (Atomics.compareExchange(state, 0, ${RUNNING}, ${SLEEPING}) !== ${RUNNING}) break;
-                Atomics.wait(state, 0, ${SLEEPING}, 1);
-            } while (Atomics.compareExchange(state, 0, ${SLEEPING}, ${RUNNING}) === ${SLEEPING});
-            self.postMessage(null);
+        self.onmessage = async ({ data }) => {
+            let error = null;
+            try {
+                const runner = await import(data.runner);
+                await runner.run_audio_thread(data);
+            } catch (caught) {
+                error = caught instanceof Error ? caught.message : String(caught);
+            }
+            self.postMessage({ released: true, error });
+            self.close();
         };
     `;
     const workerUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
@@ -44,65 +89,30 @@ export function run_audio_producer(url, module, memory, exports, slot) {
     } finally {
         URL.revokeObjectURL(workerUrl);
     }
-    const state = new Int32Array(new SharedArrayBuffer(4));
-    let thread = null;
-    let stop;
-    let markStarted;
-    let markFailed;
-    const start = new Promise((resolve, reject) => {
-        markStarted = resolve;
-        markFailed = reject;
-    });
-    const done = new Promise((resolve, reject) => {
+    return lifecycle(new Promise((resolve, reject) => {
         const finish = () => {
             worker.terminate();
             worker.onmessage = null;
             worker.onerror = null;
             worker.onmessageerror = null;
-            // The worker made its last WASM call before it stopped. Release its
-            // TLS and stack from here with the leader form of the destroy hook,
-            // which never takes the temporary stack lock.
-            if (thread) exports.__wbindgen_thread_destroy(thread.tls, thread.stack, 0);
-            thread = null;
-        };
-        const fail = error => {
-            finish();
-            markFailed(error);
-            reject(error);
         };
         worker.onmessage = ({ data }) => {
-            if (data === null) {
-                finish();
-                resolve();
-            } else {
-                thread = data;
-                markStarted();
-            }
+            if (data?.acaciaAudio === "thread") { onThread(data); return; }
+            if (!data || data.released !== true) return;
+            finish();
+            if (data.error !== null) reject(new Error(data.error));
+            else resolve();
         };
-        worker.onerror = event => fail(new Error(event.message));
-        worker.onmessageerror = () => fail(new Error("audio worker message failed"));
+        // A fatal worker error is not proof its borrow has ended. Report the
+        // failure but retain the producer until the worker acknowledges release.
+        worker.onerror = event => reportFailure(new Error(event.message));
+        worker.onmessageerror = () => reportFailure(new Error("Audio worker message failed"));
         try {
-            worker.postMessage({ module, memory, slot, state });
+            worker.postMessage(payload);
         } catch (error) {
-            fail(error);
+            // Nothing was transferred, so this worker cannot borrow the state.
+            finish();
+            reject(error);
         }
-        stop = () => {
-            // A sleeping worker never reenters WASM once stopped, so release
-            // its stack now. Released only after the next output's first
-            // allocations took the free space beside it, the stack alone is too
-            // small for the next aligned stack allocation, and memory grows by
-            // a stack instead.
-            if (thread && Atomics.compareExchange(state, 0, SLEEPING, STOPPED) === SLEEPING) {
-                finish();
-                resolve();
-                return;
-            }
-            // A starting or pumping worker stops after its current WASM call.
-            Atomics.store(state, 0, STOPPED);
-            Atomics.notify(state, 0);
-        };
-    });
-    const ready = Promise.allSettled([started, start]).then(() => start);
-    started = ready.catch(() => {});
-    return { ready, done, stop };
+    }));
 }

@@ -245,6 +245,11 @@ pub(super) fn write_web_bundle_files(
             "",
         )
     };
+    let install_audio = if audio_web_worklet {
+        "\n  bridgeModule.installAcaciaAudioProducerHost(dotnetApi.Module ?? dotnetApi.module);"
+    } else {
+        ""
+    };
     let main = format!(
         r#"import init, {{ {runtime_entry} }} from "{runtime_js_src}";
 
@@ -339,7 +344,7 @@ async function installManagedScriptsIfPresent(rust) {{
     .withMainAssembly(managedConfig.mainAssemblyName)
     .create();
   const exportsRoot = await dotnetApi.getAssemblyExports(managedConfig.mainAssemblyName);
-  const managedBridge = await bridgeModule.installAcaciaManagedBridge(dotnetApi, exportsRoot, rust);{install_tests}
+  const managedBridge = await bridgeModule.installAcaciaManagedBridge(dotnetApi, exportsRoot, rust);{install_audio}{install_tests}
 }}
 "#
     );

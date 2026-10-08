@@ -2,6 +2,9 @@ use super::*;
 use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::{AudioConfig, AudioOutputMode};
 
+#[path = "worker_web.rs"]
+mod web;
+
 #[test]
 fn worker_refusal_keeps_manual_output_usable_and_retry_releases_its_context() {
     let control = crate::state::AudioRuntimeControl::new(Default::default());

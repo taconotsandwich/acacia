@@ -26,6 +26,12 @@ fn shipping_browser_boot_starts_the_ordinary_runtime() {
 }
 
 fn run_boot(tests: bool, has_dispatch: bool) {
+    for audio_worklet in [false, true] {
+        run_boot_case(tests, has_dispatch, audio_worklet);
+    }
+}
+
+fn run_boot_case(tests: bool, has_dispatch: bool, audio_worklet: bool) {
     let directory = tempfile::tempdir().unwrap();
     for path in ["pkg", "scripts"] {
         std::fs::create_dir_all(directory.path().join(path)).unwrap();
@@ -34,7 +40,7 @@ fn run_boot(tests: bool, has_dispatch: bool) {
         directory.path(),
         "authored browser",
         &PlayerConfig::default(),
-        false,
+        audio_worklet,
         tests,
     )
     .unwrap();
@@ -44,6 +50,7 @@ fn run_boot(tests: bool, has_dispatch: bool) {
 export class WebTestWorker {
   constructor(canvas, data, scripts) {
     if (!globalThis.__acaciaManagedHasScripts()) throw new Error("managed host not installed");
+    if (globalThis.expectedAudio && !globalThis.audioInstalled) throw new Error("audio host not installed");
     if (typeof globalThis.__acaciaManagedDispatchTests !== "function") throw new Error("tests not installed");
     globalThis.started = [canvas, data, scripts];
   }
@@ -51,6 +58,7 @@ export class WebTestWorker {
 }
 export async function acacia_runtime_run_web(canvas, data, scripts) {
   if (!globalThis.__acaciaManagedHasScripts()) throw new Error("managed host not installed");
+  if (globalThis.expectedAudio && !globalThis.audioInstalled) throw new Error("audio host not installed");
   globalThis.started = [canvas, data, scripts];
 }
 "#,
@@ -60,7 +68,7 @@ export async function acacia_runtime_run_web(canvas, data, scripts) {
         r#"export const dotnet = {
   withConfigSrc() { return this; },
   withMainAssembly() { return this; },
-  async create() { return { getAssemblyExports: async () => ({
+  async create() { return { Module: globalThis.managedModule, getAssemblyExports: async () => ({
     Acacia: { Engine: { BrowserManagedExports: globalThis.managedExports } }
   }) }; }
 };
@@ -74,6 +82,11 @@ export async function installAcaciaManagedBridge() {
   await Promise.resolve();
   globalThis.__acaciaManagedHasScripts = () => true;
   return { testDispatcher: globalThis.managedExports.BrowserDispatchTests };
+}
+export function installAcaciaAudioProducerHost(module) {
+  if (module !== globalThis.managedModule) throw new Error("wrong managed audio module");
+  if (!globalThis.__acaciaManagedHasScripts()) throw new Error("managed callbacks not ready");
+  globalThis.audioInstalled = true;
 }
 "#,
     )
@@ -89,6 +102,7 @@ export async function installAcaciaManagedBridge() {
         .arg("verify.mjs")
         .arg(tests.to_string())
         .arg(has_dispatch.to_string())
+        .arg(audio_worklet.to_string())
         .current_dir(directory.path());
     let result = acacia_process_supervisor::run_captured(
         &mut command,
@@ -118,6 +132,8 @@ fn js_runtime() -> &'static str {
 const VERIFY_BOOT: &str = r#"import assert from 'node:assert/strict';
 const tests = process.argv[2] === 'true';
 const hasDispatch = process.argv[3] === 'true';
+globalThis.expectedAudio = process.argv[4] === 'true';
+globalThis.managedModule = {};
 Object.defineProperty(globalThis, 'navigator', { value: { gpu: { requestAdapter: async () => ({}) } } });
 globalThis.fetch = async () => ({ status: 200, ok: true });
 globalThis.managedExports = hasDispatch ? {
@@ -132,6 +148,7 @@ globalThis.document = {
 const errors = [];
 console.error = error => errors.push(String(error));
 await import('./main.js');
+assert.equal(globalThis.audioInstalled === true, globalThis.expectedAudio);
 if (tests && !hasDispatch) {
   assert.equal(globalThis.started, undefined);
   assert.equal(globalThis.__acaciaTestExchange, undefined);

@@ -47,14 +47,19 @@ const PRODUCER_SLOTS: usize = 4;
 /// wait, so neither the worker nor the owner ever locks the slot.
 struct ProducerSlot {
     claimed: AtomicBool,
+    /// The lent producer's control, for failures JS reports while the worker
+    /// may still hold the producer.
+    control: AtomicCell<Option<Arc<WorkerControl>>>,
     producer: AtomicCell<Option<Box<ProducerState>>>,
 }
 
 const _: () = assert!(AtomicCell::<Option<Box<ProducerState>>>::is_lock_free());
+const _: () = assert!(AtomicCell::<Option<Arc<WorkerControl>>>::is_lock_free());
 
 static PRODUCERS: [ProducerSlot; PRODUCER_SLOTS] = [const {
     ProducerSlot {
         claimed: AtomicBool::new(false),
+        control: AtomicCell::new(None),
         producer: AtomicCell::new(None),
     }
 }; PRODUCER_SLOTS];
@@ -62,6 +67,7 @@ static PRODUCERS: [ProducerSlot; PRODUCER_SLOTS] = [const {
 /// Drop the slot's producer and free the slot for the next worker.
 fn release(slot: usize) {
     drop(PRODUCERS[slot].producer.take());
+    drop(PRODUCERS[slot].control.take());
     PRODUCERS[slot].claimed.store(false, Ordering::Release);
 }
 
@@ -102,6 +108,7 @@ impl RenderWorker {
             control: Arc::clone(&control),
             _reservation: reservation,
         })));
+        PRODUCERS[slot].control.store(Some(Arc::clone(&control)));
         let worker = match run_audio_producer(
             &IMPORT_META.with(ImportMeta::url),
             wasm_bindgen::module(),
@@ -150,6 +157,21 @@ impl RenderWorker {
     pub(in crate::output) fn shutdown(&mut self) {
         self.control.stopped.store(true, Ordering::Release);
         self.producer.stop();
+    }
+}
+
+/// Record a render worker failure that JS saw before the worker released its
+/// slot.
+#[wasm_bindgen]
+pub fn audio_producer_failed(slot: usize) {
+    let Some(slot) = PRODUCERS.get(slot) else {
+        return;
+    };
+    // Only the document thread starts, reports and releases producers, so the
+    // control is back in the slot before anything else looks for it.
+    if let Some(control) = slot.control.take() {
+        control.failed.store(true, Ordering::Release);
+        slot.control.store(Some(control));
     }
 }
 

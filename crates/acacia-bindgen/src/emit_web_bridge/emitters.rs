@@ -8,6 +8,7 @@ pub fn emit_web_bridge_c(model: &ApiModel) -> String {
 
     emit_type_definitions(model, &mut out);
     out.push_str(include_str!("managed_callbacks.c"));
+    out.push_str(include_str!("audio_worker.c"));
 
     for func in &model.functions {
         if func.name == "acacia_ui_free_string" {
@@ -33,6 +34,7 @@ pub fn emit_web_bridge_js(model: &ApiModel) -> String {
     out.push_str("};\n\n");
     out.push_str(include_str!("borrows.js"));
     out.push_str(include_str!("managed_exports.js"));
+    out.push_str(include_str!("audio_worker.js"));
     out.push_str(&WEB_BRIDGE_JS_RUNTIME.replace(
         "__ACACIA_MANAGED_ABI_V1__",
         &crate::WEB_MANAGED_ABI_V1.to_string(),

@@ -97,6 +97,7 @@ pub(super) fn build_web_csharp_project(
             .arg("-p:InvariantGlobalization=true")
             .arg("-p:UsingMicrosoftNETSdkWebAssembly=true")
             .arg("-p:WasmBuildNative=true")
+            .arg(format!("-p:WasmEnableThreads={}", ctx.uses_audio_worklet()))
             .arg(format!("-p:WasmMainJSPath={}", host_js_arg.display()))
             .arg("-p:AcaciaBrowser=true")
             .arg(msbuild_property_arg(
