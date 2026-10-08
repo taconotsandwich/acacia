@@ -26,6 +26,7 @@ struct DspDefinition {
     name: String,
     parameters: Box<[DspParam]>,
     native: Arc<Registration>,
+    _storage: crate::memory::MemoryReservation,
 }
 
 /// An owned native DSP factory. Clones and live effects share its context lease.
@@ -43,10 +44,11 @@ impl NativeDspFactory {
     pub unsafe fn from_descriptor(
         name: &str,
         descriptor: &sdk::FfiAudioDspDescriptor,
+        memory: &crate::AudioMemory,
     ) -> Result<Self, AudioError> {
         // SAFETY: the caller passes a descriptor obeying the SDK contract, as
         // this function's contract states; no owner is needed.
-        unsafe { Self::with_owner(name, descriptor, None) }
+        unsafe { Self::with_owner(name, descriptor, None, memory) }
     }
 
     /// # Safety
@@ -55,15 +57,26 @@ impl NativeDspFactory {
         name: &str,
         descriptor: &sdk::FfiAudioDspDescriptor,
         owner: Option<Arc<dyn Send + Sync>>,
+        memory: &crate::AudioMemory,
     ) -> Result<Self, AudioError> {
         validate_name(name)?;
         Registration::validate(&descriptor.processor)?;
+        // SAFETY: the caller keeps the descriptor pointers valid for this call.
+        let parameter_bytes = unsafe { parameters::storage_bytes(descriptor)? };
+        let bytes =
+            crate::memory::arc_storage_bytes::<DspDefinition>() + name.len() + parameter_bytes;
+        let storage = memory.reserve(crate::AudioMemoryCategory::Dsp, bytes as u64)?;
+        let registration = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            crate::memory::arc_storage_bytes::<Registration>() as u64,
+        )?;
         // SAFETY: the caller keeps the descriptor pointers valid for this call.
         let parameters = unsafe { parameters::descriptors(descriptor)? };
         Ok(Self(Arc::new(DspDefinition {
             name: name.into(),
             parameters,
-            native: Registration::new(descriptor.processor, owner),
+            native: Registration::new(descriptor.processor, owner, registration),
+            _storage: storage,
         })))
     }
 
@@ -92,7 +105,10 @@ impl NativeDspFactory {
         max_frames: usize,
         channels: usize,
         sample_rate: u32,
+        memory: &crate::AudioMemory,
     ) -> Result<Box<dyn DspEffect>, AudioError> {
+        let bytes = size_of::<NativeDsp>() + parameters::value_storage_bytes(&self.0.parameters);
+        let storage = memory.reserve(crate::AudioMemoryCategory::Dsp, bytes as u64)?;
         let mut instance =
             Instance::create(self.0.native.clone(), max_frames, channels, sample_rate)?;
         let values = parameters::initial_values(&self.0.parameters);
@@ -110,6 +126,7 @@ impl NativeDspFactory {
             definition: self.0.clone(),
             instance,
             values,
+            _storage: storage,
         }))
     }
 }
@@ -118,6 +135,7 @@ struct NativeDsp {
     definition: Arc<DspDefinition>,
     instance: Instance,
     values: Vec<DspValue<'static>>,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl DspEffect for NativeDsp {
@@ -185,3 +203,7 @@ fn invalid(reason: &'static str) -> AudioError {
         reason,
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/processor/storage.rs"]
+mod storage_tests;

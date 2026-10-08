@@ -183,8 +183,9 @@ impl AudioMixer {
         bus: BusId,
         factory: &crate::processor::NativeDspFactory,
     ) -> Result<EffectHandle, AudioError> {
+        let memory = self.memory.clone();
         self.build_custom_effect(bus, |frames, channels, rate| {
-            factory.create(frames, channels, rate)
+            factory.create(frames, channels, rate, &memory)
         })
     }
 

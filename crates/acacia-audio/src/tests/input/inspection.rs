@@ -26,6 +26,7 @@ fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
         processors.register_dsp(
             "test processor",
             &test_fixture::descriptor(&counts, &parameters),
+            &crate::AudioMemory::default(),
         )
     }
     .unwrap();

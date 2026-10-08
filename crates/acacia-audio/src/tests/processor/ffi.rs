@@ -101,6 +101,7 @@ fn registration_ffi_copies_metadata_and_rejects_without_transferring_context() {
     let counts = Arc::new(Counters::default());
     let mut parameters = parameters();
     let mut descriptor = descriptor(&counts, &parameters);
+    let memory = world.resource::<AudioState>().memory();
     enter_world(&mut world, |_| {
         let mut id = 999;
         assert_eq!(
@@ -115,6 +116,17 @@ fn registration_ffi_copies_metadata_and_rejects_without_transferring_context() {
         );
         assert_eq!(id, 999);
         descriptor.processor.abi_version -= 1;
+        let retained = memory.usage(None).reserved_bytes;
+        memory.set_limit(None, retained).unwrap();
+        assert_eq!(
+            register_dsp(b"gain", &descriptor, Out::from(&mut id)),
+            StatusCode::PoolFull
+        );
+        assert_eq!(id, 999);
+        assert_eq!(acacia_audio_processor_get_count(), 0);
+        assert_eq!(counts.released.load(Ordering::Relaxed), 0);
+        assert_eq!(memory.usage(None).reserved_bytes, retained);
+        memory.set_limit(None, u64::MAX).unwrap();
         assert_eq!(
             register_dsp(b"gain", &descriptor, Out::from(&mut id)),
             StatusCode::Ok

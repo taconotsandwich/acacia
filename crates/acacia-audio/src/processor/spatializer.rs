@@ -10,6 +10,7 @@ struct Definition {
     name: String,
     native: Arc<Registration>,
     set_direction: sdk::FfiAudioSpatializerDirection,
+    _storage: crate::memory::MemoryReservation,
 }
 
 #[derive(Clone)]
@@ -25,10 +26,11 @@ impl NativeSpatializerFactory {
     pub unsafe fn from_descriptor(
         name: &str,
         descriptor: &sdk::FfiAudioSpatializerDescriptor,
+        memory: &crate::AudioMemory,
     ) -> Result<Self, AudioError> {
         // SAFETY: the caller passes a descriptor obeying the SDK contract, as
         // this function's contract states; no owner is needed.
-        unsafe { Self::with_owner(name, descriptor, None) }
+        unsafe { Self::with_owner(name, descriptor, None, memory) }
     }
 
     /// # Safety
@@ -37,6 +39,7 @@ impl NativeSpatializerFactory {
         name: &str,
         descriptor: &sdk::FfiAudioSpatializerDescriptor,
         owner: Option<Arc<dyn Send + Sync>>,
+        memory: &crate::AudioMemory,
     ) -> Result<Self, AudioError> {
         validate_name(name)?;
         Registration::validate(&descriptor.processor)?;
@@ -48,10 +51,17 @@ impl NativeSpatializerFactory {
                 "spatializers use direction controls, not DSP parameters",
             ));
         }
+        let bytes = crate::memory::arc_storage_bytes::<Definition>() + name.len();
+        let storage = memory.reserve(crate::AudioMemoryCategory::Dsp, bytes as u64)?;
+        let registration = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            crate::memory::arc_storage_bytes::<Registration>() as u64,
+        )?;
         Ok(Self(Arc::new(Definition {
             name: name.into(),
-            native: Registration::new(descriptor.processor, owner),
+            native: Registration::new(descriptor.processor, owner, registration),
             set_direction: descriptor.set_direction,
+            _storage: storage,
         })))
     }
 
@@ -70,7 +80,15 @@ impl NativeSpatializerFactory {
     }
 
     /// Prepare a renderer for the current per-frame stereo spatialization path.
-    pub fn create(&self, sample_rate: u32) -> Result<Box<dyn HrtfSpatializer>, AudioError> {
+    pub fn create(
+        &self,
+        sample_rate: u32,
+        memory: &crate::AudioMemory,
+    ) -> Result<Box<dyn HrtfSpatializer>, AudioError> {
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            size_of::<NativeSpatializer>() as u64,
+        )?;
         let instance = Instance::create(self.0.native.clone(), 1, 2, sample_rate)?;
         let latency = instance.frames(instance.registration.callbacks.latency_frames);
         instance.frames(instance.registration.callbacks.tail_frames);
@@ -79,6 +97,7 @@ impl NativeSpatializerFactory {
             instance,
             direction: [0.0; 2],
             latency,
+            _storage: storage,
         };
         renderer.set_direction(0.0, 0.0);
         if renderer.instance.faulted.get() {
@@ -93,6 +112,7 @@ struct NativeSpatializer {
     instance: Instance,
     direction: [f32; 2],
     latency: usize,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl HrtfSpatializer for NativeSpatializer {

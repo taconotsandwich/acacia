@@ -87,10 +87,10 @@ pub unsafe extern "C" fn acacia_audio_processor_register_dsp(
         Ok(name) => name,
         Err(status) => return status,
     };
-    let result = change(|registry, _| {
+    let result = change(|registry, audio| {
         // SAFETY: the caller passes a descriptor obeying the SDK contract, as
         // this export's contract states.
-        unsafe { registry.register_dsp(name, descriptor) }.map(|id| id.0)
+        unsafe { registry.register_dsp(name, descriptor, &audio.memory()) }.map(|id| id.0)
     });
     value::write(out, result)
 }

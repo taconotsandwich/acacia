@@ -60,7 +60,7 @@ impl Spatializers {
             "hrtf" => hrtf::build(Spatializer::Hrtf, sample_rate, memory),
             _ => match self.factories.get(name).ok_or_else(|| unknown(name))? {
                 Factory::Rust(factory) => factory(sample_rate),
-                Factory::Native(_, factory) => factory.create(sample_rate),
+                Factory::Native(_, factory) => factory.create(sample_rate, memory),
             },
         }
     }

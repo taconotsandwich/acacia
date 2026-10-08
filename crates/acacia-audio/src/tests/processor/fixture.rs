@@ -225,8 +225,14 @@ pub fn factory(counters: &Arc<Counters>) -> NativeDspFactory {
     let parameters = parameters();
     // SAFETY: the descriptor and its parameters outlive the call, and the
     // callbacks above follow the SDK contract.
-    unsafe { NativeDspFactory::from_descriptor("test", &descriptor(counters, &parameters)) }
-        .unwrap()
+    unsafe {
+        NativeDspFactory::from_descriptor(
+            "test",
+            &descriptor(counters, &parameters),
+            &crate::AudioMemory::default(),
+        )
+    }
+    .unwrap()
 }
 
 unsafe extern "C" fn direction(instance: *mut u8, azimuth: f32, elevation: f32) -> u8 {
@@ -253,7 +259,15 @@ pub fn spatial_factory(counters: &Arc<Counters>) -> NativeSpatializerFactory {
     // SAFETY: the descriptor outlives the call, and the callbacks above follow
     // the SDK contract.
     unsafe {
-        NativeSpatializerFactory::from_descriptor("native spatial", &spatial_descriptor(counters))
+        NativeSpatializerFactory::from_descriptor(
+            "native spatial",
+            &spatial_descriptor(counters),
+            &crate::AudioMemory::default(),
+        )
     }
     .unwrap()
+}
+
+pub fn instance_bytes() -> usize {
+    size_of::<Processor>()
 }

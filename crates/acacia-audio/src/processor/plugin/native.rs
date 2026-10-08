@@ -113,6 +113,7 @@ unsafe fn manifest(library: &DynamicLibrary) -> Result<(String, Vec<Entry>), Aud
 unsafe fn factory(
     entry: &Entry,
     library: &Arc<DynamicLibrary>,
+    memory: &crate::AudioMemory,
 ) -> Result<AudioProcessor, AudioError> {
     let owner: Arc<dyn Send + Sync> = library.clone();
     let (result, callbacks) = if let Some(create) = entry.dsp {
@@ -126,7 +127,7 @@ unsafe fn factory(
         let result = if unsafe { create(&mut descriptor) } == 1 {
             // SAFETY: the written descriptor obeys the SDK contract, and
             // `owner` keeps its code loaded for the factory's lifetime.
-            unsafe { NativeDspFactory::with_owner(&entry.name, &descriptor, Some(owner)) }
+            unsafe { NativeDspFactory::with_owner(&entry.name, &descriptor, Some(owner), memory) }
                 .map(AudioProcessor::Dsp)
         } else {
             Err(invalid("audio plugin DSP factory failed"))
@@ -142,8 +143,10 @@ unsafe fn factory(
         let result = if unsafe { entry.spatializer.unwrap()(&mut descriptor) } == 1 {
             // SAFETY: the written descriptor obeys the SDK contract, and
             // `owner` keeps its code loaded for the factory's lifetime.
-            unsafe { NativeSpatializerFactory::with_owner(&entry.name, &descriptor, Some(owner)) }
-                .map(AudioProcessor::Spatializer)
+            unsafe {
+                NativeSpatializerFactory::with_owner(&entry.name, &descriptor, Some(owner), memory)
+            }
+            .map(AudioProcessor::Spatializer)
         } else {
             Err(invalid("audio plugin spatializer factory failed"))
         };
@@ -204,7 +207,9 @@ pub(super) unsafe fn load(
         // SAFETY: each factory comes from the validated manifest of `library`,
         // whose callbacks obey the SDK contract, as this function's contract
         // states.
-        processors.push((processor_id, unsafe { factory(&entry, &library)? }));
+        processors.push((processor_id, unsafe {
+            factory(&entry, &library, &audio.memory())?
+        }));
     }
     // All fallible work is done. No partial registrations escape a failed load.
     for (processor_id, processor) in &processors {

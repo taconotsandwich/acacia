@@ -16,7 +16,9 @@ use std::sync::{Arc, atomic::Ordering};
 fn native_parameters_are_copied_typed_and_realtime_bounded() {
     let counts = Arc::new(Counters::default());
     let factory = factory(&counts);
-    let mut effect = factory.create(8, 2, 48_000).unwrap();
+    let mut effect = factory
+        .create(8, 2, 48_000, &crate::AudioMemory::default())
+        .unwrap();
     assert_eq!(effect.tail_samples(), 16);
     assert_eq!(effect.latency_frames(), 3);
     assert_eq!(factory.live_instances(), 1);
@@ -56,7 +58,9 @@ fn native_parameters_are_copied_typed_and_realtime_bounded() {
 fn callback_errors_silence_until_reset_and_leave_parameter_mirrors_unchanged() {
     let counts = Arc::new(Counters::default());
     let factory = factory(&counts);
-    let mut effect = factory.create(4, 1, 1_000).unwrap();
+    let mut effect = factory
+        .create(4, 1, 1_000, &crate::AudioMemory::default())
+        .unwrap();
     counts.setter_fails.store(true, Ordering::Relaxed);
     assert!(!effect.set_param(0, 2.0.into()));
     assert_eq!(effect.param(0), Some(1.0.into()));
@@ -99,44 +103,57 @@ fn invalid_registration_keeps_context_and_failed_creation_releases_its_instance(
     let mut parameters = parameters();
     let mut descriptor = descriptor(&counts, &parameters);
     descriptor.processor.abi_version += 1;
+    let memory = crate::AudioMemory::default();
     // SAFETY: the descriptor and its parameters outlive the call.
-    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor) }.is_err());
+    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     descriptor.processor.abi_version = sdk::AUDIO_PROCESSOR_ABI_VERSION;
     descriptor.processor.struct_size -= 1;
     // SAFETY: the descriptor and its parameters outlive the call.
-    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor) }.is_err());
+    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     descriptor.processor.struct_size += 1;
     let create = descriptor.processor.create.take();
     // SAFETY: the descriptor and its parameters outlive the call.
-    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor) }.is_err());
+    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     descriptor.processor.create = create;
     descriptor.parameter_count = 65;
     // SAFETY: the descriptor and its parameters outlive the call.
-    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor) }.is_err());
+    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     descriptor.parameter_count = 4;
     descriptor.parameters = std::ptr::null();
     // SAFETY: the descriptor and its parameters outlive the call.
-    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor) }.is_err());
+    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     descriptor.parameters = parameters.as_ptr();
     parameters[1].info.kind = 99;
     // SAFETY: the descriptor and its parameters outlive the call.
-    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor) }.is_err());
+    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
     assert_eq!(counts.created.load(Ordering::Relaxed), 0);
     // SAFETY: every registration was rejected, so the context is still ours.
     unsafe { descriptor.processor.release_context.unwrap()(descriptor.processor.context) };
     let factory = factory(&counts);
     counts.create_fails.store(true, Ordering::Relaxed);
-    assert!(factory.create(4, 1, 1_000).is_err());
+    assert!(
+        factory
+            .create(4, 1, 1_000, &crate::AudioMemory::default())
+            .is_err()
+    );
     assert_eq!(counts.created.load(Ordering::Relaxed), 1);
     assert_eq!(counts.destroyed.load(Ordering::Relaxed), 1);
     assert_eq!(factory.live_instances(), 0);
     counts.create_fails.store(false, Ordering::Relaxed);
     counts.setter_fails.store(true, Ordering::Relaxed);
-    assert!(factory.create(4, 1, 1_000).is_err());
+    assert!(
+        factory
+            .create(4, 1, 1_000, &crate::AudioMemory::default())
+            .is_err()
+    );
     assert_eq!(counts.destroyed.load(Ordering::Relaxed), 2);
     assert_eq!(factory.live_instances(), 0);
-    assert!(factory.create(0, 1, 1_000).is_err());
+    assert!(
+        factory
+            .create(0, 1, 1_000, &crate::AudioMemory::default())
+            .is_err()
+    );
     assert_eq!(counts.created.load(Ordering::Relaxed), 2);
     drop(factory);
     assert_eq!(counts.released.load(Ordering::Relaxed), 2);
@@ -150,7 +167,9 @@ fn a_factory_can_create_independent_instances_on_different_threads() {
         .map(|_| {
             let factory = factory.clone();
             std::thread::spawn(move || {
-                let mut effect = factory.create(4, 1, 1_000).unwrap();
+                let mut effect = factory
+                    .create(4, 1, 1_000, &crate::AudioMemory::default())
+                    .unwrap();
                 let mut samples = [1.0; 4];
                 effect.process(&mut samples, 4, 1, 1_000);
                 assert_eq!(samples, [1.0; 4]);

@@ -77,7 +77,7 @@ pub unsafe fn register_web_audio_dsp(
         };
         // SAFETY: the descriptor's metadata stays readable for this call and
         // its callbacks obey the SDK contract through the managed context.
-        let id = unsafe { registry.register_dsp(name, &descriptor)? };
+        let id = unsafe { registry.register_dsp(name, &descriptor, &audio.memory())? };
         context.accept();
         Ok(id.0)
     });

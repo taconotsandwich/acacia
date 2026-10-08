@@ -5,16 +5,17 @@ use crate::{AudioClip, AudioConfig, AudioState, Fade, MixerEngine, PlayOptions};
 #[test]
 fn registration_rejection_retains_context_and_ids_survive_world_restarts() {
     let counts = Arc::new(Counters::default());
+    let memory = crate::AudioMemory::default();
     let parameters = parameters();
     let descriptor = descriptor(&counts, &parameters);
     let mut registry = AudioProcessors::default();
     // SAFETY: the descriptor and its callbacks follow the SDK contract.
-    let first = unsafe { registry.register_dsp("gain", &descriptor) }.unwrap();
+    let first = unsafe { registry.register_dsp("gain", &descriptor, &memory) }.unwrap();
     assert_eq!(registry.find("gain"), Some(first));
     assert_eq!(registry.get(first).unwrap().kind(), AudioProcessorKind::Dsp);
     for name in ["gain", "", " ", "bad\0name"] {
         // SAFETY: the descriptor and its callbacks follow the SDK contract.
-        assert!(unsafe { registry.register_dsp(name, &descriptor) }.is_err());
+        assert!(unsafe { registry.register_dsp(name, &descriptor, &memory) }.is_err());
     }
     assert_eq!(registry.iter().len(), 1);
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
@@ -24,7 +25,7 @@ fn registration_rejection_retains_context_and_ids_survive_world_restarts() {
     let descriptor = super::descriptor(&counts, &parameters);
     let mut registry = AudioProcessors::default();
     // SAFETY: the descriptor and its callbacks follow the SDK contract.
-    let second = unsafe { registry.register_dsp("gain", &descriptor) }.unwrap();
+    let second = unsafe { registry.register_dsp("gain", &descriptor, &memory) }.unwrap();
     assert!(second > first);
     assert!(registry.get(first).is_err());
     drop(registry);

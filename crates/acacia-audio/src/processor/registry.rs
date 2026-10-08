@@ -88,10 +88,11 @@ impl AudioProcessors {
         &mut self,
         name: &str,
         descriptor: &sdk::FfiAudioDspDescriptor,
+        memory: &crate::AudioMemory,
     ) -> Result<AudioProcessorId, AudioError> {
         let id = self.reserve_id(name)?;
         // SAFETY: the caller upholds `NativeDspFactory::from_descriptor`'s contract.
-        let factory = unsafe { NativeDspFactory::from_descriptor(name, descriptor)? };
+        let factory = unsafe { NativeDspFactory::from_descriptor(name, descriptor, memory)? };
         self.entries.insert(id, AudioProcessor::Dsp(factory));
         Ok(id)
     }
@@ -110,7 +111,9 @@ impl AudioProcessors {
         audio.validate_native_spatializer_name(name)?;
         let id = self.reserve_id(name)?;
         // SAFETY: the caller upholds the factory constructor's contract.
-        let factory = unsafe { NativeSpatializerFactory::from_descriptor(name, descriptor)? };
+        let factory = unsafe {
+            NativeSpatializerFactory::from_descriptor(name, descriptor, &audio.memory())?
+        };
         audio.insert_native_spatializer(id, factory.clone());
         self.entries
             .insert(id, AudioProcessor::Spatializer(factory));

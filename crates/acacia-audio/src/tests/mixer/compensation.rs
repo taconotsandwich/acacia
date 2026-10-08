@@ -373,7 +373,9 @@ fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
         let counts = Arc::new(Counters::default());
         let factory = spatial_factory(&counts);
         h.audio
-            .register_spatializer("delay", move |rate| factory.create(rate))
+            .register_spatializer("delay", move |rate| {
+                factory.create(rate, &crate::AudioMemory::default())
+            })
             .unwrap();
         let clip = AudioClip::buffered(Arc::from([0.25]), 1_000, 1, 1, 0.001);
         for spatializer in ["delay", "panning"] {
@@ -433,7 +435,9 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
     let counts = Arc::new(Counters::default());
     let factory = spatial_factory(&counts);
     h.audio
-        .register_spatializer("native delay", move |rate| factory.create(rate))
+        .register_spatializer("native delay", move |rate| {
+            factory.create(rate, &crate::AudioMemory::default())
+        })
         .unwrap();
     let clip = AudioClip::buffered(Arc::from([0.25]), 1_000, 1, 1, 0.001);
     for name in ["native delay", "panning"] {

@@ -4,7 +4,9 @@ use super::*;
 fn spatial_callbacks_keep_direction_across_reset_and_retain_context() {
     let counts = Arc::new(Counters::default());
     let factory = spatial_factory(&counts);
-    let mut renderer = factory.create(48_000).unwrap();
+    let mut renderer = factory
+        .create(48_000, &crate::AudioMemory::default())
+        .unwrap();
     assert_eq!(renderer.latency_frames(), 3);
     assert_eq!(renderer.tail_frames(), 16);
     assert_eq!(factory.live_instances(), 1);
@@ -47,7 +49,11 @@ fn spatial_initialization_failure_destroys_the_instance_but_keeps_the_factory() 
     let counts = Arc::new(Counters::default());
     let factory = spatial_factory(&counts);
     counts.direction_fails.store(true, Ordering::Relaxed);
-    assert!(factory.create(48_000).is_err());
+    assert!(
+        factory
+            .create(48_000, &crate::AudioMemory::default())
+            .is_err()
+    );
     assert_eq!(factory.live_instances(), 0);
     assert_eq!(factory.fault_count(), 1);
     assert_eq!(counts.destroyed.load(Ordering::Relaxed), 1);

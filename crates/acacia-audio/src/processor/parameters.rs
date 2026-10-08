@@ -5,6 +5,61 @@ use crate::{
 };
 use std::borrow::Cow;
 
+/// The parameter entries, after the count and setter checks.
+///
+/// # Safety
+/// `parameters` must be readable for `parameter_count` entries.
+unsafe fn input(
+    descriptor: &sdk::FfiAudioDspDescriptor,
+) -> Result<&[sdk::FfiAudioProcessorParameter], AudioError> {
+    if descriptor.parameter_count as usize > MAX_DSP_PARAMETERS {
+        return Err(invalid("too many processor parameters"));
+    }
+    if descriptor.parameter_count == 0 {
+        return Ok(&[]);
+    }
+    if descriptor.parameters.is_null() || descriptor.processor.set_param.is_none() {
+        return Err(invalid("parameter descriptors and setter are required"));
+    }
+    // SAFETY: the pointer is non-null and the caller keeps it readable for
+    // `parameter_count` entries.
+    Ok(unsafe {
+        std::slice::from_raw_parts(descriptor.parameters, descriptor.parameter_count as usize)
+    })
+}
+
+/// Bytes the copied parameter names and data defaults will hold.
+///
+/// # Safety
+/// As for `descriptors`.
+pub(super) unsafe fn storage_bytes(
+    descriptor: &sdk::FfiAudioDspDescriptor,
+) -> Result<usize, AudioError> {
+    // SAFETY: the caller keeps the entries readable, as this function's
+    // contract states.
+    let input = unsafe { input(descriptor)? };
+    let mut storage = input.len() * size_of::<DspParam>();
+    for parameter in input {
+        // SAFETY: the caller keeps each name readable for its length.
+        storage += unsafe { bytes(parameter.name, parameter.name_len, 256)? }.len();
+        if parameter.info.kind == 3 {
+            if parameter.info.data_max_bytes as usize > MAX_DSP_DATA_BYTES {
+                return Err(invalid("invalid processor data capacity"));
+            }
+            // SAFETY: the caller keeps each data default readable for its length.
+            storage += unsafe {
+                bytes(
+                    parameter.data_default,
+                    parameter.data_default_len,
+                    parameter.info.data_max_bytes as usize,
+                )?
+            }
+            .len();
+        }
+    }
+    Ok(storage)
+}
+
 /// Copies and validates the parameter descriptors.
 ///
 /// # Safety
@@ -13,20 +68,9 @@ use std::borrow::Cow;
 pub(super) unsafe fn descriptors(
     descriptor: &sdk::FfiAudioDspDescriptor,
 ) -> Result<Box<[DspParam]>, AudioError> {
-    if descriptor.parameter_count as usize > MAX_DSP_PARAMETERS {
-        return Err(invalid("too many processor parameters"));
-    }
-    if descriptor.parameter_count == 0 {
-        return Ok(Box::new([]));
-    }
-    if descriptor.parameters.is_null() || descriptor.processor.set_param.is_none() {
-        return Err(invalid("parameter descriptors and setter are required"));
-    }
-    // SAFETY: the pointer is non-null and the caller keeps it readable for
-    // `parameter_count` entries.
-    let input = unsafe {
-        std::slice::from_raw_parts(descriptor.parameters, descriptor.parameter_count as usize)
-    };
+    // SAFETY: the caller keeps the entries readable, as this function's
+    // contract states.
+    let input = unsafe { input(descriptor)? };
     let mut parameters: Vec<DspParam> = Vec::with_capacity(input.len());
     for parameter in input {
         // SAFETY: the caller keeps each name readable for its length.
@@ -89,6 +133,17 @@ unsafe fn bytes<'a>(pointer: *const u8, length: u32, max: usize) -> Result<&'a [
         // this function's contract states.
         unsafe { std::slice::from_raw_parts(pointer, length as usize) }
     })
+}
+
+pub(super) fn value_storage_bytes(parameters: &[DspParam]) -> usize {
+    parameters.len() * size_of::<DspValue<'static>>()
+        + parameters
+            .iter()
+            .map(|parameter| match parameter.kind {
+                DspParamKind::Data { max_bytes, .. } => max_bytes,
+                _ => 0,
+            })
+            .sum::<usize>()
 }
 
 pub(super) fn initial_values(parameters: &[DspParam]) -> Vec<DspValue<'static>> {

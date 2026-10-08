@@ -215,8 +215,9 @@ impl AudioState {
         voice: VoiceId,
         factory: &crate::processor::NativeDspFactory,
     ) -> Result<EffectHandle, AudioError> {
+        let memory = self.memory();
         self.build_custom_effect(voice, |frames, channels, rate| {
-            factory.create(frames, channels, rate)
+            factory.create(frames, channels, rate, &memory)
         })
     }
 

@@ -179,7 +179,7 @@ fn plugin_unload_refuses_factory_leases_and_instances_and_reloads_without_leaks(
         let dsp_id = registry.find("gain").unwrap();
         let dsp = registry.get(dsp_id).unwrap().dsp().unwrap().clone();
         assert!(registry.unload_plugin(&mut audio, plugin).is_err());
-        let mut effect = dsp.create(4, 2, 48_000).unwrap();
+        let mut effect = dsp.create(4, 2, 48_000, &audio.memory()).unwrap();
         drop(dsp);
         let mut samples = [1.0; 8];
         effect.process(&mut samples, 4, 2, 48_000);
@@ -188,7 +188,7 @@ fn plugin_unload_refuses_factory_leases_and_instances_and_reloads_without_leaks(
         let AudioProcessor::Spatializer(factory) = registry.get(spatial_id).unwrap() else {
             panic!()
         };
-        let mut spatial = factory.create(48_000).unwrap();
+        let mut spatial = factory.create(48_000, &audio.memory()).unwrap();
         assert_eq!(spatial.process([1.0; 2]), [3.0; 2]);
         audio.set_default_spatializer(Some("position")).unwrap();
         drop(registry.unregister(&mut audio, dsp_id).unwrap());
@@ -268,7 +268,14 @@ fn plugin_name_conflicts_preserve_existing_registrations_without_calling_factori
     let mut registry = AudioProcessors::default();
     let counts = Arc::new(Counters::default());
     // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
-    let id = unsafe { registry.register_dsp("gain", &descriptor(&counts, &[])) }.unwrap();
+    let id = unsafe {
+        registry.register_dsp(
+            "gain",
+            &descriptor(&counts, &[]),
+            &crate::AudioMemory::default(),
+        )
+    }
+    .unwrap();
     assert!(load(&mut registry, &mut audio, &fixture.path).is_err());
     assert_eq!(registry.iter().len(), 1);
     assert_eq!(registry.find("gain"), Some(id));
