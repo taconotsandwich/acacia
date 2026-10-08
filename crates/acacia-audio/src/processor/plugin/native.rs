@@ -1,110 +1,18 @@
 use super::*;
+use crate::memory::{MemoryReservation, arc_storage_bytes};
 use crate::processor::{NativeDspFactory, NativeSpatializerFactory, sdk, validate_name};
 use acacia_dylib::{DynamicLibrary, format_error_chain};
-use std::{
-    collections::HashSet,
-    sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-    },
+use manifest::{Entry, MAX_PROCESSORS, Manifest};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
 };
 
-struct Entry {
-    name: String,
-    dsp: sdk::FfiAudioPluginCreateDsp,
-    spatializer: sdk::FfiAudioPluginCreateSpatializer,
-}
+mod manifest;
 
-/// # Safety
-/// `pointer` must be null or readable for `length` bytes.
-unsafe fn name(pointer: *const u8, length: u32) -> Result<String, AudioError> {
-    if pointer.is_null() || length == 0 || length > 256 {
-        return Err(invalid("invalid audio plugin name buffer"));
-    }
-    // SAFETY: the pointer is non-null and the caller passes it readable for
-    // `length` bytes, as this function's contract states.
-    let bytes = unsafe { std::slice::from_raw_parts(pointer, length as usize) };
-    let name =
-        std::str::from_utf8(bytes).map_err(|_| invalid("audio plugin names must be UTF-8"))?;
-    validate_name(name)?;
-    Ok(name.into())
-}
-
-/// # Safety
-/// The library's descriptor symbol, when present, must hold a pointer to a
-/// readable `FfiAudioPluginDescriptor` whose name and processor table pointers
-/// are readable for their stated lengths.
-unsafe fn manifest(library: &DynamicLibrary) -> Result<(String, Vec<Entry>), AudioError> {
-    // SAFETY: the SDK exports the descriptor symbol as a pointer, as this
-    // function's contract states; the copied pointer is read only while
-    // `library` stays loaded.
-    let pointer = unsafe {
-        library.symbol_value::<*const sdk::FfiAudioPluginDescriptor>(
-            sdk::AUDIO_PLUGIN_DESCRIPTOR_SYMBOL,
-        )
-    }
-    .map_err(|error| {
-        std::io::Error::other(format!(
-            "audio plugin descriptor symbol: {}",
-            format_error_chain(&error)
-        ))
-    })?;
-    if pointer.is_null() {
-        return Err(invalid("audio plugin descriptor is null"));
-    }
-    // Read only the common header before trusting the remainder of the layout.
-    // SAFETY: the non-null descriptor is readable, as this function's contract
-    // states, and every descriptor begins with two `u32` header fields.
-    let header = unsafe { pointer.cast::<[u32; 2]>().read_unaligned() };
-    if header[0] != sdk::AUDIO_PROCESSOR_ABI_VERSION
-        || header[1] as usize != std::mem::size_of::<sdk::FfiAudioPluginDescriptor>()
-    {
-        return Err(invalid(
-            "audio plugin ABI version or descriptor size mismatch",
-        ));
-    }
-    // SAFETY: the header confirms the full descriptor layout, which the
-    // caller passes readable, as this function's contract states.
-    let descriptor = unsafe { pointer.read_unaligned() };
-    // SAFETY: the descriptor's name is readable for `name_len` bytes, as this
-    // function's contract states.
-    let title = unsafe { name(descriptor.name, descriptor.name_len)? };
-    if descriptor.processor_count == 0
-        || descriptor.processor_count > 64
-        || descriptor.processors.is_null()
-        || !(descriptor.processors as usize)
-            .is_multiple_of(std::mem::align_of::<sdk::FfiAudioPluginProcessor>())
-    {
-        return Err(invalid(
-            "audio plugin must expose an aligned table of 1..64 processors",
-        ));
-    }
-    // SAFETY: the table is non-null, aligned and readable for
-    // `processor_count` entries, as this function's contract states.
-    let processors = unsafe {
-        std::slice::from_raw_parts(descriptor.processors, descriptor.processor_count as usize)
-    };
-    let mut names = HashSet::new();
-    let mut entries = Vec::with_capacity(processors.len());
-    for entry in processors {
-        // SAFETY: each entry's name is readable for `name_len` bytes, as this
-        // function's contract states.
-        let name = unsafe { name(entry.name, entry.name_len)? };
-        if !names.insert(name.clone()) {
-            return Err(invalid("duplicate processor name in audio plugin"));
-        }
-        if entry.create_dsp.is_some() == entry.create_spatializer.is_some() {
-            return Err(invalid(
-                "audio plugin processor must have exactly one factory callback",
-            ));
-        }
-        entries.push(Entry {
-            name,
-            dsp: entry.create_dsp,
-            spatializer: entry.create_spatializer,
-        });
-    }
-    Ok((title, entries))
+struct Library {
+    handle: DynamicLibrary,
+    _storage: MemoryReservation,
 }
 
 /// # Safety
@@ -112,7 +20,7 @@ unsafe fn manifest(library: &DynamicLibrary) -> Result<(String, Vec<Entry>), Aud
 /// descriptor obeying the processor SDK contract.
 unsafe fn factory(
     entry: &Entry,
-    library: &Arc<DynamicLibrary>,
+    library: &Arc<Library>,
     memory: &crate::AudioMemory,
 ) -> Result<AudioProcessor, AudioError> {
     let owner: Arc<dyn Send + Sync> = library.clone();
@@ -170,7 +78,13 @@ pub(super) unsafe fn load(
     audio: &mut AudioState,
     path: &Path,
 ) -> Result<AudioPluginId, AudioError> {
+    let memory = audio.memory();
+    let library_storage = memory.reserve(
+        crate::AudioMemoryCategory::Dsp,
+        arc_storage_bytes::<Library>() as u64,
+    )?;
     let path = path.canonicalize()?;
+    let path_storage = memory.reserve(crate::AudioMemoryCategory::Dsp, path.capacity() as u64)?;
     if registry
         .plugins
         .iter()
@@ -181,17 +95,24 @@ pub(super) unsafe fn load(
     }
     // SAFETY: the caller selects a library that is safe to load, as this
     // function's contract states.
-    let library = unsafe { DynamicLibrary::load(&path) }.map_err(|error| {
+    let handle = unsafe { DynamicLibrary::load(&path) }.map_err(|error| {
         std::io::Error::other(format!(
             "load audio plugin {}: {}",
             path.display(),
             format_error_chain(&error)
         ))
     })?;
-    let library = Arc::new(library);
+    let library = Arc::new(Library {
+        handle,
+        _storage: library_storage,
+    });
     // SAFETY: the library obeys the SDK manifest contract, as this function's
-    // contract states.
-    let (name, entries) = unsafe { manifest(&library)? };
+    // contract states, and stays loaded while the manifest is read.
+    let Manifest {
+        name,
+        entries,
+        name_storage,
+    } = unsafe { manifest::read(&library.handle, &memory)? };
     if registry
         .plugins
         .iter()
@@ -200,19 +121,18 @@ pub(super) unsafe fn load(
     {
         return Err(invalid("audio plugin name is already loaded"));
     }
-    let mut ids = Vec::with_capacity(entries.len());
-    for entry in &entries {
+    let mut ids = [AudioProcessorId(0); MAX_PROCESSORS];
+    for (index, entry) in entries.iter().enumerate() {
         if entry.spatializer.is_some() {
             audio.validate_native_spatializer_name(&entry.name)?;
         }
-        ids.push(registry.reserve_id(&entry.name)?);
+        ids[index] = registry.reserve_id(&entry.name)?;
     }
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let id = AudioPluginId(
         NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
             .map_err(|_| invalid("audio plugin id space exhausted"))?,
     );
-    let memory = audio.memory();
     let count = entries.len();
     let native_count = entries
         .iter()
@@ -225,14 +145,15 @@ pub(super) unsafe fn load(
         .entries
         .prepare_insert(processor_index, count, &memory)?;
     let spatializers = audio.prepare_native_spatializers(native_count)?;
-    let mut entries = ids.into_iter().zip(entries);
-    let processors = crate::memory::buffer::DspBuffer::try_from_fn(count, &memory, |_| {
-        let (id, entry) = entries.next().expect("validated plugin processor count");
+    let processors = crate::memory::buffer::DspBuffer::try_from_fn(count, &memory, |index| {
         // SAFETY: each factory comes from the validated manifest of `library`,
         // whose callbacks obey the SDK contract, as this function's contract
         // states.
-        Ok((id, unsafe { factory(&entry, &library, &memory)? }))
+        Ok((ids[index], unsafe {
+            factory(&entries[index], &library, &memory)?
+        }))
     })?;
+    drop(entries);
     // Publish only after every table and processor has been admitted and prepared.
     spatializers.commit(&processors);
     processor_slots.commit(processors.iter().cloned());
@@ -242,6 +163,7 @@ pub(super) unsafe fn load(
             name,
             path,
             processors,
+            _metadata: [path_storage, name_storage],
         },
     )));
     Ok(id)

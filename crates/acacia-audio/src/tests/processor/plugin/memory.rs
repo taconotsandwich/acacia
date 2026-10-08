@@ -25,7 +25,10 @@ fn plugin_registry_budget_failure_publishes_no_partial_factories_and_keeps_exist
     assert!(registry.find("position").is_none());
     assert!(audio.set_default_spatializer(Some("position")).is_err());
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
-    assert_eq!(fixture.counts().last(), Some(&[0, 0, 0, 0]));
+    assert!(
+        fixture.counts().is_empty(),
+        "quota admission precedes opening the library"
+    );
     memory.set_limit(None, u64::MAX).unwrap();
     let plugin = load(&mut registry, &mut audio, &fixture.path).unwrap();
     let retained = memory.usage(None).reserved_bytes;
@@ -53,3 +56,6 @@ fn plugin_registry_budget_failure_publishes_no_partial_factories_and_keeps_exist
     drop(registry.unregister(&mut audio, existing).unwrap());
     assert_eq!(counts.released.load(Ordering::Relaxed), 1);
 }
+
+#[path = "metadata.rs"]
+mod metadata;

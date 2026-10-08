@@ -14,6 +14,7 @@ pub struct AudioPlugin {
     name: String,
     path: PathBuf,
     processors: crate::memory::buffer::DspBuffer<(AudioProcessorId, AudioProcessor)>,
+    _metadata: [crate::memory::MemoryReservation; 2],
 }
 
 impl AudioPlugin {
