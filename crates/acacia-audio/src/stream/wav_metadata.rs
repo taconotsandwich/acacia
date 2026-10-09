@@ -1,10 +1,9 @@
-use std::collections::BTreeMap;
-
 use super::decode_error;
 use crate::{AudioClipMetadata, AudioCue, AudioError, AudioSampleLoop};
 
 const MAX_ENTRIES: usize = 4096;
 const MAX_TEXT_BYTES: usize = 1 << 20;
+mod plan;
 mod reader;
 
 impl AudioClipMetadata {
@@ -12,79 +11,7 @@ impl AudioClipMetadata {
     /// decoding audio. Only flat data-chunk cues are supported. Invalid ranges,
     /// duplicate IDs and malformed metadata return a decode error.
     pub fn from_wav(bytes: &[u8], frames: u64) -> Result<Self, AudioError> {
-        if bytes.get(..4) != Some(b"RIFF") || bytes.get(8..12) != Some(b"WAVE") {
-            return Err(decode_error("metadata source is not RIFF/WAVE"));
-        }
-        let end = 8usize
-            .checked_add(u32_at(bytes, 4)? as usize)
-            .ok_or_else(|| decode_error("WAV RIFF length overflow"))?;
-        let payload = bytes
-            .get(12..end)
-            .ok_or_else(|| decode_error("WAV RIFF payload is truncated"))?;
-        let mut metadata = Self::default();
-        let mut format_seen = false;
-        let mut labels = BTreeMap::new();
-        let mut notes = BTreeMap::new();
-        let mut text_bytes = 0usize;
-        chunks(payload, |id, data| {
-            match id {
-                b"fmt " => {
-                    if format_seen {
-                        return Err(decode_error("WAV format chunk is repeated"));
-                    }
-                    format_seen = true;
-                    metadata.speaker_layout =
-                        super::wav_format::WavFormat::parse(data, data.len() as u64)?
-                            .speaker_layout;
-                }
-                b"cue " => read_cues(data, frames, &mut metadata.cues)?,
-                b"smpl" => read_loops(data, frames, &mut metadata.loops)?,
-                b"LIST" if data.get(..4) == Some(b"adtl") => {
-                    chunks(&data[4..], |id, data| {
-                        let target = match id {
-                            b"labl" => &mut labels,
-                            b"note" => &mut notes,
-                            _ => return Ok(()),
-                        };
-                        let id = u32_at(data, 0)?;
-                        let text = &data[4..];
-                        let length = text
-                            .iter()
-                            .position(|byte| *byte == 0)
-                            .ok_or_else(|| decode_error("WAV cue text is not terminated"))?;
-                        text_bytes = text_bytes.saturating_add(length);
-                        if text_bytes > MAX_TEXT_BYTES || target.len() >= MAX_ENTRIES {
-                            return Err(decode_error("WAV cue text exceeds metadata limits"));
-                        }
-                        if target
-                            .insert(id, String::from_utf8_lossy(&text[..length]).into_owned())
-                            .is_some()
-                        {
-                            return Err(decode_error("WAV cue text has a duplicate identifier"));
-                        }
-                        Ok(())
-                    })?;
-                }
-                _ => {}
-            }
-            Ok(())
-        })?;
-        metadata.cues.sort_unstable_by_key(|cue| cue.id);
-        if metadata
-            .cues
-            .windows(2)
-            .any(|pair| pair[0].id == pair[1].id)
-        {
-            return Err(decode_error("WAV cue identifiers are not unique"));
-        }
-        for cue in &mut metadata.cues {
-            cue.label = labels.remove(&cue.id).unwrap_or_default();
-            cue.note = notes.remove(&cue.id).unwrap_or_default();
-        }
-        metadata
-            .cues
-            .sort_unstable_by_key(|cue| (cue.frame, cue.id));
-        Ok(metadata)
+        plan::Plan::inspect(bytes)?.build(frames)
     }
 }
 
@@ -152,9 +79,9 @@ fn records(data: &[u8], offset: usize, count: usize, existing: usize) -> Result<
         .ok_or_else(|| decode_error("WAV metadata records are truncated"))
 }
 
-fn chunks(
-    mut bytes: &[u8],
-    mut visit: impl FnMut(&[u8], &[u8]) -> Result<(), AudioError>,
+fn chunks<'a>(
+    mut bytes: &'a [u8],
+    mut visit: impl FnMut(&'a [u8], &'a [u8]) -> Result<(), AudioError>,
 ) -> Result<(), AudioError> {
     while !bytes.is_empty() {
         let length = u32_at(bytes, 4)? as usize;

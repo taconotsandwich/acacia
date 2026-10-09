@@ -224,12 +224,13 @@ impl SpeakerLayout {
                 "WAVE speaker mask must name exactly the declared channels",
             ));
         }
-        Self::new(
+        let mut speakers = Vec::with_capacity(usize::from(channels));
+        speakers.extend(
             Speaker::ALL
                 .into_iter()
-                .filter(|speaker| mask & (1 << *speaker as u8) != 0)
-                .collect(),
-        )
+                .filter(|speaker| mask & (1 << *speaker as u8) != 0),
+        );
+        Self::new(speakers)
     }
 
     /// WAVE masks require ascending speaker-bit order; a reordered layout has no mask.

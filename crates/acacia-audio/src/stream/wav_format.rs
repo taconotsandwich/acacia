@@ -5,7 +5,7 @@ use crate::AudioError;
 
 pub(super) struct WavFormat {
     #[cfg(feature = "wav")]
-    pub speaker_layout: Option<crate::SpeakerLayout>,
+    pub speaker_mask: u32,
     pub sample_rate: u32,
     pub channels: u16,
     pub bytes_per_sample: usize,
@@ -103,9 +103,7 @@ impl WavFormat {
         }
         Ok(Self {
             #[cfg(feature = "wav")]
-            speaker_layout: (mask != 0)
-                .then(|| crate::SpeakerLayout::from_wave_mask(mask, channels))
-                .transpose()?,
+            speaker_mask: mask,
             sample_rate,
             channels,
             bytes_per_sample: usize::from(bits / 8),

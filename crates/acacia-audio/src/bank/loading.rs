@@ -156,10 +156,11 @@ impl Registry {
                             )
                         })
                         .transpose()?;
-                    clip.metadata = Arc::new(crate::AudioClipMetadata::from_wav_reader(
+                    clip.metadata = crate::AudioClipMetadata::from_wav_reader(
                         &mut source.open()?,
                         clip.frames,
-                    )?);
+                        &memory,
+                    )?;
                 }
                 clip
             };
