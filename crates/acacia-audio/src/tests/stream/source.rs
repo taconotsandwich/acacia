@@ -18,7 +18,7 @@ fn live_file_read_limits_preserve_cached_bytes_positions_and_reopened_readers() 
     let bytes: Vec<u8> = (0..65_536).map(|index| (index % 251) as u8).collect();
     let file = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(file.path(), &bytes).unwrap();
-    let limit = ReadLimit::new(1024);
+    let limit = ReadLimit::new(1024, None).unwrap();
     let source = DecoderSource::new(StreamSource::Path(file.path().into()), limit.clone());
     let mut reader = source.open().unwrap();
     let scope = IoMeasure::start();
@@ -73,7 +73,7 @@ fn live_file_read_limits_preserve_cached_bytes_positions_and_reopened_readers() 
 #[test]
 fn memory_readers_keep_their_pcm_and_do_not_report_filesystem_io() {
     let bytes: Arc<[u8]> = (0..16_384).map(|index| (index % 251) as u8).collect();
-    let limit = ReadLimit::new(256);
+    let limit = ReadLimit::new(256, None).unwrap();
     let source = DecoderSource::new(StreamSource::Bytes(bytes.clone()), limit.clone());
     let scope = IoMeasure::start();
     let mut reader = source.open().unwrap();
@@ -87,3 +87,6 @@ fn memory_readers_keep_their_pcm_and_do_not_report_filesystem_io() {
     let cost = scope.finish();
     assert_eq!((cost.calls, cost.bytes, cost.max_read_bytes), (0, 0, 0));
 }
+
+#[path = "source/memory.rs"]
+mod memory;

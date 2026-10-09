@@ -20,7 +20,7 @@ fn drain(decoder: &mut dyn AudioDecoder) -> Vec<f32> {
 fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     let scope = IoMeasure::start();
     let mut memory = PreparedDecoder::new(codec, StreamSource::Bytes(Arc::from(bytes)), None, None)
-        .and_then(|prepared| prepared.open(Default::default()))
+        .and_then(|prepared| prepared.open(crate::stream::buffers::default_read_chunk_bytes()))
         .unwrap();
     let expected = drain(memory.as_mut());
     assert_eq!(scope.finish().calls, 0);
@@ -30,7 +30,6 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
 
     let file = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(file.path(), bytes).unwrap();
-    let limit = ReadLimit::new(512);
     let scope = IoMeasure::start();
     let budget = crate::AudioMemory::default();
     let prepared = PreparedDecoder::new(
@@ -40,6 +39,7 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
         Some(&budget),
     )
     .unwrap();
+    let limit = prepared.read_limit();
     let reserved = budget.usage(None).reserved_bytes;
     assert!(reserved > 0);
     budget.set_limit(None, reserved).unwrap();
@@ -49,7 +49,7 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
         "preparation must not read the file"
     );
     let scope = IoMeasure::start();
-    let mut decoder = prepared.open(limit.clone()).unwrap();
+    let mut decoder = prepared.open(512).unwrap();
     let opening = scope.finish();
     assert!(opening.bytes > 0);
     assert!(opening.max_read_bytes <= 512);
@@ -93,6 +93,8 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     }
     assert_eq!(budget.usage(None).rejected_allocations, 0);
     drop(decoder);
+    assert!(budget.usage(None).reserved_bytes > 0);
+    drop(limit);
     assert_eq!(budget.usage(None).reserved_bytes, 0);
 
     let wrong_format = PreparedDecoder::new(
@@ -103,7 +105,7 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     )
     .unwrap();
     assert!(matches!(
-        wrong_format.open(limit),
+        wrong_format.open(512),
         Err(crate::AudioError::InvalidClipMetadata)
     ));
     assert_eq!(budget.usage(None).reserved_bytes, 0);

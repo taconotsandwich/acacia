@@ -3,27 +3,48 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 #[derive(Clone, Debug)]
-pub(crate) struct ReadLimit(Arc<AtomicU32>);
+pub(crate) struct ReadLimit(Arc<ReadLimitState>);
+
+#[derive(Debug)]
+struct ReadLimitState {
+    bytes: AtomicU32,
+    _storage: Option<crate::memory::MemoryReservation>,
+}
 
 impl Default for ReadLimit {
     fn default() -> Self {
-        Self::new(super::super::buffers::default_read_chunk_bytes())
+        Self::new(super::super::buffers::default_read_chunk_bytes(), None)
+            .expect("standalone read limit has no memory quota")
     }
 }
 
 impl ReadLimit {
-    pub(crate) fn new(bytes: u32) -> Self {
+    pub(crate) fn new(
+        bytes: u32,
+        memory: Option<&crate::AudioMemory>,
+    ) -> Result<Self, crate::AudioError> {
         debug_assert!(bytes > 0);
-        Self(Arc::new(AtomicU32::new(bytes)))
+        let storage = memory
+            .map(|memory| {
+                memory.reserve(
+                    crate::AudioMemoryCategory::Streams,
+                    crate::memory::arc_storage_bytes::<ReadLimitState>() as u64,
+                )
+            })
+            .transpose()?;
+        Ok(Self(Arc::new(ReadLimitState {
+            bytes: AtomicU32::new(bytes),
+            _storage: storage,
+        })))
     }
 
     pub(crate) fn set(&self, bytes: u32) {
         debug_assert!(bytes > 0);
-        self.0.store(bytes, Ordering::Relaxed);
+        self.0.bytes.store(bytes, Ordering::Relaxed);
     }
 
     fn bytes(&self) -> usize {
-        self.0.load(Ordering::Relaxed) as usize
+        self.0.bytes.load(Ordering::Relaxed) as usize
     }
 }
 

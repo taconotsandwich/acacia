@@ -54,9 +54,8 @@ impl DecoderSource {
         self
     }
 
-    pub(crate) fn with_limit(mut self, limit: ReadLimit) -> Self {
-        self.limit = limit;
-        self
+    pub(crate) fn read_limit(&self) -> ReadLimit {
+        self.limit.clone()
     }
 
     #[cfg(any(

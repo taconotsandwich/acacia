@@ -34,7 +34,18 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
     };
     std::fs::write(file.path(), encoded.take().unwrap()).unwrap();
     *path = file.path().into();
-    let reader = super::super::decoder::storage::FILE_BUFFER_BYTES as u64;
+    let prepared = PreparedDecoder::new(
+        AudioCodec::Wav,
+        StreamSource::Path(path.clone()),
+        Some((clip.sample_rate, clip.channels)),
+        Some(&memory),
+    )
+    .unwrap();
+    let reader = memory
+        .usage(Some(crate::AudioMemoryCategory::Streams))
+        .reserved_bytes;
+    drop(prepared);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory
         .set_limit(Some(crate::AudioMemoryCategory::Streams), reader - 1)
         .unwrap();

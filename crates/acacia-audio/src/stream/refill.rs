@@ -41,17 +41,19 @@ impl DecodedStream {
         diagnostics: &AudioDiagnostics,
     ) -> Self {
         producer.set_prebuffer_percent(buffers.prebuffer_percent);
-        let read_limit = ReadLimit::new(buffers.read_chunk_bytes);
-        let result = prepared.open(read_limit.clone()).and_then(|mut decoder| {
-            if decoder.sample_rate() != source_rate
-                || producer.sample_rate() != source_rate
-                || decoder.channels() != producer.channels()
-            {
-                return Err(AudioError::InvalidClipMetadata);
-            }
-            decoder.seek(start_frame)?;
-            Ok(decoder)
-        });
+        let read_limit = prepared.read_limit();
+        let result = prepared
+            .open(buffers.read_chunk_bytes)
+            .and_then(|mut decoder| {
+                if decoder.sample_rate() != source_rate
+                    || producer.sample_rate() != source_rate
+                    || decoder.channels() != producer.channels()
+                {
+                    return Err(AudioError::InvalidClipMetadata);
+                }
+                decoder.seek(start_frame)?;
+                Ok(decoder)
+            });
         let decoder = match result {
             Ok(decoder) => Some(decoder),
             Err(_) => {

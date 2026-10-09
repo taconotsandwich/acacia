@@ -109,7 +109,7 @@ fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
             None,
             None,
         )
-        .and_then(|prepared| prepared.open(Default::default()))
+        .and_then(|prepared| prepared.open(crate::stream::buffers::default_read_chunk_bytes()))
         .unwrap();
         assert_eq!(decoder.channels(), channels);
         let mut decoded = vec![0.0; 3 * usize::from(channels)];

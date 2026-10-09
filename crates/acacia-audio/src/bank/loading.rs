@@ -1,9 +1,5 @@
 use super::*;
-use crate::stream::{
-    buffered,
-    decoder::storage::PreparedDecoder,
-    source::{ReadLimit, StreamSource},
-};
+use crate::stream::{buffered, decoder::storage::PreparedDecoder, source::StreamSource};
 use crate::{AudioClipLoadType, AudioCodec};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,7 +72,7 @@ impl Registry {
         }
         let mut decoder =
             PreparedDecoder::new(options.codec, source.clone(), None, Some(&registry.memory))?
-                .open(ReadLimit::default())?;
+                .open(crate::stream::buffers::default_read_chunk_bytes())?;
         let rate = decoder.sample_rate();
         let channels = decoder.channels();
         if rate == 0 || channels == 0 || usize::from(channels) > crate::MAX_AUDIO_CHANNELS {

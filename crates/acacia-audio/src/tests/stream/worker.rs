@@ -266,6 +266,16 @@ fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
         .capacity_frames(request.source_rate)
         .unwrap();
     let bytes = (ring_frames + driver.decoded_frames.max(ring_frames)) as u64 * 4;
+    let prepared = super::super::decoder::storage::PreparedDecoder::new(
+        AudioCodec::Wav,
+        wav_source(),
+        None,
+        Some(&memory),
+    )
+    .unwrap();
+    let decoder = memory.usage(None).reserved_bytes;
+    drop(prepared);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(None, bytes).unwrap();
     assert!(matches!(
         driver.open(request),
@@ -274,7 +284,9 @@ fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
     assert_eq!(driver.count.load(Ordering::Acquire), 0);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     assert!(driver.shared.state.lock().unwrap().receiver.is_empty());
-    memory.set_limit(None, bytes * 2 + 1024 * 4).unwrap();
+    memory
+        .set_limit(None, bytes * 2 + 2 * decoder + 1024 * 4)
+        .unwrap();
     let mut request = wav_open(wav_source(), true);
     request.memory = memory.clone();
     request.loop_region = Some(0..64);
@@ -285,7 +297,9 @@ fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
     assert_eq!(driver.count.load(Ordering::Acquire), 0);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     assert!(driver.shared.state.lock().unwrap().receiver.is_empty());
-    memory.set_limit(None, bytes * 2 + 2 * 1024 * 4).unwrap();
+    memory
+        .set_limit(None, bytes * 2 + 2 * decoder + 2 * 1024 * 4)
+        .unwrap();
     let mut request = wav_open(wav_source(), true);
     request.memory = memory.clone();
     request.loop_region = Some(0..64);
@@ -323,7 +337,18 @@ fn release_decoder_capacity_is_admitted_before_queueing_the_body() {
     };
     let ring_frames = request().buffers.capacity_frames(48_000).unwrap();
     let rings = 2 * (ring_frames + driver.decoded_frames.max(ring_frames)) as u64 * 4;
-    let reader = super::super::decoder::storage::FILE_BUFFER_BYTES as u64;
+    let prepared = super::super::decoder::storage::PreparedDecoder::new(
+        AudioCodec::Wav,
+        request().source,
+        Some((48_000, 1)),
+        Some(&memory),
+    )
+    .unwrap();
+    let reader = memory
+        .usage(Some(crate::AudioMemoryCategory::Streams))
+        .reserved_bytes;
+    drop(prepared);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(None, rings + reader).unwrap();
     assert!(matches!(
         driver.open(request()),

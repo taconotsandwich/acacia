@@ -211,7 +211,7 @@ fn mp3_decode_opt_out_keeps_metadata_probe_available() {
         None,
         None,
     )
-    .and_then(|prepared| prepared.open(Default::default()))
+    .and_then(|prepared| prepared.open(crate::stream::buffers::default_read_chunk_bytes()))
     .err()
     .unwrap();
     assert!(error.to_string().contains("disabled"));

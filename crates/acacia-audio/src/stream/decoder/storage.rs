@@ -63,7 +63,8 @@ impl PreparedDecoder {
         let reservation = memory
             .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
             .transpose()?;
-        let mut source = DecoderSource::new(source, ReadLimit::default());
+        let limit = ReadLimit::new(super::super::buffers::default_read_chunk_bytes(), memory)?;
+        let mut source = DecoderSource::new(source, limit);
         if let Some((sample_rate, channels)) = format {
             source = source.with_format(sample_rate, channels);
         }
@@ -74,8 +75,13 @@ impl PreparedDecoder {
         })
     }
 
-    pub(crate) fn open(self, limit: ReadLimit) -> Result<Box<dyn AudioDecoder>, AudioError> {
-        let decoder = super::open_configured(self.codec, self.source.with_limit(limit))?;
+    pub(crate) fn read_limit(&self) -> ReadLimit {
+        self.source.read_limit()
+    }
+
+    pub(crate) fn open(self, read_chunk_bytes: u32) -> Result<Box<dyn AudioDecoder>, AudioError> {
+        self.source.read_limit().set(read_chunk_bytes);
+        let decoder = super::open_configured(self.codec, self.source)?;
         Ok(Box::new(ReservedDecoder {
             decoder,
             _reservation: self.reservation,

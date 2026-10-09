@@ -5,7 +5,7 @@ use std::sync::{
 
 use super::{
     decoder::storage::PreparedDecoder,
-    source::{ReadLimit, StreamSource},
+    source::StreamSource,
     worker::{StreamDriver, StreamOpen},
 };
 use crate::{AudioClip, AudioClipData, AudioError, StreamBufferOptions};
@@ -77,7 +77,7 @@ impl GraphStreamContext<'_> {
             Some((clip.sample_rate, clip.channels)),
             Some(self.memory),
         )?
-        .open(ReadLimit::new(self.buffers.read_chunk_bytes))?;
+        .open(self.buffers.read_chunk_bytes)?;
         if decoder.sample_rate() != clip.sample_rate || decoder.channels() != clip.channels {
             return Err(AudioError::InvalidClipMetadata);
         }

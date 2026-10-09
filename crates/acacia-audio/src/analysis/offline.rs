@@ -145,7 +145,7 @@ impl AudioClipAnalysis {
                     Some((clip.sample_rate, clip.channels)),
                     Some(memory),
                 )?
-                .open(Default::default())?;
+                .open(crate::stream::buffers::default_read_chunk_bytes())?;
                 if decoder.channels() != clip.channels || decoder.sample_rate() != clip.sample_rate
                 {
                     return Err(AudioError::InvalidClipMetadata);

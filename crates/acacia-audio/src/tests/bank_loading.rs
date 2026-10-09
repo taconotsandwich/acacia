@@ -290,7 +290,6 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
     let id = banks.create("reader capacity").unwrap();
     let memory = banks.memory();
     let category = Some(AudioMemoryCategory::Streams);
-    let reader = crate::stream::decoder::storage::FILE_BUFFER_BYTES as u64;
     let options = AudioBankLoadOptions {
         codec: AudioCodec::Wav,
         load_type: AudioClipLoadType::Streaming,
@@ -298,6 +297,16 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
     };
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("file.wav");
+    let prepared = crate::stream::decoder::storage::PreparedDecoder::new(
+        options.codec,
+        StreamSource::Path(path.clone()),
+        None,
+        Some(&memory),
+    )
+    .unwrap();
+    let reader = memory.usage(category).reserved_bytes;
+    drop(prepared);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(category, reader - 1).unwrap();
     assert!(matches!(
         banks.load_clip(id, "clip", StreamSource::Path(path.clone()), options),
@@ -349,7 +358,7 @@ fn bank_loading_unknown_stream_length_requires_and_obeys_its_scan_bound() {
             None,
             None,
         )
-        .and_then(|prepared| prepared.open(Default::default()))
+        .and_then(|prepared| prepared.open(crate::stream::buffers::default_read_chunk_bytes()))
         .unwrap()
         .total_frames(),
         None
