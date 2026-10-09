@@ -53,6 +53,9 @@ mod graph_streams;
 mod graphs;
 #[path = "groups.rs"]
 mod groups;
+#[cfg(feature = "convolution")]
+#[path = "initial_presets.rs"]
+mod initial_presets;
 #[path = "matrices.rs"]
 mod matrices;
 #[path = "memory.rs"]

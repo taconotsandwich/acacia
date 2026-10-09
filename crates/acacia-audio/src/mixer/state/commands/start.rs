@@ -51,6 +51,7 @@ impl ActiveVoice {
             time_stretch: start.time_stretch,
             time_stretch_routes: [None, None],
             group_start: None,
+            preset_pending: start.preset_pending,
             effect_tail: 0,
             key_off: false,
             modulators: start
@@ -146,6 +147,8 @@ impl MixerEngine {
         voice.report(
             if voice.state == VoiceState::Paused {
                 PlaybackState::Paused
+            } else if voice.preset_pending {
+                PlaybackState::Scheduled
             } else {
                 PlaybackState::Playing
             },

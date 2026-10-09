@@ -170,6 +170,7 @@ fn start_stream_voice(
             time_stretch: None,
             ducking: Default::default(),
             key_off: false,
+            preset_pending: false,
             modulators: Default::default(),
             effects: Default::default(),
             sends: Default::default(),

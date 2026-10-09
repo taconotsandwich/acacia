@@ -147,6 +147,9 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
                 "loading_preserves_audio",
                 "complete_chain_rendered",
                 "retired_handle_rejected",
+                "initial_silence",
+                "initial_position_preserved",
+                "initial_chain_rendered",
             ] {
                 assert_eq!(presets[field], true, "{field}: {presets}");
             }

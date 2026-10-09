@@ -33,6 +33,7 @@ pub struct ActiveVoice {
     pub(crate) physical_slot: Option<usize>,
     pub(crate) time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
     pub(crate) time_stretch_routes: [Option<crate::voice::stream::StreamPlaybackRoute>; 2],
+    pub(crate) preset_pending: bool,
     pub(crate) group_start: Option<Arc<crate::voice::group::GroupStart>>,
     pub(crate) effect_tail: usize,
     pub(crate) key_off: bool,

@@ -183,7 +183,13 @@ impl AudioState {
                 _ => None,
             })
             .collect();
-        let start = Arc::new(crate::voice::group::GroupStart::new(signals));
+        let start = Arc::new(
+            crate::voice::group::GroupStart::new(signals).with_presets(
+                prepared
+                    .iter()
+                    .filter_map(prepare::PreparedVoice::preset_monitor),
+            ),
+        );
         let instrument_signals = prepared
             .last()
             .and_then(|voice| match &voice.command {
@@ -223,7 +229,14 @@ impl AudioState {
             crate::command::TransitionBridge {
                 slot,
                 voice: voices[slot].as_ref().expect("prepared instrument").id,
-                start: Arc::new(crate::voice::group::GroupStart::new(instrument_signals)),
+                start: Arc::new(
+                    crate::voice::group::GroupStart::new(instrument_signals).with_presets(
+                        prepared
+                            .last()
+                            .and_then(prepare::PreparedVoice::preset_monitor)
+                            .into_iter(),
+                    ),
+                ),
                 remaining,
                 last_sample: None,
                 running: false,
@@ -251,8 +264,7 @@ impl AudioState {
             .map_err(|_| AudioError::CommandQueueFull)?;
         let ids = prepared
             .into_iter()
-            .zip(layers)
-            .map(|(voice, (_, options))| self.accept_voice(voice, options))
+            .map(|voice| self.accept_voice(voice))
             .collect();
         Ok((ids, progress))
     }

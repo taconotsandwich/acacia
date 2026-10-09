@@ -197,10 +197,11 @@ impl MixerEngine {
             let Some(voice) = slot.as_mut() else {
                 continue;
             };
-            if voice
-                .group_start
-                .as_ref()
-                .is_some_and(|group| group.sample().is_none())
+            if voice.preset_pending
+                || voice
+                    .group_start
+                    .as_ref()
+                    .is_some_and(|group| group.sample().is_none())
             {
                 voice.report(
                     if voice.state == VoiceState::Paused {

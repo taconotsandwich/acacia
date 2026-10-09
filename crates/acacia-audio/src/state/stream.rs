@@ -158,6 +158,7 @@ impl AudioState {
             time_stretch: None,
             ducking: crate::command::DuckingRamp::default(),
             key_off: false,
+            preset_pending: false,
             modulators: [None; crate::MAX_MODULATORS],
             effects: Default::default(),
             sends: [None; crate::voice::routing::MAX_VOICE_SENDS],

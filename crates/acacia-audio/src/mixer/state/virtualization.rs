@@ -5,10 +5,11 @@ impl MixerEngine {
         self.voice_ranking.clear();
         for (index, voice) in self.active_voices.slots().iter().enumerate() {
             let Some(voice) = voice else { continue };
-            if voice
-                .group_start
-                .as_ref()
-                .is_some_and(|group| group.sample().is_none())
+            if voice.preset_pending
+                || voice
+                    .group_start
+                    .as_ref()
+                    .is_some_and(|group| group.sample().is_none())
             {
                 continue;
             }

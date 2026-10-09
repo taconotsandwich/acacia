@@ -46,7 +46,12 @@ impl MixerEngine {
             self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
         }
         let duration = fade.duration_samples(self.output_sample_rate);
-        if duration == 0 {
+        if duration == 0
+            || self
+                .active_voices
+                .get(&voice_id)
+                .is_some_and(|voice| voice.preset_pending)
+        {
             if let Some(voice) = self.active_voices.take(&voice_id) {
                 voice.report(PlaybackState::Stopped, sample);
                 self.reclaimer.defer(Reclaim::Voice(voice));
@@ -153,7 +158,7 @@ impl MixerEngine {
             pending.at.trigger();
             let fade = pending.fade;
             let duration = fade.duration_samples(rate);
-            if duration == 0 {
+            if duration == 0 || slot.as_ref().is_some_and(|voice| voice.preset_pending) {
                 let voice = slot.take().expect("a due stop belongs to a voice");
                 voice.report(PlaybackState::Stopped, sample);
                 reclaimer.defer(Reclaim::Voice(voice));

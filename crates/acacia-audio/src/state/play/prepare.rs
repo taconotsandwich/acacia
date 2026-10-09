@@ -8,6 +8,10 @@ pub(super) struct PreparedVoice {
 }
 
 impl PreparedVoice {
+    pub(super) fn preset_monitor(&self) -> Option<crate::VoiceMonitor> {
+        (!self.tracked.monitor.preset_ready()).then(|| self.tracked.monitor.clone())
+    }
+
     pub(super) fn set_ducking(&mut self, ducking: crate::command::DuckingRamp) {
         match self.command.as_mut().expect("prepared start") {
             AudioCommand::PlayVoice { start, .. }
@@ -208,6 +212,19 @@ impl AudioState {
                 .as_ref()
                 .unwrap_or(&crate::VoicePreset::default()),
         )?;
+        #[cfg(feature = "convolution")]
+        let (preset, pending_preset) = if options
+            .preset
+            .as_ref()
+            .is_some_and(crate::state::preset::needs_assets)
+        {
+            (
+                crate::state::preset::PreparedPreset::default(),
+                Some(preset),
+            )
+        } else {
+            (preset, None)
+        };
         match source {
             StartSource::Clip(clip) | StartSource::Granular(clip, _) => self.banks.admit([clip])?,
             StartSource::Midi(bank, ..) => self.banks.admit(bank.samples())?,
@@ -275,7 +292,33 @@ impl AudioState {
             looping: loop_region.is_some(),
             loop_region: loop_region.clone(),
         };
+        #[cfg(feature = "convolution")]
+        if let Some(prepared) = pending_preset {
+            let application = crate::state::preset::PresetApplication {
+                prepared,
+                time_stretch: None,
+            };
+            let load = crate::state::preset::loading::PresetLoad::new(
+                application,
+                options.preset.as_ref().expect("pending initial preset"),
+                &tracked,
+                true,
+                self.banks(),
+                &self.memory(),
+            );
+            match load {
+                Ok(load) => {
+                    tracked.preset_load = load;
+                    monitor.set_preset_ready(false);
+                }
+                Err(error) => {
+                    self.voice_pool.rollback(allocation);
+                    return Err(error);
+                }
+            }
+        }
         let start = VoiceStart {
+            preset_pending: !monitor.preset_ready(),
             ambisonic,
             resample_history,
             mix_matrix: mix_matrix.clone(),

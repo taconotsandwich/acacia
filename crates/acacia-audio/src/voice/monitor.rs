@@ -1,6 +1,6 @@
 use std::sync::{
     Arc,
-    atomic::{AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
 pub(crate) mod delivery;
@@ -60,6 +60,7 @@ pub struct VoiceMonitor(Arc<MonitorData>, Option<Arc<delivery::DeliveryRoute>>);
 
 struct MonitorData {
     status: AtomicU64,
+    preset_ready: AtomicBool,
     timeline: PlaybackTimeline,
     effect_meters: [crate::mixer::effect_meter::EffectMeter; crate::dsp::chain::MAX_EFFECTS],
 }
@@ -103,6 +104,7 @@ impl VoiceMonitor {
         Self(
             Arc::new(MonitorData {
                 status: AtomicU64::new(0),
+                preset_ready: AtomicBool::new(true),
                 effect_meters: std::array::from_fn(|_| Default::default()),
                 timeline,
             }),
@@ -114,6 +116,14 @@ impl VoiceMonitor {
         &self,
     ) -> &[crate::mixer::effect_meter::EffectMeter; crate::dsp::chain::MAX_EFFECTS] {
         &self.0.effect_meters
+    }
+
+    pub(crate) fn set_preset_ready(&self, ready: bool) {
+        self.0.preset_ready.store(ready, Ordering::Release);
+    }
+
+    pub(crate) fn preset_ready(&self) -> bool {
+        self.0.preset_ready.load(Ordering::Acquire)
     }
 
     pub fn position_seconds(&self) -> f64 {

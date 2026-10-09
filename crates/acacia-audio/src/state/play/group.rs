@@ -38,7 +38,13 @@ impl AudioState {
                 _ => None,
             })
             .collect();
-        let start = Arc::new(crate::voice::group::GroupStart::new(signals));
+        let start = Arc::new(
+            crate::voice::group::GroupStart::new(signals).with_presets(
+                prepared
+                    .iter()
+                    .filter_map(prepare::PreparedVoice::preset_monitor),
+            ),
+        );
         let group = crate::command::VoiceGroup {
             start: Arc::clone(&start),
             commands: prepared
@@ -54,8 +60,7 @@ impl AudioState {
         }
         let voices = prepared
             .into_iter()
-            .zip(layers)
-            .map(|(voice, (_, options))| self.accept_voice(voice, options))
+            .map(|voice| self.accept_voice(voice))
             .collect();
         Ok((voices, start))
     }

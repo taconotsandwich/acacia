@@ -302,3 +302,7 @@ fn serialized_presets_create_independently_controlled_effect_chains() {
         assert!((sample - 1.125).abs() < 1e-5);
     }
 }
+
+#[cfg(feature = "convolution")]
+#[path = "voice_preset/initial.rs"]
+mod initial;

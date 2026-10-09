@@ -37,18 +37,51 @@ internal static class ManagedPresets
             try { old.GetParameter(0); }
             catch (InvalidOperationException) { oldHandleRejected = true; }
             Expect.True(oldHandleRejected);
+            await InitialPlayback(test, voice, bank.AssetReference("room"));
             test.Observe("managed_presets", new Dictionary<string, object?> {
                 ["failure_preserves_audio"] = true,
                 ["failure_preserves_handle"] = true,
                 ["loading_preserves_audio"] = true,
                 ["complete_chain_rendered"] = true,
                 ["retired_handle_rejected"] = true,
+                ["initial_silence"] = true,
+                ["initial_position_preserved"] = true,
+                ["initial_chain_rendered"] = true,
             });
         }
         finally {
             voice.ApplyPreset(new AudioVoicePreset());
             Audio.Render(256);
             bank.Unload();
+        }
+    }
+
+    private static async Task InitialPlayback(TestContext test, AudioVoice background, string key)
+    {
+        using var clip = AudioClipAsset.Buffered([0.125f, -0.25f]);
+        background.Pause();
+        AudioVoice? voice = null;
+        try {
+            voice = Audio.Play(clip.Asset, new AudioPlayOptions {
+                Loop = true,
+                Preset = Convolution(key),
+                MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
+            });
+            using var monitor = voice.Value.GetMonitor();
+            Expect.Equal(AudioEffectLoadState.Loading, voice.Value.PresetLoadState);
+            Expect.SequenceEqual(new float[128], Audio.Render(64));
+            Expect.Equal(0.0, monitor.Read().PositionSeconds);
+            Expect.Equal(0.0, monitor.Read().PlayedSeconds);
+            await FinishLoading(test, voice.Value);
+            Expect.Equal(AudioEffectLoadState.Ready, voice.Value.PresetLoadState);
+            Audio.Render(4096);
+            Signal(Audio.Render(64), 0.25);
+            Expect.True(monitor.Read().PlayedSeconds > 0);
+        }
+        finally {
+            voice?.Stop();
+            Audio.Render(256);
+            background.Resume();
         }
     }
 

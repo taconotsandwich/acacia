@@ -30,6 +30,7 @@ pub(crate) struct GroupStart {
     pub(crate) id: u64,
     pub(crate) readiness: crate::command_capture::decision::DecisionTrace,
     producers: Box<[crate::voice::stream::manual::PrimingSignal]>,
+    presets: [Option<crate::VoiceMonitor>; crate::command::MAX_GROUP_VOICES + 1],
     sample: AtomicU64,
     started_frame: AtomicU64,
     terminal_frame: AtomicU64,
@@ -43,11 +44,24 @@ impl GroupStart {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             readiness: Default::default(),
             producers: producers.into_boxed_slice(),
+            presets: std::array::from_fn(|_| None),
             sample: AtomicU64::new(WAITING),
             started_frame: AtomicU64::new(u64::MAX),
             terminal_frame: AtomicU64::new(u64::MAX),
             replay: None,
         }
+    }
+
+    pub(crate) fn with_presets(
+        mut self,
+        mut monitors: impl Iterator<Item = crate::VoiceMonitor>,
+    ) -> Self {
+        self.presets = std::array::from_fn(|_| monitors.next());
+        assert!(
+            monitors.next().is_none(),
+            "bounded group preset prerequisites"
+        );
+        self
     }
 
     pub(crate) fn prepare(&self, sample: u64, render_frame: u64) {
@@ -134,6 +148,11 @@ impl GroupStart {
             self.producers
                 .iter()
                 .all(crate::voice::stream::manual::PrimingSignal::ready)
+                && self
+                    .presets
+                    .iter()
+                    .flatten()
+                    .all(crate::VoiceMonitor::preset_ready)
         })
     }
 

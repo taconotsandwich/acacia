@@ -169,6 +169,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
                 .ok()?,
             ducking: Default::default(),
             key_off: voice.key_off,
+            preset_pending: voice.preset_pending,
             modulators: modulators.map(|state| state.map(|state| state.definition)),
             sends: voice.sends,
             listeners: voice.listeners,

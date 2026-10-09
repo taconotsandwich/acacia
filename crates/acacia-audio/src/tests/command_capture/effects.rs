@@ -62,6 +62,17 @@ fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edit
         let Ok(config) = DspEffectConfig::for_kind(kind) else {
             continue;
         };
+        #[cfg(feature = "convolution")]
+        let config = match config {
+            DspEffectConfig::ConvolutionReverb { mix, gain_db, .. } => {
+                DspEffectConfig::ConvolutionReverb {
+                    ir: "builtin-preset-room".into(),
+                    mix,
+                    gain_db,
+                }
+            }
+            config => config,
+        };
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         let voice = run
@@ -77,6 +88,19 @@ fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edit
                 },
             )
             .unwrap();
+        #[cfg(feature = "convolution")]
+        run.audio.update_impulse_responses(|_| {
+            let impulse = acacia_loader::Handle::new(acacia_core::AssetId::new());
+            impulse.set_loading();
+            impulse.set_loaded(AudioClip::buffered(
+                std::sync::Arc::from([1.0]),
+                48_000,
+                1,
+                1,
+                1.0 / 48_000.0,
+            ));
+            Ok(impulse)
+        });
         run.render(111);
         let handle = run.audio.effect_handle(voice, 0).unwrap();
         let (min, max, default) = kind.params()[0].float_bounds().unwrap();

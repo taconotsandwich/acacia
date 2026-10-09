@@ -94,6 +94,7 @@ PlayVoice {
             dsp_sample: 0,
         },
         key_off: false,
+        preset_pending: false,
         modulators: [
             None,
             None,

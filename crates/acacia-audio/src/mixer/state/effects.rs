@@ -31,6 +31,10 @@ impl MixerEngine {
                 let mut retired_sends = Default::default();
                 let retired = if let Some(voice) = self.voice_mut(&voice_id) {
                     voice.install_time_stretch(&mut time_stretch);
+                    voice.preset_pending = false;
+                    if let Some(monitor) = &voice.monitor {
+                        monitor.set_preset_ready(true);
+                    }
                     voice.modulators =
                         modulators.map(|m| m.map(crate::voice::modulation::ModulatorState::new));
                     if voice.key_off {

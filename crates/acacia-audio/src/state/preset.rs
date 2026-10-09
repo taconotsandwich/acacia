@@ -14,6 +14,27 @@ pub(super) struct PreparedPreset {
     pub sends: [Option<VoiceSend>; MAX_VOICE_SENDS],
 }
 
+impl Default for PreparedPreset {
+    fn default() -> Self {
+        Self {
+            modulators: [None; crate::MAX_MODULATORS],
+            chain: EffectChain::default(),
+            controls: std::array::from_fn(|_| None),
+            sends: [None; MAX_VOICE_SENDS],
+        }
+    }
+}
+
+#[cfg(feature = "convolution")]
+pub(in crate::state) fn needs_assets(preset: &VoicePreset) -> bool {
+    preset.effects.iter().any(|effect| {
+        matches!(
+            effect.effect,
+            crate::DspEffectConfig::ConvolutionReverb { .. }
+        )
+    })
+}
+
 impl AudioState {
     pub(super) fn prepare_voice_preset(
         &self,
@@ -28,12 +49,7 @@ impl AudioState {
                 reason: "at most eight effects, eight sends and eight modulators are supported",
             });
         }
-        let mut prepared = PreparedPreset {
-            modulators: [None; crate::MAX_MODULATORS],
-            chain: EffectChain::default(),
-            controls: std::array::from_fn(|_| None),
-            sends: [None; MAX_VOICE_SENDS],
-        };
+        let mut prepared = PreparedPreset::default();
         for (slot, modulator) in preset.modulators.iter().enumerate() {
             if let Some(modulator) = modulator {
                 modulator.validate()?;
@@ -95,16 +111,12 @@ impl AudioState {
             time_stretch,
         };
         #[cfg(feature = "convolution")]
-        if preset.effects.iter().any(|effect| {
-            matches!(
-                effect.effect,
-                crate::DspEffectConfig::ConvolutionReverb { .. }
-            )
-        }) {
+        if needs_assets(preset) {
             let load = loading::PresetLoad::new(
                 application,
                 preset,
                 &self.tracked_voices[&voice],
+                self.tracked_voices[&voice].preset_load.initial,
                 self.banks(),
                 &self.memory(),
             )?;
@@ -138,24 +150,11 @@ impl AudioState {
             .get(&voice)
             .map(|_| &crate::mixer::control::EffectLoadState::Ready)
     }
-
-    pub(super) fn queue_preset_impulses(&mut self, voice: VoiceId, preset: &VoicePreset) {
-        #[cfg(feature = "convolution")]
-        {
-            self.pending_voice_impulses
-                .retain(|(id, _), _| *id != voice.0);
-            for (slot, effect) in preset.effects.iter().enumerate() {
-                self.queue_voice_impulse(voice, slot, &effect.effect);
-            }
-        }
-        #[cfg(not(feature = "convolution"))]
-        let _ = (voice, preset);
-    }
 }
 
-struct PresetApplication {
-    prepared: PreparedPreset,
-    time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+pub(in crate::state) struct PresetApplication {
+    pub(in crate::state) prepared: PreparedPreset,
+    pub(in crate::state) time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
 }
 
 impl PresetApplication {

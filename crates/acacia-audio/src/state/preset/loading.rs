@@ -12,6 +12,7 @@ use std::sync::Mutex;
 
 pub(crate) struct PresetLoad {
     pub(crate) state: EffectLoadState,
+    pub(in crate::state) initial: bool,
     pending: Option<Box<Mutex<PendingPreset>>>,
     storage: Option<MemoryReservation>,
     error_storage: Option<MemoryReservation>,
@@ -21,6 +22,7 @@ impl Default for PresetLoad {
     fn default() -> Self {
         Self {
             state: EffectLoadState::Ready,
+            initial: false,
             pending: None,
             storage: None,
             error_storage: None,
@@ -37,10 +39,11 @@ struct PendingPreset {
 }
 
 impl PresetLoad {
-    pub(super) fn new(
+    pub(in crate::state) fn new(
         application: PresetApplication,
         preset: &VoicePreset,
         tracked: &TrackedVoice,
+        initial: bool,
         banks: &crate::AudioBanks,
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
@@ -78,6 +81,7 @@ impl PresetLoad {
         };
         Ok(Self {
             state: EffectLoadState::Loading,
+            initial,
             pending: Some(Box::new(Mutex::new(pending))),
             storage: Some(storage),
             error_storage: None,
@@ -161,6 +165,21 @@ impl AudioState {
         let memory = self.memory();
         let sender = self.command_sink();
         for (&voice, tracked) in &mut self.tracked_voices {
+            if tracked.preset_load.initial
+                && matches!(tracked.preset_load.state, EffectLoadState::Failed(_))
+            {
+                if tracked.monitor.read().state.is_terminal()
+                    || sender
+                        .try_send(crate::AudioCommand::StopVoice {
+                            voice_id: voice,
+                            fade: crate::Fade::NONE,
+                        })
+                        .is_ok()
+                {
+                    tracked.preset_load.initial = false;
+                }
+                continue;
+            }
             let Some(mut pending) = tracked.preset_load.pending.take() else {
                 continue;
             };

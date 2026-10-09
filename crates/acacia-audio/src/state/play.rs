@@ -46,7 +46,7 @@ impl AudioState {
             Ok(ducking) => {
                 prepared.tracked.ducking_sent = ducking.envelope.target;
                 prepared.tracked.ducking = ducking;
-                let id = self.accept_voice(prepared, options);
+                let id = self.accept_voice(prepared);
                 self.refresh_voice_concurrency();
                 Ok(id)
             }
@@ -84,15 +84,12 @@ impl AudioState {
             self.voice_pool.rollback(prepared.allocation);
             return Err(AudioError::CommandQueueFull);
         }
-        Ok(self.accept_voice(prepared, options))
+        Ok(self.accept_voice(prepared))
     }
 
-    fn accept_voice(&mut self, prepared: prepare::PreparedVoice, options: &PlayOptions) -> VoiceId {
+    fn accept_voice(&mut self, prepared: prepare::PreparedVoice) -> VoiceId {
         let voice_id = prepared.allocation.id;
         self.tracked_voices.insert(voice_id, prepared.tracked);
-        if let Some(preset) = &options.preset {
-            self.queue_preset_impulses(voice_id, preset);
-        }
         if let Some(source) = prepared.tracked_source {
             self.tracked_audio_sources
                 .entry(source)
