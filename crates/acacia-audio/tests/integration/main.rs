@@ -52,6 +52,7 @@ mod routing;
 mod schedule;
 mod snapshots;
 mod source;
+mod source_attenuation;
 mod source_graph;
 mod source_graph_composition;
 #[cfg(feature = "test-support")]

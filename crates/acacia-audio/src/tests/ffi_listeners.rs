@@ -116,8 +116,10 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
             Default::default(),
             None,
             None,
+            &[],
             None,
             false,
+            &crate::AudioMemory::default(),
         )
     };
     let (tx, rx) = crossbeam_channel::bounded(1);

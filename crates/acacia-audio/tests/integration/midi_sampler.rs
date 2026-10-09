@@ -2,22 +2,22 @@ use std::ptr::null;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioCommand, AudioConfig, AudioPlugin, AudioState, MidiSamplerOptions, VoiceId, ffi::*,
+    AudioCommand, AudioConfig, AudioPlugin, AudioState, MidiSamplerOptions, ffi::*,
 };
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::{
-    FfiEntity, FfiMidiInstrument, FfiMidiRegion, FfiMidiSampleOptions, FfiMidiSamplerOptions,
+    FfiMidiInstrument, FfiMidiRegion, FfiMidiSampleOptions, FfiMidiSamplerOptions,
     FfiMidiSamplerStatus, StatusCode,
     abi::{In, Out},
     assets::release_asset_handle,
-    ffi::{
-        entity::acacia_entity_create,
-        world_ptr::{WorldScope, enter_world},
-    },
+    ffi::world_ptr::{WorldScope, enter_world},
 };
 
 use super::midi_bank::{NO_INSTRUMENT, NO_REGION, NO_SAMPLE_OPTIONS, articulation};
 use super::support::{independent_memory, kept, written};
+
+#[path = "midi_sampler_spatial.rs"]
+mod spatial;
 
 /// Status no export writes: its 99 messages show a failed call left it alone.
 const NO_STATUS: FfiMidiSamplerStatus = FfiMidiSamplerStatus {
@@ -146,7 +146,7 @@ fn start(
     sampler: In<'_, FfiMidiSamplerOptions>,
     out: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: the spatializer name and the markers are null with zero lengths.
+    // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
     unsafe {
         acacia_audio_play_midi(
             bank,
@@ -161,6 +161,8 @@ fn start(
             None,
             None,
             None,
+            null(),
+            0,
             out,
         )
     }
@@ -168,54 +170,6 @@ fn start(
 
 fn play(bank: &Handle, timeline: u64, sampler: &FfiMidiSamplerOptions) -> u32 {
     written(|out| start(bank.0, timeline, Some(sampler), out)).unwrap()
-}
-
-fn play_at(bank: u64, dimension: u8, x: f32, out: Out<'_, u32>) -> StatusCode {
-    // SAFETY: the spatializer name and the markers are null with zero lengths.
-    unsafe {
-        acacia_audio_play_midi_at(
-            bank,
-            0,
-            Some(&defaults()),
-            None,
-            null(),
-            0,
-            None,
-            null(),
-            0,
-            None,
-            None,
-            None,
-            dimension,
-            x,
-            2.0,
-            3.0,
-            out,
-        )
-    }
-}
-
-fn play_attached(bank: u64, entity: FfiEntity, out: Out<'_, u32>) -> StatusCode {
-    // SAFETY: the spatializer name and the markers are null with zero lengths.
-    unsafe {
-        acacia_audio_play_midi_attached(
-            bank,
-            0,
-            Some(&defaults()),
-            None,
-            null(),
-            0,
-            None,
-            null(),
-            0,
-            None,
-            None,
-            None,
-            entity,
-            3,
-            out,
-        )
-    }
 }
 
 fn monitor(voice: u32) -> Handle {
@@ -491,55 +445,6 @@ fn midi_sampler_invalid_pointers_handles_and_limits_leave_voice_output_unchanged
         );
     })
     .expect("no world is bound");
-}
-
-#[test]
-fn midi_sampler_spatial_creation_and_attachment_reject_invalid_placement() {
-    let (mut world, rx) = super::support::source_world();
-    let voice = enter_world(&mut world, |scope| {
-        let bank = bank();
-        let mut voice = 99;
-        for dimension in [2, 3] {
-            assert_eq!(
-                play_at(bank.0, dimension, 1.0, Out::from(&mut voice)),
-                StatusCode::Ok
-            );
-            assert!(matches!(rx.recv().unwrap(), AudioCommand::PlayMidi { .. }));
-        }
-        for (dimension, x) in [(1, 0.0), (2, f32::NAN), (3, f32::INFINITY)] {
-            assert_eq!(
-                kept(voice, |out| play_at(bank.0, dimension, x, out)),
-                (StatusCode::InvalidArgument, voice)
-            );
-            assert!(rx.is_empty());
-        }
-        let entity = acacia_entity_create();
-        assert_eq!(
-            kept(voice, |out| play_attached(bank.0, entity, out)),
-            (StatusCode::InvalidArgument, voice)
-        );
-        scope.with_mut(|world| {
-            world.add_component(
-                acacia_core::Entity::from(entity),
-                acacia_ecs::GlobalTransform3D::default(),
-            );
-        });
-        assert_eq!(
-            play_attached(bank.0, entity, Out::from(&mut voice)),
-            StatusCode::Ok
-        );
-        voice
-    })
-    .expect("no world is bound");
-    assert_eq!(
-        world
-            .resource::<AudioState>()
-            .tracked_audio_sources
-            .values()
-            .next()
-            .unwrap(),
-        &[VoiceId(voice)]
-    );
 }
 
 #[test]

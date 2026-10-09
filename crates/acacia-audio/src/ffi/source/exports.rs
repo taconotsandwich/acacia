@@ -2,8 +2,8 @@ use crate::AudioState;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{
-    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioPreset,
-    FfiAudioSource, FfiEntity, StatusCode,
+    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
+    FfiAudioMixMatrix, FfiAudioPreset, FfiAudioSource, FfiEntity, StatusCode,
 };
 
 use crate::ffi::{FfiAudioPlayOptions, event, status_from_audio_error};
@@ -34,6 +34,8 @@ pub extern "C" fn acacia_audio_source3d_add(entity: FfiEntity) -> StatusCode {
 /// `group_count` readable groups, each naming `length` readable bytes.
 /// A non-null `mix_matrix` has gains that are null or point to
 /// `gain_count` readable floats.
+/// `curve_ptr` points to `curve_len` readable attenuation points, or
+/// `curve_len` is 0.
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
@@ -49,6 +51,8 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
+    curve_ptr: *const FfiAudioAttenuationPoint,
+    curve_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -79,6 +83,12 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
     };
+    // SAFETY: C# passes `curve_ptr` as `curve_len` readable points, or a
+    // zero length.
+    let curve = match unsafe { crate::ffi::attenuation::curve(curve_ptr, curve_len) } {
+        Ok(curve) => curve,
+        Err(status) => return status,
+    };
     audio_source_play::<AudioSource3DDomain>(
         entity,
         asset_handle,
@@ -89,6 +99,7 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
         concurrency,
         mix_matrix,
         ambisonic,
+        curve,
         out_voice_id,
     )
 }
@@ -179,6 +190,8 @@ pub extern "C" fn acacia_audio_source2d_add(entity: FfiEntity) -> StatusCode {
 /// `group_count` readable groups, each naming `length` readable bytes.
 /// A non-null `mix_matrix` has gains that are null or point to
 /// `gain_count` readable floats.
+/// `curve_ptr` points to `curve_len` readable attenuation points, or
+/// `curve_len` is 0.
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
@@ -194,6 +207,8 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
+    curve_ptr: *const FfiAudioAttenuationPoint,
+    curve_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -224,6 +239,12 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
     };
+    // SAFETY: C# passes `curve_ptr` as `curve_len` readable points, or a
+    // zero length.
+    let curve = match unsafe { crate::ffi::attenuation::curve(curve_ptr, curve_len) } {
+        Ok(curve) => curve,
+        Err(status) => return status,
+    };
     audio_source_play::<AudioSource2DDomain>(
         entity,
         asset_handle,
@@ -234,6 +255,7 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
         concurrency,
         mix_matrix,
         ambisonic,
+        curve,
         out_voice_id,
     )
 }

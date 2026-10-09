@@ -537,6 +537,9 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioAmbisonicOptions, rotation_y) == 8);
     assert!(std::mem::offset_of!(FfiAudioAmbisonicOptions, rotation_z) == 12);
     assert!(std::mem::offset_of!(FfiAudioAmbisonicOptions, rotation_w) == 16);
+    assert!(std::mem::size_of::<FfiAudioAttenuationPoint>() == 8);
+    assert!(std::mem::offset_of!(FfiAudioAttenuationPoint, distance) == 0);
+    assert!(std::mem::offset_of!(FfiAudioAttenuationPoint, gain) == 4);
     assert!(std::mem::size_of::<FfiAudioCommandCaptureOptions>() == 20);
     assert!(std::mem::offset_of!(FfiAudioCommandCaptureOptions, max_checkpoint_bytes) == 0);
     assert!(std::mem::offset_of!(FfiAudioCommandCaptureOptions, max_input_bytes) == 4);

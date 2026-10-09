@@ -156,6 +156,22 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
             ] {
                 assert_eq!(presets[field], true, "{field}: {presets}");
             }
+            let attenuation = &result
+                .observations
+                .iter()
+                .find(|item| item.name == "custom_attenuation")
+                .expect("custom attenuation renders in both spatial dimensions")
+                .value;
+            for field in [
+                "two_dimensional_gain",
+                "three_dimensional_gain",
+                "caller_buffer_released",
+                "source_curve_roundtrip",
+                "source_inherited_gain",
+            ] {
+                assert_eq!(attenuation[field], true, "{field}: {attenuation}");
+            }
+            assert_eq!(attenuation["interpolated_gain"], 0.625);
             let pressure = &result
                 .observations
                 .iter()
@@ -206,11 +222,11 @@ pub(super) fn add_to_project(project: &Path) {
     .unwrap();
     let manifest = project.join("acacia.toml");
     let source = fs::read_to_string(&manifest).unwrap();
-    // The custom spatializer probe uses the 3D placement API. Packaged players
-    // derive their dimension features from this project's packages.
+    // Spatializer and attenuation probes exercise both placement APIs. Packaged
+    // players derive their dimension features from this project's packages.
     let mut source = source.replace(
         "\"acacia-script-rs\"",
-        "\"acacia-script-rs\", \"acacia-script-cs\", \"acacia-rendering3d\"",
+        "\"acacia-script-rs\", \"acacia-script-cs\", \"acacia-rendering2d\", \"acacia-rendering3d\"",
     );
     source.push_str("\n[scripting]\nentry_assembly = \"AudioAcceptance\"\n");
     fs::write(manifest, source).unwrap();

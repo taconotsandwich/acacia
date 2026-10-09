@@ -1,7 +1,7 @@
-use crate::{Attenuation, AttenuationModel, AudioSourceSettings, Fade, PlayOptions};
-use acacia_scripting_core::StatusCode;
+use crate::{AudioSourceSettings, Fade, PlayOptions};
 use acacia_scripting_core::abi::{self, In};
 use acacia_scripting_core::error_buffer::report;
+use acacia_scripting_core::{FfiAudioAttenuationPoint, StatusCode};
 
 const PLAY_OPT_BUS: u32 = 1 << 0;
 const PLAY_OPT_VOLUME: u32 = 1 << 1;
@@ -11,7 +11,7 @@ const PLAY_OPT_START_TIME: u32 = 1 << 4;
 const PLAY_OPT_LOOP: u32 = 1 << 5;
 const PLAY_OPT_PRIORITY: u32 = 1 << 6;
 const PLAY_OPT_FADE_IN: u32 = 1 << 7;
-const PLAY_OPT_ATTENUATION: u32 = 1 << 8;
+pub(super) const PLAY_OPT_ATTENUATION: u32 = 1 << 8;
 const PLAY_OPT_CONE: u32 = 1 << 9;
 const PLAY_OPT_OCCLUSION: u32 = 1 << 10;
 const PLAY_OPT_START_SAMPLE: u32 = 1 << 11;
@@ -81,6 +81,44 @@ pub(crate) unsafe fn marker_positions<'a>(
     unsafe { abi::slice(positions, count) }.map_err(|err| report("marker_positions", err))
 }
 
+/// Play options resolved for one voice, with the storage their attenuation
+/// curve reserves until the voice is prepared.
+pub(crate) struct ResolvedPlayOptions {
+    options: PlayOptions,
+    _attenuation_storage: Option<crate::memory::MemoryReservation>,
+}
+
+impl std::ops::Deref for ResolvedPlayOptions {
+    type Target = PlayOptions;
+    fn deref(&self) -> &Self::Target {
+        &self.options
+    }
+}
+
+impl std::ops::DerefMut for ResolvedPlayOptions {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.options
+    }
+}
+
+/// What a source passes to the voices it plays: its settings, plus the
+/// overlay and curve a deferred script edit has not applied yet.
+pub(crate) struct SourceDefaults<'a> {
+    pub settings: &'a AudioSourceSettings,
+    pub overlay: Option<acacia_scripting_core::FfiAudioSource>,
+    pub curve: Option<crate::PreparedAttenuation>,
+}
+
+impl<'a> From<&'a AudioSourceSettings> for SourceDefaults<'a> {
+    fn from(settings: &'a AudioSourceSettings) -> Self {
+        Self {
+            settings,
+            overlay: None,
+            curve: None,
+        }
+    }
+}
+
 /// Resolves the play options a script passed over `defaults`.
 ///
 /// `spatializer` holds the name bytes the play call passed beside `options`.
@@ -89,7 +127,8 @@ pub(crate) unsafe fn marker_positions<'a>(
 /// `markers` the marker positions it passed, which replace the clip's cues
 /// when there are any. `concurrency` holds the groups it passed,
 /// `mix_matrix` the channel matrix and `ambisonic` the soundfield settings,
-/// if any.
+/// if any. `curve` holds the custom attenuation points, read only when
+/// `options` sets the attenuation flag; `memory` admits their copy.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resolve_play_options(
     options: In<'_, FfiAudioPlayOptions>,
@@ -99,11 +138,23 @@ pub(crate) fn resolve_play_options(
     concurrency: crate::ConcurrencyOptions,
     mix_matrix: Option<crate::ChannelMixMatrix>,
     ambisonic: In<'_, acacia_scripting_core::FfiAudioAmbisonicOptions>,
-    defaults: Option<&AudioSourceSettings>,
+    curve: &[FfiAudioAttenuationPoint],
+    defaults: Option<SourceDefaults<'_>>,
     force_spatial: bool,
-) -> Result<PlayOptions, crate::AudioError> {
-    let mut resolved = PlayOptions::default();
+    memory: &crate::AudioMemory,
+) -> Result<ResolvedPlayOptions, crate::AudioError> {
+    let (attenuation, storage) =
+        super::attenuation::resolve(options, curve, defaults.as_ref(), force_spatial, memory)?;
+    let mut resolved = ResolvedPlayOptions {
+        options: PlayOptions {
+            attenuation,
+            ..Default::default()
+        },
+        _attenuation_storage: storage,
+    };
     if let Some(defaults) = defaults {
+        let overlay = defaults.overlay;
+        let defaults = defaults.settings;
         resolved.listeners = defaults.listeners;
         resolved.bus = defaults.bus;
         resolved.volume = defaults.volume;
@@ -113,17 +164,30 @@ pub(crate) fn resolve_play_options(
         resolved.cone = defaults.cone;
         resolved.occlusion = defaults.occlusion;
         resolved.looping = defaults.loop_enabled;
-        resolved.attenuation = Some(Attenuation {
-            min_distance: defaults.min_distance,
-            max_distance: defaults.max_distance,
-            model: defaults.attenuation_model.clone(),
-        });
-    } else if force_spatial {
-        resolved.attenuation = Some(Attenuation {
-            min_distance: 1.0,
-            max_distance: 100.0,
-            model: AttenuationModel::InverseSquared,
-        });
+        if let Some(data) = overlay {
+            resolved.listeners =
+                super::listeners::selection(data.listener_mask, data.listener_blend)?;
+            resolved.bus = crate::BusId(data.bus_id);
+            resolved.volume = data.volume;
+            resolved.playback_rate = data.playback_rate;
+            resolved.time_stretch = crate::TimeStretchOptions {
+                tempo: data.tempo,
+                transpose_semitones: data.transpose_semitones,
+                quality: crate::TimeStretchQuality::try_from(data.time_stretch_quality)?,
+            };
+            resolved.pan = data.pan;
+            resolved.cone = (data.cone_enabled != 0).then_some(crate::DirectionalCone {
+                inner_angle: data.cone_inner_angle,
+                outer_angle: data.cone_outer_angle,
+                outer_gain: data.cone_outer_gain,
+                forward: glam::Vec3::Z,
+            });
+            resolved.occlusion = crate::OcclusionParams {
+                occlusion: data.occlusion,
+                obstruction: data.obstruction,
+            };
+            resolved.looping = data.loop_enabled != 0;
+        }
     }
 
     resolved.preset = preset;
@@ -184,23 +248,6 @@ pub(crate) fn resolve_play_options(
     }
     if ffi.flags & PLAY_OPT_START_TIME != 0 && ffi.start_time.is_finite() && ffi.start_time > 0.0 {
         resolved.start_seconds = ffi.start_time;
-    }
-    if ffi.flags & PLAY_OPT_ATTENUATION != 0 {
-        let min_distance = if ffi.attenuation_min_distance > 0.0 {
-            ffi.attenuation_min_distance
-        } else {
-            1.0
-        };
-        let max_distance = if ffi.attenuation_max_distance > min_distance {
-            ffi.attenuation_max_distance
-        } else {
-            100.0
-        };
-        resolved.attenuation = Some(Attenuation {
-            min_distance,
-            max_distance,
-            model: attenuation_model_from_u8(ffi.attenuation_mode),
-        });
     }
     if ffi.flags & PLAY_OPT_FADE_IN != 0 {
         resolved.fade_in = resolve_fade(ffi.fade_in_seconds, ffi.fade_in_shape)?;
@@ -269,16 +316,6 @@ pub(super) fn resolve_fade(seconds: f32, shape: u8) -> Result<Fade, crate::Audio
     let fade = Fade { seconds, shape };
     fade.validate()?;
     Ok(fade)
-}
-
-fn attenuation_model_from_u8(value: u8) -> AttenuationModel {
-    match value {
-        0 => AttenuationModel::Linear,
-        1 => AttenuationModel::Inverse,
-        2 => AttenuationModel::InverseSquared,
-        3 => AttenuationModel::Logarithmic,
-        _ => AttenuationModel::InverseSquared,
-    }
 }
 
 #[cfg(test)]

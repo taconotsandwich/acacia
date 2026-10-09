@@ -458,6 +458,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "out", type = "*mut u32" },
 ]
 
@@ -477,6 +479,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -500,6 +504,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },
@@ -580,6 +586,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "out", type = "*mut u32" },
 ]
 doc = "Start a live oscillator with ordinary voice controls, scheduling, effects, and routing."
@@ -599,6 +607,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -622,6 +632,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },
@@ -4706,6 +4718,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "out", type = "*mut u32" },
 ]
 
@@ -4724,6 +4738,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -4746,6 +4762,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },
@@ -5144,3 +5162,63 @@ params = [
 name = "acacia_audio_bank_get_asset_kind"
 returns = "StatusCode"
 params = [{ name = "id", type = "u64" }, { name = "name", type = "*const u8" }, { name = "len", type = "i32" }, { name = "out", type = "*mut u8" }]
+
+[[types]]
+name = "AudioAttenuationPoint"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiAudioAttenuationPoint"
+fields = [
+    { name = "distance", type = "f32" },
+    { name = "gain", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_audio_source2d_get_attenuation_curve"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut AudioAttenuationPoint" },
+    { name = "capacity", type = "i32" },
+]
+doc = "Return the required point count; write all points only when capacity is sufficient. Negative means failure."
+
+[[functions]]
+name = "acacia_audio_source2d_set_attenuation"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "min_distance", type = "f32" },
+    { name = "max_distance", type = "f32" },
+    { name = "mode", type = "u8" },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
+]
+doc = "Atomically replace source attenuation. Copy at most 4096 validated custom curve points before returning, including deferred calls."
+
+[[functions]]
+name = "acacia_audio_source3d_get_attenuation_curve"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut AudioAttenuationPoint" },
+    { name = "capacity", type = "i32" },
+]
+doc = "Return the required point count; write all points only when capacity is sufficient. Negative means failure."
+
+[[functions]]
+name = "acacia_audio_source3d_set_attenuation"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "min_distance", type = "f32" },
+    { name = "max_distance", type = "f32" },
+    { name = "mode", type = "u8" },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
+]
+doc = "Atomically replace source attenuation. Copy at most 4096 validated custom curve points before returning, including deferred calls."

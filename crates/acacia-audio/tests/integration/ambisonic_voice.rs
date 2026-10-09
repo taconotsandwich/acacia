@@ -23,7 +23,7 @@ fn field() -> FfiAudioAmbisonicOptions {
 
 /// Start `asset` as a soundfield with the settings `field`.
 fn play(asset: u64, field: &FfiAudioAmbisonicOptions, out: Out<'_, u32>) -> StatusCode {
-    // SAFETY: the spatializer name and the markers are null with zero lengths.
+    // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
     unsafe {
         acacia_audio_play(
             asset,
@@ -36,6 +36,8 @@ fn play(asset: u64, field: &FfiAudioAmbisonicOptions, out: Out<'_, u32>) -> Stat
             None,
             None,
             Some(field),
+            std::ptr::null(),
+            0,
             out,
         )
     }
@@ -111,8 +113,8 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
         };
         enter_world(&mut world, |scope| {
             let mut voice = 0;
-            // SAFETY: the spatializer name and the markers are null with zero
-            // lengths.
+            // SAFETY: the spatializer name, the markers and the curve are null
+            // with zero lengths.
             let status = unsafe {
                 if dimension == 3 {
                     acacia_audio_source3d_play(
@@ -127,6 +129,8 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
                         None,
                         None,
                         None,
+                        std::ptr::null(),
+                        0,
                         Out::from(&mut voice),
                     )
                 } else {
@@ -142,6 +146,8 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
                         None,
                         None,
                         None,
+                        std::ptr::null(),
+                        0,
                         Out::from(&mut voice),
                     )
                 }
@@ -405,8 +411,8 @@ fn buffered_ffi_assets_copy_pcm_share_metadata_variants_and_select_decoding() {
     );
     release_asset_handle(original).unwrap();
     enter_world(&mut world, |_| {
-        // SAFETY: the spatializer name and the markers are null with zero
-        // lengths.
+        // SAFETY: the spatializer name, the markers and the curve are null with
+        // zero lengths.
         let status = unsafe {
             acacia_audio_play(
                 tagged,
@@ -419,6 +425,8 @@ fn buffered_ffi_assets_copy_pcm_share_metadata_variants_and_select_decoding() {
                 None,
                 None,
                 None,
+                std::ptr::null(),
+                0,
                 Out::from(&mut voice),
             )
         };

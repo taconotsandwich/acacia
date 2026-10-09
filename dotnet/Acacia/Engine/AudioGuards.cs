@@ -69,6 +69,20 @@ internal static class AudioGuards
         }
 
         EnumGuards.ThrowIfUndefined(attenuation.Mode, $"{name}.{nameof(AudioAttenuation.Mode)}");
+        if (attenuation.Curve is { Count: > 0 } curve)
+        {
+            if (attenuation.Mode != AudioAttenuationMode.Custom || curve.Count > 4096)
+                throw new ArgumentException("Custom attenuation accepts at most 4096 points; built-in models accept none.", name);
+            float previous = -1f;
+            foreach (AudioAttenuationPoint point in curve)
+            {
+                RequireNonNegative(point.Distance, name);
+                RequireMasterVolume(point.Gain, name);
+                if (point.Distance <= previous)
+                    throw new ArgumentException("Attenuation distances must be strictly increasing.", name);
+                previous = point.Distance;
+            }
+        }
         return attenuation;
     }
 

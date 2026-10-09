@@ -47,6 +47,8 @@ public sealed partial class AudioSource2D : Component2D
                 scope.Concurrency,
                 scope.MixMatrix,
                 scope.Ambisonic,
+                scope.AttenuationCurve,
+                scope.AttenuationCurveCount,
                 (nint)(&voiceId));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio source 2D play failed", status));
@@ -205,16 +207,12 @@ public sealed partial class AudioSource2D : Component2D
                 MinDistance = data.MinDistance,
                 MaxDistance = data.MaxDistance,
                 Mode = (AudioAttenuationMode)data.FalloffModel,
+                Curve = data.FalloffModel == 4 ? AudioAttenuation.ReadCurve(Entity, false) : null,
             };
         }
         set
         {
-            value = AudioGuards.RequireAttenuation(value, nameof(value));
-            FfiAudioSource data = ReadData();
-            data.MinDistance = value.MinDistance;
-            data.MaxDistance = value.MaxDistance;
-            data.FalloffModel = (byte)value.Mode;
-            WriteData(in data);
+            value.WriteSource(Entity, false);
         }
     }
 

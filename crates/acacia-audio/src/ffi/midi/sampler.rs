@@ -1,12 +1,12 @@
 use super::*;
 use crate::ffi::FfiAudioPlayOptions;
 use crate::ffi::voice::with_audio_state_mut;
-use crate::{AudioState, Placement, PlayOptions, VoiceId};
+use crate::{AudioState, Placement, VoiceId};
 use acacia_scripting_core::abi::In;
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{
-    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioPreset,
-    FfiEntity, FfiMidiSamplerOptions, FfiMidiSamplerStatus,
+    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
+    FfiAudioMixMatrix, FfiAudioPreset, FfiEntity, FfiMidiSamplerOptions, FfiMidiSamplerStatus,
 };
 use types::{resolve_sampler_options, sampler_options_info, sampler_status_info};
 
@@ -25,9 +25,12 @@ struct Playback<'a> {
     concurrency: In<'a, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'a, FfiAudioMixMatrix>,
     ambisonic: In<'a, FfiAudioAmbisonicOptions>,
+    curve_ptr: *const FfiAudioAttenuationPoint,
+    curve_len: u32,
 }
 
-/// The play options `playback` describes for a voice at `placement`.
+/// The play options `playback` describes for a voice at `placement`, with
+/// the storage they reserve in `memory`.
 ///
 /// # Safety
 ///
@@ -35,7 +38,8 @@ struct Playback<'a> {
 unsafe fn play_options(
     playback: Playback<'_>,
     placement: Option<Placement>,
-) -> Result<PlayOptions, StatusCode> {
+    memory: &crate::AudioMemory,
+) -> Result<crate::ffi::options::ResolvedPlayOptions, StatusCode> {
     // SAFETY: the caller passes `spatializer_ptr` as `spatializer_len`
     // readable bytes, or a zero length.
     let spatializer = unsafe { abi::slice(playback.spatializer_ptr, playback.spatializer_len) }
@@ -56,6 +60,9 @@ unsafe fn play_options(
     // states.
     let mix_matrix = unsafe { crate::ffi::channels::resolve_matrix(playback.mix_matrix) }
         .map_err(status_from_audio_error)?;
+    // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
+    // or a zero length.
+    let curve = unsafe { crate::ffi::attenuation::curve(playback.curve_ptr, playback.curve_len) }?;
     let mut options = crate::ffi::resolve_play_options(
         playback.options,
         spatializer,
@@ -64,8 +71,10 @@ unsafe fn play_options(
         concurrency,
         mix_matrix,
         playback.ambisonic,
+        curve,
         None,
         placement.is_some(),
+        memory,
     )
     .map_err(status_from_audio_error)?;
     options.placement = placement;
@@ -82,6 +91,8 @@ unsafe fn play_options(
 /// `group_count` readable groups, each naming `length` readable bytes.
 /// A non-null `mix_matrix` has gains that are null or point to
 /// `gain_count` readable floats.
+/// `curve_ptr` points to `curve_len` readable attenuation points, or
+/// `curve_len` is 0.
 unsafe fn play(
     bank: u64,
     timeline: u64,
@@ -98,9 +109,10 @@ unsafe fn play(
         let timeline = (timeline != 0)
             .then(|| file::timeline(timeline, |value| Ok(value.clone())))
             .transpose()?;
+        let memory = read_resource::<AudioState, _>(AudioState::memory)?;
         // SAFETY: the caller passes `playback` as this function's contract
         // states.
-        let options = unsafe { play_options(playback, placement) }?;
+        let options = unsafe { play_options(playback, placement, &memory) }?;
         Ok::<_, StatusCode>((sampler, out, bank, timeline, options))
     })();
     let (sampler, out, bank, timeline, options) = match prepared {
@@ -127,6 +139,8 @@ unsafe fn play(
 /// `group_count` readable groups, each naming `length` readable bytes.
 /// A non-null `mix_matrix` has gains that are null or point to
 /// `gain_count` readable floats.
+/// `curve_ptr` points to `curve_len` readable attenuation points, or
+/// `curve_len` is 0.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_midi(
@@ -142,6 +156,8 @@ pub unsafe extern "C" fn acacia_audio_play_midi(
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
+    curve_ptr: *const FfiAudioAttenuationPoint,
+    curve_len: u32,
     out: Out<'_, u32>,
 ) -> StatusCode {
     let playback = Playback {
@@ -154,6 +170,8 @@ pub unsafe extern "C" fn acacia_audio_play_midi(
         concurrency,
         mix_matrix,
         ambisonic,
+        curve_ptr,
+        curve_len,
     };
     // SAFETY: this export's contract is the contract of `play`.
     unsafe { play(bank, timeline, sampler, playback, None, out) }
@@ -179,6 +197,8 @@ pub unsafe extern "C" fn acacia_audio_play_midi_at(
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
+    curve_ptr: *const FfiAudioAttenuationPoint,
+    curve_len: u32,
     dimension: u8,
     x: f32,
     y: f32,
@@ -205,6 +225,8 @@ pub unsafe extern "C" fn acacia_audio_play_midi_at(
             concurrency,
             mix_matrix,
             ambisonic,
+            curve_ptr,
+            curve_len,
         };
         // SAFETY: this export's contract is the contract of `play`.
         unsafe { play(bank, timeline, sampler, playback, placement, out) }
@@ -224,6 +246,8 @@ pub unsafe extern "C" fn acacia_audio_play_midi_at(
             concurrency,
             mix_matrix,
             ambisonic,
+            curve_ptr,
+            curve_len,
             dimension,
             x,
             y,
@@ -254,6 +278,8 @@ pub unsafe extern "C" fn acacia_audio_play_midi_attached(
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
+    curve_ptr: *const FfiAudioAttenuationPoint,
+    curve_len: u32,
     entity: FfiEntity,
     dimension: u8,
     out: Out<'_, u32>,
@@ -274,6 +300,8 @@ pub unsafe extern "C" fn acacia_audio_play_midi_attached(
             concurrency,
             mix_matrix,
             ambisonic,
+            curve_ptr,
+            curve_len,
         };
         // SAFETY: this export's contract is the contract of `play`.
         unsafe { play(bank, timeline, sampler, playback, Some(placement), out) }
@@ -293,6 +321,8 @@ pub unsafe extern "C" fn acacia_audio_play_midi_attached(
             concurrency,
             mix_matrix,
             ambisonic,
+            curve_ptr,
+            curve_len,
             entity,
             dimension,
             out,

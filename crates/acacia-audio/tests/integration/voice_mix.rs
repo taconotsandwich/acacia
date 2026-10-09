@@ -23,8 +23,8 @@ fn play(mix_matrix: &FfiAudioMixMatrix, out: Out<'_, u32>) -> StatusCode {
         waveform: 0,
         noise_seed: 1,
     };
-    // SAFETY: the spatializer name and the markers are null with zero
-    // lengths, and the matrix gains hold `gain_count` readable floats.
+    // SAFETY: the spatializer name, the markers and the curve are null with
+    // zero lengths, and the matrix gains hold `gain_count` readable floats.
     unsafe {
         acacia_audio_play_oscillator(
             Some(&oscillator),
@@ -37,6 +37,8 @@ fn play(mix_matrix: &FfiAudioMixMatrix, out: Out<'_, u32>) -> StatusCode {
             None,
             Some(mix_matrix),
             None,
+            std::ptr::null(),
+            0,
             out,
         )
     }

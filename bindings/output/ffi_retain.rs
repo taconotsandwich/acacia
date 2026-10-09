@@ -1083,6 +1083,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_source2d_get();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+        fn acacia_audio_source2d_get_attenuation_curve();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_source2d_has_sound();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_source2d_pause_all();
@@ -1092,6 +1094,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_source2d_resume_all();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_source2d_set();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+        fn acacia_audio_source2d_set_attenuation();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
         fn acacia_audio_source2d_set_sound();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
@@ -1103,6 +1107,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_source3d_get();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+        fn acacia_audio_source3d_get_attenuation_curve();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_source3d_has_sound();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_source3d_pause_all();
@@ -1112,6 +1118,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_source3d_resume_all();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_source3d_set();
+        #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+        fn acacia_audio_source3d_set_attenuation();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
         fn acacia_audio_source3d_set_sound();
         #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
@@ -4301,6 +4309,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_source2d_get as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+    black_box(acacia_audio_source2d_get_attenuation_curve as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_source2d_has_sound as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_source2d_pause_all as *const () as usize);
@@ -4310,6 +4320,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_source2d_resume_all as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_source2d_set as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
+    black_box(acacia_audio_source2d_set_attenuation as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
     black_box(acacia_audio_source2d_set_sound as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-2d"))]
@@ -4321,6 +4333,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_source3d_get as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+    black_box(acacia_audio_source3d_get_attenuation_curve as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_source3d_has_sound as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_source3d_pause_all as *const () as usize);
@@ -4330,6 +4344,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_source3d_resume_all as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_source3d_set as *const () as usize);
+    #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
+    black_box(acacia_audio_source3d_set_attenuation as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]
     black_box(acacia_audio_source3d_set_sound as *const () as usize);
     #[cfg(all(feature = "acacia-audio", feature = "dimension-3d"))]

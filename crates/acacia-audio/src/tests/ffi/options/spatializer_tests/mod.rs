@@ -15,8 +15,10 @@ fn spatializer_name_is_copied_out_of_the_callers_bytes() {
             Default::default(),
             None,
             None,
+            &[],
             None,
             false,
+            &crate::AudioMemory::default(),
         )
     };
     let mut bytes = b"user-renderer".to_vec();
@@ -40,8 +42,10 @@ fn spatializer_bytes_are_ignored_without_the_flag() {
         Default::default(),
         None,
         None,
+        &[],
         None,
         false,
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     assert_eq!(options.spatializer, None);

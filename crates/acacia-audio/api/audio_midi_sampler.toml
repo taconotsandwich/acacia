@@ -54,6 +54,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "out", type = "*mut u32" },
 ]
 
@@ -74,6 +76,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "dimension", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
@@ -98,6 +102,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "entity", type = "Entity" },
     { name = "dimension", type = "u8" },
     { name = "out", type = "*mut u32" },

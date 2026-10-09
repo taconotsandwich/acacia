@@ -26,7 +26,7 @@ fn source_time_stretch(
     Ok(options)
 }
 
-fn attenuation_model_to_ffi(model: &AttenuationModel) -> u8 {
+pub(super) fn attenuation_model_to_ffi(model: &AttenuationModel) -> u8 {
     match model {
         AttenuationModel::Linear => 0,
         AttenuationModel::Inverse => 1,
@@ -36,20 +36,17 @@ fn attenuation_model_to_ffi(model: &AttenuationModel) -> u8 {
     }
 }
 
-fn attenuation_model_from_ffi(value: u8, existing: &AttenuationModel) -> AttenuationModel {
-    match value {
+fn apply_attenuation_model(value: u8, existing: &mut AttenuationModel) {
+    let next = match value {
         0 => AttenuationModel::Linear,
         1 => AttenuationModel::Inverse,
         2 => AttenuationModel::InverseSquared,
         3 => AttenuationModel::Logarithmic,
-        4 => match existing {
-            AttenuationModel::Custom { curve } => AttenuationModel::Custom {
-                curve: curve.clone(),
-            },
-            _ => AttenuationModel::Custom { curve: Vec::new() },
-        },
-        _ => AttenuationModel::InverseSquared,
-    }
+        4 if matches!(existing, AttenuationModel::Custom { .. }) => return,
+        4 => AttenuationModel::Custom { curve: Vec::new() },
+        _ => unreachable!("validated attenuation model"),
+    };
+    *existing = next;
 }
 
 pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
@@ -73,28 +70,7 @@ pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
         match world.get_component::<D::Component>(e) {
             Some(component) => {
                 let source = component.settings();
-                out.write(FfiAudioSource {
-                    listener_mask: source.listeners.mask,
-                    listener_blend: source.listeners.blend as u8,
-                    cone_enabled: u8::from(source.cone.is_some()),
-                    cone_inner_angle: source.cone.unwrap_or_default().inner_angle,
-                    cone_outer_angle: source.cone.unwrap_or_default().outer_angle,
-                    cone_outer_gain: source.cone.unwrap_or_default().outer_gain,
-                    occlusion: source.occlusion.occlusion,
-                    obstruction: source.occlusion.obstruction,
-                    bus_id: source.bus.0,
-                    volume: source.volume,
-                    playback_rate: source.playback_rate,
-                    tempo: source.time_stretch.tempo,
-                    transpose_semitones: source.time_stretch.transpose_semitones,
-                    time_stretch_quality: source.time_stretch.quality as u8,
-                    pan: source.pan,
-                    min_distance: source.min_distance,
-                    max_distance: source.max_distance,
-                    falloff_model: attenuation_model_to_ffi(&source.attenuation_model),
-                    loop_enabled: if source.loop_enabled { 1 } else { 0 },
-                    is_playing: if !source.instances.is_empty() { 1 } else { 0 },
-                });
+                out.write(source_data(source));
                 StatusCode::Ok
             }
             None => {
@@ -108,6 +84,31 @@ pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
             set_last_error("no world pointer set");
             StatusCode::InternalError
         }
+    }
+}
+
+pub(super) fn source_data(source: &AudioSourceSettings) -> FfiAudioSource {
+    FfiAudioSource {
+        listener_mask: source.listeners.mask,
+        listener_blend: source.listeners.blend as u8,
+        cone_enabled: u8::from(source.cone.is_some()),
+        cone_inner_angle: source.cone.unwrap_or_default().inner_angle,
+        cone_outer_angle: source.cone.unwrap_or_default().outer_angle,
+        cone_outer_gain: source.cone.unwrap_or_default().outer_gain,
+        occlusion: source.occlusion.occlusion,
+        obstruction: source.occlusion.obstruction,
+        bus_id: source.bus.0,
+        volume: source.volume,
+        playback_rate: source.playback_rate,
+        tempo: source.time_stretch.tempo,
+        transpose_semitones: source.time_stretch.transpose_semitones,
+        time_stretch_quality: source.time_stretch.quality as u8,
+        pan: source.pan,
+        min_distance: source.min_distance,
+        max_distance: source.max_distance,
+        falloff_model: attenuation_model_to_ffi(&source.attenuation_model),
+        loop_enabled: if source.loop_enabled { 1 } else { 0 },
+        is_playing: if !source.instances.is_empty() { 1 } else { 0 },
     }
 }
 
@@ -126,8 +127,7 @@ pub(super) fn apply_source_data(source: &mut AudioSourceSettings, data: FfiAudio
     source.pan = data.pan;
     source.min_distance = data.min_distance;
     source.max_distance = data.max_distance;
-    source.attenuation_model =
-        attenuation_model_from_ffi(data.falloff_model, &source.attenuation_model);
+    apply_attenuation_model(data.falloff_model, &mut source.attenuation_model);
     source.loop_enabled = data.loop_enabled != 0;
 }
 
@@ -139,6 +139,9 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
         Ok(data) => *data,
         Err(err) => return report("data", err),
     };
+    if data.falloff_model > 4 {
+        return crate::ffi::value::invalid("source attenuation model must be in 0..=4");
+    }
     if let Err(error) = crate::ffi::listeners::selection(data.listener_mask, data.listener_blend) {
         return crate::ffi::status_from_audio_error(error);
     }
@@ -171,6 +174,18 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
             if world.get_component::<D::Component>(e).is_none() {
                 set_last_error(&format!("entity has no {}", D::COMPONENT_NAME));
                 return StatusCode::ComponentNotFound;
+            }
+            let component = world
+                .get_component::<D::Component>(e)
+                .expect("checked component");
+            let previous = script_commands::overlay_get_value::<FfiAudioSource>(e, D::OVERLAY_KEY)
+                .unwrap_or_else(|| source_data(component.settings()));
+            if data.falloff_model != 4 || previous.falloff_model != 4 {
+                script_commands::overlay_record_value(
+                    e,
+                    D::CURVE_KEY,
+                    crate::PreparedAttenuation::default(),
+                );
             }
             script_commands::overlay_record_value(e, D::OVERLAY_KEY, data);
             script_commands::push_world_command(move |world| {

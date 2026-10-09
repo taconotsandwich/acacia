@@ -10,7 +10,7 @@ use super::support::{kept, written};
 /// Start the prepared graph `handle` with default play options, no
 /// spatializer and no preset.
 fn play(handle: u64, out: Out<'_, u32>) -> StatusCode {
-    // SAFETY: the spatializer name and the markers are null with zero lengths.
+    // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
     unsafe {
         acacia_audio_play_source_graph(
             handle,
@@ -23,6 +23,8 @@ fn play(handle: u64, out: Out<'_, u32>) -> StatusCode {
             None,
             None,
             None,
+            std::ptr::null(),
+            0,
             out,
         )
     }

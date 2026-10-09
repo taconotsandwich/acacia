@@ -65,6 +65,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -84,6 +86,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -103,6 +107,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -128,6 +134,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -186,6 +194,8 @@ params = [
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
     { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
     { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 

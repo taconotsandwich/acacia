@@ -10,7 +10,7 @@ use super::support::kept;
 /// Start a granular voice over `handle` with default play options, no
 /// spatializer and no preset.
 fn play(handle: u64, granular: In<'_, FfiAudioGranularOptions>, out: Out<'_, u32>) -> StatusCode {
-    // SAFETY: the spatializer name and the markers are null with zero lengths.
+    // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
     unsafe {
         acacia_audio_play_granular(
             handle,
@@ -24,6 +24,8 @@ fn play(handle: u64, granular: In<'_, FfiAudioGranularOptions>, out: Out<'_, u32
             None,
             None,
             None,
+            std::ptr::null(),
+            0,
             out,
         )
     }

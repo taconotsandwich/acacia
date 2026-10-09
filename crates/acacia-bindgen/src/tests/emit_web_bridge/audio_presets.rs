@@ -51,13 +51,14 @@ const rust = {
     if (allocations.get(pointer) !== size) throw new Error('wrong free');
     allocations.delete(pointer);
   },
-  acacia_audio_play(asset, options, spatializer, spatializerLength, preset, markers, markerCount, concurrency, mixMatrix, ambisonic, out) {
+  acacia_audio_play(asset, options, spatializer, spatializerLength, preset, markers, markerCount, concurrency, mixMatrix, ambisonic, curve, curveCount, out) {
     allocation(options, 112);
     if (spatializer !== 0 || spatializerLength !== 0) throw new Error('absent name');
     if (markers !== 0 || markerCount !== 0) throw new Error('absent markers');
     if (concurrency !== 0) throw new Error('absent concurrency');
     if (mixMatrix !== 0) throw new Error('absent mix matrix');
     if (ambisonic !== 0) throw new Error('absent ambisonic options');
+    if (curve !== 0 || curveCount !== 0) throw new Error('absent attenuation curve');
     checkPreset(preset);
     if (fail) throw new Error('native failed');
     view.setUint32(out, 42, true);
@@ -96,7 +97,7 @@ dot.setFloat32(428, -6, true);
 managed.set(new TextEncoder().encode('hall'), 448);
 const before = managed.slice(64, 680);
 const bridge = installAcaciaWebBridge(rust);
-const call = (preset = 256) => bridge.invoke('acacia_audio_play', () => managed, () => 0, () => {}, [7n, 64, 0, 0, preset, 0, 0, 0, 0, 0, 768]);
+const call = (preset = 256) => bridge.invoke('acacia_audio_play', () => managed, () => 0, () => {}, [7n, 64, 0, 0, preset, 0, 0, 0, 0, 0, 0, 0, 768]);
 call();
 bridge.invoke('acacia_audio_voice_apply_preset', () => managed, () => 0, () => {}, [42, 256]);
 if (dot.getUint32(768, true) !== 42 || allocations.size !== 0) throw new Error('call result or leaked memory');

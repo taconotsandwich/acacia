@@ -9,8 +9,8 @@ use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{
-    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioPreset,
-    StatusCode,
+    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
+    FfiAudioMixMatrix, FfiAudioPreset, StatusCode,
 };
 
 use super::{
@@ -30,6 +30,8 @@ use super::{
 /// `group_count` readable groups, each naming `length` readable bytes.
 /// A non-null `mix_matrix` has gains that are null or point to
 /// `gain_count` readable floats.
+/// `curve_ptr` points to `curve_len` readable attenuation points, or
+/// `curve_len` is 0.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play(
@@ -43,6 +45,8 @@ pub unsafe extern "C" fn acacia_audio_play(
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
+    curve_ptr: *const FfiAudioAttenuationPoint,
+    curve_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -76,6 +80,12 @@ pub unsafe extern "C" fn acacia_audio_play(
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
     };
+    // SAFETY: C# passes `curve_ptr` as `curve_len` readable points, or a
+    // zero length.
+    let curve = match unsafe { super::attenuation::curve(curve_ptr, curve_len) } {
+        Ok(curve) => curve,
+        Err(status) => return status,
+    };
     let clip = match resolve_audio_clip_handle(asset_handle) {
         Ok(clip) => clip,
         Err(status) => return status,
@@ -90,8 +100,10 @@ pub unsafe extern "C" fn acacia_audio_play(
             concurrency,
             mix_matrix,
             ambisonic,
+            curve,
             None,
             false,
+            &world.resource::<AudioState>().memory(),
         ) {
             Ok(options) => options,
             Err(error) => return status_from_audio_error(error),
@@ -124,6 +136,7 @@ fn play_spatial_audio_at(
     concurrency: crate::ConcurrencyOptions,
     mix_matrix: Option<crate::ChannelMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
+    curve: &[FfiAudioAttenuationPoint],
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -143,8 +156,10 @@ fn play_spatial_audio_at(
             concurrency,
             mix_matrix,
             ambisonic,
+            curve,
             None,
             true,
+            &world.resource::<AudioState>().memory(),
         ) {
             Ok(options) => options,
             Err(error) => return status_from_audio_error(error),
@@ -178,6 +193,8 @@ fn play_spatial_audio_at(
 /// `group_count` readable groups, each naming `length` readable bytes.
 /// A non-null `mix_matrix` has gains that are null or point to
 /// `gain_count` readable floats.
+/// `curve_ptr` points to `curve_len` readable attenuation points, or
+/// `curve_len` is 0.
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
@@ -193,6 +210,8 @@ pub unsafe extern "C" fn acacia_audio_play_at(
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
+    curve_ptr: *const FfiAudioAttenuationPoint,
+    curve_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -223,6 +242,12 @@ pub unsafe extern "C" fn acacia_audio_play_at(
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
     };
+    // SAFETY: C# passes `curve_ptr` as `curve_len` readable points, or a
+    // zero length.
+    let curve = match unsafe { super::attenuation::curve(curve_ptr, curve_len) } {
+        Ok(curve) => curve,
+        Err(status) => return status,
+    };
     play_spatial_audio_at(
         asset_handle,
         Placement::At3D(glam::Vec3::new(position.x, position.y, position.z)),
@@ -233,6 +258,7 @@ pub unsafe extern "C" fn acacia_audio_play_at(
         concurrency,
         mix_matrix,
         ambisonic,
+        curve,
         out_voice_id,
     )
 }
@@ -249,6 +275,8 @@ pub unsafe extern "C" fn acacia_audio_play_at(
 /// `group_count` readable groups, each naming `length` readable bytes.
 /// A non-null `mix_matrix` has gains that are null or point to
 /// `gain_count` readable floats.
+/// `curve_ptr` points to `curve_len` readable attenuation points, or
+/// `curve_len` is 0.
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
@@ -264,6 +292,8 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     mix_matrix: In<'_, FfiAudioMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
+    curve_ptr: *const FfiAudioAttenuationPoint,
+    curve_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
@@ -294,6 +324,12 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
     };
+    // SAFETY: C# passes `curve_ptr` as `curve_len` readable points, or a
+    // zero length.
+    let curve = match unsafe { super::attenuation::curve(curve_ptr, curve_len) } {
+        Ok(curve) => curve,
+        Err(status) => return status,
+    };
     play_spatial_audio_at(
         asset_handle,
         Placement::At2D(glam::Vec2::new(position.x, position.y)),
@@ -304,6 +340,7 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
         concurrency,
         mix_matrix,
         ambisonic,
+        curve,
         out_voice_id,
     )
 }

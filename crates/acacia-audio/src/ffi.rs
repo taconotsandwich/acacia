@@ -159,6 +159,7 @@ pub use spatial::{
     acacia_audio_voice_set_listener_occlusion, acacia_audio_voice_set_occlusion,
 };
 
+mod attenuation;
 mod options;
 pub use options::FfiAudioPlayOptions;
 pub(crate) use options::{marker_positions, resolve_play_options};
@@ -232,3 +233,13 @@ pub use source::{
 
 mod exports;
 pub use exports::{DOMAIN_FFI_EXPORTS, retain_domain_ffi_exports};
+
+#[cfg(feature = "dimension-2d")]
+pub use source::{
+    acacia_audio_source2d_get_attenuation_curve, acacia_audio_source2d_set_attenuation,
+};
+
+#[cfg(feature = "dimension-3d")]
+pub use source::{
+    acacia_audio_source3d_get_attenuation_curve, acacia_audio_source3d_set_attenuation,
+};

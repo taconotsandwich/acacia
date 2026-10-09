@@ -9,8 +9,8 @@ fn concurrency_notice_polling_works_without_events_and_keeps_batch_payloads_unti
         FfiAudioConcurrencyDecision, FfiAudioConcurrencyDiagnostics, FfiAudioNotice,
     };
     fn play(clip: u64, concurrency: &FfiAudioConcurrencyOptions, out: Out<'_, u32>) -> StatusCode {
-        // SAFETY: the spatializer name and the markers are null with zero
-        // lengths, and the concurrency options name one group of readable
+        // SAFETY: the spatializer name, the markers and the curve are null with
+        // zero lengths, and the concurrency options name one group of readable
         // bytes.
         unsafe {
             acacia_audio_play(
@@ -24,6 +24,8 @@ fn concurrency_notice_polling_works_without_events_and_keeps_batch_payloads_unti
                 Some(concurrency),
                 None,
                 None,
+                std::ptr::null(),
+                0,
                 out,
             )
         }
@@ -212,9 +214,9 @@ fn voice_concurrency_ffi_shares_unicode_groups_full_width_owners_and_protection_
     enter_world(&mut world, |_| {
         let clip = make_audio_handle();
         let voice = written(|out| {
-            // SAFETY: the spatializer name and the markers are null with zero
-            // lengths, and the concurrency options name one group whose bytes
-            // `name` holds.
+            // SAFETY: the spatializer name, the markers and the curve are null
+            // with zero lengths, and the concurrency options name one group
+            // whose bytes `name` holds.
             unsafe {
                 acacia_audio_play(
                     clip,
@@ -227,6 +229,8 @@ fn voice_concurrency_ffi_shares_unicode_groups_full_width_owners_and_protection_
                     Some(&concurrency),
                     None,
                     None,
+                    std::ptr::null(),
+                    0,
                     out,
                 )
             }
@@ -287,9 +291,9 @@ fn invalid_concurrency_arrays_fail_before_voice_admission_and_leave_outputs_unch
         }
         let (status, voice) = enter_world(&mut world, |_| {
             kept(12345, |out| {
-                // SAFETY: the spatializer name and the markers are null with
-                // zero lengths. `groups` holds two groups, each naming
-                // readable bytes for its length; the null pointers, the
+                // SAFETY: the spatializer name, the markers and the curve are
+                // null with zero lengths. `groups` holds two groups, each
+                // naming readable bytes for its length; the null pointers, the
                 // count above 8 and the length above 256 are refused before
                 // anything is read through them.
                 unsafe {
@@ -304,6 +308,8 @@ fn invalid_concurrency_arrays_fail_before_voice_admission_and_leave_outputs_unch
                         Some(&value),
                         None,
                         None,
+                        std::ptr::null(),
+                        0,
                         out,
                     )
                 }

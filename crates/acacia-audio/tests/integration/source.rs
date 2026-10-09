@@ -25,7 +25,7 @@ mod settings;
 
 /// Starts the entity's 3D source for `asset` with no spatializer, preset or markers.
 fn start3d(entity: FfiEntity, asset: u64, out: Out<'_, u32>) -> StatusCode {
-    // SAFETY: the spatializer name and the markers are null with zero lengths.
+    // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
     unsafe {
         acacia_audio_source3d_play(
             entity,
@@ -39,6 +39,8 @@ fn start3d(entity: FfiEntity, asset: u64, out: Out<'_, u32>) -> StatusCode {
             None,
             None,
             None,
+            std::ptr::null(),
+            0,
             out,
         )
     }
@@ -46,7 +48,7 @@ fn start3d(entity: FfiEntity, asset: u64, out: Out<'_, u32>) -> StatusCode {
 
 /// Starts the entity's 2D source for `asset` with no spatializer, preset or markers.
 fn start2d(entity: FfiEntity, asset: u64, out: Out<'_, u32>) -> StatusCode {
-    // SAFETY: the spatializer name and the markers are null with zero lengths.
+    // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
     unsafe {
         acacia_audio_source2d_play(
             entity,
@@ -60,6 +62,8 @@ fn start2d(entity: FfiEntity, asset: u64, out: Out<'_, u32>) -> StatusCode {
             None,
             None,
             None,
+            std::ptr::null(),
+            0,
             out,
         )
     }

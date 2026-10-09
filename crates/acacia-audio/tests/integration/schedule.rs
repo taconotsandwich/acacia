@@ -35,7 +35,7 @@ fn sample(handle: u64) -> u64 {
 /// starting from 99.
 fn play_kept(asset: u64, options: &FfiAudioPlayOptions) -> (StatusCode, u32) {
     kept(99, |out| {
-        // SAFETY: the spatializer name and the markers are null with zero lengths.
+        // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
         unsafe {
             acacia_audio_play(
                 asset,
@@ -48,6 +48,8 @@ fn play_kept(asset: u64, options: &FfiAudioPlayOptions) -> (StatusCode, u32) {
                 None,
                 None,
                 None,
+                std::ptr::null(),
+                0,
                 out,
             )
         }

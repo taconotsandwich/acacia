@@ -63,11 +63,11 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
     };
     enter_world(&mut world, |_| {
         let voice = written(|out| {
-            // SAFETY: the spatializer name and the markers are null with zero
-            // lengths, and the preset's arrays point at the locals above for
-            // their counts.
+            // SAFETY: the spatializer name, the markers and the curve are null
+            // with zero lengths, and the preset's arrays point at the locals
+            // above for their counts.
             unsafe {
-                acacia_audio_play(make_audio_handle(), None, std::ptr::null(), 0, Some(&preset), std::ptr::null(), 0, None, None, None, out)
+                acacia_audio_play(make_audio_handle(), None, std::ptr::null(), 0, Some(&preset), std::ptr::null(), 0, None, None, None, std::ptr::null(), 0, out)
             }
         })
         .unwrap();
@@ -220,8 +220,8 @@ fn ffi_preset_loading_reports_failure_without_replacing_the_active_chain() {
         };
         let target = enter_world(&mut world, |scope| {
             let voice = written(|out| {
-                // SAFETY: the spatializer name and the markers are null with
-                // zero lengths, and no preset is passed.
+                // SAFETY: the spatializer name, the markers and the curve are
+                // null with zero lengths, and no preset is passed.
                 unsafe {
                     acacia_audio_play(
                         make_audio_handle(),
@@ -234,6 +234,8 @@ fn ffi_preset_loading_reports_failure_without_replacing_the_active_chain() {
                         None,
                         None,
                         None,
+                        std::ptr::null(),
+                        0,
                         out,
                     )
                 }

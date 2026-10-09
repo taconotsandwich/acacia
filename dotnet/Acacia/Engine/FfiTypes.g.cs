@@ -890,6 +890,13 @@ internal struct FfiAudioAmbisonicOptions
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioAttenuationPoint
+{
+    public float Distance;
+    public float Gain;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioCommandCaptureOptions
 {
     public uint MaxCheckpointBytes;

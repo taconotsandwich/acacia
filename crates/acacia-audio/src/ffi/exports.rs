@@ -496,6 +496,10 @@ midi::with_midi_exports! {
     #[cfg(feature = "dimension-2d")]
     acacia_audio_source2d_clear_sound,
     #[cfg(feature = "dimension-2d")]
+    acacia_audio_source2d_get_attenuation_curve,
+    #[cfg(feature = "dimension-2d")]
+    acacia_audio_source2d_set_attenuation,
+    #[cfg(feature = "dimension-2d")]
     acacia_audio_source2d_get,
     #[cfg(feature = "dimension-2d")]
     acacia_audio_source2d_has_sound,
@@ -515,6 +519,10 @@ midi::with_midi_exports! {
     acacia_audio_source3d_add,
     #[cfg(feature = "dimension-3d")]
     acacia_audio_source3d_clear_sound,
+    #[cfg(feature = "dimension-3d")]
+    acacia_audio_source3d_get_attenuation_curve,
+    #[cfg(feature = "dimension-3d")]
+    acacia_audio_source3d_set_attenuation,
     #[cfg(feature = "dimension-3d")]
     acacia_audio_source3d_get,
     #[cfg(feature = "dimension-3d")]

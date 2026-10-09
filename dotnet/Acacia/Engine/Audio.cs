@@ -43,6 +43,8 @@ public static partial class Audio
                 scope.Concurrency,
                 scope.MixMatrix,
                 scope.Ambisonic,
+                scope.AttenuationCurve,
+                scope.AttenuationCurveCount,
                 (IntPtr)(&voiceId));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio play failed", status));
@@ -78,6 +80,8 @@ public static partial class Audio
                 scope.Concurrency,
                 scope.MixMatrix,
                 scope.Ambisonic,
+                scope.AttenuationCurve,
+                scope.AttenuationCurveCount,
                 (IntPtr)(&voiceId));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio play-at 3D failed", status));
@@ -113,6 +117,8 @@ public static partial class Audio
                 scope.Concurrency,
                 scope.MixMatrix,
                 scope.Ambisonic,
+                scope.AttenuationCurve,
+                scope.AttenuationCurveCount,
                 (IntPtr)(&voiceId));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio play-at 2D failed", status));
@@ -313,6 +319,8 @@ public static partial class Audio
         IntPtr concurrency,
         IntPtr mixMatrix,
         IntPtr ambisonic,
+        IntPtr curvePtr,
+        uint curveLen,
         IntPtr outVoiceId);
 
     private static AudioVoice PlayOnSource(
@@ -343,6 +351,8 @@ public static partial class Audio
                 scope.Concurrency,
                 scope.MixMatrix,
                 scope.Ambisonic,
+                scope.AttenuationCurve,
+                scope.AttenuationCurveCount,
                 (IntPtr)(&voiceId));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe(errorPrefix, status));

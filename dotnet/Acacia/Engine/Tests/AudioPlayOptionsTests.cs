@@ -68,4 +68,41 @@ public sealed class AudioPlayOptionsTests
             MarkerPositions = [0.25f], Preset = new AudioPreset { Effects = [new AudioEffectPreset(AudioEffectType.Custom)] },
         }));
     }
+    [Fact]
+    public void CustomAttenuationOwnsItsPointsAndRejectsInvalidCurvesBeforeNativeCalls()
+    {
+        AudioAttenuationPoint[] points = [new(1f, 1f), new(11f, 0.25f)];
+        var attenuation = AudioAttenuation.Default with { Mode = AudioAttenuationMode.Custom, Curve = points };
+        using var scope = new AudioPlayScope(new AudioPlayOptions { Attenuation = attenuation });
+        points[0] = new(float.NaN, float.NaN);
+        GC.Collect();
+        Assert.Equal((byte)4, scope.Value.AttenuationMode);
+        Assert.Equal(2u, scope.AttenuationCurveCount);
+        Assert.Equal((uint)FfiAudioPlayOptionFlags.Attenuation, scope.Value.Flags);
+        float[] copied = new float[4];
+        Marshal.Copy(scope.AttenuationCurve, copied, 0, copied.Length);
+        Assert.Equal(new[] { 1f, 1f, 11f, 0.25f }, copied);
+        scope.Dispose();
+        Assert.Equal(IntPtr.Zero, scope.AttenuationCurve);
+        Assert.Equal(0u, scope.AttenuationCurveCount);
+        AudioAttenuationPoint[][] invalid = [
+            [new(1f, 1f), new(1f, 0f)], [new(2f, 1f), new(1f, 0f)],
+            [new(-1f, 1f)], [new(float.NaN, 1f)], [new(float.PositiveInfinity, 1f)],
+            [new(1f, float.NaN)], [new(1f, -0.1f)], [new(1f, 1.1f)],
+            new AudioAttenuationPoint[4097],
+        ];
+        foreach (AudioAttenuationPoint[] curve in invalid)
+            Assert.ThrowsAny<ArgumentException>(() => new AudioPlayScope(new AudioPlayOptions {
+                Attenuation = attenuation with { Curve = curve },
+            }));
+        Assert.Throws<ArgumentException>(() => new AudioPlayScope(new AudioPlayOptions {
+            Attenuation = AudioAttenuation.Default with { Curve = [new(1f, 1f)] },
+        }));
+        using var empty = new AudioPlayScope(new AudioPlayOptions {
+            Attenuation = attenuation with { Curve = [] },
+        });
+        Assert.Equal((byte)4, empty.Value.AttenuationMode);
+        Assert.Equal(IntPtr.Zero, empty.AttenuationCurve);
+    }
+
 }

@@ -1,7 +1,7 @@
 use super::*;
 
 /// Resolves options that set no spatializer name.
-fn resolve(options: &FfiAudioPlayOptions) -> Result<PlayOptions, crate::AudioError> {
+fn resolve(options: &FfiAudioPlayOptions) -> Result<ResolvedPlayOptions, crate::AudioError> {
     assert_eq!(options.flags & PLAY_OPT_SPATIALIZER, 0);
     resolve_play_options(
         Some(options),
@@ -11,8 +11,10 @@ fn resolve(options: &FfiAudioPlayOptions) -> Result<PlayOptions, crate::AudioErr
         Default::default(),
         None,
         None,
+        &[],
         None,
         false,
+        &crate::AudioMemory::default(),
     )
 }
 
@@ -34,8 +36,10 @@ fn source_listener_defaults_can_be_overridden_with_an_explicit_empty_mask() {
             Default::default(),
             None,
             None,
-            Some(&defaults),
+            &[],
+            Some((&defaults).into()),
             true,
+            &crate::AudioMemory::default(),
         )
     };
     assert_eq!(
@@ -84,8 +88,10 @@ fn markers_are_copied_and_loop_and_cue_options_are_validated() {
             Default::default(),
             None,
             None,
+            &[],
             None,
             false,
+            &crate::AudioMemory::default(),
         )
     };
     let resolved = resolve_with(&ffi, &positions).unwrap();

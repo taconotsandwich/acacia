@@ -60,15 +60,17 @@ public static partial class Audio
         StatusCode status = attached is { } entity
             ? NativeMethods.acacia_audio_play_midi_attached(bank, timeline, (IntPtr)(&sampler), (IntPtr)(&playback),
                 scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount,
-                scope.Concurrency, scope.MixMatrix, scope.Ambisonic, entity.Inner, dimension, (IntPtr)(&voice))
+                scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount,
+                entity.Inner, dimension, (IntPtr)(&voice))
             : dimension != 0
                 ? NativeMethods.acacia_audio_play_midi_at(bank, timeline, (IntPtr)(&sampler), (IntPtr)(&playback),
                     scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount,
-                    scope.Concurrency, scope.MixMatrix, scope.Ambisonic, dimension, position.X, position.Y, position.Z,
-                    (IntPtr)(&voice))
+                    scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount,
+                    dimension, position.X, position.Y, position.Z, (IntPtr)(&voice))
                 : NativeMethods.acacia_audio_play_midi(bank, timeline, (IntPtr)(&sampler), (IntPtr)(&playback),
                     scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount,
-                    scope.Concurrency, scope.MixMatrix, scope.Ambisonic, (IntPtr)(&voice));
+                    scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount,
+                    (IntPtr)(&voice));
         AudioInterop.Check(status, "MIDI sampler creation failed");
         return new AudioVoice(voice);
     }

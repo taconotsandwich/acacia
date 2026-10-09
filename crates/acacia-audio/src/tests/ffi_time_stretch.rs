@@ -126,8 +126,10 @@ fn playback_time_stretch_options_have_explicit_flags_and_validate_the_quality() 
             Default::default(),
             None,
             None,
+            &[],
             None,
             false,
+            &crate::AudioMemory::default(),
         )
     };
     let mut ffi = FfiAudioPlayOptions {
@@ -174,8 +176,10 @@ fn source_processing_defaults_can_be_overridden_with_explicit_unity_options() {
             Default::default(),
             None,
             None,
-            Some(&source),
+            &[],
+            Some((&source).into()),
             false,
+            &crate::AudioMemory::default(),
         )
     };
     let inherited = resolve(None).unwrap();

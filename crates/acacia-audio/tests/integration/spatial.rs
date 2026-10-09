@@ -16,7 +16,7 @@ fn play_at(
     options: &FfiAudioPlayOptions,
 ) -> Result<u32, StatusCode> {
     written(|out| {
-        // SAFETY: the spatializer name and the markers are null with zero lengths.
+        // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
         unsafe {
             acacia_audio_play_at(
                 asset,
@@ -30,6 +30,8 @@ fn play_at(
                 None,
                 None,
                 None,
+                std::ptr::null(),
+                0,
                 out,
             )
         }
@@ -287,7 +289,8 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
             });
             assert_eq!(output, (StatusCode::Ok, data));
             let voice = written(|out| {
-                // SAFETY: the spatializer name and the markers are null with zero lengths.
+                // SAFETY: the spatializer name, the markers and the curve are
+                // null with zero lengths.
                 unsafe {
                     if is_3d {
                         acacia_audio_source3d_play(
@@ -302,6 +305,8 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                             None,
                             None,
                             None,
+                            std::ptr::null(),
+                            0,
                             out,
                         )
                     } else {
@@ -317,6 +322,8 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                             None,
                             None,
                             None,
+                            std::ptr::null(),
+                            0,
                             out,
                         )
                     }
@@ -352,6 +359,107 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
             };
             assert_eq!(status, StatusCode::InvalidArgument);
             reset_dispatch_state();
+        })
+        .expect("no world is bound");
+    }
+}
+
+#[test]
+fn custom_attenuation_ffi_copies_points_for_both_dimensions_and_preserves_queue_failure() {
+    use acacia_audio::{AttenuationModel, AudioState};
+    use acacia_scripting_core::{FfiAudioAttenuationPoint, FfiVec2};
+    for is_3d in [false, true] {
+        let (mut world, rx) = audio_world_with_queue_capacity(1);
+        rx.try_iter().for_each(drop);
+        let memory = world.resource::<AudioState>().memory();
+        enter_world(&mut world, |_| {
+            let asset = make_audio_handle();
+            let mut points = [
+                FfiAudioAttenuationPoint {
+                    distance: 1.0,
+                    gain: 1.0,
+                },
+                FfiAudioAttenuationPoint {
+                    distance: 11.0,
+                    gain: 0.25,
+                },
+            ];
+            let options = FfiAudioPlayOptions {
+                flags: 1 << 8,
+                attenuation_mode: 4,
+                attenuation_min_distance: 1.0,
+                attenuation_max_distance: 20.0,
+                ..Default::default()
+            };
+            let play = |points: &[FfiAudioAttenuationPoint]| {
+                kept(u32::MAX, |out| {
+                    // SAFETY: the spatializer name and the markers are null
+                    // with zero lengths, and `points` is live for its length.
+                    unsafe {
+                        if is_3d {
+                            acacia_audio_play_at(
+                                asset,
+                                FfiVec3 {
+                                    x: 0.0,
+                                    y: 0.0,
+                                    z: 6.0,
+                                },
+                                Some(&options),
+                                std::ptr::null(),
+                                0,
+                                None,
+                                std::ptr::null(),
+                                0,
+                                None,
+                                None,
+                                None,
+                                points.as_ptr(),
+                                points.len() as u32,
+                                out,
+                            )
+                        } else {
+                            acacia_audio_play_at_2d(
+                                asset,
+                                FfiVec2 { x: 0.0, y: 6.0 },
+                                Some(&options),
+                                std::ptr::null(),
+                                0,
+                                None,
+                                std::ptr::null(),
+                                0,
+                                None,
+                                None,
+                                None,
+                                points.as_ptr(),
+                                points.len() as u32,
+                                out,
+                            )
+                        }
+                    }
+                })
+            };
+            assert_eq!(play(&points).0, StatusCode::Ok);
+            let admitted = memory.usage(None).reserved_bytes;
+            assert_eq!(play(&points), (StatusCode::PoolFull, u32::MAX));
+            assert_eq!(memory.usage(None).reserved_bytes, admitted);
+            points.fill(FfiAudioAttenuationPoint {
+                distance: f32::NAN,
+                gain: f32::NAN,
+            });
+            let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
+                panic!("custom spatial voice")
+            };
+            let spatial = start.spatial.unwrap();
+            assert_eq!((spatial.min_distance, spatial.max_distance), (1.0, 20.0));
+            assert_eq!(
+                spatial.attenuation_model,
+                AttenuationModel::Custom {
+                    curve: vec![(1.0, 1.0), (11.0, 0.25)]
+                }
+            );
+            assert_eq!(spatial.attenuation_model.evaluate(6.0, 1.0, 20.0), 0.625);
+            assert!(rx.is_empty());
+            acacia_scripting_core::assets::release_asset_handle(asset).unwrap();
         })
         .expect("no world is bound");
     }

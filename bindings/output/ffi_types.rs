@@ -872,6 +872,13 @@ pub struct FfiAudioAmbisonicOptions {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioAttenuationPoint {
+    pub distance: f32,
+    pub gain: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioCommandCaptureOptions {
     pub max_checkpoint_bytes: u32,
     pub max_input_bytes: u32,

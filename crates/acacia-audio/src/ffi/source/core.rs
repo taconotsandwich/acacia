@@ -13,7 +13,7 @@ use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{FfiAudioAmbisonicOptions, FfiEntity};
+use acacia_scripting_core::{FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiEntity};
 use glam::Vec3;
 
 use crate::ffi::{
@@ -33,6 +33,7 @@ pub(super) trait AudioSourceFfiDomain {
     const COMPONENT_NAME: &'static str;
     const REGISTERED_NAME: &'static str;
     const OVERLAY_KEY: &'static str;
+    const CURVE_KEY: &'static str;
     const DOMAIN: AudioSourceDomain;
 
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3;
@@ -50,6 +51,7 @@ impl AudioSourceFfiDomain for AudioSource3DDomain {
     const COMPONENT_NAME: &'static str = "AudioSource3D";
     const REGISTERED_NAME: &'static str = "AudioSource3D";
     const OVERLAY_KEY: &'static str = AUDIO_SOURCE3D_KEY;
+    const CURVE_KEY: &'static str = "acacia.audio_source3d.attenuation";
     const DOMAIN: AudioSourceDomain = AudioSourceDomain::Source3D;
 
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
@@ -79,6 +81,7 @@ impl AudioSourceFfiDomain for AudioSource2DDomain {
     const COMPONENT_NAME: &'static str = "AudioSource2D";
     const REGISTERED_NAME: &'static str = "AudioSource2D";
     const OVERLAY_KEY: &'static str = AUDIO_SOURCE2D_KEY;
+    const CURVE_KEY: &'static str = "acacia.audio_source2d.attenuation";
     const DOMAIN: AudioSourceDomain = AudioSourceDomain::Source2D;
 
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
@@ -143,6 +146,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     concurrency: crate::ConcurrencyOptions,
     mix_matrix: Option<crate::ChannelMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
+    curve: &[FfiAudioAttenuationPoint],
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
@@ -156,8 +160,8 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             return StatusCode::EntityDead;
         }
 
-        let mut component_defaults = match world.get_component::<D::Component>(e) {
-            Some(component) => component.settings().clone(),
+        let component = match world.get_component::<D::Component>(e) {
+            Some(component) => component,
             None => {
                 set_last_error(&format!("entity has no {}", D::COMPONENT_NAME));
                 return StatusCode::ComponentNotFound;
@@ -172,9 +176,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             ));
             return StatusCode::InvalidArgument;
         }
-        if let Some(data) = script_commands::overlay_get_value(e, D::OVERLAY_KEY) {
-            super::data::apply_source_data(&mut component_defaults, data);
-        }
+        let component_defaults = component.settings();
         let clip = if asset_handle == 0 {
             let Some(sound) = component_defaults.sound.as_ref() else {
                 set_last_error(&format!("{} has no sound assigned", D::COMPONENT_NAME));
@@ -204,13 +206,20 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
             concurrency,
             mix_matrix,
             ambisonic,
-            Some(&component_defaults),
+            curve,
+            Some(crate::ffi::options::SourceDefaults {
+                settings: component_defaults,
+                overlay: script_commands::overlay_get_value(e, D::OVERLAY_KEY),
+                curve: script_commands::overlay_get_value(e, D::CURVE_KEY),
+            }),
             true,
+            &world.resource::<AudioState>().memory(),
         ) {
             Ok(options) => options,
             Err(error) => return status_from_audio_error(error),
         };
         resolved.placement = Some(D::placement(e));
+        drop(component);
         if let Err(error) = world.resource_mut::<AudioState>().observe_source_pose(
             source_key::<D>(e),
             position,

@@ -60,7 +60,7 @@ fn play_null_out_returns_invalid() {
     let (mut world, _rx) = audio_world();
     enter_world(&mut world, |_| {
         let handle = make_audio_handle();
-        // SAFETY: the spatializer name and the markers are null with zero lengths.
+        // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
         let status = unsafe {
             acacia_audio_play(
                 handle,
@@ -73,6 +73,8 @@ fn play_null_out_returns_invalid() {
                 None,
                 None,
                 None,
+                std::ptr::null(),
+                0,
                 Out::null(),
             )
         };
@@ -140,7 +142,7 @@ fn play_streaming_clip_decodes_and_uses_streaming_source() {
         let handle = make_streaming_audio_handle(path.clone());
         if !cfg!(feature = "wav") {
             let mut voice_id = 0u32;
-            // SAFETY: the spatializer name and the markers are null with zero lengths.
+            // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
             let status = unsafe {
                 acacia_audio_play(
                     handle,
@@ -153,6 +155,8 @@ fn play_streaming_clip_decodes_and_uses_streaming_source() {
                     None,
                     None,
                     None,
+                    std::ptr::null(),
+                    0,
                     Out::from(&mut voice_id),
                 )
             };
@@ -198,7 +202,7 @@ fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&handle));
         if !cfg!(feature = "wav") {
             let mut voice_id = 0u32;
-            // SAFETY: the spatializer name and the markers are null with zero lengths.
+            // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
             let status = unsafe {
                 acacia_audio_play(
                     raw,
@@ -211,6 +215,8 @@ fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
                     None,
                     None,
                     None,
+                    std::ptr::null(),
+                    0,
                     Out::from(&mut voice_id),
                 )
             };
@@ -241,7 +247,7 @@ fn play_at_sends_spatial_command() {
             z: 3.0,
         };
         let status = written(|out| {
-            // SAFETY: the spatializer name and the markers are null with zero lengths.
+            // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
             unsafe {
                 acacia_audio_play_at(
                     handle,
@@ -255,6 +261,8 @@ fn play_at_sends_spatial_command() {
                     None,
                     None,
                     None,
+                    std::ptr::null(),
+                    0,
                     out,
                 )
             }
@@ -281,7 +289,7 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
         let handle = make_audio_handle();
         let pos = FfiVec2 { x: -4.0, y: 5.5 };
         let status = written(|out| {
-            // SAFETY: the spatializer name and the markers are null with zero lengths.
+            // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
             unsafe {
                 acacia_audio_play_at_2d(
                     handle,
@@ -295,6 +303,8 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
                     None,
                     None,
                     None,
+                    std::ptr::null(),
+                    0,
                     out,
                 )
             }
