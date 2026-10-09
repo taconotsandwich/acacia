@@ -27,14 +27,56 @@ pub(crate) use limit::ReadLimit;
 
 impl StreamSource {
     pub fn open(&self) -> Result<StreamReader, AudioError> {
-        DecoderSource::new(self.clone(), ReadLimit::default()).open()
+        self.reader(ReadLimit::default())
     }
+
+    pub(crate) fn reader_storage_bytes(&self, buffered: bool) -> usize {
+        match self {
+            Self::Bytes(_) => size_of::<Cursor<Arc<[u8]>>>(),
+            Self::Path(_) if buffered => {
+                FILE_BUFFER_BYTES
+                    + size_of::<BufReader<LimitedReader<MeasuredReader<std::fs::File>>>>()
+            }
+            Self::Path(_) => size_of::<LimitedReader<MeasuredReader<std::fs::File>>>(),
+        }
+    }
+
+    fn reader(&self, limit: ReadLimit) -> Result<StreamReader, AudioError> {
+        match self {
+            Self::Bytes(bytes) => Ok(Box::new(Cursor::new(Arc::clone(bytes)))),
+            Self::Path(path) => Ok(Box::new(BufReader::with_capacity(
+                FILE_BUFFER_BYTES,
+                file(path, limit)?,
+            ))),
+        }
+    }
+}
+
+fn file(
+    path: &std::path::Path,
+    limit: ReadLimit,
+) -> Result<LimitedReader<MeasuredReader<std::fs::File>>, AudioError> {
+    MeasuredReader::open(path)
+        .map(|reader| LimitedReader { reader, limit })
+        .map_err(|error| AudioError::Decode(format!("open audio stream: {error}")))
 }
 
 /// A decoder's readers share one live I/O policy, including readers recreated
 /// for seeks. The raw asset source remains independent of playback policy.
 #[derive(Clone, Debug)]
 pub(crate) struct DecoderSource {
+    #[cfg_attr(
+        not(any(
+            test,
+            feature = "wav",
+            feature = "vorbis",
+            feature = "flac",
+            feature = "mp3",
+            feature = "opus",
+            feature = "qoa"
+        )),
+        expect(dead_code, reason = "disabled decoders retain no reader")
+    )]
     source: StreamSource,
     limit: ReadLimit,
     format: Option<(u32, u16)>,
@@ -80,26 +122,15 @@ impl DecoderSource {
         Ok(())
     }
 
-    fn file(
-        &self,
-        path: &std::path::Path,
-    ) -> Result<LimitedReader<MeasuredReader<std::fs::File>>, AudioError> {
-        MeasuredReader::open(path)
-            .map(|reader| LimitedReader {
-                reader,
-                limit: self.limit.clone(),
-            })
-            .map_err(|error| AudioError::Decode(format!("open audio stream: {error}")))
-    }
-
+    #[cfg(any(
+        test,
+        feature = "wav",
+        feature = "vorbis",
+        feature = "opus",
+        feature = "qoa"
+    ))]
     pub(crate) fn open(&self) -> Result<StreamReader, AudioError> {
-        match &self.source {
-            StreamSource::Bytes(bytes) => Ok(Box::new(Cursor::new(Arc::clone(bytes)))),
-            StreamSource::Path(path) => Ok(Box::new(BufReader::with_capacity(
-                FILE_BUFFER_BYTES,
-                self.file(path)?,
-            ))),
-        }
+        self.source.reader(self.limit.clone())
     }
 
     #[cfg(any(feature = "flac", feature = "mp3"))]
@@ -109,7 +140,7 @@ impl DecoderSource {
         match &self.source {
             StreamSource::Bytes(bytes) => Ok(Box::new(Cursor::new(Arc::clone(bytes)))),
             // Symphonia owns its parser buffer; cap reads beneath that buffer.
-            StreamSource::Path(path) => Ok(Box::new(self.file(path)?)),
+            StreamSource::Path(path) => Ok(Box::new(file(path, self.limit.clone())?)),
         }
     }
 

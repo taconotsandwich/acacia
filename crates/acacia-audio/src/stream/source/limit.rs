@@ -19,6 +19,10 @@ impl Default for ReadLimit {
 }
 
 impl ReadLimit {
+    pub(crate) fn storage_bytes() -> usize {
+        crate::memory::arc_storage_bytes::<ReadLimitState>()
+    }
+
     pub(crate) fn new(
         bytes: u32,
         memory: Option<&crate::AudioMemory>,
@@ -28,7 +32,7 @@ impl ReadLimit {
             .map(|memory| {
                 memory.reserve(
                     crate::AudioMemoryCategory::Streams,
-                    crate::memory::arc_storage_bytes::<ReadLimitState>() as u64,
+                    Self::storage_bytes() as u64,
                 )
             })
             .transpose()?;

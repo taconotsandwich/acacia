@@ -97,6 +97,7 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     drop(limit);
     assert_eq!(budget.usage(None).reserved_bytes, 0);
 
+    budget.set_limit(None, u64::MAX).unwrap();
     let wrong_format = PreparedDecoder::new(
         codec,
         StreamSource::Bytes(Arc::from(bytes)),
@@ -104,6 +105,9 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
         Some(&budget),
     )
     .unwrap();
+    budget
+        .set_limit(None, budget.usage(None).reserved_bytes)
+        .unwrap();
     assert!(matches!(
         wrong_format.open(512),
         Err(crate::AudioError::InvalidClipMetadata)

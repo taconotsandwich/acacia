@@ -20,7 +20,7 @@ pub(crate) fn pcm_block_frames(codec: AudioCodec) -> usize {
     }
 }
 
-/// Reserve engine-owned codec buffers before a request enters the worker queue.
+/// Reserve engine-owned decoder objects and buffers before entering the worker queue.
 /// The capacity includes replacement overlap during block growth and seeks;
 /// opaque codec-library tables and packet parsing allocations are separate.
 pub(crate) struct PreparedDecoder {
@@ -59,7 +59,7 @@ impl PreparedDecoder {
             },
             |(_, channels)| usize::from(channels),
         );
-        let bytes = buffer_bytes(codec, &source, channels);
+        let bytes = working_bytes(codec, &source, channels);
         let reservation = memory
             .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
             .transpose()?;
@@ -89,30 +89,54 @@ impl PreparedDecoder {
     }
 }
 
-fn buffer_bytes(codec: AudioCodec, source: &StreamSource, channels: usize) -> usize {
-    let file = usize::from(matches!(source, StreamSource::Path(_))) * FILE_BUFFER_BYTES;
-    match codec {
-        AudioCodec::Wav => file,
+fn working_bytes(codec: AudioCodec, source: &StreamSource, channels: usize) -> usize {
+    let reader = source.reader_storage_bytes(true);
+    let payload = match codec {
+        AudioCodec::Wav => reader,
         // A seek or the end-granule scan can open a second file reader.
         AudioCodec::Vorbis => {
-            2 * file + OGG_TAIL_BYTES + 2 * VORBIS_BLOCK_FRAMES * channels * size_of::<i16>()
+            2 * reader + OGG_TAIL_BYTES + 2 * VORBIS_BLOCK_FRAMES * channels * size_of::<i16>()
         }
         #[cfg(feature = "opus")]
         AudioCodec::Opus => {
-            2 * file
+            2 * reader
                 + OGG_TAIL_BYTES
                 + super::super::opus::MAX_FRAME_SAMPLES * channels * size_of::<f32>()
         }
         #[cfg(feature = "qoa")]
         AudioCodec::Qoa => {
             use super::super::qoa::{FRAME_LEN, Lms, frame_size};
-            file + frame_size(channels, FRAME_LEN)
+            reader
+                + frame_size(channels, FRAME_LEN)
                 + channels * size_of::<Lms>()
                 + FRAME_LEN * channels * size_of::<f32>()
         }
         #[cfg(any(feature = "flac", feature = "mp3"))]
         AudioCodec::Flac | AudioCodec::Mp3 => {
-            MEDIA_BUFFER_BYTES + 2 * pcm_block_frames(codec) * channels * size_of::<f32>()
+            source.reader_storage_bytes(false)
+                + MEDIA_BUFFER_BYTES
+                + 2 * pcm_block_frames(codec) * channels * size_of::<f32>()
+        }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("enabled streaming codec"),
+    };
+    payload + decoder_storage_bytes(codec) + size_of::<ReservedDecoder>()
+}
+
+fn decoder_storage_bytes(codec: AudioCodec) -> usize {
+    match codec {
+        #[cfg(feature = "wav")]
+        AudioCodec::Wav => size_of::<super::super::wav::WavDecoder>(),
+        #[cfg(feature = "vorbis")]
+        AudioCodec::Vorbis => size_of::<super::super::vorbis::VorbisDecoder>(),
+        #[cfg(feature = "opus")]
+        AudioCodec::Opus => size_of::<super::super::opus::OpusDecoder>(),
+        #[cfg(feature = "qoa")]
+        AudioCodec::Qoa => size_of::<super::super::qoa::QoaDecoder>(),
+        #[cfg(any(feature = "flac", feature = "mp3"))]
+        AudioCodec::Flac | AudioCodec::Mp3 => {
+            size_of::<super::super::symphonia::SymphoniaDecoder>()
+                + super::super::symphonia::control_storage_bytes(codec)
         }
         #[allow(unreachable_patterns)]
         _ => unreachable!("enabled streaming codec"),

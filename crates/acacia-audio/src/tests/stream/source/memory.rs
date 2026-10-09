@@ -50,3 +50,26 @@ fn shared_read_limit_refuses_before_allocating_and_keeps_its_final_reader_owner(
     drop(second);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn metadata_reader_storage_covers_control_and_buffer_allocations_without_path_copies() {
+    let file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(file.path(), [0_u8; 16]).unwrap();
+    for source in [
+        StreamSource::Bytes(Arc::from([0_u8; 16])),
+        StreamSource::Path(file.path().into()),
+    ] {
+        let mut reader = None;
+        let created = measure_memory_operations(|| reader = Some(source.open().unwrap()));
+        let live = created.allocated_bytes - created.deallocated_bytes;
+        let preparation = source.reader_storage_bytes(true) + ReadLimit::storage_bytes();
+        let transient = if matches!(source, StreamSource::Bytes(_)) {
+            ReadLimit::storage_bytes()
+        } else {
+            0
+        };
+        assert_eq!(live, (preparation - transient) as u64);
+        let released = measure_memory_operations(|| drop(reader));
+        assert_eq!(released.deallocated_bytes, live);
+    }
+}

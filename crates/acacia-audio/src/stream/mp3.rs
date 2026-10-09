@@ -51,6 +51,11 @@ pub(super) fn open_reader<'a>(
     .map_err(mp3_error)
 }
 
+#[cfg(feature = "mp3")]
+pub(super) fn reader_storage_bytes() -> usize {
+    size_of::<UnestimatedSource<'static>>() + size_of::<MpaReader<'static>>()
+}
+
 fn mp3_error(error: impl std::fmt::Display) -> AudioError {
     AudioError::Decode(format!("MP3: {error}"))
 }

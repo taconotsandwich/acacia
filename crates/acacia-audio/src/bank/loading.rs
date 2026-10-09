@@ -144,14 +144,10 @@ impl Registry {
             let clip = {
                 let mut clip = clip;
                 if options.codec == AudioCodec::Wav {
-                    let _reader_memory = matches!(&source, StreamSource::Path(_))
-                        .then(|| {
-                            memory.reserve(
-                                crate::AudioMemoryCategory::Streams,
-                                crate::stream::decoder::storage::FILE_BUFFER_BYTES as u64,
-                            )
-                        })
-                        .transpose()?;
+                    let bytes = source.reader_storage_bytes(true)
+                        + crate::stream::source::ReadLimit::storage_bytes();
+                    let _reader_memory =
+                        memory.reserve(crate::AudioMemoryCategory::Streams, bytes as u64)?;
                     clip.metadata = crate::AudioClipMetadata::from_wav_reader(
                         &mut source.open()?,
                         clip.frames,

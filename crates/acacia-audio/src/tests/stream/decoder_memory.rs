@@ -69,8 +69,9 @@ fn decoder_preparation_admits_its_live_read_limit_and_retains_external_controls(
     let prepared = prepared.unwrap();
     let retained = created.allocated_bytes - created.deallocated_bytes;
     assert!(retained > 0);
-    assert_eq!(memory.usage(None).reserved_bytes, retained);
-    memory.set_limit(None, retained).unwrap();
+    let reserved = memory.usage(None).reserved_bytes;
+    assert!(reserved > retained);
+    memory.set_limit(None, reserved).unwrap();
     let control = prepared.read_limit();
     let changed = measure_memory_operations(|| control.set(256));
     assert_eq!(changed, MemoryOperations::default());
@@ -78,4 +79,94 @@ fn decoder_preparation_admits_its_live_read_limit_and_retains_external_controls(
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     drop(control);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn wav_decoder_objects_match_live_allocations_and_admit_before_open() {
+    let mut encoded = std::io::Cursor::new(Vec::new());
+    let mut writer = hound::WavWriter::new(
+        &mut encoded,
+        hound::WavSpec {
+            channels: 1,
+            sample_rate: 48_000,
+            bits_per_sample: 32,
+            sample_format: hound::SampleFormat::Float,
+        },
+    )
+    .unwrap();
+    writer.write_sample(0.25_f32).unwrap();
+    writer.write_sample(-0.5_f32).unwrap();
+    writer.finalize().unwrap();
+    let file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(file.path(), encoded.get_ref()).unwrap();
+    let sources = [
+        StreamSource::Bytes(encoded.into_inner().into()),
+        StreamSource::Path(file.path().into()),
+    ];
+    for source in sources {
+        let memory = AudioMemory::default();
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+        let mut decoder = None;
+        let created = measure_memory_operations(|| {
+            decoder = Some(
+                PreparedDecoder::new(
+                    AudioCodec::Wav,
+                    source.clone(),
+                    Some((48_000, 1)),
+                    Some(&memory),
+                )
+                .unwrap()
+                .open(chunk_bytes())
+                .unwrap(),
+            );
+        });
+        let mut decoder = decoder.unwrap();
+        let retained = created.allocated_bytes - created.deallocated_bytes;
+        assert!(retained > 0);
+        assert_eq!(memory.usage(None).reserved_bytes, retained);
+        let required = memory.usage(None).peak_bytes;
+        let mut samples = [0.0; 2];
+        let rendered = measure_memory_operations(|| {
+            assert_eq!(decoder.decode(&mut samples, 2).unwrap(), 2);
+            assert_eq!(samples, [0.25, -0.5]);
+            assert_eq!(decoder.seek(0).unwrap(), 0);
+            assert_eq!(decoder.decode(&mut samples[..1], 1).unwrap(), 1);
+            assert_eq!(samples[0], 0.25);
+        });
+        assert_eq!(rendered, MemoryOperations::default());
+        drop(decoder);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+
+        for category in [None, Some(AudioMemoryCategory::Streams)] {
+            memory.set_limit(category, required - 1).unwrap();
+            let refused_source = source.clone();
+            let refused = measure_memory_operations(|| {
+                assert!(matches!(
+                    PreparedDecoder::new(
+                        AudioCodec::Wav,
+                        refused_source,
+                        Some((48_000, 1)),
+                        Some(&memory),
+                    ),
+                    Err(AudioError::MemoryBudget { .. })
+                ));
+            });
+            assert_eq!(refused.allocations, 0);
+            assert_eq!(memory.usage(None).reserved_bytes, 0);
+            memory.set_limit(category, required).unwrap();
+            let decoder = PreparedDecoder::new(
+                AudioCodec::Wav,
+                source.clone(),
+                Some((48_000, 1)),
+                Some(&memory),
+            )
+            .unwrap()
+            .open(chunk_bytes())
+            .unwrap();
+            assert_eq!(memory.usage(None).reserved_bytes, retained);
+            drop(decoder);
+            assert_eq!(memory.usage(None).reserved_bytes, 0);
+            memory.set_limit(category, u64::MAX).unwrap();
+        }
+    }
 }

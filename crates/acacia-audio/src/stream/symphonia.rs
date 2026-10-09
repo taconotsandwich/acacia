@@ -34,6 +34,18 @@ pub struct SymphoniaDecoder {
     restart_timestamp: Option<i64>,
 }
 
+pub(super) fn control_storage_bytes(codec: AudioCodec) -> usize {
+    match codec {
+        #[cfg(feature = "flac")]
+        AudioCodec::Flac => {
+            size_of::<formats::FlacReader<'static>>() + size_of::<codecs::FlacDecoder>()
+        }
+        #[cfg(feature = "mp3")]
+        AudioCodec::Mp3 => super::mp3::reader_storage_bytes() + size_of::<codecs::MpaDecoder>(),
+        _ => unreachable!("enabled Symphonia streaming codec"),
+    }
+}
+
 fn symphonia_error(error: impl std::fmt::Display) -> AudioError {
     AudioError::Decode(format!("Symphonia: {error}"))
 }
