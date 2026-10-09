@@ -39,6 +39,14 @@ pub struct AudioClipMetadata {
 }
 
 impl AudioClipMetadata {
+    pub(crate) fn prepared_default(
+        memory: &crate::AudioMemory,
+    ) -> Result<std::sync::Arc<Self>, crate::AudioError> {
+        memory.allocate_metadata(crate::memory::arc_storage_bytes::<Self>() as u64, || {
+            Ok(Self::default())
+        })
+    }
+
     pub(crate) fn storage_bytes(&self) -> Result<u64, crate::AudioError> {
         let mut bytes = crate::memory::arc_storage_bytes::<Self>() as u64;
         let mut add = |count: usize, width: usize| {

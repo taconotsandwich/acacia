@@ -139,7 +139,7 @@ mod clip_loader {
                 "imported {name} channel metadata does not match payload"
             )));
         }
-        super::buffered::decode_buffered(&mut decoder, None)
+        super::buffered::decode_buffered(&mut decoder, None, Default::default())
             .map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 

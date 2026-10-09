@@ -318,6 +318,21 @@ impl AudioMemory {
         Ok(clip)
     }
 
+    pub(crate) fn allocate_metadata(
+        &self,
+        bytes: u64,
+        build: impl FnOnce() -> Result<crate::AudioClipMetadata, AudioError>,
+    ) -> Result<Arc<crate::AudioClipMetadata>, AudioError> {
+        let prepared = {
+            let mut samples = self.lock();
+            samples.collect();
+            crate::bank::memory::MetadataPreparation::new(&samples.budget, bytes)?
+        };
+        let (metadata, record) = prepared.finish(build()?)?;
+        self.lock().admit_metadata(record);
+        Ok(metadata)
+    }
+
     pub(crate) fn reserve_sample_export(
         &self,
         layout: &crate::SpeakerLayout,

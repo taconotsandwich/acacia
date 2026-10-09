@@ -212,3 +212,99 @@ fn recording_metadata_prepayment_matches_its_allocations_and_copied_layout() {
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
 }
+
+#[test]
+fn metadata_preparation_rejects_before_its_builder_and_does_not_hold_the_owner_lock() {
+    let memory = AudioMemory::default();
+    let bytes = crate::memory::arc_storage_bytes::<crate::AudioClipMetadata>() as u64;
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), 0).unwrap();
+    let mut called = false;
+    let operations = measure_memory_operations(|| {
+        assert!(matches!(
+            memory.allocate_metadata(bytes, || {
+                called = true;
+                Ok(Default::default())
+            }),
+            Err(AudioError::MemoryBudget { .. })
+        ));
+    });
+    assert!(!called);
+    assert_eq!(operations, MemoryOperations::default());
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
+        .unwrap();
+    let prepared = memory
+        .allocate_metadata(bytes, || {
+            assert!(memory.usage(None).reserved_bytes > bytes);
+            Ok(Default::default())
+        })
+        .unwrap();
+    drop(prepared);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn metadata_preparation_accounts_for_its_entire_build_and_reuses_admission_at_the_limit() {
+    let memory = AudioMemory::default();
+    let bytes = metadata().storage_bytes().unwrap();
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    let mut result = None;
+    let operations = measure_memory_operations(|| {
+        result = Some(memory.allocate_metadata(bytes, || Ok(metadata())).unwrap());
+    });
+    let retained = memory.usage(None).reserved_bytes;
+    assert_eq!(
+        retained,
+        operations.allocated_bytes - operations.deallocated_bytes
+    );
+    let mut source = AudioClip::streaming(
+        "unused.wav".into(),
+        crate::AudioCodec::Wav,
+        48_000,
+        2,
+        16,
+        16.0 / 48_000.0,
+    );
+    source.metadata = result.unwrap();
+    memory.set_limit(None, retained).unwrap();
+    let operations = measure_memory_operations(|| memory.admit([&source]).unwrap());
+    assert_eq!(operations, MemoryOperations::default());
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    drop(source);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn metadata_preparation_builder_failure_releases_temporary_storage_and_reservation() {
+    let memory = AudioMemory::default();
+    let bytes = metadata().storage_bytes().unwrap();
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    let operations = measure_memory_operations(|| {
+        assert!(matches!(
+            memory.allocate_metadata(bytes, || {
+                let _temporary = metadata();
+                Err(AudioError::InvalidClipMetadata)
+            }),
+            Err(AudioError::InvalidClipMetadata)
+        ));
+    });
+    assert!(operations.allocations > 0);
+    assert_eq!(operations.allocated_bytes, operations.deallocated_bytes);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn prepared_metadata_is_released_when_later_sample_admission_fails() {
+    let memory = AudioMemory::default();
+    let mut source = clip();
+    source.metadata = crate::AudioClipMetadata::prepared_default(&memory).unwrap();
+    assert!(memory.usage(None).reserved_bytes > 0);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Samples), 0)
+        .unwrap();
+    assert!(matches!(
+        memory.allocate_clip(128, None, || Ok(source)),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}

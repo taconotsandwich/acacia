@@ -113,7 +113,13 @@ fn read(
     let clip = memory.allocate_clip(
         crate::stream::buffered::working_bytes(frames, 1)?,
         None,
-        || decode_buffered(&mut decoder, Some(frames)),
+        || {
+            decode_buffered(
+                &mut decoder,
+                Some(frames),
+                crate::AudioClipMetadata::prepared_default(memory)?,
+            )
+        },
     )?;
     *decoded = retained;
     Ok(Wave {

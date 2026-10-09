@@ -112,13 +112,15 @@ impl RecordedBank {
             }
             let make = |data: Arc<[f32]>| {
                 let frames = data.len() as u64 / u64::from(saved.channels);
-                AudioClip::buffered(
-                    data,
-                    saved.sample_rate,
-                    saved.channels,
+                Ok(AudioClip {
+                    metadata: crate::AudioClipMetadata::prepared_default(memory)?,
+                    load_type: crate::AudioClipLoadType::Buffer,
+                    data: AudioClipData::Buffer(data),
+                    sample_rate: saved.sample_rate,
+                    channels: saved.channels,
                     frames,
-                    frames as f64 / f64::from(saved.sample_rate),
-                )
+                    duration: frames as f64 / f64::from(saved.sample_rate),
+                })
             };
             let clip = if let Some(shared) = saved.shared {
                 if !saved.samples.is_empty() {
@@ -131,14 +133,14 @@ impl RecordedBank {
                 else {
                     return Err(invalid("shared sample must refer to an earlier sample"));
                 };
-                make(Arc::clone(data))
+                make(Arc::clone(data))?
             } else {
                 decoded = decoded
                     .checked_add(saved.samples.len() as u64 * 4)
                     .filter(|bytes| *bytes <= u64::from(limits.max_decoded_bytes))
                     .ok_or_else(|| invalid("decoded sample-bank memory budget exceeded"))?;
                 let working = (saved.samples.capacity() as u64 + saved.samples.len() as u64) * 4;
-                memory.allocate_clip(working, None, || Ok(make(Arc::from(saved.samples))))?
+                memory.allocate_clip(working, None, || make(Arc::from(saved.samples)))?
             };
             samples.push(clip);
         }

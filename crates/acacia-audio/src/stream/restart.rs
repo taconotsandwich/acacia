@@ -89,6 +89,7 @@ impl GraphStreamContext<'_> {
             .ok_or(AudioError::InvalidClipMetadata)?;
         let mut read = 0;
         let mut ended = false;
+        let metadata = crate::AudioClipMetadata::prepared_default(self.memory)?;
         let cached = self.memory.allocate_clip(working, None, || {
             let mut prefix = Vec::new();
             prefix
@@ -115,13 +116,15 @@ impl GraphStreamContext<'_> {
                     *sample = 0.0;
                 }
             }
-            Ok(AudioClip::buffered(
-                prefix.into(),
-                clip.sample_rate,
-                clip.channels,
-                read as u64,
-                read as f64 / f64::from(clip.sample_rate),
-            ))
+            Ok(AudioClip {
+                metadata,
+                load_type: crate::AudioClipLoadType::Buffer,
+                data: AudioClipData::Buffer(prefix.into()),
+                sample_rate: clip.sample_rate,
+                channels: clip.channels,
+                frames: read as u64,
+                duration: read as f64 / f64::from(clip.sample_rate),
+            })
         })?;
         drop(decoder);
         let AudioClipData::Buffer(prefix) = cached.data else {

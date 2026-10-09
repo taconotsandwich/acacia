@@ -196,7 +196,8 @@ impl AudioDecoder for UnreliableDecoder {
 #[test]
 fn bank_loading_never_trusts_advertised_length_to_allow_buffer_growth() {
     let mut decoder = UnreliableDecoder { remaining: 8 };
-    let error = crate::stream::buffered::decode_buffered(&mut decoder, Some(2)).unwrap_err();
+    let error = crate::stream::buffered::decode_buffered(&mut decoder, Some(2), Default::default())
+        .unwrap_err();
     assert!(error.to_string().contains("frame reservation"));
 }
 

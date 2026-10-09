@@ -3,8 +3,10 @@ use std::sync::{Arc, Weak};
 use crate::{AudioClip, AudioClipData, AudioError};
 
 mod export;
+mod metadata;
 mod records;
 pub(crate) use export::ExportRecords;
+pub(crate) use metadata::MetadataPreparation;
 use records::Record;
 use records::Records;
 

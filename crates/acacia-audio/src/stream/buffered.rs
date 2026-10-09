@@ -26,6 +26,7 @@ pub(crate) fn working_bytes(frames: u64, channels: u16) -> Result<u64, AudioErro
 pub(crate) fn decode_buffered(
     decoder: &mut dyn AudioDecoder,
     frame_limit: Option<u64>,
+    metadata: Arc<crate::AudioClipMetadata>,
 ) -> Result<AudioClip, AudioError> {
     let channels = decoder.channels();
     let sample_rate = decoder.sample_rate();
@@ -44,13 +45,15 @@ pub(crate) fn decode_buffered(
     let total_frames = decode_chunks(decoder, frame_limit, |chunk| {
         samples.extend_from_slice(chunk)
     })?;
-    Ok(AudioClip::buffered(
-        Arc::from(samples),
+    Ok(AudioClip {
+        metadata,
+        load_type: crate::AudioClipLoadType::Buffer,
+        data: crate::AudioClipData::Buffer(Arc::from(samples)),
         sample_rate,
         channels,
-        total_frames,
-        total_frames as f64 / f64::from(sample_rate),
-    ))
+        frames: total_frames,
+        duration: total_frames as f64 / f64::from(sample_rate),
+    })
 }
 
 pub(crate) fn scan_frames(decoder: &mut dyn AudioDecoder, limit: u64) -> Result<u64, AudioError> {

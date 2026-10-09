@@ -83,24 +83,25 @@ impl Registry {
             return Err(AudioError::InvalidClipMetadata);
         }
         let frames = decoder.total_frames();
-        let source_clip = match &source {
-            StreamSource::Path(path) => AudioClip::streaming(
-                path.clone(),
-                options.codec,
-                rate,
-                channels,
-                frames.unwrap_or(0),
-                frames.unwrap_or(0) as f64 / f64::from(rate),
-            ),
-            StreamSource::Bytes(bytes) => AudioClip::streaming_encoded(
-                Default::default(),
-                options.codec,
-                Arc::clone(bytes),
-                rate,
-                channels,
-                frames.unwrap_or(0),
-                frames.unwrap_or(0) as f64 / f64::from(rate),
-            ),
+        let source_clip = AudioClip {
+            metadata: crate::AudioClipMetadata::prepared_default(&registry.memory)?,
+            load_type: AudioClipLoadType::Streaming,
+            data: match &source {
+                StreamSource::Path(path) => crate::AudioClipData::Streaming {
+                    path: path.clone(),
+                    codec: options.codec,
+                    encoded: None,
+                },
+                StreamSource::Bytes(bytes) => crate::AudioClipData::Streaming {
+                    path: Default::default(),
+                    codec: options.codec,
+                    encoded: Some(Arc::clone(bytes)),
+                },
+            },
+            sample_rate: rate,
+            channels,
+            frames: frames.unwrap_or(0),
+            duration: frames.unwrap_or(0) as f64 / f64::from(rate),
         };
         let bound = match options.load_type {
             AudioClipLoadType::Streaming => {
@@ -133,7 +134,7 @@ impl Registry {
         let memory = registry.memory.clone();
         let clip = registry.memory.allocate_clip(working, initial, move || {
             let clip = if let Some(bound) = bound {
-                buffered::decode_buffered(&mut *decoder, Some(bound))?
+                buffered::decode_buffered(&mut *decoder, Some(bound), source_clip.metadata)?
             } else {
                 let mut clip = source_clip;
                 if scan {
