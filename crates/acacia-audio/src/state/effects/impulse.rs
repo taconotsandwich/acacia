@@ -41,6 +41,7 @@ impl AudioState {
                 .resolve(reference)
                 .unwrap_or_else(|| resolve(reference))
         };
+        self.update_voice_presets(&mut resolve);
         let keys: Vec<_> = self.pending_voice_impulses.keys().copied().collect();
         let (limits, rate) = self.effect_format();
         let layout = self

@@ -140,3 +140,53 @@ pub unsafe extern "C" fn acacia_audio_voice_apply_preset(
     };
     super::voice::with_audio_state_mut(|state| state.apply_preset(VoiceId(voice), &preset))
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_get_preset_load_state(voice: u32) -> i32 {
+    use crate::mixer::control::EffectLoadState;
+    read_load(voice, |state| match state {
+        EffectLoadState::Ready => 0,
+        EffectLoadState::NeedsImpulse => 1,
+        EffectLoadState::Loading => 2,
+        EffectLoadState::Failed(_) => 3,
+    })
+    .unwrap_or(-1)
+}
+
+/// # Safety
+/// `out` must be null or writable for `capacity` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_voice_get_preset_error(
+    voice: u32,
+    out: *mut u8,
+    capacity: i32,
+) -> i32 {
+    read_load(voice, |state| {
+        let message = match state {
+            crate::mixer::control::EffectLoadState::Failed(message) => message.as_ref(),
+            _ => "",
+        };
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        super::value::copy_text(message, out)
+    })
+    .unwrap_or(-1)
+}
+
+fn read_load<T>(
+    voice: u32,
+    read: impl FnOnce(&crate::mixer::control::EffectLoadState) -> T,
+) -> Option<T> {
+    let value = acacia_scripting_core::ffi::access::read_resource_optional::<crate::AudioState, _>(
+        |audio| audio.preset_load_state(VoiceId(voice)).map(read),
+    )
+    .flatten()
+    .flatten();
+    if value.is_none() {
+        acacia_scripting_core::error_buffer::set_last_error(
+            "audio voice preset state is unavailable",
+        );
+    }
+    value
+}

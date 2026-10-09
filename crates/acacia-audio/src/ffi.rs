@@ -66,7 +66,10 @@ mod automation;
 pub use bus_cost::*;
 mod preset;
 pub use automation::*;
-pub use preset::acacia_audio_voice_apply_preset;
+pub use preset::{
+    acacia_audio_voice_apply_preset, acacia_audio_voice_get_preset_error,
+    acacia_audio_voice_get_preset_load_state,
+};
 mod routing;
 pub use routing::*;
 mod status;

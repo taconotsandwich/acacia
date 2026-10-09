@@ -1,0 +1,206 @@
+use crate::mixer::control::EffectLoadState;
+use crate::*;
+use acacia_loader::Handle;
+
+struct Harness {
+    audio: AudioState,
+    engine: MixerEngine,
+    commands: crossbeam_channel::Receiver<AudioCommand>,
+    voice: VoiceId,
+    old: EffectHandle,
+}
+
+impl Harness {
+    fn new() -> Self {
+        let config = AudioConfig {
+            sample_rate: 1_000,
+            buffer_size: 64,
+            mix_layout: Some(SpeakerLayout::mono()),
+            ..Default::default()
+        };
+        let (tx, commands) = crossbeam_channel::bounded(1);
+        let mut audio = AudioState::new(tx, &config);
+        let voice = audio
+            .play(
+                &super::clip(),
+                &PlayOptions {
+                    looping: true,
+                    preset: Some(VoicePreset {
+                        effects: vec![DspEffectConfig::Gain { gain_db: -6.0206 }.into()],
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let old = audio.effect_handle(voice, 0).unwrap();
+        let mut engine = MixerEngine::new_from_config(&config);
+        engine.apply_command(commands.recv().unwrap()).unwrap();
+        Self {
+            audio,
+            engine,
+            commands,
+            voice,
+            old,
+        }
+    }
+
+    fn assert_original(&mut self) {
+        assert!(self.audio.effect(self.old).is_some());
+        assert_eq!(self.audio.effect_count(self.voice).unwrap(), 1);
+        let mut output = [0.0; 64];
+        self.engine.render(&mut output, 64, 1, 1_000);
+        assert!(output.iter().all(|value| (*value - 0.5).abs() < 1e-5));
+    }
+}
+
+fn preset(names: &[&str]) -> VoicePreset {
+    VoicePreset {
+        effects: names
+            .iter()
+            .map(|name| {
+                DspEffectConfig::ConvolutionReverb {
+                    ir: (*name).into(),
+                    mix: 1.0,
+                    gain_db: 0.0,
+                }
+                .into()
+            })
+            .collect(),
+        ..Default::default()
+    }
+}
+
+fn impulse() -> Handle<AudioClip> {
+    let handle = Handle::new(acacia_core::AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(AudioClip::buffered(
+        std::sync::Arc::from([0.25]),
+        1_000,
+        1,
+        1,
+        0.001,
+    ));
+    handle
+}
+
+#[test]
+fn missing_preset_assets_preserve_the_existing_chain_and_rendered_audio() {
+    let mut h = Harness::new();
+    h.audio
+        .apply_preset(h.voice, &preset(&["missing"]))
+        .unwrap();
+    assert!(h.commands.is_empty());
+    assert_eq!(
+        h.audio.preset_load_state(h.voice),
+        Some(&EffectLoadState::Loading)
+    );
+    h.assert_original();
+    h.audio
+        .update_impulse_responses(|_| Err(AudioError::Decode("missing asset".into())));
+    assert!(h.commands.is_empty());
+    assert!(
+        matches!(h.audio.preset_load_state(h.voice), Some(EffectLoadState::Failed(error)) if error.contains("missing asset"))
+    );
+    h.assert_original();
+}
+
+#[test]
+fn partial_preset_loading_installs_nothing_and_failure_releases_prepared_effects() {
+    let mut h = Harness::new();
+    let first = impulse();
+    let second = Handle::new(acacia_core::AssetId::new());
+    second.set_loading();
+    h.audio
+        .apply_preset(h.voice, &preset(&["first", "second"]))
+        .unwrap();
+    h.audio.update_impulse_responses(|name| {
+        Ok(if name == "first" {
+            first.clone()
+        } else {
+            second.clone()
+        })
+    });
+    assert!(h.commands.is_empty());
+    h.assert_original();
+    second.set_failed(std::sync::Arc::new(acacia_loader::AssetError::Deserialize(
+        "bad impulse".into(),
+    )));
+    h.audio
+        .update_impulse_responses(|_| panic!("resolved handles remain owned by the request"));
+    assert!(matches!(
+        h.audio.preset_load_state(h.voice),
+        Some(EffectLoadState::Failed(_))
+    ));
+    assert!(h.commands.is_empty());
+    h.assert_original();
+}
+
+#[test]
+fn prepared_preset_survives_queue_pressure_and_installs_in_one_command() {
+    let mut h = Harness::new();
+    h.audio.apply_preset(h.voice, &preset(&["room"])).unwrap();
+    h.audio.set_volume(h.voice, 1.0, Fade::NONE).unwrap();
+    let room = impulse();
+    h.audio.update_impulse_responses(|_| Ok(room.clone()));
+    assert_eq!(
+        h.audio.preset_load_state(h.voice),
+        Some(&EffectLoadState::Loading)
+    );
+    h.assert_original();
+    h.engine.apply_command(h.commands.recv().unwrap()).unwrap();
+    h.audio
+        .update_impulse_responses(|_| panic!("prepared effect must be retained for retry"));
+    assert_eq!(
+        h.audio.preset_load_state(h.voice),
+        Some(&EffectLoadState::Ready)
+    );
+    assert!(h.audio.effect(h.old).is_none());
+    let command = h.commands.recv().unwrap();
+    assert!(
+        matches!(&command, AudioCommand::SetVoicePreset { effects, .. } if effects.slots[0].is_some())
+    );
+    assert!(h.commands.is_empty());
+    let mut output = [0.0; 64];
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        h.engine.apply_command(command).unwrap();
+        h.engine.render(&mut output, 64, 1, 1_000);
+    });
+    assert_eq!(
+        operations,
+        crate::test_allocation::MemoryOperations::default()
+    );
+    for _ in 0..16 {
+        h.engine.render(&mut output, 64, 1, 1_000);
+    }
+    assert!(output.iter().all(|value| (*value - 0.25).abs() < 1e-4));
+}
+
+#[test]
+fn newer_presets_and_changed_effect_targets_cannot_install_stale_requests() {
+    let mut h = Harness::new();
+    h.audio.apply_preset(h.voice, &preset(&["old"])).unwrap();
+    h.audio
+        .apply_preset(h.voice, &VoicePreset::default())
+        .unwrap();
+    h.engine.apply_command(h.commands.recv().unwrap()).unwrap();
+    h.audio
+        .update_impulse_responses(|_| panic!("new preset cancels the old request"));
+    assert!(h.commands.is_empty());
+    assert_eq!(h.audio.effect_count(h.voice).unwrap(), 0);
+
+    h.audio.apply_preset(h.voice, &preset(&["room"])).unwrap();
+    h.audio
+        .add_effect(h.voice, &DspEffectConfig::Gain { gain_db: -6.0 })
+        .unwrap();
+    h.engine.apply_command(h.commands.recv().unwrap()).unwrap();
+    let current = h.audio.effect_handle(h.voice, 0).unwrap();
+    h.audio
+        .update_impulse_responses(|_| panic!("stale target is rejected before asset resolution"));
+    assert!(matches!(
+        h.audio.preset_load_state(h.voice),
+        Some(EffectLoadState::Failed(_))
+    ));
+    assert!(h.audio.effect(current).is_some());
+    assert!(h.commands.is_empty());
+}

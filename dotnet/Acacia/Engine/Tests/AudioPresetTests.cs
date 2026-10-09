@@ -6,6 +6,19 @@ namespace Acacia.Engine.Tests;
 public sealed class AudioPresetTests
 {
     [Fact]
+    public void PresetLoadingQueriesReportUnavailableNativeVoices()
+    {
+        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).PresetLoadState);
+        Assert.Throws<InvalidOperationException>(() => default(AudioVoice).PresetLoadError);
+        if (!NativeFfiFixture.IsAvailable("audio-preset-loading",
+                "acacia_audio_voice_get_preset_load_state", "acacia_audio_voice_get_preset_error"))
+            return;
+        var voice = new AudioVoice(1);
+        Assert.Throws<InvalidOperationException>(() => voice.PresetLoadState);
+        Assert.Throws<InvalidOperationException>(() => voice.PresetLoadError);
+    }
+
+    [Fact]
     public void EmptyModulatorSlotsPreserveTheIndicesOfLaterSlots()
     {
         var modulator = new AudioRandomModulator(0.25f, 0.5f, 2, 123) { Target = AudioModulationTarget.PlaybackRate };

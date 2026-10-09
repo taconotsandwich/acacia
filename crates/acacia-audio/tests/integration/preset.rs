@@ -181,3 +181,112 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
     })
     .expect("no world is bound");
 }
+
+#[cfg(feature = "convolution")]
+#[test]
+fn ffi_preset_loading_reports_failure_without_replacing_the_active_chain() {
+    let (mut world, rx) = audio_world();
+    let mut effect = FfiAudioEffectPreset {
+        parameters: std::ptr::null(),
+        parameter_count: 0,
+        impulse: std::ptr::null(),
+        impulse_length: 0,
+        kind: DspEffectKind::Gain as u8,
+        bypass: 0,
+    };
+    let mut preset = FfiAudioVoicePreset {
+        modulators: std::ptr::null(),
+        modulator_count: 0,
+        effects: &effect,
+        effect_count: 1,
+        sends: std::ptr::null(),
+        send_count: 0,
+    };
+    let voice = enter_world(&mut world, |scope| {
+        let voice = written(|out| {
+            // SAFETY: the spatializer name and the markers are null with zero
+            // lengths, and no preset is passed.
+            unsafe {
+                acacia_audio_play(
+                    make_audio_handle(),
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    None,
+                    None,
+                    None,
+                    out,
+                )
+            }
+        })
+        .unwrap();
+        rx.recv().unwrap();
+        // SAFETY: the effect array points at `effect` and every other
+        // count is zero.
+        let result = unsafe { acacia_audio_voice_apply_preset(voice, Some(&preset)) };
+        assert_eq!(result, StatusCode::Ok);
+        rx.recv().unwrap();
+        let blank = FfiAudioEffectHandle {
+            generation: 0,
+            target_id: 0,
+            slot: 0,
+            target_kind: 0,
+        };
+        let (status, handle) = kept(blank, |out| acacia_audio_voice_get_effect(voice, 0, out));
+        assert_eq!(status, StatusCode::Ok);
+        effect.kind = DspEffectKind::ConvolutionReverb as u8;
+        effect.impulse = b"missing".as_ptr();
+        effect.impulse_length = 7;
+        preset.effects = &effect;
+        // SAFETY: the effect array points at `effect`, whose impulse name
+        // is readable for 7 bytes, and every other count is zero.
+        let result = unsafe { acacia_audio_voice_apply_preset(voice, Some(&preset)) };
+        assert_eq!(result, StatusCode::Ok);
+        assert_eq!(acacia_audio_voice_get_preset_load_state(voice), 2);
+        assert!(rx.is_empty());
+        assert_eq!(acacia_audio_effect_get_param(handle, 0), 0.0);
+        scope.with_mut(|world| {
+            world
+                .resource_mut::<acacia_audio::AudioState>()
+                .update_impulse_responses(|_| {
+                    Err(acacia_audio::AudioError::Decode(
+                        "preset impulse missing".into(),
+                    ))
+                });
+        });
+        assert_eq!(acacia_audio_voice_get_preset_load_state(voice), 3);
+        assert_eq!(acacia_audio_effect_get_param(handle, 0), 0.0);
+        assert!(rx.is_empty());
+        // SAFETY: a null output with zero capacity only asks for the length.
+        let required =
+            unsafe { acacia_audio_voice_get_preset_error(voice, std::ptr::null_mut(), 0) };
+        assert!(required > 0);
+        let mut text = vec![0; required as usize];
+        // SAFETY: `text` is writable for `required` bytes.
+        let result =
+            unsafe { acacia_audio_voice_get_preset_error(voice, text.as_mut_ptr(), required) };
+        assert_eq!(result, required);
+        assert!(
+            std::str::from_utf8(&text)
+                .unwrap()
+                .contains("preset impulse missing")
+        );
+        preset.effect_count = 0;
+        // SAFETY: every count is zero, so no array is read.
+        let result = unsafe { acacia_audio_voice_apply_preset(voice, Some(&preset)) };
+        assert_eq!(result, StatusCode::Ok);
+        assert_eq!(acacia_audio_voice_get_preset_load_state(voice), 0);
+        // SAFETY: a null output with zero capacity only asks for the length.
+        let result = unsafe { acacia_audio_voice_get_preset_error(voice, std::ptr::null_mut(), 0) };
+        assert_eq!(result, 0);
+        voice
+    })
+    .expect("no world is bound");
+    assert_eq!(acacia_audio_voice_get_preset_load_state(voice), -1);
+    // SAFETY: a null output with zero capacity only asks for the length.
+    let result = unsafe { acacia_audio_voice_get_preset_error(voice, std::ptr::null_mut(), 0) };
+    assert_eq!(result, -1);
+}

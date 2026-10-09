@@ -1,4 +1,7 @@
-use super::AudioState;
+use super::{AudioState, TrackedVoice};
+
+#[cfg(feature = "convolution")]
+pub(super) mod loading;
 use crate::dsp::chain::{EffectChain, MAX_EFFECTS};
 use crate::mixer::control::EffectControl;
 use crate::voice::routing::{MAX_VOICE_SENDS, update_send};
@@ -87,36 +90,53 @@ impl AudioState {
         } else {
             None
         };
-        let prepared_now = time_stretch.is_some();
-        let effect_order = prepared.chain.order;
-        self.command_sink().send(AudioCommand::SetVoicePreset {
+        let mut application = PresetApplication {
+            prepared,
             time_stretch,
-            modulators: prepared.modulators,
-            voice_id: voice,
-            effects: prepared.chain,
-            sends: prepared.sends,
-        })?;
+        };
+        #[cfg(feature = "convolution")]
+        if preset.effects.iter().any(|effect| {
+            matches!(
+                effect.effect,
+                crate::DspEffectConfig::ConvolutionReverb { .. }
+            )
+        }) {
+            let load = loading::PresetLoad::new(
+                application,
+                preset,
+                &self.tracked_voices[&voice],
+                self.banks(),
+                &self.memory(),
+            )?;
+            self.tracked_voices
+                .get_mut(&voice)
+                .expect("validated voice")
+                .preset_load = load;
+            return Ok(());
+        }
+        let sender = self.command_sink();
         let tracked = self
             .tracked_voices
             .get_mut(&voice)
             .expect("validated voice");
-        tracked.effect_order = effect_order;
-        tracked.effects = prepared.controls;
-        tracked.time_stretch_prepared |= prepared_now;
-        tracked.modulators = prepared
-            .modulators
-            .map(|value| value.map(crate::voice::modulation::control::ModulatorSlot::new));
-        let automation = crate::voice::routing::remap_send_values(
-            &tracked.sends,
-            &prepared.sends,
-            &mut tracked.automation[2..],
-        );
-        for (track, next) in tracked.automation[2..].iter_mut().zip(automation) {
-            *track = next;
+        application.submit(voice, tracked, &sender)?;
+        #[cfg(feature = "convolution")]
+        {
+            tracked.preset_load = Default::default();
+            self.pending_voice_impulses
+                .retain(|(id, _), _| *id != voice.0);
         }
-        tracked.sends = prepared.sends;
-        self.queue_preset_impulses(voice, preset);
         Ok(())
+    }
+
+    #[cfg(not(feature = "convolution"))]
+    pub fn preset_load_state(
+        &self,
+        voice: VoiceId,
+    ) -> Option<&crate::mixer::control::EffectLoadState> {
+        self.tracked_voices
+            .get(&voice)
+            .map(|_| &crate::mixer::control::EffectLoadState::Ready)
     }
 
     pub(super) fn queue_preset_impulses(&mut self, voice: VoiceId, preset: &VoicePreset) {
@@ -130,6 +150,60 @@ impl AudioState {
         }
         #[cfg(not(feature = "convolution"))]
         let _ = (voice, preset);
+    }
+}
+
+struct PresetApplication {
+    prepared: PreparedPreset,
+    time_stretch: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
+}
+
+impl PresetApplication {
+    fn submit(
+        &mut self,
+        voice: VoiceId,
+        tracked: &mut TrackedVoice,
+        sender: &crate::state::command_sink::CommandSink,
+    ) -> Result<(), AudioError> {
+        let prepared_now = self.time_stretch.is_some();
+        let prepared = &mut self.prepared;
+        let order = prepared.chain.order;
+        let command = AudioCommand::SetVoicePreset {
+            time_stretch: self.time_stretch.take(),
+            modulators: prepared.modulators,
+            voice_id: voice,
+            effects: std::mem::take(&mut prepared.chain),
+            sends: prepared.sends,
+        };
+        if let Err(command) = sender.try_send(command) {
+            let AudioCommand::SetVoicePreset {
+                effects,
+                time_stretch,
+                ..
+            } = command
+            else {
+                unreachable!("refused command preserves its payload")
+            };
+            prepared.chain = effects;
+            self.time_stretch = time_stretch;
+            return Err(AudioError::CommandQueueFull);
+        }
+        tracked.effect_order = order;
+        tracked.effects = std::mem::take(&mut prepared.controls);
+        tracked.time_stretch_prepared |= prepared_now;
+        tracked.modulators = prepared
+            .modulators
+            .map(|value| value.map(crate::voice::modulation::control::ModulatorSlot::new));
+        let automation = crate::voice::routing::remap_send_values(
+            &tracked.sends,
+            &prepared.sends,
+            &mut tracked.automation[2..],
+        );
+        for (track, next) in tracked.automation[2..].iter_mut().zip(automation) {
+            *track = next;
+        }
+        tracked.sends = prepared.sends;
+        Ok(())
     }
 }
 

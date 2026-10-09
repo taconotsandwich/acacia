@@ -135,6 +135,21 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
                 assert_eq!(processors[field], true, "{field}: {processors}");
             }
             assert_eq!(processors["snapshot_overrides_verified"], true);
+            let presets = &result
+                .observations
+                .iter()
+                .find(|item| item.name == "managed_presets")
+                .expect("managed preset loading renders through the production runtime")
+                .value;
+            for field in [
+                "failure_preserves_audio",
+                "failure_preserves_handle",
+                "loading_preserves_audio",
+                "complete_chain_rendered",
+                "retired_handle_rejected",
+            ] {
+                assert_eq!(presets[field], true, "{field}: {presets}");
+            }
             let pressure = &result
                 .observations
                 .iter()
@@ -203,6 +218,7 @@ pub(super) fn add_to_project(project: &Path) {
             include_str!("ManagedOfflineAudio.cs"),
         ),
         ("Tests/WaveSamples.cs", include_str!("WaveSamples.cs")),
+        ("Tests/ManagedPresets.cs", include_str!("ManagedPresets.cs")),
         ("Tests/StreamProfile.cs", include_str!("StreamProfile.cs")),
         (
             "Tests/ManagedPcmBuffer.cs",

@@ -260,3 +260,45 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
         assert!(rx.is_empty());
     }
 }
+
+#[cfg(feature = "convolution")]
+#[path = "voice_preset/loading.rs"]
+mod loading;
+
+#[test]
+fn serialized_presets_create_independently_controlled_effect_chains() {
+    let serialized = serde_json::to_string(&preset(-6.0206)).unwrap();
+    let restored: VoicePreset = serde_json::from_str(&serialized).unwrap();
+    let config = AudioConfig {
+        sample_rate: 1_000,
+        mix_layout: Some(SpeakerLayout::mono()),
+        ..Default::default()
+    };
+    let (sender, commands) = crossbeam_channel::bounded(8);
+    let mut audio = AudioState::new(sender, &config);
+    let mut engine = MixerEngine::new_from_config(&config);
+    let options = PlayOptions {
+        looping: true,
+        preset: Some(restored),
+        ..Default::default()
+    };
+    let first = audio.play(&clip(), &options).unwrap();
+    let second = audio.play(&clip(), &options).unwrap();
+    let first_effect = audio.effect_handle(first, 0).unwrap();
+    let second_effect = audio.effect_handle(second, 0).unwrap();
+    audio.set_effect_param(first_effect, 0, -12.0412).unwrap();
+    assert_eq!(
+        audio
+            .effect_param(second_effect, 0)
+            .and_then(|value| value.float()),
+        Some(-6.0206)
+    );
+    for command in commands.try_iter() {
+        engine.apply_command(command).unwrap();
+    }
+    let mut output = [0.0; 4];
+    engine.render(&mut output, 4, 1, 1_000);
+    for sample in output {
+        assert!((sample - 1.125).abs() < 1e-5);
+    }
+}

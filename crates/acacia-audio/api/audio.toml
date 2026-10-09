@@ -943,6 +943,22 @@ params = [
     { name = "preset", type = "*const AudioVoicePreset" },
 ]
 
+[[functions]]
+name = "acacia_audio_voice_get_preset_load_state"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "voice", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_voice_get_preset_error"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
 [[types]]
 name = "AudioEffectHandle"
 kind = "struct"

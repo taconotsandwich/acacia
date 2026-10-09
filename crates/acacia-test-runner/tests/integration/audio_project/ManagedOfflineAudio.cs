@@ -119,7 +119,7 @@ public sealed class ManagedOfflineAudio
         });
     }
 
-    [AcaciaTest(Fixture = "assets/worlds/audio.acacia", MaxFrames = 120,
+    [AcaciaTest(Fixture = "assets/worlds/audio.acacia", MaxFrames = 160,
         Tags = new[] { "audio", "managed", "offline" })]
     public async Task OfflineRecording(TestContext test)
     {
@@ -152,6 +152,7 @@ public sealed class ManagedOfflineAudio
         ManagedPcmBuffer.Check(test, voice!.Value);
         BankResidency(test);
         await ManagedBankAssets.Check(test, voice!.Value);
+        await ManagedPresets.Check(test, voice!.Value);
     }
 
     private static void BankResidency(TestContext test)

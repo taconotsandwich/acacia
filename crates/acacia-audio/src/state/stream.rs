@@ -194,6 +194,8 @@ impl AudioState {
         self.tracked_voices.insert(
             voice_id,
             TrackedVoice {
+                #[cfg(feature = "convolution")]
+                preset_load: Default::default(),
                 reverb_level: 1.0,
                 position: std::sync::Mutex::new(None),
                 geometry: None,

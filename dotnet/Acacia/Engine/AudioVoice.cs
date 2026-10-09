@@ -209,6 +209,28 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
             "Audio voice preset application failed");
     }
 
+    public AudioEffectLoadState PresetLoadState
+    {
+        get
+        {
+            ThrowIfInvalid();
+            int state = NativeMethods.acacia_audio_voice_get_preset_load_state(Id.NativeValue);
+            if (state < 0 || state > (int)AudioEffectLoadState.Failed)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio voice preset state read failed"));
+            return (AudioEffectLoadState)state;
+        }
+    }
+
+    public string PresetLoadError
+    {
+        get
+        {
+            ThrowIfInvalid();
+            return AudioInterop.ReadText(Id.NativeValue, (voice, buffer, capacity) =>
+                NativeMethods.acacia_audio_voice_get_preset_error(voice, buffer, capacity));
+        }
+    }
+
     public void KeyOff()
     {
         ThrowIfInvalid();

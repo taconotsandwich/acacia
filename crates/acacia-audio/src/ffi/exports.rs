@@ -465,6 +465,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_audio_bus_add_effect,
         acacia_audio_voice_add_effect,
         acacia_audio_voice_apply_preset,
+        acacia_audio_voice_get_preset_load_state,
+        acacia_audio_voice_get_preset_error,
         acacia_audio_voice_set_send,
         acacia_audio_voice_get_send,
         acacia_audio_voice_remove_send,

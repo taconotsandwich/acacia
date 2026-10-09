@@ -53,7 +53,8 @@ impl From<DspEffectConfig> for EffectPreset {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct VoicePreset {
     pub effects: Vec<EffectPreset>,
     pub sends: Vec<VoiceSend>,

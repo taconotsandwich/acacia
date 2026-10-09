@@ -38,6 +38,8 @@ pub struct AudioSourceKey {
 
 /// Game-side facts about a playing voice that the mixer never reports back.
 pub(crate) struct TrackedVoice {
+    #[cfg(feature = "convolution")]
+    pub(crate) preset_load: preset::loading::PresetLoad,
     pub(crate) reverb_level: f32,
     pub(crate) position: std::sync::Mutex<Option<Vec3>>,
     pub(crate) geometry: Option<crate::geometry::GeometryVoice>,

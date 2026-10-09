@@ -2731,6 +2731,8 @@ acacia_status_code acacia_audio_automation_add_point(const acacia_audio_automati
 acacia_status_code acacia_audio_automation_remove_points(const acacia_audio_automation_target* target, uint64_t id, uint64_t first, uint64_t last);
 acacia_status_code acacia_audio_automation_cancel(const acacia_audio_automation_target* target, uint64_t id);
 acacia_status_code acacia_audio_voice_apply_preset(uint32_t voice, const acacia_audio_voice_preset* preset);
+int32_t acacia_audio_voice_get_preset_load_state(uint32_t voice);
+int32_t acacia_audio_voice_get_preset_error(uint32_t voice, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_bus_get_effect(uint32_t bus, uint32_t slot, acacia_audio_effect_handle* out);
 acacia_status_code acacia_audio_clip_generated(uint8_t waveform, double hz, double seconds, uint32_t sample_rate, uint8_t* out_id, uint64_t* out_handle);
 acacia_status_code acacia_audio_voice_monitor_acquire(uint32_t voice_id, uint64_t* out);
