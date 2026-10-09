@@ -8,7 +8,7 @@ internal static class ManagedPresets
         AudioBank bank = AudioBanks.Create("managed-presets");
         using var impulse = AudioClipAsset.Buffered([0.25f], channels: 1);
         try {
-            voice.ApplyPreset(new AudioVoicePreset {
+            voice.ApplyPreset(new AudioPreset {
                 Effects = [new AudioEffectPreset(AudioEffectType.Gain) {
                     Parameters = [new AudioEffectParameter(0, -6.0206f)],
                 }],
@@ -38,6 +38,7 @@ internal static class ManagedPresets
             catch (InvalidOperationException) { oldHandleRejected = true; }
             Expect.True(oldHandleRejected);
             await InitialPlayback(test, voice, bank.AssetReference("room"));
+            await BusPlayback(test, voice, bank.AssetReference("room"));
             test.Observe("managed_presets", new Dictionary<string, object?> {
                 ["failure_preserves_audio"] = true,
                 ["failure_preserves_handle"] = true,
@@ -47,10 +48,13 @@ internal static class ManagedPresets
                 ["initial_silence"] = true,
                 ["initial_position_preserved"] = true,
                 ["initial_chain_rendered"] = true,
+                ["bus_failure_preserves_audio_and_handle"] = true,
+                ["bus_loading_preserves_audio"] = true,
+                ["bus_complete_chain_rendered"] = true,
             });
         }
         finally {
-            voice.ApplyPreset(new AudioVoicePreset());
+            voice.ApplyPreset(new AudioPreset());
             Audio.Render(256);
             bank.Unload();
         }
@@ -85,12 +89,58 @@ internal static class ManagedPresets
         }
     }
 
-    private static AudioVoicePreset Convolution(string key) => new() {
+    private static AudioPreset Convolution(string key) => new() {
         Effects = [new AudioEffectPreset(AudioEffectType.ConvolutionReverb) {
             ImpulseResponse = key,
             Parameters = [new AudioEffectParameter(0, 1), new AudioEffectParameter(1, 0)],
         }],
     };
+
+    private static async Task BusPlayback(TestContext test, AudioVoice voice, string key)
+    {
+        voice.ApplyPreset(new AudioPreset());
+        Audio.Render(256);
+        AudioBus bus = AudioMixer.MasterBus;
+        try {
+            bus.ApplyPreset(new AudioPreset {
+                Effects = [new AudioEffectPreset(AudioEffectType.Gain) {
+                    Parameters = [new AudioEffectParameter(0, -6.0206f)],
+                }],
+            });
+            AudioEffect old = bus.GetEffect(0);
+            Signal(Audio.Render(64), 0.5);
+            bus.ApplyPreset(Convolution("project://assets/audio/missing-bus-preset-impulse.wav"));
+            Expect.Equal(AudioEffectLoadState.Loading, bus.PresetLoadState);
+            Signal(Audio.Render(64), 0.5);
+            await FinishLoading(test, bus);
+            Expect.Equal(AudioEffectLoadState.Failed, bus.PresetLoadState);
+            Expect.True(bus.PresetLoadError.Length > 0);
+            Expect.Near(-6.0206, old.GetParameter(0), 0.00001);
+            Signal(Audio.Render(64), 0.5);
+            bus.ApplyPreset(Convolution(key));
+            Signal(Audio.Render(64), 0.5);
+            await FinishLoading(test, bus);
+            Expect.Equal(AudioEffectLoadState.Ready, bus.PresetLoadState);
+            Expect.Equal("", bus.PresetLoadError);
+            Audio.Render(4096);
+            Signal(Audio.Render(64), 0.25);
+            bool retired = false;
+            try { old.GetParameter(0); }
+            catch (InvalidOperationException) { retired = true; }
+            Expect.True(retired);
+        }
+        finally {
+            bus.ApplyPreset(new AudioPreset());
+            Audio.Render(256);
+        }
+    }
+
+    private static async Task FinishLoading(TestContext test, AudioBus bus)
+    {
+        for (int frame = 0; frame < 16 && bus.PresetLoadState == AudioEffectLoadState.Loading; frame++)
+            await test.Wait.Frames(1);
+        Expect.True(bus.PresetLoadState != AudioEffectLoadState.Loading);
+    }
 
     private static async Task FinishLoading(TestContext test, AudioVoice voice)
     {

@@ -1,6 +1,81 @@
 use super::*;
 
 #[test]
+fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
+    let config = AudioConfig {
+        buffer_size: 64,
+        physical_voices: 4,
+        virtual_voices: 4,
+        buses: ["dry", "wet"]
+            .into_iter()
+            .map(|name| crate::config::BusConfig {
+                name: name.into(),
+                ..Default::default()
+            })
+            .collect(),
+        ..Default::default()
+    };
+    let mut run = Run::configured(config.clone());
+    let mut mixer = AudioMixer::new(&run.audio, &config).unwrap();
+    let dry = mixer.find_bus("dry").unwrap();
+    let wet = mixer.find_bus("wet").unwrap();
+    let capture = run.audio.capture_commands(Default::default()).unwrap();
+    run.audio
+        .play(
+            &clip(),
+            &PlayOptions {
+                bus: dry,
+                ..looping()
+            },
+        )
+        .unwrap();
+    run.render(39);
+    mixer
+        .apply_preset(
+            dry,
+            &AudioPreset {
+                effects: vec![
+                    DspEffectConfig::Delay {
+                        time_ms: 1.0,
+                        feedback: 0.3,
+                        mix: 0.5,
+                    }
+                    .into(),
+                ],
+                sends: vec![VoiceSend {
+                    bus: wet,
+                    level: 0.25,
+                    tap: SendTap::PostFader,
+                }],
+                modulators: vec![Some(Modulator::volume(ModulatorSource::Random {
+                    seed: 913,
+                    rate_hz: 31.0,
+                    min: 0.2,
+                    max: 0.8,
+                }))],
+            },
+        )
+        .unwrap();
+    run.render(739);
+    mixer.apply_preset(dry, &AudioPreset::default()).unwrap();
+    run.render(271);
+    capture.stop();
+    let log = capture.snapshot();
+    assert_eq!(log.status.unavailable, 0);
+    assert_eq!(replay(log.clone(), &[3, 61, 103]), run.samples);
+    let mut invalid = log;
+    for record in &mut invalid.commands {
+        if let RecordedAudioCommand::Prepared { command } = &mut record.command
+            && let RecordedPreparedCommand::SetBusPreset { send_capacity, .. } = command.as_mut()
+        {
+            *send_capacity = usize::MAX;
+            break;
+        }
+    }
+    assert!(AudioCommandReplay::new(invalid, &AudioMemory::default()).is_err());
+}
+
+#[test]
 fn replay_effect_preparation_uses_supplied_memory_and_releases_refused_work() {
     use crate::dsp::chain::PreparedEffect;
     let source_memory = crate::AudioMemory::default();
@@ -80,7 +155,7 @@ fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edit
             .play(
                 &clip(),
                 &PlayOptions {
-                    preset: Some(VoicePreset {
+                    preset: Some(AudioPreset {
                         effects: vec![config.clone().into()],
                         ..Default::default()
                     }),
@@ -159,7 +234,7 @@ fn command_capture_replay_preserves_preset_replacement_and_sparse_chain_order() 
         .unwrap();
     let voice = run.audio.play(&clip(), &looping()).unwrap();
     run.render(128);
-    let preset = VoicePreset {
+    let preset = AudioPreset {
         effects: configs.iter().cloned().map(EffectPreset::from).collect(),
         ..Default::default()
     };
@@ -168,7 +243,7 @@ fn command_capture_replay_preserves_preset_replacement_and_sparse_chain_order() 
     run.audio.move_effect(effect, 0).unwrap();
     run.render(193);
     run.audio
-        .apply_preset(voice, &VoicePreset::default())
+        .apply_preset(voice, &AudioPreset::default())
         .unwrap();
     run.render(97);
     capture.stop();

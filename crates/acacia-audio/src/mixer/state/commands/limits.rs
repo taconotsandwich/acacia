@@ -2,6 +2,18 @@ use super::*;
 
 impl MixerEngine {
     pub(super) fn command_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
+        if let AudioCommand::SetBusPreset {
+            modulators,
+            retired_sends,
+            ..
+        } = command
+        {
+            return retired_sends.len() != self.graph.send_automation.len()
+                || modulators
+                    .iter()
+                    .flatten()
+                    .any(|modulator| modulator.validate_bus().is_err());
+        }
         if let AudioCommand::SetVoiceReverbLevel { level, .. } = command {
             return !level.is_finite() || *level < 0.0;
         }

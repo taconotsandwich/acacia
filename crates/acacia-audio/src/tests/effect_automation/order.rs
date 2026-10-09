@@ -252,7 +252,7 @@ fn effect_order_preset_installation_resets_order_and_retires_old_handles() {
     h.audio
         .apply_preset(
             h.voice,
-            &VoicePreset {
+            &AudioPreset {
                 effects: vec![
                     DspEffectConfig::Gain { gain_db: -6.0 }.into(),
                     DspEffectConfig::Gain { gain_db: 0.0 }.into(),

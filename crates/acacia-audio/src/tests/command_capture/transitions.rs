@@ -109,7 +109,7 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
                 transpose_semitones: 1.5,
                 quality: TimeStretchQuality::LowLatency,
             },
-            preset: Some(VoicePreset {
+            preset: Some(AudioPreset {
                 effects: vec![
                     DspEffectConfig::Tremolo {
                         rate_hz: 5.0,

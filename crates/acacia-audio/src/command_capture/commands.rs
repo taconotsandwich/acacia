@@ -190,6 +190,7 @@ fn unavailable_kind(command: &AudioCommand) -> &'static str {
         AudioCommand::ControlVoiceModulator { .. } => "control_voice_modulator",
         AudioCommand::SetBusSnapshot { .. } => "set_bus_snapshot",
         AudioCommand::SetVoicePreset { .. } => "set_voice_preset",
+        AudioCommand::SetBusPreset { .. } => "set_bus_preset",
         AudioCommand::SetReverbZones(_) => "set_reverb_zones",
         AudioCommand::SetVoiceEffect { .. } => "set_voice_effect",
         AudioCommand::SetVoiceAnalyzer { .. } => "set_voice_analyzer",

@@ -240,6 +240,28 @@ public sealed class AudioBus : IEquatable<AudioBus>
             preFader ? (byte)1 : (byte)0), "Audio send change failed");
     }
 
+    public void ApplyPreset(AudioPreset preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        using var scope = new AudioPresetScope(preset);
+        AudioInterop.Check(NativeMethods.acacia_audio_bus_apply_preset(Id.Value, scope.Pointer),
+            "Audio bus preset application failed");
+    }
+
+    public AudioEffectLoadState PresetLoadState
+    {
+        get
+        {
+            int state = NativeMethods.acacia_audio_bus_get_preset_load_state(Id.Value);
+            if (state < 0 || state > (int)AudioEffectLoadState.Failed)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio bus preset state read failed"));
+            return (AudioEffectLoadState)state;
+        }
+    }
+
+    public string PresetLoadError => AudioInterop.ReadText(Id.Value, (bus, buffer, capacity) =>
+        NativeMethods.acacia_audio_bus_get_preset_error(bus, buffer, capacity));
+
     public float GetSend(AudioBus target, bool preFader = false)
     {
         ArgumentNullException.ThrowIfNull(target);

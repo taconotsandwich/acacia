@@ -283,7 +283,7 @@ pub struct FfiAudioVoiceSend {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioVoicePreset {
+pub struct FfiAudioPreset {
     pub effects: *const FfiAudioEffectPreset,
     pub sends: *const FfiAudioVoiceSend,
     pub effect_count: u32,

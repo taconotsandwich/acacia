@@ -3,7 +3,7 @@ use super::*;
 fn options() -> PlayOptions {
     PlayOptions {
         looping: true,
-        preset: Some(VoicePreset {
+        preset: Some(AudioPreset {
             effects: vec![
                 DspEffectConfig::ConvolutionReverb {
                     ir: "room".into(),

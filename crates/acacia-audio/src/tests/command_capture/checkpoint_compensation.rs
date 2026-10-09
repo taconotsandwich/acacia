@@ -44,7 +44,7 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
                 &PlayOptions {
                     bus: BusId(41),
                     looping: true,
-                    preset: Some(VoicePreset {
+                    preset: Some(AudioPreset {
                         effects: vec![
                             DspEffectConfig::Limiter {
                                 ceiling_db: -6.0,

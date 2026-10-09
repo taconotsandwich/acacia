@@ -25,7 +25,7 @@ fn options(names: &[&str]) -> PlayOptions {
     PlayOptions {
         looping: true,
         marker_positions: vec![0.001],
-        preset: Some(VoicePreset {
+        preset: Some(AudioPreset {
             effects: names
                 .iter()
                 .map(|name| {

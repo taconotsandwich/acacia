@@ -63,7 +63,7 @@ fn effect_recipe_refuses_before_construction_and_releases_partial_chain() {
 
 #[test]
 fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
-    use crate::{AudioConfig, AudioMixer, AudioState, BusId, PlayOptions, VoicePreset};
+    use crate::{AudioConfig, AudioMixer, AudioPreset, AudioState, BusId, PlayOptions};
     let config = AudioConfig {
         buffer_size: 8,
         physical_voices: 1,
@@ -88,7 +88,7 @@ fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
     let memory = state.memory();
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
-    let preset = VoicePreset {
+    let preset = AudioPreset {
         effects: vec![gain().into()],
         ..Default::default()
     };

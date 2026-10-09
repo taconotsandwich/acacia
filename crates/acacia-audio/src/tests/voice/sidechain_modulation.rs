@@ -92,7 +92,7 @@ impl Harness {
 
 fn options(target: ModulationTarget, source: ModulatorSource) -> PlayOptions {
     PlayOptions {
-        preset: Some(VoicePreset {
+        preset: Some(AudioPreset {
             modulators: vec![Some(Modulator {
                 target,
                 source,

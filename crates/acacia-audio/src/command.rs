@@ -427,6 +427,13 @@ pub enum AudioCommand {
         slot: usize,
         bypass: bool,
     },
+    SetBusPreset {
+        bus: BusId,
+        effects: crate::dsp::chain::EffectChain,
+        sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+        modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
+        retired_sends: crate::memory::buffer::DspBuffer<crate::AutomationCurve>,
+    },
     SetBusEffect {
         bus: BusId,
         slot: usize,

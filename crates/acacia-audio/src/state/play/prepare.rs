@@ -210,18 +210,15 @@ impl AudioState {
             options
                 .preset
                 .as_ref()
-                .unwrap_or(&crate::VoicePreset::default()),
+                .unwrap_or(&crate::AudioPreset::default()),
         )?;
         #[cfg(feature = "convolution")]
         let (preset, pending_preset) = if options
             .preset
             .as_ref()
-            .is_some_and(crate::state::preset::needs_assets)
+            .is_some_and(crate::preset::needs_assets)
         {
-            (
-                crate::state::preset::PreparedPreset::default(),
-                Some(preset),
-            )
+            (crate::preset::PreparedPreset::default(), Some(preset))
         } else {
             (preset, None)
         };

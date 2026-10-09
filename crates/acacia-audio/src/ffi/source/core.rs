@@ -138,7 +138,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     asset_handle: u64,
     options: In<'_, FfiAudioPlayOptions>,
     spatializer: &[u8],
-    preset: Option<crate::VoicePreset>,
+    preset: Option<crate::AudioPreset>,
     markers: &[f32],
     concurrency: crate::ConcurrencyOptions,
     mix_matrix: Option<crate::ChannelMixMatrix>,

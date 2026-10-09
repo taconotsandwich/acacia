@@ -1,9 +1,13 @@
 use super::*;
 use crate::AudioCommand;
 
+#[path = "bus_preset.rs"]
+mod bus_preset;
+
 impl MixerEngine {
     pub(super) fn apply_effect_command(&mut self, command: AudioCommand) {
         match command {
+            command @ AudioCommand::SetBusPreset { .. } => self.apply_bus_preset(command),
             AudioCommand::MoveEffect {
                 target,
                 slot,

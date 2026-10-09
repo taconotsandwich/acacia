@@ -94,7 +94,7 @@ pub(crate) unsafe fn marker_positions<'a>(
 pub(crate) fn resolve_play_options(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer: &[u8],
-    preset: Option<crate::VoicePreset>,
+    preset: Option<crate::AudioPreset>,
     markers: &[f32],
     concurrency: crate::ConcurrencyOptions,
     mix_matrix: Option<crate::ChannelMixMatrix>,

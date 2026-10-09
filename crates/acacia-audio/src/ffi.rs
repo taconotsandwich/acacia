@@ -67,8 +67,9 @@ pub use bus_cost::*;
 mod preset;
 pub use automation::*;
 pub use preset::{
-    acacia_audio_voice_apply_preset, acacia_audio_voice_get_preset_error,
-    acacia_audio_voice_get_preset_load_state,
+    acacia_audio_bus_apply_preset, acacia_audio_bus_get_preset_error,
+    acacia_audio_bus_get_preset_load_state, acacia_audio_voice_apply_preset,
+    acacia_audio_voice_get_preset_error, acacia_audio_voice_get_preset_load_state,
 };
 mod routing;
 pub use routing::*;

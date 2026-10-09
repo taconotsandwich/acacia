@@ -6,7 +6,7 @@ use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::handle_ids::alloc_handle;
 use acacia_scripting_core::{
     FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioGraphClip, FfiAudioMixMatrix,
-    FfiAudioVoicePreset, StatusCode,
+    FfiAudioPreset, StatusCode,
 };
 
 use super::{FfiAudioPlayOptions, status_from_audio_error, value};
@@ -139,7 +139,7 @@ struct Playback<'a> {
     options: In<'a, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
-    preset: In<'a, FfiAudioVoicePreset>,
+    preset: In<'a, FfiAudioPreset>,
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'a, FfiAudioConcurrencyOptions>,
@@ -250,7 +250,7 @@ pub unsafe extern "C" fn acacia_audio_play_source_graph(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
-    preset: In<'_, FfiAudioVoicePreset>,
+    preset: In<'_, FfiAudioPreset>,
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
@@ -285,7 +285,7 @@ pub unsafe extern "C" fn acacia_audio_play_source_graph_at(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
-    preset: In<'_, FfiAudioVoicePreset>,
+    preset: In<'_, FfiAudioPreset>,
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
@@ -356,7 +356,7 @@ pub unsafe extern "C" fn acacia_audio_play_source_graph_attached(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
-    preset: In<'_, FfiAudioVoicePreset>,
+    preset: In<'_, FfiAudioPreset>,
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,

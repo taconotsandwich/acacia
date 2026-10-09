@@ -5,7 +5,7 @@ use crate::{AudioState, Placement, PlayOptions, VoiceId};
 use acacia_scripting_core::abi::In;
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{
-    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioVoicePreset,
+    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioPreset,
     FfiEntity, FfiMidiSamplerOptions, FfiMidiSamplerStatus,
 };
 use types::{resolve_sampler_options, sampler_options_info, sampler_status_info};
@@ -19,7 +19,7 @@ struct Playback<'a> {
     options: In<'a, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
-    preset: In<'a, FfiAudioVoicePreset>,
+    preset: In<'a, FfiAudioPreset>,
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'a, FfiAudioConcurrencyOptions>,
@@ -136,7 +136,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
-    preset: In<'_, FfiAudioVoicePreset>,
+    preset: In<'_, FfiAudioPreset>,
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
@@ -173,7 +173,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi_at(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
-    preset: In<'_, FfiAudioVoicePreset>,
+    preset: In<'_, FfiAudioPreset>,
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
@@ -248,7 +248,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi_attached(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
-    preset: In<'_, FfiAudioVoicePreset>,
+    preset: In<'_, FfiAudioPreset>,
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,

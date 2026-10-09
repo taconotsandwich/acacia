@@ -259,7 +259,7 @@ internal struct FfiAudioVoiceSend
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAudioVoicePreset
+internal struct FfiAudioPreset
 {
     public IntPtr Effects;
     public IntPtr Sends;

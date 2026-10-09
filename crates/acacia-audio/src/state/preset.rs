@@ -2,94 +2,40 @@ use super::{AudioState, TrackedVoice};
 
 #[cfg(feature = "convolution")]
 pub(super) mod loading;
-use crate::dsp::chain::{EffectChain, MAX_EFFECTS};
-use crate::mixer::control::EffectControl;
-use crate::voice::routing::{MAX_VOICE_SENDS, update_send};
-use crate::{AudioCommand, AudioError, VoiceId, VoicePreset, VoiceSend};
-
-pub(super) struct PreparedPreset {
-    pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
-    pub chain: EffectChain,
-    pub controls: [Option<EffectControl>; MAX_EFFECTS],
-    pub sends: [Option<VoiceSend>; MAX_VOICE_SENDS],
-}
-
-impl Default for PreparedPreset {
-    fn default() -> Self {
-        Self {
-            modulators: [None; crate::MAX_MODULATORS],
-            chain: EffectChain::default(),
-            controls: std::array::from_fn(|_| None),
-            sends: [None; MAX_VOICE_SENDS],
-        }
-    }
-}
-
+use crate::preset::PreparedPreset;
 #[cfg(feature = "convolution")]
-pub(in crate::state) fn needs_assets(preset: &VoicePreset) -> bool {
-    preset.effects.iter().any(|effect| {
-        matches!(
-            effect.effect,
-            crate::DspEffectConfig::ConvolutionReverb { .. }
-        )
-    })
-}
+use crate::preset::needs_assets;
+use crate::{AudioCommand, AudioError, AudioPreset, VoiceId};
 
 impl AudioState {
     pub(super) fn prepare_voice_preset(
         &self,
-        preset: &VoicePreset,
+        preset: &AudioPreset,
     ) -> Result<PreparedPreset, AudioError> {
-        if preset.effects.len() > MAX_EFFECTS
-            || preset.sends.len() > MAX_VOICE_SENDS
-            || preset.modulators.len() > crate::MAX_MODULATORS
-        {
-            return Err(AudioError::InvalidParameter {
-                name: "voice preset",
-                reason: "at most eight effects, eight sends and eight modulators are supported",
-            });
-        }
-        let mut prepared = PreparedPreset::default();
-        for (slot, modulator) in preset.modulators.iter().enumerate() {
-            if let Some(modulator) = modulator {
-                modulator.validate()?;
-                modulator.validate_custom_target(|_| None)?;
-            }
-            prepared.modulators[slot] = *modulator;
-        }
-        if !preset.sends.is_empty() {
-            crate::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
-                for send in &preset.sends {
-                    if layout.index(send.bus).is_none() {
-                        return Err(AudioError::InvalidBus(send.bus.0.to_string()));
-                    }
-                    update_send(&mut prepared.sends, *send)?;
-                }
-                Ok(())
-            })?;
-        }
         let (limits, rate) = self.effect_format();
-        for (slot, preset) in preset.effects.iter().enumerate() {
-            let values = preset.parameter_values()?;
-            let mut effect = crate::dsp::chain::PreparedEffect::from_config(
-                &preset.effect,
-                limits,
-                rate,
-                &self.memory(),
-            )?;
-            for (index, value) in values.into_iter().enumerate() {
-                effect.set_param(index, value.into());
-            }
-            let mut control = EffectControl::from_effect(effect.effect(), &self.memory())?;
-            control.bypass = preset.bypass;
-            prepared.controls[slot] = Some(control);
-            prepared.chain.install(slot, Some(effect));
-            prepared.chain.bypass[slot] = preset.bypass;
-        }
-        Ok(prepared)
+        PreparedPreset::new(
+            preset,
+            limits,
+            rate,
+            &self.memory(),
+            |modulator| modulator.validate(),
+            |sends| {
+                if sends.is_empty() {
+                    return Ok(());
+                }
+                crate::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
+                    for send in sends {
+                        if layout.index(send.bus).is_none() {
+                            return Err(AudioError::InvalidBus(send.bus.0.to_string()));
+                        }
+                    }
+                    Ok(())
+                })
+            },
+        )
     }
 
-    pub fn apply_preset(&mut self, voice: VoiceId, preset: &VoicePreset) -> Result<(), AudioError> {
+    pub fn apply_preset(&mut self, voice: VoiceId, preset: &AudioPreset) -> Result<(), AudioError> {
         if self
             .tracked_voices
             .get(&voice)

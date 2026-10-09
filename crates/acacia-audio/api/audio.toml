@@ -452,7 +452,7 @@ params = [
     { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
-    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "preset", type = "*const AudioPreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
@@ -471,7 +471,7 @@ params = [
     { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
-    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "preset", type = "*const AudioPreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
@@ -494,7 +494,7 @@ params = [
     { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
-    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "preset", type = "*const AudioPreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
@@ -574,7 +574,7 @@ params = [
     { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
-    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "preset", type = "*const AudioPreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
@@ -593,7 +593,7 @@ params = [
     { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
-    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "preset", type = "*const AudioPreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
@@ -616,7 +616,7 @@ params = [
     { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
-    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "preset", type = "*const AudioPreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
@@ -920,11 +920,11 @@ fields = [
 ]
 
 [[types]]
-name = "AudioVoicePreset"
+name = "AudioPreset"
 web_borrows = [{ pointer = "effects", length = "effect_count" }, { pointer = "sends", length = "send_count" }, { pointer = "modulators", length = "modulator_count" }]
 kind = "struct"
 generate_ffi = true
-csharp_name = "FfiAudioVoicePreset"
+csharp_name = "FfiAudioPreset"
 fields = [
     { name = "effects", type = "*const AudioEffectPreset" },
     { name = "sends", type = "*const AudioVoiceSend" },
@@ -940,7 +940,7 @@ package = "acacia-audio"
 returns = "StatusCode"
 params = [
     { name = "voice", type = "u32" },
-    { name = "preset", type = "*const AudioVoicePreset" },
+    { name = "preset", type = "*const AudioPreset" },
 ]
 
 [[functions]]
@@ -948,6 +948,31 @@ name = "acacia_audio_voice_get_preset_load_state"
 package = "acacia-audio"
 returns = "i32"
 params = [{ name = "voice", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_bus_apply_preset"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "preset", type = "*const AudioPreset" },
+]
+
+[[functions]]
+name = "acacia_audio_bus_get_preset_load_state"
+package = "acacia-audio"
+returns = "i32"
+params = [{ name = "bus", type = "u32" }]
+
+[[functions]]
+name = "acacia_audio_bus_get_preset_error"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "bus", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
 
 [[functions]]
 name = "acacia_audio_voice_get_preset_error"
@@ -4675,7 +4700,7 @@ params = [
     { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
-    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "preset", type = "*const AudioPreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
@@ -4693,7 +4718,7 @@ params = [
     { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
-    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "preset", type = "*const AudioPreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
@@ -4715,7 +4740,7 @@ params = [
     { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
     { name = "spatializer_ptr", type = "*const u8" },
     { name = "spatializer_len", type = "u32" },
-    { name = "preset", type = "*const AudioVoicePreset", web_single_value = true },
+    { name = "preset", type = "*const AudioPreset", web_single_value = true },
     { name = "markers_ptr", type = "*const f32" },
     { name = "markers_len", type = "u32" },
     { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },

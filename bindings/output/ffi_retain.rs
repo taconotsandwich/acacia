@@ -177,6 +177,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_add_processor();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_apply_preset();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_clear_sidechain();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_get_effect();
@@ -186,6 +188,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_bus_get_effect_latency_frames();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_get_modulator();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_get_preset_error();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_bus_get_preset_load_state();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_bus_get_send();
         #[cfg(feature = "acacia-audio")]
@@ -3389,6 +3395,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_add_processor as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_apply_preset as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_clear_sidechain as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_get_effect as *const () as usize);
@@ -3398,6 +3406,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_bus_get_effect_latency_frames as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_get_modulator as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_get_preset_error as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_bus_get_preset_load_state as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_bus_get_send as *const () as usize);
     #[cfg(feature = "acacia-audio")]

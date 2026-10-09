@@ -55,7 +55,7 @@ impl From<DspEffectConfig> for EffectPreset {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct VoicePreset {
+pub struct AudioPreset {
     pub effects: Vec<EffectPreset>,
     pub sends: Vec<VoiceSend>,
     /// Slots in order; `None` preserves an empty slot without shifting later slots.

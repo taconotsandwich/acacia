@@ -1,8 +1,8 @@
 use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::*;
 
-fn preset(gain: f32) -> VoicePreset {
-    VoicePreset {
+fn preset(gain: f32) -> AudioPreset {
+    AudioPreset {
         modulators: Vec::new(),
         effects: vec![EffectPreset {
             effect: DspEffectConfig::Gain { gain_db: 0.0 },
@@ -38,7 +38,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
         min: 0.0,
         max: 1.0,
     });
-    let preset = VoicePreset {
+    let preset = AudioPreset {
         modulators: vec![Some(modulator)],
         ..Default::default()
     };
@@ -70,7 +70,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(output, [0.0, 0.1, 0.2, 0.3]);
         audio.apply_preset(voice, &preset).unwrap();
-        assert!(audio.apply_preset(voice, &VoicePreset::default()).is_err());
+        assert!(audio.apply_preset(voice, &AudioPreset::default()).is_err());
         assert_eq!(
             audio
                 .modulator_handle(voice, 0)
@@ -80,7 +80,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
         );
     }
     engine.apply_command(rx.recv().unwrap()).unwrap();
-    audio.apply_preset(voice, &VoicePreset::default()).unwrap();
+    audio.apply_preset(voice, &AudioPreset::default()).unwrap();
     engine.apply_command(rx.recv().unwrap()).unwrap();
     engine.render(&mut output, 4, 1, 1000);
     assert_eq!(output, [1.0; 4]);
@@ -101,7 +101,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
             release: 0.0,
         }))],
     ] {
-        let invalid = VoicePreset {
+        let invalid = AudioPreset {
             modulators,
             ..Default::default()
         };
@@ -169,7 +169,7 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
     let replacement = audio.effect_handle(voice, 0).unwrap();
     assert_ne!(old.generation, replacement.generation);
     assert!(matches!(
-        audio.apply_preset(voice, &VoicePreset::default()),
+        audio.apply_preset(voice, &AudioPreset::default()),
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(
@@ -188,7 +188,7 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
         assert!((sample - 0.375).abs() < 1e-5);
     }
     assert_eq!(engine.drain_reclaims(), 1);
-    audio.apply_preset(voice, &VoicePreset::default()).unwrap();
+    audio.apply_preset(voice, &AudioPreset::default()).unwrap();
     engine.apply_command(rx.recv().unwrap()).unwrap();
     engine.render(&mut output, 4, 1, 1_000);
     assert_eq!(output, [1.0; 4]);
@@ -217,11 +217,11 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
     rx.recv().unwrap();
     let handle = audio.effect_handle(voice, 0).unwrap();
     for invalid in [
-        VoicePreset {
+        AudioPreset {
             effects: vec![DspEffectConfig::Gain { gain_db: 0.0 }.into(); 9],
             ..Default::default()
         },
-        VoicePreset {
+        AudioPreset {
             effects: vec![EffectPreset {
                 effect: DspEffectConfig::Gain { gain_db: 0.0 },
                 parameters: vec![(999, 0.0)],
@@ -230,7 +230,7 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
             ..Default::default()
         },
         preset(f32::NAN),
-        VoicePreset {
+        AudioPreset {
             sends: vec![VoiceSend {
                 bus: BusId(999),
                 level: 1.0,
@@ -268,7 +268,7 @@ mod loading;
 #[test]
 fn serialized_presets_create_independently_controlled_effect_chains() {
     let serialized = serde_json::to_string(&preset(-6.0206)).unwrap();
-    let restored: VoicePreset = serde_json::from_str(&serialized).unwrap();
+    let restored: AudioPreset = serde_json::from_str(&serialized).unwrap();
     let config = AudioConfig {
         sample_rate: 1_000,
         mix_layout: Some(SpeakerLayout::mono()),

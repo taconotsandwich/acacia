@@ -28,7 +28,7 @@ impl Fixture {
         capacity: usize,
         start: u64,
         length: usize,
-        preset: Option<VoicePreset>,
+        preset: Option<AudioPreset>,
     ) -> Self {
         let config = AudioConfig {
             sample_rate: RATE,

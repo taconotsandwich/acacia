@@ -24,7 +24,7 @@ pub struct PlayOptions {
     pub mix_matrix: Option<crate::ChannelMixMatrix>,
     pub concurrency: crate::ConcurrencyOptions,
     pub time_stretch: crate::TimeStretchOptions,
-    pub preset: Option<crate::VoicePreset>,
+    pub preset: Option<crate::AudioPreset>,
     pub spatializer: Option<String>,
     pub listeners: crate::ListenerSelection,
     pub bus: BusId,

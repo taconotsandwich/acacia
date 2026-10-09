@@ -25,7 +25,7 @@ impl Harness {
                 &super::clip(),
                 &PlayOptions {
                     looping: true,
-                    preset: Some(VoicePreset {
+                    preset: Some(AudioPreset {
                         effects: vec![DspEffectConfig::Gain { gain_db: -6.0206 }.into()],
                         ..Default::default()
                     }),
@@ -54,8 +54,8 @@ impl Harness {
     }
 }
 
-fn preset(names: &[&str]) -> VoicePreset {
-    VoicePreset {
+fn preset(names: &[&str]) -> AudioPreset {
+    AudioPreset {
         effects: names
             .iter()
             .map(|name| {
@@ -181,7 +181,7 @@ fn newer_presets_and_changed_effect_targets_cannot_install_stale_requests() {
     let mut h = Harness::new();
     h.audio.apply_preset(h.voice, &preset(&["old"])).unwrap();
     h.audio
-        .apply_preset(h.voice, &VoicePreset::default())
+        .apply_preset(h.voice, &AudioPreset::default())
         .unwrap();
     h.engine.apply_command(h.commands.recv().unwrap()).unwrap();
     h.audio

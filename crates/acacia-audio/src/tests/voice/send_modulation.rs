@@ -58,7 +58,7 @@ impl Harness {
                     bus: BusId(41),
                     looping: true,
                     volume: 0.25,
-                    preset: Some(VoicePreset {
+                    preset: Some(AudioPreset {
                         modulators,
                         sends,
                         ..Default::default()

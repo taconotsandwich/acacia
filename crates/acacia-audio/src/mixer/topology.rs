@@ -5,6 +5,7 @@ use crate::memory::buffer::DspBuffer;
 use crate::{AudioError, BusId};
 
 mod config;
+pub(crate) mod preset;
 
 pub const MAX_BUSES: usize = 64;
 pub const MAX_DYNAMIC_SENDS: usize = 32;

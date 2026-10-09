@@ -77,7 +77,7 @@ fn replacing_a_voice_preset_invalidates_effect_curves() {
     h.audio
         .apply_preset(
             h.voice,
-            &VoicePreset {
+            &AudioPreset {
                 effects: vec![DspEffectConfig::Gain { gain_db: 2.0 }.into()],
                 ..Default::default()
             },

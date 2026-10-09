@@ -37,6 +37,8 @@ pub struct BusInfo {
     modulators: [Option<crate::voice::modulation::control::ModulatorSlot>; crate::MAX_MODULATORS],
     effect_order: crate::dsp::chain::EffectOrder,
     pub effects: [Option<EffectControl>; MAX_EFFECTS],
+    #[cfg(feature = "convolution")]
+    preset_load: preset::loading::PresetLoad,
     meter: Arc<BusMeter>,
     pcm: [Option<Arc<crate::pcm::Shared>>; crate::pcm::MAX_SUBSCRIPTIONS],
     #[cfg(feature = "analysis")]
@@ -183,6 +185,8 @@ impl AudioMixer {
                 modulators: [None; crate::MAX_MODULATORS],
                 effect_order: crate::dsp::chain::EffectOrder::from_count(effects.len()),
                 effects: controls,
+                #[cfg(feature = "convolution")]
+                preset_load: Default::default(),
                 meter: Arc::clone(&resources.meters[index]),
                 pcm: std::array::from_fn(|_| None),
                 #[cfg(feature = "analysis")]
@@ -362,6 +366,7 @@ mod automation;
 mod compensation;
 mod effects;
 mod modulation;
+mod preset;
 mod routing;
 pub use routing::Sidechain;
 #[cfg(feature = "wav")]

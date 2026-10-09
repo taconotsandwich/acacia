@@ -11,7 +11,7 @@ public readonly record struct AudioEffectPreset(AudioEffectType Type)
 
 public readonly record struct AudioVoiceSend(AudioBusId Bus, float Level, bool PreFader = false);
 
-public sealed class AudioVoicePreset
+public sealed class AudioPreset
 {
     public IReadOnlyList<AudioEffectPreset> Effects { get; init; } = Array.Empty<AudioEffectPreset>();
     public IReadOnlyList<AudioVoiceSend> Sends { get; init; } = Array.Empty<AudioVoiceSend>();

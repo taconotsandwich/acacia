@@ -9,7 +9,7 @@ use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{
-    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioVoicePreset,
+    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioPreset,
     StatusCode,
 };
 
@@ -37,7 +37,7 @@ pub unsafe extern "C" fn acacia_audio_play(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
-    preset: In<'_, FfiAudioVoicePreset>,
+    preset: In<'_, FfiAudioPreset>,
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
@@ -119,7 +119,7 @@ fn play_spatial_audio_at(
     placement: Placement,
     options: In<'_, FfiAudioPlayOptions>,
     spatializer: &[u8],
-    preset: Option<crate::VoicePreset>,
+    preset: Option<crate::AudioPreset>,
     markers: &[f32],
     concurrency: crate::ConcurrencyOptions,
     mix_matrix: Option<crate::ChannelMixMatrix>,
@@ -187,7 +187,7 @@ pub unsafe extern "C" fn acacia_audio_play_at(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
-    preset: In<'_, FfiAudioVoicePreset>,
+    preset: In<'_, FfiAudioPreset>,
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
@@ -258,7 +258,7 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
-    preset: In<'_, FfiAudioVoicePreset>,
+    preset: In<'_, FfiAudioPreset>,
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,

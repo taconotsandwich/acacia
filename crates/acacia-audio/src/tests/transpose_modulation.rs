@@ -9,8 +9,8 @@ fn constant(value: f32) -> ModulatorSource {
     }
 }
 
-fn preset(modulator: Modulator) -> VoicePreset {
-    VoicePreset {
+fn preset(modulator: Modulator) -> AudioPreset {
+    AudioPreset {
         modulators: vec![Some(modulator)],
         ..Default::default()
     }
@@ -178,7 +178,7 @@ fn transpose_modulation_and_presets_prepare_atomically_and_reject_generators() {
         assert!(f.audio.time_stretch_lookahead_frames(f.voice).unwrap() > 0);
         assert_frequency(&mut f, 750.0);
         f.audio
-            .apply_preset(f.voice, &VoicePreset::default())
+            .apply_preset(f.voice, &AudioPreset::default())
             .unwrap();
         assert_frequency(&mut f, 375.0);
     }

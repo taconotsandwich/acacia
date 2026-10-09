@@ -22,6 +22,13 @@ pub enum RecordedPreparedCommand<
         effect: Option<E>,
         bypass: bool,
     },
+    SetBusPreset {
+        bus: crate::BusId,
+        effects: Box<C>,
+        sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
+        modulators: Box<[Option<crate::Modulator>; crate::MAX_MODULATORS]>,
+        send_capacity: usize,
+    },
     SetVoicePreset {
         voice_id: VoiceId,
         effects: Box<C>,
@@ -99,6 +106,19 @@ impl<'a> BorrowedPrepared<'a> {
                     None => None,
                 },
             },
+            AudioCommand::SetBusPreset {
+                bus,
+                effects,
+                sends,
+                modulators,
+                retired_sends,
+            } => Self::SetBusPreset {
+                bus: *bus,
+                effects: Box::new(BorrowedEffectChain::capture(effects)?),
+                sends: *sends,
+                modulators: Box::new(*modulators),
+                send_capacity: retired_sends.len(),
+            },
             AudioCommand::SetVoicePreset {
                 voice_id,
                 effects,
@@ -161,6 +181,34 @@ impl RecordedPreparedCommand {
                 }
                 if let Some(effect) = effect {
                     effect.validate()?;
+                }
+                None
+            }
+            Self::SetBusPreset {
+                effects,
+                modulators,
+                sends,
+                send_capacity,
+                ..
+            } => {
+                if *send_capacity
+                    > crate::mixer::topology::MAX_CONFIG_SENDS
+                        + crate::mixer::topology::MAX_DYNAMIC_SENDS
+                {
+                    return Err(super::replay::invalid(
+                        "bus preset send capacity exceeds routing limits",
+                    ));
+                }
+                effects.validate()?;
+                for modulator in modulators.iter().flatten() {
+                    modulator.validate_bus()?;
+                }
+                if sends
+                    .iter()
+                    .flatten()
+                    .any(|send| !send.level.is_finite() || send.level < 0.0)
+                {
+                    return Err(super::replay::invalid("invalid bus preset send level"));
                 }
                 None
             }
@@ -255,6 +303,23 @@ impl RecordedPreparedCommand {
                     },
                 }
             }
+            Self::SetBusPreset {
+                bus,
+                effects,
+                sends,
+                modulators,
+                send_capacity,
+            } => AudioCommand::SetBusPreset {
+                bus,
+                effects: (*effects).prepare(memory)?,
+                sends,
+                modulators: *modulators,
+                retired_sends: crate::memory::buffer::DspBuffer::try_from_fn(
+                    send_capacity,
+                    memory,
+                    |_| Ok(Default::default()),
+                )?,
+            },
             Self::SetVoicePreset {
                 voice_id,
                 effects,

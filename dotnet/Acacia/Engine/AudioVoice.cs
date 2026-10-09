@@ -200,7 +200,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         return new AudioEffect(handle);
     }
 
-    public void ApplyPreset(AudioVoicePreset preset)
+    public void ApplyPreset(AudioPreset preset)
     {
         ArgumentNullException.ThrowIfNull(preset);
         ThrowIfInvalid();

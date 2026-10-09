@@ -62,7 +62,7 @@ impl Harness {
                 &clip,
                 &PlayOptions {
                     looping,
-                    preset: Some(VoicePreset {
+                    preset: Some(AudioPreset {
                         effects: effects.into_iter().map(Into::into).collect(),
                         modulators: mods.into_iter().map(Some).collect(),
                         ..Default::default()

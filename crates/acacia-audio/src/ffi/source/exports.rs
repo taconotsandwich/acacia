@@ -2,8 +2,8 @@ use crate::AudioState;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{
-    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioSource,
-    FfiAudioVoicePreset, FfiEntity, StatusCode,
+    FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioPreset,
+    FfiAudioSource, FfiEntity, StatusCode,
 };
 
 use crate::ffi::{FfiAudioPlayOptions, event, status_from_audio_error};
@@ -43,7 +43,7 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
-    preset: In<'_, FfiAudioVoicePreset>,
+    preset: In<'_, FfiAudioPreset>,
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
@@ -188,7 +188,7 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer_ptr: *const u8,
     spatializer_len: u32,
-    preset: In<'_, FfiAudioVoicePreset>,
+    preset: In<'_, FfiAudioPreset>,
     markers_ptr: *const f32,
     markers_len: u32,
     concurrency: In<'_, FfiAudioConcurrencyOptions>,

@@ -164,7 +164,7 @@ fn custom_modulation_requires_installed_metadata_instead_of_a_builtin_preset() {
     let mut h = custom(false);
     let handle = install(&mut h, definition(0)).unwrap().unwrap();
     h.sample();
-    let preset = VoicePreset {
+    let preset = AudioPreset {
         modulators: vec![Some(definition(0))],
         ..Default::default()
     };

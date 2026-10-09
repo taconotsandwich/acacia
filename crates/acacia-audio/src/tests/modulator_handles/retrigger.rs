@@ -27,7 +27,7 @@ impl Fixture {
                 &clip,
                 &PlayOptions {
                     looping: true,
-                    preset: Some(VoicePreset {
+                    preset: Some(AudioPreset {
                         modulators: vec![Some(Modulator::volume(source))],
                         ..Default::default()
                     }),

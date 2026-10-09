@@ -81,6 +81,7 @@ impl AudioMixer {
                 .resolve(reference)
                 .unwrap_or_else(|| resolve(reference))
         };
+        self.update_bus_presets(&mut resolve);
         let keys: Vec<_> = self.pending_impulses.keys().copied().collect();
         for key @ (bus, slot) in keys {
             let mut pending = self

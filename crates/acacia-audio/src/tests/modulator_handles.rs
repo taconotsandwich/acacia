@@ -1,6 +1,6 @@
 use crate::{
-    AudioClip, AudioCommand, AudioConfig, AudioError, AudioState, Modulator, ModulatorOwner,
-    ModulatorSource, PlayOptions, VoicePreset,
+    AudioClip, AudioCommand, AudioConfig, AudioError, AudioPreset, AudioState, Modulator,
+    ModulatorOwner, ModulatorSource, PlayOptions,
 };
 use std::sync::Arc;
 
@@ -28,7 +28,7 @@ fn modulator_handles_reject_replacements_presets_and_retired_voices() {
         ..Default::default()
     };
     let mut audio = AudioState::new(sender, &config);
-    let preset = VoicePreset {
+    let preset = AudioPreset {
         modulators: vec![Some(definition())],
         ..Default::default()
     };
@@ -97,7 +97,7 @@ fn modulator_handle_survives_failed_queue_admission_and_invalid_edits() {
         Err(AudioError::CommandQueueFull)
     ));
     assert!(matches!(
-        audio.apply_preset(voice, &VoicePreset::default()),
+        audio.apply_preset(voice, &AudioPreset::default()),
         Err(AudioError::CommandQueueFull)
     ));
     let invalid = Modulator::volume(ModulatorSource::Random {

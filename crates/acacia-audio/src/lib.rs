@@ -99,6 +99,7 @@ pub mod node_descriptors;
 pub mod output;
 mod pcm;
 pub mod plugin;
+mod preset;
 pub mod processor;
 mod resample;
 mod session;
@@ -322,4 +323,4 @@ pub mod testing {
 
 pub use voice::routing::VoiceSend;
 
-pub use voice::preset::{EffectPreset, VoicePreset};
+pub use voice::preset::{AudioPreset, EffectPreset};

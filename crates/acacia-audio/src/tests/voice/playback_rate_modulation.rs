@@ -281,7 +281,7 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
                 &clip,
                 &PlayOptions {
                     playback_rate: if modulated { 1.0 } else { 2.0 },
-                    preset: Some(VoicePreset {
+                    preset: Some(AudioPreset {
                         modulators: vec![modulated.then(|| fixed(2.0))],
                         effects: vec![
                             DspEffectConfig::Delay {

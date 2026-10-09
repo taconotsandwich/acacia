@@ -1,11 +1,11 @@
-use super::{PreparedPreset, PresetApplication};
+use super::PresetApplication;
 use crate::dsp::chain::{EffectOrder, MAX_EFFECTS};
 use crate::memory::MemoryReservation;
 use crate::mixer::control::EffectLoadState;
-use crate::mixer::control::impulse_response::PendingImpulse;
+use crate::preset::assets::PendingAssets;
 use crate::state::TrackedVoice;
 use crate::{
-    AudioClip, AudioError, AudioMemory, AudioMemoryCategory, AudioState, VoiceId, VoicePreset,
+    AudioClip, AudioError, AudioMemory, AudioMemoryCategory, AudioPreset, AudioState, VoiceId,
 };
 use acacia_loader::Handle;
 use std::sync::Mutex;
@@ -32,7 +32,7 @@ impl Default for PresetLoad {
 
 struct PendingPreset {
     application: PresetApplication,
-    impulses: [Option<PendingImpulse>; MAX_EFFECTS],
+    assets: PendingAssets,
     generations: [Option<u64>; MAX_EFFECTS],
     order: EffectOrder,
     time_stretch: crate::TimeStretchOptions,
@@ -41,40 +41,20 @@ struct PendingPreset {
 impl PresetLoad {
     pub(in crate::state) fn new(
         application: PresetApplication,
-        preset: &VoicePreset,
+        preset: &AudioPreset,
         tracked: &TrackedVoice,
         initial: bool,
         banks: &crate::AudioBanks,
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
-        let names = preset.effects.iter().try_fold(0usize, |bytes, effect| {
-            if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &effect.effect {
-                if ir.is_empty() {
-                    return Err(invalid("convolution presets require an impulse asset"));
-                }
-                bytes
-                    .checked_add(ir.len())
-                    .ok_or_else(|| invalid("preset asset names exceed addressable storage"))
-            } else {
-                Ok(bytes)
-            }
-        })?;
-        let bytes = size_of::<Mutex<PendingPreset>>()
-            .checked_add(names)
-            .ok_or_else(|| invalid("preset assets exceed addressable storage"))?;
-        let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
-        let mut impulses = std::array::from_fn(|_| None);
-        for (slot, effect) in preset.effects.iter().enumerate() {
-            if matches!(
-                effect.effect,
-                crate::DspEffectConfig::ConvolutionReverb { .. }
-            ) {
-                impulses[slot] = Some(PendingImpulse::new(&effect.effect, banks)?);
-            }
-        }
+        let assets = PendingAssets::new(preset, banks, memory)?;
+        let storage = memory.reserve(
+            AudioMemoryCategory::Dsp,
+            size_of::<Mutex<PendingPreset>>() as u64,
+        )?;
         let pending = PendingPreset {
             application,
-            impulses,
+            assets,
             generations: generations(tracked),
             order: tracked.effect_order,
             time_stretch: tracked.time_stretch,
@@ -91,54 +71,11 @@ impl PresetLoad {
     fn fail(&mut self, error: &AudioError, memory: &AudioMemory) {
         self.pending = None;
         self.storage = None;
-        let anchor = memory
-            .reserve(AudioMemoryCategory::Dsp, 0)
-            .expect("empty error anchor does not consume budget");
-        let (message, storage) = crate::memory::error::message(
-            error,
-            &anchor,
-            "Preset loading failed; error detail exceeded the audio memory budget",
-        );
-        self.state = EffectLoadState::Failed(message);
-        self.error_storage = storage;
+        (self.state, self.error_storage) = crate::preset::assets::failure(error, memory);
     }
 }
 
 impl PendingPreset {
-    fn prepare(
-        &mut self,
-        limits: crate::RenderLimits,
-        rate: u32,
-        layout: &crate::SpeakerLayout,
-        memory: &AudioMemory,
-        resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
-    ) -> Result<bool, AudioError> {
-        let PreparedPreset {
-            chain, controls, ..
-        } = &mut self.application.prepared;
-        let mut complete = true;
-        for (slot, (control, impulse)) in controls.iter_mut().zip(&mut self.impulses).enumerate() {
-            let Some(pending) = impulse.as_mut() else {
-                continue;
-            };
-            let Some(mut effect) = pending.prepare(limits, rate, layout, memory, resolve)? else {
-                complete = false;
-                continue;
-            };
-            let control = control.as_mut().expect("prepared preset effect");
-            for (index, value) in control.values.iter().enumerate() {
-                if !effect.set_param(index, value.borrowed()) {
-                    return Err(invalid("prepared impulse rejected preset parameters"));
-                }
-            }
-            control.latency_frames = effect.effect().latency_frames();
-            control.set_load_state(EffectLoadState::Ready);
-            chain.install(slot, Some(effect));
-            *impulse = None;
-        }
-        Ok(complete)
-    }
-
     fn still_targets(&self, tracked: &TrackedVoice) -> bool {
         self.generations == generations(tracked)
             && self.order.slots() == tracked.effect_order.slots()
@@ -192,7 +129,15 @@ impl AudioState {
                 Err(invalid("preset target changed while assets were loading"))
             } else {
                 request
-                    .prepare(limits, rate, &layout, &memory, resolve)
+                    .assets
+                    .prepare(
+                        &mut request.application.prepared,
+                        limits,
+                        rate,
+                        &layout,
+                        &memory,
+                        resolve,
+                    )
                     .and_then(|ready| {
                         if ready {
                             request.application.submit(voice, tracked, &sender)?;

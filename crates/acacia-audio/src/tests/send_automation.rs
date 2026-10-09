@@ -274,7 +274,7 @@ fn preset_send_reordering_preserves_route_identity_and_retires_removed_curves() 
         tap,
         level,
     };
-    let mut preset = VoicePreset {
+    let mut preset = AudioPreset {
         sends: vec![send(SendTap::PostFader, 0.8), send(SendTap::PreFader, 0.5)],
         ..Default::default()
     };
@@ -307,7 +307,7 @@ fn rejected_preset_preserves_send_automation() {
         h.state.set_pan(h.voice, 0.0).unwrap();
     }
     assert!(matches!(
-        h.state.apply_preset(h.voice, &VoicePreset::default()),
+        h.state.apply_preset(h.voice, &AudioPreset::default()),
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(h.points(handle).unwrap(), &[point(0, 0.25)]);

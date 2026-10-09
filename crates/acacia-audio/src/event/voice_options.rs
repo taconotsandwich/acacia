@@ -27,7 +27,7 @@ impl EventVoiceOptions {
             listeners: instance.effective_listeners(),
             concurrency: Default::default(),
             time_stretch,
-            preset: Some(crate::VoicePreset {
+            preset: Some(crate::AudioPreset {
                 effects: instance.effects.clone(),
                 sends: instance.sends.iter().flatten().copied().collect(),
                 modulators: instance

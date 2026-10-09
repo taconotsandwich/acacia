@@ -1,10 +1,10 @@
 use crate::{
-    AudioError, DspEffectConfig, DspEffectKind, EffectPreset, SendTap, VoiceId, VoicePreset,
+    AudioError, AudioPreset, DspEffectConfig, DspEffectKind, EffectPreset, SendTap, VoiceId,
     VoiceSend,
 };
 use acacia_scripting_core::abi::{self, In};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::{FfiAudioEffectPreset, FfiAudioVoicePreset, StatusCode};
+use acacia_scripting_core::{FfiAudioEffectPreset, FfiAudioPreset, StatusCode};
 
 /// Borrows one of a preset's nested arrays, refusing more than `max` values.
 ///
@@ -26,8 +26,8 @@ unsafe fn slice<'a, T>(data: *const T, count: u32, max: u32) -> Result<&'a [T], 
 ///
 /// The preset's modulator, effect, parameter, impulse and send arrays are null or point
 /// to readable storage for their declared counts for this call.
-unsafe fn resolve(preset: &FfiAudioVoicePreset) -> Result<VoicePreset, AudioError> {
-    let mut resolved = VoicePreset::default();
+unsafe fn resolve(preset: &FfiAudioPreset) -> Result<AudioPreset, AudioError> {
+    let mut resolved = AudioPreset::default();
     // SAFETY: the caller's contract covers the modulator array.
     for modulator in unsafe { slice(preset.modulators, preset.modulator_count, 8)? } {
         resolved.modulators.push(
@@ -77,8 +77,8 @@ unsafe fn resolve(preset: &FfiAudioVoicePreset) -> Result<VoicePreset, AudioErro
 ///
 /// The contract of [`resolve`] when `preset` is not null.
 pub(super) unsafe fn optional(
-    preset: In<'_, FfiAudioVoicePreset>,
-) -> Result<Option<VoicePreset>, StatusCode> {
+    preset: In<'_, FfiAudioPreset>,
+) -> Result<Option<AudioPreset>, StatusCode> {
     let Some(preset) = preset else {
         return Ok(None);
     };
@@ -112,7 +112,7 @@ unsafe fn set_impulse(
 
 fn invalid(reason: &'static str) -> AudioError {
     AudioError::InvalidParameter {
-        name: "voice preset",
+        name: "audio preset",
         reason,
     }
 }
@@ -126,7 +126,7 @@ fn invalid(reason: &'static str) -> AudioError {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_voice_apply_preset(
     voice: u32,
-    preset: In<'_, FfiAudioVoicePreset>,
+    preset: In<'_, FfiAudioPreset>,
 ) -> StatusCode {
     let preset = match abi::required(preset) {
         Ok(preset) => preset,
@@ -143,8 +143,12 @@ pub unsafe extern "C" fn acacia_audio_voice_apply_preset(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_preset_load_state(voice: u32) -> i32 {
+    load_code(crate::EffectTarget::Voice(VoiceId(voice)))
+}
+
+fn load_code(target: crate::EffectTarget) -> i32 {
     use crate::mixer::control::EffectLoadState;
-    read_load(voice, |state| match state {
+    read_load(target, |state| match state {
         EffectLoadState::Ready => 0,
         EffectLoadState::NeedsImpulse => 1,
         EffectLoadState::Loading => 2,
@@ -161,7 +165,17 @@ pub unsafe extern "C" fn acacia_audio_voice_get_preset_error(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    read_load(voice, |state| {
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // bytes, as this export's contract states.
+    unsafe { load_error(crate::EffectTarget::Voice(VoiceId(voice)), out, capacity) }
+}
+
+/// Copies the target's preset load error into `out`.
+///
+/// # Safety
+/// `out` must be null or writable for `capacity` bytes.
+unsafe fn load_error(target: crate::EffectTarget, out: *mut u8, capacity: i32) -> i32 {
+    read_load(target, |state| {
         let message = match state {
             crate::mixer::control::EffectLoadState::Failed(message) => message.as_ref(),
             _ => "",
@@ -175,18 +189,66 @@ pub unsafe extern "C" fn acacia_audio_voice_get_preset_error(
 }
 
 fn read_load<T>(
-    voice: u32,
+    target: crate::EffectTarget,
     read: impl FnOnce(&crate::mixer::control::EffectLoadState) -> T,
 ) -> Option<T> {
-    let value = acacia_scripting_core::ffi::access::read_resource_optional::<crate::AudioState, _>(
-        |audio| audio.preset_load_state(VoiceId(voice)).map(read),
-    )
+    use acacia_scripting_core::ffi::access::read_resource_optional;
+    let value = match target {
+        crate::EffectTarget::Voice(voice) => {
+            read_resource_optional::<crate::AudioState, _>(|audio| {
+                audio.preset_load_state(voice).map(read)
+            })
+        }
+        crate::EffectTarget::Bus(bus) => read_resource_optional::<crate::AudioMixer, _>(|mixer| {
+            mixer.preset_load_state(bus).map(read)
+        }),
+    }
     .flatten()
     .flatten();
     if value.is_none() {
-        acacia_scripting_core::error_buffer::set_last_error(
-            "audio voice preset state is unavailable",
-        );
+        acacia_scripting_core::error_buffer::set_last_error("audio preset state is unavailable");
     }
     value
+}
+
+/// Replace a bus's effects and sends with one preset.
+///
+/// # Safety
+///
+/// The preset's nested arrays are null or point to readable storage for their
+/// declared counts, which stays valid for this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_bus_apply_preset(
+    bus: u32,
+    preset: In<'_, FfiAudioPreset>,
+) -> StatusCode {
+    let preset = match abi::required(preset) {
+        Ok(preset) => preset,
+        Err(err) => return report("preset", err),
+    };
+    // SAFETY: the caller passes the preset's arrays as this export's contract
+    // states.
+    let preset = match unsafe { resolve(preset) } {
+        Ok(preset) => preset,
+        Err(error) => return super::status_from_audio_error(error),
+    };
+    super::mixer::mutate(|mixer| mixer.apply_preset(crate::BusId(bus), &preset))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_bus_get_preset_load_state(bus: u32) -> i32 {
+    load_code(crate::EffectTarget::Bus(crate::BusId(bus)))
+}
+
+/// # Safety
+/// `out` must be null or writable for `capacity` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_bus_get_preset_error(
+    bus: u32,
+    out: *mut u8,
+    capacity: i32,
+) -> i32 {
+    // SAFETY: the caller passes `out` as null or writable for `capacity`
+    // bytes, as this export's contract states.
+    unsafe { load_error(crate::EffectTarget::Bus(crate::BusId(bus)), out, capacity) }
 }

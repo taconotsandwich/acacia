@@ -8,7 +8,7 @@ internal sealed unsafe class AudioPresetScope : IDisposable
     private readonly List<IntPtr> allocations = new();
     internal IntPtr Pointer { get; private set; }
 
-    internal AudioPresetScope(AudioVoicePreset? preset)
+    internal AudioPresetScope(AudioPreset? preset)
     {
         if (preset is null)
             return;
@@ -38,13 +38,13 @@ internal sealed unsafe class AudioPresetScope : IDisposable
                     PreFader = sends[slot].PreFader ? (byte)1 : (byte)0,
                 };
             }
-            FfiAudioVoicePreset* value = Allocate<FfiAudioVoicePreset>(1);
+            FfiAudioPreset* value = Allocate<FfiAudioPreset>(1);
             FfiAudioModulator* modulatorBuffer = Allocate<FfiAudioModulator>(modulators.Length);
             for (int slot = 0; slot < modulators.Length; slot++)
             {
                 modulatorBuffer[slot] = modulators[slot]?.ToNative() ?? default;
             }
-            *value = new FfiAudioVoicePreset
+            *value = new FfiAudioPreset
             {
                 Effects = (IntPtr)effectBuffer,
                 Sends = (IntPtr)sendBuffer,
