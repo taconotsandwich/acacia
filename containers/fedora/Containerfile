@@ -1,4 +1,4 @@
-# The acacia development image: Fedora 43 on x86_64, where the workspace's
+# The acacia development image: Fedora 44 on x86_64, where the workspace's
 # Linux side builds and tests. It holds the package list next to this file,
 # the Rust toolchain rust-toolchain.toml pins with every target, the dotnet
 # SDK global.json pins under /root/.dotnet, and every tool .config/nextest.toml
@@ -29,7 +29,7 @@
 # anything is installed. The tool layers copy only the tool pins, the Android
 # layer only the Android pins and the browser layer only the browser pins, so
 # an Android or browser pin change leaves the tool layers cached.
-FROM docker.io/library/fedora:43 AS pins
+FROM docker.io/library/fedora:44 AS pins
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 COPY .config/dev-tools.toml .config/nextest.toml /pins/
 RUN set -eu \
@@ -64,7 +64,7 @@ RUN set -eu \
            pin chrome_sha256 chrome-for-testing-linux64-sha256 dev-tools.toml; \
        } >/pins/browser.env
 
-FROM docker.io/library/fedora:43
+FROM docker.io/library/fedora:44
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 

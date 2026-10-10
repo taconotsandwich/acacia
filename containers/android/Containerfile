@@ -1,6 +1,6 @@
 # The acacia Android device image: the emulator, platform-tools and the x86_64
 # google_apis system image at the .config/dev-tools.toml pins, under
-# /opt/android-sdk on Fedora 43, with the AVD `acacia`. Its command, `device`,
+# /opt/android-sdk on Fedora 44, with the AVD `acacia`. Its command, `device`,
 # starts the adb server and then the emulator, headless.
 #
 # containers/android/run builds this image and starts or stops the device:
@@ -15,7 +15,7 @@
 
 # The pins, read in a stage of their own. A missing one fails here, before
 # anything is downloaded.
-FROM docker.io/library/fedora:43 AS pins
+FROM docker.io/library/fedora:44 AS pins
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 COPY .config/dev-tools.toml /pins/
 RUN set -eu \
@@ -30,7 +30,7 @@ RUN set -eu \
            pin system_image android-system-image; \
        } >/pins/device.env
 
-FROM docker.io/library/fedora:43
+FROM docker.io/library/fedora:44
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
