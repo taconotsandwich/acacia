@@ -1,5 +1,5 @@
 # backend client/server conformance
-[group("dogfood"), group("linux"), group("all")]
+[group("dogfood"), group("linux")]
 [metadata("id=dogfood.backend-conformance", "timeout=1800", "host=linux-x86_64", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 dogfood-backend-conformance:

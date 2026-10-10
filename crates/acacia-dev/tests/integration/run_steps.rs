@@ -184,14 +184,14 @@ fn check_runs_each_step_with_a_token_and_fails_the_tier_on_a_failure() {
 }
 
 #[test]
-fn an_unavailable_step_fails_its_tier_unless_the_tier_is_all_or_the_step_is_optional() {
+fn an_unavailable_step_fails_the_run_unless_the_step_is_optional() {
     let catalog = Catalog::new();
     let gap = catalog.run(&["check", "gap"]);
     assert_exit(&gap, 1);
     assert_step(&gap, "gap.missing", "unavailable", "no display)");
 
     let all = catalog.run(&["check", "all"]);
-    assert_exit(&all, 0);
+    assert_exit(&all, 1);
     assert_step(&all, "basic.pass", "passed", "");
     assert_step(&all, "gap.missing", "unavailable", "no display)");
 
@@ -204,7 +204,7 @@ fn an_unavailable_step_fails_its_tier_unless_the_tier_is_all_or_the_step_is_opti
     assert_eq!(ran(&gaps), ["gap.missing", "gap.optional"]);
 
     let with_all = catalog.run(&["check", "gap", "all"]);
-    assert_exit(&with_all, 0);
+    assert_exit(&with_all, 1);
     assert_eq!(ran(&with_all), ["basic.pass", "gap.missing"]);
 }
 

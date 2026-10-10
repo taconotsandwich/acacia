@@ -156,7 +156,7 @@ fn parse(root: &Path, dump: &dump::Dump) -> Result<Vec<CatalogStep>, String> {
             }
             let inventory = inventory.as_ref().expect("the inventory was just loaded");
             for row in family.rows(root, inventory)? {
-                steps.push(row_step(&row, family.tiers));
+                steps.push(row_step(&row));
             }
         }
     }
@@ -277,7 +277,7 @@ fn rows_family(
     Ok(family)
 }
 
-fn row_step(row: &Row, tiers: &[&str]) -> CatalogStep {
+fn row_step(row: &Row) -> CatalogStep {
     let mut env = row
         .env
         .iter()
@@ -290,7 +290,7 @@ fn row_step(row: &Row, tiers: &[&str]) -> CatalogStep {
     );
     CatalogStep {
         id: row.id.to_owned(),
-        tiers: tiers.iter().map(|tier| (*tier).to_owned()).collect(),
+        tiers: row.tiers.iter().map(|tier| (*tier).to_owned()).collect(),
         host: row.host.map(|host| Host::name(host).to_owned()),
         probe: row.probe().map(str::to_owned),
         kind: row.runner_kind().map(str::to_owned),

@@ -24,6 +24,7 @@ fn libtest_rows_print_the_runner_keys_in_order() {
         args: vec!["test", "-p", "acacia-alpha"],
         timeout: 600,
         host: Some(Host::MacOsAarch64),
+        tiers: &["mac"],
         env: vec![("CARGO_BUILD_JOBS", "4"), ("ACACIA_REQUIRE_GPU", "1")],
         workspace_env: vec![("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)],
         waits: &["import.fixture-worker"],
@@ -40,7 +41,7 @@ fn libtest_rows_print_the_runner_keys_in_order() {
     let worker = root.path().join(IMPORT_FIXTURE_WORKER);
     let expected = concat!(
         r#"{"id":"breadth.acacia-alpha","name":"acacia-alpha breadth tests","#,
-        r#""command":["cargo","test","-p","acacia-alpha"],"timeout":600,"tiers":["mac","all"],"#,
+        r#""command":["cargo","test","-p","acacia-alpha"],"timeout":600,"tiers":["mac"],"#,
         r#""env":{"ACACIA_IMPORT_FIXTURE_WORKER_PATH":<worker>,"ACACIA_REQUIRE_GPU":"1","#,
         r#""CARGO_BUILD_JOBS":"4"},"unset":["CARGO_BUILD_TARGET"],"host":["macos-aarch64"],"#,
         r#""probe":["gpu-adapter-hardware"],"kind":"libtest","optional":false,"#,
@@ -50,7 +51,7 @@ fn libtest_rows_print_the_runner_keys_in_order() {
         "<worker>",
         &serde_json::to_string(worker.to_str().unwrap()).unwrap(),
     );
-    let line = json_line(root.path(), &row, &["mac", "all"]).unwrap();
+    let line = json_line(root.path(), &row).unwrap();
     assert_eq!(line, expected);
 }
 
@@ -77,7 +78,7 @@ fn feature_rows_print_the_snapshot_command_without_a_runner_kind() {
             mode: "each",
         },
     );
-    let line = json_line(root.path(), &row, &["all"]).unwrap();
+    let line = json_line(root.path(), &row).unwrap();
     assert_eq!(
         line,
         concat!(
@@ -85,7 +86,7 @@ fn feature_rows_print_the_snapshot_command_without_a_runner_kind() {
             r#""name":"acacia-fs x86_64-unknown-linux-gnu each feature coverage","#,
             r#""command":["cargo","run","-p","acacia-dev","--","feature-check","cargo","hack","#,
             r#""check","--no-dev-deps","-p","acacia-fs","--lib","--target","#,
-            r#""x86_64-unknown-linux-gnu","--each-feature"],"timeout":1200,"tiers":["all"],"#,
+            r#""x86_64-unknown-linux-gnu","--each-feature"],"timeout":1200,"tiers":["linux"],"#,
             r#""env":{"CARGO_BUILD_JOBS":"2"},"unset":[],"host":["linux-x86_64"],"probe":[],"#,
             r#""kind":null,"optional":false,"after":[]}"#,
         )
@@ -117,7 +118,7 @@ fn the_native_script_probe_row_prints_no_runner_kind() {
         .iter()
         .find(|row| row.id == "breadth.acacia-acceptance-native-script-probe")
         .unwrap();
-    let line = json_line(&root, row, &["all"]).unwrap();
+    let line = json_line(&root, row).unwrap();
     let line: serde_json::Value = serde_json::from_str(&line).unwrap();
     assert_eq!(line["kind"], serde_json::Value::Null);
     assert_eq!(line["unset"], serde_json::json!(["CARGO_BUILD_TARGET"]));

@@ -416,8 +416,10 @@ fn a_step_bears_tests_when_it_runs_them() {
 }
 
 #[test]
-fn each_rows_family_runs_in_its_recipe_groups() {
-    let dump = dump::read(&crate::workspace_root().unwrap()).unwrap();
+fn each_rows_family_runs_in_the_tiers_of_its_rows() {
+    let root = crate::workspace_root().unwrap();
+    let inventory = CargoInventory::workspace(&root).unwrap();
+    let dump = dump::read(&root).unwrap();
     let module = dump.verify_module().unwrap();
     let mut families = BTreeMap::new();
     for (name, recipe) in &module.recipes {
@@ -429,9 +431,19 @@ fn each_rows_family_runs_in_its_recipe_groups() {
         }
     }
     for family in ["breadth", "feature-coverage"] {
-        let mut tiers = owned(rows::family(family).unwrap().tiers);
-        tiers.sort();
-        assert_eq!(families.remove(family), Some(tiers), "{family}");
+        let tiers = rows::family(family)
+            .unwrap()
+            .rows(&root, &inventory)
+            .unwrap()
+            .iter()
+            .flat_map(|row| row.tiers)
+            .map(|tier| (*tier).to_owned())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(
+            families.remove(family),
+            Some(tiers.into_iter().collect()),
+            "{family}"
+        );
     }
     assert!(families.is_empty(), "{families:?}");
 }

@@ -36,10 +36,12 @@ pub(crate) fn feature_row(package: &str, check: Check) -> Row {
         "{package} {target} {} feature coverage",
         check.mode
     ));
-    let host = match check.target {
-        Target::Linux => Some(Host::LinuxX86_64),
-        Target::Macos => Some(Host::MacOsAarch64),
-        Target::Windows | Target::Bare => None,
+    // No tier runs the Windows rows until there is a Windows dev host.
+    let (host, tiers): (_, &'static [&'static str]) = match check.target {
+        Target::Linux => (Some(Host::LinuxX86_64), &["linux"]),
+        Target::Macos => (Some(Host::MacOsAarch64), &["mac"]),
+        Target::Bare => (None, &["linux"]),
+        Target::Windows => (None, &[]),
     };
     Row {
         id,
@@ -47,6 +49,7 @@ pub(crate) fn feature_row(package: &str, check: Check) -> Row {
         args: check.args.into_iter().map(leak).collect(),
         timeout: 1_200,
         host,
+        tiers,
         env: vec![("CARGO_BUILD_JOBS", "2")],
         workspace_env: Vec::new(),
         waits: &[],

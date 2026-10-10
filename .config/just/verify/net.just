@@ -1,5 +1,5 @@
 # network impairment conformance
-[group("linux"), group("all")]
+[group("linux")]
 [metadata("id=net.impairment", "timeout=1800", "host=linux-x86_64", "probe=linux-network-isolation", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 net-impairment:

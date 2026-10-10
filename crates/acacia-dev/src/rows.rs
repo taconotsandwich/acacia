@@ -33,6 +33,8 @@ pub(crate) struct Row {
     pub(crate) args: Vec<&'static str>,
     pub(crate) timeout: u64,
     pub(crate) host: Option<Host>,
+    /// The tiers that run it, each a group of its family's rows recipe.
+    pub(crate) tiers: &'static [&'static str],
     pub(crate) env: Vec<(&'static str, &'static str)>,
     pub(crate) workspace_env: Vec<(&'static str, &'static str)>,
     /// The steps the step runner finishes first, from the row's fixture kind.
@@ -69,22 +71,19 @@ pub(crate) struct Suite {
 }
 
 /// A family of generated rows. The verify recipe with `rows=<family>`
-/// metadata expands to them, and its groups are `tiers`.
+/// metadata expands to them, and its groups are the tiers of its rows.
 pub(crate) struct Family {
     pub(crate) name: &'static str,
-    pub(crate) tiers: &'static [&'static str],
     generate: fn(&Path, &CargoInventory) -> Result<Vec<Row>, String>,
 }
 
 static FAMILIES: [Family; 2] = [
     Family {
         name: "breadth",
-        tiers: &["mac", "all"],
         generate: breadth_rows,
     },
     Family {
         name: "feature-coverage",
-        tiers: &["all"],
         generate: feature_rows,
     },
 ];
@@ -174,12 +173,12 @@ pub(crate) fn rows(args: Vec<String>) -> Result<(), String> {
     let family = family(name).ok_or_else(|| USAGE.to_owned())?;
     let root = crate::workspace_root()?;
     for row in family.rows(&root, &CargoInventory::workspace(&root)?)? {
-        println!("{}", json_line(&root, &row, family.tiers)?);
+        println!("{}", json_line(&root, &row)?);
     }
     Ok(())
 }
 
-fn json_line(root: &Path, row: &Row, tiers: &[&'static str]) -> Result<String, String> {
+fn json_line(root: &Path, row: &Row) -> Result<String, String> {
     let mut env = row
         .env
         .iter()
@@ -197,7 +196,7 @@ fn json_line(root: &Path, row: &Row, tiers: &[&'static str]) -> Result<String, S
         name: row.name,
         command: row.command(),
         timeout: row.timeout,
-        tiers,
+        tiers: row.tiers,
         env,
         unset: row.unset(),
         host: row.host.map(Host::name).into_iter().collect(),

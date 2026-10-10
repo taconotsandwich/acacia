@@ -26,10 +26,10 @@
 #
 # Each step runs in a process group of its own with ACACIA_VERIFY_PROCESS_TOKEN
 # set, exits 0 to pass and 77 when it cannot run here, and is stopped at its
-# timeout: TERM, then KILL 10 s later. Unavailable fails the run except when
-# tier `all` is selected or for an optional step. The exit status is 0 when no
-# step failed the run, 1 when one did, 2 for a usage or catalog error, and 128
-# plus the signal number when INT or TERM stopped the run.
+# timeout: TERM, then KILL 10 s later. Unavailable fails the run except for an
+# optional step. The exit status is 0 when no step failed the run, 1 when one
+# did, 2 for a usage or catalog error, and 128 plus the signal number when INT
+# or TERM stopped the run.
 
 set -uo pipefail
 
@@ -235,12 +235,10 @@ justfile=$1
 mode=$2
 shift 2
 tiers='[]'
-in_all=0
 case "$mode" in
 check | plan)
     while [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; do
         tiers=$(jq -c --arg tier "$1" 'if any(.[]; . == $tier) then . else . + [$tier] end' <<<"$tiers") || die "cannot read the tiers"
-        [ "$1" != all ] || in_all=1
         shift
     done
     [ "$tiers" != '[]' ] || usage
@@ -528,7 +526,7 @@ run_step() {
 fails_run() {
     case "$outcome" in
     passed) return 1 ;;
-    unavailable) [ "$in_all" != 1 ] && [ "${optionals[$1]}" != true ] ;;
+    unavailable) [ "${optionals[$1]}" != true ] ;;
     *) return 0 ;;
     esac
 }
