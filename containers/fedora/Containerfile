@@ -259,7 +259,9 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
     && rm -rf /tmp/acacia
 
 # rustup, the version .config/dev-tools.toml pins, with no default toolchain,
-# for the stages that install one.
+# for the stages that install one. Installing a toolchain checks for a newer
+# rustup and installs it, so every rustup home here turns that off, and the
+# image keeps the pinned rustup.
 FROM fetcher AS rustup
 ENV RUSTUP_HOME=/root/.rustup \
     CARGO_HOME=/root/.cargo \
@@ -271,6 +273,7 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
     && archive="$(acacia-fetch "https://static.rust-lang.org/rustup/archive/$rustup/x86_64-unknown-linux-gnu/rustup-init" sha256 "$rustup_sha256")" \
     && install -m 0755 "$archive" /tmp/acacia/rustup-init \
     && /tmp/acacia/rustup-init -y --no-modify-path --profile minimal --default-toolchain none \
+    && rustup set auto-self-update disable \
     && rm -rf /tmp/acacia
 
 # Rust: the toolchain rust-toolchain.toml pins (channel, profile, components,
@@ -284,6 +287,7 @@ RUN --mount=type=cache,id=acacia-rustup-rust,target=/var/cache/acacia-rustup,sha
     && channel="$(sed -nE 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' rust-toolchain.toml | head -n 1)" \
     && name="$channel-x86_64-unknown-linux-gnu" \
     && home=/var/cache/acacia-rustup \
+    && RUSTUP_HOME="$home" rustup set auto-self-update disable \
     && RUSTUP_HOME="$home" rustup set profile minimal \
     && RUSTUP_HOME="$home" rustup toolchain install \
     && find "$home/toolchains" "$home/update-hashes" -mindepth 1 -maxdepth 1 ! -name "$name" -exec rm -rf {} + \
@@ -305,6 +309,7 @@ RUN --mount=type=cache,id=acacia-rustup-miri,target=/var/cache/acacia-rustup,sha
     && . /tmp/acacia/miri.env \
     && name="$miri-x86_64-unknown-linux-gnu" \
     && export RUSTUP_HOME=/var/cache/acacia-rustup \
+    && rustup set auto-self-update disable \
     && rustup set profile minimal \
     && rustup toolchain install "$miri" --profile minimal --component miri --component rust-src \
     && find "$RUSTUP_HOME/toolchains" "$RUSTUP_HOME/update-hashes" -mindepth 1 -maxdepth 1 ! -name "$name" -exec rm -rf {} + \
@@ -337,6 +342,7 @@ RUN --mount=type=cache,id=acacia-cargo-registry,target=/root/.cargo/registry,sha
     && kani_rustup=/var/cache/acacia-kani/rustup \
     && if [ ! -e "$kani_home/kani-$kani/toolchain" ]; then \
            rm -rf "$kani_home/kani-$kani"; \
+           RUSTUP_HOME="$kani_rustup" rustup set auto-self-update disable; \
            KANI_HOME="$kani_home" RUSTUP_HOME="$kani_rustup" "$root/bin/cargo-kani" setup; \
        fi \
     && name="$(basename "$(readlink "$kani_home/kani-$kani/toolchain")")" \
