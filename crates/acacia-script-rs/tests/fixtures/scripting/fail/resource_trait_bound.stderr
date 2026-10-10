@@ -1,4 +1,4 @@
-error[E0277]: the trait bound `WrongType: Resource` is not satisfied
+error[E0277]: the trait bound `WrongType: acacia_script_rs::__private::Resource` is not satisfied
   --> tests/fixtures/scripting/fail/resource_trait_bound.rs:11:32
    |
 11 |         let _ = ctx.resource::<WrongType>();
@@ -6,12 +6,12 @@ error[E0277]: the trait bound `WrongType: Resource` is not satisfied
    |                     |
    |                     required by a bound introduced by this call
    |
-help: the trait `Resource` is not implemented for `WrongType`
+help: the trait `acacia_script_rs::__private::Resource` is not implemented for `WrongType`
   --> tests/fixtures/scripting/fail/resource_trait_bound.rs:3:1
    |
  3 | struct WrongType;
    | ^^^^^^^^^^^^^^^^
-   = help: the following other types implement trait `Resource`:
+   = help: the following other types implement trait `acacia_script_rs::__private::Resource`:
              NativeScriptStates
              TimeResource
              acacia_app::app::exit::AppExit

@@ -449,14 +449,14 @@ pub(super) struct MemoryStatistics {
 }
 
 fn try_reserve_sampler(live: &AtomicU32, maximum: u32) -> bool {
-    live.fetch_update(Ordering::AcqRel, Ordering::Acquire, |current| {
+    live.try_update(Ordering::AcqRel, Ordering::Acquire, |current| {
         (current < maximum).then_some(current + 1)
     })
     .is_ok()
 }
 
 fn try_release_sampler(live: &AtomicU32) -> bool {
-    live.fetch_update(Ordering::AcqRel, Ordering::Acquire, |current| {
+    live.try_update(Ordering::AcqRel, Ordering::Acquire, |current| {
         current.checked_sub(1)
     })
     .is_ok()

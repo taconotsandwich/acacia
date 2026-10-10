@@ -4,14 +4,14 @@ error[E0277]: `Widget` is not a supported `#[field]` type
 12 |     value: Widget,
    |            ^^^^^^ unsupported `#[field]` type
    |
-help: the trait `FieldValue` is not implemented for `Widget`
+help: the trait `acacia_script_rs::__private::FieldValue` is not implemented for `Widget`
   --> tests/fixtures/scripting/fail/data_unsupported_field.rs:6:1
    |
  6 | struct Widget;
    | ^^^^^^^^^^^^^
    = note: supported `#[field]` types are the scalar numbers (i8, i16, i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the glam vectors Vec2, Vec3, Vec4 and Quat, and the references NodeRef and AssetRef<T>
    = note: a `Vec<T>` of any one of those is also supported; no other collection is
-   = help: the following other types implement trait `FieldValue`:
+   = help: the following other types implement trait `acacia_script_rs::__private::FieldValue`:
              Vec<T>
              acacia_core::asset_id::AssetRef<T>
              acacia_script_rs::NodeRef
@@ -28,14 +28,14 @@ error[E0277]: `Widget` is not a supported `#[field]` type
 12 |     value: Widget,
    |            ^^^^^^ unsupported `#[field]` type
    |
-help: the trait `FieldValue` is not implemented for `Widget`
+help: the trait `acacia_script_rs::__private::FieldValue` is not implemented for `Widget`
   --> tests/fixtures/scripting/fail/data_unsupported_field.rs:6:1
    |
  6 | struct Widget;
    | ^^^^^^^^^^^^^
    = note: supported `#[field]` types are the scalar numbers (i8, i16, i32, i64, u8, u16, u32, u64, f32, f64), bool, char, String, the glam vectors Vec2, Vec3, Vec4 and Quat, and the references NodeRef and AssetRef<T>
    = note: a `Vec<T>` of any one of those is also supported; no other collection is
-   = help: the following other types implement trait `FieldValue`:
+   = help: the following other types implement trait `acacia_script_rs::__private::FieldValue`:
              Vec<T>
              acacia_core::asset_id::AssetRef<T>
              acacia_script_rs::NodeRef

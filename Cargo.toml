@@ -146,7 +146,7 @@ members = [
 ]
 
 [workspace.package]
-rust-version = "1.94.1"
+rust-version = "1.99.0"
 
 [workspace.dependencies]
 talc = { version = "=5.1.1", default-features = false }

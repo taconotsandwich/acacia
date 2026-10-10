@@ -15,7 +15,7 @@ pub(crate) struct StreamPermit(Arc<AtomicUsize>);
 impl StreamPermit {
     pub(crate) fn acquire(count: &Arc<AtomicUsize>, capacity: usize) -> Result<Self, AudioError> {
         count
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
                 (count < capacity).then_some(count + 1)
             })
             .map_err(|_| AudioError::NoVoiceSlot)?;

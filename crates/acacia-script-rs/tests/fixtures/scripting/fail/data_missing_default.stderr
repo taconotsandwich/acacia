@@ -22,7 +22,7 @@ error[E0277]: the trait bound `Invalid: Default` is not satisfied
 5 | struct Invalid;
   |        ^^^^^^^ the trait `Default` is not implemented for `Invalid`
   |
-note: required by a bound in `make_data_record`
+note: required by a bound in `acacia_script_rs::__private::make_data_record`
  --> src/export.rs
   |
   | pub fn make_data_record<T: Default + Send + Sync + 'static>(

@@ -300,7 +300,7 @@ impl<T: Asset> Handle<T> {
         let _ = self
             .inner
             .ref_count
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
                 count.checked_add(1)
             });
     }
@@ -323,7 +323,7 @@ impl<T: Asset> Clone for Handle<T> {
         let _ = self
             .inner
             .ref_count
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
                 count.checked_add(1)
             });
         Handle {
@@ -339,7 +339,7 @@ impl<T: Asset> Drop for Handle<T> {
 }
 
 fn decrement_ref_count(ref_count: &AtomicU32) {
-    let _ = ref_count.fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+    let _ = ref_count.try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
         count.checked_sub(1)
     });
 }
@@ -426,7 +426,7 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
     fn add_ref(&self) {
         let _ = self
             .ref_count
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
                 count.checked_add(1)
             });
     }
@@ -598,11 +598,12 @@ impl UntypedHandle {
         let erased = Arc::clone(&self.erased);
         match erased.downcast::<HandleInner<T>>() {
             Ok(typed_arc) => {
-                let _ = typed_arc.ref_count.fetch_update(
-                    Ordering::AcqRel,
-                    Ordering::Acquire,
-                    |count| count.checked_add(1),
-                );
+                let _ =
+                    typed_arc
+                        .ref_count
+                        .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+                            count.checked_add(1)
+                        });
                 Some(Handle { inner: typed_arc })
             }
             Err(_) => None,

@@ -4,10 +4,10 @@ error[E0277]: `Vec<f32>` is not a supported `#[field]` element type
 9 |     value: Vec<Vec<f32>>,
   |            ^^^^^^^^^^^^^ unsupported `Vec<..>` `#[field]` element
   |
-  = help: the trait `FieldElement` is not implemented for `Vec<f32>`
+  = help: the trait `acacia_script_rs::__private::FieldElement` is not implemented for `Vec<f32>`
   = note: a `Vec<T>` `#[field]` element must be one of the supported scalar or reference `#[field]` types
   = note: nested collections (a `Vec` of `Vec`) are not supported
-  = help: the following other types implement trait `FieldElement`:
+  = help: the following other types implement trait `acacia_script_rs::__private::FieldElement`:
             acacia_core::asset_id::AssetRef<T>
             acacia_script_rs::NodeRef
             acacia_scripting_core::glam::Quat
@@ -17,7 +17,7 @@ error[E0277]: `Vec<f32>` is not a supported `#[field]` element type
             bool
             char
           and $N others
-  = note: required for `Vec<Vec<f32>>` to implement `FieldValue`
+  = note: required for `Vec<Vec<f32>>` to implement `acacia_script_rs::__private::FieldValue`
 
 error[E0277]: `Vec<f32>` is not a supported `#[field]` element type
  --> tests/fixtures/scripting/fail/data_nested_vec.rs:9:12
@@ -25,10 +25,10 @@ error[E0277]: `Vec<f32>` is not a supported `#[field]` element type
 9 |     value: Vec<Vec<f32>>,
   |            ^^^^^^^^^^^^^ unsupported `Vec<..>` `#[field]` element
   |
-  = help: the trait `FieldElement` is not implemented for `Vec<f32>`
+  = help: the trait `acacia_script_rs::__private::FieldElement` is not implemented for `Vec<f32>`
   = note: a `Vec<T>` `#[field]` element must be one of the supported scalar or reference `#[field]` types
   = note: nested collections (a `Vec` of `Vec`) are not supported
-  = help: the following other types implement trait `FieldElement`:
+  = help: the following other types implement trait `acacia_script_rs::__private::FieldElement`:
             acacia_core::asset_id::AssetRef<T>
             acacia_script_rs::NodeRef
             acacia_scripting_core::glam::Quat
@@ -38,7 +38,7 @@ error[E0277]: `Vec<f32>` is not a supported `#[field]` element type
             bool
             char
           and $N others
-  = note: required for `Vec<Vec<f32>>` to implement `FieldValue`
+  = note: required for `Vec<Vec<f32>>` to implement `acacia_script_rs::__private::FieldValue`
 note: required by a bound in `__assert_field`
  --> tests/fixtures/scripting/fail/data_nested_vec.rs:5:1
   |

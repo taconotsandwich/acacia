@@ -11,7 +11,7 @@ static NEXT_NETWORK_ENTITY_REGISTRY_INSTANCE: AtomicU64 = AtomicU64::new(1);
 
 fn take_network_entity_registry_instance() -> u64 {
     NEXT_NETWORK_ENTITY_REGISTRY_INSTANCE
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
             next.checked_add(1)
         })
         .unwrap_or(0)

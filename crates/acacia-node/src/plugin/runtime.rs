@@ -3,8 +3,8 @@ use alloc::vec::Vec;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_api_desc as desc;
-use acacia_core::Entity;
 use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use acacia_core::Entity;
 use acacia_ecs::disable::Disabled;
 use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(feature = "dimension-2d")]

@@ -137,7 +137,7 @@ impl ActiveStandaloneSessionLease {
             return Err(());
         }
         if ACTIVE_STANDALONE_SESSION_COUNT
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |active| {
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |active| {
                 active.checked_add(1)
             })
             .is_err()
@@ -152,7 +152,7 @@ impl ActiveStandaloneSessionLease {
 impl Drop for ActiveStandaloneSessionLease {
     fn drop(&mut self) {
         if ACTIVE_STANDALONE_SESSION_COUNT
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |active| {
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |active| {
                 active.checked_sub(1)
             })
             .is_err()

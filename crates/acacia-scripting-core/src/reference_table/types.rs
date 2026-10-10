@@ -43,7 +43,7 @@ impl ReferenceOwnerId {
 
 fn mint_reference_owner_id() -> ReferenceOwnerId {
     let value = NEXT_REFERENCE_OWNER_ID
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
             current.checked_add(1).filter(|next| *next != 0)
         })
         .expect("reference table owner ID space exhausted");

@@ -198,7 +198,7 @@ fn set_last_storage_claimant(claimant: u64) {
 #[cfg(target_has_atomic = "64")]
 fn claim_atomic(counter: &AtomicU64) -> Result<Revision, RevisionExhausted> {
     let previous = counter
-        .fetch_update(AtomicOrdering::SeqCst, AtomicOrdering::SeqCst, |current| {
+        .try_update(AtomicOrdering::SeqCst, AtomicOrdering::SeqCst, |current| {
             current.checked_add(1).filter(|next| *next != 0)
         })
         .map_err(|_| RevisionExhausted)?;

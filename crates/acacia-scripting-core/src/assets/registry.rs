@@ -47,7 +47,7 @@ impl AssetHandleEntry {
     pub fn add_ref(&self) -> bool {
         if self
             .refs
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
                 if count == 0 {
                     None
                 } else {
@@ -66,7 +66,7 @@ impl AssetHandleEntry {
     pub fn release_ref(&self) -> Option<u32> {
         let previous = self
             .refs
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
                 count.checked_sub(1)
             })
             .ok()?;

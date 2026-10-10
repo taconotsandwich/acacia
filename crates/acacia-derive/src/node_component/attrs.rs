@@ -11,6 +11,9 @@ use syn::{Attribute, Data, DeriveInput, Expr, Field, Fields, Ident, LitStr, Path
 
 use super::naming;
 
+// darling 0.24.1 initializes a `multiple` field without a default as
+// `field: field`, spanned to the input field, which clippy reports here.
+#[allow(clippy::redundant_field_names)]
 mod options;
 
 const ATTRIBUTE: &str = "node_component";

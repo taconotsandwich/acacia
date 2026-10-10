@@ -68,7 +68,7 @@ impl VideoSource for BudgetSource {
         let count = available.len().min(buffer.len());
         if self
             .bytes_read
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
                 current
                     .checked_add(count)
                     .filter(|total| *total <= MAX_SOURCE_BYTES)

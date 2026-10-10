@@ -64,7 +64,7 @@ static NEXT_INTEREST_TRACKER_INSTANCE: AtomicU64 = AtomicU64::new(1);
 
 fn take_interest_tracker_instance() -> u64 {
     NEXT_INTEREST_TRACKER_INSTANCE
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
             next.checked_add(1)
         })
         .unwrap_or(0)

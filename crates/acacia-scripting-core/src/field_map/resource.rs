@@ -24,7 +24,7 @@ const BEHAVIOR_MANIFEST_SCHEMA_V1: u64 = 1;
 
 fn mint_field_map_instance_id() -> u64 {
     NEXT_FIELD_MAP_INSTANCE_ID
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
             current.checked_add(1)
         })
         .expect("field-map instance identity space exhausted")
