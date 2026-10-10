@@ -10,9 +10,9 @@ set -uo pipefail
 # fails the run: the software device is not part of the gate, and llvmpipe's
 # JIT may not execute under CPU emulation on the build machine.
 
-export PATH="/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export PATH="/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/opt/jdk/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 export DOTNET_ROOT=/root/.dotnet DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 RUSTC_WRAPPER=
-export JAVA_HOME=/usr/lib/jvm/java ANDROID_HOME=/opt/android-sdk
+export JAVA_HOME=/opt/jdk ANDROID_HOME=/opt/android-sdk
 
 if [[ -f /etc/acacia-image.env ]]; then
     # shellcheck disable=SC1091

@@ -51,6 +51,7 @@ RUN set -eu \
        } >/pins/tools.env \
     && { \
            pin jdk jdk dev-tools.toml; \
+           pin jdk_sha256 jdk-linux-x64-sha256 dev-tools.toml; \
            pin cmdline_tools android-cmdline-tools dev-tools.toml; \
            pin cmdline_tools_build android-cmdline-tools-build dev-tools.toml; \
            pin platform_tools android-platform-tools dev-tools.toml; \
@@ -69,8 +70,8 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # RUSTC_WRAPPER is empty so a wrapper inherited from the build environment
 # cannot name a binary this image does not ship. LANG names the English
-# locale glibc-langpack-en installs below. JAVA_HOME is the alternatives link
-# to the one JDK the Android layer installs.
+# locale glibc-langpack-en installs below. JAVA_HOME is the JDK the Android
+# layer unpacks.
 ENV LANG=en_US.UTF-8 \
     HOME=/root \
     RUSTUP_HOME=/root/.rustup \
@@ -79,9 +80,9 @@ ENV LANG=en_US.UTF-8 \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1 \
     RUSTC_WRAPPER= \
-    JAVA_HOME=/usr/lib/jvm/java \
+    JAVA_HOME=/opt/jdk \
     ANDROID_HOME=/opt/android-sdk \
-    PATH=/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    PATH=/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/opt/jdk/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # System packages: what the workspace needs to build and test on Fedora and to
 # reach the host's session, plus what a container needs that a desktop already
@@ -188,12 +189,13 @@ RUN set -eu \
 
 # The Android build SDK at the .config/dev-tools.toml pins, in a layer of its
 # own so an Android pin change rebuilds only this layer and the ones after
-# it: Fedora's JDK with its jmods (AGP links a JDK image for the
-# platform with jlink), and in ANDROID_HOME the cmdline-tools and
-# platform-tools zips Google names by version, then the platform, build-tools
-# and NDK through sdkmanager, which verifies its own downloads. Gradle is not
-# here: each generated Android project carries the Gradle wrapper. The
-# emulator and its system image are in containers/android.
+# it: Temurin's JDK tarball, checked against the pinned SHA-256 and unpacked
+# into JAVA_HOME with its jmods (AGP links a JDK image for the platform with
+# jlink), and in ANDROID_HOME the cmdline-tools and platform-tools zips Google
+# names by version, then the platform, build-tools and NDK through
+# sdkmanager, which verifies its own downloads. Gradle is not here: each
+# generated Android project carries the Gradle wrapper. The emulator and its
+# system image are in containers/android.
 COPY --from=pins /pins/android.env /tmp/acacia/android.env
 RUN set -eu \
     && . /tmp/acacia/android.env \
@@ -204,10 +206,13 @@ RUN set -eu \
            sed -nE 's/^[[:space:]]*Pkg\.Revision[[:space:]]*=[[:space:]]*([^[:space:]]*)[[:space:]]*$/\1/p' "$1/source.properties"; \
        } \
     && repository=https://dl.google.com/android/repository \
-    && dnf -y install --setopt=install_weak_deps=False "java-$jdk-openjdk-devel" "java-$jdk-openjdk-jmods" \
-    && dnf clean all \
-    && rm -rf /var/cache/dnf /var/cache/libdnf5 \
-    && expect "the JDK in $JAVA_HOME" "$(sed -nE 's/^JAVA_VERSION="([0-9]+).*/\1/p' "$JAVA_HOME/release")" "$jdk" \
+    && major="${jdk%%.*}" \
+    && curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/adoptium/temurin$major-binaries/releases/download/jdk-${jdk/+/%2B}/OpenJDK${major}U-jdk_x64_linux_hotspot_${jdk/+/_}.tar.gz" -o /tmp/acacia/jdk.tar.gz \
+    && printf '%s  %s\n' "$jdk_sha256" /tmp/acacia/jdk.tar.gz | sha256sum -c - \
+    && mkdir -p "$JAVA_HOME" \
+    && tar -xzf /tmp/acacia/jdk.tar.gz --strip-components=1 -C "$JAVA_HOME" \
+    && rm /tmp/acacia/jdk.tar.gz \
+    && expect "the JDK in $JAVA_HOME" "$(sed -nE 's/^JAVA_VERSION="([^"]*)".*/\1/p' "$JAVA_HOME/release")" "${jdk%%+*}" \
     && curl --proto '=https' --tlsv1.2 -fsSL "$repository/commandlinetools-linux-${cmdline_tools_build}_latest.zip" -o /tmp/acacia/cmdline-tools.zip \
     && unzip -q /tmp/acacia/cmdline-tools.zip -d /tmp/acacia \
     && mkdir -p "$ANDROID_HOME/cmdline-tools" \
@@ -220,7 +225,7 @@ RUN set -eu \
     && { yes || true; } | "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null \
     && "$sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;$platform" "build-tools;$build_tools" "ndk;$ndk" \
     && printf '%s\n' \
-        "ACACIA_IMAGE_JDK=$jdk" \
+        "ACACIA_IMAGE_JDK=${jdk%%+*}" \
         "ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS=$cmdline_tools" \
         "ACACIA_IMAGE_ANDROID_PLATFORM_TOOLS=$platform_tools" \
         "ACACIA_IMAGE_ANDROID_PLATFORM=$platform" \
