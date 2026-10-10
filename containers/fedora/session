@@ -11,7 +11,10 @@ set -euo pipefail
 #   PipeWire's ALSA plugin makes it ALSA's default device too;
 # - KWin on a virtual output, with Xwayland, so Wayland and X11 clients both
 #   have a display. KWin creates the X11 socket at once and starts Xwayland
-#   when the first X11 client connects.
+#   when the first X11 client connects;
+# - the sccache server, when RUSTC_WRAPPER is sccache. It starts here, before
+#   the command, so it never inherits the environment of a step the command
+#   runs.
 # The command gets XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS, WAYLAND_DISPLAY,
 # DISPLAY, XDG_CURRENT_DESKTOP=KDE and XDG_SESSION_TYPE=wayland. Each service
 # logs to $XDG_RUNTIME_DIR/acacia-session/<service>.log. A service that does
@@ -75,6 +78,10 @@ wait_for kwin "$kwin" x11_socket
 sockets=(/tmp/.X11-unix/X*)
 export DISPLAY=":${sockets[0]##*/X}"
 export WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland
+
+if [[ "${RUSTC_WRAPPER:-}" == sccache ]]; then
+    sccache --start-server >"$logs/sccache.log" 2>&1 || fail sccache "the sccache server did not start"
+fi
 
 if [[ $# -eq 0 ]]; then
     set -- bash

@@ -21,7 +21,7 @@ fi
 : "${ACACIA_IMAGE_RUST:=}" "${ACACIA_IMAGE_RUST_TARGETS:=}" "${ACACIA_IMAGE_DOTNET:=}"
 : "${ACACIA_IMAGE_CARGO_DENY:=}" "${ACACIA_IMAGE_CARGO_MACHETE:=}"
 : "${ACACIA_IMAGE_CARGO_HACK:=}" "${ACACIA_IMAGE_CARGO_LLVM_COV:=}"
-: "${ACACIA_IMAGE_CARGO_MUTANTS:=}" "${ACACIA_IMAGE_CARGO_NEXTEST:=}"
+: "${ACACIA_IMAGE_CARGO_MUTANTS:=}" "${ACACIA_IMAGE_CARGO_NEXTEST:=}" "${ACACIA_IMAGE_SCCACHE:=}"
 : "${ACACIA_IMAGE_JUST:=}" "${ACACIA_IMAGE_KANI:=}" "${ACACIA_IMAGE_MIRI:=}"
 : "${ACACIA_IMAGE_JDK:=}"
 : "${ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS:=}" "${ACACIA_IMAGE_ANDROID_PLATFORM_TOOLS:=}"
@@ -107,6 +107,7 @@ check cargo-hack "" bash -c 'test "$(cargo hack --version)" = "cargo-hack $1"' -
 check cargo-nextest "cargo-nextest $ACACIA_IMAGE_CARGO_NEXTEST " cargo nextest --version
 check cargo-llvm-cov "$ACACIA_IMAGE_CARGO_LLVM_COV" cargo llvm-cov --version
 check cargo-mutants "$ACACIA_IMAGE_CARGO_MUTANTS" cargo mutants --version
+check sccache "sccache $ACACIA_IMAGE_SCCACHE" sccache --version
 check kani "Kani Rust Verifier $ACACIA_IMAGE_KANI (cargo plugin)" cargo kani --version
 check_file kani-bundle "/root/.kani/kani-$ACACIA_IMAGE_KANI"
 check miri "" cargo +"$ACACIA_IMAGE_MIRI" miri --version
