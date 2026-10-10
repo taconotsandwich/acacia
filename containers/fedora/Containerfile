@@ -30,11 +30,14 @@
 # The pins, read in a stage of their own. A missing one fails here, before
 # anything is installed. The tool layers copy only the tool pins, the Android
 # layer only the Android pins and the browser layer only the browser pins, so
-# an Android or browser pin change leaves the tool layers cached.
+# an Android or browser pin change leaves the tool layers cached. The package
+# layer copies packages.list, packages.txt without its comments and blank
+# lines, so a comment edit leaves it cached.
 FROM docker.io/library/fedora:44 AS pins
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-COPY .config/dev-tools.toml .config/nextest.toml /pins/
+COPY .config/dev-tools.toml .config/nextest.toml containers/fedora/packages.txt /pins/
 RUN set -eu \
+    && sed -E 's/#.*//; s/[[:space:]]+//g; /^$/d' /pins/packages.txt >/pins/packages.list \
     && pin() { \
            value="$(sed -nE "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*\"([^\"]*)\".*/\1/p" "/pins/$3")"; \
            if [ -z "$value" ]; then echo "no $2 in .config/$3" >&2; exit 1; fi; \
@@ -97,10 +100,10 @@ ENV LANG=en_US.UTF-8 \
 # so each one costs a failed driver load on every instance creation. The Adreno
 # manifest alone reports VK_ERROR_INCOMPATIBLE_DRIVER ten times in one run of a
 # single crate's tests. Drop the manifests the loader can never use.
-COPY containers/fedora/packages.txt /tmp/acacia/packages.txt
+COPY --from=pins /pins/packages.list /tmp/acacia/packages.list
 RUN set -eu \
     && dnf -y install --setopt=install_weak_deps=False \
-        $(grep -vE '^[[:space:]]*(#|$)' /tmp/acacia/packages.txt) \
+        $(cat /tmp/acacia/packages.list) \
         procps-ng findutils which ca-certificates tar gzip zstd curl jq \
         libicu krb5-libs glibc-langpack-en nodejs \
     && for icd in asahi broadcom freedreno panfrost powervr_mesa; do \
