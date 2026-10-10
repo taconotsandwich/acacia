@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# acacia-fetch <url> <sha256|sha512> <digest>: prints the path of a verified
+# copy of <url> in the image build's download cache, /var/cache/acacia-downloads,
+# a build cache mount the Containerfile's stages share. A copy is named by its
+# digest, so it is fetched only when no copy with that digest is there, and a
+# pin change fetches the new archive. A download that does not match the
+# digest fails the build and never enters the cache.
+
+if [[ $# -ne 3 ]]; then
+    echo "usage: acacia-fetch <url> <sha256|sha512> <digest>" >&2
+    exit 2
+fi
+url="$1" algorithm="$2" digest="$3"
+case "$algorithm" in
+    sha256) length=64 ;;
+    sha512) length=128 ;;
+    *)
+        echo "acacia-fetch: unknown algorithm $algorithm" >&2
+        exit 2
+        ;;
+esac
+if [[ ! "$digest" =~ ^[0-9a-f]+$ || ${#digest} -ne $length ]]; then
+    echo "acacia-fetch: $digest is not a lowercase $algorithm digest" >&2
+    exit 2
+fi
+
+cache=/var/cache/acacia-downloads
+path="$cache/$algorithm-$digest"
+check() {
+    printf '%s  %s\n' "$digest" "$1" | "${algorithm}sum" --check --status
+}
+
+if [[ -f "$path" ]] && check "$path"; then
+    echo "acacia-fetch: cached $url" >&2
+    printf '%s\n' "$path"
+    exit 0
+fi
+
+# Stages fetch at the same time, so a download lands under a name of its own
+# and moves into place only once it matches.
+mkdir -p "$cache"
+partial="$(mktemp "$cache/partial.XXXXXX")"
+trap 'rm -f "$partial"' EXIT
+curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --speed-limit 1024 --speed-time 60 \
+    -o "$partial" "$url"
+if ! check "$partial"; then
+    actual="$("${algorithm}sum" "$partial")"
+    echo "acacia-fetch: $url has $algorithm ${actual%% *}, not $digest" >&2
+    exit 1
+fi
+mv -f "$partial" "$path"
+trap - EXIT
+echo "acacia-fetch: fetched $url" >&2
+printf '%s\n' "$path"

@@ -17,7 +17,15 @@
 #
 # The build context is the repository root; the .dockerignore there lets in
 # only the files the Containerfiles under containers/ copy. The image is
-# x86_64 only, and the first tool layer stops on any other architecture.
+# x86_64 only, and the pins stage stops on any other architecture.
+#
+# Each tool is installed in a stage of its own, into a path of its own, and the
+# final stage copies those paths in. A pin change rebuilds only the stage that
+# reads it, and the builder runs independent stages at the same time
+# (containers/fedora/run passes --jobs 0). Two build cache mounts outlive the
+# image: dnf's package cache, and the download cache acacia-fetch keeps
+# (containers/fedora/fetch), where every pinned archive is checked against its
+# digest before it is used.
 #
 # Network-impairment tests need unshare, which the default OCI seccomp profile
 # blocks: without --security-opt seccomp=unconfined, unshare fails with
@@ -28,46 +36,258 @@
 # `image-smoke-test` inside the image checks every tool again later.
 
 # The pins, read in a stage of their own. A missing one fails here, before
-# anything is installed. The tool layers copy only the tool pins, the Android
-# layer only the Android pins and the browser layer only the browser pins, so
-# an Android or browser pin change leaves the tool layers cached. The package
-# layer copies packages.list, packages.txt without its comments and blank
-# lines, so a comment edit leaves it cached.
+# anything is installed. Each stage copies only the file of pins it reads, so
+# a pin change leaves every other stage cached. packages.list is packages.txt
+# without its comments and blank lines, so a comment edit leaves the package
+# layer cached. image.env records every version for /etc/acacia-image.env.
 FROM docker.io/library/fedora:44 AS pins
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-COPY .config/dev-tools.toml .config/nextest.toml containers/fedora/packages.txt /pins/
+RUN if [ "$(uname -m)" != x86_64 ]; then echo "this image is x86_64 only, not $(uname -m)" >&2; exit 1; fi
+COPY .config/dev-tools.toml .config/nextest.toml containers/fedora/packages.txt \
+    rust-toolchain.toml global.json crates/acacia-scripting-build/dotnet-sdk.toml /pins/
 RUN set -eu \
-    && sed -E 's/#.*//; s/[[:space:]]+//g; /^$/d' /pins/packages.txt >/pins/packages.list \
-    && pin() { \
-           value="$(sed -nE "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*\"([^\"]*)\".*/\1/p" "/pins/$3")"; \
-           if [ -z "$value" ]; then echo "no $2 in .config/$3" >&2; exit 1; fi; \
-           printf "%s='%s'\n" "$1" "$value"; \
+    && cd /pins \
+    && sed -E 's/#.*//; s/[[:space:]]+//g; /^$/d' packages.txt >packages.list \
+    && value() { \
+           sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"([^\"]*)\".*/\1/p" "$2" | head -n 1; \
        } \
-    && { \
-           pin nextest nextest-version nextest.toml; \
-           pin deny cargo-deny dev-tools.toml; \
-           pin hack cargo-hack dev-tools.toml; \
-           pin llvm_cov cargo-llvm-cov dev-tools.toml; \
-           pin machete cargo-machete dev-tools.toml; \
-           pin mutants cargo-mutants dev-tools.toml; \
-           pin just just dev-tools.toml; \
-           pin kani kani-verifier dev-tools.toml; \
-           pin miri miri-toolchain dev-tools.toml; \
-       } >/pins/tools.env \
+    && pin() { \
+           local found; \
+           found="$(value "$2" "$3")"; \
+           if [ -z "$found" ]; then echo "no $2 in $3" >&2; exit 1; fi; \
+           printf "%s='%s'\n" "$1" "$found"; \
+       } \
     && { \
            pin jdk jdk dev-tools.toml; \
            pin jdk_sha256 jdk-linux-x64-sha256 dev-tools.toml; \
+       } >jdk.env \
+    && { \
            pin cmdline_tools android-cmdline-tools dev-tools.toml; \
            pin cmdline_tools_build android-cmdline-tools-build dev-tools.toml; \
+           pin cmdline_tools_sha256 android-cmdline-tools-linux-sha256 dev-tools.toml; \
            pin platform_tools android-platform-tools dev-tools.toml; \
+           pin platform_tools_sha256 android-platform-tools-linux-sha256 dev-tools.toml; \
            pin platform android-platform dev-tools.toml; \
            pin build_tools android-build-tools dev-tools.toml; \
            pin ndk android-ndk dev-tools.toml; \
-       } >/pins/android.env \
+       } >android.env \
     && { \
            pin chrome chrome-for-testing dev-tools.toml; \
            pin chrome_sha256 chrome-for-testing-linux64-sha256 dev-tools.toml; \
-       } >/pins/browser.env
+       } >browser.env \
+    && sed -nE '/^[[:space:]]*host[[:space:]]*=[[:space:]]*"linux-x64"/,/^\[\[archives\]\]/p' dotnet-sdk.toml >dotnet-linux-x64.toml \
+    && { \
+           pin sdk sdk_version dotnet-sdk.toml; \
+           pin url url dotnet-linux-x64.toml; \
+           pin sha512 sha512 dotnet-linux-x64.toml; \
+       } >dotnet.env \
+    && global="$(sed -nE 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' global.json)" \
+    && if [ "$global" != "$(value sdk_version dotnet-sdk.toml)" ]; then \
+           echo "global.json pins SDK ${global:-nothing}, dotnet-sdk.toml $(value sdk_version dotnet-sdk.toml)" >&2; exit 1; \
+       fi \
+    && { \
+           pin nextest nextest-version nextest.toml; \
+           pin nextest_sha256 cargo-nextest-linux-x64-sha256 dev-tools.toml; \
+           pin deny cargo-deny dev-tools.toml; \
+           pin deny_sha256 cargo-deny-linux-x64-sha256 dev-tools.toml; \
+           pin hack cargo-hack dev-tools.toml; \
+           pin hack_sha256 cargo-hack-linux-x64-sha256 dev-tools.toml; \
+           pin llvm_cov cargo-llvm-cov dev-tools.toml; \
+           pin llvm_cov_sha256 cargo-llvm-cov-linux-x64-sha256 dev-tools.toml; \
+           pin machete cargo-machete dev-tools.toml; \
+           pin machete_sha256 cargo-machete-linux-x64-sha256 dev-tools.toml; \
+       } >prebuilt.env \
+    && { \
+           pin mutants cargo-mutants dev-tools.toml; \
+           pin just just dev-tools.toml; \
+           pin kani kani-verifier dev-tools.toml; \
+       } >crates.env \
+    && pin miri miri-toolchain dev-tools.toml >miri.env \
+    && rust="$(value channel rust-toolchain.toml)" \
+    && if [ -z "$rust" ]; then echo "no channel in rust-toolchain.toml" >&2; exit 1; fi \
+    && for env in jdk android browser dotnet prebuilt crates miri; do . "./$env.env"; done \
+    && printf '%s\n' \
+        "ACACIA_IMAGE_RUST=$rust" \
+        "ACACIA_IMAGE_DOTNET=$sdk" \
+        "ACACIA_IMAGE_CARGO_DENY=$deny" \
+        "ACACIA_IMAGE_CARGO_HACK=$hack" \
+        "ACACIA_IMAGE_CARGO_LLVM_COV=$llvm_cov" \
+        "ACACIA_IMAGE_CARGO_MACHETE=$machete" \
+        "ACACIA_IMAGE_CARGO_NEXTEST=$nextest" \
+        "ACACIA_IMAGE_CARGO_MUTANTS=$mutants" \
+        "ACACIA_IMAGE_JUST=$just" \
+        "ACACIA_IMAGE_KANI=$kani" \
+        "ACACIA_IMAGE_MIRI=$miri" \
+        "ACACIA_IMAGE_JDK=${jdk%%+*}" \
+        "ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS=$cmdline_tools" \
+        "ACACIA_IMAGE_ANDROID_PLATFORM_TOOLS=$platform_tools" \
+        "ACACIA_IMAGE_ANDROID_PLATFORM=$platform" \
+        "ACACIA_IMAGE_ANDROID_BUILD_TOOLS=$build_tools" \
+        "ACACIA_IMAGE_ANDROID_NDK=$ndk" \
+        "ACACIA_IMAGE_CHROME_FOR_TESTING=$chrome" \
+        >image.env
+
+# What the tool stages need beyond the base image: gcc links cargo install's
+# builds, and unzip opens the Android and browser zips.
+FROM docker.io/library/fedora:44 AS base
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
+    dnf -y install --refresh --setopt=keepcache=True --setopt=install_weak_deps=False gcc unzip
+
+# The stages that download a pinned archive run it through acacia-fetch.
+FROM base AS fetcher
+COPY --chmod=0755 containers/fedora/fetch /usr/local/bin/acacia-fetch
+
+# Temurin's JDK tarball, unpacked with its jmods (AGP links a JDK image for
+# the platform with jlink).
+FROM fetcher AS jdk
+COPY --from=pins /pins/jdk.env /tmp/acacia/jdk.env
+RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
+    set -eu \
+    && . /tmp/acacia/jdk.env \
+    && major="${jdk%%.*}" \
+    && archive="$(acacia-fetch "https://github.com/adoptium/temurin$major-binaries/releases/download/jdk-${jdk/+/%2B}/OpenJDK${major}U-jdk_x64_linux_hotspot_${jdk/+/_}.tar.gz" sha256 "$jdk_sha256")" \
+    && mkdir -p /opt/jdk \
+    && tar -xzf "$archive" --strip-components=1 -C /opt/jdk \
+    && release="$(sed -nE 's/^JAVA_VERSION="([^"]*)".*/\1/p' /opt/jdk/release)" \
+    && if [ "$release" != "${jdk%%+*}" ]; then echo "the JDK in /opt/jdk is ${release:-missing}, not ${jdk%%+*}" >&2; exit 1; fi \
+    && rm -rf /tmp/acacia
+
+# The Android build SDK in ANDROID_HOME: the cmdline-tools and platform-tools
+# zips Google names by version, then the platform, build-tools and NDK through
+# sdkmanager, which verifies its own downloads. Gradle is not here: each
+# generated Android project carries the Gradle wrapper. The emulator and its
+# system image are in containers/android.
+FROM fetcher AS android
+COPY --from=jdk /opt/jdk /opt/jdk
+ENV JAVA_HOME=/opt/jdk \
+    ANDROID_HOME=/opt/android-sdk
+COPY --from=pins /pins/android.env /tmp/acacia/android.env
+RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
+    set -eu \
+    && . /tmp/acacia/android.env \
+    && expect() { \
+           if [ "$2" != "$3" ]; then echo "$1 is ${2:-missing}, not $3" >&2; exit 1; fi; \
+       } \
+    && revision() { \
+           sed -nE 's/^[[:space:]]*Pkg\.Revision[[:space:]]*=[[:space:]]*([^[:space:]]*)[[:space:]]*$/\1/p' "$1/source.properties"; \
+       } \
+    && repository=https://dl.google.com/android/repository \
+    && archive="$(acacia-fetch "$repository/commandlinetools-linux-${cmdline_tools_build}_latest.zip" sha256 "$cmdline_tools_sha256")" \
+    && unzip -q "$archive" -d /tmp/acacia \
+    && mkdir -p "$ANDROID_HOME/cmdline-tools" \
+    && mv /tmp/acacia/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest" \
+    && expect "cmdline-tools $cmdline_tools_build" "$(revision "$ANDROID_HOME/cmdline-tools/latest")" "$cmdline_tools" \
+    && archive="$(acacia-fetch "$repository/platform-tools_r$platform_tools-linux.zip" sha256 "$platform_tools_sha256")" \
+    && unzip -q "$archive" -d "$ANDROID_HOME" \
+    && expect platform-tools "$(revision "$ANDROID_HOME/platform-tools")" "$platform_tools" \
+    && sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+    && { yes || true; } | "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null \
+    && "$sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;$platform" "build-tools;$build_tools" "ndk;$ndk" \
+    && rm -rf /tmp/acacia
+
+# Chrome for Testing, unpacked into /opt/chrome-for-testing. Its runtime
+# libraries come with the final stage's packages, which checks them with ldd.
+FROM fetcher AS chrome
+COPY --from=pins /pins/browser.env /tmp/acacia/browser.env
+RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
+    set -eu \
+    && . /tmp/acacia/browser.env \
+    && archive="$(acacia-fetch "https://storage.googleapis.com/chrome-for-testing-public/$chrome/linux64/chrome-linux64.zip" sha256 "$chrome_sha256")" \
+    && mkdir -p /opt/chrome-for-testing \
+    && unzip -q "$archive" -d /opt/chrome-for-testing \
+    && rm -rf /tmp/acacia
+
+# The dotnet SDK global.json pins, from the linux-x64 archive the engine's own
+# SDK manifest (crates/acacia-scripting-build/dotnet-sdk.toml) names with its
+# SHA-512, into /root/.dotnet (DOTNET_ROOT).
+FROM fetcher AS dotnet
+COPY --from=pins /pins/dotnet.env /tmp/acacia/dotnet.env
+RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
+    set -eu \
+    && . /tmp/acacia/dotnet.env \
+    && archive="$(acacia-fetch "$url" sha512 "$sha512")" \
+    && mkdir -p /root/.dotnet \
+    && tar -xzf "$archive" -C /root/.dotnet \
+    && rm -rf /tmp/acacia
+
+# deny, hack, llvm-cov, machete and nextest from their prebuilt x86_64 musl
+# release tarballs (compiling them would take longer than the rest of the
+# build), into /out/bin.
+FROM fetcher AS cargo-tools
+COPY --from=pins /pins/prebuilt.env /tmp/acacia/prebuilt.env
+RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
+    set -eu \
+    && . /tmp/acacia/prebuilt.env \
+    && triple=x86_64-unknown-linux-musl \
+    && mkdir -p /out/bin \
+    && unpack() { \
+           archive="$(acacia-fetch "$2" sha256 "$3")" \
+           && mkdir -p "/tmp/acacia/$1" \
+           && tar -xzf "$archive" -C "/tmp/acacia/$1" \
+           && install -m 0755 "$(find "/tmp/acacia/$1" -type f -name "$1")" "/out/bin/$1"; \
+       } \
+    && unpack cargo-deny "https://github.com/EmbarkStudios/cargo-deny/releases/download/$deny/cargo-deny-$deny-$triple.tar.gz" "$deny_sha256" \
+    && unpack cargo-hack "https://github.com/taiki-e/cargo-hack/releases/download/v$hack/cargo-hack-$triple.tar.gz" "$hack_sha256" \
+    && unpack cargo-llvm-cov "https://github.com/taiki-e/cargo-llvm-cov/releases/download/v$llvm_cov/cargo-llvm-cov-$triple.tar.gz" "$llvm_cov_sha256" \
+    && unpack cargo-machete "https://github.com/bnjbvr/cargo-machete/releases/download/v$machete/cargo-machete-v$machete-$triple.tar.gz" "$machete_sha256" \
+    && unpack cargo-nextest "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-$nextest/cargo-nextest-$nextest-$triple.tar.gz" "$nextest_sha256" \
+    && rm -rf /tmp/acacia
+
+# rustup with no default toolchain, for the stages that install one.
+FROM base AS rustup
+ENV RUSTUP_HOME=/root/.rustup \
+    CARGO_HOME=/root/.cargo \
+    PATH=/root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RUN set -eu \
+    && curl --proto '=https' --tlsv1.2 -fsSL --retry 3 https://sh.rustup.rs -o /tmp/rustup-init.sh \
+    && sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain none \
+    && rm /tmp/rustup-init.sh
+
+# Rust: the toolchain rust-toolchain.toml pins (channel, profile, components,
+# targets), installed from the file itself and made the default.
+FROM rustup AS rust
+COPY rust-toolchain.toml /tmp/acacia/toolchain/rust-toolchain.toml
+RUN set -eu \
+    && cd /tmp/acacia/toolchain \
+    && rustup toolchain install \
+    && rustup default "$(sed -nE 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' rust-toolchain.toml | head -n 1)" \
+    && rm -rf /root/.rustup/downloads /root/.rustup/tmp /tmp/acacia
+
+# The miri nightly with miri and rust-src, moved into /out/rustup. Its sysroot
+# is built at run time, into the acacia-miri volume containers/fedora/run
+# mounts: an image layer keeps file times only to the second, so a sysroot
+# built here would never match the source hash `cargo miri` computes at run
+# time.
+FROM rustup AS miri
+COPY --from=pins /pins/miri.env /tmp/acacia/miri.env
+RUN set -eu \
+    && . /tmp/acacia/miri.env \
+    && rustup toolchain install "$miri" --profile minimal --component miri --component rust-src \
+    && mkdir -p /out/rustup/toolchains /out/rustup/update-hashes \
+    && mv "/root/.rustup/toolchains/$miri-x86_64-unknown-linux-gnu" /out/rustup/toolchains/ \
+    && mv "/root/.rustup/update-hashes/$miri-x86_64-unknown-linux-gnu" /out/rustup/update-hashes/ \
+    && rm -rf /tmp/acacia
+
+# cargo-mutants, just and kani-verifier, compiled by cargo install into
+# /out/cargo, with crates.io in a build cache mount. `cargo kani setup` then
+# unpacks kani's bundle into /root/.kani and installs the nightly toolchain the
+# bundle names, which moves into /out/rustup; the bundle's link to it names
+# the same path in the final image.
+FROM rust AS cargo-install
+COPY --from=pins /pins/crates.env /tmp/acacia/crates.env
+RUN --mount=type=cache,id=acacia-cargo-registry,target=/root/.cargo/registry,sharing=locked \
+    set -eu \
+    && . /tmp/acacia/crates.env \
+    && cargo install --locked --root /out/cargo --version "$mutants" cargo-mutants \
+    && cargo install --locked --root /out/cargo --version "$just" just \
+    && cargo install --locked --root /out/cargo --version "$kani" kani-verifier \
+    && PATH="/out/cargo/bin:$PATH" cargo kani setup \
+    && toolchain="$(readlink -f "/root/.kani/kani-$kani/toolchain")" \
+    && mkdir -p /out/rustup/toolchains /out/rustup/update-hashes \
+    && mv "$toolchain" /out/rustup/toolchains/ \
+    && mv "/root/.rustup/update-hashes/$(basename "$toolchain")" /out/rustup/update-hashes/ \
+    && rm -rf /tmp/acacia
 
 FROM docker.io/library/fedora:44
 
@@ -75,8 +295,8 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # RUSTC_WRAPPER is empty so a wrapper inherited from the build environment
 # cannot name a binary this image does not ship. LANG names the English
-# locale glibc-langpack-en installs below. JAVA_HOME is the JDK the Android
-# layer unpacks.
+# locale glibc-langpack-en installs below. The image runs as root, so every
+# Chrome for Testing launch passes --no-sandbox.
 ENV LANG=en_US.UTF-8 \
     HOME=/root \
     RUSTUP_HOME=/root/.rustup \
@@ -87,13 +307,19 @@ ENV LANG=en_US.UTF-8 \
     RUSTC_WRAPPER= \
     JAVA_HOME=/opt/jdk \
     ANDROID_HOME=/opt/android-sdk \
+    ACACIA_CHROME_FOR_TESTING_PATH=/opt/chrome-for-testing/chrome-linux64/chrome \
     PATH=/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/opt/jdk/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-# System packages: what the workspace needs to build and test on Fedora and to
-# drive its desktop session, plus what a container needs that a desktop already
-# has: process and file tools, jq for reading global.json and running the step
-# runner, ICU and Kerberos for dotnet, the English langpack, and node from the
-# Fedora repos.
+# System packages, in one layer: what the workspace needs to build and test on
+# Fedora, plus what a container needs that a desktop already has: process and
+# file tools, jq for the step runner, ICU and Kerberos for dotnet, the English
+# langpack, and node from the Fedora repos. Then the libraries Chrome for
+# Testing needs that the list does not already bring, and the container's own
+# desktop session, which containers/fedora/session starts for every command
+# containers/fedora/run runs: KWin on a virtual output with Xwayland, and
+# PipeWire with WirePlumber. mesa-dri-drivers gives KWin and Xwayland EGL. The
+# drop-in gives PipeWire a null sink, which WirePlumber makes the default
+# device, so audio plays at real time with no sound card.
 #
 # mesa-vulkan-drivers also installs ICD manifests for SoC hardware no x86_64 box
 # can have. Those are not inert: the Vulkan loader opens every manifest it finds,
@@ -101,179 +327,18 @@ ENV LANG=en_US.UTF-8 \
 # manifest alone reports VK_ERROR_INCOMPATIBLE_DRIVER ten times in one run of a
 # single crate's tests. Drop the manifests the loader can never use.
 COPY --from=pins /pins/packages.list /tmp/acacia/packages.list
-RUN set -eu \
-    && dnf -y install --setopt=install_weak_deps=False \
+RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
+    set -eu \
+    && dnf -y install --refresh --setopt=keepcache=True --setopt=install_weak_deps=False \
         $(cat /tmp/acacia/packages.list) \
         procps-ng findutils which ca-certificates tar gzip zstd curl jq \
         libicu krb5-libs glibc-langpack-en nodejs \
+        at-spi2-atk at-spi2-core atk cairo cups-libs expat libdrm libXcomposite \
+        libXdamage libXext libXfixes mesa-libgbm nspr nss pango \
+        kwin-wayland mesa-dri-drivers pipewire wireplumber xorg-x11-server-Xwayland \
     && for icd in asahi broadcom freedreno panfrost powervr_mesa; do \
            rm -f "/usr/share/vulkan/icd.d/${icd}_icd."*.json; \
        done \
-    && dnf clean all \
-    && rm -rf /var/cache/dnf /var/cache/libdnf5
-
-# Rust: rustup with no default, then the toolchain rust-toolchain.toml pins
-# (channel, profile, components, targets) installed from the file itself.
-COPY rust-toolchain.toml /tmp/acacia/toolchain/rust-toolchain.toml
-RUN set -eu \
-    && curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o /tmp/acacia/rustup-init.sh \
-    && sh /tmp/acacia/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain none \
-    && cd /tmp/acacia/toolchain \
-    && rustup toolchain install \
-    && channel="$(sed -nE 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' rust-toolchain.toml | head -n 1)" \
-    && rustup default "$channel" \
-    && targets="$(rustup target list --installed | wc -l | tr -d ' ')" \
-    && printf 'ACACIA_IMAGE_RUST=%s\nACACIA_IMAGE_RUST_TARGETS=%s\n' "$channel" "$targets" >>/etc/acacia-image.env \
-    && rm -rf /root/.rustup/downloads /root/.rustup/tmp /tmp/acacia/rustup-init.sh
-
-# dotnet SDK: the version global.json pins, into /root/.dotnet (DOTNET_ROOT).
-COPY global.json /tmp/acacia/global.json
-RUN set -eu \
-    && sdk="$(jq -r '.sdk.version' /tmp/acacia/global.json)" \
-    && curl --proto '=https' --tlsv1.2 -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/acacia/dotnet-install.sh \
-    && bash /tmp/acacia/dotnet-install.sh --version "$sdk" --install-dir /root/.dotnet --no-path \
-    && printf 'ACACIA_IMAGE_DOTNET=%s\n' "$sdk" >>/etc/acacia-image.env \
-    && rm -f /tmp/acacia/dotnet-install.sh
-
-# The cargo tools, just, kani and the miri nightly, at the versions
-# .config/dev-tools.toml and .config/nextest.toml pin.
-COPY --from=pins /pins/tools.env /tmp/acacia/tools.env
-
-# deny, hack, llvm-cov, machete and nextest from their prebuilt x86_64 musl
-# release tarballs (compiling them would take longer than the rest of the
-# build).
-RUN set -eu \
-    && . /tmp/acacia/tools.env \
-    && if [ "$(uname -m)" != x86_64 ]; then echo "this image is x86_64 only, not $(uname -m)" >&2; exit 1; fi \
-    && triple=x86_64-unknown-linux-musl \
-    && fetch() { \
-           mkdir -p "/tmp/acacia/$1" \
-           && curl --proto '=https' --tlsv1.2 -fsSL "$2" | tar -xz -C "/tmp/acacia/$1" \
-           && install -m 0755 "$(find "/tmp/acacia/$1" -type f -name "$1")" "/root/.cargo/bin/$1"; \
-       } \
-    && fetch cargo-deny "https://github.com/EmbarkStudios/cargo-deny/releases/download/$deny/cargo-deny-$deny-$triple.tar.gz" \
-    && fetch cargo-hack "https://github.com/taiki-e/cargo-hack/releases/download/v$hack/cargo-hack-$triple.tar.gz" \
-    && fetch cargo-llvm-cov "https://github.com/taiki-e/cargo-llvm-cov/releases/download/v$llvm_cov/cargo-llvm-cov-$triple.tar.gz" \
-    && fetch cargo-machete "https://github.com/bnjbvr/cargo-machete/releases/download/v$machete/cargo-machete-v$machete-$triple.tar.gz" \
-    && fetch cargo-nextest "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-$nextest/cargo-nextest-$nextest-$triple.tar.gz" \
-    && test "$(cargo hack --version)" = "cargo-hack $hack" \
-    && printf '%s\n' \
-        "ACACIA_IMAGE_CARGO_DENY=$deny" \
-        "ACACIA_IMAGE_CARGO_HACK=$hack" \
-        "ACACIA_IMAGE_CARGO_LLVM_COV=$llvm_cov" \
-        "ACACIA_IMAGE_CARGO_MACHETE=$machete" \
-        "ACACIA_IMAGE_CARGO_NEXTEST=$nextest" \
-        >>/etc/acacia-image.env \
-    && rm -rf /tmp/acacia/cargo-*
-
-# cargo-mutants, just and kani-verifier, compiled by cargo install. `cargo
-# kani setup` then unpacks kani's bundle into /root/.kani and installs the
-# nightly toolchain the bundle names.
-RUN set -eu \
-    && . /tmp/acacia/tools.env \
-    && cargo install --locked --version "$mutants" cargo-mutants \
-    && cargo install --locked --version "$just" just \
-    && cargo install --locked --version "$kani" kani-verifier \
-    && cargo kani setup \
-    && printf '%s\n' \
-        "ACACIA_IMAGE_CARGO_MUTANTS=$mutants" \
-        "ACACIA_IMAGE_JUST=$just" \
-        "ACACIA_IMAGE_KANI=$kani" \
-        >>/etc/acacia-image.env \
-    && rm -rf /root/.cargo/registry /root/.cargo/git /root/.rustup/downloads /root/.rustup/tmp
-
-# The miri nightly with miri and rust-src. Its sysroot is built at run time,
-# into the acacia-miri volume containers/fedora/run mounts: an image layer
-# keeps file times only to the second, so a sysroot built here would never
-# match the source hash `cargo miri` computes at run time.
-RUN set -eu \
-    && . /tmp/acacia/tools.env \
-    && rustup toolchain install "$miri" --profile minimal --component miri --component rust-src \
-    && printf 'ACACIA_IMAGE_MIRI=%s\n' "$miri" >>/etc/acacia-image.env \
-    && rm -rf /tmp/acacia /root/.cargo/registry /root/.cargo/git /root/.rustup/downloads /root/.rustup/tmp
-
-# The Android build SDK at the .config/dev-tools.toml pins, in a layer of its
-# own so an Android pin change rebuilds only this layer and the ones after
-# it: Temurin's JDK tarball, checked against the pinned SHA-256 and unpacked
-# into JAVA_HOME with its jmods (AGP links a JDK image for the platform with
-# jlink), and in ANDROID_HOME the cmdline-tools and platform-tools zips Google
-# names by version, then the platform, build-tools and NDK through
-# sdkmanager, which verifies its own downloads. Gradle is not here: each
-# generated Android project carries the Gradle wrapper. The emulator and its
-# system image are in containers/android.
-COPY --from=pins /pins/android.env /tmp/acacia/android.env
-RUN set -eu \
-    && . /tmp/acacia/android.env \
-    && expect() { \
-           if [ "$2" != "$3" ]; then echo "$1 is ${2:-missing}, not $3" >&2; exit 1; fi; \
-       } \
-    && revision() { \
-           sed -nE 's/^[[:space:]]*Pkg\.Revision[[:space:]]*=[[:space:]]*([^[:space:]]*)[[:space:]]*$/\1/p' "$1/source.properties"; \
-       } \
-    && repository=https://dl.google.com/android/repository \
-    && major="${jdk%%.*}" \
-    && curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/adoptium/temurin$major-binaries/releases/download/jdk-${jdk/+/%2B}/OpenJDK${major}U-jdk_x64_linux_hotspot_${jdk/+/_}.tar.gz" -o /tmp/acacia/jdk.tar.gz \
-    && printf '%s  %s\n' "$jdk_sha256" /tmp/acacia/jdk.tar.gz | sha256sum -c - \
-    && mkdir -p "$JAVA_HOME" \
-    && tar -xzf /tmp/acacia/jdk.tar.gz --strip-components=1 -C "$JAVA_HOME" \
-    && rm /tmp/acacia/jdk.tar.gz \
-    && expect "the JDK in $JAVA_HOME" "$(sed -nE 's/^JAVA_VERSION="([^"]*)".*/\1/p' "$JAVA_HOME/release")" "${jdk%%+*}" \
-    && curl --proto '=https' --tlsv1.2 -fsSL "$repository/commandlinetools-linux-${cmdline_tools_build}_latest.zip" -o /tmp/acacia/cmdline-tools.zip \
-    && unzip -q /tmp/acacia/cmdline-tools.zip -d /tmp/acacia \
-    && mkdir -p "$ANDROID_HOME/cmdline-tools" \
-    && mv /tmp/acacia/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest" \
-    && expect "cmdline-tools $cmdline_tools_build" "$(revision "$ANDROID_HOME/cmdline-tools/latest")" "$cmdline_tools" \
-    && curl --proto '=https' --tlsv1.2 -fsSL "$repository/platform-tools_r$platform_tools-linux.zip" -o /tmp/acacia/platform-tools.zip \
-    && unzip -q /tmp/acacia/platform-tools.zip -d "$ANDROID_HOME" \
-    && expect platform-tools "$(revision "$ANDROID_HOME/platform-tools")" "$platform_tools" \
-    && sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-    && { yes || true; } | "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null \
-    && "$sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;$platform" "build-tools;$build_tools" "ndk;$ndk" \
-    && printf '%s\n' \
-        "ACACIA_IMAGE_JDK=${jdk%%+*}" \
-        "ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS=$cmdline_tools" \
-        "ACACIA_IMAGE_ANDROID_PLATFORM_TOOLS=$platform_tools" \
-        "ACACIA_IMAGE_ANDROID_PLATFORM=$platform" \
-        "ACACIA_IMAGE_ANDROID_BUILD_TOOLS=$build_tools" \
-        "ACACIA_IMAGE_ANDROID_NDK=$ndk" \
-        >>/etc/acacia-image.env \
-    && rm -rf /tmp/acacia
-
-# Chrome for Testing at the .config/dev-tools.toml pin, the browser the
-# browser tests drive: the runtime libraries packages.txt does not already
-# bring, then Google's linux64 zip, checked against the pinned SHA-256 and
-# unpacked into /opt/chrome-for-testing. ldd then fails the build naming each
-# library the browser still cannot find. The image runs as root, so every
-# launch passes --no-sandbox.
-COPY --from=pins /pins/browser.env /tmp/acacia/browser.env
-RUN set -eu \
-    && . /tmp/acacia/browser.env \
-    && dnf -y install --setopt=install_weak_deps=False \
-        at-spi2-atk at-spi2-core atk cairo cups-libs expat libdrm libXcomposite \
-        libXdamage libXext libXfixes mesa-libgbm nspr nss pango \
-    && dnf clean all \
-    && rm -rf /var/cache/dnf /var/cache/libdnf5 \
-    && curl --proto '=https' --tlsv1.2 -fsSL "https://storage.googleapis.com/chrome-for-testing-public/$chrome/linux64/chrome-linux64.zip" -o /tmp/acacia/chrome-linux64.zip \
-    && printf '%s  %s\n' "$chrome_sha256" /tmp/acacia/chrome-linux64.zip | sha256sum -c - \
-    && unzip -q /tmp/acacia/chrome-linux64.zip -d /opt/chrome-for-testing \
-    && rm /tmp/acacia/chrome-linux64.zip \
-    && libs="$(ldd /opt/chrome-for-testing/chrome-linux64/chrome 2>&1 \
-           | sed -nE 's/^[[:space:]]*([^[:space:]]+) => not found.*/\1/p' | tr '\n' ' ')" \
-    && if [ -n "$libs" ]; then echo "libraries not found: $libs" >&2; exit 1; fi \
-    && printf 'ACACIA_IMAGE_CHROME_FOR_TESTING=%s\n' "$chrome" >>/etc/acacia-image.env \
-    && rm -rf /tmp/acacia
-ENV ACACIA_CHROME_FOR_TESTING_PATH=/opt/chrome-for-testing/chrome-linux64/chrome
-
-# The container's own desktop session, which containers/fedora/session starts
-# for every command containers/fedora/run runs: KWin on a virtual output with
-# Xwayland, and PipeWire with WirePlumber. The drop-in gives PipeWire a null
-# sink, which WirePlumber makes the default device, so audio plays at real
-# time with no sound card. mesa-dri-drivers gives KWin and Xwayland EGL.
-RUN set -eu \
-    && dnf -y install --setopt=install_weak_deps=False \
-        kwin-wayland mesa-dri-drivers pipewire wireplumber xorg-x11-server-Xwayland \
-    && dnf clean all \
-    && rm -rf /var/cache/dnf /var/cache/libdnf5 \
     && mkdir -p /etc/pipewire/pipewire.conf.d \
     && printf '%s\n' \
         'context.objects = [' \
@@ -286,15 +351,39 @@ RUN set -eu \
         '            audio.position   = [ FL FR ]' \
         '        }' \
         '    }' \
-        ']' >/etc/pipewire/pipewire.conf.d/acacia-null-sink.conf
+        ']' >/etc/pipewire/pipewire.conf.d/acacia-null-sink.conf \
+    && rm -rf /tmp/acacia
+
+# The tool stages' outputs, the largest and least often changed first, so a
+# pin change copies again only what follows it. The kani and miri toolchains
+# join the Rust toolchain's rustup home.
+COPY --from=android /opt/android-sdk /opt/android-sdk
+COPY --from=jdk /opt/jdk /opt/jdk
+COPY --from=dotnet /root/.dotnet /root/.dotnet
+COPY --from=rust /root/.rustup /root/.rustup
+COPY --from=rust /root/.cargo /root/.cargo
+COPY --from=chrome /opt/chrome-for-testing /opt/chrome-for-testing
+COPY --from=cargo-tools /out/bin/ /root/.cargo/bin/
+COPY --from=cargo-install /out/cargo/ /root/.cargo/
+COPY --from=cargo-install /root/.kani /root/.kani
+COPY --from=cargo-install /out/rustup/ /root/.rustup/
+COPY --from=miri /out/rustup/ /root/.rustup/
+COPY --from=pins /pins/image.env /etc/acacia-image.env
 
 # The session script and the smoke test, which also runs here so a broken
-# image never finishes building.
+# image never finishes building. ldd first fails the build naming each library
+# Chrome for Testing still cannot find.
 COPY containers/fedora/session /usr/local/bin/acacia-session
 COPY containers/fedora/image-smoke-test /usr/local/bin/image-smoke-test
 RUN set -eu \
     && chmod 0755 /usr/local/bin/acacia-session /usr/local/bin/image-smoke-test \
-    && printf 'ACACIA_IMAGE_BUILT=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>/etc/acacia-image.env \
+    && libs="$(ldd "$ACACIA_CHROME_FOR_TESTING_PATH" 2>&1 \
+           | sed -nE 's/^[[:space:]]*([^[:space:]]+) => not found.*/\1/p' | tr '\n' ' ')" \
+    && if [ -n "$libs" ]; then echo "libraries not found: $libs" >&2; exit 1; fi \
+    && printf '%s\n' \
+        "ACACIA_IMAGE_RUST_TARGETS=$(rustup target list --installed | wc -l | tr -d ' ')" \
+        "ACACIA_IMAGE_BUILT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        >>/etc/acacia-image.env \
     && ACACIA_IMAGE_BUILD=1 image-smoke-test
 
 WORKDIR /src

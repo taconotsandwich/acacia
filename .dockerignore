@@ -5,6 +5,8 @@
 !global.json
 !.config/dev-tools.toml
 !.config/nextest.toml
+!crates/acacia-scripting-build/dotnet-sdk.toml
+!containers/fedora/fetch
 !containers/fedora/packages.txt
 !containers/fedora/image-smoke-test
 !containers/fedora/session
