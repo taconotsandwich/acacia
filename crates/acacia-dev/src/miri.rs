@@ -140,7 +140,10 @@ fn cargo_command(root: &Path, args: &[String]) -> Command {
         // rustup installs a missing `+<pin>` toolchain unless auto-install is
         // off; a missing nightly must be reported instead.
         .env("RUSTUP_AUTO_INSTALL", "0")
-        .env_remove("RUSTUP_TOOLCHAIN");
+        .env_remove("RUSTUP_TOOLCHAIN")
+        // Miri cannot run under a compiler wrapper such as the image's
+        // sccache; it ignores one with a warning.
+        .env_remove("RUSTC_WRAPPER");
     command
 }
 

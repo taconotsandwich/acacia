@@ -48,3 +48,10 @@ fn rustup_may_not_install_the_pinned_nightly() {
     assert!(envs.contains(&(OsStr::new("RUSTUP_AUTO_INSTALL"), Some(OsStr::new("0")))));
     assert!(envs.contains(&(OsStr::new("RUSTUP_TOOLCHAIN"), None)));
 }
+
+#[test]
+fn miri_runs_without_a_compiler_wrapper() {
+    let command = cargo_command(Path::new("/workspace"), &probe_args());
+    let envs = command.get_envs().collect::<Vec<_>>();
+    assert!(envs.contains(&(OsStr::new("RUSTC_WRAPPER"), None)));
+}
