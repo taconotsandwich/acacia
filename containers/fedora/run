@@ -29,7 +29,9 @@ set -euo pipefail
 # same-path mounts never relabel the caller's files, and seccomp is unconfined
 # so unshare works for the network-impairment tests (see the Containerfile).
 # The pids limit is off: podman's default of 2048 counts threads, and a wide
-# test tier exceeds it.
+# test tier exceeds it. SYS_NICE is added because Fedora's kwin_wayland
+# carries the file capability cap_sys_nice=ep, and execve refuses a file
+# capability outside the container's bounding set.
 
 die() {
     printf 'containers/fedora/run: %s\n' "$*" >&2
@@ -55,6 +57,7 @@ image="${image#sha256:}"
 
 args=(
     --rm --init --pids-limit=-1
+    --cap-add=SYS_NICE
     --security-opt label=disable
     --security-opt seccomp=unconfined
     --volume acacia-cargo-registry:/root/.cargo/registry

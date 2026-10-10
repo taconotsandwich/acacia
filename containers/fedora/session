@@ -63,8 +63,12 @@ wait_for pipewire $! test -S "$XDG_RUNTIME_DIR/pipewire-0"
 wireplumber >"$logs/wireplumber.log" 2>&1 &
 wait_for wireplumber $! default_sink_is_null
 
-kwin_wayland --virtual --xwayland --socket wayland-0 --width 1920 --height 1080 \
-    --no-lockscreen --no-global-shortcuts >"$logs/kwin.log" 2>&1 &
+# KWin creates the X11 socket only in an existing, sticky /tmp/.X11-unix, which
+# systemd-tmpfiles creates on a host. With no journal in the container, Qt
+# must be told to log to stderr, or KWin's warnings are lost.
+mkdir -p -m 1777 /tmp/.X11-unix
+QT_FORCE_STDERR_LOGGING=1 kwin_wayland --virtual --xwayland --socket wayland-0 \
+    --width 1920 --height 1080 --no-lockscreen --no-global-shortcuts >"$logs/kwin.log" 2>&1 &
 kwin=$!
 wait_for kwin "$kwin" test -S "$XDG_RUNTIME_DIR/wayland-0"
 wait_for kwin "$kwin" x11_socket
