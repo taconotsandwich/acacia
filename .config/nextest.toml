@@ -1,4 +1,4 @@
-nextest-version = "0.9.144"
+nextest-version = "0.9.148"
 
 [profile.acacia]
 retries = 0
