@@ -10,6 +10,18 @@ coreclr-input-injection-compile:
 coreclr-fixture-import-worker: import-fixture-worker
     cargo run -p acacia-dev -- coreclr-import-fixture target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
 
+# editor Acacia.Engine build for the CoreCLR rows
+[group("coreclr"), group("dogfood-runtime"), group("mac"), group("linux"), group("all")]
+[metadata("id=coreclr.engine-build", "timeout=600", "host=unix-desktop")]
+[env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
+[env("MSBUILDDISABLENODEREUSE", "1")]
+[env("UseSharedCompilation", "false")]
+[env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
+coreclr-engine-build:
+    rm -f target/dotnet/bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll
+    dotnet build dotnet/Acacia/Engine/Acacia.Engine.csproj --nologo -p:AcaciaEditor=true
+    cargo run --quiet -p acacia-dev -- produced-artifacts target/dotnet/bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll
+
 # CoreCLR scripted play compile
 [group("coreclr"), group("mac"), group("linux"), group("all")]
 [metadata("id=coreclr.scripted-play-compile", "timeout=180", "host=unix-desktop")]
@@ -21,13 +33,13 @@ coreclr-scripted-play-compile:
 [metadata("id=coreclr.scripted-play", "timeout=300", "host=unix-desktop", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
-coreclr-scripted-play:
+coreclr-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test scripted_play coreclr_script_executes_and_mutates_transform -- --ignored --exact --test-threads=1
 
 # CoreCLR and linked Rust scripts in one project child
 [group("coreclr"), group("mac"), group("linux"), group("all")]
 [metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=unix-desktop", "kind=libtest")]
-coreclr-mixed-scripted-play:
+coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test project_play managed_and_native_scripts_run_in_one_session -- --ignored --exact --test-threads=1
 
 # CoreCLR input injection
@@ -35,7 +47,7 @@ coreclr-mixed-scripted-play:
 [metadata("id=coreclr.input-injection", "timeout=300", "host=unix-desktop", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
-coreclr-input-injection:
+coreclr-input-injection: coreclr-engine-build coreclr-fixture-import-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test input_injection injected_keys_reach_a_script_via_the_keyboard_api -- --ignored --exact --test-threads=1
 
 # CoreCLR reload preserves native field state
@@ -61,7 +73,7 @@ coreclr-runtime-api-probe-compile:
 [metadata("id=coreclr.runtime-api-probe", "timeout=300", "host=unix-desktop", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
-coreclr-runtime-api-probe:
+coreclr-runtime-api-probe: coreclr-engine-build coreclr-fixture-import-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test runtime_api_probe runtime_window_input_and_asset_server_apis -- --ignored --exact --test-threads=1
 
 # managed static discovery, gameplay conformance, and shipping exclusion
