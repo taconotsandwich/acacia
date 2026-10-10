@@ -4,7 +4,8 @@ use acacia_validation::ValidationOutcome;
 
 use crate::{
     AutomatedEvidenceEnvelope, AutomatedRunAuthority, AutomationMode, ExecutionTarget,
-    FixtureIdentity, ManualEvidenceSubmission, ReviewedFeatureCorpus, ScenarioReviewStatus,
+    FixtureIdentity, ManualEvidenceSubmission, PlatformTarget, ReviewedFeatureCorpus,
+    ScenarioReviewStatus,
 };
 
 use super::{
@@ -14,6 +15,13 @@ use super::{
 };
 
 pub const COMPLETE_ACCEPTANCE_CATALOG_MARKER: &str = "ACACIA_ACCEPTANCE_CATALOG_COMPLETE";
+
+// No dev host runs the Windows platform scenarios yet, so the complete catalog counts them as
+// skipped instead of requiring their evidence.
+const SKIPPED_CATALOG_TARGETS: [ExecutionTarget; 1] = [ExecutionTarget::for_platform(
+    AutomationMode::Automated,
+    PlatformTarget::Windows,
+)];
 
 #[derive(Debug)]
 pub struct AcceptanceEvidenceSubmission {
@@ -222,6 +230,22 @@ pub fn qualify_complete_acceptance_catalog(
     submissions: Vec<AcceptanceEvidenceSubmission>,
     repository_revision: &str,
 ) -> Result<CompleteAcceptanceCatalogQualification, AcceptanceQualificationError> {
+    qualify_complete_acceptance_catalog_skipping(
+        reviewed,
+        fixtures,
+        submissions,
+        repository_revision,
+        &SKIPPED_CATALOG_TARGETS,
+    )
+}
+
+pub(super) fn qualify_complete_acceptance_catalog_skipping(
+    reviewed: &ReviewedFeatureCorpus,
+    fixtures: &BTreeMap<String, FixtureIdentity>,
+    submissions: Vec<AcceptanceEvidenceSubmission>,
+    repository_revision: &str,
+    skipped: &[ExecutionTarget],
+) -> Result<CompleteAcceptanceCatalogQualification, AcceptanceQualificationError> {
     require_nonempty(repository_revision, "repository revision")?;
     let metadata = reviewed.metadata();
     if metadata.is_empty() {
@@ -229,24 +253,29 @@ pub fn qualify_complete_acceptance_catalog(
             "complete acceptance catalog requires validated scenario metadata".to_owned(),
         ));
     }
+    let all_execution_ids = metadata
+        .iter()
+        .flat_map(crate::ScenarioMetadata::execution_ids)
+        .collect::<BTreeSet<_>>();
     let expected_execution_ids = metadata
         .iter()
+        .filter(|scenario| !skipped.contains(&ExecutionTarget::from_metadata(scenario)))
         .flat_map(crate::ScenarioMetadata::execution_ids)
         .collect::<BTreeSet<_>>();
     let expected_execution_count = metadata
         .iter()
         .map(|scenario| scenario.execution_ids().len())
         .sum::<usize>();
-    if expected_execution_ids.len() != expected_execution_count {
+    if all_execution_ids.len() != expected_execution_count {
         return Err(invalid_input(
             "reviewed feature corpus repeats an execution identity".to_owned(),
         ));
     }
-    let expected_targets = metadata
+    let all_targets = metadata
         .iter()
         .map(ExecutionTarget::from_metadata)
         .collect::<BTreeSet<_>>();
-    if expected_targets.iter().any(|target| !target.is_automated()) {
+    if all_targets.iter().any(|target| !target.is_automated()) {
         return Err(invalid_input(
             "complete automated acceptance catalog contains a manual execution target".to_owned(),
         ));
@@ -263,6 +292,11 @@ pub fn qualify_complete_acceptance_catalog(
             "complete acceptance catalog contains disputed scenarios {disputed_scenario_ids:?}"
         )));
     }
+    let expected_targets = all_targets
+        .iter()
+        .copied()
+        .filter(|target| !skipped.contains(target))
+        .collect::<BTreeSet<_>>();
     if submissions.len() != expected_targets.len() {
         return Err(invalid_input(format!(
             "complete acceptance catalog requires {} execution targets; found {}",
@@ -377,19 +411,26 @@ pub fn qualify_complete_acceptance_catalog(
             expected_execution_ids.len()
         )));
     }
+    let skipped_cases = (all_execution_ids.len() - expected_execution_ids.len()) as u64;
+    counts.selected += skipped_cases;
+    counts.skipped += skipped_cases;
 
-    let aggregate = qualify_acceptance_reports(
+    let mut aggregate = qualify_acceptance_reports(
         reviewed,
         fixtures,
         submissions,
         Vec::new(),
         repository_revision,
     )?;
+    for execution in &mut aggregate.executions {
+        if skipped.contains(&execution.target) {
+            execution.outcome = ValidationOutcome::Skipped;
+        }
+    }
     if !aggregate.disputed_scenario_ids().is_empty()
-        || aggregate
-            .executions()
-            .iter()
-            .any(|execution| execution.qualification.is_none())
+        || aggregate.executions().iter().any(|execution| {
+            execution.qualification.is_none() && !skipped.contains(&execution.target)
+        })
     {
         return Err(invalid_input(
             "complete acceptance catalog did not qualify every reviewed execution target"

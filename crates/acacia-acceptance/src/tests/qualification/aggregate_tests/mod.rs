@@ -363,6 +363,53 @@ fn complete_catalog_requires_every_target_and_accepts_qualified_product_red() {
 }
 
 #[test]
+fn complete_catalog_counts_a_skipped_target_as_skipped_without_its_evidence() {
+    let repository = TempRepository::new();
+    let headless = scenario(&repository, TestAuthorityScenario::HeadlessA);
+    let gpu = scenario(&repository, TestAuthorityScenario::Gpu);
+    let resolved = fixtures(&[headless.clone(), gpu.clone()]);
+    let skipped = [automated(AcceptanceEnvironment::Gpu)];
+
+    let qualification = super::aggregate::qualify_complete_acceptance_catalog_skipping(
+        &reviewed_corpus(&repository),
+        &resolved,
+        vec![submission(
+            &repository,
+            &resolved,
+            &headless,
+            "headless-pass",
+        )],
+        TEST_REVISION,
+        &skipped,
+    )
+    .unwrap();
+    let counts = qualification.counts();
+    assert_eq!(counts.selected(), 2);
+    assert_eq!(counts.passed(), 1);
+    assert_eq!(counts.skipped(), 1);
+    assert_eq!(qualification.outcome(), ValidationOutcome::Skipped);
+    assert!(!qualification.qualifies_scope());
+    assert_eq!(
+        qualification.marker(),
+        "ACACIA_ACCEPTANCE_CATALOG_COMPLETE selected=2 passed=1 failed=0 unavailable=0 skipped=1 disputed=0 run_failures=0 targets=2"
+    );
+
+    let submitted = super::aggregate::qualify_complete_acceptance_catalog_skipping(
+        &reviewed_corpus(&repository),
+        &resolved,
+        vec![submission(&repository, &resolved, &gpu, "gpu-skipped")],
+        TEST_REVISION,
+        &skipped,
+    )
+    .unwrap_err();
+    assert!(matches!(
+        submitted,
+        AcceptanceQualificationError::InvalidInput(message)
+            if message.contains("complete acceptance target inventory differs")
+    ));
+}
+
+#[test]
 fn complete_catalog_rejects_mixed_subjects_and_runner_failures() {
     let repository = TempRepository::new();
     let headless = scenario(&repository, TestAuthorityScenario::HeadlessA);
