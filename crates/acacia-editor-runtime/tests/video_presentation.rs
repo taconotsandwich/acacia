@@ -21,6 +21,7 @@
 ))]
 
 use acacia_gpu::api::TextureFormat;
+use acacia_gpu::DeviceClass;
 use acacia_video::decode::compose;
 use acacia_video::{
     ColorMatrix, ColorPrimaries, ColorRange, DisplayGeometry, FrameColor, Rotation,
@@ -104,6 +105,10 @@ const COLOR_FIXTURES: [FixtureCase; 4] = [
 const NON_SQUARE_TOLERANCE: u8 = 1;
 // Apple M4 wgpu/Metal measured 1 across both RGBA8 target formats.
 const ODD_WIDTH_TOLERANCE: u8 = 1;
+// llvmpipe (Mesa 26.2.4, LLVM 22.1.8) on x86_64 measured 3 across every
+// decoded case and both RGBA8 target formats. It replaces each case's hardware
+// tolerance on a software adapter only.
+const SOFTWARE_TOLERANCE: u8 = 3;
 
 /// Decode the fixture matrix, send the real planes through the production UI
 /// uploader and video shader, render the surface, and compare its readback to
@@ -114,6 +119,14 @@ fn decoded_fixture_matrix_survives_ui_presentation() {
     assert_ten_bit_fixture_is_refused();
     let Some(gpu) = wgpu_gpu() else {
         return;
+    };
+    let software = gpu.adapter_info().device_class == DeviceClass::Software;
+    let tolerance = |hardware: u8| {
+        if software {
+            SOFTWARE_TOLERANCE
+        } else {
+            hardware
+        }
     };
     let shaders = shader_library();
     let formats = [TextureFormat::Rgba8Unorm, TextureFormat::Rgba8UnormSrgb];
@@ -136,7 +149,7 @@ fn decoded_fixture_matrix_survives_ui_presentation() {
                 &actual,
                 &expected,
                 (frame.width, frame.height),
-                case.tolerance,
+                tolerance(case.tolerance),
             ));
         }
 
@@ -155,7 +168,7 @@ fn decoded_fixture_matrix_survives_ui_presentation() {
             &actual,
             &expected,
             dimensions,
-            NON_SQUARE_TOLERANCE,
+            tolerance(NON_SQUARE_TOLERANCE),
         ));
 
         let frame = with_odd_width(decode_first_frame(LIMITED_RANGE));
@@ -169,7 +182,7 @@ fn decoded_fixture_matrix_survives_ui_presentation() {
                 &actual,
                 &expected,
                 dimensions,
-                ODD_WIDTH_TOLERANCE,
+                tolerance(ODD_WIDTH_TOLERANCE),
             ));
     }
 
