@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Runs the verifier steps a justfile declares, one at a time:
 #
-#   run-steps <justfile> check <tier> [--only <text>]... [--keep-going] [--log-dir <dir>]
-#   run-steps <justfile> plan <tier> [--only <text>]... [--json]
+#   run-steps <justfile> check <tier>... [--only <text>]... [--keep-going] [--log-dir <dir>]
+#   run-steps <justfile> plan <tier>... [--only <text>]... [--json]
 #   run-steps <justfile> tiers
+#
+# Several tiers select the steps of any of them, each once.
 #
 # A step is a public recipe with [metadata("id=<id>", "timeout=<seconds>")].
 # Its [group("<tier>")] attributes are its tiers and its doc comment is its
@@ -14,7 +16,7 @@
 #                          here and 77 when it cannot
 #   kind=<runner>          libtest, nextest or dotnet: passing without running
 #                          a test fails
-#   optional=true          the step being unavailable never fails its tier
+#   optional=true          the step being unavailable never fails the run
 # A step depends only on steps, all listed before `&&`. They are its producers:
 # they run first, at most once, and the step runs only when they passed. A
 # public recipe with [metadata("rows=<family>")] prints more steps as JSON
@@ -24,10 +26,10 @@
 #
 # Each step runs in a process group of its own with ACACIA_VERIFY_PROCESS_TOKEN
 # set, exits 0 to pass and 77 when it cannot run here, and is stopped at its
-# timeout: TERM, then KILL 10 s later. Unavailable fails the tier except in
-# tier `all` or for an optional step. The exit status is 0 when no step failed
-# the tier, 1 when one did, 2 for a usage or catalog error, and 128 plus the
-# signal number when INT or TERM stopped the run.
+# timeout: TERM, then KILL 10 s later. Unavailable fails the run except when
+# tier `all` is selected or for an optional step. The exit status is 0 when no
+# step failed the run, 1 when one did, 2 for a usage or catalog error, and 128
+# plus the signal number when INT or TERM stopped the run.
 
 set -uo pipefail
 
@@ -167,10 +169,12 @@ def order($steps; $ids):
       else .seen[$id] = true | reduce $by_id[$id].after[] as $producer (.; visit($producer)) | .order += [$id] end;
     reduce $ids[] as $id ({seen: {}, order: []}; visit($id)) | [.order[] | $by_id[.]];
 
-def selection($steps; $tier; $only):
-  ([$steps[].tiers[]] | unique) as $tiers
-  | if any($tiers[]; . == $tier) | not then {error: "unknown tier `\($tier)`; known tiers: \($tiers | join(", "))"}
-    else [$steps[] | select(any(.tiers[]; . == $tier))] as $base
+def selection($steps; $tiers; $only):
+  ([$steps[].tiers[]] | unique) as $known
+  | [$tiers[] | select(. as $tier | any($known[]; . == $tier) | not) | "`\(.)`"] as $unknown
+  | if $unknown != [] then
+      {error: "unknown tier\(if ($unknown | length) == 1 then "" else "s" end) \($unknown | join(", ")); known tiers: \($known | join(", "))"}
+    else [$steps[] | select(any(.tiers[]; . as $tier | any($tiers[]; . == $tier)))] as $base
       | [$only[] | select(ascii_downcase as $filter | any($base[]; .id | contains($filter)) | not) | "`--only=\(.)`"]
         as $unmatched
       | if $unmatched != [] then
@@ -182,8 +186,10 @@ def selection($steps; $tier; $only):
         end
     end;
 
-def plan_text($tier):
-  "tier \($tier): \(length) step\(if length == 1 then "" else "s" end)",
+def tiers_label: if length == 1 then "tier \(.[0])" else "tiers \(join(", "))" end;
+
+def plan_text($tiers):
+  "\($tiers | tiers_label): \(length) step\(if length == 1 then "" else "s" end)",
   (.[] | "\(.id)  \(.name)  (\([
       "timeout \(.timeout)s",
       (.host | select(. != []) | "host \(join(","))"),
@@ -213,8 +219,8 @@ JQ
 
 usage() {
     printf '%s\n' \
-        'usage: run-steps <justfile> check <tier> [--only <text>]... [--keep-going] [--log-dir <dir>]' \
-        '       run-steps <justfile> plan <tier> [--only <text>]... [--json]' \
+        'usage: run-steps <justfile> check <tier>... [--only <text>]... [--keep-going] [--log-dir <dir>]' \
+        '       run-steps <justfile> plan <tier>... [--only <text>]... [--json]' \
         '       run-steps <justfile> tiers' >&2
     exit 2
 }
@@ -228,12 +234,16 @@ die() {
 justfile=$1
 mode=$2
 shift 2
-tier=
+tiers='[]'
+in_all=0
 case "$mode" in
 check | plan)
-    [ $# -ge 1 ] || usage
-    tier=$1
-    shift
+    while [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; do
+        tiers=$(jq -c --arg tier "$1" 'if any(.[]; . == $tier) then . else . + [$tier] end' <<<"$tiers") || die "cannot read the tiers"
+        [ "$1" != all ] || in_all=1
+        shift
+    done
+    [ "$tiers" != '[]' ] || usage
     ;;
 tiers) ;;
 *) usage ;;
@@ -307,16 +317,16 @@ if [ "$mode" = tiers ]; then
     exit 0
 fi
 
-jq -n --slurpfile catalog "$tmp/catalog.json" --arg tier "$tier" --argjson only "$only" \
-    "$jq_defs"' selection($catalog[0].steps; $tier; $only)' >"$tmp/selection.json" || die "cannot select steps"
+jq -n --slurpfile catalog "$tmp/catalog.json" --argjson tiers "$tiers" --argjson only "$only" \
+    "$jq_defs"' selection($catalog[0].steps; $tiers; $only)' >"$tmp/selection.json" || die "cannot select steps"
 error=$(jq -r '.error // empty' "$tmp/selection.json")
 [ -z "$error" ] || die "$error"
 
 if [ "$mode" = plan ]; then
     if [ "$json" = 1 ]; then
-        jq --arg tier "$tier" --argjson only "$only" '{tier: $tier, only: $only, steps}' "$tmp/selection.json"
+        jq --argjson tiers "$tiers" --argjson only "$only" '{tiers: $tiers, only: $only, steps}' "$tmp/selection.json"
     else
-        jq -r --arg tier "$tier" "$jq_defs"' .steps | plan_text($tier)' "$tmp/selection.json"
+        jq -r --argjson tiers "$tiers" "$jq_defs"' .steps | plan_text($tiers)' "$tmp/selection.json"
     fi
     exit 0
 fi
@@ -515,10 +525,10 @@ run_step() {
     esac
 }
 
-fails_tier() {
+fails_run() {
     case "$outcome" in
     passed) return 1 ;;
-    unavailable) [ "$tier" != all ] && [ "${optionals[$1]}" != true ] ;;
+    unavailable) [ "$in_all" != 1 ] && [ "${optionals[$1]}" != true ] ;;
     *) return 0 ;;
     esac
 }
@@ -535,7 +545,8 @@ results=()
 passed=0 failed=0 timed_out=0 unavailable=0 failing=0
 steps=steps
 [ "$count" != 1 ] || steps=step
-printf 'run-steps: tier %s, %s %s, logs in %s\n' "$tier" "$count" "$steps" "$log_dir"
+tier_label=$(jq -r "$jq_defs"' tiers_label' <<<"$tiers") || die "cannot read the tiers"
+printf 'run-steps: %s, %s %s, logs in %s\n' "$tier_label" "$count" "$steps" "$log_dir"
 i=0
 while [ "$i" -lt "$count" ] && [ -z "$interrupted" ]; do
     id=${ids[i]}
@@ -557,7 +568,7 @@ while [ "$i" -lt "$count" ] && [ -z "$interrupted" ]; do
     printf '%s\n' "$line"
     printf 'run-steps: %s%s\n' "$outcome" "${reason:+ ($reason)}" >>"$log"
     i=$((i + 1))
-    if fails_tier "$((i - 1))"; then
+    if fails_run "$((i - 1))"; then
         failing=1
         [ "$keep_going" = 1 ] || break
     fi

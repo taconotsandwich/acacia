@@ -198,6 +198,39 @@ fn an_unavailable_step_fails_its_tier_unless_the_tier_is_all_or_the_step_is_opti
     let optional = catalog.run(&["check", "gap-optional"]);
     assert_exit(&optional, 0);
     assert_step(&optional, "gap.optional", "unavailable", "no display)");
+
+    let gaps = catalog.run(&["check", "gap", "gap-optional", "--keep-going"]);
+    assert_exit(&gaps, 1);
+    assert_eq!(ran(&gaps), ["gap.missing", "gap.optional"]);
+
+    let with_all = catalog.run(&["check", "gap", "all"]);
+    assert_exit(&with_all, 0);
+    assert_eq!(ran(&with_all), ["basic.pass", "gap.missing"]);
+}
+
+#[test]
+fn several_tiers_select_the_steps_of_any_of_them_once_in_catalog_order() {
+    let catalog = Catalog::new();
+    let output = catalog.run(&["check", "all", "basic", "--keep-going"]);
+    assert_exit(&output, 1);
+    assert_eq!(ran(&output), ["basic.pass", "basic.fail", "gap.missing"]);
+    let header = stdout(&output);
+    assert!(
+        header.starts_with("run-steps: tiers all, basic, 3 steps, logs in "),
+        "{header}"
+    );
+    assert_step(&output, "basic.fail", "failed", "exit 3)");
+    assert_step(&output, "gap.missing", "unavailable", "no display)");
+
+    let plan = catalog.run(&["plan", "basic", "all", "basic"]);
+    assert_exit(&plan, 0);
+    assert_eq!(
+        stdout(&plan),
+        "tiers basic, all: 3 steps\n\
+         basic.pass  Passes and keeps its token  (timeout 30s)\n\
+         basic.fail  Fails with exit 3  (timeout 30s)\n\
+         gap.missing  Needs a display this host lacks  (timeout 30s)\n"
+    );
 }
 
 #[test]
@@ -413,7 +446,7 @@ fn plan_lists_the_selected_steps_in_the_order_they_run() {
     let json = catalog.run(&["plan", "rows", "--json"]);
     assert_exit(&json, 0);
     let plan: Value = serde_json::from_slice(&json.stdout).unwrap();
-    assert_eq!(plan["tier"], "rows");
+    assert_eq!(plan["tiers"], json!(["rows"]));
     assert_eq!(plan["only"], json!([]));
     let steps = plan["steps"].as_array().unwrap();
     let ids = steps.iter().map(|step| &step["id"]).collect::<Vec<_>>();
@@ -447,6 +480,14 @@ fn an_unknown_tier_or_an_unmatched_filter_is_a_usage_error() {
         stderr(&unknown),
         "run-steps: unknown tier `nope`; known tiers: all, basic, blocked, deps, empty, gap, \
          gap-optional, gates, keep, rows, signal, slow\n"
+    );
+
+    let several = catalog.run(&["check", "nope", "basic", "zip"]);
+    assert_exit(&several, 2);
+    assert_eq!(
+        stderr(&several),
+        "run-steps: unknown tiers `nope`, `zip`; known tiers: all, basic, blocked, deps, empty, \
+         gap, gap-optional, gates, keep, rows, signal, slow\n"
     );
 
     let unmatched = catalog.run(&["plan", "deps", "--only", "nothing"]);
