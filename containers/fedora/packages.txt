@@ -1,7 +1,7 @@
 # Fedora packages the acacia development image installs, one per line: what
-# the workspace needs to build and test, and what it needs to reach the host's
-# session (PipeWire's ALSA plugin and the six helpers the UI preflight
-# requires). The Containerfile next to this file installs them.
+# the workspace needs to build and test, and what it needs to drive the
+# container's desktop session (PipeWire's ALSA plugin and the six helpers the
+# UI preflight requires). The Containerfile next to this file installs them.
 ImageMagick
 alsa-lib-devel
 clang

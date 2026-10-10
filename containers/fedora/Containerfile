@@ -5,11 +5,13 @@
 # and .config/dev-tools.toml pin: the cargo tools, just, kani with its bundle,
 # the miri nightly, the Android build SDK (JDK, cmdline-tools, platform-tools,
 # the platform, build-tools and the NDK), and Chrome for Testing, the browser
-# the browser tests drive. The emulator has an image of its own,
+# the browser tests drive. It also holds its own desktop session: KWin with
+# Xwayland, PipeWire with WirePlumber and a null sink, which
+# containers/fedora/session starts. The emulator has an image of its own,
 # containers/android. The default command is a shell.
 #
-# containers/fedora/run builds this image and runs a command in it against the
-# host's session:
+# containers/fedora/run builds this image and runs a command in it, inside that
+# session:
 #
 #   containers/fedora/run just check linux
 #
@@ -85,7 +87,7 @@ ENV LANG=en_US.UTF-8 \
     PATH=/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/opt/jdk/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # System packages: what the workspace needs to build and test on Fedora and to
-# reach the host's session, plus what a container needs that a desktop already
+# drive its desktop session, plus what a container needs that a desktop already
 # has: process and file tools, jq for reading global.json and running the step
 # runner, ICU and Kerberos for dotnet, the English langpack, and node from the
 # Fedora repos.
@@ -259,11 +261,36 @@ RUN set -eu \
     && rm -rf /tmp/acacia
 ENV ACACIA_CHROME_FOR_TESTING_PATH=/opt/chrome-for-testing/chrome-linux64/chrome
 
-# The smoke test, which also runs here so a broken image never finishes
-# building.
+# The container's own desktop session, which containers/fedora/session starts
+# for every command containers/fedora/run runs: KWin on a virtual output with
+# Xwayland, and PipeWire with WirePlumber. The drop-in gives PipeWire a null
+# sink, which WirePlumber makes the default device, so audio plays at real
+# time with no sound card. mesa-dri-drivers gives KWin and Xwayland EGL.
+RUN set -eu \
+    && dnf -y install --setopt=install_weak_deps=False \
+        kwin-wayland mesa-dri-drivers pipewire wireplumber xorg-x11-server-Xwayland \
+    && dnf clean all \
+    && rm -rf /var/cache/dnf /var/cache/libdnf5 \
+    && mkdir -p /etc/pipewire/pipewire.conf.d \
+    && printf '%s\n' \
+        'context.objects = [' \
+        '    {   factory = adapter' \
+        '        args = {' \
+        '            factory.name     = support.null-audio-sink' \
+        '            node.name        = acacia-null-sink' \
+        '            node.description = "Acacia null sink"' \
+        '            media.class      = Audio/Sink' \
+        '            audio.position   = [ FL FR ]' \
+        '        }' \
+        '    }' \
+        ']' >/etc/pipewire/pipewire.conf.d/acacia-null-sink.conf
+
+# The session script and the smoke test, which also runs here so a broken
+# image never finishes building.
+COPY containers/fedora/session /usr/local/bin/acacia-session
 COPY containers/fedora/image-smoke-test /usr/local/bin/image-smoke-test
 RUN set -eu \
-    && chmod 0755 /usr/local/bin/image-smoke-test \
+    && chmod 0755 /usr/local/bin/acacia-session /usr/local/bin/image-smoke-test \
     && printf 'ACACIA_IMAGE_BUILT=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>/etc/acacia-image.env \
     && ACACIA_IMAGE_BUILD=1 image-smoke-test
 

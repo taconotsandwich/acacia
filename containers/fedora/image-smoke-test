@@ -130,12 +130,24 @@ fi
 check xvfb-run "" command -v xvfb-run
 check Xvfb "" command -v Xvfb
 check ffmpeg-dev "" pkg-config --exists libavcodec
-# The host session: the six helpers linux_ui_preflight requires on PATH, and
-# PipeWire's ALSA plugin, which routes ALSA's default device to the host.
+# The desktop session: what containers/fedora/session starts, the six helpers
+# linux_ui_preflight requires on PATH, and PipeWire's ALSA plugin, which routes
+# ALSA's default device to the session's null sink.
+for tool in acacia-session dbus-daemon pipewire wireplumber wpctl kwin_wayland Xwayland; do
+    check "$tool" "" command -v "$tool"
+done
+check_file null-sink /etc/pipewire/pipewire.conf.d/acacia-null-sink.conf
 for helper in dbus-run-session gdbus busctl spectacle import xdotool; do
     check "$helper" "" command -v "$helper"
 done
 check_file pipewire-alsa /etc/alsa/conf.d/99-pipewire-default.conf
+# The running session, which the image build does not start.
+if [[ "${ACACIA_IMAGE_BUILD:-0}" != 1 ]]; then
+    check wayland "" bash -c 'test -S "$1" && printf "%s\n" "$1"' -- "${XDG_RUNTIME_DIR:-}/${WAYLAND_DISPLAY:-}"
+    check x11 "" xdotool getdisplaygeometry
+    check session-bus org.kde.KWin busctl --user list
+    check audio-sink 'node.name = "acacia-null-sink"' wpctl inspect @DEFAULT_AUDIO_SINK@
+fi
 # The Android build SDK.
 check jdk "JAVA_VERSION=\"$ACACIA_IMAGE_JDK" cat "$JAVA_HOME/release"
 check javac "javac $ACACIA_IMAGE_JDK" "$JAVA_HOME/bin/javac" -version

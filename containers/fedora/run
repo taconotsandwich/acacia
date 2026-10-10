@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Builds the acacia development image and runs a command in it against the
-# host's session. The default command is bash:
+# Builds the acacia development image and runs a command in it, inside the
+# container's own desktop session (containers/fedora/session). The default
+# command is bash:
 #   containers/fedora/run [command...]
 #   containers/fedora/run just check linux
 # The build (containers/fedora/Containerfile, tagged acacia-fedora) runs every
@@ -13,14 +14,9 @@ set -euo pipefail
 # - the worktree at its own path, and the git common dir when it lies outside
 #   the worktree. The working directory is the caller's when that is inside
 #   the worktree, else the worktree's top.
-# - the session: DISPLAY, WAYLAND_DISPLAY, XDG_RUNTIME_DIR,
-#   XDG_CURRENT_DESKTOP, XDG_SESSION_TYPE, DBUS_SESSION_BUS_ADDRESS and
-#   XAUTHORITY; the runtime dir (the Wayland, D-Bus and PipeWire sockets, and
-#   KWin's X authority file) and /tmp/.X11-unix at their own paths; and
-#   /dev/dri with the caller's groups.
-#   A caller with a display gives its own values. Otherwise, as in a remote
-#   login, the user's systemd manager gives the graphical session's values,
-#   and the caller's fill any gaps.
+# - /dev/dri with the caller's groups, for the GPU tests and the session's
+#   compositor. Nothing else of the host's desktop reaches the container: the
+#   display, the session bus and the audio device are the session's own.
 # - CARGO_BUILD_JOBS and RUST_TEST_THREADS, when the caller sets them.
 # - named volumes for what builds fetch: crates, NuGet packages, Gradle with
 #   AGP, ~/.android with the debug keystore, the engine's own cache, and the
@@ -76,37 +72,6 @@ case "$common/" in
     *) args+=(--volume "$common:$common") ;;
 esac
 
-# session_value <name>: the caller's value when the caller has a display, else
-# the systemd manager's. A remote login has no display, and pam_systemd sets
-# its XDG_SESSION_TYPE to tty, so there the manager's values come first.
-systemd_env="$(systemctl --user show-environment 2>/dev/null || true)"
-graphical="${DISPLAY:-}${WAYLAND_DISPLAY:-}"
-session_value() {
-    local mine="${!1:-}" theirs
-    theirs="$(sed -n "s/^$1=//p" <<<"$systemd_env")"
-    if [[ -n "$graphical" ]]; then
-        printf '%s' "${mine:-$theirs}"
-    else
-        printf '%s' "${theirs:-$mine}"
-    fi
-}
-runtime_dir=""
-for name in DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
-    DBUS_SESSION_BUS_ADDRESS XAUTHORITY; do
-    value="$(session_value "$name")"
-    if [[ -n "$value" ]]; then
-        args+=(--env "$name=$value")
-    fi
-    if [[ "$name" == XDG_RUNTIME_DIR ]]; then
-        runtime_dir="$value"
-    fi
-done
-if [[ -n "$runtime_dir" && -d "$runtime_dir" ]]; then
-    args+=(--volume "$runtime_dir:$runtime_dir")
-fi
-if [[ -d /tmp/.X11-unix ]]; then
-    args+=(--volume /tmp/.X11-unix:/tmp/.X11-unix)
-fi
 if [[ -e /dev/dri ]]; then
     args+=(--device /dev/dri --group-add keep-groups)
 fi
@@ -127,10 +92,7 @@ case "$workdir/" in
     *) workdir="$top" ;;
 esac
 args+=(--workdir "$workdir")
-if [[ $# -eq 0 ]]; then
-    set -- bash
-fi
 
 rm -f "$iid"
 trap - EXIT
-exec podman run "${args[@]}" "$image" "$@"
+exec podman run "${args[@]}" "$image" acacia-session "$@"

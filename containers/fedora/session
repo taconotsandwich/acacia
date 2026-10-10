@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Starts the container's own desktop session, then runs a command in it. The
+# default command is bash:
+#   acacia-session [command...]
+# containers/fedora/run starts every command this way, so a run needs nothing
+# from the host's desktop. The session is:
+# - a D-Bus session bus;
+# - PipeWire and WirePlumber, with a null sink as the default audio device.
+#   PipeWire's ALSA plugin makes it ALSA's default device too;
+# - KWin on a virtual output, with Xwayland, so Wayland and X11 clients both
+#   have a display. KWin creates the X11 socket at once and starts Xwayland
+#   when the first X11 client connects.
+# The command gets XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS, WAYLAND_DISPLAY,
+# DISPLAY, XDG_CURRENT_DESKTOP=KDE and XDG_SESSION_TYPE=wayland. Each service
+# logs to $XDG_RUNTIME_DIR/acacia-session/<service>.log. A service that does
+# not come up within 30 s fails the run, printing its log's tail.
+
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 0700 "$XDG_RUNTIME_DIR"
+logs="$XDG_RUNTIME_DIR/acacia-session"
+mkdir -p "$logs"
+unset DISPLAY WAYLAND_DISPLAY
+
+# fail <service> <message>: stops the run, printing the service's log tail.
+fail() {
+    printf 'acacia-session: %s\n' "$2" >&2
+    tail -n 40 "$logs/$1.log" >&2 || true
+    exit 1
+}
+
+# wait_for <service> <pid> <command...>: waits until the command succeeds,
+# while the service's process lives, for up to 30 s.
+wait_for() {
+    local service="$1" pid="$2" deadline=$((SECONDS + 30))
+    shift 2
+    until "$@"; do
+        kill -0 "$pid" 2>/dev/null || fail "$service" "$service exited while starting"
+        ((SECONDS < deadline)) || fail "$service" "$service did not come up within 30 s"
+        sleep 0.1
+    done
+}
+
+default_sink_is_null() {
+    [[ "$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null)" == *'node.name = "acacia-null-sink"'* ]]
+}
+
+x11_socket() {
+    local sockets=(/tmp/.X11-unix/X*)
+    [[ -S "${sockets[0]}" ]]
+}
+
+# dbus-daemon forks once it listens, so the bus is up when it returns.
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+dbus-daemon --session --fork --nopidfile --address="$DBUS_SESSION_BUS_ADDRESS" \
+    >"$logs/dbus.log" 2>&1 \
+    || fail dbus "the D-Bus session bus did not start"
+
+pipewire >"$logs/pipewire.log" 2>&1 &
+wait_for pipewire $! test -S "$XDG_RUNTIME_DIR/pipewire-0"
+wireplumber >"$logs/wireplumber.log" 2>&1 &
+wait_for wireplumber $! default_sink_is_null
+
+kwin_wayland --virtual --xwayland --socket wayland-0 --width 1920 --height 1080 \
+    --no-lockscreen --no-global-shortcuts >"$logs/kwin.log" 2>&1 &
+kwin=$!
+wait_for kwin "$kwin" test -S "$XDG_RUNTIME_DIR/wayland-0"
+wait_for kwin "$kwin" x11_socket
+sockets=(/tmp/.X11-unix/X*)
+export DISPLAY=":${sockets[0]##*/X}"
+export WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland
+
+if [[ $# -eq 0 ]]; then
+    set -- bash
+fi
+exec "$@"
