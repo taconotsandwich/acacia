@@ -20,4 +20,4 @@ chrome-for-testing-linux64-sha256 = "ceee2972074d441ea7c4ba8bcc0eaab77e7e87680f6
 jdk = "21"
 just = "1.58.0"
 kani-verifier = "0.68.0"
-miri-toolchain = "nightly-2026-09-16"
+miri-toolchain = "nightly-2026-10-09"
