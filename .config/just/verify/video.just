@@ -26,26 +26,10 @@ video-decode-conformance:
 video-importer:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-import --lib video_importer::tests::
 
-# packed video lifecycle (x86_64-unknown-linux-gnu)
-[group("linux"), group("all")]
-[metadata("id=video.packed-lifecycle-linux", "timeout=3600", "host=linux-x86_64", "probe=packed-player-host", "kind=libtest")]
-[env("RUST_TEST_THREADS", "1")]
-[env("ACACIA_VIDEO_PACKED_PLATFORM", "linux")]
-video-packed-lifecycle-linux:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-video --lib packed_lifecycle::packed_catalog_drives_full_player_lifecycle -- --ignored --exact --test-threads=1 --nocapture
-
 # packed video lifecycle (this host)
-[group("packed-player")]
+[group("packed-player"), group("mac"), group("linux"), group("all")]
 [metadata("id=video.packed-lifecycle", "timeout=3600", "probe=packed-player-host", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_VIDEO_PACKED_PLATFORM", if os() == "macos" { "macos" } else { "linux" })]
 video-packed-lifecycle:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-video --lib packed_lifecycle::packed_catalog_drives_full_player_lifecycle -- --ignored --exact --test-threads=1 --nocapture
-
-# packed video lifecycle (aarch64-apple-darwin)
-[group("mac"), group("all")]
-[metadata("id=video.packed-lifecycle-macos", "timeout=3600", "host=macos-aarch64", "probe=packed-player-host", "kind=libtest")]
-[env("RUST_TEST_THREADS", "1")]
-[env("ACACIA_VIDEO_PACKED_PLATFORM", "macos")]
-video-packed-lifecycle-macos:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-video --lib packed_lifecycle::packed_catalog_drives_full_player_lifecycle -- --ignored --exact --test-threads=1 --nocapture
