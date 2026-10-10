@@ -9,7 +9,7 @@ fn detects_macho_and_universal_magics_but_not_managed_or_text() {
     assert!(is_macho_magic([0xCA, 0xFE, 0xBA, 0xBF]));
     // A managed PE assembly (`MZ…`) and plain text are not.
     assert!(!is_macho_magic([b'M', b'Z', 0x90, 0x00]));
-    assert!(!is_macho_magic([b'{', b'\n', b' ', b' ']));
+    assert!(!is_macho_magic(*b"{\n  "));
 }
 
 #[test]

@@ -95,7 +95,7 @@ fn debug_magenta_frame_detection_requires_nearly_full_frame() {
     assert!(is_debug_magenta_frame(&magenta));
 
     let mut mixed = magenta;
-    for px in mixed.chunks_exact_mut(4).take(4) {
+    for px in mixed.as_chunks_mut::<4>().0.iter_mut().take(4) {
         px.copy_from_slice(&[0, 0, 0, 255]);
     }
     assert!(!is_debug_magenta_frame(&mixed));
@@ -104,13 +104,13 @@ fn debug_magenta_frame_detection_requires_nearly_full_frame() {
 #[test]
 fn debug_magenta_contamination_rejects_partial_clear_leaks() {
     let mut pixels = [0u8, 0, 0, 255].repeat(100);
-    for px in pixels.chunks_exact_mut(4).take(5) {
+    for px in pixels.as_chunks_mut::<4>().0.iter_mut().take(5) {
         px.copy_from_slice(&[255, 0, 255, 255]);
     }
     assert!(is_debug_magenta_contaminated(&pixels));
 
     let mut small = [0u8, 0, 0, 255].repeat(100);
-    for px in small.chunks_exact_mut(4).take(4) {
+    for px in small.as_chunks_mut::<4>().0.iter_mut().take(4) {
         px.copy_from_slice(&[255, 0, 255, 255]);
     }
     assert!(!is_debug_magenta_contaminated(&small));

@@ -245,7 +245,7 @@ pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capaci
         let max_ids = buf_capacity as usize / 16;
         let mut written = 0;
 
-        for (_, node) in nodes.iter() {
+        for node in nodes.values() {
             if written >= max_ids {
                 break;
             }

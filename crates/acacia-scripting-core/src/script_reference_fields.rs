@@ -89,7 +89,7 @@ impl ScriptReferenceFieldRegistry {
     pub fn merge(&mut self, other: &Self) -> Result<(), String> {
         let mut merged = self.clone();
         let mut scripts = other.scripts.iter().collect::<Vec<_>>();
-        scripts.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
+        scripts.sort_unstable_by_key(|(left, _)| *left);
         for (script_name, fields) in scripts {
             merged.register_script(script_name, fields.clone())?;
         }
@@ -141,7 +141,7 @@ pub(crate) fn remap_reference_field_value(
         ScriptReferenceFieldShape::Dictionary { key, value: role } => match value {
             acacia_binary::Value::Table(entries) => {
                 if let Some(role) = role {
-                    for (_, entry_value) in entries.iter_mut() {
+                    for entry_value in entries.values_mut() {
                         remap_role(entry_value, role, remap);
                     }
                 }

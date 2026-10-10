@@ -1,9 +1,6 @@
 use std::path::PathBuf;
 
-use cucumber::{
-    feature::Ext as _,
-    gherkin::{Feature, GherkinEnv},
-};
+use cucumber::gherkin::{Feature, GherkinEnv};
 
 use super::*;
 

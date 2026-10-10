@@ -218,8 +218,8 @@ fn parse_tilemap(reader: &mut ByteReader<'_>) -> Result<TilemapCel, AsepriteErro
     let known_mask = tile_id_mask | flip_x_mask | flip_y_mask | diagonal_flip_mask;
     let tile_id_shift = tile_id_mask.trailing_zeros();
     let mut cells = Vec::with_capacity(cell_count);
-    for (index, chunk) in bytes.chunks_exact(4).enumerate() {
-        let raw = u32::from_le_bytes(chunk.try_into().expect("exact chunk"));
+    for (index, chunk) in bytes.as_chunks::<4>().0.iter().enumerate() {
+        let raw = u32::from_le_bytes(*chunk);
         if raw & !known_mask != 0 {
             return Err(AsepriteError::invalid(
                 bits_offset,

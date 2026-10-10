@@ -121,7 +121,9 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
 
     let mut returned = Vec::new();
     for (record_index, chunk) in response
-        .chunks_exact(MANAGED_PLAY_RESPONSE_RECORD_SIZE)
+        .as_chunks::<MANAGED_PLAY_RESPONSE_RECORD_SIZE>()
+        .0
+        .iter()
         .enumerate()
     {
         let entity_bits = u64::from_le_bytes(chunk[0..8].try_into().unwrap());

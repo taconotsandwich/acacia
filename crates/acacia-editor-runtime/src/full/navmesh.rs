@@ -30,7 +30,9 @@ pub(super) fn bake(
             ));
         }
         let positions: Vec<Vec3> = vertices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|c| Vec3::new(c[0], c[1], c[2]))
             .collect();
         let vertex_count = positions.len() as u32;

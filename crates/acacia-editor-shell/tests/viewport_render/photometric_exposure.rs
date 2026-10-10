@@ -389,7 +389,7 @@ fn window_bytes(frame: &[u8], cx: u32, cy: u32) -> Vec<u8> {
 fn window_mean(frame: &[u8], cx: u32, cy: u32) -> [f64; 3] {
     let bytes = window_bytes(frame, cx, cy);
     let mut sum = [0.0; 3];
-    for pixel in bytes.chunks_exact(4) {
+    for pixel in bytes.as_chunks::<4>().0 {
         for channel in 0..3 {
             sum[channel] += f64::from(pixel[channel]);
         }
@@ -419,7 +419,7 @@ fn assert_frame_a_framing(frame: &[u8]) {
 
     let unlit_bytes = window_bytes(frame, UNLIT_WINDOW.0, UNLIT_WINDOW.1);
     let first = &unlit_bytes[..4];
-    for (index, pixel) in unlit_bytes.chunks_exact(4).enumerate() {
+    for (index, pixel) in unlit_bytes.as_chunks::<4>().0.iter().enumerate() {
         assert_eq!(
             pixel, first,
             "frame A unlit window crosses an edge at sample {index}"

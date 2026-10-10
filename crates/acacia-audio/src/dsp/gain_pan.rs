@@ -119,7 +119,7 @@ impl DspEffect for Pan {
             return;
         };
         if channels == 2 {
-            for frame in samples.chunks_exact_mut(2) {
+            for frame in samples.as_chunks_mut::<2>().0 {
                 frame[0] *= self.left;
                 frame[1] *= self.right;
             }

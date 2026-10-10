@@ -246,8 +246,10 @@ fn a_flat_frame_presents_the_colour_the_decoder_would_compute() {
                     let actual = presenter.present(&gpu, &frame);
                     assert_eq!(actual.len(), expected.len());
                     for (index, (got, want)) in actual
-                        .chunks_exact(4)
-                        .zip(expected.chunks_exact(4))
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .zip(expected.as_chunks::<4>().0)
                         .enumerate()
                     {
                         assert!(
@@ -317,8 +319,10 @@ fn a_source_outside_the_output_space_presents_what_the_decoder_would_compute() {
                 let actual = presenter.present(&gpu, &frame);
                 assert_eq!(actual.len(), expected.len());
                 for (index, (got, want)) in actual
-                    .chunks_exact(4)
-                    .zip(expected.chunks_exact(4))
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .zip(expected.as_chunks::<4>().0)
                     .enumerate()
                 {
                     assert!(
@@ -432,8 +436,10 @@ fn a_stream_that_changes_resolution_presents_every_size() {
         let actual = presenter.present(&gpu, &frame);
         assert_eq!(actual.len(), expected.len(), "{width}x{height}");
         for (index, (got, want)) in actual
-            .chunks_exact(4)
-            .zip(expected.chunks_exact(4))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(expected.as_chunks::<4>().0)
             .enumerate()
         {
             assert!(

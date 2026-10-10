@@ -111,7 +111,7 @@ pub(in crate::scenario) fn set_controlled_command_path(
     for path in prefixes
         .iter()
         .cloned()
-        .chain(system_command_directories()?.into_iter())
+        .chain(system_command_directories()?)
     {
         let canonical = path.canonicalize().map_err(|error| {
             format!(

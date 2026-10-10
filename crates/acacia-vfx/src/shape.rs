@@ -246,7 +246,7 @@ impl MeshSampleData {
         };
 
         if mesh.indices.len() >= 3 {
-            for tri in mesh.indices.chunks_exact(3) {
+            for tri in mesh.indices.as_chunks::<3>().0 {
                 push_tri(
                     tri[0] as usize,
                     tri[1] as usize,

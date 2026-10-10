@@ -237,7 +237,7 @@ impl AuthoringComponents {
     ) -> Vec<String> {
         let mut issues = Vec::new();
         for node in &node_file.nodes {
-            for (key, _value) in node.components.iter() {
+            for key in node.components.keys() {
                 let Ok(descriptor_id) = key.parse::<DescriptorId>() else {
                     continue;
                 };

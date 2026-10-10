@@ -36,7 +36,7 @@ pub(crate) mod presentation {
         let Some(frame) = frame else {
             return Image::default();
         };
-        if !frame.chunks_exact(4).any(|pixel| pixel[3] != 0) {
+        if !frame.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0) {
             return Image::default();
         }
         let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(frame, width, height);

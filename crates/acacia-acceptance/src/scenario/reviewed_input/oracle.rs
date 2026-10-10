@@ -325,14 +325,14 @@ impl InputProjection {
             .iter()
             .map(|gamepad| (gamepad.device_id.0, gamepad.name.clone(), gamepad.connected))
             .collect::<Vec<_>>();
-        gamepad_devices.sort_by(|left, right| left.0.cmp(&right.0));
+        gamepad_devices.sort_by_key(|left| left.0);
         let mut generic_controls = input
             .raw_state
             .generic_controls
             .iter()
             .map(|(control, value)| (control.0, value.clone()))
             .collect::<Vec<_>>();
-        generic_controls.sort_by(|left, right| left.0.cmp(&right.0));
+        generic_controls.sort_by_key(|left| left.0);
         Self {
             frame: input.frame,
             time_bits: input.time.to_bits(),

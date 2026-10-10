@@ -36,13 +36,17 @@ pub unsafe extern "C" fn acacia_trimesh_collider_set(
 
     let raw_floats = unsafe { std::slice::from_raw_parts(vertices_ptr, vcount * 3) };
     let vertices: Vec<glam::Vec3> = raw_floats
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|c| glam::Vec3::new(c[0], c[1], c[2]))
         .collect();
 
     let raw_indices = unsafe { std::slice::from_raw_parts(indices_ptr, tcount * 3) };
     let indices: Vec<[u32; 3]> = raw_indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|c| [c[0], c[1], c[2]])
         .collect();
 

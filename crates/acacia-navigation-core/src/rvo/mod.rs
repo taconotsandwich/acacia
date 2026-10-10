@@ -323,7 +323,7 @@ impl RvoSimulation {
             // order. Re-sort to that ordering so the LP processes
             // half-planes in the same sequence as before this change,
             // preserving snapshot tests byte-for-byte.
-            hits.sort_by(|a, b| a.0.cmp(&b.0));
+            hits.sort_by_key(|a| a.0);
             hits.into_iter().map(|(idx, d)| (d * d, idx)).collect()
         };
 

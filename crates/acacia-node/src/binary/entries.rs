@@ -29,8 +29,8 @@ impl<'a> Entries<'a> {
         }
 
         let mut offsets = Vec::with_capacity(offset_count);
-        for bytes in table.chunks_exact(ENTRY_SIZE) {
-            let offset = u32::from_le_bytes(bytes.try_into().unwrap());
+        for bytes in table.as_chunks::<ENTRY_SIZE>().0 {
+            let offset = u32::from_le_bytes(*bytes);
             offsets.push(
                 usize::try_from(offset)
                     .map_err(|_| ReadFault::EntryDataOffsetNotAddressable { offset })?,

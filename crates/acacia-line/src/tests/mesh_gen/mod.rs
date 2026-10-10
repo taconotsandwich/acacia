@@ -326,7 +326,9 @@ fn rounded_corner_adds_interpolated_sections() {
     assert_eq!(vertices.len(), 12);
     assert_eq!(indices.len(), 30);
     let corner_left: Vec<Vec3> = vertices[2..10]
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| Vec3::from(pair[0].position))
         .collect();
     assert_eq!(corner_left.len(), 4);

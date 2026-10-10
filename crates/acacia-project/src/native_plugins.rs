@@ -257,7 +257,7 @@ fn resolve_native_plugins_at(
         .iter()
         .filter(|(_, dependency)| include_runtime_only || dependency.importers)
         .collect::<Vec<_>>();
-    entries.sort_by(|(left, _), (right, _)| left.cmp(right));
+    entries.sort_by_key(|&(name, _)| name);
 
     entries
         .into_iter()

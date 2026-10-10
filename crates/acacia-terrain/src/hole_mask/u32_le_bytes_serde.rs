@@ -69,7 +69,9 @@ where
         )));
     }
     Ok(bytes
-        .chunks_exact(size_of::<u32>())
+        .as_chunks::<{ size_of::<u32>() }>()
+        .0
+        .iter()
         .map(|chunk| u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
         .collect())
 }

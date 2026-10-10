@@ -78,7 +78,7 @@ pub fn linear_to_srgb(value: f32) -> u8 {
 /// linear by convention).
 pub fn linearize_rgba(rgba: &[u8]) -> Vec<f32> {
     let mut out = Vec::with_capacity(rgba.len());
-    for pixel in rgba.chunks_exact(4) {
+    for pixel in rgba.as_chunks::<4>().0 {
         out.push(srgb_to_linear(pixel[0]));
         out.push(srgb_to_linear(pixel[1]));
         out.push(srgb_to_linear(pixel[2]));
@@ -90,7 +90,7 @@ pub fn linearize_rgba(rgba: &[u8]) -> Vec<f32> {
 /// Encode a linear RGBA float buffer back to sRGB bytes (alpha stays linear).
 pub fn encode_srgb(linear: &[f32]) -> Vec<u8> {
     let mut out = Vec::with_capacity(linear.len());
-    for pixel in linear.chunks_exact(4) {
+    for pixel in linear.as_chunks::<4>().0 {
         out.push(linear_to_srgb(pixel[0]));
         out.push(linear_to_srgb(pixel[1]));
         out.push(linear_to_srgb(pixel[2]));
@@ -103,7 +103,7 @@ pub fn encode_srgb(linear: &[f32]) -> Vec<u8> {
 /// ONE_MINUS_SRC_ALPHA` blending and avoid black halos along sprite edges.
 /// Operates on linear-space floats (i.e. after [`linearize_rgba`]).
 pub fn premultiply_linear(linear: &mut [f32]) {
-    for pixel in linear.chunks_exact_mut(4) {
+    for pixel in linear.as_chunks_mut::<4>().0 {
         let alpha = pixel[3];
         pixel[0] *= alpha;
         pixel[1] *= alpha;
@@ -114,7 +114,7 @@ pub fn premultiply_linear(linear: &mut [f32]) {
 /// Premultiply RGB by alpha on sRGB bytes for precompressed inputs that use
 /// the byte-domain path instead of linear-space processing.
 pub fn premultiply_srgb_bytes(rgba: &mut [u8]) {
-    for pixel in rgba.chunks_exact_mut(4) {
+    for pixel in rgba.as_chunks_mut::<4>().0 {
         let alpha = pixel[3] as f32 / 255.0;
         pixel[0] = (pixel[0] as f32 * alpha).round() as u8;
         pixel[1] = (pixel[1] as f32 * alpha).round() as u8;

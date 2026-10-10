@@ -56,9 +56,7 @@ impl Bus {
 
     /// Zero-fill the mix buffer.
     pub fn clear_buffer(&mut self) {
-        for sample in &mut self.mix_buffer {
-            *sample = 0.0;
-        }
+        self.mix_buffer.fill(0.0);
     }
 }
 

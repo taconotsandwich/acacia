@@ -61,7 +61,9 @@ fn peak_abs(samples: &[f32]) -> f32 {
 
 fn stereo_energy(samples: &[f32]) -> (f32, f32) {
     samples
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .fold((0.0, 0.0), |(left, right), frame| {
             (left + frame[0] * frame[0], right + frame[1] * frame[1])
         })
@@ -251,7 +253,7 @@ fn spatial_voice_pan_biases_rendered_channels() {
     let mut output = vec![0.0f32; frames * 2];
     mixer.render(&mut output, frames, 2, 48000);
 
-    for frame in output.chunks_exact(2) {
+    for frame in output.as_chunks::<2>().0 {
         assert!(frame[0].abs() < 1e-6);
         assert!(frame[1] > 0.0);
     }

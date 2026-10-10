@@ -189,7 +189,7 @@ impl PlaneCopyLayout {
                 for row in 0..self.chroma_height {
                     let offset = row_offset(self.u_offset, row, storage_row_bytes)?;
                     let interleaved = checked_slice(bytes, offset, visible_row_bytes)?;
-                    for sample in interleaved.chunks_exact(2) {
+                    for sample in interleaved.as_chunks::<2>().0 {
                         u.push(sample[0]);
                         v.push(sample[1]);
                     }

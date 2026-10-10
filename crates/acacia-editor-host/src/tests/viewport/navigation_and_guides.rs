@@ -86,11 +86,11 @@ fn editor_2d_gizmo_draws_for_selected_transform2d_node() {
 
     let frame = r.presentable_frame();
     assert!(
-        frame.chunks_exact(4).any(|px| px == EDITOR_GIZMO_2D_X),
+        frame.as_chunks::<4>().0.contains(&EDITOR_GIZMO_2D_X),
         "2D selected node should draw the red X gizmo axis"
     );
     assert!(
-        frame.chunks_exact(4).any(|px| px == EDITOR_GIZMO_2D_Y),
+        frame.as_chunks::<4>().0.contains(&EDITOR_GIZMO_2D_Y),
         "2D selected node should draw the green Y gizmo axis"
     );
 }
@@ -100,7 +100,7 @@ fn editor_2d_grid_draws_world_axes() {
     let width = 5;
     let height = 5;
     let mut frame = vec![0_u8; width * height * 4];
-    for pixel in frame.chunks_exact_mut(4) {
+    for pixel in frame.as_chunks_mut::<4>().0 {
         pixel[3] = 255;
     }
     draw_editor_2d_grid(
@@ -183,7 +183,7 @@ fn draw_screen_rect_marks_the_requested_edges() {
     let width = 8;
     let height = 8;
     let mut frame = vec![0_u8; width * height * 4];
-    for pixel in frame.chunks_exact_mut(4) {
+    for pixel in frame.as_chunks_mut::<4>().0 {
         pixel[3] = 255;
     }
 
@@ -351,7 +351,7 @@ fn point_light_guide_draws_a_visible_marker_in_the_presented_frame() {
 
     let frame = r.presentable_frame();
     assert!(
-        frame.chunks_exact(4).any(|px| px[0] != 0 || px[1] != 0 || px[2] != 0),
+        frame.as_chunks::<4>().0.iter().any(|px| px[0] != 0 || px[1] != 0 || px[2] != 0),
         "adding a PointLight3D should paint a visible guide marker over the opaque-black base frame"
     );
 }
@@ -370,7 +370,7 @@ fn directional_light_guide_draws_a_marker_and_direction_indicator() {
 
     let frame = r.presentable_frame();
     assert!(
-        frame.chunks_exact(4).any(|px| px[0] != 0 || px[1] != 0 || px[2] != 0),
+        frame.as_chunks::<4>().0.iter().any(|px| px[0] != 0 || px[1] != 0 || px[2] != 0),
         "adding a DirectionalLight3D should paint a visible guide marker over the opaque-black base frame"
     );
 }

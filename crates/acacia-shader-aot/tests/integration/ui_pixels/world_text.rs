@@ -70,7 +70,12 @@ fn standalone_world_text_renders_without_html_or_depth_and_obeys_visibility_and_
     let hidden = text_pixels(&gpu, "120", false, false);
     assert_eq!(empty, hidden);
     let full = text_pixels(&gpu, "120", true, false);
-    let painted: Vec<_> = full.chunks_exact(4).filter(|pixel| pixel[0] > 0).collect();
+    let painted: Vec<_> = full
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[0] > 0)
+        .collect();
     assert!(
         painted.len() > 100,
         "standalone TextRenderer must reach real GPU pixels"
@@ -83,7 +88,7 @@ fn standalone_world_text_renders_without_html_or_depth_and_obeys_visibility_and_
     );
     let clipped = text_pixels(&gpu, "120", true, true);
     let mut count = 0;
-    for (index, pixel) in clipped.chunks_exact(4).enumerate() {
+    for (index, pixel) in clipped.as_chunks::<4>().0.iter().enumerate() {
         if pixel[0] > 0 {
             count += 1;
             assert!(

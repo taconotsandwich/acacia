@@ -207,9 +207,7 @@ impl AnimationParameters {
 
     /// Reset all trigger parameters to `false`. Called after graph evaluation.
     pub fn reset_triggers(&mut self) {
-        for t in &mut self.triggers {
-            *t = false;
-        }
+        self.triggers.fill(false);
     }
 }
 

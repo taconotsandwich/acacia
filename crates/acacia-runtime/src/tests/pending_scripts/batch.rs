@@ -74,7 +74,9 @@ unsafe extern "C" fn free_two_script_response(ptr: *mut u8) {
     }
     let response = unsafe { Vec::from_raw_parts(ptr, 64, 64) };
     let handles = response
-        .chunks_exact(MANAGED_PLAY_RESPONSE_RECORD_SIZE)
+        .as_chunks::<MANAGED_PLAY_RESPONSE_RECORD_SIZE>()
+        .0
+        .iter()
         .map(|record| u64::from_le_bytes(record[16..24].try_into().unwrap()))
         .collect();
     *FREED_HANDLES.lock().unwrap() = handles;

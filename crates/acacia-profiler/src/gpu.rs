@@ -39,11 +39,11 @@ impl GpuFrameTimings {
         }
         let passes = labels
             .iter()
-            .zip(timestamps.chunks_exact(2))
-            .map(|(name, pair)| {
+            .zip(timestamps.as_chunks::<2>().0)
+            .map(|(name, &[begin, end])| {
                 Some(GpuPassTiming {
                     name: name.clone(),
-                    duration_us: timestamp_delta(pair[0], pair[1], valid_bits)? as f64
+                    duration_us: timestamp_delta(begin, end, valid_bits)? as f64
                         * f64::from(period_ns)
                         / 1000.0,
                 })

@@ -180,7 +180,9 @@ fn managed_play_response_records_reject_zero_and_duplicate_handles() {
     ];
     let mut response = [0u8; MANAGED_PLAY_RESPONSE_RECORD_SIZE * 2];
     for (chunk, entity_bits) in response
-        .chunks_exact_mut(MANAGED_PLAY_RESPONSE_RECORD_SIZE)
+        .as_chunks_mut::<MANAGED_PLAY_RESPONSE_RECORD_SIZE>()
+        .0
+        .iter_mut()
         .zip([first_entity, second_entity])
     {
         chunk[0..8].copy_from_slice(&entity_bits.to_le_bytes());
@@ -191,7 +193,10 @@ fn managed_play_response_records_reject_zero_and_duplicate_handles() {
         .expect_err("zero handles must reject the full response");
     assert!(error.contains("zero GC handle"));
 
-    for chunk in response.chunks_exact_mut(MANAGED_PLAY_RESPONSE_RECORD_SIZE) {
+    for chunk in response
+        .as_chunks_mut::<MANAGED_PLAY_RESPONSE_RECORD_SIZE>()
+        .0
+    {
         chunk[16..24].copy_from_slice(&41u64.to_le_bytes());
     }
     let error = validate_managed_play_response_records(&response, &requested, &script_types)

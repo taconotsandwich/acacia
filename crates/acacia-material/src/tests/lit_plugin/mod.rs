@@ -53,8 +53,10 @@ fn read_uploaded_lights(world: &mut World) -> Vec<GpuLight3D> {
         .expect("uploaded lights can be read back");
 
     bytes
-        .chunks_exact(std::mem::size_of::<GpuLight3D>())
-        .map(bytemuck::pod_read_unaligned::<GpuLight3D>)
+        .as_chunks::<{ std::mem::size_of::<GpuLight3D>() }>()
+        .0
+        .iter()
+        .map(|light| bytemuck::pod_read_unaligned::<GpuLight3D>(light))
         .collect()
 }
 

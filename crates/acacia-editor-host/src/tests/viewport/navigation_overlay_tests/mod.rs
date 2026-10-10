@@ -134,8 +134,10 @@ fn navigation_overlay_rasterizes_loaded_debug_mesh() {
         "viewport graph should contain immediate depth pass: {pass_names:?}"
     );
     let changed_pixels = baseline
-        .chunks_exact(4)
-        .zip(overlay.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(overlay.as_chunks::<4>().0)
         .filter(|(before, after)| before != after)
         .count();
 

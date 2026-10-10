@@ -92,15 +92,11 @@ pub(super) fn digest_hex(bytes: &[u8]) -> String {
 
 fn digest(bytes: &[u8]) -> [u8; 32] {
     let mut state = INITIAL_STATE;
-    let mut blocks = bytes.chunks_exact(64);
-    for block in &mut blocks {
-        compress(
-            &mut state,
-            block.try_into().expect("SHA-256 block is 64 bytes"),
-        );
+    let (blocks, remainder) = bytes.as_chunks::<64>();
+    for block in blocks {
+        compress(&mut state, block);
     }
 
-    let remainder = blocks.remainder();
     let mut tail = [0u8; 128];
     tail[..remainder.len()].copy_from_slice(remainder);
     tail[remainder.len()] = 0x80;
@@ -110,15 +106,12 @@ fn digest(bytes: &[u8]) -> [u8; 32] {
         .checked_mul(8)
         .expect("SHA-256 input bit length fits u64");
     tail[tail_bytes - 8..tail_bytes].copy_from_slice(&bit_length.to_be_bytes());
-    for block in tail[..tail_bytes].chunks_exact(64) {
-        compress(
-            &mut state,
-            block.try_into().expect("SHA-256 block is 64 bytes"),
-        );
+    for block in tail[..tail_bytes].as_chunks::<64>().0 {
+        compress(&mut state, block);
     }
 
     let mut output = [0u8; 32];
-    for (chunk, word) in output.chunks_exact_mut(4).zip(state) {
+    for (chunk, word) in output.as_chunks_mut::<4>().0.iter_mut().zip(state) {
         chunk.copy_from_slice(&word.to_be_bytes());
     }
     output
@@ -126,8 +119,8 @@ fn digest(bytes: &[u8]) -> [u8; 32] {
 
 fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
     let mut schedule = [0u32; 64];
-    for (word, bytes) in schedule[..16].iter_mut().zip(block.chunks_exact(4)) {
-        *word = u32::from_be_bytes(bytes.try_into().expect("SHA-256 word is four bytes"));
+    for (word, bytes) in schedule[..16].iter_mut().zip(block.as_chunks::<4>().0) {
+        *word = u32::from_be_bytes(*bytes);
     }
     for index in 16..64 {
         let sigma0 = schedule[index - 15].rotate_right(7)

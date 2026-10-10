@@ -77,8 +77,10 @@ impl WgpuDevice {
         })?;
         let mapped = readback.staging.slice(..).get_mapped_range();
         let values = mapped
-            .chunks_exact(8)
-            .map(|bytes| u64::from_ne_bytes(bytes.try_into().expect("eight-byte timestamp")))
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|&bytes| u64::from_ne_bytes(bytes))
             .collect();
         drop(mapped);
         Ok(Some(TimestampResults {

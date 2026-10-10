@@ -7,7 +7,7 @@ fn vector_equal(
     if left.len() != expected_width || right.len() != expected_width {
         return Err(HashCollectionError::MalformedPayload);
     }
-    for (left, right) in left.chunks_exact(4).zip(right.chunks_exact(4)) {
+    for (left, right) in left.as_chunks::<4>().0.iter().zip(right.as_chunks::<4>().0) {
         if canonical_f32(left)? != canonical_f32(right)? {
             return Ok(false);
         }
@@ -24,7 +24,7 @@ fn hash_vector(
     if bytes.len() != expected_width {
         return Err(HashCollectionError::MalformedPayload);
     }
-    for component in bytes.chunks_exact(4) {
+    for component in bytes.as_chunks::<4>().0 {
         hash_bytes(hash, &canonical_f32(component)?.to_le_bytes());
     }
     Ok(())

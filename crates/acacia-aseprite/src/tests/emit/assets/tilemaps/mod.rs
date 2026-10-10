@@ -125,7 +125,9 @@ fn baked_variants_fail_when_the_profile_texture_cannot_hold_exact_tiles() {
 }
 
 fn visible_values(rgba: &[u8]) -> Vec<u8> {
-    rgba.chunks_exact(4)
+    rgba.as_chunks::<4>()
+        .0
+        .iter()
         .map(|pixel| if pixel[3] == 0 { 0 } else { pixel[0] })
         .collect()
 }

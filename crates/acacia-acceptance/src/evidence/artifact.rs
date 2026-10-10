@@ -240,7 +240,6 @@ impl ScenarioArtifactSet {
         Ok(Self { artifacts: indexed })
     }
 
-    #[must_use]
     pub fn artifacts(&self) -> impl ExactSizeIterator<Item = &ScenarioArtifact> {
         self.artifacts.values()
     }

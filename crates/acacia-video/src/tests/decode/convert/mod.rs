@@ -82,7 +82,7 @@ fn full_range_passes_luma_through_unscaled() {
 fn every_pixel_of_a_two_by_two_block_shares_one_chroma_sample() {
     let source = flat(128, 255, NEUTRAL, 2, 2);
     let rgba = convert(&source, 2, 2, ColorMatrix::Bt709, ColorRange::Full);
-    let pixels: Vec<&[u8]> = rgba.chunks_exact(4).collect();
+    let pixels: Vec<&[u8; 4]> = rgba.as_chunks::<4>().0.iter().collect();
     assert_eq!(pixels.len(), 4);
     assert!(
         pixels.windows(2).all(|pair| pair[0] == pair[1]),

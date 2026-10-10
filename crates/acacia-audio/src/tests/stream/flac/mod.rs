@@ -25,7 +25,7 @@ fn decodes_fixture_metadata_and_pcm() {
 
     let samples = decode_all(decoder);
     let tolerance = 2.0 / 32_768.0;
-    for (frame, stereo) in samples.chunks_exact(CHANNELS).enumerate() {
+    for (frame, stereo) in samples.as_chunks::<CHANNELS>().0.iter().enumerate() {
         let phase = std::f64::consts::TAU * TONE_HZ * frame as f64 / f64::from(SAMPLE_RATE);
         let expected = (phase.sin() * f64::from(i16::MAX)).round() as f32 / 32_768.0;
         assert!((stereo[0] - expected).abs() <= tolerance, "frame {frame}");

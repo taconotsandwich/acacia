@@ -94,7 +94,7 @@ fn dither_mask_16x16_at_factor_half_snapshot() {
     }
 
     let mut hex = String::with_capacity(64);
-    for nibble in bits.chunks_exact(4) {
+    for nibble in bits.as_chunks::<4>().0 {
         let mut n = 0u8;
         for (i, b) in nibble.iter().enumerate() {
             if *b {

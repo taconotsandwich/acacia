@@ -171,7 +171,7 @@ pub fn generate_normals(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]
             accumulate_face_normal(&mut accum, positions, i0, i0 + 1, i0 + 2);
         }
     } else {
-        for triangle in indices.chunks_exact(3) {
+        for triangle in indices.as_chunks::<3>().0 {
             accumulate_face_normal(
                 &mut accum,
                 positions,
@@ -230,7 +230,7 @@ pub fn generate_tangents(
             );
         }
     } else {
-        for triangle in indices.chunks_exact(3) {
+        for triangle in indices.as_chunks::<3>().0 {
             accumulate_tangent(
                 &mut tangents,
                 &mut bitangents,

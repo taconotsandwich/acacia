@@ -482,7 +482,9 @@ fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip(
     h.tick();
     let output = h.render(4);
     assert!(output
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .all(|frame| frame[0].abs() < 1e-6 && frame[1] > 0.49));
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);

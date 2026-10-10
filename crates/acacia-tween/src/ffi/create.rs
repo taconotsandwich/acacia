@@ -101,8 +101,8 @@ fn read_current_value(
             let off = byte_offset as usize;
             let slice = bytes.get(off..off + 16)?;
             let mut values = [0.0; 4];
-            for (value, chunk) in values.iter_mut().zip(slice.chunks_exact(4)) {
-                *value = f32::from_ne_bytes(chunk.try_into().ok()?);
+            for (value, chunk) in values.iter_mut().zip(slice.as_chunks::<4>().0) {
+                *value = f32::from_ne_bytes(*chunk);
             }
             Some(TweenValue::Vec4(Vec4::from_array(values)))
         }

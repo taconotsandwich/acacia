@@ -15,7 +15,7 @@ pub fn generate_stretch_constraints(
     let mut seen = HashSet::new();
     let mut constraints = Vec::new();
 
-    for tri in indices.chunks_exact(3) {
+    for tri in indices.as_chunks::<3>().0 {
         let i0 = tri[0] as usize;
         let i1 = tri[1] as usize;
         let i2 = tri[2] as usize;
@@ -45,7 +45,7 @@ pub fn generate_bend_constraints(indices: &[u32], positions: &[Vec3]) -> Vec<Ben
     // Map each edge (min, max) to a list of (opposite_vertex, triangle_index)
     let mut edge_map: hashbrown::HashMap<(usize, usize), Vec<usize>> = hashbrown::HashMap::new();
 
-    for (tri_idx, tri) in indices.chunks_exact(3).enumerate() {
+    for (tri_idx, tri) in indices.as_chunks::<3>().0.iter().enumerate() {
         let verts = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
         // For each edge of the triangle, record the opposite vertex
         for i in 0..3 {

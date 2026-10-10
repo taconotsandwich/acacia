@@ -209,8 +209,10 @@ fn production_ui_shaders_draw_and_composite_nested_layers() {
 
         let isolated = render(&gpu, scene(&[UiLayerEffect::None]), format);
         for (index, (expected, actual)) in plain
-            .chunks_exact(4)
-            .zip(isolated.chunks_exact(4))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(isolated.as_chunks::<4>().0)
             .enumerate()
         {
             // An intermediate RGBA8 surface adds one quantization step at antialiased edges.

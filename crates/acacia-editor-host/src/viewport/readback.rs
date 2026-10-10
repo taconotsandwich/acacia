@@ -17,7 +17,7 @@ pub(super) struct PendingViewportReadback {
 
 pub fn opaque_black(width: u32, height: u32) -> Vec<u8> {
     let mut buf = vec![0u8; (width * height * 4) as usize];
-    for px in buf.chunks_exact_mut(4) {
+    for px in buf.as_chunks_mut::<4>().0 {
         px[3] = 255;
     }
     buf
@@ -159,7 +159,7 @@ fn finish_texture_readback(pending: PendingViewportReadback, bytes: &[u8]) -> Op
 pub(super) fn is_debug_magenta_frame(bytes: &[u8]) -> bool {
     let mut total = 0usize;
     let mut magenta = 0usize;
-    for px in bytes.chunks_exact(4) {
+    for px in bytes.as_chunks::<4>().0 {
         total += 1;
         if px[0] >= 240 && px[1] <= 16 && px[2] >= 240 && px[3] >= 240 {
             magenta += 1;
@@ -171,7 +171,7 @@ pub(super) fn is_debug_magenta_frame(bytes: &[u8]) -> bool {
 pub(super) fn is_debug_magenta_contaminated(bytes: &[u8]) -> bool {
     let mut total = 0usize;
     let mut magenta = 0usize;
-    for px in bytes.chunks_exact(4) {
+    for px in bytes.as_chunks::<4>().0 {
         total += 1;
         if px[0] >= 240 && px[1] <= 16 && px[2] >= 240 && px[3] >= 240 {
             magenta += 1;
@@ -182,7 +182,7 @@ pub(super) fn is_debug_magenta_contaminated(bytes: &[u8]) -> bool {
 
 pub(super) fn is_transparent_frame(bytes: &[u8]) -> bool {
     let mut total = 0usize;
-    for px in bytes.chunks_exact(4) {
+    for px in bytes.as_chunks::<4>().0 {
         total += 1;
         if px[3] > 4 {
             return false;
@@ -226,7 +226,7 @@ pub(super) fn contain_rgba_nearest(
     let offset_y = (target_height - fit_height) / 2;
 
     let mut out = vec![0; target_width as usize * target_height as usize * 4];
-    for px in out.chunks_exact_mut(4) {
+    for px in out.as_chunks_mut::<4>().0 {
         px.copy_from_slice(&[0, 0, 0, 255]);
     }
     for y in 0..fit_height {

@@ -387,8 +387,10 @@ fn ensure_spirv_extension(words: &mut Vec<u32>, extension: &str) -> Result<(), S
     instruction.push((word_count << 16) | spirv::Op::Extension as u32);
     instruction.extend(
         encoded
-            .chunks_exact(4)
-            .map(|word| u32::from_le_bytes(word.try_into().unwrap())),
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|&word| u32::from_le_bytes(word)),
     );
     words.splice(index..index, instruction);
     Ok(())

@@ -34,7 +34,7 @@ fn derived_data_builds_complete_mips_and_flat_normals() {
     assert_eq!(tile.heightmap_mips[1].len(), 2 * 2 * 2);
     assert_eq!(tile.heightmap_mips[2].len(), 2);
     assert_eq!(tile.normal_map.len(), (resolution * resolution * 4) as usize);
-    for normal in tile.normal_map.chunks_exact(4) {
+    for normal in tile.normal_map.as_chunks::<4>().0 {
         assert_eq!(normal, &[128, 255, 128, 255]);
     }
 }

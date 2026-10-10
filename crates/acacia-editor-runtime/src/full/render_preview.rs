@@ -22,7 +22,7 @@ pub(super) fn summarize_pixels(pixels: &[u8]) -> (bool, f32) {
     let mut non_blank = false;
     let mut luma_sum = 0.0f64;
     let mut count = 0u64;
-    for px in pixels.chunks_exact(4) {
+    for px in pixels.as_chunks::<4>().0 {
         if &px[0..3] != first {
             non_blank = true;
         }

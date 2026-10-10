@@ -54,7 +54,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_matrices(
         unsafe { std::slice::from_raw_parts(matrices, float_count) }
     };
     let mut skin_matrices = Vec::with_capacity(matrix_count as usize);
-    for chunk in values.chunks_exact(16) {
+    for chunk in values.as_chunks::<16>().0 {
         let mut cols = [0.0f32; 16];
         cols.copy_from_slice(chunk);
         skin_matrices.push(glam::Mat4::from_cols_array(&cols));

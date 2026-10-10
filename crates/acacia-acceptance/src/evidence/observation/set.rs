@@ -221,7 +221,6 @@ impl ObservationSetContract {
         Ok(contract)
     }
 
-    #[must_use]
     pub fn contracts(&self) -> impl ExactSizeIterator<Item = &ObservationContract> {
         self.contracts.values()
     }

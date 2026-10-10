@@ -46,7 +46,7 @@ pub fn camera_clear_reaches_the_frame_target(fixture: &Fixture) {
             target.height,
         ));
         assert!(
-            pixels.chunks_exact(4).all(|pixel| {
+            pixels.as_chunks::<4>().0.iter().all(|pixel| {
                 pixel[3] == 255
                     && pixel[channel] >= 96
                     && (0..3).all(|other| {

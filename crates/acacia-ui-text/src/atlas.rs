@@ -97,13 +97,17 @@ fn normalize_image(image: SwashImage, fallback: Option<GlyphFallback>) -> Option
         SwashContent::Color => image
             .data
             .get(..pixels.checked_mul(4)?)?
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|rgba| rgba[3])
             .collect(),
         SwashContent::SubpixelMask => image
             .data
             .get(..pixels.checked_mul(4)?)?
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|rgb| rgb[0].max(rgb[1]).max(rgb[2]))
             .collect(),
     };

@@ -166,8 +166,10 @@ fn execute_dispatch_binds_runtime_texture() {
     let values = compute_buffers
         .get_data(output)
         .unwrap()
-        .chunks_exact(4)
-        .map(|bytes| u32::from_le_bytes(bytes.try_into().unwrap()))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&bytes| u32::from_le_bytes(bytes))
         .collect::<Vec<_>>();
     assert_eq!(values, vec![2, 3]);
     assert!(runtime_textures.get(texture).unwrap().gpu_texture.is_some());
@@ -394,8 +396,10 @@ fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
     let values = compute_buffers
         .get_data(buffer)
         .unwrap()
-        .chunks_exact(4)
-        .map(|bytes| u32::from_le_bytes(bytes.try_into().unwrap()))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&bytes| u32::from_le_bytes(bytes))
         .collect::<Vec<_>>();
     assert_eq!(values, vec![2, 3, 4, 5]);
     assert!(compute_buffers.get(buffer).unwrap().gpu_buffer.is_some());

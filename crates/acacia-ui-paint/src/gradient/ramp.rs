@@ -127,7 +127,7 @@ impl Default for UiGradientRamps {
 /// Each texel samples the linear color line at its center, then stores encoded
 /// RGB for precision. Alpha remains linear.
 fn rasterize(stops: &[NormalizedStop], out: &mut [u8]) {
-    for (texel, bytes) in out.chunks_exact_mut(4).enumerate() {
+    for (texel, bytes) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         let along = (texel as f32 + 0.5) / RAMP_WIDTH as f32;
         for (byte, channel) in bytes
             .iter_mut()

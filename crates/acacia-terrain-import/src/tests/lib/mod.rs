@@ -81,7 +81,7 @@ fn encode_heightmap_8bit_promotes_to_16bit_r16unorm() {
     let bytes = encode_heightmap_image(&img, 4, HeightmapFormat::R16Unorm).unwrap();
     assert_eq!(bytes.len(), 4 * 4 * 2);
     // 8-bit value 128 promotes to 128*257 = 32_896 = 0x8080.
-    for chunk in bytes.chunks_exact(2) {
+    for chunk in bytes.as_chunks::<2>().0 {
         let v = u16::from_le_bytes([chunk[0], chunk[1]]);
         assert_eq!(v, 128 * 257);
     }
@@ -91,7 +91,7 @@ fn encode_heightmap_8bit_promotes_to_16bit_r16unorm() {
 fn encode_heightmap_16bit_passes_through_r16unorm() {
     let img = solid_grayscale16(0xBEEF, 4);
     let bytes = encode_heightmap_image(&img, 4, HeightmapFormat::R16Unorm).unwrap();
-    for chunk in bytes.chunks_exact(2) {
+    for chunk in bytes.as_chunks::<2>().0 {
         let v = u16::from_le_bytes([chunk[0], chunk[1]]);
         assert_eq!(v, 0xBEEF);
     }
@@ -102,7 +102,7 @@ fn encode_heightmap_r32float_writes_absolute_source_values() {
     let img = solid_grayscale16(0xBEEF, 4);
     let bytes = encode_heightmap_image(&img, 4, HeightmapFormat::R32Float).unwrap();
     assert_eq!(bytes.len(), 4 * 4 * 4);
-    for chunk in bytes.chunks_exact(4) {
+    for chunk in bytes.as_chunks::<4>().0 {
         let v = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
         assert!((v - 0xBEEF as f32).abs() < 1e-3, "expected 0xBEEF got {v}");
     }
@@ -118,7 +118,7 @@ fn encode_heightmap_r32float_maps_normalized_source_to_absolute_range() {
         Some((-10.0, 90.0)),
     )
     .unwrap();
-    for chunk in bytes.chunks_exact(4) {
+    for chunk in bytes.as_chunks::<4>().0 {
         let v = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
         assert!((v - 90.0).abs() < 1e-5, "expected 90.0 got {v}");
     }

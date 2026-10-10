@@ -37,10 +37,10 @@ impl SessionToken {
         }
 
         let mut bytes = [0_u8; 32];
-        for (index, pair) in encoded.chunks_exact(2).enumerate() {
-            let high = decode_lower_hex(pair[0])
+        for (index, &[high, low]) in encoded.as_chunks::<2>().0.iter().enumerate() {
+            let high = decode_lower_hex(high)
                 .ok_or(SessionTokenError::NonCanonicalHex { index: index * 2 })?;
-            let low = decode_lower_hex(pair[1]).ok_or(SessionTokenError::NonCanonicalHex {
+            let low = decode_lower_hex(low).ok_or(SessionTokenError::NonCanonicalHex {
                 index: index * 2 + 1,
             })?;
             bytes[index] = (high << 4) | low;

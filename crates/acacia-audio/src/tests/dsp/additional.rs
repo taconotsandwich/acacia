@@ -11,7 +11,11 @@ fn tremolo_reaches_the_requested_depth_on_both_channels() {
     let maximum = buffer.iter().copied().fold(f32::NEG_INFINITY, f32::max);
     assert!(minimum < 0.001);
     assert!(maximum > 0.999);
-    assert!(buffer.chunks_exact(2).all(|frame| frame[0] == frame[1]));
+    assert!(buffer
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .all(|frame| frame[0] == frame[1]));
 }
 
 #[test]

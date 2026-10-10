@@ -248,9 +248,7 @@ impl PreparedScriptApply {
         }
 
         let mut storage = self.storage;
-        for (ordinal_field, resolved_field) in
-            references.fields.iter().zip(resolved_fields.into_iter())
-        {
+        for (ordinal_field, resolved_field) in references.fields.iter().zip(resolved_fields) {
             if ordinal_field.field_id != resolved_field.field_id
                 || ordinal_field.storage != resolved_field.storage
                 || ordinal_field.predict != resolved_field.predict

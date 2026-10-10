@@ -109,7 +109,6 @@ impl CapabilityExecutionPlan {
         self.decisions.get(execution_id)
     }
 
-    #[must_use]
     pub fn decisions(&self) -> impl ExactSizeIterator<Item = &CapabilityExecutionDecision> {
         self.decisions.values()
     }

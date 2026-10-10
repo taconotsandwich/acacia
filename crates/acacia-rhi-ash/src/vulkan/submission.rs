@@ -215,10 +215,7 @@ fn reap_completed(
     owner: &super::device::DeviceOwner,
     submissions: &mut SubmissionState,
 ) -> RhiResult<()> {
-    loop {
-        let Some(front) = submissions.inflight.front() else {
-            break;
-        };
+    while let Some(front) = submissions.inflight.front() {
         // SAFETY: the submission mutex keeps front and its live fence stable for this query.
         let signaled = unsafe { owner.raw().get_fence_status(front.fence()) }
             .map_err(|error| backend_error("failed to query Vulkan submission fence", error))?;

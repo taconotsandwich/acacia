@@ -150,7 +150,7 @@ pub(super) fn collect_script_tables(
     if let Some(pending) = world.get_component::<PendingScriptFields>(entity) {
         let field_map = world.get_resource::<FieldMapResource>();
         let mut pending_entries = pending.scripts.iter().collect::<Vec<_>>();
-        pending_entries.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
+        pending_entries.sort_unstable_by_key(|(name, _)| *name);
         for (authored_name, blob) in pending_entries {
             let pending_enabled = pending.is_enabled(authored_name).unwrap_or(true);
             let script_name = authored_name;

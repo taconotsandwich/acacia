@@ -154,11 +154,9 @@ pub(crate) fn parse_object(
                         shape_override = Some(ObjectShape::Polygon { points: pts });
                     }
                 }
-                b"polyline" => {
-                    if shape_override.is_none() {
-                        let pts = parse_point_attr(e)?;
-                        shape_override = Some(ObjectShape::Polyline { points: pts });
-                    }
+                b"polyline" if shape_override.is_none() => {
+                    let pts = parse_point_attr(e)?;
+                    shape_override = Some(ObjectShape::Polyline { points: pts });
                 }
                 _ => {}
             },

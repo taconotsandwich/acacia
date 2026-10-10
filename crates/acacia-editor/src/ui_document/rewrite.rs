@@ -360,7 +360,7 @@ fn collect_attribute_value_spans(
 }
 
 fn apply_disjoint_edits(source: &str, mut edits: Vec<(usize, usize, String)>) -> String {
-    edits.sort_by(|a, b| b.0.cmp(&a.0));
+    edits.sort_by_key(|edit| std::cmp::Reverse(edit.0));
     let mut result = source.to_string();
     for (start, end, replacement) in edits {
         result.replace_range(start..end, &replacement);

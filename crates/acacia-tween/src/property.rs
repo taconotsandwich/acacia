@@ -122,7 +122,7 @@ pub fn write_interpolated_value(
             let Some(dst) = bytes.get_mut(off..off + 16) else {
                 return false;
             };
-            for (chunk, value) in dst.chunks_exact_mut(4).zip(v.to_array()) {
+            for (chunk, value) in dst.as_chunks_mut::<4>().0.iter_mut().zip(v.to_array()) {
                 chunk.copy_from_slice(&value.to_ne_bytes());
             }
             true

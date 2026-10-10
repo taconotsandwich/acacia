@@ -144,7 +144,9 @@ pub(in crate::scenario) fn decode_hex(encoded: &str) -> Result<Vec<u8>, String> 
         return Err("reviewed hex fixture contains an incomplete byte".to_owned());
     }
     encoded
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .enumerate()
         .map(|(index, pair)| {
             let high = hex_nibble(pair[0])

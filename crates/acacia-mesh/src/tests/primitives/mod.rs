@@ -10,7 +10,9 @@ fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
 
 fn signed_volume(mesh: &Mesh) -> f32 {
     mesh.indices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|triangle| {
             let a = mesh.positions[triangle[0] as usize];
             let b = mesh.positions[triangle[1] as usize];
@@ -118,7 +120,7 @@ fn primitive_winding_is_outward() {
     );
 
     let plane = plane_mesh();
-    let plane_triangles = plane.indices.chunks_exact(3);
+    let plane_triangles = plane.indices.as_chunks::<3>().0;
     assert_eq!(plane_triangles.len(), 2);
     for triangle in plane_triangles {
         assert_eq!(triangle_normal(&plane, triangle), [0.0, 1.0, 0.0]);

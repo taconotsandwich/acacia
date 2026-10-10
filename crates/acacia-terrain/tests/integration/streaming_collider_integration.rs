@@ -305,7 +305,7 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
         .unwrap();
     let handle = tile.tile_data.as_ref().expect("loaded tile has a handle");
     let mut new_data = handle.get().expect("tile data resolved").as_ref().clone();
-    for chunk in new_data.heightmap.chunks_exact_mut(2) {
+    for chunk in new_data.heightmap.as_chunks_mut::<2>().0 {
         let bytes = (u16::MAX / 2).to_le_bytes();
         chunk[0] = bytes[0];
         chunk[1] = bytes[1];
@@ -416,7 +416,7 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
         } else {
             u16::MAX / 2
         };
-        for chunk in new_data.heightmap.chunks_exact_mut(2) {
+        for chunk in new_data.heightmap.as_chunks_mut::<2>().0 {
             let bytes = raw.to_le_bytes();
             chunk[0] = bytes[0];
             chunk[1] = bytes[1];
@@ -485,7 +485,7 @@ fn spawn_scripted_active_tile(
 ) -> Entity {
     let pixels = (resolution * resolution) as usize;
     let mut heightmap = vec![0u8; pixels * 2];
-    for chunk in heightmap.chunks_exact_mut(2) {
+    for chunk in heightmap.as_chunks_mut::<2>().0 {
         let bytes = raw_height.to_le_bytes();
         chunk[0] = bytes[0];
         chunk[1] = bytes[1];

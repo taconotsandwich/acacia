@@ -99,7 +99,9 @@ unsafe extern "C" fn free_classified_response(ptr: *mut u8) {
     }
     let response = unsafe { Box::from_raw(ptr.cast::<[u8; RESPONSE_CAPACITY]>()) };
     let handles = response
-        .chunks_exact(MANAGED_PLAY_RESPONSE_RECORD_SIZE)
+        .as_chunks::<MANAGED_PLAY_RESPONSE_RECORD_SIZE>()
+        .0
+        .iter()
         .map(|record| u64::from_le_bytes(record[16..24].try_into().unwrap()))
         .filter(|handle| *handle != 0);
     FREED_HANDLES.lock().unwrap().extend(handles);

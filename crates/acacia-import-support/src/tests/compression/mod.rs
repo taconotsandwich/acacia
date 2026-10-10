@@ -93,7 +93,7 @@ fn bc7_encodes_varied_translucent_tile_without_overrun() {
     // Same as above but with per-pixel alpha, exercising the alpha block
     // path in addition to the opaque partition search.
     let mut data = varied_opaque_rgba(32, 32);
-    for (i, pixel) in data.chunks_exact_mut(4).enumerate() {
+    for (i, pixel) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         pixel[3] = ((i * 17) % 256) as u8;
     }
     let result = compress_mip(

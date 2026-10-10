@@ -347,8 +347,10 @@ fn execute_data_path(device: &Arc<dyn RhiDevice>, workgroups: u32) -> Vec<u32> {
     }))
     .expect("read guarded staging buffer");
     bytes
-        .chunks_exact(4)
-        .map(|word| u32::from_le_bytes(word.try_into().expect("four-byte word")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&word| u32::from_le_bytes(word))
         .collect()
 }
 

@@ -199,7 +199,7 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
                 "callback {callback} deallocated"
             );
             assert_eq!(mixer.active_voices.len(), PHYSICAL);
-            for frame in output.chunks_exact(2) {
+            for frame in output.as_chunks::<2>().0 {
                 for channel in 0..2 {
                     assert!(frame[channel].is_finite());
                     maximum_delta = maximum_delta.max((frame[channel] - previous[channel]).abs());

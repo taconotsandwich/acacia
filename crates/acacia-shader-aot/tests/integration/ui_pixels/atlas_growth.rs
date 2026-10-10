@@ -135,7 +135,9 @@ fn atlas_growth_preserves_dom_generated_and_world_text_pixels_on_current_and_cac
     let baseline = draw(&gpu, 0);
     assert!(
         baseline
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|pixel| pixel[0] > 100)
             .count()
             > 30,
@@ -143,7 +145,9 @@ fn atlas_growth_preserves_dom_generated_and_world_text_pixels_on_current_and_cac
     );
     assert!(
         baseline
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|pixel| pixel[1] > 100)
             .count()
             > 30,
@@ -152,8 +156,10 @@ fn atlas_growth_preserves_dom_generated_and_world_text_pixels_on_current_and_cac
     for frames in [1, 2] {
         let actual = draw(&gpu, frames);
         let changed: Vec<_> = baseline
-            .chunks_exact(4)
-            .zip(actual.chunks_exact(4))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(actual.as_chunks::<4>().0)
             .enumerate()
             .filter(|(_, (before, after))| {
                 before.iter().zip(*after).any(|(a, b)| a.abs_diff(*b) > 1)

@@ -21,7 +21,9 @@ fn encode_vec3_list(points: &[glam::Vec3]) -> Vec<u8> {
 
 fn decode_vec3_list(bytes: &[u8]) -> Vec<glam::Vec3> {
     bytes
-        .chunks_exact(3 * std::mem::size_of::<f32>())
+        .as_chunks::<{ 3 * std::mem::size_of::<f32>() }>()
+        .0
+        .iter()
         .map(|chunk| {
             let x = f32::from_ne_bytes(chunk[0..4].try_into().unwrap_or([0; 4]));
             let y = f32::from_ne_bytes(chunk[4..8].try_into().unwrap_or([0; 4]));
@@ -237,7 +239,9 @@ pub unsafe extern "C" fn acacia_line_renderer3d_set_positions(
         unsafe { std::slice::from_raw_parts(ptr, count * 3) }
     };
     let positions: Vec<glam::Vec3> = slice
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|c| glam::Vec3::new(c[0], c[1], c[2]))
         .collect();
     for (index, position) in positions.iter().copied().enumerate() {

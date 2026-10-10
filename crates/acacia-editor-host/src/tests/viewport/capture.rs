@@ -39,7 +39,11 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
         .unwrap();
     assert_eq!(green.len(), 64 * 64 * 4);
     assert!(
-        green.chunks_exact(4).all(|pixel| pixel[1] > pixel[0]),
+        green
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| pixel[1] > pixel[0]),
         "capture must not return the pending red frame"
     );
     assert!(!renderer.has_pending_readback());
@@ -53,7 +57,11 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
     let blue = renderer
         .capture_frame(ViewportSurfaceKind::RuntimeGameView, Duration::from_secs(2))
         .unwrap();
-    assert!(blue.chunks_exact(4).all(|pixel| pixel[2] > pixel[1]));
+    assert!(blue
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|pixel| pixel[2] > pixel[1]));
     assert_eq!(renderer.completed_readbacks, 3);
 }
 

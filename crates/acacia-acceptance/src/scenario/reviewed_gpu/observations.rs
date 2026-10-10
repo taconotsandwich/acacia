@@ -314,8 +314,8 @@ fn active_color_count(
             let start = row.checked_mul(projection.bytes_per_row)?;
             projection.bytes.get(start..start.checked_add(row_bytes)?)
         })
-        .flat_map(|row| row.chunks_exact(BYTES_PER_PIXEL))
-        .filter(|pixel| *pixel == color)
+        .flat_map(|row| row.as_chunks::<BYTES_PER_PIXEL>().0)
+        .filter(|pixel| **pixel == color)
         .count()
 }
 

@@ -269,9 +269,11 @@ fn decode_legacy_u16_tile_data(bytes: &[u8]) -> Result<TileData, TileDataDecodeE
             )));
         }
         let tiles = cells
-            .chunks_exact(8)
+            .as_chunks::<8>()
+            .0
+            .iter()
             .map(|chunk| {
-                let raw = u64::from_le_bytes(chunk.try_into().expect("eight-byte chunk"));
+                let raw = u64::from_le_bytes(*chunk);
                 if raw == 0 {
                     None
                 } else {
@@ -291,9 +293,11 @@ fn decode_legacy_u16_tile_data(bytes: &[u8]) -> Result<TileData, TileDataDecodeE
         )));
     }
     let tiles = bytes
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|chunk| {
-            let tile_id = u16::from_le_bytes([chunk[0], chunk[1]]);
+            let tile_id = u16::from_le_bytes(*chunk);
             if tile_id == u16::MAX {
                 TileCell::EMPTY
             } else {

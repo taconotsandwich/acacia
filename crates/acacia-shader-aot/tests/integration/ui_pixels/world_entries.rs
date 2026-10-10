@@ -125,10 +125,20 @@ fn text_and_filtered_world_canvas_on_one_entity_draw_once_each() {
     };
     let separate = draw(&gpu, false, false, false);
     let shared = draw(&gpu, true, false, false);
-    assert!(separate.chunks_exact(4).any(|pixel| pixel[0] > 50));
-    assert!(separate.chunks_exact(4).any(|pixel| pixel[1] > 100));
     assert!(separate
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .any(|pixel| pixel[0] > 50));
+    assert!(separate
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .any(|pixel| pixel[1] > 100));
+    assert!(separate
+        .as_chunks::<4>()
+        .0
+        .iter()
         .all(|pixel| pixel[0] <= 65 && pixel[1] <= 129));
     assert_eq!(
         shared, separate,
@@ -144,7 +154,11 @@ fn empty_world_canvas_layers_stay_with_their_entry_in_both_sort_orders() {
     for text_first in [false, true] {
         let separate = draw(&gpu, false, true, text_first);
         let shared = draw(&gpu, true, true, text_first);
-        assert!(separate.chunks_exact(4).any(|pixel| pixel[1] > 100));
+        assert!(separate
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[1] > 100));
         assert_eq!(
             shared, separate,
             "empty same-node layers changed pixels at text_first={text_first}"

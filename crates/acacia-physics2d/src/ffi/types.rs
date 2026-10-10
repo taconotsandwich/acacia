@@ -332,7 +332,9 @@ pub(super) fn encode_vec2_list(vertices: &[Vec2]) -> Vec<u8> {
 
 pub(super) fn decode_vec2_list(bytes: &[u8]) -> Vec<Vec2> {
     bytes
-        .chunks_exact(2 * std::mem::size_of::<f32>())
+        .as_chunks::<{ 2 * std::mem::size_of::<f32>() }>()
+        .0
+        .iter()
         .map(|chunk| {
             let x = f32::from_ne_bytes(chunk[0..4].try_into().unwrap_or([0; 4]));
             let y = f32::from_ne_bytes(chunk[4..8].try_into().unwrap_or([0; 4]));

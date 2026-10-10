@@ -525,14 +525,23 @@ fn build_mesh_encodes_deterministically_for_fixed_input() {
     let (positions, normals, uvs, indices) = triangle();
     let to_channels = || MeshChannels {
         positions: positions
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|c| [c[0], c[1], c[2]])
             .collect(),
         normals: normals
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|c| [c[0], c[1], c[2]])
             .collect(),
-        uvs: uvs.chunks_exact(2).map(|c| [c[0], c[1]]).collect(),
+        uvs: uvs
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| [c[0], c[1]])
+            .collect(),
         colors: Vec::new(),
         indices: indices.clone(),
     };

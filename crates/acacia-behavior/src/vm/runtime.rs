@@ -419,7 +419,7 @@ impl BehaviorVm {
             .expect("behavior operation disappeared")
             .current = parent;
         match continuation {
-            Continuation::FsmBodyTick { child: _, .. } => {
+            Continuation::FsmBodyTick { .. } => {
                 let RegionCompletion::Tick(status) = completion else {
                     return Err(VmError::RuntimeInvariant(
                         "FSM body tick completed with the wrong operation",
@@ -438,7 +438,7 @@ impl BehaviorVm {
                 self.arena.remove(child);
                 self.arena.resume_fsm(parent, FsmResponse::BodyAborted)
             }
-            Continuation::BtRunTick { child: _, .. } => {
+            Continuation::BtRunTick { .. } => {
                 let RegionCompletion::Tick(status) = completion else {
                     return Err(VmError::RuntimeInvariant(
                         "Run node tick completed with the wrong operation",

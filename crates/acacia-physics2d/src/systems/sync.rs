@@ -137,9 +137,9 @@ fn resolve_owning_body(
         if let Some(world) = body_world_map.get(&current) {
             return Some((current, *world));
         }
-        match parent_map.get(&current) {
-            Some(parent) => current = *parent,
-            None => return None,
+        {
+            let parent = parent_map.get(&current)?;
+            current = *parent
         }
     }
     None

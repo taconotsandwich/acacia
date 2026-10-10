@@ -212,7 +212,7 @@ fn copy_chroma(layout: &Layout, u: &mut Vec<u8>, v: &mut Vec<u8>) -> Result<(), 
     for row in 0..layout.uv_height {
         let start = row * layout.uv_stride;
         let samples = &source[start..start + row_bytes];
-        for pair in samples.chunks_exact(2) {
+        for pair in samples.as_chunks::<2>().0 {
             u.push(pair[0]);
             v.push(pair[1]);
         }

@@ -324,7 +324,9 @@ fn triangulate_outline(outlines: &[Vec<[f32; 2]>], rect: Rect2) -> Result<Emitte
     }
 
     let vertices: Vec<[f32; 2]> = flat
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|chunk| [chunk[0] as f32, chunk[1] as f32])
         .collect();
     // UVs map vertex pixel-coords linearly into the sprite rect.

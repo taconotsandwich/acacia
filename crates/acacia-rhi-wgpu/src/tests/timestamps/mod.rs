@@ -125,8 +125,10 @@ fn resolve_reference(device: &dyn RhiDevice, request: &TimestampReadback) -> Vec
     device.destroy(ObjectHandle::Buffer(resolved)).unwrap();
     device.destroy(ObjectHandle::Buffer(staging)).unwrap();
     bytes
-        .chunks_exact(8)
-        .map(|word| u64::from_ne_bytes(word.try_into().unwrap()))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|&word| u64::from_ne_bytes(word))
         .collect()
 }
 

@@ -31,7 +31,7 @@ pub(super) fn decode_pixels(
     match document.header.color_mode {
         ColorMode::Rgba => rgba.extend_from_slice(&image.pixels),
         ColorMode::Grayscale => {
-            for pixel in image.pixels.chunks_exact(2) {
+            for pixel in image.pixels.as_chunks::<2>().0 {
                 rgba.extend_from_slice(&[pixel[0], pixel[0], pixel[0], pixel[1]]);
             }
         }
@@ -172,7 +172,9 @@ fn transform_gray_to_rgba(
     label: &str,
 ) -> Result<(), AsepriteError> {
     let gray = rgba
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .flat_map(|pixel| [pixel[0], pixel[3]])
         .collect::<Vec<_>>();
     let transform = source
@@ -214,7 +216,9 @@ fn transform_rgba_to_gray(
         .transform(rgba, &mut gray)
         .map_err(|error| AsepriteError::Import(format!("{label} transform failed: {error}")))?;
     let converted = gray
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .flat_map(|pixel| [pixel[0], pixel[0], pixel[0], pixel[1]])
         .collect();
     *rgba = converted;
@@ -222,7 +226,7 @@ fn transform_rgba_to_gray(
 }
 
 fn convert_fixed_gamma(rgba: &mut [u8], gamma: f32) {
-    for pixel in rgba.chunks_exact_mut(4) {
+    for pixel in rgba.as_chunks_mut::<4>().0 {
         for channel in &mut pixel[..3] {
             let linear = (*channel as f32 / 255.0).powf(gamma);
             let srgb = if linear <= 0.003_130_8 {
@@ -236,7 +240,7 @@ fn convert_fixed_gamma(rgba: &mut [u8], gamma: f32) {
 }
 
 fn convert_srgb_to_fixed_gamma(rgba: &mut [u8], gamma: f32) {
-    for pixel in rgba.chunks_exact_mut(4) {
+    for pixel in rgba.as_chunks_mut::<4>().0 {
         for channel in &mut pixel[..3] {
             let srgb = *channel as f32 / 255.0;
             let linear = if srgb <= 0.040_45 {

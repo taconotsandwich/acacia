@@ -249,8 +249,8 @@ fn color_writes_at_byte_offset() {
 
     let bytes = world.get_component_bytes_by_id(e, type_id).unwrap();
     let mut color = [0.0; 4];
-    for (value, chunk) in color.iter_mut().zip(bytes.chunks_exact(4)) {
-        *value = f32::from_ne_bytes(chunk.try_into().unwrap());
+    for (value, chunk) in color.iter_mut().zip(bytes.as_chunks::<4>().0) {
+        *value = f32::from_ne_bytes(*chunk);
     }
     let expected = Vec4::new(0.5, 0.0, 0.5, 1.0);
     assert!(

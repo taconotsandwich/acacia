@@ -216,12 +216,14 @@ fn world_ui_world() -> NodeFile {
 /// than a flat clear color (geometry actually rasterized).
 fn non_blank(bytes: &[u8]) -> bool {
     let first = &bytes[0..3];
-    bytes.chunks_exact(4).any(|px| &px[0..3] != first)
+    bytes.as_chunks::<4>().0.iter().any(|px| &px[0..3] != first)
 }
 
 fn has_red_ui_pixel(bytes: &[u8]) -> bool {
     bytes
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .any(|px| px[0] > 180 && px[1] < 80 && px[2] < 80 && px[3] == 255)
 }
 
@@ -460,7 +462,7 @@ fn empty_world_renders_clear_plus_ground_grid() {
         bytes.iter().any(|&b| b != 0),
         "frame must not be all-zero (the editor camera clear should have written content)"
     );
-    for (i, px) in bytes.chunks_exact(4).enumerate() {
+    for (i, px) in bytes.as_chunks::<4>().0.iter().enumerate() {
         assert_eq!(px[3], 255, "pixel {i} alpha must be 255, got {}", px[3]);
     }
     assert!(

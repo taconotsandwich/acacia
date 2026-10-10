@@ -196,10 +196,7 @@ impl MetalDevice {
         let (completed, recycled_staging) = {
             let mut submissions = self.submissions.lock();
             let mut recycled_staging = Vec::new();
-            loop {
-                let Some(front) = submissions.inflight.front() else {
-                    break;
-                };
+            while let Some(front) = submissions.inflight.front() {
                 match front.command_buffer.status() {
                     MTLCommandBufferStatus::Completed => {
                         let mut completed =

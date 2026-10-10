@@ -163,7 +163,7 @@ fn validate_base_heightmap(
         });
     }
     if format == HeightmapFormat::R32Float {
-        for (index, encoded) in heightmap.chunks_exact(4).enumerate() {
+        for (index, encoded) in heightmap.as_chunks::<4>().0.iter().enumerate() {
             let value = f32::from_le_bytes([encoded[0], encoded[1], encoded[2], encoded[3]]);
             if !value.is_finite() {
                 return Err(TileBlobError::NonFiniteHeight {

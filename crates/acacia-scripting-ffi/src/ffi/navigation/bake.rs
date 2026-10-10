@@ -96,7 +96,7 @@ fn insert_bake_tiled_output(output: TiledBakeOutput3D) -> u64 {
     let mut tiles: Vec<(TileCoord, Vec<u8>)> = output.tiles.into_iter().collect();
     // Stable iteration order: ascending by (x, z) so script callers see
     // deterministic indices regardless of the underlying HashMap.
-    tiles.sort_by(|a, b| (a.0.x, a.0.z).cmp(&(b.0.x, b.0.z)));
+    tiles.sort_by_key(|a| (a.0.x, a.0.z));
     let mut reg = lock_bake_tiled_registry();
     let id = reg.next_id;
     reg.next_id = reg.next_id.checked_add(1).unwrap_or(1);

@@ -137,7 +137,7 @@ pub(super) fn validate_managed_play_response_records(
     let mut returned_handles = std::collections::HashSet::with_capacity(
         response.len() / MANAGED_PLAY_RESPONSE_RECORD_SIZE,
     );
-    for chunk in response.chunks_exact(MANAGED_PLAY_RESPONSE_RECORD_SIZE) {
+    for chunk in response.as_chunks::<MANAGED_PLAY_RESPONSE_RECORD_SIZE>().0 {
         let entity_bits = u64::from_le_bytes(chunk[0..8].try_into().unwrap());
         let type_id = u64::from_le_bytes(chunk[8..16].try_into().unwrap());
         let Some(request) = take_pending_script_key(&mut unmatched, entity_bits, type_id) else {

@@ -135,10 +135,12 @@ pub(crate) fn shown(view: MountedDom<'_>, node: u32) -> bool {
             "foldout" if view.node(current).tag != "header" && !expanded(view, parent) => {
                 return false
             }
-            "tabs" if view.node(current).tag != "tab" && view.node(current).is_element() => {
-                if !is_selected(view, current).unwrap_or(false) {
-                    return false;
-                }
+            "tabs"
+                if view.node(current).tag != "tab"
+                    && view.node(current).is_element()
+                    && !is_selected(view, current).unwrap_or(false) =>
+            {
+                return false;
             }
             _ => {}
         }

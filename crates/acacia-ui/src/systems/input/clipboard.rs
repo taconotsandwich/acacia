@@ -77,15 +77,13 @@ pub(super) fn apply_clipboard_frame(
                 changed = Some(text);
             }
         }
-        Some(ClipboardIntent::Paste) => {
-            // A field that cannot be changed has nothing to ask the platform
-            // for, so it never opens a request it would have to throw away.
-            if !controls::text_field_policy(state, control).read_only {
-                let request = frames.read_clipboard_text(window, commands);
-                state.pending_paste = Some(UiPendingPaste { control, request });
-            }
+        // A field that cannot be changed has nothing to ask the platform for,
+        // so it never opens a request it would have to throw away.
+        Some(ClipboardIntent::Paste) if !controls::text_field_policy(state, control).read_only => {
+            let request = frames.read_clipboard_text(window, commands);
+            state.pending_paste = Some(UiPendingPaste { control, request });
         }
-        None => {}
+        Some(ClipboardIntent::Paste) | None => {}
     }
     changed
 }

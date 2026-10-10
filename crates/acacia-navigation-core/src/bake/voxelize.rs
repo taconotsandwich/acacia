@@ -224,7 +224,7 @@ fn rasterize_surface(
     settings: &NavMeshBakeSettings,
 ) {
     let cos_max_slope = agent.max_slope.cos().max(0.0);
-    for tri in surface.indices.chunks_exact(3) {
+    for tri in surface.indices.as_chunks::<3>().0 {
         let a = match surface.vertices.get(tri[0] as usize) {
             Some(v) => *v,
             None => continue,

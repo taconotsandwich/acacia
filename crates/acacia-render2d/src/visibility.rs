@@ -18,9 +18,7 @@ impl VisibilityBitset2D {
 
     /// Clear all bits without reallocating.
     pub fn clear(&mut self) {
-        for word in &mut self.bits {
-            *word = 0;
-        }
+        self.bits.fill(0);
     }
 
     /// Test whether entity index `i` is visible.

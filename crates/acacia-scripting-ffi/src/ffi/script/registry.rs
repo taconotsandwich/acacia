@@ -178,7 +178,9 @@ unsafe fn decode_logical_keys(
     };
     let pairs = unsafe { std::slice::from_raw_parts(keys, pair_count) };
     Ok(pairs
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| acacia_ecs::LogicalAccessKey::new(pair[0], pair[1]))
         .collect())
 }

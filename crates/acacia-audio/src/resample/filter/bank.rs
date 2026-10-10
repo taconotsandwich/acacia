@@ -97,7 +97,13 @@ impl Scratch {
         if ratio > 16.0 {
             // Only worker/import conversions exceed the callback's admitted
             // 4x source rate and 4x pitch. Use the same kernel at their cutoff.
-            for (phase, kernel) in self.kernels.chunks_exact_mut(TAPS).enumerate() {
+            for (phase, kernel) in self
+                .kernels
+                .as_chunks_mut::<TAPS>()
+                .0
+                .iter_mut()
+                .enumerate()
+            {
                 fill_kernel(kernel, ratio, phase);
             }
             self.half = HALF;

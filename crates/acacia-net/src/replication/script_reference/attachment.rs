@@ -88,8 +88,11 @@ pub(super) fn decode_network_reference_attachment(
         });
     }
     let mut network_ids = Vec::with_capacity(node_count);
-    for chunk in bytes[NETWORK_REFERENCE_ATTACHMENT_HEADER_BYTES..graph_start].chunks_exact(8) {
-        let raw = u64::from_le_bytes(chunk.try_into().expect("eight-byte network ID"));
+    for chunk in bytes[NETWORK_REFERENCE_ATTACHMENT_HEADER_BYTES..graph_start]
+        .as_chunks::<8>()
+        .0
+    {
+        let raw = u64::from_le_bytes(*chunk);
         if raw == 0 {
             return Err(ScriptReferenceCompositionError::ZeroNetworkReferenceId);
         }

@@ -175,7 +175,11 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_set(
         Vec::new()
     } else {
         let raw = unsafe { std::slice::from_raw_parts(vertices_ptr, vcount * 2) };
-        raw.chunks_exact(2).map(|c| Vec2::new(c[0], c[1])).collect()
+        raw.as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| Vec2::new(c[0], c[1]))
+            .collect()
     };
     if script_commands::is_deferred() {
         let encoded = encode_vec2_list(&vertices);

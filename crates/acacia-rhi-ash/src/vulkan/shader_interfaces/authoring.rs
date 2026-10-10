@@ -3,8 +3,10 @@ use acacia_rhi::{RhiError, RhiResult};
 
 pub(crate) fn reject_component_decorations(payload: &[u8]) -> RhiResult<()> {
     let words = payload
-        .chunks_exact(4)
-        .map(|word| u32::from_le_bytes(word.try_into().expect("four-byte SPIR-V word")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&word| u32::from_le_bytes(word))
         .collect::<Vec<_>>();
     let mut index = 5;
     while index < words.len() {

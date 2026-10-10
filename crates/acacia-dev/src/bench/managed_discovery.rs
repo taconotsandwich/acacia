@@ -309,8 +309,8 @@ fn parse_benchmark_case(line: &str) -> Result<String, String> {
     let invalid = || "benchmark attribute must declare one literal Description case id".to_string();
     let value = line
         .strip_prefix("[Benchmark(Description = \"")
-        .ok_or_else(&invalid)?;
-    let (id, suffix) = value.split_once('"').ok_or_else(&invalid)?;
+        .ok_or_else(invalid)?;
+    let (id, suffix) = value.split_once('"').ok_or_else(invalid)?;
     let valid_suffix = suffix == ")]" || (suffix.starts_with(", ") && suffix.ends_with(")]"));
     if id.is_empty() || !valid_suffix {
         return Err(invalid());

@@ -49,9 +49,7 @@ impl VisibilityBitset3D {
 
     /// Clear all bits to invisible.
     pub fn clear(&mut self) {
-        for word in &mut self.bits {
-            *word = 0;
-        }
+        self.bits.fill(0);
     }
 }
 

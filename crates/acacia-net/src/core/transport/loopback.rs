@@ -182,7 +182,7 @@ impl Transport for LoopbackTransport {
             match inner.inboxes.get_mut(&self.local_addr) {
                 Some(inbox) => {
                     let events: Vec<TransportEvent<LoopbackConnId>> =
-                        inbox.pending.drain(..).collect();
+                        std::mem::take(&mut inbox.pending);
                     let snapshot: Vec<(LoopbackConnId, SocketAddr)> =
                         inbox.conns.iter().map(|(c, a)| (*c, *a)).collect();
                     let peer_conn_snapshot: Vec<(LoopbackConnId, LoopbackConnId)> =

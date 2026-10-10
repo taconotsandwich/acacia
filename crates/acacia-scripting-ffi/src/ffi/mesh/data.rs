@@ -28,7 +28,9 @@ unsafe fn read_f32_tuples<const N: usize>(ptr: *const f32, count: usize) -> Vec<
         return Vec::new();
     }
     let flat = unsafe { std::slice::from_raw_parts(ptr, count * N) };
-    flat.chunks_exact(N)
+    flat.as_chunks::<N>()
+        .0
+        .iter()
         .map(|chunk| {
             let mut out = [0.0f32; N];
             out.copy_from_slice(chunk);

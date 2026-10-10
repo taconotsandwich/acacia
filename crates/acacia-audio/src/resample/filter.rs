@@ -137,8 +137,8 @@ fn dot<const CHANNELS: usize>(samples: &[f32], kernels: [&[f32]; 2], blend: f32)
     let mut sums = [[0.0_f32; CHANNELS]; 8];
     for ((input, lower), upper) in samples[..kernels[0].len() * CHANNELS]
         .chunks_exact(8 * CHANNELS)
-        .zip(kernels[0].chunks_exact(8))
-        .zip(kernels[1].chunks_exact(8))
+        .zip(kernels[0].as_chunks::<8>().0)
+        .zip(kernels[1].as_chunks::<8>().0)
     {
         for lane in 0..8 {
             let weight = lower[lane] + blend * (upper[lane] - lower[lane]);
@@ -168,9 +168,11 @@ fn interpolate_weights(output: &mut [f32], kernels: [&[f32]; 2], blend: f32, avx
     #[cfg(not(target_arch = "x86_64"))]
     let _ = avx_fma;
     for ((out, a), b) in output
-        .chunks_exact_mut(8)
-        .zip(kernels[0].chunks_exact(8))
-        .zip(kernels[1].chunks_exact(8))
+        .as_chunks_mut::<8>()
+        .0
+        .iter_mut()
+        .zip(kernels[0].as_chunks::<8>().0)
+        .zip(kernels[1].as_chunks::<8>().0)
     {
         for i in 0..8 {
             out[i] = a[i] + blend * (b[i] - a[i]);

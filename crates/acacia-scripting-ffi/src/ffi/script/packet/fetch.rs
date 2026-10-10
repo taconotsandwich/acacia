@@ -107,7 +107,7 @@ fn decode_field_ids(view: &PacketView<'_>, query: FetchQuery) -> PacketResult<Ve
     )?;
     let bytes = view.byte_range(query.field_ids_offset, expected_length, "FETCH field IDs")?;
     let mut result = Vec::with_capacity(usize::from(query.field_count));
-    for chunk in bytes.chunks_exact(4) {
+    for chunk in bytes.as_chunks::<4>().0 {
         result.push(read_u32(chunk, 0)?);
     }
     if result
