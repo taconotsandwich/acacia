@@ -18,6 +18,7 @@ if [[ -f /etc/acacia-image.env ]]; then
     # shellcheck disable=SC1091
     source /etc/acacia-image.env
 fi
+: "${ACACIA_IMAGE_RUSTUP:=}"
 : "${ACACIA_IMAGE_RUST:=}" "${ACACIA_IMAGE_RUST_TARGETS:=}" "${ACACIA_IMAGE_DOTNET:=}"
 : "${ACACIA_IMAGE_CARGO_DENY:=}" "${ACACIA_IMAGE_CARGO_MACHETE:=}"
 : "${ACACIA_IMAGE_CARGO_HACK:=}" "${ACACIA_IMAGE_CARGO_LLVM_COV:=}"
@@ -90,6 +91,7 @@ printf 'acacia image smoke test (%s)\n' "$(uname -m)"
 check_file image-env /etc/acacia-image.env
 check rustc "$ACACIA_IMAGE_RUST" rustc --version
 check cargo "" cargo --version
+check rustup "rustup $ACACIA_IMAGE_RUSTUP" rustup --version
 check toolchain "$ACACIA_IMAGE_RUST" rustup show active-toolchain
 check components clippy rustup component list --installed
 check components rustfmt rustup component list --installed

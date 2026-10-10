@@ -30,5 +30,7 @@ jdk-linux-x64-sha256 = "ce79869e1307ed8ee1e2baa86a412b1eb5b75d10a01006d788a6f968
 just = "1.58.0"
 kani-verifier = "0.68.0"
 miri-toolchain = "nightly-2026-10-09"
+rustup = "1.29.1"
+rustup-linux-x64-sha256 = "dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb71"
 sccache = "0.18.0"
 sccache-linux-x64-sha256 = "45f1447fbe231e3037bde351ef70677dd212216c8d62ae7ca409fecc4d6acc89"

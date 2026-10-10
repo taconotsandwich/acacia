@@ -22,10 +22,14 @@
 # Each tool is installed in a stage of its own, into a path of its own, and the
 # final stage copies those paths in. A pin change rebuilds only the stage that
 # reads it, and the builder runs independent stages at the same time
-# (containers/fedora/run passes --jobs 0). Two build cache mounts outlive the
-# image: dnf's package cache, and the download cache acacia-fetch keeps
+# (containers/fedora/run passes --jobs 0). Build cache mounts outlive the image
+# and its stage layers, so a build after podman rmi installs nothing it already
+# has: dnf's package cache; the download cache acacia-fetch keeps
 # (containers/fedora/fetch), where every pinned archive is checked against its
-# digest before it is used.
+# digest before it is used; crates.io's registry; and one install root per
+# stage for the Rust toolchain, the miri nightly, cargo install's tools with
+# kani's bundle and nightly, and sdkmanager's packages. Those stages install
+# into their mount, drop what no pin names, and copy the pinned install out.
 #
 # Network-impairment tests need unshare, which the default OCI seccomp profile
 # blocks: without --security-opt seccomp=unconfined, unshare fails with
@@ -105,10 +109,15 @@ RUN set -eu \
            pin kani kani-verifier dev-tools.toml; \
        } >crates.env \
     && pin miri miri-toolchain dev-tools.toml >miri.env \
+    && { \
+           pin rustup rustup dev-tools.toml; \
+           pin rustup_sha256 rustup-linux-x64-sha256 dev-tools.toml; \
+       } >rustup.env \
     && rust="$(value channel rust-toolchain.toml)" \
     && if [ -z "$rust" ]; then echo "no channel in rust-toolchain.toml" >&2; exit 1; fi \
-    && for env in jdk android browser dotnet prebuilt crates miri; do . "./$env.env"; done \
+    && for env in jdk android browser dotnet prebuilt crates miri rustup; do . "./$env.env"; done \
     && printf '%s\n' \
+        "ACACIA_IMAGE_RUSTUP=$rustup" \
         "ACACIA_IMAGE_RUST=$rust" \
         "ACACIA_IMAGE_DOTNET=$sdk" \
         "ACACIA_IMAGE_CARGO_DENY=$deny" \
@@ -158,7 +167,8 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
 
 # The Android build SDK in ANDROID_HOME: the cmdline-tools and platform-tools
 # zips Google names by version, then the platform, build-tools and NDK through
-# sdkmanager, which verifies its own downloads. Gradle is not here: each
+# sdkmanager, which verifies its own downloads. sdkmanager installs into a build
+# cache mount, and the pinned packages are copied out. Gradle is not here: each
 # generated Android project carries the Gradle wrapper. The emulator and its
 # system image are in containers/android.
 FROM fetcher AS android
@@ -167,6 +177,7 @@ ENV JAVA_HOME=/opt/jdk \
     ANDROID_HOME=/opt/android-sdk
 COPY --from=pins /pins/android.env /tmp/acacia/android.env
 RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
+    --mount=type=cache,id=acacia-android-sdk,target=/var/cache/acacia-android-sdk,sharing=locked \
     set -eu \
     && . /tmp/acacia/android.env \
     && expect() { \
@@ -185,8 +196,17 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
     && unzip -q "$archive" -d "$ANDROID_HOME" \
     && expect platform-tools "$(revision "$ANDROID_HOME/platform-tools")" "$platform_tools" \
     && sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-    && { yes || true; } | "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null \
-    && "$sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;$platform" "build-tools;$build_tools" "ndk;$ndk" \
+    && sdk=/var/cache/acacia-android-sdk \
+    && { yes || true; } | "$sdkmanager" --sdk_root="$sdk" --licenses >/dev/null \
+    && "$sdkmanager" --sdk_root="$sdk" "platforms;$platform" "build-tools;$build_tools" "ndk;$ndk" \
+    && find "$sdk/platforms" -mindepth 1 -maxdepth 1 ! -name "$platform" -exec rm -rf {} + \
+    && find "$sdk/build-tools" -mindepth 1 -maxdepth 1 ! -name "$build_tools" -exec rm -rf {} + \
+    && find "$sdk/ndk" -mindepth 1 -maxdepth 1 ! -name "$ndk" -exec rm -rf {} + \
+    && mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" "$ANDROID_HOME/ndk" \
+    && cp -a "$sdk/licenses" "$ANDROID_HOME/" \
+    && cp -a "$sdk/platforms/$platform" "$ANDROID_HOME/platforms/" \
+    && cp -a "$sdk/build-tools/$build_tools" "$ANDROID_HOME/build-tools/" \
+    && cp -a "$sdk/ndk/$ndk" "$ANDROID_HOME/ndk/" \
     && rm -rf /tmp/acacia
 
 # Chrome for Testing, unpacked into /opt/chrome-for-testing. Its runtime
@@ -238,59 +258,95 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
     && unpack sccache "https://github.com/mozilla/sccache/releases/download/v$sccache/sccache-v$sccache-$triple.tar.gz" "$sccache_sha256" \
     && rm -rf /tmp/acacia
 
-# rustup with no default toolchain, for the stages that install one.
-FROM base AS rustup
+# rustup, the version .config/dev-tools.toml pins, with no default toolchain,
+# for the stages that install one.
+FROM fetcher AS rustup
 ENV RUSTUP_HOME=/root/.rustup \
     CARGO_HOME=/root/.cargo \
     PATH=/root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-RUN set -eu \
-    && curl --proto '=https' --tlsv1.2 -fsSL --retry 3 https://sh.rustup.rs -o /tmp/rustup-init.sh \
-    && sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain none \
-    && rm /tmp/rustup-init.sh
-
-# Rust: the toolchain rust-toolchain.toml pins (channel, profile, components,
-# targets), installed from the file itself and made the default.
-FROM rustup AS rust
-COPY rust-toolchain.toml /tmp/acacia/toolchain/rust-toolchain.toml
-RUN set -eu \
-    && cd /tmp/acacia/toolchain \
-    && rustup toolchain install \
-    && rustup default "$(sed -nE 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' rust-toolchain.toml | head -n 1)" \
-    && rm -rf /root/.rustup/downloads /root/.rustup/tmp /tmp/acacia
-
-# The miri nightly with miri and rust-src, moved into /out/rustup. Its sysroot
-# is built at run time, into the acacia-miri volume containers/fedora/run
-# mounts: an image layer keeps file times only to the second, so a sysroot
-# built here would never match the source hash `cargo miri` computes at run
-# time.
-FROM rustup AS miri
-COPY --from=pins /pins/miri.env /tmp/acacia/miri.env
-RUN set -eu \
-    && . /tmp/acacia/miri.env \
-    && rustup toolchain install "$miri" --profile minimal --component miri --component rust-src \
-    && mkdir -p /out/rustup/toolchains /out/rustup/update-hashes \
-    && mv "/root/.rustup/toolchains/$miri-x86_64-unknown-linux-gnu" /out/rustup/toolchains/ \
-    && mv "/root/.rustup/update-hashes/$miri-x86_64-unknown-linux-gnu" /out/rustup/update-hashes/ \
+COPY --from=pins /pins/rustup.env /tmp/acacia/rustup.env
+RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
+    set -eu \
+    && . /tmp/acacia/rustup.env \
+    && archive="$(acacia-fetch "https://static.rust-lang.org/rustup/archive/$rustup/x86_64-unknown-linux-gnu/rustup-init" sha256 "$rustup_sha256")" \
+    && install -m 0755 "$archive" /tmp/acacia/rustup-init \
+    && /tmp/acacia/rustup-init -y --no-modify-path --profile minimal --default-toolchain none \
     && rm -rf /tmp/acacia
 
-# cargo-mutants, just and kani-verifier, compiled by cargo install into
-# /out/cargo, with crates.io in a build cache mount. `cargo kani setup` then
-# unpacks kani's bundle into /root/.kani and installs the nightly toolchain the
-# bundle names, which moves into /out/rustup; the bundle's link to it names
-# the same path in the final image.
+# Rust: the toolchain rust-toolchain.toml pins (channel, profile, components,
+# targets), installed from the file itself into a build cache mount, then
+# copied out and made the default.
+FROM rustup AS rust
+COPY rust-toolchain.toml /tmp/acacia/toolchain/rust-toolchain.toml
+RUN --mount=type=cache,id=acacia-rustup-rust,target=/var/cache/acacia-rustup,sharing=locked \
+    set -eu \
+    && cd /tmp/acacia/toolchain \
+    && channel="$(sed -nE 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' rust-toolchain.toml | head -n 1)" \
+    && name="$channel-x86_64-unknown-linux-gnu" \
+    && home=/var/cache/acacia-rustup \
+    && RUSTUP_HOME="$home" rustup set profile minimal \
+    && RUSTUP_HOME="$home" rustup toolchain install \
+    && find "$home/toolchains" "$home/update-hashes" -mindepth 1 -maxdepth 1 ! -name "$name" -exec rm -rf {} + \
+    && mkdir -p /root/.rustup/toolchains /root/.rustup/update-hashes \
+    && cp -a "$home/toolchains/$name" /root/.rustup/toolchains/ \
+    && cp -a "$home/update-hashes/$name" /root/.rustup/update-hashes/ \
+    && rustup default "$channel" \
+    && rm -rf /tmp/acacia
+
+# The miri nightly with miri and rust-src, installed into a build cache mount
+# and copied out into /out/rustup. Its sysroot is built at run time, into the
+# acacia-miri volume containers/fedora/run mounts: an image layer keeps file
+# times only to the second, so a sysroot built here would never match the
+# source hash `cargo miri` computes at run time.
+FROM rustup AS miri
+COPY --from=pins /pins/miri.env /tmp/acacia/miri.env
+RUN --mount=type=cache,id=acacia-rustup-miri,target=/var/cache/acacia-rustup,sharing=locked \
+    set -eu \
+    && . /tmp/acacia/miri.env \
+    && name="$miri-x86_64-unknown-linux-gnu" \
+    && export RUSTUP_HOME=/var/cache/acacia-rustup \
+    && rustup set profile minimal \
+    && rustup toolchain install "$miri" --profile minimal --component miri --component rust-src \
+    && find "$RUSTUP_HOME/toolchains" "$RUSTUP_HOME/update-hashes" -mindepth 1 -maxdepth 1 ! -name "$name" -exec rm -rf {} + \
+    && mkdir -p /out/rustup/toolchains /out/rustup/update-hashes \
+    && cp -a "$RUSTUP_HOME/toolchains/$name" /out/rustup/toolchains/ \
+    && cp -a "$RUSTUP_HOME/update-hashes/$name" /out/rustup/update-hashes/ \
+    && rm -rf /tmp/acacia
+
+# cargo-mutants, just and kani-verifier, compiled by cargo install into a build
+# cache mount, with crates.io in another; a crate already installed at its pin
+# is not built again. `cargo-kani setup` then unpacks kani's bundle and
+# installs the nightly toolchain the bundle names, into a third mount, unless
+# that bundle is there with its toolchain. The pinned install, the bundle and
+# the nightly are copied out into /out, and the bundle's link to the nightly is
+# pointed at the path it has in the final image.
 FROM rust AS cargo-install
 COPY --from=pins /pins/crates.env /tmp/acacia/crates.env
 RUN --mount=type=cache,id=acacia-cargo-registry,target=/root/.cargo/registry,sharing=locked \
+    --mount=type=cache,id=acacia-cargo-install,target=/var/cache/acacia-cargo-install,sharing=locked \
+    --mount=type=cache,id=acacia-kani,target=/var/cache/acacia-kani,sharing=locked \
     set -eu \
     && . /tmp/acacia/crates.env \
-    && cargo install --locked --root /out/cargo --version "$mutants" cargo-mutants \
-    && cargo install --locked --root /out/cargo --version "$just" just \
-    && cargo install --locked --root /out/cargo --version "$kani" kani-verifier \
-    && PATH="/out/cargo/bin:$PATH" cargo kani setup \
-    && toolchain="$(readlink -f "/root/.kani/kani-$kani/toolchain")" \
-    && mkdir -p /out/rustup/toolchains /out/rustup/update-hashes \
-    && mv "$toolchain" /out/rustup/toolchains/ \
-    && mv "/root/.rustup/update-hashes/$(basename "$toolchain")" /out/rustup/update-hashes/ \
+    && root=/var/cache/acacia-cargo-install \
+    && cargo install --locked --root "$root" --version "$mutants" cargo-mutants \
+    && cargo install --locked --root "$root" --version "$just" just \
+    && cargo install --locked --root "$root" --version "$kani" kani-verifier \
+    && mkdir -p /out/cargo \
+    && cp -a "$root/bin" "$root/.crates.toml" "$root/.crates2.json" /out/cargo/ \
+    && kani_home=/var/cache/acacia-kani/home \
+    && kani_rustup=/var/cache/acacia-kani/rustup \
+    && if [ ! -e "$kani_home/kani-$kani/toolchain" ]; then \
+           rm -rf "$kani_home/kani-$kani"; \
+           KANI_HOME="$kani_home" RUSTUP_HOME="$kani_rustup" "$root/bin/cargo-kani" setup; \
+       fi \
+    && name="$(basename "$(readlink "$kani_home/kani-$kani/toolchain")")" \
+    && find "$kani_home" -mindepth 1 -maxdepth 1 ! -name "kani-$kani" -exec rm -rf {} + \
+    && find "$kani_rustup/toolchains" "$kani_rustup/update-hashes" -mindepth 1 -maxdepth 1 ! -name "$name" -exec rm -rf {} + \
+    && mkdir -p /out/kani /out/rustup/toolchains /out/rustup/update-hashes \
+    && cp -a "$kani_home/kani-$kani" /out/kani/ \
+    && ln -sfn "/root/.rustup/toolchains/$name" "/out/kani/kani-$kani/toolchain" \
+    && cp -a "$kani_rustup/toolchains/$name" /out/rustup/toolchains/ \
+    && cp -a "$kani_rustup/update-hashes/$name" /out/rustup/update-hashes/ \
     && rm -rf /tmp/acacia
 
 FROM docker.io/library/fedora:44
@@ -374,7 +430,7 @@ COPY --from=rust /root/.cargo /root/.cargo
 COPY --from=chrome /opt/chrome-for-testing /opt/chrome-for-testing
 COPY --from=cargo-tools /out/bin/ /root/.cargo/bin/
 COPY --from=cargo-install /out/cargo/ /root/.cargo/
-COPY --from=cargo-install /root/.kani /root/.kani
+COPY --from=cargo-install /out/kani/ /root/.kani/
 COPY --from=cargo-install /out/rustup/ /root/.rustup/
 COPY --from=miri /out/rustup/ /root/.rustup/
 COPY --from=pins /pins/image.env /etc/acacia-image.env
