@@ -15,7 +15,10 @@ public sealed class AudioInspectionTests
             Assert.False(JsonSerializer.IsReflectionEnabledByDefault);
         var snapshot = Fixture("core");
         Assert.Equal(ulong.MaxValue, snapshot.SampleMemory.LimitBytes);
-        Assert.Equal("owned", Assert.Single(snapshot.Banks).Name);
+        var bank = Assert.Single(snapshot.Banks);
+        Assert.Equal("owned", bank.Name);
+        Assert.Equal(0u, bank.ResidencyLeases);
+        Assert.False(bank.Unloading);
         var voice = Assert.Single(snapshot.Voices);
         Assert.Equal(AudioRenderState.Pending, voice.Status.State);
         Assert.Equal(0, voice.Status.PositionSeconds);

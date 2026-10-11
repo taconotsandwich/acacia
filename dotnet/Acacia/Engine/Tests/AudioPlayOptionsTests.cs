@@ -64,7 +64,7 @@ public sealed class AudioPlayOptionsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 4) }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 3) }));
         Assert.Throws<ArgumentException>(() => Audio.PlayOscillator(options: new AudioPlayOptions { LoopRegion = new(4, 8) }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions {
+        Assert.Throws<ArgumentException>(() => new AudioPlayScope(new AudioPlayOptions {
             MarkerPositions = [0.25f], Preset = new AudioPreset { Effects = [new AudioEffectPreset(AudioEffectType.Custom)] },
         }));
     }
