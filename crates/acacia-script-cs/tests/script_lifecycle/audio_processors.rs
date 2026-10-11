@@ -232,8 +232,10 @@ fn managed_spatializer_survives_unregister_until_the_voice_is_reclaimed() {
             }
             engine.render(&mut [0.0; 1024], 512, 2, config.sample_rate);
             assert_eq!(step(6), 0);
+            let created = step(13);
+            assert!(created > 0, "the voice created managed spatializers");
             engine.drain_reclaims();
-            assert_eq!(step(6), 1);
+            assert_eq!(step(6), created, "every renderer is reclaimed");
             assert_eq!(step(5), 0);
         }
     })

@@ -10,6 +10,7 @@ public static class AudioProcessorProbe
     private static AudioEffect _effect;
     private static WeakReference? _factory;
     private static int _disposed;
+    private static int _spatialCreated;
     private static long _allocated;
     private static int _directions;
     private static bool _throw;
@@ -19,7 +20,12 @@ public static class AudioProcessorProbe
     private sealed class Factory
     {
         public IAudioDsp Create(AudioProcessorFormat format) => new Gain(format.Channels);
-        public IAudioSpatializer CreateSpatial(AudioProcessorFormat format) => new Spatial();
+        public IAudioSpatializer CreateSpatial(AudioProcessorFormat format)
+        {
+            var spatial = new Spatial();
+            Interlocked.Increment(ref _spatialCreated);
+            return spatial;
+        }
     }
 
     private sealed class Spatial : IAudioSpatializer
@@ -46,6 +52,7 @@ public static class AudioProcessorProbe
         try
         {
             _disposed = 0;
+            _spatialCreated = 0;
             _directions = 0;
             var factory = new Factory();
             _factory = new WeakReference(factory);
@@ -159,6 +166,7 @@ public static class AudioProcessorProbe
                     _pressure = null;
                     return 0;
                 case 12: return _directions;
+                case 13: return Volatile.Read(ref _spatialCreated);
                 default: return -5;
             }
         }
