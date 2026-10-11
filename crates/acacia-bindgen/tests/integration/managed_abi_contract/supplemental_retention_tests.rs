@@ -129,19 +129,19 @@ fn supplemental_parser_expands_a_retained_domain_export_table() {
 fn domain_export_table_is_read_from_the_owning_crate() {
     let root = acacia_bindgen::api_sources::workspace_root();
 
-    let audio =
-        domain_table_exports(&root, "acacia_audio::ffi::exports").expect("read the audio table");
+    let terrain =
+        domain_table_exports(&root, "acacia_terrain::ffi").expect("read the terrain table");
     assert!(
-        audio.contains(&"acacia_audio_get_dsp_time".to_owned()),
-        "{audio:#?}"
+        terrain.contains(&"acacia_terrain_create_tile".to_owned()),
+        "{terrain:#?}"
     );
     assert!(
-        audio.contains(&"acacia_audio_listener2d_get_volume".to_owned()),
-        "an entry carrying a cfg attribute is still an export: {audio:#?}"
+        terrain.contains(&"acacia_terrain_editor_add_height".to_owned()),
+        "an entry carrying a cfg attribute is still an export: {terrain:#?}"
     );
     assert!(
-        audio.iter().all(|export| export.starts_with("acacia_")),
-        "{audio:#?}"
+        terrain.iter().all(|export| export.starts_with("acacia_")),
+        "{terrain:#?}"
     );
 
     let tween = domain_table_exports(&root, "acacia_tween::ffi").expect("read the tween table");
@@ -150,7 +150,7 @@ fn domain_export_table_is_read_from_the_owning_crate() {
         "{tween:#?}"
     );
     assert!(
-        !tween.iter().any(|export| audio.contains(export)),
+        !tween.iter().any(|export| terrain.contains(export)),
         "each crate's table is read from its own source"
     );
 
