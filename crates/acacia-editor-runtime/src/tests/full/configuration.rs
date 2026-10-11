@@ -287,6 +287,34 @@ fn scripting_play_app_registers_tween_runtime() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-persistence")]
+#[test]
+fn enter_rejects_invalid_persistence_fields_and_scope() {
+    for (path, contents, expected) in [
+        (
+            "settings/player/persistence.acaciadata",
+            "max_save_slots = 2\nunexpected = true\n",
+            "unknown field",
+        ),
+        (
+            "settings/project/persistence.acaciadata",
+            "max_save_slots = 2\n",
+            "no registered settings provider owns that key",
+        ),
+    ] {
+        let project = tempfile::tempdir().unwrap();
+        write_test_manifest(project.path(), &["acacia-persistence"], "");
+        write_test_setting(project.path(), path, contents);
+        let user_paths =
+            acacia_paths::AcaciaPaths::from_root(project.path().with_extension("user"));
+        let mut backend = RuntimePlayBackend::new().with_user_paths(user_paths);
+        let error = backend
+            .enter(&two_root_world(), project.path())
+            .unwrap_err();
+        assert!(error.to_string().contains(expected), "{path}: {error}");
+    }
+}
+
 #[test]
 fn project_2d_engine_packages_register_sprite_runtime() {
     let dir = tempfile::tempdir().unwrap();

@@ -189,8 +189,13 @@ impl RuntimePlayBackend {
             // `settings/project/*.acaciadata` picks the edits up at play start. This
             // publishes registered tags, separate render and physics layer names,
             // collision presets, input action maps, and physics configuration.
-            let settings = acacia_app::scan_authored_settings_dir(project_root)
+            let mut settings = acacia_app::scan_authored_settings_dir(project_root)
                 .map_err(|error| PlayError::backend(format!("failed to scan settings: {error}")))?;
+            // Persistence is consumed by configure_play_persistence, just as the
+            // player build consumes it into runtime.bin instead of staging it.
+            settings.retain(|file| {
+                file.scope != acacia_app::SettingsScope::Player || file.key != "persistence"
+            });
             let loaded = acacia_app::load_scoped_settings_tables(
                 &mut app.world,
                 settings
