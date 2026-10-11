@@ -260,12 +260,13 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     let RecordedSource::Graph { graph: recipe, .. } = playback.source else {
         panic!("recipe")
     };
-    replay_memory.set_limit(None, 0).unwrap();
+    let registry_storage = replay_memory.usage(None).reserved_bytes;
+    replay_memory.set_limit(None, registry_storage).unwrap();
     assert!(matches!(
         recipe.clone().prepare(48000, &mut registry, &mut streams),
         Err(AudioError::MemoryBudget { .. })
     ));
-    assert_eq!(replay_memory.usage(None).reserved_bytes, 0);
+    assert_eq!(replay_memory.usage(None).reserved_bytes, registry_storage);
     replay_memory.set_limit(None, u64::MAX).unwrap();
     let mut replayed = recipe.prepare(48000, &mut registry, &mut streams).unwrap();
     let prepared = Arc::clone(&replayed.program);
@@ -284,6 +285,8 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
             > 0
     );
     drop(prepared);
+    assert!(replay_memory.usage(None).reserved_bytes > 0);
+    drop(registry);
     assert_eq!(
         replay_memory
             .usage(Some(crate::AudioMemoryCategory::Dsp))
