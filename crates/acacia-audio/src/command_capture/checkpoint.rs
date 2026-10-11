@@ -68,7 +68,7 @@ impl Checkpoint {
             groups: groups::Groups::new(memory)?,
             transitions: transitions::Transitions::new(memory)?,
             state: AtomicU8::new(0),
-            receipt: Arc::default(),
+            receipt: Arc::new(Receipt::new(memory)?),
             _storage: storage,
         })
     }

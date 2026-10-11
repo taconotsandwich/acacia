@@ -77,7 +77,8 @@ fn stopped_capture_buffers_remain_charged_until_the_last_queued_owner_drops() {
     capture.stop();
     assert_eq!(memory.usage(Some(Recording)).reserved_bytes, admitted);
     drop(capture);
-    assert_eq!(memory.usage(Some(Recording)).reserved_bytes, admitted);
+    let queued = memory.usage(Some(Recording)).reserved_bytes;
+    assert!(queued > baseline && queued < admitted);
     drop(rx.recv().unwrap());
     assert_eq!(memory.usage(Some(Recording)).reserved_bytes, baseline);
 }
@@ -97,5 +98,88 @@ fn rejected_begin_command_releases_all_capture_buffers() {
     let capture = audio.capture_commands(options()).unwrap();
     drop(capture);
     drop(rx.recv().unwrap());
+    assert_eq!(memory.usage(Some(Recording)).reserved_bytes, baseline);
+}
+
+#[test]
+fn receipt_budget_refusal_keeps_playback_running_and_marks_capture_incomplete() {
+    let (mut audio, rx, _) = setup(4);
+    let memory = audio.memory();
+    let baseline = memory.usage(Some(Recording)).reserved_bytes;
+    let capture = audio.capture_commands(options()).unwrap();
+    drop(rx.recv().unwrap());
+    let retained = memory.usage(Some(Recording)).reserved_bytes;
+    memory.set_limit(Some(Recording), retained).unwrap();
+    audio.set_paused(true).unwrap();
+    assert!(matches!(
+        rx.recv().unwrap(),
+        AudioCommand::SetDspClockPause { .. }
+    ));
+    let status = capture.snapshot().status;
+    assert_eq!(status.accepted_commands, 1);
+    assert_eq!(status.missed_commands, 1);
+    assert_eq!(memory.usage(Some(Recording)).reserved_bytes, retained);
+    memory.set_limit(Some(Recording), u64::MAX).unwrap();
+    audio.set_paused(false).unwrap();
+    let queued = rx.recv().unwrap();
+    assert!(matches!(queued, AudioCommand::Captured(_)));
+    drop(capture);
+    assert!(memory.usage(Some(Recording)).reserved_bytes > baseline);
+    drop(queued);
+    assert_eq!(memory.usage(Some(Recording)).reserved_bytes, baseline);
+}
+
+#[test]
+fn graph_receipts_preserve_admission_and_outlive_the_capture() {
+    let (audio, rx, _) = setup(4);
+    let memory = audio.memory();
+    let baseline = memory.usage(Some(Recording)).reserved_bytes;
+    let capture = audio.capture_commands(options()).unwrap();
+    drop(rx.recv().unwrap());
+    let retained = memory.usage(Some(Recording)).reserved_bytes;
+    let record = RecordedGraphInput {
+        sequence: 0,
+        id: 1,
+        graph_id: 1,
+        input: 0,
+        at: 0,
+        value: None,
+        submitted_dsp_sample: 0,
+        disposition: GraphInputDisposition::Queued,
+        application: None,
+    };
+    memory.set_limit(Some(Recording), retained).unwrap();
+    capture
+        .slot
+        .submit_graph_input(record.clone(), |receipt| {
+            assert!(receipt.is_none());
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(capture.snapshot().status.missed_graph_inputs, 1);
+    assert_eq!(memory.usage(Some(Recording)).reserved_bytes, retained);
+    memory.set_limit(Some(Recording), u64::MAX).unwrap();
+    let mut queued = None;
+    capture
+        .slot
+        .submit_graph_input(record.clone(), |receipt| {
+            queued = receipt;
+            Ok(())
+        })
+        .unwrap();
+    assert!(queued.is_some());
+    let admitted = memory.usage(Some(Recording)).reserved_bytes;
+    assert!(admitted > retained);
+    assert!(
+        capture
+            .slot
+            .submit_graph_input(record, |_| { Err(AudioError::CommandQueueFull) })
+            .is_err()
+    );
+    assert_eq!(memory.usage(Some(Recording)).reserved_bytes, admitted);
+    assert_eq!(capture.snapshot().status.accepted_graph_inputs, 2);
+    drop(capture);
+    assert!(memory.usage(Some(Recording)).reserved_bytes > baseline);
+    drop(queued);
     assert_eq!(memory.usage(Some(Recording)).reserved_bytes, baseline);
 }

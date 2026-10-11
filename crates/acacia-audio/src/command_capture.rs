@@ -275,12 +275,14 @@ struct Data {
 struct Shared {
     checkpoint: Arc<checkpoint::Checkpoint>,
     inputs: Arc<observations::InputCaptureBuffer>,
-    config: crate::AudioConfig,
+    config: crate::mixer::graph::config::PreparedConfig,
     timeline: Arc<timeline::Timeline>,
     sample_rate: u32,
     start_sample: u64,
     generation: u64,
     data: Mutex<Data>,
+    memory: crate::AudioMemory,
+    _storage: crate::memory::MemoryReservation,
 }
 
 #[derive(Default)]
@@ -319,6 +321,15 @@ impl CaptureSlot {
                 reason: "a capture is recording or finishing an in-flight render block",
             });
         }
+        let storage = storage::reserve::<Shared, (PendingRecord, graph_inputs::PendingGraphInput)>(
+            options.max_commands,
+            memory,
+        )?;
+        let begin_storage = memory.reserve(
+            crate::AudioMemoryCategory::Recording,
+            size_of::<CapturedCommand>() as u64,
+        )?;
+        let config = crate::mixer::graph::config::PreparedConfig::new(config, memory)?;
         let timeline = Arc::new(timeline::Timeline::new(options.max_render_blocks, memory)?);
         let inputs = Arc::new(observations::InputCaptureBuffer::new(
             options.max_input_bytes,
@@ -332,9 +343,9 @@ impl CaptureSlot {
                 memory,
             )?),
             inputs,
-            config: config.clone(),
             timeline,
             sample_rate: config.sample_rate,
+            config,
             start_sample,
             generation,
             data: Mutex::new(Data {
@@ -343,15 +354,18 @@ impl CaptureSlot {
                     recording: true,
                     ..Default::default()
                 },
-                records: Vec::new(),
-                graph_inputs: Vec::new(),
+                records: Vec::with_capacity(options.max_commands),
+                graph_inputs: Vec::with_capacity(options.max_commands),
             }),
+            memory: memory.clone(),
+            _storage: storage,
         });
         let begin = AudioCommand::Captured(Box::new(CapturedCommand {
             command: None,
             checkpoint: Some(Arc::clone(&shared.checkpoint)),
             receipt: Arc::clone(&shared.checkpoint.receipt),
             timeline: Arc::clone(&shared.timeline),
+            _storage: begin_storage,
         }));
         send(begin)?;
         *owner = Arc::downgrade(&shared);
@@ -409,8 +423,19 @@ impl CaptureSlot {
                     data.options.max_payload_bytes - data.status.payload_bytes,
                 )
             })
-            .flatten();
-        let Some((recorded, bytes)) = encoded else {
+            .flatten()
+            .and_then(|(recorded, bytes)| {
+                let receipt = receipt::Receipt::new(&shared.memory).ok()?;
+                let storage = shared
+                    .memory
+                    .reserve(
+                        crate::AudioMemoryCategory::Recording,
+                        size_of::<CapturedCommand>() as u64,
+                    )
+                    .ok()?;
+                Some((recorded, bytes, Arc::new(receipt), storage))
+            });
+        let Some((recorded, bytes, receipt, storage)) = encoded else {
             stream::detach(&mut command);
             analyzers::attach(&mut command, None);
             send(command)?;
@@ -422,7 +447,6 @@ impl CaptureSlot {
             stream::detach(&mut command);
             analyzers::attach(&mut command, None);
         }
-        let receipt = Arc::new(receipt::Receipt::default());
         let group = match &command {
             AudioCommand::PlayGroup(group)
                 if matches!(recorded, RecordedAudioCommand::Group { .. }) =>
@@ -444,6 +468,7 @@ impl CaptureSlot {
             command: Some(command),
             receipt: Arc::clone(&receipt),
             timeline: Arc::clone(&shared.timeline),
+            _storage: storage,
         }));
         if let Err(returned) = send(wrapped) {
             let mut returned = match returned {

@@ -33,15 +33,27 @@ pub struct RecordedGraphInput {
     pub application: Option<GraphInputApplication>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct GraphInputReceipt {
     state: AtomicU8,
     sample_index: AtomicU64,
     dsp_sample: AtomicU64,
     order: AtomicU64,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl GraphInputReceipt {
+    fn new(memory: &crate::AudioMemory) -> Result<Self, AudioError> {
+        let storage = super::storage::reserve::<Self, ()>(0, memory)?;
+        Ok(Self {
+            state: AtomicU8::new(0),
+            sample_index: AtomicU64::new(0),
+            dsp_sample: AtomicU64::new(0),
+            order: AtomicU64::new(0),
+            _storage: storage,
+        })
+    }
+
     pub(crate) fn applied(&self, at: GraphInputApplication) {
         self.sample_index.store(at.sample_index, Ordering::Relaxed);
         self.dsp_sample.store(at.dsp_sample, Ordering::Relaxed);
@@ -122,14 +134,18 @@ impl CaptureSlot {
                     data.options.max_payload_bytes - data.status.payload_bytes,
                 )
             })
-            .flatten();
-        let Some(size) = size else {
+            .flatten()
+            .and_then(|size| {
+                GraphInputReceipt::new(&shared.memory)
+                    .ok()
+                    .map(|receipt| (size, Arc::new(receipt)))
+            });
+        let Some((size, receipt)) = size else {
             send(None)?;
             data.status.accepted_graph_inputs += 1;
             data.status.missed_graph_inputs += 1;
             return Ok(());
         };
-        let receipt = Arc::new(GraphInputReceipt::default());
         send(Some(Arc::clone(&receipt)))?;
         data.status.accepted_graph_inputs += 1;
         data.status.payload_bytes += size;

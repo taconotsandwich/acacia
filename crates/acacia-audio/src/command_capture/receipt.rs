@@ -7,7 +7,7 @@ use super::timeline::{AudioRecordedRenderBlock, Timeline};
 use super::{AudioCommandApplication, AudioCommandDisposition};
 use crate::AudioCommand;
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct Receipt {
     state: AtomicU8,
     mixer: AtomicU64,
@@ -15,9 +15,23 @@ pub(crate) struct Receipt {
     block: AtomicU64,
     frame: AtomicU64,
     sample: AtomicU64,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl Receipt {
+    pub(crate) fn new(memory: &crate::AudioMemory) -> Result<Self, crate::AudioError> {
+        let storage = super::storage::reserve::<Self, ()>(0, memory)?;
+        Ok(Self {
+            state: AtomicU8::new(0),
+            mixer: AtomicU64::new(0),
+            order: AtomicU64::new(0),
+            block: AtomicU64::new(0),
+            frame: AtomicU64::new(0),
+            sample: AtomicU64::new(0),
+            _storage: storage,
+        })
+    }
+
     pub(crate) fn applied(&self, at: AudioCommandApplication, rejected: bool) {
         self.mixer.store(at.mixer, Ordering::Relaxed);
         self.order.store(at.order, Ordering::Relaxed);
@@ -63,6 +77,7 @@ pub struct CapturedCommand {
     pub(crate) command: Option<AudioCommand>,
     pub(crate) receipt: Arc<Receipt>,
     pub(crate) timeline: Arc<Timeline>,
+    pub(crate) _storage: crate::memory::MemoryReservation,
 }
 
 impl Drop for CapturedCommand {
