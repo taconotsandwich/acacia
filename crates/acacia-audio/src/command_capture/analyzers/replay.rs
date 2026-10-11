@@ -3,7 +3,7 @@ use super::*;
 use crate::command_capture::{
     AudioCommandDisposition, AudioCommandRecord, RecordedAudioCommand, RecordedMixerCommand,
 };
-use std::collections::BTreeMap;
+use crate::memory::{MemoryReservation, arc_storage_bytes, buffer::DspBuffer, vector::DspVec};
 
 #[derive(Default)]
 pub(super) struct ReplayCapacity {
@@ -15,10 +15,17 @@ pub(super) struct ReplayCapacity {
 
 pub(crate) struct AnalyzerReplayRegistry {
     memory: crate::AudioMemory,
-    traces: BTreeMap<u64, (RecordedAnalyzerDefinition, Arc<AnalyzerReplay>)>,
-    progress: Vec<Arc<AnalyzerReplay>>,
-    readers: BTreeMap<u64, AnalyzerReader>,
-    failed: Arc<AtomicBool>,
+    entries: DspVec<ReplayAnalyzer>,
+    failed: Arc<super::super::graph_replay::ReplayFailure>,
+}
+
+struct ReplayAnalyzer {
+    id: u64,
+    definition: RecordedAnalyzerDefinition,
+    trace: Option<Arc<AnalyzerReplay>>,
+    reader: Option<AnalyzerReader>,
+    prepared: bool,
+    _definition: MemoryReservation,
 }
 
 impl AnalyzerReplayRegistry {
@@ -32,16 +39,29 @@ impl AnalyzerReplayRegistry {
         initial: Option<&crate::RecordedMixerState>,
         memory: &crate::AudioMemory,
     ) -> Result<Self, AudioError> {
-        let mut definitions = BTreeMap::new();
+        let mut entries = DspVec::default();
         let mut register = |recorded: &RecordedAnalyzer| -> Result<(), AudioError> {
             recorded.validate()?;
-            if definitions
-                .insert(recorded.id, recorded.definition.clone())
-                .is_some()
+            let index = match entries
+                .binary_search_by_key(&recorded.id, |entry: &ReplayAnalyzer| entry.id)
             {
-                return Err(invalid("duplicate recorded analyzer identity"));
-            }
-            Ok(())
+                Ok(_) => return Err(invalid("duplicate recorded analyzer identity")),
+                Err(index) => index,
+            };
+            entries.try_insert_with(index, memory, || {
+                let storage = memory.reserve(
+                    crate::AudioMemoryCategory::Dsp,
+                    recorded.definition.cloned_storage_bytes(),
+                )?;
+                Ok(ReplayAnalyzer {
+                    id: recorded.id,
+                    definition: recorded.definition.clone(),
+                    trace: None,
+                    reader: None,
+                    prepared: false,
+                    _definition: storage,
+                })
+            })
         };
         if let Some(initial) = initial {
             for analyzer in initial.analyzers() {
@@ -84,74 +104,81 @@ impl AnalyzerReplayRegistry {
                 _ => {}
             }
         }
-        let mut events: BTreeMap<_, Vec<_>> =
-            definitions.keys().map(|id| (*id, Vec::new())).collect();
-        for observation in observations {
-            let Some(definition) = definitions.get(&observation.analyzer) else {
-                return Err(invalid(
-                    "analyzer observation requires an unrecorded resource",
-                ));
-            };
-            observation.event.validate(definition)?;
-            events
-                .get_mut(&observation.analyzer)
-                .expect("registered analyzer")
-                .push(observation);
+        for observation in &observations {
+            let index = entries
+                .binary_search_by_key(&observation.analyzer, |entry| entry.id)
+                .map_err(|_| invalid("analyzer observation requires an unrecorded resource"))?;
+            observation.event.validate(&entries[index].definition)?;
         }
-        let failed = Arc::new(AtomicBool::new(false));
-        let traces: BTreeMap<_, _> = definitions
-            .into_iter()
-            .map(|(id, definition)| {
-                let trace = Arc::new(AnalyzerReplay {
-                    observations: events
-                        .remove(&id)
-                        .expect("registered analyzer")
-                        .into_boxed_slice(),
-                    cursor: AtomicUsize::new(0),
-                    failed: Arc::clone(&failed),
-                });
-                (id, (definition, trace))
-            })
-            .collect();
-        let progress = traces
-            .values()
-            .map(|(_, trace)| Arc::clone(trace))
-            .collect();
+        let failed = super::super::graph_replay::ReplayFailure::new(memory)?;
+        for entry in entries.iter_mut() {
+            let storage = memory.reserve(
+                crate::AudioMemoryCategory::Dsp,
+                arc_storage_bytes::<AnalyzerReplay>() as u64,
+            )?;
+            let mut selected = observations
+                .iter()
+                .filter(|observation| observation.analyzer == entry.id);
+            let count = selected.clone().count();
+            let observations = DspBuffer::try_from_fn(count, memory, |_| {
+                Ok(*selected.next().expect("counted analyzer observations"))
+            })?;
+            entry.trace = Some(Arc::new(AnalyzerReplay {
+                observations,
+                cursor: AtomicUsize::new(0),
+                failed: Arc::clone(&failed),
+                _storage: storage,
+            }));
+        }
         Ok(Self {
             memory: memory.clone(),
-            traces,
-            progress,
-            readers: BTreeMap::new(),
+            entries,
             failed,
         })
     }
 
     pub(in crate::command_capture) fn failed(&self) -> bool {
-        self.failed.load(Ordering::Relaxed)
+        self.failed.value.load(Ordering::Relaxed)
     }
     pub(in crate::command_capture) fn complete(&self) -> bool {
-        self.progress
-            .iter()
-            .all(|trace| trace.cursor.load(Ordering::Relaxed) == trace.observations.len())
+        self.entries.iter().all(|entry| {
+            let trace = entry.trace.as_ref().expect("prepared analyzer trace");
+            trace.cursor.load(Ordering::Relaxed) == trace.observations.len()
+        })
     }
     pub(in crate::command_capture) fn reader(&self, id: u64) -> Option<&AnalyzerReader> {
-        self.readers.get(&id)
+        let index = self
+            .entries
+            .binary_search_by_key(&id, |entry| entry.id)
+            .ok()?;
+        self.entries[index].reader.as_ref()
     }
     pub(in crate::command_capture) fn reader_mut(
         &mut self,
         id: u64,
     ) -> Option<&mut AnalyzerReader> {
-        self.readers.get_mut(&id)
+        let index = self
+            .entries
+            .binary_search_by_key(&id, |entry| entry.id)
+            .ok()?;
+        self.entries[index].reader.as_mut()
     }
 
     pub(in crate::command_capture) fn take_recording(
         &mut self,
         id: u64,
     ) -> Option<crate::AudioRecordedClip> {
-        if !matches!(self.readers.get(&id), Some(AnalyzerReader::Recording(_))) {
+        let index = self
+            .entries
+            .binary_search_by_key(&id, |entry| entry.id)
+            .ok()?;
+        if !matches!(
+            self.entries[index].reader.as_ref(),
+            Some(AnalyzerReader::Recording(_))
+        ) {
             return None;
         }
-        let AnalyzerReader::Recording(recording) = self.readers.remove(&id)? else {
+        let AnalyzerReader::Recording(recording) = self.entries[index].reader.take()? else {
             unreachable!()
         };
         Some(recording.finish())
@@ -161,12 +188,18 @@ impl AnalyzerReplayRegistry {
         &mut self,
         recorded: RecordedAnalyzer,
     ) -> Result<Box<dyn AudioAnalyzer>, AudioError> {
-        let Some((definition, trace)) = self.traces.remove(&recorded.id) else {
+        let index = self
+            .entries
+            .binary_search_by_key(&recorded.id, |entry| entry.id)
+            .map_err(|_| invalid("analyzer identity already consumed"))?;
+        let entry = &mut self.entries[index];
+        if entry.prepared {
             return Err(invalid("analyzer identity already consumed"));
-        };
-        if definition != recorded.definition {
+        }
+        if entry.definition != recorded.definition {
             return Err(invalid("analyzer recipe changed its definition"));
         }
+        let trace = entry.trace.as_ref().expect("prepared analyzer trace");
         let mut capacity = ReplayCapacity::default();
         for observation in &trace.observations {
             match observation.event {
@@ -186,7 +219,7 @@ impl AnalyzerReplayRegistry {
                 _ => {}
             }
         }
-        let (mut analyzer, reader) = definition.build(capacity, &self.memory)?;
+        let (mut analyzer, reader) = entry.definition.build(capacity, &self.memory)?;
         if let Some(history) = recorded.history {
             analyzer
                 .restore_snapshot(&history)
@@ -195,9 +228,14 @@ impl AnalyzerReplayRegistry {
         analyzer.recording_mut().expect("built-in analyzer").trace = Some(AnalyzerTrace {
             id: recorded.id,
             capture: None,
-            replay: Some(trace),
+            replay: Some(Arc::clone(trace)),
         });
-        self.readers.insert(recorded.id, reader);
+        entry.reader = Some(reader);
+        entry.prepared = true;
         Ok(analyzer)
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/command_capture/analyzer_replay_memory.rs"]
+mod memory_tests;

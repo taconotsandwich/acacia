@@ -60,6 +60,18 @@ pub(in crate::command_capture) enum AnalyzerReader {
 }
 
 impl RecordedAnalyzerDefinition {
+    pub(super) fn cloned_storage_bytes(&self) -> u64 {
+        let layout = match self {
+            #[cfg(feature = "wav")]
+            Self::FileCapture { layout, .. } => Some(layout),
+            Self::Recording { layout, .. } | Self::Loudness { layout, .. } => Some(layout),
+            _ => None,
+        };
+        layout
+            .and_then(crate::SpeakerLayout::speakers)
+            .map_or(0, |speakers| std::mem::size_of_val(speakers) as u64)
+    }
+
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         let rate = match self {
             #[cfg(feature = "wav")]

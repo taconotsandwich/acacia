@@ -5,7 +5,7 @@ use crate::{AudioCommand, AudioError, EffectTarget, mixer::analysis::AudioAnalyz
 use serde::{Deserialize, Serialize};
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+    atomic::{AtomicU64, AtomicUsize, Ordering},
 };
 
 mod replay;
@@ -44,9 +44,10 @@ pub struct RecordedAnalyzerCommand {
 
 #[derive(Debug)]
 struct AnalyzerReplay {
-    observations: Box<[RecordedAnalyzerObservation]>,
+    observations: crate::memory::buffer::DspBuffer<RecordedAnalyzerObservation>,
     cursor: AtomicUsize,
-    failed: Arc<AtomicBool>,
+    failed: Arc<super::graph_replay::ReplayFailure>,
+    _storage: crate::memory::MemoryReservation,
 }
 
 #[derive(Debug)]
@@ -121,7 +122,7 @@ impl AnalyzerRecording {
             {
                 return expected.reset;
             }
-            replay.failed.store(true, Ordering::Relaxed);
+            replay.failed.value.store(true, Ordering::Relaxed);
             return false;
         }
         if let Some(capture) = &trace.capture {
@@ -160,7 +161,7 @@ impl AnalyzerRecording {
                     return true;
                 }
             }
-            replay.failed.store(true, Ordering::Relaxed);
+            replay.failed.value.store(true, Ordering::Relaxed);
             return false;
         }
         let accepted = send();
