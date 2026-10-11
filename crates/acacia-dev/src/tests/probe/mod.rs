@@ -332,3 +332,22 @@ fn target_device_step_without_a_device_target_fails_preflight() {
         assert!(reason.contains(expected), "{reason}");
     }
 }
+
+#[test]
+fn gpu_adapter_line_names_the_adapter_backend_driver_and_class() {
+    assert_eq!(
+        gpu_adapter_line(
+            "wgpu",
+            "llvmpipe",
+            Some("Mesa 26.2.4"),
+            DeviceClass::Software
+        ),
+        "gpu adapter: 'llvmpipe' on wgpu, driver Mesa 26.2.4, class Software"
+    );
+    for driver in [None, Some("")] {
+        assert_eq!(
+            gpu_adapter_line("wgpu", "Apple M4", driver, DeviceClass::Integrated),
+            "gpu adapter: 'Apple M4' on wgpu, driver unknown, class Integrated"
+        );
+    }
+}

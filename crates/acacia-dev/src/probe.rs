@@ -96,7 +96,20 @@ impl ProbeKind {
         let adapter = std::env::var(GPU_ADAPTER_ENV).ok();
         let adapter = adapter.as_deref();
         match self {
-            Self::GpuAdapter => classify_gpu_adapter(cached_gpu_device(adapter).map(drop)),
+            Self::GpuAdapter => classify_gpu_adapter(cached_gpu_device(adapter).map(|device| {
+                // The probe's output lands in the step log, so a GPU step's
+                // failure names the adapter it ran on.
+                let info = device.adapter_info();
+                eprintln!(
+                    "{}",
+                    gpu_adapter_line(
+                        &device.backend().name,
+                        &info.name,
+                        info.driver.as_deref(),
+                        info.device_class
+                    )
+                );
+            })),
             Self::Av1VideoDecodeQueue => {
                 classify_av1_video_decode_queue(av1_video_decode_support(adapter))
             }
@@ -395,6 +408,13 @@ pub(crate) fn probe_apple_av1_hardware_decoder() -> Option<bool> {
 #[cfg(not(target_vendor = "apple"))]
 pub(crate) fn probe_apple_av1_hardware_decoder() -> Option<bool> {
     None
+}
+
+fn gpu_adapter_line(backend: &str, name: &str, driver: Option<&str>, class: DeviceClass) -> String {
+    let driver = driver
+        .filter(|driver| !driver.is_empty())
+        .unwrap_or("unknown");
+    format!("gpu adapter: '{name}' on {backend}, driver {driver}, class {class:?}")
 }
 
 pub(crate) fn classify_gpu_adapter(result: Result<(), GpuProbeFailure>) -> CapabilityPreflight {
