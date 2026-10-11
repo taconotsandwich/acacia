@@ -21,7 +21,7 @@ fn recorded_mix() -> RecordedSnapshotMix {
 fn replay_snapshot_layers_use_the_replay_budget_and_preserve_fades() {
     let memory = crate::AudioMemory::default();
     let clock = std::sync::Arc::new(crate::DspClock::new(1_000));
-    let mut schedule = ReplaySchedule::new(clock);
+    let mut schedule = ReplaySchedule::new(clock, &crate::AudioMemory::default());
     for category in [None, Some(crate::AudioMemoryCategory::Dsp)] {
         memory.set_limit(category, 0).unwrap();
         let recorded = recorded_mix();

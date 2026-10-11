@@ -7,10 +7,15 @@ pub(crate) struct CommandSink {
     pub(super) runtime: Option<AudioRuntimeControl>,
     pub(super) generation: u64,
     pub(super) clock: Arc<DspClock>,
+    memory: crate::AudioMemory,
     pub(super) capture: Arc<crate::command_capture::CaptureSlot>,
 }
 
 impl CommandSink {
+    pub(crate) fn memory(&self) -> &crate::AudioMemory {
+        &self.memory
+    }
+
     pub fn send(&self, command: AudioCommand) -> Result<(), crate::AudioError> {
         self.try_send(command)
             .map_err(|_| crate::AudioError::CommandQueueFull)
@@ -86,6 +91,7 @@ impl AudioState {
             runtime: self.runtime_control.clone(),
             generation: self.runtime_generation,
             clock: Arc::clone(&self.clock),
+            memory: self.memory(),
             capture: Arc::clone(&self.command_capture),
         }
     }

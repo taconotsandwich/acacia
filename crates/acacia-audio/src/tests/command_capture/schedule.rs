@@ -5,7 +5,10 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     let run = Run::new();
     let mut beats = BeatClock::new(run.audio.clock_handle());
     let at = beats.schedule_beat(&run.audio, 1.0).unwrap();
-    let mut schedule = crate::clock::deadline::ReplaySchedule::new(run.audio.clock_handle());
+    let mut schedule = crate::clock::deadline::ReplaySchedule::new(
+        run.audio.clock_handle(),
+        &crate::AudioMemory::default(),
+    );
     let mut recorded = Vec::new();
     for bytes in [&[0x90, 60, 127][..], &[0xf0, 0x7f, 127, 4, 1, 0, 64, 0xf7]] {
         let command = AudioCommand::SendMidi {

@@ -48,8 +48,10 @@ fn sampler_recording_preserves_fractional_playheads_and_future_audio_exactly() {
         }
         let json = serde_json::to_vec(&BorrowedMidiSampler::capture(&sampler)).unwrap();
         let saved: RecordedMidiSampler = serde_json::from_slice(&json).unwrap();
-        let mut schedule =
-            crate::clock::deadline::ReplaySchedule::new(Arc::new(crate::DspClock::new(48000)));
+        let mut schedule = crate::clock::deadline::ReplaySchedule::new(
+            Arc::new(crate::DspClock::new(48000)),
+            &crate::AudioMemory::default(),
+        );
         let mut restored = saved
             .prepare(48000, &mut schedule, &crate::AudioMemory::default())
             .unwrap();

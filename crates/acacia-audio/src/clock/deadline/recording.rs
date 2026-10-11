@@ -1,6 +1,5 @@
 use super::*;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 pub(super) fn next_id() -> u64 {
     static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -95,38 +94,41 @@ impl Serialize for DeadlineUpdate {
 /// These are created on the replay control thread, before mixer dispatch.
 pub(crate) struct ReplaySchedule {
     clock: Arc<DspClock>,
-    points: BTreeMap<u64, Arc<Deadline>>,
+    points: DspVec<Arc<Deadline>>,
+    memory: AudioMemory,
 }
 
 impl ReplaySchedule {
-    pub(crate) fn new(clock: Arc<DspClock>) -> Self {
+    pub(crate) fn new(clock: Arc<DspClock>, memory: &AudioMemory) -> Self {
         Self {
             clock,
-            points: BTreeMap::new(),
+            points: DspVec::default(),
+            memory: memory.clone(),
         }
     }
 
     fn point(&mut self, record: RecordedDeadline) -> Result<Arc<Deadline>, AudioError> {
         record.validate()?;
-        if let Some(point) = self.points.get(&record.id) {
-            if point.beat != record.beat {
-                return Err(invalid("recorded boundary identity changes beat"));
+        let index = match self
+            .points
+            .binary_search_by_key(&record.id, |point| point.id)
+        {
+            Ok(index) => {
+                let point = &self.points[index];
+                if point.beat != record.beat {
+                    return Err(invalid("recorded boundary identity changes beat"));
+                }
+                return Ok(Arc::clone(point));
             }
-            return Ok(Arc::clone(point));
-        }
+            Err(index) => index,
+        };
         if self.points.len() >= 1_000_000 {
             return Err(invalid("too many recorded musical boundaries"));
         }
-        let point = Arc::new(Deadline {
-            id: record.id,
-            beat: record.beat,
-            sample: AtomicU64::new(record.sample),
-            triggered: AtomicBool::new(record.triggered),
-            clock: Arc::clone(&self.clock),
-            generation: 0,
-        });
-        self.points.insert(record.id, Arc::clone(&point));
-        Ok(point)
+        self.points.try_insert_with(index, &self.memory, || {
+            Deadline::new(record, Arc::clone(&self.clock), 0, &self.memory)
+        })?;
+        Ok(Arc::clone(&self.points[index]))
     }
 
     pub(crate) fn time(
@@ -152,10 +154,48 @@ impl ReplaySchedule {
         if updates.len() > 4096 {
             return Err(invalid("too many musical updates in one command"));
         }
-        let points = updates
-            .into_iter()
-            .map(|update| Ok((self.point(update.deadline)?, update.sample)))
-            .collect::<Result<Box<[_]>, AudioError>>()?;
+        let mut additions = Self::new(Arc::clone(&self.clock), &self.memory);
+        for update in &updates {
+            update.deadline.validate()?;
+            match self
+                .points
+                .binary_search_by_key(&update.deadline.id, |point| point.id)
+            {
+                Ok(index) => {
+                    if self.points[index].beat != update.deadline.beat {
+                        return Err(invalid("recorded boundary identity changes beat"));
+                    }
+                }
+                Err(_) => {
+                    additions.point(update.deadline.clone())?;
+                }
+            }
+        }
+        if self.points.len() + additions.points.len() > 1_000_000 {
+            return Err(invalid("too many recorded musical boundaries"));
+        }
+        let points = DspBuffer::try_from_fn(updates.len(), &self.memory, |index| {
+            let update = &updates[index];
+            let point = self
+                .points
+                .binary_search_by_key(&update.deadline.id, |point| point.id)
+                .map(|index| &self.points[index])
+                .unwrap_or_else(|_| {
+                    &additions.points[additions
+                        .points
+                        .binary_search_by_key(&update.deadline.id, |point| point.id)
+                        .expect("prepared deadline")]
+                });
+            Ok((Arc::clone(point), update.sample))
+        })?;
+        self.points
+            .prepare_insert(self.points.len(), additions.points.len(), &self.memory)?
+            .commit(additions.points.iter().cloned());
+        self.points.sort_unstable_by_key(|point| point.id);
         Ok(DeadlineUpdate(points))
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/clock/deadline_memory.rs"]
+mod memory_tests;

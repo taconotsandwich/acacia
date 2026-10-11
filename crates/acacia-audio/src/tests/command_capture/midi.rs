@@ -425,9 +425,10 @@ fn midi_checkpoint_retains_shared_pcm_once_and_enforces_its_memory_budget() {
     let RecordedSource::Midi { sampler } = &voice.playback.source else {
         panic!()
     };
-    let mut schedule = crate::clock::deadline::ReplaySchedule::new(std::sync::Arc::new(
-        crate::DspClock::new(48000),
-    ));
+    let mut schedule = crate::clock::deadline::ReplaySchedule::new(
+        std::sync::Arc::new(crate::DspClock::new(48000)),
+        &crate::AudioMemory::default(),
+    );
     let restored = sampler
         .clone()
         .prepare(48000, &mut schedule, &crate::AudioMemory::default())

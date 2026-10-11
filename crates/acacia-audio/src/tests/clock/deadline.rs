@@ -361,3 +361,71 @@ fn retained_quantization_matches_every_grid_and_rejects_non_grids() {
         assert!(h.clock.schedule_quantized(&h.audio, grid).is_err());
     }
 }
+
+#[test]
+fn musical_deadline_budget_follows_the_last_retained_owner() {
+    let mut h = Harness::new(16);
+    let memory = h.audio.memory();
+    let baseline = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, baseline).unwrap();
+    let operations = measure_memory_operations(|| {
+        assert!(matches!(
+            h.clock.schedule_beat(&h.audio, 1.0),
+            Err(AudioError::MemoryBudget { .. })
+        ));
+    });
+    assert_eq!(operations, MemoryOperations::default());
+    memory.set_limit(None, u64::MAX).unwrap();
+    let mut held = None;
+    let operations = measure_memory_operations(|| held = Some(h.at(1.0)));
+    assert_eq!(
+        memory.usage(None).reserved_bytes - baseline,
+        operations.allocated_bytes - operations.deallocated_bytes
+    );
+    let held = held.unwrap();
+    drop(h.clock);
+    assert_eq!(
+        memory.usage(None).reserved_bytes - baseline,
+        crate::memory::arc_storage_bytes::<super::Deadline>() as u64
+    );
+    assert_eq!(held.dsp_sample(), 500);
+    drop(held);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+}
+
+#[test]
+fn rejected_tempo_budget_preserves_map_and_deadlines_until_retry() {
+    let mut h = Harness::new(16);
+    let first = h.at(1.0);
+    let second = h.at(2.0);
+    let memory = h.audio.memory();
+    let baseline = memory.usage(None).reserved_bytes;
+    memory
+        .set_limit(
+            Some(AudioMemoryCategory::Dsp),
+            memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
+        )
+        .unwrap();
+    assert!(matches!(
+        h.clock.set_bpm(60.0),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(h.clock.bpm(), 120.0);
+    assert_eq!((first.dsp_sample(), second.dsp_sample()), (500, 1_000));
+    assert!(h.receiver.is_empty());
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
+        .unwrap();
+    h.clock.set_bpm(60.0).unwrap();
+    let command = h.receiver.try_recv().unwrap();
+    let AudioCommand::UpdateMusicalDeadlines(update) = command else {
+        panic!("deadline update");
+    };
+    let operations = measure_memory_operations(|| update.apply());
+    assert_eq!(operations, MemoryOperations::default());
+    assert_eq!((first.dsp_sample(), second.dsp_sample()), (1_000, 2_000));
+    assert!(memory.usage(None).reserved_bytes > baseline);
+    drop(update);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+}

@@ -129,8 +129,10 @@ fn sampler_replay_restores_into_admitted_storage_and_releases_failed_restore() {
     drop(restored_bank);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     let retained = retained + bank_bytes;
-    let mut schedule =
-        crate::clock::deadline::ReplaySchedule::new(Arc::new(crate::DspClock::new(100)));
+    let mut schedule = crate::clock::deadline::ReplaySchedule::new(
+        Arc::new(crate::DspClock::new(100)),
+        &crate::AudioMemory::default(),
+    );
     memory.set_limit(None, retained - 1).unwrap();
     let recorded: RecordedMidiSampler = serde_json::from_value(captured.clone()).unwrap();
     assert!(matches!(

@@ -118,9 +118,10 @@ fn sampler_replay_queue_admits_each_payload_and_releases_partial_failure() {
             .unwrap();
         let recorded: queue::recording::RecordedQueue =
             serde_json::from_value(captured.clone()).unwrap();
-        let mut schedule = crate::clock::deadline::ReplaySchedule::new(std::sync::Arc::new(
-            crate::DspClock::new(100),
-        ));
+        let mut schedule = crate::clock::deadline::ReplaySchedule::new(
+            std::sync::Arc::new(crate::DspClock::new(100)),
+            &crate::AudioMemory::default(),
+        );
         let result = recorded.restore(&mut destination, options, &mut schedule, &memory);
         if extra == 5 {
             assert!(matches!(result, Err(AudioError::MemoryBudget { .. })));

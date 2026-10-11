@@ -1,10 +1,13 @@
 use std::sync::{
-    Arc, Weak,
+    Arc,
     atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
 use super::{BeatClock, DspClock, Quantization};
+use crate::memory::{MemoryReservation, arc_storage_bytes, buffer::DspBuffer, vector::DspVec};
 use crate::{AudioCommand, AudioError, AudioState, state::command_sink::CommandSink};
+use crate::{AudioMemory, AudioMemoryCategory};
+
 mod recording;
 pub(crate) use recording::ReplaySchedule;
 pub use recording::{RecordedDeadline, RecordedDeadlineUpdate, RecordedScheduledTime};
@@ -93,11 +96,33 @@ struct Deadline {
     triggered: AtomicBool,
     clock: Arc<DspClock>,
     generation: u64,
+    _storage: MemoryReservation,
+}
+
+impl Deadline {
+    fn new(
+        record: RecordedDeadline,
+        clock: Arc<DspClock>,
+        generation: u64,
+        memory: &AudioMemory,
+    ) -> Result<Arc<Self>, AudioError> {
+        let storage =
+            memory.reserve(AudioMemoryCategory::Dsp, arc_storage_bytes::<Self>() as u64)?;
+        Ok(Arc::new(Self {
+            id: record.id,
+            beat: record.beat,
+            sample: AtomicU64::new(record.sample),
+            triggered: AtomicBool::new(record.triggered),
+            clock,
+            generation,
+            _storage: storage,
+        }))
+    }
 }
 
 #[derive(Default)]
 pub(super) struct Deadlines {
-    points: Vec<Weak<Deadline>>,
+    points: DspVec<Arc<Deadline>>,
     sink: Option<CommandSink>,
 }
 
@@ -112,36 +137,31 @@ impl std::fmt::Debug for Deadlines {
 impl Deadlines {
     fn prune(&mut self) {
         self.points.retain(|point| {
-            point
-                .upgrade()
-                .is_some_and(|point| !point.triggered.load(Ordering::Acquire))
+            Arc::strong_count(point) > 1 && !point.triggered.load(Ordering::Acquire)
         });
     }
 
     pub(super) fn publish(&mut self, clock: &BeatClock) -> Result<(), AudioError> {
         self.prune();
-        let points: Box<[_]> = self
-            .points
-            .iter()
-            .filter_map(Weak::upgrade)
-            .map(|point| {
-                let sample = clock.sample_for_beat(point.beat);
-                (point, sample)
-            })
-            .collect();
-        if !points.is_empty() {
-            self.sink
-                .as_ref()
-                .expect("scheduled points have a command sink")
-                .send(AudioCommand::UpdateMusicalDeadlines(DeadlineUpdate(points)))?;
+        if self.points.is_empty() {
+            return Ok(());
         }
+        let sink = self
+            .sink
+            .as_ref()
+            .expect("scheduled points have a command sink");
+        let points = DspBuffer::try_from_fn(self.points.len(), sink.memory(), |index| {
+            let point = &self.points[index];
+            Ok((Arc::clone(point), clock.sample_for_beat(point.beat)))
+        })?;
+        sink.send(AudioCommand::UpdateMusicalDeadlines(DeadlineUpdate(points)))?;
         Ok(())
     }
 }
 
 /// Prepared on the control thread and reclaimed there after publication.
 #[derive(Debug)]
-pub struct DeadlineUpdate(Box<[(Arc<Deadline>, u64)]>);
+pub struct DeadlineUpdate(DspBuffer<(Arc<Deadline>, u64)>);
 
 impl DeadlineUpdate {
     pub(crate) fn apply(&self) {
@@ -213,16 +233,24 @@ impl BeatClock {
                 "at most 4096 pending musical positions are supported",
             ));
         }
-        let point = Arc::new(Deadline {
-            id: recording::next_id(),
-            beat,
-            sample: AtomicU64::new(self.sample_for_beat(beat)),
-            triggered: AtomicBool::new(false),
+        let sample = self.sample_for_beat(beat);
+        let insertion =
+            self.deadlines
+                .points
+                .prepare_insert(self.deadlines.points.len(), 1, sink.memory())?;
+        let point = Deadline::new(
+            RecordedDeadline {
+                id: recording::next_id(),
+                beat,
+                sample,
+                triggered: false,
+            },
             clock,
             generation,
-        });
+            sink.memory(),
+        )?;
+        insertion.commit(std::iter::once(Arc::clone(&point)));
         self.deadlines.sink = Some(sink);
-        self.deadlines.points.push(Arc::downgrade(&point));
         Ok(ScheduledTime::Musical(MusicalTime {
             point,
             offset_frames: 0,

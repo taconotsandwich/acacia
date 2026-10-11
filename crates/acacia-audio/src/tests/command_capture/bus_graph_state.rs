@@ -186,9 +186,10 @@ fn restore(recorded: RecordedBusGraph) -> Box<BusGraph> {
         .prepare(
             &mut AnalyzerReplayRegistry::new(&[], vec![], None, &crate::AudioMemory::default())
                 .unwrap(),
-            &mut crate::clock::deadline::ReplaySchedule::new(std::sync::Arc::new(
-                crate::clock::DspClock::new(48000),
-            )),
+            &mut crate::clock::deadline::ReplaySchedule::new(
+                std::sync::Arc::new(crate::clock::DspClock::new(48000)),
+                &crate::AudioMemory::default(),
+            ),
         )
         .unwrap()
 }
