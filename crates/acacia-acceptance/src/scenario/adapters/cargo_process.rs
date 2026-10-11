@@ -36,7 +36,6 @@ pub(super) use retained_toolchain::RetainedRustToolchain;
 
 const RESOURCE_NAME: &str = "cargo-process";
 const SCENARIO_TARGET_DIRECTORY_NAME: &str = ".acacia-acceptance-cargo-target";
-const RETAINED_CARGO_BUILD_JOBS: &str = env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_BUILD_JOBS");
 const RETAINED_CARGO_BYTE_LENGTH: &str = env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_BYTE_LENGTH");
 const RETAINED_CARGO_HOME: &str = env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_HOME");
 const RETAINED_CARGO_PATH: &str = env!("ACACIA_ACCEPTANCE_RETAINED_CARGO_PATH");
@@ -83,30 +82,20 @@ pub struct CargoProcessAdapter {
 
 impl fmt::Debug for CargoProcessAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (
-            open,
-            cargo_home,
-            cargo_target,
-            cargo_build_jobs,
-            cargo_profile,
-            cargo,
-            rustc,
-            pkg_config,
-        ) = self.state.try_borrow().map_or(
-            (false, None, None, None, None, None, None, None),
-            |state| {
+        let (open, cargo_home, cargo_target, cargo_profile, cargo, rustc, pkg_config) = self
+            .state
+            .try_borrow()
+            .map_or((false, None, None, None, None, None, None), |state| {
                 (
                     !state.closed,
                     Some(state.cargo_inputs.home().to_path_buf()),
                     state.cargo_inputs.target_directory().map(Path::to_path_buf),
-                    Some(state.cargo_inputs.build_jobs().to_owned()),
                     state.cargo_inputs.profile_dev_debug().map(str::to_owned),
                     Some(state.toolchain.cargo_path().to_path_buf()),
                     Some(state.toolchain.rustc_path().to_path_buf()),
                     Some(state.pkg_config.command_path().to_path_buf()),
                 )
-            },
-        );
+            });
         formatter
             .debug_struct("CargoProcessAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -114,7 +103,6 @@ impl fmt::Debug for CargoProcessAdapter {
             .field("open", &open)
             .field("cargo_home", &cargo_home)
             .field("cargo_target", &cargo_target)
-            .field("cargo_build_jobs", &cargo_build_jobs)
             .field("cargo_profile_dev_debug", &cargo_profile)
             .field("cargo", &cargo)
             .field("rustc", &rustc)
@@ -151,7 +139,6 @@ impl CargoProcessAdapter {
             resources,
             PathBuf::from(RETAINED_CARGO_HOME),
             RETAINED_CARGO_TARGET_ROOT.map(PathBuf::from),
-            RETAINED_CARGO_BUILD_JOBS.to_owned(),
             RETAINED_CARGO_PROFILE_DEV_DEBUG.map(str::to_owned),
             pkg_config,
             toolchain,
@@ -170,7 +157,6 @@ impl CargoProcessAdapter {
         resources: &mut ScenarioAdapterResources,
         cargo_home_path: PathBuf,
         cargo_target_root: Option<PathBuf>,
-        cargo_build_jobs: String,
         cargo_profile_dev_debug: Option<String>,
         cargo_path: PathBuf,
         rustc_path: PathBuf,
@@ -187,7 +173,6 @@ impl CargoProcessAdapter {
             resources,
             cargo_home_path,
             cargo_target_root,
-            cargo_build_jobs,
             cargo_profile_dev_debug,
             pkg_config,
             toolchain,
@@ -205,7 +190,6 @@ impl CargoProcessAdapter {
         resources: &mut ScenarioAdapterResources,
         cargo_home_path: PathBuf,
         cargo_target_root: Option<PathBuf>,
-        cargo_build_jobs: String,
         cargo_profile_dev_debug: Option<String>,
         pkg_config: RetainedPkgConfig,
         toolchain: RetainedRustToolchain,
@@ -222,7 +206,6 @@ impl CargoProcessAdapter {
         let cargo_inputs = RetainedCargoInputs::capture(
             cargo_home_path,
             cargo_target_root,
-            cargo_build_jobs,
             cargo_profile_dev_debug,
         )?;
         outer_owner.validate_unchanged()?;
@@ -267,7 +250,6 @@ impl CargoProcessAdapter {
         let (
             cargo_home,
             cargo_target,
-            cargo_build_jobs,
             cargo_profile_dev_debug,
             cargo,
             rustc,
@@ -286,7 +268,6 @@ impl CargoProcessAdapter {
             (
                 state.cargo_inputs.home().to_path_buf(),
                 state.cargo_inputs.target_directory().map(Path::to_path_buf),
-                state.cargo_inputs.build_jobs().to_owned(),
                 state.cargo_inputs.profile_dev_debug().map(str::to_owned),
                 state.toolchain.cargo_path().to_path_buf(),
                 state.toolchain.rustc_path().to_path_buf(),
@@ -315,8 +296,7 @@ impl CargoProcessAdapter {
         command
             .env("CARGO", cargo)
             .env("RUSTC", rustc)
-            .env("CARGO_TARGET_DIR", cargo_target)
-            .env("CARGO_BUILD_JOBS", cargo_build_jobs);
+            .env("CARGO_TARGET_DIR", cargo_target);
         if let Some(debug) = cargo_profile_dev_debug {
             command.env("CARGO_PROFILE_DEV_DEBUG", debug);
         }

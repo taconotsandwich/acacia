@@ -6,7 +6,6 @@ fn main() {
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_ENV");
     println!("cargo:rerun-if-env-changed=CARGO");
-    println!("cargo:rerun-if-env-changed=CARGO_BUILD_JOBS");
     println!("cargo:rerun-if-env-changed=CARGO_HOME");
     println!("cargo:rerun-if-env-changed=CARGO_PROFILE_DEV_DEBUG");
     println!("cargo:rerun-if-env-changed=CARGO_TARGET_DIR");
@@ -31,7 +30,6 @@ fn main() {
     );
     retain_cargo_home();
     retain_cargo_target_root();
-    retain_cargo_build_jobs();
     retain_cargo_profile_dev_debug();
 
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
@@ -77,24 +75,6 @@ fn retain_cargo_target_root() {
     };
     let retained = canonical_build_directory(source.into(), "Cargo target root");
     emit_retained_path("ACACIA_ACCEPTANCE_RETAINED_CARGO_TARGET_ROOT", &retained);
-}
-
-fn retain_cargo_build_jobs() {
-    let jobs = match std::env::var("CARGO_BUILD_JOBS") {
-        Ok(jobs) => jobs,
-        Err(std::env::VarError::NotPresent) => std::thread::available_parallelism()
-            .map(std::num::NonZeroUsize::get)
-            .unwrap_or(1)
-            .to_string(),
-        Err(std::env::VarError::NotUnicode(_)) => {
-            panic!("build-time CARGO_BUILD_JOBS is not valid UTF-8")
-        }
-    };
-    let parsed = jobs.parse::<usize>().unwrap_or_else(|error| {
-        panic!("build-time CARGO_BUILD_JOBS `{jobs}` is not a positive integer: {error}")
-    });
-    assert!(parsed > 0, "build-time CARGO_BUILD_JOBS must be positive");
-    println!("cargo:rustc-env=ACACIA_ACCEPTANCE_RETAINED_CARGO_BUILD_JOBS={parsed}");
 }
 
 fn retain_cargo_profile_dev_debug() {

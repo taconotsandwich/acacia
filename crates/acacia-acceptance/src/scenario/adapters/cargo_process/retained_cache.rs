@@ -10,7 +10,6 @@ pub(super) struct RetainedCargoInputs {
     home: PathBuf,
     target_root: Option<PathBuf>,
     target_directory: Option<PathBuf>,
-    build_jobs: String,
     profile_dev_debug: Option<String>,
 }
 
@@ -18,12 +17,10 @@ impl RetainedCargoInputs {
     pub(super) fn capture(
         home: PathBuf,
         target_root: Option<PathBuf>,
-        build_jobs: String,
         profile_dev_debug: Option<String>,
     ) -> Result<Self, String> {
         validate_real_canonical_directory(&home, "retained Cargo home")?;
         require_no_root_authority(&home)?;
-        validate_build_jobs(&build_jobs)?;
         validate_profile_dev_debug(profile_dev_debug.as_deref())?;
         let target_directory = target_root
             .as_deref()
@@ -36,7 +33,6 @@ impl RetainedCargoInputs {
             home,
             target_root,
             target_directory,
-            build_jobs,
             profile_dev_debug,
         })
     }
@@ -58,7 +54,6 @@ impl RetainedCargoInputs {
                 ));
             }
         }
-        validate_build_jobs(&self.build_jobs)?;
         validate_profile_dev_debug(self.profile_dev_debug.as_deref())
     }
 
@@ -70,23 +65,9 @@ impl RetainedCargoInputs {
         self.target_directory.as_deref()
     }
 
-    pub(super) fn build_jobs(&self) -> &str {
-        &self.build_jobs
-    }
-
     pub(super) fn profile_dev_debug(&self) -> Option<&str> {
         self.profile_dev_debug.as_deref()
     }
-}
-
-fn validate_build_jobs(build_jobs: &str) -> Result<(), String> {
-    let parsed = build_jobs.parse::<usize>().map_err(|error| {
-        format!("retained Cargo build jobs `{build_jobs}` is not a positive integer: {error}")
-    })?;
-    if parsed == 0 {
-        return Err("retained Cargo build jobs must be positive".to_owned());
-    }
-    Ok(())
 }
 
 fn validate_profile_dev_debug(profile_dev_debug: Option<&str>) -> Result<(), String> {

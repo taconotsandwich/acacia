@@ -75,6 +75,11 @@ pub(in crate::scenario) fn prepare_command_environment_with_cargo_home(
         .env("RUSTFLAGS", "")
         .env("CARGO_ENCODED_RUSTFLAGS", "")
         .env("CARGO_INCREMENTAL", "0");
+    // Nested builds share the caller's build-job budget; the cleared
+    // environment would otherwise let each one use every core.
+    if let Some(jobs) = std::env::var_os("CARGO_BUILD_JOBS") {
+        command.env("CARGO_BUILD_JOBS", jobs);
+    }
     #[cfg(unix)]
     {
         command.env("TMPDIR", temporary);

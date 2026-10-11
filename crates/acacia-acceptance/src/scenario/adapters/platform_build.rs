@@ -299,9 +299,7 @@ impl PlatformBuildAdapter {
             self.target,
             PlatformTarget::AndroidArm64 | PlatformTarget::WebWasm32
         ) {
-            command
-                .env(PLATFORM_TOOLCHAIN_PROBE_ENV, functional.probe_id())
-                .env("CARGO_BUILD_JOBS", "4");
+            command.env(PLATFORM_TOOLCHAIN_PROBE_ENV, functional.probe_id());
         }
         let requirement = runner_capability(required_capability(self.target));
         command.env(requirement.environment_variable, requirement.required_value);

@@ -70,7 +70,7 @@ fn command_uses_explicit_retained_caches_and_scenario_owned_environment() {
     );
     assert_eq!(
         command_env(&command, "CARGO_BUILD_JOBS"),
-        Some(OsStr::new("32"))
+        std::env::var_os("CARGO_BUILD_JOBS").as_deref()
     );
     assert_eq!(
         command_env(&command, "CARGO_PROFILE_DEV_DEBUG"),
@@ -124,7 +124,6 @@ fn command_falls_back_to_a_scenario_target_without_runner_cache() {
         &mut resources,
         fixture.cargo_home.clone(),
         None,
-        "8".to_owned(),
         None,
         fixture.cargo.clone(),
         fixture.rustc.clone(),
@@ -223,24 +222,6 @@ fn installation_rejects_uncontrolled_inputs_and_unowned_workspace() {
     .unwrap_err();
     assert!(unexpected_lease.contains("exactly zero capability leases"));
 
-    let invalid_jobs = CargoProcessAdapter::install_retained(
-        ClockControl::None,
-        RandomnessControl::None,
-        &fixture.workspace_root,
-        &fixture.scenario_root,
-        &decision,
-        &mut resources,
-        fixture.cargo_home.clone(),
-        Some(fixture.cargo_target_root.clone()),
-        "0".to_owned(),
-        Some("0".to_owned()),
-        fixture.cargo.clone(),
-        fixture.rustc.clone(),
-        fixture.pkg_config.clone(),
-    )
-    .unwrap_err();
-    assert!(invalid_jobs.contains("must be positive"), "{invalid_jobs}");
-
     let unexpected_tool = retained_toolchain::RetainedRustToolchain::capture_expected(
         fixture.cargo.clone(),
         fixture.rustc.clone(),
@@ -265,7 +246,6 @@ fn installation_rejects_uncontrolled_inputs_and_unowned_workspace() {
         &mut resources,
         fixture.cargo_home.clone(),
         Some(fixture.cargo_target_root.clone()),
-        "32".to_owned(),
         Some("0".to_owned()),
         fixture.cargo.clone(),
         fixture.rustc.clone(),
@@ -289,7 +269,6 @@ fn installation_rejects_uncontrolled_inputs_and_unowned_workspace() {
         &mut resources,
         fixture.cargo_home.clone(),
         Some(fixture.cargo_target_root.clone()),
-        "32".to_owned(),
         Some("0".to_owned()),
         fixture.cargo.clone(),
         fixture.rustc.clone(),
@@ -309,7 +288,6 @@ fn installation_rejects_uncontrolled_inputs_and_unowned_workspace() {
         &mut resources,
         fixture.cargo_home.clone(),
         Some(fixture.cargo_target_root.clone()),
-        "32".to_owned(),
         Some("0".to_owned()),
         fixture.cargo.clone(),
         fixture.rustc.clone(),

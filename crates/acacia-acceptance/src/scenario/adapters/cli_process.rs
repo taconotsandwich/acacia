@@ -234,7 +234,6 @@ impl CliProcessAdapter {
         );
         command
             .env("CARGO_HOME", RETAINED_CARGO_HOME)
-            .env("CARGO_BUILD_JOBS", "4")
             .env("CARGO_NET_OFFLINE", "true")
             .env("RUSTC", RETAINED_RUSTC_PATH);
         set_controlled_command_path(&mut command, &toolchain_directories)?;
@@ -265,7 +264,6 @@ impl CliProcessAdapter {
         )?;
         command
             .env("CARGO_HOME", RETAINED_CARGO_HOME)
-            .env("CARGO_BUILD_JOBS", "4")
             .env("CARGO_NET_OFFLINE", "true")
             .env("RUSTC", RETAINED_RUSTC_PATH);
         set_controlled_command_path(&mut command, &toolchain_directories)?;
