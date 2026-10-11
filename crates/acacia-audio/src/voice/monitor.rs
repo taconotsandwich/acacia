@@ -63,6 +63,7 @@ struct MonitorData {
     preset_ready: AtomicBool,
     timeline: PlaybackTimeline,
     effect_meters: [crate::mixer::effect_meter::EffectMeter; crate::dsp::chain::MAX_EFFECTS],
+    delivery_storage: Arc<crate::memory::MemoryReservation>,
     _storage: crate::memory::MemoryReservation,
 }
 
@@ -136,6 +137,8 @@ impl VoiceMonitor {
             crate::AudioMemoryCategory::Dsp,
             crate::memory::arc_storage_bytes::<MonitorData>() as u64,
         )?;
+        let delivery_storage =
+            memory.reserve(crate::AudioMemoryCategory::Dsp, delivery::storage_bytes())?;
         let timeline = PlaybackTimeline::from_frames(positions, rate, start, offset, memory)?;
         Ok(Self(
             Arc::new(MonitorData {
@@ -143,6 +146,7 @@ impl VoiceMonitor {
                 preset_ready: AtomicBool::new(true),
                 effect_meters: std::array::from_fn(|_| Default::default()),
                 timeline,
+                delivery_storage: Arc::new(delivery_storage),
                 _storage: storage,
             }),
             None,

@@ -6,21 +6,46 @@ use std::sync::{
 
 /// Producer-side staging transferred with its PCM. Device consumption publishes
 /// atomics; marker delivery and payload destruction remain on the producer.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(crate) struct DeliveryQueue(Arc<DeliveryData>);
 
-#[derive(Default)]
 struct DeliveryData {
     publications: Mutex<Vec<Publication>>,
     streams: Mutex<Vec<crate::voice::stream::playback::StreamPlayback>>,
     consumed: AtomicU64,
+    _storage: crate::memory::MemoryReservation,
 }
 
 pub(super) struct DeliveryRoute {
     queue: DeliveryQueue,
-    writer: Arc<Mutex<Option<MarkerWriter>>>,
+    writer: Arc<MarkerDelivery>,
     state: AtomicU8,
     rendered: AtomicBool,
+    _storage: Arc<crate::memory::MemoryReservation>,
+}
+
+struct MarkerDelivery {
+    writer: Mutex<Option<MarkerWriter>>,
+    _storage: Arc<crate::memory::MemoryReservation>,
+}
+
+impl std::ops::Deref for MarkerDelivery {
+    type Target = Mutex<Option<MarkerWriter>>;
+    fn deref(&self) -> &Self::Target {
+        &self.writer
+    }
+}
+
+pub(super) fn storage_bytes() -> u64 {
+    (crate::memory::arc_storage_bytes::<DeliveryRoute>()
+        + crate::memory::arc_storage_bytes::<MarkerDelivery>()
+        + crate::memory::arc_storage_bytes::<crate::memory::MemoryReservation>()) as u64
+}
+
+impl Default for DeliveryQueue {
+    fn default() -> Self {
+        Self::new(&crate::AudioMemory::default()).expect("unlimited standalone delivery queue")
+    }
 }
 
 enum Publication {
@@ -33,12 +58,25 @@ enum Publication {
     Progress {
         monitor: VoiceMonitor,
         progress: RenderProgress,
-        writer: Arc<Mutex<Option<MarkerWriter>>>,
+        writer: Arc<MarkerDelivery>,
         consumed: Option<std::ops::Range<u64>>,
     },
 }
 
 impl DeliveryQueue {
+    pub(crate) fn new(memory: &crate::AudioMemory) -> Result<Self, crate::AudioError> {
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            crate::memory::arc_storage_bytes::<DeliveryData>() as u64,
+        )?;
+        Ok(Self(Arc::new(DeliveryData {
+            publications: Default::default(),
+            streams: Default::default(),
+            consumed: AtomicU64::new(0),
+            _storage: storage,
+        })))
+    }
+
     pub(crate) fn stage_stream(&self, progress: crate::voice::stream::playback::StreamPlayback) {
         self.0
             .streams
@@ -80,9 +118,13 @@ impl VoiceMonitor {
         if self.1.is_none() {
             self.1 = Some(Arc::new(DeliveryRoute {
                 queue,
-                writer: Arc::new(Mutex::new(self.0.timeline.take_marker_writer())),
+                writer: Arc::new(MarkerDelivery {
+                    writer: Mutex::new(self.0.timeline.take_marker_writer()),
+                    _storage: Arc::clone(&self.0.delivery_storage),
+                }),
                 state: AtomicU8::new(self.read().state as u8),
                 rendered: AtomicBool::new(false),
+                _storage: Arc::clone(&self.0.delivery_storage),
             }));
         }
     }

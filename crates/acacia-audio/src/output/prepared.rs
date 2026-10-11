@@ -90,7 +90,7 @@ impl RenderProducer {
         let mix_layout = Arc::clone(&resources.mix_layout);
         let clock = mixer.clock_handle();
         mixer.clock = Arc::new(clock.render_clock());
-        let delivery = DeliveryQueue::default();
+        let delivery = DeliveryQueue::new(&control.memory)?;
         mixer.defer_publications(delivery.clone());
         let (ready, ready_rx) = rtrb::RingBuffer::new(BLOCKS);
         let (recycled_tx, recycled) = rtrb::RingBuffer::new(BLOCKS);

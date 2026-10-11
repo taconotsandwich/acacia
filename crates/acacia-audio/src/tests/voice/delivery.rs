@@ -2,6 +2,9 @@ use crate::voice::monitor::delivery::DeliveryQueue;
 use crate::*;
 use std::sync::Arc;
 
+#[path = "delivery/memory.rs"]
+mod memory;
+
 #[test]
 fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consumption() {
     let config = AudioConfig {
