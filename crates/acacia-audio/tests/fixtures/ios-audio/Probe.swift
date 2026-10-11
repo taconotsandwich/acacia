@@ -253,12 +253,24 @@ func checkReferenceVoiceProcessing() -> (voice: Bool, gain: Bool) {
         controller.view.backgroundColor = .white
         window?.rootViewController = controller
         window?.makeKeyAndVisible()
-        DispatchQueue.global().async {
-            let code: Int32
-            do { try checks(); print("PASS iOS lifecycle and processing checks (see any platform skips above)"); code = 0 }
-            catch { print("FAIL \(error)"); code = 1 }
-            fflush(stdout)
-            DispatchQueue.main.async { exit(code) }
+        let start: (Bool) -> Void = { granted in
+            DispatchQueue.global().async {
+                let code: Int32
+                do {
+                    try require(granted, "microphone permission denied")
+                    try checks()
+                    print("PASS iOS lifecycle and processing checks (see any platform skips above)")
+                    code = 0
+                }
+                catch { print("FAIL \(error)"); code = 1 }
+                fflush(stdout)
+                DispatchQueue.main.async { exit(code) }
+            }
+        }
+        if #available(iOS 17.0, *) {
+            AVAudioApplication.requestRecordPermission(completionHandler: start)
+        } else {
+            AVAudioSession.sharedInstance().requestRecordPermission(start)
         }
         return true
     }
