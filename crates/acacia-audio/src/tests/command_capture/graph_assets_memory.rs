@@ -89,8 +89,13 @@ fn replay_node_pcm_admission_rolls_back_and_outlives_its_stream_format() {
     };
     let format = recorded.prepare(&memory).unwrap();
     let baseline = memory.usage(None).reserved_bytes;
-    let mut streams =
-        crate::command_capture::stream::StreamReplayRegistry::new(&[], vec![], None).unwrap();
+    let mut streams = crate::command_capture::stream::StreamReplayRegistry::new(
+        &[],
+        vec![],
+        None,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     memory
         .set_limit(Some(AudioMemoryCategory::Samples), 127)
         .unwrap();

@@ -2,28 +2,35 @@ use super::*;
 use crate::command_capture::{
     AudioCommandDisposition, AudioCommandRecord, RecordedAudioCommand, RecordedSource,
 };
-use std::collections::BTreeMap;
+use crate::memory::{arc_storage_bytes, buffer::DspBuffer, vector::DspVec};
 
 pub(in crate::command_capture) struct StreamReplayRegistry {
-    traces: BTreeMap<u64, (RecordedStream, StreamTrace)>,
-    progress: Vec<Arc<StreamReplay>>,
-    failed: Arc<AtomicBool>,
+    memory: crate::AudioMemory,
+    traces: DspBuffer<(Option<RecordedStream>, StreamTrace)>,
+    failed: Arc<super::super::graph_replay::ReplayFailure>,
 }
 
 impl StreamReplayRegistry {
     pub(in crate::command_capture) fn new(
         commands: &[AudioCommandRecord],
-        observations: Vec<RecordedStreamObservation>,
+        mut observations: Vec<RecordedStreamObservation>,
         checkpoint: Option<&crate::RecordedMixerState>,
+        memory: &crate::AudioMemory,
     ) -> Result<Self, AudioError> {
-        let mut formats = BTreeMap::new();
+        let mut formats = DspVec::default();
         let mut register = |stream: &RecordedStream| -> Result<(), AudioError> {
             stream.validate()?;
-            if formats.insert(stream.id, *stream).is_some() {
-                return Err(super::super::replay::invalid(
-                    "duplicate recorded stream identity",
-                ));
-            }
+            let index = match formats.binary_search_by_key(&stream.id, |(id, _)| *id) {
+                Ok(_) => {
+                    return Err(super::super::replay::invalid(
+                        "duplicate recorded stream identity",
+                    ));
+                }
+                Err(index) => index,
+            };
+            formats
+                .prepare_insert(index, 1, memory)?
+                .commit(std::iter::once((stream.id, *stream)));
             Ok(())
         };
         if let Some(checkpoint) = checkpoint {
@@ -66,66 +73,91 @@ impl StreamReplayRegistry {
                 }
             }
         }
-        let mut events: BTreeMap<_, Vec<_>> = formats
-            .iter()
-            .map(|(id, format)| {
-                // Prepared voices claimed their streams before recording began.
-                // Rebuild that initial state through the same claim path.
-                let initial = format
-                    .claimed_cursor
-                    .map(|cursor| RecordedStreamEvent::Claim {
-                        generation: cursor.generation,
-                        consumed: cursor.consumed_frames,
-                    });
-                (*id, initial.into_iter().collect())
-            })
-            .collect();
-        for observation in observations {
-            let format = formats.get(&observation.stream).ok_or_else(|| {
-                super::super::replay::invalid("stream observation requires an unrecorded source")
-            })?;
-            validate(&observation.event, *format)?;
-            events
-                .get_mut(&observation.stream)
-                .expect("registered source")
-                .push(observation.event);
+        for observation in &observations {
+            let index = formats
+                .binary_search_by_key(&observation.stream, |(id, _)| *id)
+                .map_err(|_| {
+                    super::super::replay::invalid(
+                        "stream observation requires an unrecorded source",
+                    )
+                })?;
+            validate(&observation.event, formats[index].1)?;
         }
-        let failed = Arc::new(AtomicBool::new(false));
-        let traces: BTreeMap<_, _> = formats
-            .into_iter()
-            .map(|(id, format)| {
-                let events = events.remove(&id).expect("registered source");
-                let trace = StreamTrace {
+        let failed = super::super::graph_replay::ReplayFailure::new(memory)?;
+        let traces = DspBuffer::try_from_fn(formats.len(), memory, |index| {
+            let (id, format) = formats[index];
+            let storage = memory.reserve(
+                crate::AudioMemoryCategory::Dsp,
+                arc_storage_bytes::<StreamReplay>() as u64,
+            )?;
+            let mut selected = observations
+                .iter()
+                .filter(|observation| observation.stream == id);
+            let count = selected.clone().count();
+            let pcm_bytes = selected.try_fold(0u64, |bytes, observation| {
+                let count = match &observation.event {
+                    RecordedStreamEvent::Pull { pcm_bits, .. } => pcm_bits.capacity(),
+                    _ => 0,
+                };
+                bytes
+                    .checked_add((count as u64) * 4)
+                    .ok_or_else(|| super::super::replay::invalid("stream replay PCM size overflow"))
+            })?;
+            let pcm = memory.reserve(crate::AudioMemoryCategory::Streams, pcm_bytes)?;
+            let mut observations = observations
+                .iter_mut()
+                .filter(|observation| observation.stream == id);
+            // Prepared voices claimed their streams before recording began.
+            // Rebuild that initial state through the same claim path.
+            let initial = format
+                .claimed_cursor
+                .map(|cursor| RecordedStreamEvent::Claim {
+                    generation: cursor.generation,
+                    consumed: cursor.consumed_frames,
+                });
+            let mut initial = initial.into_iter();
+            let events = DspBuffer::try_from_fn(count + initial.len(), memory, |_| {
+                Ok(initial.next().unwrap_or_else(|| {
+                    std::mem::replace(
+                        &mut observations
+                            .next()
+                            .expect("counted stream observations")
+                            .event,
+                        RecordedStreamEvent::Primed { value: false },
+                    )
+                }))
+            })?;
+            Ok((
+                Some(format),
+                StreamTrace {
                     id,
                     capture: None,
                     replay: Some(Arc::new(StreamReplay {
-                        events: events.into_boxed_slice(),
+                        events,
                         cursor: AtomicUsize::new(0),
                         failed: Arc::clone(&failed),
+                        _storage: storage,
+                        _pcm: pcm,
                     })),
-                };
-                (id, (format, trace))
-            })
-            .collect();
-        let progress = traces
-            .values()
-            .map(|(_, trace)| Arc::clone(trace.replay.as_ref().expect("replay trace")))
-            .collect();
+                },
+            ))
+        })?;
         Ok(Self {
+            memory: memory.clone(),
             traces,
-            progress,
             failed,
         })
     }
 
     pub(in crate::command_capture) fn failed(&self) -> bool {
-        self.failed.load(Ordering::Relaxed)
+        self.failed.value.load(Ordering::Relaxed)
     }
 
     pub(in crate::command_capture) fn complete(&self) -> bool {
-        self.progress
-            .iter()
-            .all(|replay| replay.cursor.load(Ordering::Relaxed) == replay.events.len())
+        self.traces.iter().all(|(_, trace)| {
+            let replay = trace.replay.as_ref().expect("stream replay trace");
+            replay.cursor.load(Ordering::Relaxed) == replay.events.len()
+        })
     }
 
     pub(in crate::command_capture) fn prepare(
@@ -134,25 +166,31 @@ impl StreamReplayRegistry {
     ) -> Result<StreamingVoiceConsumer, AudioError> {
         let (format, trace) = self
             .traces
-            .remove(&recorded.id)
+            .iter_mut()
+            .find(|(format, _)| format.is_some_and(|format| format.id == recorded.id))
             .ok_or_else(|| super::super::replay::invalid("stream identity already consumed"))?;
-        if format != recorded {
+        if *format != Some(recorded) {
             return Err(super::super::replay::invalid(
                 "stream recipe changed its format",
             ));
         }
         let (_, mut consumer) = crate::voice::stream::streaming_voice_with_capacity(
-            format.sample_rate,
-            format.channels,
-            format.capacity_frames,
-            format.decoded_capacity_frames,
+            recorded.sample_rate,
+            recorded.channels,
+            recorded.capacity_frames,
+            recorded.decoded_capacity_frames,
             None,
-            None,
+            Some(&self.memory),
         )?;
-        consumer.capture_reads(trace);
+        *format = None;
+        consumer.capture_reads(trace.clone());
         Ok(consumer)
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/command_capture/stream_replay_memory.rs"]
+mod memory_tests;
 
 fn register_voice(
     voice: &crate::RecordedPreparedVoice,

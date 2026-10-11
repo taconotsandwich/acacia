@@ -28,9 +28,22 @@ impl ReplayContext {
 }
 
 #[derive(Debug)]
-struct ReplayFailure {
-    value: AtomicBool,
+pub(super) struct ReplayFailure {
+    pub(super) value: AtomicBool,
     _storage: MemoryReservation,
+}
+
+impl ReplayFailure {
+    pub(super) fn new(memory: &crate::AudioMemory) -> Result<Arc<Self>, AudioError> {
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            arc_storage_bytes::<Self>() as u64,
+        )?;
+        Ok(Arc::new(Self {
+            value: AtomicBool::new(false),
+            _storage: storage,
+        }))
+    }
 }
 
 pub(super) struct GraphReplayRegistry {
@@ -281,17 +294,10 @@ impl GraphReplayRegistry {
                 },
             )))
         })?;
-        let storage = memory.reserve(
-            crate::AudioMemoryCategory::Dsp,
-            arc_storage_bytes::<ReplayFailure>() as u64,
-        )?;
         Ok(Self {
             memory: memory.clone(),
             inputs,
-            failed: Arc::new(ReplayFailure {
-                value: AtomicBool::new(false),
-                _storage: storage,
-            }),
+            failed: ReplayFailure::new(memory)?,
         })
     }
 

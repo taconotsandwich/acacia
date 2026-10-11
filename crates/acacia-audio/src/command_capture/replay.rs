@@ -58,6 +58,7 @@ impl AudioCommandReplay {
             &log.commands,
             std::mem::take(&mut log.stream_observations),
             Some(&initial),
+            memory,
         )?;
         let mut config = log.config;
         config.buffer_size = initial.limits.max_frames as u32;

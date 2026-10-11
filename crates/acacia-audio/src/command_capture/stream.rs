@@ -2,7 +2,7 @@ use crate::{AudioCommand, AudioError, StreamingVoiceConsumer};
 use serde::{Deserialize, Serialize};
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+    atomic::{AtomicU64, AtomicUsize, Ordering},
 };
 
 pub(super) mod event;
@@ -100,9 +100,11 @@ pub(crate) struct StreamTrace {
 
 #[derive(Debug)]
 struct StreamReplay {
-    events: Box<[RecordedStreamEvent]>,
+    events: crate::memory::buffer::DspBuffer<RecordedStreamEvent>,
     cursor: AtomicUsize,
-    failed: Arc<AtomicBool>,
+    failed: Arc<super::graph_replay::ReplayFailure>,
+    _storage: crate::memory::MemoryReservation,
+    _pcm: crate::memory::MemoryReservation,
 }
 
 impl StreamTrace {
@@ -137,7 +139,7 @@ impl StreamTrace {
 
     pub(crate) fn fail(&self) {
         if let Some(replay) = &self.replay {
-            replay.failed.store(true, Ordering::Relaxed);
+            replay.failed.value.store(true, Ordering::Relaxed);
         }
     }
 }
