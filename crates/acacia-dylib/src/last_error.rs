@@ -45,7 +45,7 @@ fn get_last_error_impl() -> *const u8 {
     LAST_ERROR.with(|cell| {
         let b = cell.borrow();
         match b.as_ref() {
-            Some(c) => c.as_ptr() as *const u8,
+            Some(c) => c.as_ptr().cast(),
             None => c"".as_ptr().cast(),
         }
     })
