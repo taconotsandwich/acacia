@@ -7,6 +7,7 @@ use crate::AudioError;
 pub struct AudioBankLease {
     pub(super) banks: AudioBanks,
     pub(super) id: AudioBankId,
+    pub(super) _storage: Option<crate::memory::MemoryReservation>,
 }
 
 impl AudioBankLease {
@@ -34,6 +35,7 @@ impl AudioBanks {
         Ok(AudioBankLease {
             banks: self.clone(),
             id,
+            _storage: None,
         })
     }
 }

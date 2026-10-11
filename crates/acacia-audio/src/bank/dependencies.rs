@@ -1,35 +1,44 @@
-use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
-use super::{AudioBankAsset, AudioBankLease, AudioBanks, invalid};
-use crate::AudioError;
+use super::{AudioBankAsset, AudioBankLease, AudioBanks, Registry, invalid, storage::Table};
+use crate::memory::{arc_storage_bytes, buffer::DspBuffer, vector::DspVec};
+use crate::{AudioError, AudioMemoryCategory};
 
 impl AudioBankAsset {
-    pub(super) fn references(&self) -> Vec<&str> {
-        match self {
-            Self::Event(_, event) => event.asset_references(),
-            Self::SourceGraph(_, graph) => graph.asset_references(),
-            Self::Clip(..) | Self::Snapshot(..) => Vec::new(),
-        }
+    pub(super) fn references(&self) -> impl Iterator<Item = &str> {
+        let event = match self {
+            Self::Event(_, event) => Some(event),
+            _ => None,
+        };
+        let graph = match self {
+            Self::SourceGraph(_, graph) => Some(graph),
+            _ => None,
+        };
+        event
+            .into_iter()
+            .flat_map(|event| event.asset_references())
+            .chain(graph.into_iter().flat_map(|graph| graph.asset_references()))
     }
 }
 
 impl AudioBanks {
-    pub(crate) fn retain_references(
+    pub(crate) fn retain_references<'a>(
         &self,
-        references: Vec<&str>,
+        references: impl IntoIterator<Item = &'a str>,
         inherited: &[Arc<AudioBankLease>],
-    ) -> Result<Vec<Arc<AudioBankLease>>, AudioError> {
+    ) -> Result<DspBuffer<Arc<AudioBankLease>>, AudioError> {
         let mut registry = self.lock();
-        let mut pending: Vec<String> = references.into_iter().map(str::to_owned).collect();
-        let mut assets = HashSet::new();
-        let mut banks = BTreeSet::new();
-        while let Some(reference) = pending.pop() {
-            let Some(resolved) = registry.reference(&reference) else {
-                continue;
-            };
-            let (asset, explicit_bank) = resolved?;
-            let resident = &registry.assets[asset.uuid().as_bytes()];
+        let memory = registry.memory.clone();
+        let mut pending = DspVec::default();
+        enqueue(&registry, &mut pending, references)?;
+        let mut assets = Table::default();
+        let mut banks = Table::default();
+        let mut cursor = 0;
+        while cursor < pending.len() {
+            let (asset, explicit_bank) = pending[cursor];
+            cursor += 1;
+            let key = *asset.uuid().as_bytes();
+            let resident = &registry.assets[&key];
             let id = explicit_bank
                 .or_else(|| {
                     inherited
@@ -41,7 +50,7 @@ impl AudioBanks {
                                 .owners
                                 .iter()
                                 .map(|(&id, _)| id)
-                                .find(|id| banks.contains(id))
+                                .find(|id| banks.contains_key(id))
                         })
                         .or_else(|| {
                             resident
@@ -52,18 +61,25 @@ impl AudioBanks {
                         })
                 })
                 .ok_or_else(|| invalid("bank unload is pending"))?;
-            banks.insert(id);
-            if assets.insert(asset) {
-                pending.extend(resident.value.references().into_iter().map(str::to_owned));
+            if !banks.contains_key(&id) {
+                banks
+                    .prepare_insert(&id, &memory)?
+                    .commit(std::iter::once((id, ())));
+            }
+            if !assets.contains_key(&key) {
+                assets
+                    .prepare_insert(&key, &memory)?
+                    .commit(std::iter::once((key, ())));
+                enqueue(&registry, &mut pending, resident.value.references())?;
             }
         }
-        // Validate the entire dependency closure before incrementing anything.
-        // Failure cannot leak leases or drop a lease while holding this lock.
-        for id in &banks {
-            if inherited.iter().any(|lease| lease.bank() == *id) {
+        drop(pending);
+        drop(assets);
+        for (&id, _) in banks.iter() {
+            if inherited.iter().any(|lease| lease.bank() == id) {
                 continue;
             }
-            let bank = registry.bank(*id)?;
+            let bank = registry.bank(id)?;
             if bank.unloading {
                 return Err(invalid("bank unload is pending"));
             }
@@ -71,22 +87,60 @@ impl AudioBanks {
                 return Err(invalid("bank residency lease capacity exhausted"));
             }
         }
-        let mut leases = Vec::with_capacity(banks.len());
-        for id in banks {
-            if let Some(lease) = inherited.iter().find(|lease| lease.bank() == id) {
-                leases.push(Arc::clone(lease));
+        let mut selected = banks.iter();
+        let mut charges = DspBuffer::try_from_fn(banks.len(), &memory, |_| {
+            let (&id, _) = selected.next().expect("selected bank");
+            if inherited.iter().any(|lease| lease.bank() == id) {
+                Ok(None)
             } else {
+                memory
+                    .reserve(
+                        AudioMemoryCategory::Dsp,
+                        arc_storage_bytes::<AudioBankLease>() as u64,
+                    )
+                    .map(Some)
+            }
+        })?;
+        let mut selected = banks.iter();
+        // Reserve the output buffer before this closure runs. Every operation
+        // after the first lease increment is infallible: dropping a partially
+        // constructed lease here would try to lock this same registry again.
+        DspBuffer::try_from_fn(banks.len(), &memory, |index| {
+            let (&id, _) = selected.next().expect("selected bank");
+            if let Some(lease) = inherited.iter().find(|lease| lease.bank() == id) {
+                Ok(Arc::clone(lease))
+            } else {
+                let storage = charges[index].take().expect("admitted lease storage");
                 registry
                     .banks
                     .get_mut(&id)
                     .expect("validated bank")
                     .residency_leases += 1;
-                leases.push(Arc::new(AudioBankLease {
+                Ok(Arc::new(AudioBankLease {
                     banks: self.clone(),
                     id,
-                }));
+                    _storage: Some(storage),
+                }))
             }
-        }
-        Ok(leases)
+        })
     }
 }
+
+fn enqueue<'a>(
+    registry: &Registry,
+    pending: &mut DspVec<(acacia_core::AssetId, Option<super::AudioBankId>)>,
+    references: impl IntoIterator<Item = &'a str>,
+) -> Result<(), AudioError> {
+    for reference in references {
+        if let Some(resolved) = registry.reference(reference) {
+            let resolved = resolved?;
+            let index = pending.len();
+            pending.try_insert_with(index, &registry.memory, || Ok(resolved))?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "../tests/banks/dependency_memory.rs"]
+mod tests;

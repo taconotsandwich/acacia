@@ -8,6 +8,6 @@ pub(super) fn retain(
     banks: &AudioBanks,
     definition: &AudioEventDefinition,
     inherited: &[Arc<AudioBankLease>],
-) -> Result<Vec<Arc<AudioBankLease>>, AudioError> {
+) -> Result<crate::memory::buffer::DspBuffer<Arc<AudioBankLease>>, AudioError> {
     banks.retain_references(definition.asset_references(), inherited)
 }

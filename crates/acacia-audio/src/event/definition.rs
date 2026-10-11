@@ -65,43 +65,51 @@ impl Asset for AudioEventDefinition {
 }
 
 impl AudioEventDefinition {
-    pub fn asset_references(&self) -> Vec<&str> {
-        let mut references: Vec<_> = match &self.instrument {
-            Instrument::Single { clip } => vec![clip.as_str()],
-            Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => {
-                clips.iter().map(String::as_str).collect()
-            }
-            Instrument::Layered { layers } => {
-                layers.iter().map(|layer| layer.clip.as_str()).collect()
-            }
-            Instrument::Nested { event, .. } => vec![event.as_str()],
-            Instrument::Snapshot { snapshot, .. } => vec![snapshot.as_str()],
-            Instrument::Command { command } => command.event().into_iter().collect(),
-            Instrument::Programmer { .. } => Vec::new(),
+    pub fn asset_references(&self) -> impl Iterator<Item = &str> {
+        let single = match &self.instrument {
+            Instrument::Single { clip } => Some(clip.as_str()),
+            Instrument::Nested { event, .. } => Some(event.as_str()),
+            Instrument::Snapshot { snapshot, .. } => Some(snapshot.as_str()),
+            Instrument::Command { command } => command.event(),
+            _ => None,
         };
-        references.extend(
-            self.timeline
-                .actions
-                .iter()
-                .filter_map(|action| action.command.event()),
-        );
-        references.extend(self.timeline.transitions.iter().filter_map(|transition| {
-            transition
-                .instrument
-                .as_ref()
-                .map(|instrument| instrument.clip.as_str())
-        }));
-        #[cfg(feature = "convolution")]
-        for effect in &self.effects {
-            if let crate::EffectDefinition::BuiltIn(crate::DspEffectConfig::ConvolutionReverb {
-                ir,
-                ..
-            }) = &effect.effect
-            {
-                references.push(ir);
+        let clips = match &self.instrument {
+            Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => {
+                clips.as_slice()
             }
-        }
-        references
+            _ => &[],
+        };
+        let layers = match &self.instrument {
+            Instrument::Layered { layers } => layers.as_slice(),
+            _ => &[],
+        };
+        single
+            .into_iter()
+            .chain(clips.iter().map(String::as_str))
+            .chain(layers.iter().map(|layer| layer.clip.as_str()))
+            .chain(
+                self.timeline
+                    .actions
+                    .iter()
+                    .filter_map(|action| action.command.event()),
+            )
+            .chain(self.timeline.transitions.iter().filter_map(|transition| {
+                transition
+                    .instrument
+                    .as_ref()
+                    .map(|instrument| instrument.clip.as_str())
+            }))
+            .chain(
+                self.effects
+                    .iter()
+                    .filter_map(|effect| match &effect.effect {
+                        #[cfg(feature = "convolution")]
+                        crate::EffectDefinition::BuiltIn(
+                            crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                        ) => Some(ir.as_str()),
+                        _ => None,
+                    }),
+            )
     }
 
     /// Asset references used by importers, including per-voice impulse responses.
