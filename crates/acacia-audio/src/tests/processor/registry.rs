@@ -1,5 +1,5 @@
 use super::*;
-use crate::processor::{AudioProcessorKind, AudioProcessors};
+use crate::processor::{AudioProcessorKind, AudioProcessorRegistry};
 use crate::{AudioClip, AudioConfig, AudioState, Fade, MixerEngine, PlayOptions};
 
 #[test]
@@ -8,7 +8,7 @@ fn registration_rejection_retains_context_and_ids_survive_world_restarts() {
     let memory = crate::AudioMemory::default();
     let parameters = parameters();
     let descriptor = descriptor(&counts, &parameters);
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     // SAFETY: the descriptor and its callbacks follow the SDK contract.
     let first = unsafe { registry.register_dsp("gain", &descriptor, &memory) }.unwrap();
     assert_eq!(registry.find("gain"), Some(first));
@@ -23,7 +23,7 @@ fn registration_rejection_retains_context_and_ids_survive_world_restarts() {
     assert_eq!(counts.released.load(Ordering::Relaxed), 1);
 
     let descriptor = super::descriptor(&counts, &parameters);
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     // SAFETY: the descriptor and its callbacks follow the SDK contract.
     let second = unsafe { registry.register_dsp("gain", &descriptor, &memory) }.unwrap();
     assert!(second > first);
@@ -38,7 +38,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     let counts = Arc::new(Counters::default());
     // SAFETY: the descriptor and its callbacks follow the SDK contract.
     let id = unsafe {
@@ -111,7 +111,7 @@ fn spatial_name_conflicts_and_invalid_descriptors_never_take_context_ownership()
     audio
         .register_spatializer("rust", |_| unreachable!())
         .unwrap();
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     let counts = Arc::new(Counters::default());
     let mut descriptor = spatial_descriptor(&counts);
     for name in ["panning", "hrtf", "rust", " ", "bad\0name"] {

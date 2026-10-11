@@ -34,6 +34,7 @@ fn mixer_control_tables_and_owned_names_account_for_retained_allocations() {
     let config = config();
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let state = AudioState::new(sender, &config);
+    state.processors().unwrap();
     let memory = state.memory();
     let baseline = memory.usage(None).reserved_bytes;
     let mut mixer = None;
@@ -76,6 +77,7 @@ fn mixer_control_quota_failure_releases_partial_tables_and_names() {
     let config = config();
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let state = AudioState::new(sender, &config);
+    state.processors().unwrap();
     let memory = state.memory();
     let baseline = memory.usage(None).reserved_bytes;
     let mixer = AudioMixer::new(&state, &config).unwrap();
@@ -121,6 +123,7 @@ fn dropping_mixer_tables_preserves_only_exported_meter_and_layout_storage() {
     let config = config();
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let state = AudioState::new(sender, &config);
+    state.processors().unwrap();
     let memory = state.memory();
     let baseline = memory.usage(None).reserved_bytes;
     let mixer = AudioMixer::new(&state, &config).unwrap();
@@ -140,5 +143,27 @@ fn dropping_mixer_tables_preserves_only_exported_meter_and_layout_storage() {
         operations.deallocated_bytes
     );
     drop(meter);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+}
+
+#[test]
+fn failed_mixer_creation_does_not_publish_a_new_registry() {
+    let config = config();
+    let (sender, _receiver) = crossbeam_channel::bounded(16);
+    let probe = AudioState::new(sender.clone(), &config);
+    let memory = probe.memory();
+    let baseline = memory.usage(None).reserved_bytes;
+    let mixer = AudioMixer::new(&probe, &config).unwrap();
+    let needed = memory.usage(None).reserved_bytes - baseline;
+    drop(mixer);
+    drop(probe);
+    let state = AudioState::new(sender, &config);
+    let memory = state.memory();
+    let baseline = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, baseline + needed - 1).unwrap();
+    assert!(matches!(
+        AudioMixer::new(&state, &config),
+        Err(AudioError::MemoryBudget { .. })
+    ));
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
 }

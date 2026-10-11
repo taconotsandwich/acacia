@@ -1,5 +1,5 @@
 use super::*;
-use crate::processor::{AudioPluginId, AudioProcessor, AudioProcessors};
+use crate::processor::{AudioPluginId, AudioProcessor, AudioProcessorRegistry};
 use crate::{AudioConfig, AudioError, AudioMixer, AudioState, BusId, MixerEngine};
 use std::{
     path::{Path, PathBuf},
@@ -101,7 +101,7 @@ impl Fixture {
 }
 
 fn load(
-    registry: &mut AudioProcessors,
+    registry: &mut AudioProcessorRegistry,
     audio: &mut AudioState,
     path: &Path,
 ) -> Result<AudioPluginId, AudioError> {
@@ -117,10 +117,12 @@ fn inspection_of_loaded_plugin_does_not_retain_library_leases() {
     let (sender, _receiver) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(sender, &config);
     let mixer = AudioMixer::new(&audio, &config).unwrap();
-    let mut registry = AudioProcessors::default();
+    let processors = audio.processors().unwrap().clone();
+    let mut registry = processors.lock();
     let plugin = load(&mut registry, &mut audio, &fixture.path).unwrap();
+    drop(registry);
     let snapshot = crate::AudioInspection::capture(&audio, &mixer, None, None)
-        .with_processors(Some(&registry));
+        .with_processors(Some(&processors));
     let inspected = snapshot.processors.as_ref().unwrap();
     assert_eq!(inspected.plugins[0].id, plugin);
     assert_eq!(inspected.plugins[0].name, "fixture");
@@ -132,7 +134,7 @@ fn inspection_of_loaded_plugin_does_not_retain_library_leases() {
             .iter()
             .all(|factory| factory.live_instances == 0)
     );
-    registry.unload_plugin(&mut audio, plugin).unwrap();
+    processors.lock().unload_plugin(&mut audio, plugin).unwrap();
     assert_eq!(fixture.counts(), [[0, 0, 2, 2]]);
     assert_eq!(
         inspected.plugins[0].path,
@@ -152,7 +154,7 @@ fn missing_shared_dependency_reports_the_loader_error_without_registering_factor
     let fixture = Fixture::new(6);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &AudioConfig::default());
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     let error = load(&mut registry, &mut audio, &fixture.path).unwrap_err();
     assert!(error.to_string().contains("fixture_dependency"), "{error}");
     assert_eq!(registry.iter().len(), 0);
@@ -166,7 +168,7 @@ fn plugin_unload_refuses_factory_leases_and_instances_and_reloads_without_leaks(
     let config = AudioConfig::default();
     let (sender, _receiver) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(sender, &config);
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     for cycle in 0..4 {
         let plugin = load(&mut registry, &mut audio, &fixture.path).unwrap();
         assert_eq!(registry.plugin(plugin).unwrap().name(), "fixture");
@@ -216,7 +218,7 @@ fn queued_and_render_retired_processors_keep_the_library_loaded_until_reclamatio
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(&audio, &config).unwrap();
     let mut engine = MixerEngine::new_from_config(&config);
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     let plugin = load(&mut registry, &mut audio, &fixture.path).unwrap();
     let id = registry.find("gain").unwrap();
     let effect = mixer
@@ -248,7 +250,7 @@ fn incompatible_plugins_and_failed_factories_leave_no_partial_registrations() {
         let fixture = Fixture::new(mode);
         let (sender, _receiver) = crossbeam_channel::bounded(16);
         let mut audio = AudioState::new(sender, &AudioConfig::default());
-        let mut registry = AudioProcessors::default();
+        let mut registry = AudioProcessorRegistry::default();
         assert!(load(&mut registry, &mut audio, &fixture.path).is_err());
         assert_eq!(registry.iter().len(), 0);
         assert_eq!(registry.plugins().len(), 0);
@@ -265,7 +267,7 @@ fn plugin_name_conflicts_preserve_existing_registrations_without_calling_factori
     let fixture = Fixture::new(0);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &AudioConfig::default());
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     let counts = Arc::new(Counters::default());
     // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
     let id = unsafe {
@@ -324,7 +326,8 @@ fn plugin_ffi_loads_queries_and_rejects_unload_until_final_reclaim() {
     let mut world = World::new();
     world.insert_resource(audio);
     world.insert_resource(mixer);
-    world.insert_resource(AudioProcessors::default());
+    let processors = world.resource::<AudioState>().processors().unwrap().clone();
+    world.insert_resource(processors);
     enter_world(&mut world, |_| {
         let mut id = 999;
         assert_eq!(plugin_load(path, Out::null()), StatusCode::InvalidArgument);

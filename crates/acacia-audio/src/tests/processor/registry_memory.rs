@@ -1,5 +1,5 @@
 use super::*;
-use crate::processor::AudioProcessors;
+use crate::processor::AudioProcessorRegistry;
 use crate::{AudioConfig, AudioMemoryCategory, AudioState};
 
 #[test]
@@ -11,7 +11,7 @@ fn processor_registry_storage_is_charged_and_exported_factory_keeps_its_own_leas
     let counts = Arc::new(Counters::default());
     let parameters = parameters();
     let descriptor = descriptor(&counts, &parameters);
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     let mut id = None;
     let operations = measure_memory_operations(|| {
         // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
@@ -40,7 +40,7 @@ fn processor_registry_growth_refuses_before_adopting_context_and_preserves_old_e
     let memory = crate::AudioMemory::default();
     let counts = Arc::new(Counters::default());
     let parameters = parameters();
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     for name in ["one", "two"] {
         let descriptor = descriptor(&counts, &parameters);
         // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
@@ -87,7 +87,7 @@ fn native_spatial_registration_prepares_both_tables_before_context_adoption() {
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
     let counts = Arc::new(Counters::default());
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     let descriptor = spatial_descriptor(&counts);
     let mut id = None;
     let operations = measure_memory_operations(|| {

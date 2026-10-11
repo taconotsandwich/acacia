@@ -89,6 +89,7 @@ pub struct VcaInfo {
 }
 
 pub struct AudioMixer {
+    processors: crate::processor::AudioProcessors,
     memory: crate::AudioMemory,
     #[cfg(feature = "convolution")]
     banks: crate::AudioBanks,
@@ -212,8 +213,11 @@ impl AudioMixer {
                 _name_storage: storage,
             })
         })?;
+        let send_automation =
+            DspBuffer::try_from_fn(layout.sends.len(), &memory, |_| Ok(Default::default()))?;
         #[allow(unused_mut)]
         let mut mixer = Self {
+            processors: state.processors()?.clone(),
             memory: state.memory(),
             #[cfg(feature = "convolution")]
             banks: state.banks().clone(),
@@ -225,9 +229,7 @@ impl AudioMixer {
             clock: state.clock_handle(),
             buses,
             vcas,
-            send_automation: DspBuffer::try_from_fn(layout.sends.len(), &memory, |_| {
-                Ok(Default::default())
-            })?,
+            send_automation,
             layout,
             sender: state.command_sink(),
             resources,
@@ -235,6 +237,10 @@ impl AudioMixer {
         #[cfg(feature = "convolution")]
         mixer.queue_config_impulses(config);
         Ok(mixer)
+    }
+
+    pub fn processors(&self) -> &crate::processor::AudioProcessors {
+        &self.processors
     }
 
     pub fn buses(&self) -> &[BusInfo] {

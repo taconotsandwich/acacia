@@ -3,7 +3,9 @@ mod parameters;
 mod plugin;
 pub use plugin::{AudioPlugin, AudioPluginId};
 mod registry;
-pub use registry::{AudioProcessor, AudioProcessorId, AudioProcessorKind, AudioProcessors};
+pub use registry::{AudioProcessor, AudioProcessorId, AudioProcessorKind, AudioProcessorRegistry};
+mod shared;
+pub use shared::AudioProcessors;
 mod spatializer;
 pub use spatializer::NativeSpatializerFactory;
 #[cfg(all(target_arch = "wasm32", feature = "ffi"))]

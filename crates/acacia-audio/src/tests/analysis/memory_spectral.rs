@@ -182,6 +182,7 @@ fn spectral_replacement_needs_overlap_headroom_and_queue_failure_preserves_the_l
         drop(replacement);
         assert_eq!(memory.usage(None).reserved_bytes, baseline);
         drop(mixer);
+        drop(state);
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
 }

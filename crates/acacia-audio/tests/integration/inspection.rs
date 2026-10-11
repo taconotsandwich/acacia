@@ -17,7 +17,12 @@ fn inspection_ffi_retains_one_snapshot_across_mutation_and_world_destruction() {
     let _guard = TEST_LOCK.lock().unwrap();
     let (mut world, _receiver) = audio_world();
     world.insert_resource(acacia_audio::AudioInput::new());
-    world.insert_resource(acacia_audio::processor::AudioProcessors::default());
+    let processors = world
+        .resource::<acacia_audio::AudioState>()
+        .processors()
+        .unwrap()
+        .clone();
+    world.insert_resource(processors);
     let mut handle = 0;
     let (length, mut bytes) = enter_world(&mut world, |scope| {
         assert_eq!(

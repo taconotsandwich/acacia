@@ -1,7 +1,10 @@
 use super::{status_from_audio_error, value};
 use crate::{
     AudioError, AudioMixer, AudioState, BusId, VoiceId,
-    processor::{AudioProcessor, AudioProcessorId, AudioProcessorKind, AudioProcessors, sdk},
+    processor::{
+        AudioProcessor, AudioProcessorId, AudioProcessorKind, AudioProcessorRegistry,
+        AudioProcessors, sdk,
+    },
 };
 use acacia_scripting_core::{
     FfiAudioEffectHandle, FfiAudioProcessorInfo, StatusCode,
@@ -25,22 +28,27 @@ fn missing() -> StatusCode {
 }
 
 fn read<T>(
-    operation: impl FnOnce(&AudioProcessors) -> Result<T, AudioError>,
+    operation: impl FnOnce(&AudioProcessorRegistry) -> Result<T, AudioError>,
 ) -> Result<T, StatusCode> {
-    read_resource_optional::<AudioProcessors, _>(operation)
+    read_resource_optional::<AudioProcessors, _>(|processors| operation(&processors.lock()))
         .flatten()
         .ok_or_else(missing)?
         .map_err(status_from_audio_error)
 }
 
 fn change<T>(
-    operation: impl FnOnce(&mut AudioProcessors, &mut AudioState) -> Result<T, AudioError>,
+    operation: impl FnOnce(&mut AudioProcessorRegistry, &mut AudioState) -> Result<T, AudioError>,
 ) -> Result<T, StatusCode> {
     write_world(|world| {
         let resources = world.resources();
-        let mut registry = resources.borrow_mut::<AudioProcessors>()?;
+        let processors = resources.borrow::<AudioProcessors>()?;
+        let mut registry = processors.lock();
         let mut audio = resources.borrow_mut::<AudioState>()?;
-        Some(operation(&mut registry, &mut audio))
+        Some(
+            audio
+                .bind_processors(&processors)
+                .and_then(|()| operation(&mut registry, &mut audio)),
+        )
     })
     .flatten()
     .ok_or_else(missing)?
@@ -244,13 +252,16 @@ pub extern "C" fn acacia_audio_bus_add_processor(
     };
     let result = write_world(|world| {
         let resources = world.resources();
-        let registry = resources.borrow::<AudioProcessors>()?;
+        let processors = resources.borrow::<AudioProcessors>()?;
+        let factory = processors
+            .lock()
+            .get(AudioProcessorId(id))
+            .and_then(AudioProcessor::dsp)
+            .cloned();
         let mut mixer = resources.borrow_mut::<AudioMixer>()?;
         Some(
-            registry
-                .get(AudioProcessorId(id))
-                .and_then(AudioProcessor::dsp)
-                .and_then(|factory| mixer.add_native_effect(BusId(bus), factory))
+            factory
+                .and_then(|factory| mixer.add_native_effect(BusId(bus), &factory))
                 .map(Into::into),
         )
     })
@@ -270,12 +281,25 @@ pub extern "C" fn acacia_audio_voice_add_processor(
         Ok(out) => out,
         Err(status) => return status,
     };
-    let result = change(|registry, audio| {
-        registry
+    let result = write_world(|world| {
+        let resources = world.resources();
+        let processors = resources.borrow::<AudioProcessors>()?;
+        let mut audio = resources.borrow_mut::<AudioState>()?;
+        let factory = processors
+            .lock()
             .get(AudioProcessorId(id))
             .and_then(AudioProcessor::dsp)
-            .and_then(|factory| audio.add_native_effect(VoiceId(voice), factory))
-            .map(Into::into)
-    });
+            .cloned();
+        Some(
+            audio
+                .bind_processors(&processors)
+                .and(factory)
+                .and_then(|factory| audio.add_native_effect(VoiceId(voice), &factory))
+                .map(Into::into),
+        )
+    })
+    .flatten()
+    .ok_or_else(missing)
+    .and_then(|result| result.map_err(status_from_audio_error));
     value::write(out, result)
 }

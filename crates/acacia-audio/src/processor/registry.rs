@@ -58,13 +58,12 @@ impl AudioProcessor {
 }
 
 #[derive(Default)]
-pub struct AudioProcessors {
+pub struct AudioProcessorRegistry {
     pub(super) entries: DspVec<(AudioProcessorId, AudioProcessor)>,
     pub(super) plugins: DspVec<(AudioPluginId, AudioPlugin)>,
 }
-impl acacia_ecs::Resource for AudioProcessors {}
 
-impl AudioProcessors {
+impl AudioProcessorRegistry {
     pub fn iter(&self) -> impl ExactSizeIterator<Item = (AudioProcessorId, &AudioProcessor)> {
         self.entries.iter().map(|(id, processor)| (*id, processor))
     }

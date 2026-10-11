@@ -234,30 +234,33 @@ impl AudioInspection {
 
     /// Copy factory metadata without retaining plugin leases or creating processors.
     pub fn with_processors(mut self, processors: Option<&AudioProcessors>) -> Self {
-        self.processors = processors.map(|registry| AudioProcessorsInspection {
-            factories: registry
-                .iter()
-                .map(|(id, processor)| AudioProcessorInspection {
-                    id,
-                    name: processor.name().into(),
-                    kind: processor.kind(),
-                    live_instances: processor.live_instances(),
-                    fault_count: processor.fault_count(),
-                    parameters: match processor {
-                        AudioProcessor::Dsp(factory) => factory.parameters().to_vec(),
-                        AudioProcessor::Spatializer(_) => Vec::new(),
-                    },
-                })
-                .collect(),
-            plugins: registry
-                .plugins()
-                .map(|(id, plugin)| AudioPluginInspection {
-                    id,
-                    name: plugin.name().into(),
-                    path: plugin.path().to_string_lossy().into_owned(),
-                    processors: plugin.processors().collect(),
-                })
-                .collect(),
+        self.processors = processors.map(|processors| {
+            let registry = processors.lock();
+            AudioProcessorsInspection {
+                factories: registry
+                    .iter()
+                    .map(|(id, processor)| AudioProcessorInspection {
+                        id,
+                        name: processor.name().into(),
+                        kind: processor.kind(),
+                        live_instances: processor.live_instances(),
+                        fault_count: processor.fault_count(),
+                        parameters: match processor {
+                            AudioProcessor::Dsp(factory) => factory.parameters().to_vec(),
+                            AudioProcessor::Spatializer(_) => Vec::new(),
+                        },
+                    })
+                    .collect(),
+                plugins: registry
+                    .plugins()
+                    .map(|(id, plugin)| AudioPluginInspection {
+                        id,
+                        name: plugin.name().into(),
+                        path: plugin.path().to_string_lossy().into_owned(),
+                        processors: plugin.processors().collect(),
+                    })
+                    .collect(),
+            }
         });
         self
     }

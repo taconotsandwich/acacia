@@ -78,6 +78,7 @@ pub(crate) struct TrackedVoice {
 }
 
 pub struct AudioState {
+    processors: std::sync::OnceLock<crate::processor::AudioProcessors>,
     banks: crate::AudioBanks,
     reverb_zones: reverb_zones::ReverbZoneRegistry,
     pub(crate) concurrency: crate::event::concurrency::SharedConcurrency,
@@ -295,6 +296,7 @@ impl AudioState {
                 .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES),
         );
         Self {
+            processors: Default::default(),
             command_tx,
             command_capture: Arc::default(),
             banks: crate::AudioBanks::new(
@@ -553,4 +555,5 @@ mod tests;
 
 pub(crate) mod command_sink;
 
+mod processors;
 mod spatializers;

@@ -97,7 +97,8 @@ fn registration_ffi_copies_metadata_and_rejects_without_transferring_context() {
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut world = World::new();
     world.insert_resource(AudioState::new(sender, &config));
-    world.insert_resource(AudioProcessors::default());
+    let processors = world.resource::<AudioState>().processors().unwrap().clone();
+    world.insert_resource(processors);
     let counts = Arc::new(Counters::default());
     let mut parameters = parameters();
     let mut descriptor = descriptor(&counts, &parameters);
@@ -237,7 +238,8 @@ fn registered_processors_render_on_bus_and_voice_after_unregister_and_release_of
         let mut world = World::new();
         world.insert_resource(audio);
         world.insert_resource(mixer);
-        world.insert_resource(AudioProcessors::default());
+        let processors = world.resource::<AudioState>().processors().unwrap().clone();
+        world.insert_resource(processors);
         let counts = Arc::new(Counters::default());
         let parameters = parameters();
         let descriptor = descriptor(&counts, &parameters);
@@ -307,7 +309,7 @@ fn spatial_registration_ffi_requires_resources_and_exports_the_registered_kind()
     let counts = Arc::new(Counters::default());
     let descriptor = spatial_descriptor(&counts);
     let mut world = World::new();
-    world.insert_resource(AudioProcessors::default());
+    world.insert_resource(AudioProcessors::new(&crate::AudioMemory::default()).unwrap());
     let mut id = 999;
     enter_world(&mut world, |_| {
         assert_eq!(
@@ -357,7 +359,8 @@ fn unregister_releases_foreign_context_after_resource_guards_are_gone() {
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut world = World::new();
     world.insert_resource(AudioState::new(sender, &config));
-    world.insert_resource(AudioProcessors::default());
+    let processors = world.resource::<AudioState>().processors().unwrap().clone();
+    world.insert_resource(processors);
     let counts = Arc::new(Counters::default());
     let mut descriptor = descriptor(&counts, &[]);
     // SAFETY: the fixture context was never registered, so it is still ours.

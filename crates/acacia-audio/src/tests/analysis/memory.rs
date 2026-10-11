@@ -130,6 +130,7 @@ fn fixed_tap_admission_and_replacement_roll_back_without_disturbing_the_live_tap
             drop(command);
             assert_eq!(memory.usage(None).reserved_bytes, baseline);
             drop(mixer);
+            drop(state);
             assert_eq!(memory.usage(None).reserved_bytes, 0);
         }
     }

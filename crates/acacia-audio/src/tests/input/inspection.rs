@@ -20,10 +20,10 @@ fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
     use std::sync::atomic::Ordering;
     let counts = Arc::new(test_fixture::Counters::default());
     let parameters = test_fixture::parameters();
-    let mut processors = AudioProcessors::default();
+    let processors = AudioProcessors::new(&crate::AudioMemory::default()).unwrap();
     // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
     let processor = unsafe {
-        processors.register_dsp(
+        processors.lock().register_dsp(
             "test processor",
             &test_fixture::descriptor(&counts, &parameters),
             &crate::AudioMemory::default(),

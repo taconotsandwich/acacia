@@ -192,13 +192,6 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     }
 
     let config = app.world.resource::<AudioConfig>().clone();
-    if app
-        .world
-        .get_resource::<crate::processor::AudioProcessors>()
-        .is_none()
-    {
-        app.add_resource(crate::processor::AudioProcessors::default());
-    }
     let mut effective_config = match app.world.get_resource::<AudioState>() {
         Some(state) if state.runtime_config_is_frozen() => state.runtime_config().clone(),
         _ => config.clone(),
@@ -407,8 +400,14 @@ fn refresh_audio_mixer_state_with_config(world: &mut acacia_ecs::World, config: 
         let Some(state) = world.get_resource::<AudioState>() else {
             return;
         };
+        if let Some(processors) = world.get_resource::<crate::processor::AudioProcessors>() {
+            state
+                .bind_processors(&processors)
+                .expect("shared audio processor registry");
+        }
         AudioMixer::new(&state, config).expect("validated audio mixer controls")
     };
+    world.insert_resource(mixer.processors().clone());
     world.insert_resource(mixer);
 }
 

@@ -51,7 +51,12 @@ fn process(id: u64, command: AudioLiveCommand) -> AudioLiveResponse {
 fn live_update_ffi_reads_do_not_repeat_edits_and_sessions_are_world_owned() {
     let (mut world, receiver) = super::support::audio_world();
     world.insert_resource(acacia_audio::AudioInput::new());
-    world.insert_resource(acacia_audio::processor::AudioProcessors::default());
+    let processors = world
+        .resource::<acacia_audio::AudioState>()
+        .processors()
+        .unwrap()
+        .clone();
+    world.insert_resource(processors);
     let mut handle = 0;
     enter_world(&mut world, |scope| {
         assert_eq!(create(TOKEN, Out::null()), StatusCode::InvalidArgument);

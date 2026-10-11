@@ -1,7 +1,6 @@
 use super::*;
 use acacia_audio::{
-    AudioClip, AudioConfig, AudioMixer, AudioState, PlayOptions, processor::AudioProcessors,
-    testing::MixerEngine,
+    AudioClip, AudioConfig, AudioMixer, AudioState, PlayOptions, testing::MixerEngine,
 };
 use acacia_script_cs::ffi::world_ptr::enter_world;
 use std::{sync::Arc, time::Instant};
@@ -70,7 +69,8 @@ fn managed_audio_processors_render_in_the_native_world_under_gc_pressure() {
         let mut world = World::new();
         world.insert_resource(audio);
         world.insert_resource(mixer);
-        world.insert_resource(AudioProcessors::default());
+        let processors = world.resource::<AudioState>().processors().unwrap().clone();
+        world.insert_resource(processors);
         let render = |engine: &mut MixerEngine, output: &mut [f32; 1024]| {
             for command in receiver.try_iter() {
                 engine.apply_command(command).unwrap();
@@ -166,7 +166,8 @@ fn managed_spatializer_survives_unregister_until_the_voice_is_reclaimed() {
     let mut engine = MixerEngine::new_from_config(&config);
     let mut world = World::new();
     world.insert_resource(audio);
-    world.insert_resource(AudioProcessors::default());
+    let processors = world.resource::<AudioState>().processors().unwrap().clone();
+    world.insert_resource(processors);
     let clip = AudioClip::buffered(
         Arc::from([0.25; 8]),
         config.sample_rate,

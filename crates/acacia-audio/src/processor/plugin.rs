@@ -1,4 +1,4 @@
-use super::{AudioProcessor, AudioProcessorId, AudioProcessors, invalid};
+use super::{AudioProcessor, AudioProcessorId, AudioProcessorRegistry, invalid};
 use crate::{AudioError, AudioState};
 use std::path::{Path, PathBuf};
 
@@ -29,7 +29,7 @@ impl AudioPlugin {
     }
 }
 
-impl AudioProcessors {
+impl AudioProcessorRegistry {
     pub fn plugins(&self) -> impl ExactSizeIterator<Item = (AudioPluginId, &AudioPlugin)> {
         self.plugins.iter().map(|(id, plugin)| (*id, plugin))
     }

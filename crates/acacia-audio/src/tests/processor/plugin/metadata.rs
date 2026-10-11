@@ -9,7 +9,7 @@ fn plugin_metadata_and_library_account_for_all_retained_host_allocations() {
     let mut audio = AudioState::new(sender, &AudioConfig::default());
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     let mut plugin = None;
     let operations = measure_memory_operations(|| {
         plugin = Some(load(&mut registry, &mut audio, &fixture.path).unwrap());
@@ -41,7 +41,7 @@ fn plugin_budget_refusal_precedes_path_copies_and_library_initialization() {
     let mut audio = AudioState::new(sender, &AudioConfig::default());
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     for category in [None, Some(AudioMemoryCategory::Dsp)] {
         memory
             .set_limit(category, memory.usage(category).reserved_bytes)
@@ -68,7 +68,7 @@ fn partial_plugin_metadata_admission_releases_every_prepared_owner() {
     let mut audio = AudioState::new(sender, &AudioConfig::default());
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     let plugin = load(&mut registry, &mut audio, &fixture.path).unwrap();
     let needed = memory.usage(None).reserved_bytes - baseline;
     registry.unload_plugin(&mut audio, plugin).unwrap();
@@ -108,7 +108,7 @@ fn plugin_library_charge_survives_registry_drop_until_the_last_instance_is_destr
     let memory = audio.memory();
     let instance_memory = AudioMemory::default();
     let baseline = memory.usage(None).reserved_bytes;
-    let mut registry = AudioProcessors::default();
+    let mut registry = AudioProcessorRegistry::default();
     load(&mut registry, &mut audio, &fixture.path).unwrap();
     let gain = registry.find("gain").unwrap();
     let position = registry.find("position").unwrap();

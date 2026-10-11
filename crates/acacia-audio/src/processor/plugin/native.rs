@@ -74,7 +74,7 @@ unsafe fn factory(
 /// Loading runs the library's initializers. The library and its callbacks
 /// must satisfy the processor SDK's pointer and lifetime contracts.
 pub(super) unsafe fn load(
-    registry: &mut AudioProcessors,
+    registry: &mut AudioProcessorRegistry,
     audio: &mut AudioState,
     path: &Path,
 ) -> Result<AudioPluginId, AudioError> {

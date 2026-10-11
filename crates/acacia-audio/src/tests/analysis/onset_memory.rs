@@ -113,5 +113,6 @@ fn onset_replacement_preserves_the_live_tap_on_budget_or_queue_failure() {
     drop(replacement);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     drop(mixer);
+    drop(state);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
