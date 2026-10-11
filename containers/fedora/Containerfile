@@ -320,7 +320,8 @@ RUN --mount=type=cache,id=acacia-rustup-miri,target=/var/cache/acacia-rustup,sha
 
 # cargo-mutants, just and kani-verifier, compiled by cargo install into a build
 # cache mount, with crates.io in another; a crate already installed at its pin
-# is not built again. `cargo-kani setup` then unpacks kani's bundle and
+# is not built again, and a crate installed there that none of the three names
+# is uninstalled first. `cargo-kani setup` then unpacks kani's bundle and
 # installs the nightly toolchain the bundle names, into a third mount, unless
 # that bundle is there with its toolchain. The pinned install, the bundle and
 # the nightly are copied out into /out, and the bundle's link to the nightly is
@@ -333,6 +334,9 @@ RUN --mount=type=cache,id=acacia-cargo-registry,target=/root/.cargo/registry,sha
     set -eu \
     && . /tmp/acacia/crates.env \
     && root=/var/cache/acacia-cargo-install \
+    && cargo install --root "$root" --list \
+       | awk '/^[^[:space:]]/ && $1 !~ /^(cargo-mutants|just|kani-verifier)$/ { print $1 }' \
+       | xargs -r cargo uninstall --root "$root" \
     && cargo install --locked --root "$root" --version "$mutants" cargo-mutants \
     && cargo install --locked --root "$root" --version "$just" just \
     && cargo install --locked --root "$root" --version "$kani" kani-verifier \
