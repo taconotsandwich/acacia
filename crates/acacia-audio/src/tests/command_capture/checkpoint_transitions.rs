@@ -90,6 +90,8 @@ fn command_capture_checkpoint_retains_bridge_progress_and_shared_gates() {
             )
             .unwrap(),
         );
+        transition._storage =
+            crate::command::VoiceTransition::reserve(2, 2, &run.audio.memory()).unwrap();
         transition.voices = vec![
             Some(transitions::prepared(90, 0.75, 11)),
             Some(transitions::prepared(91, 0.5, 11)),

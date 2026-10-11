@@ -169,6 +169,7 @@ fn command_capture_checkpoint_keeps_scheduled_and_independent_group_gates_separa
             .collect();
         run.audio
             .try_send(AudioCommand::PlayGroup(crate::command::VoiceGroup {
+                _storage: crate::command::VoiceGroup::reserve(2, &run.audio.memory()).unwrap(),
                 commands,
                 start: gate,
             }))
@@ -238,6 +239,7 @@ fn command_capture_checkpoint_preserves_unprimed_stream_group_members_across_cap
     );
     run.audio
         .try_send(AudioCommand::PlayGroup(crate::command::VoiceGroup {
+            _storage: crate::command::VoiceGroup::reserve(2, &run.audio.memory()).unwrap(),
             commands: vec![
                 Some(groups::oscillator(40, -0.3)),
                 Some(streams::start(41, stream)),

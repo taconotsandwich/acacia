@@ -105,7 +105,10 @@ pub(crate) const MAX_GROUP_VOICES: usize = 16;
 pub struct VoiceGroup {
     pub(crate) commands: Box<[Option<AudioCommand>]>,
     pub(crate) start: Arc<crate::voice::group::GroupStart>,
+    pub(crate) _storage: crate::memory::MemoryReservation,
 }
+
+mod storage;
 
 impl AudioCommand {
     pub(crate) fn route_delivery(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {

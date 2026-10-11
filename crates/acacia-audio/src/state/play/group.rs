@@ -19,6 +19,7 @@ impl AudioState {
         let storage = self
             .tracked_voices
             .prepare_growth(layers.len(), &self.memory())?;
+        let commands_storage = crate::command::VoiceGroup::reserve(layers.len(), &self.memory())?;
         let start = crate::voice::group::GroupStart::new(std::iter::empty(), &self.memory())?;
         let mut prepared = Vec::with_capacity(layers.len());
         for (clip, options) in layers {
@@ -47,6 +48,7 @@ impl AudioState {
             ),
         );
         let group = crate::command::VoiceGroup {
+            _storage: commands_storage,
             start: Arc::clone(&start),
             commands: prepared
                 .iter_mut()

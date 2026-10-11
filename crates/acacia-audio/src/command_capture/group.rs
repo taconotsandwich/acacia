@@ -69,13 +69,15 @@ impl RecordedVoiceGroup {
         context: &mut ReplayContext,
     ) -> Result<AudioCommand, AudioError> {
         self.validate(rate)?;
-        let commands = self
-            .voices
-            .into_iter()
-            .map(|voice| voice.prepare(layout, rate, context).map(Some))
-            .collect::<Result<Box<[_]>, _>>()?;
+        let storage =
+            crate::command::VoiceGroup::reserve(self.voices.len(), &context.graphs.memory)?;
+        let mut commands = Vec::with_capacity(self.voices.len());
+        for voice in self.voices {
+            commands.push(Some(voice.prepare(layout, rate, context)?));
+        }
         Ok(AudioCommand::PlayGroup(crate::command::VoiceGroup {
-            commands,
+            commands: commands.into_boxed_slice(),
+            _storage: storage,
             start: Arc::new(crate::voice::group::GroupStart::replay(
                 self.gate,
                 &context.graphs.memory,

@@ -51,6 +51,7 @@ fn group(
     .into_boxed_slice();
     (
         AudioCommand::PlayGroup(VoiceGroup {
+            _storage: VoiceGroup::reserve(2, &crate::AudioMemory::default()).unwrap(),
             commands,
             start: Arc::clone(&gate),
         }),
@@ -212,6 +213,12 @@ fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() 
     engine
         .apply_command(AudioCommand::TransitionGroup(Box::new(
             crate::command::VoiceTransition {
+                _storage: crate::command::VoiceTransition::reserve(
+                    2,
+                    1,
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap(),
                 voices,
                 old: Box::new([VoiceId(3)]),
                 progress: Arc::new(

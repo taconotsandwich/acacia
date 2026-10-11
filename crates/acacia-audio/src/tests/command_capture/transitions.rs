@@ -55,6 +55,7 @@ pub(super) fn waiting(
     );
     (
         Box::new(VoiceTransition {
+            _storage: VoiceTransition::reserve(1, 1, &crate::AudioMemory::default()).unwrap(),
             voices: vec![Some(prepared(90, 0.75, at))].into_boxed_slice(),
             old: Box::new([old]),
             start,
@@ -241,6 +242,7 @@ fn command_capture_replay_keeps_transition_instrument_readiness_and_pauses_indep
         )
         .unwrap(),
     );
+    transition._storage = VoiceTransition::reserve(2, 2, &run.audio.memory()).unwrap();
     transition.voices =
         vec![Some(prepared(90, 0.75, 11)), Some(prepared(91, 0.5, 11))].into_boxed_slice();
     transition.old = vec![old, VoiceId(91)].into_boxed_slice();

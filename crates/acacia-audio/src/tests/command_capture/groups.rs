@@ -31,6 +31,7 @@ pub(super) fn group(run: &Run) -> (Arc<GroupStart>, Arc<AtomicBool>) {
     );
     run.audio
         .try_send(AudioCommand::PlayGroup(crate::command::VoiceGroup {
+            _storage: crate::command::VoiceGroup::reserve(2, &run.audio.memory()).unwrap(),
             commands: vec![Some(oscillator(40, -0.5)), Some(oscillator(41, 0.5))]
                 .into_boxed_slice(),
             start: Arc::clone(&gate),

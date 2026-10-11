@@ -144,8 +144,10 @@ impl RecordedTransition {
         // Keep the original rejection path: a non-overlapping transition also
         // stops its outgoing voices. An empty replacement forces that same
         // mixer path without rebuilding the rejected resources.
+        let storage = VoiceTransition::reserve(0, self.old.len(), memory)?;
         let start = Arc::new(GroupStart::new(Vec::new(), memory)?);
         Ok(AudioCommand::TransitionGroup(Box::new(VoiceTransition {
+            _storage: storage,
             voices: Box::new([]),
             old: self.old.into_boxed_slice(),
             progress: Arc::new(TransitionProgress::new(
@@ -274,12 +276,14 @@ impl RecordedTransition {
         rate: u32,
         context: &mut super::graph_replay::ReplayContext,
     ) -> Result<Box<VoiceTransition>, AudioError> {
-        let mut voices = self
-            .voices
-            .into_iter()
-            .map(|voice| voice.prepare(layout, rate, context).map(Some))
-            .collect::<Result<Vec<_>, _>>()?;
         let bridge_state = self.checkpoint.and_then(|state| state.bridge);
+        let count = self.voices.len()
+            + usize::from(bridge_state.is_some_and(|state| state.last_sample.is_some()));
+        let storage = VoiceTransition::reserve(count, self.old.len(), &context.graphs.memory)?;
+        let mut voices = Vec::with_capacity(count);
+        for voice in self.voices {
+            voices.push(Some(voice.prepare(layout, rate, context)?));
+        }
         let bridge = self.bridge.map(|bridge| {
             if bridge_state.is_some_and(|state| state.last_sample.is_some()) {
                 voices.insert(bridge.slot, None);
@@ -295,6 +299,7 @@ impl RecordedTransition {
             }
         });
         Ok(Box::new(VoiceTransition {
+            _storage: storage,
             voices: voices.into_boxed_slice(),
             old: self.old.into_boxed_slice(),
             start,

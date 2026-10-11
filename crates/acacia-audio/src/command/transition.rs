@@ -17,6 +17,7 @@ pub struct VoiceTransition {
     pub(crate) bridge: Option<TransitionBridge>,
     pub(crate) rate: u32,
     pub(crate) stopping: bool,
+    pub(crate) _storage: crate::memory::MemoryReservation,
 }
 
 #[derive(Debug)]

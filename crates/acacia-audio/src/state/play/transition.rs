@@ -175,6 +175,9 @@ impl AudioState {
         let storage = self
             .tracked_voices
             .prepare_growth(layers.len(), &self.memory())?;
+        let source_count = old.len() + usize::from(bridge_frames.is_some());
+        let command_storage =
+            crate::command::VoiceTransition::reserve(layers.len(), source_count, &self.memory())?;
         let mut prepared = Vec::with_capacity(layers.len());
         for (clip, options) in layers {
             let mut voice =
@@ -250,9 +253,11 @@ impl AudioState {
                 })
             })
             .transpose()?;
-        let mut sources = old.to_vec();
+        let mut sources = Vec::with_capacity(source_count);
+        sources.extend_from_slice(old);
         sources.extend(bridge.as_ref().map(|bridge| bridge.voice));
         let group = crate::command::VoiceTransition {
+            _storage: command_storage,
             progress: Arc::clone(&progress),
             voices: voices.into_boxed_slice(),
             old: sources.into_boxed_slice(),

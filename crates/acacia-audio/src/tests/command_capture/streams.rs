@@ -134,6 +134,7 @@ fn command_capture_replays_grouped_streams_after_both_producers_are_ready() {
     );
     run.audio
         .try_send(AudioCommand::PlayGroup(crate::command::VoiceGroup {
+            _storage: crate::command::VoiceGroup::reserve(2, &run.audio.memory()).unwrap(),
             commands: vec![Some(start(31, a)), Some(start(32, b))].into_boxed_slice(),
             start: gate,
         }))

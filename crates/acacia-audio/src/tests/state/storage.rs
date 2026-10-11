@@ -181,3 +181,107 @@ fn rejected_transition_restores_sources_and_does_not_retain_table_growth() {
         assert_eq!(memory.usage(None).reserved_bytes, before);
     }
 }
+
+#[test]
+fn grouped_command_budget_refusal_rolls_back_and_retry_releases_queued_storage() {
+    let (mut state, rx, clip) = setup();
+    let memory = state.memory();
+    let before = memory.usage(None).reserved_bytes;
+    let dsp = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
+    let growth = state.tracked_voices.prepare_growth(2, &memory).unwrap();
+    let preparing = memory.usage(None).reserved_bytes - before;
+    drop(growth);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), dsp + preparing)
+        .unwrap();
+    let layers = [
+        (&clip, PlayOptions::default()),
+        (&clip, PlayOptions::default()),
+    ];
+    let bytes = (2 * size_of::<Option<AudioCommand>>()) as u64;
+    assert!(matches!(
+        state.play_event_group(&layers, false, Default::default()),
+        Err(AudioError::MemoryBudget { requested, available: 0, .. }) if requested == bytes
+    ));
+    assert!(rx.is_empty());
+    assert_eq!(state.voice_pool.virtual_count(), 0);
+    assert_eq!(memory.usage(None).reserved_bytes, before);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
+        .unwrap();
+    let (voices, gate) = state
+        .play_event_group(&layers, false, Default::default())
+        .unwrap();
+    assert_eq!(voices.len(), 2);
+    let command = rx.try_recv().unwrap();
+    drop((state, clip, gate, rx));
+    assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes >= bytes);
+    drop(command);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn transition_payload_budget_failure_restores_sources_and_retry_keeps_storage_until_release() {
+    for bridge_frames in [None, Some(64)] {
+        let (mut state, rx, clip) = setup();
+        let layers = [
+            (&clip, PlayOptions::default()),
+            (&clip, PlayOptions::default()),
+        ];
+        let (old, gate) = state
+            .play_event_group(&layers, false, Default::default())
+            .unwrap();
+        drop((rx.try_recv().unwrap(), gate));
+        let memory = state.memory();
+        let before = memory.usage(None).reserved_bytes;
+        let dsp = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
+        let checkpoint = state.voice_pool.checkpoint().unwrap();
+        let growth = state.tracked_voices.prepare_growth(2, &memory).unwrap();
+        let preparing = memory.usage(None).reserved_bytes - before;
+        drop((checkpoint, growth));
+        memory
+            .set_limit(Some(AudioMemoryCategory::Dsp), dsp + preparing)
+            .unwrap();
+        let bytes = (size_of::<crate::command::VoiceTransition>()
+            + 2 * size_of::<Option<crate::mixer::state::ActiveVoice>>()
+            + (old.len() + usize::from(bridge_frames.is_some())) * size_of::<VoiceId>())
+            as u64;
+        let transition = |state: &mut AudioState| {
+            state.transition_event_group(
+                &old,
+                &layers,
+                false,
+                false,
+                Fade::linear(0.01),
+                Default::default(),
+                crate::TransitionLatePolicy::WaitForReady,
+                false,
+                bridge_frames,
+            )
+        };
+        assert!(matches!(
+            transition(&mut state),
+            Err(AudioError::MemoryBudget { requested, available: 0, .. }) if requested == bytes
+        ));
+        assert!(rx.is_empty());
+        assert_eq!(state.voice_pool.virtual_count(), 2);
+        assert_eq!(state.tracked_voices.len(), 2);
+        for &id in &old {
+            assert_eq!(
+                state.voice_state(id),
+                crate::voice::source::VoiceState::Playing
+            );
+        }
+        assert_eq!(memory.usage(None).reserved_bytes, before);
+        memory
+            .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
+            .unwrap();
+        let (ids, progress) = transition(&mut state).unwrap();
+        assert_eq!(ids.len(), 2);
+        let command = rx.try_recv().unwrap();
+        drop((state, clip, progress, rx));
+        assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes >= bytes);
+        drop(command);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+}

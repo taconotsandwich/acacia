@@ -40,6 +40,7 @@ pub(super) fn transition(
     )
     .unwrap();
     Box::new(VoiceTransition {
+        _storage: VoiceTransition::reserve(1, 1, &crate::AudioMemory::default()).unwrap(),
         voices: vec![Some(voice)].into_boxed_slice(),
         old: Box::new([old]),
         progress: Arc::new(

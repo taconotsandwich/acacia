@@ -506,6 +506,7 @@ fn command_capture_replay_keeps_grouped_graph_inputs_waiting_for_the_group() {
     );
     run.audio
         .try_send(AudioCommand::PlayGroup(crate::command::VoiceGroup {
+            _storage: crate::command::VoiceGroup::reserve(1, &run.audio.memory()).unwrap(),
             commands: vec![Some(AudioCommand::PlaySourceGraph {
                 voice_id: VoiceId(91),
                 start: VoiceStart::default(),

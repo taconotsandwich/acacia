@@ -10,6 +10,8 @@ fn command_capture_checkpoint_retimes_and_freezes_shared_transition_deadlines() 
     let old = transitions::old_voice(&mut run);
     let (mut transition, ready, _) =
         transitions::waiting(old, 320, false, TransitionLatePolicy::WaitForReady);
+    transition._storage =
+        crate::command::VoiceTransition::reserve(2, 1, &run.audio.memory()).unwrap();
     transition.voices = vec![
         Some(transitions::prepared(90, 0.5, 320)),
         Some(transitions::prepared(91, 0.7, 320)),
@@ -225,6 +227,8 @@ fn command_capture_checkpoint_preserves_superseding_transitions_and_capacity_rej
         run.render(17);
         let (mut rejected, _, _) =
             transitions::waiting(old, 200, overlap, TransitionLatePolicy::WaitForReady);
+        rejected._storage =
+            crate::command::VoiceTransition::reserve(2, 1, &run.audio.memory()).unwrap();
         rejected.voices = vec![
             Some(transitions::prepared(94, 0.4, 200)),
             Some(transitions::prepared(95, 0.6, 200)),
