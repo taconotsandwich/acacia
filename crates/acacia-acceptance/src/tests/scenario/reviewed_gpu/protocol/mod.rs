@@ -30,26 +30,31 @@ fn decoder_rejects_noncanonical_and_wrong_case_results() {
         .contains("returned QuadrantReadback"));
 }
 
-fn fixture_artifact() -> GpuWorkerArtifact {
-    use acacia_gpu::DeviceClass;
+#[test]
+fn identity_leaves_out_the_adapter_enumeration_index() {
+    assert_eq!(identity(0), identity(1));
+}
 
-    let identity =
-        super::super::GpuIdentityArtifact::from_facts(&crate::CapabilityProbeFacts::Gpu {
-            backend_id: 1,
-            backend_name: "fixture-backend".to_owned(),
-            adapter_backend_index: 0,
-            adapter_name: "fixture-adapter".to_owned(),
-            device_class: DeviceClass::Integrated,
-            vendor_id: None,
-            device_id: None,
-            driver: None,
-            selection_attempt_count: 1,
-        })
-        .unwrap();
+fn identity(adapter_backend_index: u32) -> super::super::GpuIdentityArtifact {
+    super::super::GpuIdentityArtifact::from_facts(&crate::CapabilityProbeFacts::Gpu {
+        backend_id: 1,
+        backend_name: "fixture-backend".to_owned(),
+        adapter_backend_index,
+        adapter_name: "fixture-adapter".to_owned(),
+        device_class: acacia_gpu::DeviceClass::Integrated,
+        vendor_id: None,
+        device_id: None,
+        driver: None,
+        selection_attempt_count: 1,
+    })
+    .unwrap()
+}
+
+fn fixture_artifact() -> GpuWorkerArtifact {
     GpuWorkerArtifact::new(
         GpuWorkerCase::QuadrantReadback,
         "gpu-device".to_owned(),
-        identity,
+        identity(0),
         super::super::GpuWorkerResult::QuadrantReadback {
             observation: crate::QuadrantReadbackObservation {
                 tight: projection(),

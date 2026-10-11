@@ -43,7 +43,6 @@ impl GpuWorkerCase {
 pub(in crate::scenario) struct GpuIdentityArtifact {
     backend_id: u64,
     backend_name: String,
-    adapter_backend_index: u32,
     adapter_name: String,
     device_class: DeviceClass,
     vendor_id: Option<u32>,
@@ -57,7 +56,10 @@ impl GpuIdentityArtifact {
         let CapabilityProbeFacts::Gpu {
             backend_id,
             backend_name,
-            adapter_backend_index,
+            // The enumeration index is per process: Mesa's device-select layer
+            // orders Vulkan devices by the display environment, which the
+            // worker does not inherit.
+            adapter_backend_index: _,
             adapter_name,
             device_class,
             vendor_id,
@@ -71,7 +73,6 @@ impl GpuIdentityArtifact {
         let identity = Self {
             backend_id: *backend_id,
             backend_name: backend_name.clone(),
-            adapter_backend_index: *adapter_backend_index,
             adapter_name: adapter_name.clone(),
             device_class: *device_class,
             vendor_id: *vendor_id,
