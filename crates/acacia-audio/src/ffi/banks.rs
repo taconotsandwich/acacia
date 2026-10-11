@@ -294,7 +294,7 @@ pub unsafe extern "C" fn acacia_audio_bank_load_file(
             banks.load_clip(
                 AudioBankId(id),
                 name,
-                crate::stream::source::StreamSource::Path(path.into()),
+                crate::stream::source::StreamSource::Path(std::path::Path::new(path).into()),
                 options,
             )
         })

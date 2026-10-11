@@ -266,6 +266,12 @@ fn metadata_preparation_accounts_for_its_entire_build_and_reuses_admission_at_th
         16.0 / 48_000.0,
     );
     source.metadata = result.unwrap();
+    let AudioClipData::Streaming { path, .. } = &source.data else {
+        unreachable!()
+    };
+    let prepared = memory.prepare_path(path).unwrap().unwrap();
+    memory.finish_path(prepared);
+    let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     let operations = measure_memory_operations(|| memory.admit([&source]).unwrap());
     assert_eq!(operations, MemoryOperations::default());

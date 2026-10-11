@@ -24,12 +24,21 @@ fn sample_registry_accounts_for_tables_while_deduplicating_shared_payloads() {
     let operations =
         measure_memory_operations(|| memory.admit([&clip, &cloned, &encoded]).unwrap());
     let table = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
+    let AudioClipData::Streaming {
+        path: encoded_path, ..
+    } = &encoded.data
+    else {
+        unreachable!()
+    };
+    let path_bytes = path::storage_bytes(encoded_path).unwrap();
+    let pcm_metadata = clip.metadata.storage_bytes().unwrap() + 2 * size_of::<Record>() as u64;
     assert!(table > 0);
     assert_eq!(
         table,
         operations.allocated_bytes - operations.deallocated_bytes
             + clip.metadata.storage_bytes().unwrap()
             + encoded.metadata.storage_bytes().unwrap()
+            + path_bytes
     );
     assert_eq!(memory.samples().pcm_bytes, 64);
     assert_eq!(memory.samples().encoded_bytes, 8);
@@ -47,7 +56,7 @@ fn sample_registry_accounts_for_tables_while_deduplicating_shared_payloads() {
     assert_eq!(memory.samples().encoded_bytes, 8);
     assert_eq!(
         memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
-        table / 2
+        table - pcm_metadata
     );
     drop(encoded);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

@@ -119,7 +119,7 @@ fn opus_matches_libopus_across_rates_channels_frames_and_seeks() {
             &reference,
         );
         let expected = read_pcm(&reference);
-        let source = StreamSource::Path(encoded);
+        let source = StreamSource::Path(encoded.into());
         let mut decoder = OpusDecoder::from_source(source.clone()).unwrap();
         let mut actual = Vec::new();
         let mut chunk = vec![0.0; 997 * usize::from(channels)];
@@ -201,7 +201,7 @@ fn measure_flac_seek(rate: u32, channels: u16) {
     let (steady, _) = driver
         .open(StreamOpen {
             memory: crate::AudioMemory::default(),
-            source: StreamSource::Path(steady_clip),
+            source: StreamSource::Path(steady_clip.into()),
             codec: AudioCodec::Wav,
             source_rate: 48_000,
             channels: 2,
@@ -227,7 +227,7 @@ fn measure_flac_seek(rate: u32, channels: u16) {
     let (seeked, _) = driver
         .open(StreamOpen {
             memory: crate::AudioMemory::default(),
-            source: StreamSource::Path(long_clip),
+            source: StreamSource::Path(long_clip.into()),
             codec: AudioCodec::Flac,
             source_rate: rate,
             channels,
@@ -301,7 +301,8 @@ fn flac_matches_reference_across_depths_rates_channels_and_seeks() {
         );
         let expected = read_pcm(&reference);
         let mut decoder =
-            SymphoniaDecoder::from_source(AudioCodec::Flac, StreamSource::Path(encoded)).unwrap();
+            SymphoniaDecoder::from_source(AudioCodec::Flac, StreamSource::Path(encoded.into()))
+                .unwrap();
         assert_eq!(decoder.sample_rate(), rate);
         assert_eq!(decoder.channels(), channels);
         let total = expected.len() / usize::from(channels);
@@ -386,7 +387,7 @@ fn mp3_matches_ffmpeg_across_rates_channels_gapless_modes_and_seeks() {
                 "{rate} Hz, {channels} channels, VBR {vbr}, Xing {xing}"
             );
             let mut decoder =
-                SymphoniaDecoder::from_source(AudioCodec::Mp3, StreamSource::Path(encoded))
+                SymphoniaDecoder::from_source(AudioCodec::Mp3, StreamSource::Path(encoded.into()))
                     .unwrap();
             let mut actual = vec![0.0; expected.len()];
             assert_eq!(decoder.decode(&mut actual, total).unwrap(), total);

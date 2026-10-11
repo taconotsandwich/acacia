@@ -4,9 +4,11 @@ use crate::{AudioClip, AudioClipData, AudioError};
 
 mod export;
 mod metadata;
+mod path;
 mod records;
 pub(crate) use export::ExportRecords;
 pub(crate) use metadata::MetadataPreparation;
+pub(crate) use path::PathPreparation;
 use records::Record;
 use records::Records;
 
@@ -35,6 +37,7 @@ enum Payload {
     Pcm(Weak<[f32]>),
     Encoded(Weak<[u8]>),
     Metadata(Weak<crate::AudioClipMetadata>),
+    Path(Weak<std::path::Path>),
 }
 
 impl Payload {
@@ -56,13 +59,14 @@ impl Payload {
             Self::Pcm(value) => (0, value.as_ptr().cast::<f32>() as usize),
             Self::Encoded(value) => (1, value.as_ptr().cast::<u8>() as usize),
             Self::Metadata(value) => (2, value.as_ptr() as usize),
+            Self::Path(value) => (3, value.as_ptr().cast::<u8>() as usize),
         }
     }
 
     fn category(&self) -> crate::AudioMemoryCategory {
         match self {
             Self::Pcm(_) | Self::Encoded(_) => crate::AudioMemoryCategory::Samples,
-            Self::Metadata(_) => crate::AudioMemoryCategory::Dsp,
+            Self::Metadata(_) | Self::Path(_) => crate::AudioMemoryCategory::Dsp,
         }
     }
 
@@ -71,6 +75,7 @@ impl Payload {
             Self::Pcm(value) => value.strong_count() != 0,
             Self::Encoded(value) => value.strong_count() != 0,
             Self::Metadata(value) => value.strong_count() != 0,
+            Self::Path(value) => value.strong_count() != 0,
         }
     }
 }
@@ -132,7 +137,7 @@ impl SampleMemory {
             match allocation.payload {
                 Payload::Pcm(_) => result.pcm_bytes += allocation.bytes,
                 Payload::Encoded(_) => result.encoded_bytes += allocation.bytes,
-                Payload::Metadata(_) => {}
+                Payload::Metadata(_) | Payload::Path(_) => {}
             }
         }
         result
@@ -155,13 +160,21 @@ impl SampleMemory {
         self.collect();
         let mut pending = Records::default();
         for clip in clips {
+            let path = match &clip.data {
+                AudioClipData::Streaming { path, .. } => Some((
+                    Payload::Path(Arc::downgrade(path)),
+                    path::storage_bytes(path)?,
+                )),
+                _ => None,
+            };
             let records = Payload::from_clip(clip)
                 .map(|payload| (payload, clip.sample_bytes()))
                 .into_iter()
                 .chain(std::iter::once((
                     Payload::Metadata(Arc::downgrade(&clip.metadata)),
                     clip.metadata.storage_bytes()?,
-                )));
+                )))
+                .chain(path);
             for (payload, bytes) in records {
                 if self.allocations.contains(&payload) || pending.contains(&payload) {
                     continue;
@@ -218,6 +231,10 @@ impl SampleMemory {
 #[cfg(test)]
 #[path = "../tests/bank/clip_metadata.rs"]
 mod metadata_tests;
+
+#[cfg(test)]
+#[path = "../tests/bank/stream_paths.rs"]
+mod path_tests;
 
 #[cfg(test)]
 #[path = "../tests/bank/sample_registry.rs"]

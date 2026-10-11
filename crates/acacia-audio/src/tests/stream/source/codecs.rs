@@ -32,9 +32,10 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     std::fs::write(file.path(), bytes).unwrap();
     let scope = IoMeasure::start();
     let budget = crate::AudioMemory::default();
+    let path: Arc<std::path::Path> = file.path().into();
     let prepared = PreparedDecoder::new(
         codec,
-        StreamSource::Path(file.path().into()),
+        StreamSource::Path(path.clone()),
         Some((memory.sample_rate(), memory.channels())),
         Some(&budget),
     )
@@ -93,6 +94,7 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     }
     assert_eq!(budget.usage(None).rejected_allocations, 0);
     drop(decoder);
+    drop(path);
     assert!(budget.usage(None).reserved_bytes > 0);
     drop(limit);
     assert_eq!(budget.usage(None).reserved_bytes, 0);

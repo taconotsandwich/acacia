@@ -352,9 +352,14 @@ fn release_decoder_capacity_is_admitted_before_queueing_the_body() {
     let reader = memory
         .usage(Some(crate::AudioMemoryCategory::Streams))
         .reserved_bytes;
+    let path_storage = memory
+        .usage(Some(crate::AudioMemoryCategory::Dsp))
+        .reserved_bytes;
     drop(prepared);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    memory.set_limit(None, rings + reader).unwrap();
+    memory
+        .set_limit(None, rings + reader + path_storage)
+        .unwrap();
     assert!(matches!(
         driver.open(request()),
         Err(AudioError::MemoryBudget { .. })
@@ -363,7 +368,7 @@ fn release_decoder_capacity_is_admitted_before_queueing_the_body() {
     assert_eq!(driver.count.load(Ordering::Acquire), 0);
     assert!(driver.shared.state.lock().unwrap().receiver.is_empty());
     memory
-        .set_limit(None, rings + 2 * reader + 2 * 1024 * 4)
+        .set_limit(None, rings + 2 * reader + path_storage + 2 * 1024 * 4)
         .unwrap();
     let consumers = driver.open(request()).unwrap();
     driver.shutdown();

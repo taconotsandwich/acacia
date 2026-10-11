@@ -343,6 +343,17 @@ impl AudioMemory {
         })
     }
 
+    pub(crate) fn prepare_path(
+        &self,
+        path: &Arc<std::path::Path>,
+    ) -> Result<Option<crate::bank::memory::PathPreparation>, AudioError> {
+        self.lock().prepare_path(path)
+    }
+
+    pub(crate) fn finish_path(&self, prepared: crate::bank::memory::PathPreparation) {
+        self.lock().finish_path(prepared);
+    }
+
     pub(crate) fn admit<'a>(
         &self,
         clips: impl IntoIterator<Item = &'a crate::AudioClip>,

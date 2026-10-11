@@ -8,7 +8,7 @@ fn chunk_bytes() -> u32 {
 #[test]
 fn reader_budget_rejects_before_io_and_failed_open_releases_capacity() {
     let directory = tempfile::tempdir().unwrap();
-    let missing = StreamSource::Path(directory.path().join("missing.wav"));
+    let missing = StreamSource::Path(directory.path().join("missing.wav").into());
     let memory = AudioMemory::default();
     let prepared = PreparedDecoder::new(
         AudioCodec::Wav,
@@ -20,6 +20,8 @@ fn reader_budget_rejects_before_io_and_failed_open_releases_capacity() {
     let required = memory.usage(None).reserved_bytes;
     assert!(required > FILE_BUFFER_BYTES as u64);
     drop(prepared);
+    let path_storage = memory.usage(None).reserved_bytes;
+    assert!(path_storage > 0);
     memory.set_limit(None, required - 1).unwrap();
     let source = missing.clone();
     let refused = measure_memory_operations(|| {
@@ -29,7 +31,7 @@ fn reader_budget_rejects_before_io_and_failed_open_releases_capacity() {
         ));
     });
     assert_eq!(refused.allocations, 0);
-    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert_eq!(memory.usage(None).reserved_bytes, path_storage);
     memory.set_limit(None, required).unwrap();
     let prepared =
         PreparedDecoder::new(AudioCodec::Wav, missing, Some((48_000, 1)), Some(&memory)).unwrap();
@@ -43,7 +45,7 @@ fn dropping_a_prepared_decoder_releases_its_unopened_reader_capacity() {
     let memory = AudioMemory::default();
     let prepared = PreparedDecoder::new(
         AudioCodec::Wav,
-        StreamSource::Path("unopened.wav".into()),
+        StreamSource::Path(std::path::Path::new("unopened.wav").into()),
         Some((48_000, 1)),
         Some(&memory),
     )
@@ -106,6 +108,11 @@ fn wav_decoder_objects_match_live_allocations_and_admit_before_open() {
     for source in sources {
         let memory = AudioMemory::default();
         assert_eq!(memory.usage(None).reserved_bytes, 0);
+        if let StreamSource::Path(path) = &source {
+            let prepared = memory.prepare_path(path).unwrap().unwrap();
+            memory.finish_path(prepared);
+        }
+        let path_storage = memory.usage(None).reserved_bytes;
         let mut decoder = None;
         let created = measure_memory_operations(|| {
             decoder = Some(
@@ -123,8 +130,9 @@ fn wav_decoder_objects_match_live_allocations_and_admit_before_open() {
         let mut decoder = decoder.unwrap();
         let retained = created.allocated_bytes - created.deallocated_bytes;
         assert!(retained > 0);
-        assert_eq!(memory.usage(None).reserved_bytes, retained);
+        assert_eq!(memory.usage(None).reserved_bytes, retained + path_storage);
         let required = memory.usage(None).peak_bytes;
+        let required_streams = memory.usage(Some(AudioMemoryCategory::Streams)).peak_bytes;
         let mut samples = [0.0; 2];
         let rendered = measure_memory_operations(|| {
             assert_eq!(decoder.decode(&mut samples, 2).unwrap(), 2);
@@ -135,9 +143,14 @@ fn wav_decoder_objects_match_live_allocations_and_admit_before_open() {
         });
         assert_eq!(rendered, MemoryOperations::default());
         drop(decoder);
-        assert_eq!(memory.usage(None).reserved_bytes, 0);
+        assert_eq!(memory.usage(None).reserved_bytes, path_storage);
 
         for category in [None, Some(AudioMemoryCategory::Streams)] {
+            let required = if category.is_some() {
+                required_streams
+            } else {
+                required
+            };
             memory.set_limit(category, required - 1).unwrap();
             let refused_source = source.clone();
             let refused = measure_memory_operations(|| {
@@ -152,7 +165,7 @@ fn wav_decoder_objects_match_live_allocations_and_admit_before_open() {
                 ));
             });
             assert_eq!(refused.allocations, 0);
-            assert_eq!(memory.usage(None).reserved_bytes, 0);
+            assert_eq!(memory.usage(None).reserved_bytes, path_storage);
             memory.set_limit(category, required).unwrap();
             let decoder = PreparedDecoder::new(
                 AudioCodec::Wav,
@@ -163,10 +176,12 @@ fn wav_decoder_objects_match_live_allocations_and_admit_before_open() {
             .unwrap()
             .open(chunk_bytes())
             .unwrap();
-            assert_eq!(memory.usage(None).reserved_bytes, retained);
+            assert_eq!(memory.usage(None).reserved_bytes, retained + path_storage);
             drop(decoder);
-            assert_eq!(memory.usage(None).reserved_bytes, 0);
+            assert_eq!(memory.usage(None).reserved_bytes, path_storage);
             memory.set_limit(category, u64::MAX).unwrap();
         }
+        drop(source);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
 }

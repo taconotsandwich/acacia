@@ -175,5 +175,13 @@ fn offline_decoder_admission_precedes_open_and_failed_open_releases_working_memo
         .set_limit(Some(AudioMemoryCategory::Streams), u64::MAX)
         .unwrap();
     assert!(AudioClipAnalysis::new(&source, &Default::default(), &memory).is_err());
+    assert_eq!(
+        memory
+            .usage(Some(AudioMemoryCategory::Streams))
+            .reserved_bytes,
+        0
+    );
+    assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
+    drop(source);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

@@ -60,10 +60,19 @@ impl PreparedDecoder {
             |(_, channels)| usize::from(channels),
         );
         let bytes = working_bytes(codec, &source, channels);
+        let path = match (memory, &source) {
+            (Some(memory), StreamSource::Path(path)) => memory.prepare_path(path)?,
+            _ => None,
+        };
         let reservation = memory
             .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
             .transpose()?;
         let limit = ReadLimit::new(super::super::buffers::default_read_chunk_bytes(), memory)?;
+        if let Some(path) = path {
+            memory
+                .expect("path admission has a memory owner")
+                .finish_path(path);
+        }
         let mut source = DecoderSource::new(source, limit);
         if let Some((sample_rate, channels)) = format {
             source = source.with_format(sample_rate, channels);

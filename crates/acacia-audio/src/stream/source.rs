@@ -1,7 +1,7 @@
 #[cfg(any(feature = "vorbis", feature = "opus"))]
 use std::io::SeekFrom;
 use std::io::{BufReader, Cursor, Read, Seek};
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::Arc;
 
 use crate::error::AudioError;
@@ -18,7 +18,7 @@ pub type StreamReader = Box<dyn ReadSeek>;
 #[derive(Clone, Debug)]
 pub enum StreamSource {
     Bytes(Arc<[u8]>),
-    Path(PathBuf),
+    Path(Arc<Path>),
 }
 
 mod limit;

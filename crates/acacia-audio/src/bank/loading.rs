@@ -89,7 +89,7 @@ impl Registry {
                     encoded: None,
                 },
                 StreamSource::Bytes(bytes) => crate::AudioClipData::Streaming {
-                    path: Default::default(),
+                    path: std::path::Path::new("").into(),
                     codec: options.codec,
                     encoded: Some(Arc::clone(bytes)),
                 },

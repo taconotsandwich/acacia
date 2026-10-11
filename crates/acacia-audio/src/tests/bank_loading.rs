@@ -161,7 +161,7 @@ fn bank_loading_streams_reuse_encoded_storage_and_disk_streams_need_no_sample_bu
     disk.memory()
         .set_limit(Some(crate::AudioMemoryCategory::Samples), 0)
         .unwrap();
-    disk.load_clip(id, "tone", StreamSource::Path(path), options)
+    disk.load_clip(id, "tone", StreamSource::Path(path.into()), options)
         .unwrap();
     assert_eq!(disk.memory().samples().resident_bytes(), 0);
     let clip = disk.asset::<AudioClip>(id, "tone").unwrap().get().unwrap();
@@ -299,7 +299,7 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
     let path = directory.path().join("file.wav");
     let prepared = crate::stream::decoder::storage::PreparedDecoder::new(
         options.codec,
-        StreamSource::Path(path.clone()),
+        StreamSource::Path(path.clone().into()),
         None,
         Some(&memory),
     )
@@ -309,7 +309,7 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory.set_limit(category, reader - 1).unwrap();
     assert!(matches!(
-        banks.load_clip(id, "clip", StreamSource::Path(path.clone()), options),
+        banks.load_clip(id, "clip", StreamSource::Path(path.clone().into()), options),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
@@ -318,7 +318,7 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
     memory.set_limit(category, reader).unwrap();
     std::fs::write(&path, wave()).unwrap();
     banks
-        .load_clip(id, "clip", StreamSource::Path(path.clone()), options)
+        .load_clip(id, "clip", StreamSource::Path(path.clone().into()), options)
         .unwrap();
     let clip = banks.asset::<AudioClip>(id, "clip").unwrap().get().unwrap();
     assert_eq!(clip.metadata.cues[0].frame, 2);
@@ -338,7 +338,7 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
     std::fs::write(&path, bytes).unwrap();
     assert!(
         banks
-            .load_clip(id, "bad", StreamSource::Path(path), options)
+            .load_clip(id, "bad", StreamSource::Path(path.into()), options)
             .is_err()
     );
     assert!(banks.asset_names(id).unwrap().is_empty());

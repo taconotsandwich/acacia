@@ -1,6 +1,6 @@
 use acacia_core::{Asset, Resource};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 mod generated;
@@ -30,7 +30,7 @@ pub enum AudioClipLoadType {
 pub enum AudioClipData {
     Buffer(Arc<[f32]>),
     Streaming {
-        path: PathBuf,
+        path: Arc<Path>,
         codec: AudioCodec,
         encoded: Option<Arc<[u8]>>,
     },
@@ -156,7 +156,7 @@ impl AudioClip {
             metadata: Default::default(),
             load_type: AudioClipLoadType::Streaming,
             data: AudioClipData::Streaming {
-                path,
+                path: path.into(),
                 codec,
                 encoded: None,
             },
@@ -180,7 +180,7 @@ impl AudioClip {
             metadata: Default::default(),
             load_type: AudioClipLoadType::Streaming,
             data: AudioClipData::Streaming {
-                path,
+                path: path.into(),
                 codec,
                 encoded: Some(encoded),
             },

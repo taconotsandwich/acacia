@@ -23,7 +23,7 @@ fn file_and_memory_streams_decode_incrementally_and_seek_exactly() {
     let path =
         std::env::temp_dir().join(format!("acacia-vorbis-{}.ogg", acacia_core::AssetId::new()));
     std::fs::write(&path, bytes).unwrap();
-    let mut file = VorbisDecoder::from_source(StreamSource::Path(path.clone())).unwrap();
+    let mut file = VorbisDecoder::from_source(StreamSource::Path(path.clone().into())).unwrap();
     let mut actual = Vec::new();
     let mut chunk = [0.0; 194];
     loop {

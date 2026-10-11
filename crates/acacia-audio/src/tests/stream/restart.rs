@@ -46,7 +46,8 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
         .usage(Some(crate::AudioMemoryCategory::Streams))
         .reserved_bytes;
     drop(prepared);
-    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    let path_storage = memory.usage(None).reserved_bytes;
+    assert!(path_storage > 0);
     memory
         .set_limit(Some(crate::AudioMemoryCategory::Streams), reader - 1)
         .unwrap();
@@ -54,7 +55,7 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
         context.open(&clip, false),
         Err(AudioError::MemoryBudget { .. })
     ));
-    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert_eq!(memory.usage(None).reserved_bytes, path_storage);
     assert_eq!(
         memory
             .usage(Some(crate::AudioMemoryCategory::Samples))
@@ -73,6 +74,8 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
         0
     );
     drop(prefix);
+    assert_eq!(memory.usage(None).reserved_bytes, path_storage);
+    drop(clip);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     driver.shutdown();
 }
