@@ -6,17 +6,18 @@ set -euo pipefail
 # command is bash:
 #   containers/fedora/run [command...]
 #   containers/fedora/run just check dev-only-host host linux web no-std any
-# The engine is podman or docker, whichever containers/engine picks. The build
-# (containers/fedora/Containerfile, tagged acacia-fedora) runs every time. It
-# is cached, so it is quick unless a pin changed, and the command runs on the
-# image this build returns, whatever the tag points at by then.
+# The build (containers/fedora/Containerfile, tagged acacia-fedora) runs every
+# time. It is cached, so it is quick unless a pin changed, and the command runs
+# on the image this build returns, whatever the tag points at by then.
 #
 # The image's root filesystem is read-only, so a write outside the mounts below
 # fails with "Read-only file system" instead of vanishing with the container.
 # The tools sit read-only under /opt. The run's own scratch space is on disk:
 # HOME (/root, filled from the image's /root, which holds the crates cargo
 # install built), /tmp and /var/tmp are volumes of this run that --rm removes.
-# /run and /dev/shm (64 MB) are tmpfs.
+# /run and /dev/shm are tmpfs. JACK restart tests retain an old server's
+# shared mappings while opening its replacement, so /dev/shm allows 256 MB.
+# --read-only-tmpfs=false keeps podman from laying its own tmpfs over /tmp.
 #
 # The container gets:
 # - the worktree at its own path, and the git common dir when it lies outside
@@ -25,15 +26,9 @@ set -euo pipefail
 #   caller's /home/... paths name the same files as git's /var/home/... ones.
 #   The working directory is the caller's when that is inside the worktree,
 #   else the worktree's top.
-# - safe.directory for the worktree and that git common dir, as docker without
-#   user-namespace mapping runs the container as root over caller-owned files.
-# - /dev/dri, for the GPU tests and the session's compositor. The annotation
-#   run.oci.keep_original_groups=1 has podman's crun keep the caller's groups,
-#   which rootless podman needs to open the device nodes. Docker's runc ignores
-#   it: the container's root opens the nodes as the host's root does, except
-#   under rootless docker, where it opens only the nodes open to every user.
-#   Nothing else of the host's desktop reaches the container: the display, the
-#   session bus and the audio device are the session's own.
+# - /dev/dri with the caller's groups, for the GPU tests and the session's
+#   compositor. Nothing else of the host's desktop reaches the container: the
+#   display, the session bus and the audio device are the session's own.
 # - CARGO_BUILD_JOBS and RUST_TEST_THREADS, when the caller sets them.
 # - a CPU quota of ACACIA_CONTAINER_CPUS cores, when the caller sets it. The
 #   kernel holds the whole container to it, the sccache server and the compilers
@@ -52,13 +47,10 @@ set -euo pipefail
 # - the Android device's network and ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID,
 #   while containers/android/run up has the device running.
 #
-# Rootless podman and rootless docker map the container's root to the caller,
-# so files the command writes into the worktree and the git dir stay the
-# caller's. Docker without that mapping, such as rootful docker or Docker
-# Desktop's WSL integration, leaves them owned by root. SELinux labelling is
-# off, so the same-path mounts never relabel the caller's files, and seccomp
-# is unconfined so unshare works for the network-impairment tests (see the
-# Containerfile).
+# Rootless podman maps the container's root to the caller, so files written
+# into the worktree stay the caller's. SELinux labelling is off, so the
+# same-path mounts never relabel the caller's files, and seccomp is unconfined
+# so unshare works for the network-impairment tests (see the Containerfile).
 # The pids limit is off: podman's default of 2048 counts threads, and a wide
 # test tier exceeds it. SYS_NICE is added because Fedora's kwin_wayland
 # carries the file capability cap_sys_nice=ep, and execve refuses a file
@@ -69,30 +61,31 @@ die() {
     exit 1
 }
 
-# shellcheck source=containers/engine
-source "$(dirname "$0")/../engine"
-container_engine
+command -v podman >/dev/null 2>&1 || die "podman is not on PATH"
 top="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 common="$(git -C "$top" rev-parse --path-format=absolute --git-common-dir)"
 
 iid="$(mktemp)"
 trap 'rm -f "$iid"' EXIT
-"$engine" build --quiet --iidfile "$iid" --tag acacia-fedora \
+# Docker format: the OCI format drops the Containerfile's SHELL, and
+# with it pipefail. --jobs 0 builds the Containerfile's independent stages
+# at the same time.
+podman build --quiet --format docker --jobs 0 --iidfile "$iid" --tag acacia-fedora \
     --file "$top/containers/fedora/Containerfile" "$top" >/dev/null \
-    || die "the image build failed; without --quiet, $engine shows each step:" \
-        "$engine build --tag acacia-fedora --file $top/containers/fedora/Containerfile $top"
+    || die "the image build failed; without --quiet, podman shows each step:" \
+        "podman build --format docker --jobs 0 --tag acacia-fedora --file $top/containers/fedora/Containerfile $top"
 image="$(<"$iid")"
 image="${image#sha256:}"
-[[ -n "$image" ]] || die "$engine build wrote no image ID"
+[[ -n "$image" ]] || die "podman build wrote no image ID"
 
 args=(
     --rm --init --pids-limit=-1
     --cap-add=SYS_NICE
     --security-opt label=disable
     --security-opt seccomp=unconfined
-    --read-only
+    --read-only --read-only-tmpfs=false
     --tmpfs /run:rw,nosuid,nodev,exec
-    --shm-size=64m
+    --tmpfs /dev/shm:rw,nosuid,nodev,noexec,size=256m
     --volume /root
     --volume /tmp
     --volume /var/tmp
@@ -113,9 +106,9 @@ args=(
     --env CARGO_BUILD_JOBS
     --env RUST_TEST_THREADS
 )
-# A local sccache directory has exactly one server. A container name stays
-# reserved until the container is removed, including when the caller dies.
-# Separate worktrees get separate warm caches; overlapping commands in
+# A local sccache directory has exactly one server. Podman's container-name
+# reservation lasts until the container is removed, including when the caller
+# dies. Separate worktrees get separate warm caches; overlapping commands in
 # one worktree must use the shared backend or wait for its local worker.
 if [[ -z "${SCCACHE_REDIS_ENDPOINT:-}" ]]; then
     cache_slot="$(printf '%s' "$top" | sha256sum | cut -c1-20)"
@@ -142,18 +135,14 @@ for dir in "${dirs[@]}"; do
         esac
     done
 done
-args+=(--env "GIT_CONFIG_COUNT=${#dirs[@]}")
-for i in "${!dirs[@]}"; do
-    args+=(--env "GIT_CONFIG_KEY_$i=safe.directory" --env "GIT_CONFIG_VALUE_$i=${dirs[i]}")
-done
 
 if [[ -e /dev/dri ]]; then
-    args+=(--device /dev/dri --annotation run.oci.keep_original_groups=1)
+    args+=(--device /dev/dri --group-add keep-groups)
 fi
 
 # The device container from containers/android/run, when it is up: sharing
 # its network puts its adb server on this container's 127.0.0.1:5037.
-running="$("$engine" container inspect --format '{{.State.Running}}' acacia-android 2>/dev/null || true)"
+running="$(podman container inspect --format '{{.State.Running}}' acacia-android 2>/dev/null || true)"
 if [[ "$running" == true ]]; then
     [[ -z "${ACACIA_CACHE_NETWORK:-}" ]] || die \
         "ACACIA_CACHE_NETWORK cannot be combined with the Android device network"
@@ -176,4 +165,4 @@ entrypoint=acacia-session
 if [[ "${ACACIA_HEADLESS:-0}" == 1 ]]; then
     entrypoint=acacia-worker
 fi
-exec "$engine" run "${args[@]}" "$image" "$entrypoint" "$@"
+exec podman run "${args[@]}" "$image" "$entrypoint" "$@"

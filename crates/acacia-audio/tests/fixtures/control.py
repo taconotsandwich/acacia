@@ -42,6 +42,11 @@ def run_fixture(server, binary, directory, test_filter='', expect_failure=False,
                 stop.set()
                 worker.join(timeout=15)
                 assert not worker.is_alive(), 'fixture control thread did not exit'
+    except BaseException:
+        log = directory / 'server.log'
+        if log.exists():
+            print(log.read_text(), flush=True)
+        raise
     finally:
         server.stop()
     if result.returncode != 0:
