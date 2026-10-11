@@ -14,6 +14,7 @@ let named = false;
 let fail = false;
 let marked = false;
 let extended = false;
+let curved = false;
 let spatial = 'none';
 function allocation(pointer, size) {
   if (pointer < 1024 || allocations.get(pointer) !== size) throw new Error('foreign pointer or wrong size');
@@ -79,7 +80,13 @@ const rust = {
         if (view.getFloat32(ambisonic + 4 + index * 4, true) !== [0, 0.5, 0, 0.75][index]) throw new Error('ambisonic rotation');
       }
     } else if (ambisonic !== 0) throw new Error('absent ambisonic options');
-    if (curve !== 0 || curveCount !== 0) throw new Error('absent attenuation curve');
+    if (curved) {
+      allocation(curve, 16);
+      if (curveCount !== 2) throw new Error('attenuation curve count');
+      for (let index = 0; index < 4; index++) {
+        if (view.getFloat32(curve + index * 4, true) !== [0, 1, 10, 0.25][index]) throw new Error('attenuation curve values');
+      }
+    } else if (curve !== 0 || curveCount !== 0) throw new Error('absent attenuation curve');
     if (fail) throw new Error('native failure');
     view.setUint32(outVoice, 123, true);
     return 0;
@@ -102,8 +109,9 @@ dot.setBigUint64(options + 88, 0x100000009n, true);
 let nameArgs = [0, 0];
 let markerArgs = [0, 0];
 let spatialArgs = [0, 0, 0];
+let curveArgs = [0, 0];
 const call = () => bridge.invoke('acacia_audio_play', () => managed,
-  () => { throw new Error('unexpected managed allocation'); }, () => {}, [42n, options, ...nameArgs, 0, ...markerArgs, ...spatialArgs, 0, 0, 256]);
+  () => { throw new Error('unexpected managed allocation'); }, () => {}, [42n, options, ...nameArgs, 0, ...markerArgs, ...spatialArgs, ...curveArgs, 256]);
 if (call() !== 0 || dot.getUint32(256, true) !== 123) throw new Error('voice result');
 if (allocations.size !== 0) throw new Error('options leaked');
 named = true;
@@ -147,6 +155,11 @@ for (let index = 0; index < 4; index++) dot.setFloat32(804 + index * 4, [0, 0.5,
 spatialArgs = [640, 0, 800];
 call();
 if (allocations.size !== 0) throw new Error('ambisonic ownership');
+curved = true;
+for (let index = 0; index < 4; index++) dot.setFloat32(880 + index * 4, [0, 1, 10, 0.25][index], true);
+curveArgs = [880, 2];
+call();
+if (allocations.size !== 0 || dot.getFloat32(884, true) !== 1) throw new Error('attenuation curve ownership');
 fail = true;
 try { call(); throw new Error('failure swallowed'); }
 catch (error) { if (error.message !== 'native failure') throw error; }
