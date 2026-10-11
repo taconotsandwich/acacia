@@ -94,10 +94,16 @@ fn duplex_recovers_after_server_restart_and_sample_rate_change() {
     let (mut app, mut capture, monitor) = duplex();
     read_signal(&mut app, &mut capture);
     let discovery = DiscoveryProbe::start();
-    for rate in [44100, 48000].repeat(3) {
+    for (index, rate) in [44100, 48000].repeat(3).into_iter().enumerate() {
         let before = app.world.resource::<AudioClock>().0.current_samples();
         let position = monitor.played_seconds();
-        control(json!({"action": "restart", "rate": rate}));
+        // The first outage exceeds the old 1.75-second retry window. Input
+        // recovery runs on its owner while the app waits for this response.
+        let restart = control(json!({
+            "action": "restart", "rate": rate,
+            "downtime_ms": if index == 0 { 2000 } else { 100 },
+        }));
+        eprintln!("JACK restart at {rate} Hz: {restart}");
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
             app.update();
@@ -116,8 +122,8 @@ fn duplex_recovers_after_server_restart_and_sample_rate_change() {
             }
             assert!(
                 Instant::now() < deadline,
-                "JACK duplex did not recover: {:?}",
-                capture.error()
+                "JACK duplex did not recover after {restart}: {:?}",
+                capture.error(),
             );
             std::thread::sleep(Duration::from_millis(10));
         }

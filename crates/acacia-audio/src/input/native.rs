@@ -84,17 +84,11 @@ impl NativeInput {
             return Some(next);
         }
         if self.stream.is_none() || self.capture.invalidated() || self.capture.terminal() {
-            if let Err(error) = self.rebuild() {
+            if self.rebuild().is_err() {
                 if self.session.suspended() || self.device_epoch != self.session.device_epoch() {
                     return None;
                 }
-                if let Some(next) = self.retry.failed(now) {
-                    return Some(next);
-                }
-                self.capture
-                    .shared
-                    .report_lost(format!("input stream recovery: {error}"));
-                return None;
+                return Some(self.retry.failed(now));
             }
             self.retry = recovery::Retry::default();
         }

@@ -248,6 +248,7 @@ impl CaptureShared {
     }
 
     /// Record the host's error. The game closes the capture when it looks.
+    #[cfg(any(not(target_os = "ios"), test, feature = "test-support"))]
     pub(crate) fn report_lost(&self, message: String) {
         let mut error = self.error.lock().unwrap_or_else(PoisonError::into_inner);
         error.get_or_insert(message);
