@@ -92,7 +92,7 @@ pub struct AudioState {
     command_tx: AudioCommandSender,
     command_capture: Arc<crate::command_capture::CaptureSlot>,
     pub voice_pool: VoicePool,
-    pub tracked_audio_sources: HashMap<AudioSourceKey, Vec<VoiceId>>,
+    pub tracked_audio_sources: AudioSourceTracking,
     pub(crate) source_poses: crate::memory::table::Table<AudioSourceKey, source_pose::SourcePose>,
     diagnostics: AudioDiagnostics,
     reclaim_rx: ReclaimReceiver,
@@ -312,7 +312,7 @@ impl AudioState {
             pending_voice_impulses: Default::default(),
             spatializers: Default::default(),
             voice_pool,
-            tracked_audio_sources: HashMap::new(),
+            tracked_audio_sources: AudioSourceTracking::default(),
             source_poses: Default::default(),
             diagnostics,
             reclaim_rx,
@@ -537,7 +537,11 @@ mod pcm;
 mod play;
 mod source_graph;
 mod source_pose;
+mod source_tracking;
 pub(crate) use play::validate_clip;
+pub use source_tracking::AudioSourceTracking;
+#[cfg(test)]
+pub(crate) use source_tracking::tests::track_source;
 mod playback;
 mod playhead;
 mod preset;

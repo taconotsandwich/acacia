@@ -175,6 +175,12 @@ impl AudioState {
         let storage = self
             .tracked_voices
             .prepare_growth(layers.len(), &self.memory())?;
+        let source_storage = self.tracked_audio_sources.prepare(
+            layers
+                .iter()
+                .filter_map(|(_, options)| placement_details(options.borrow().placement).1),
+            &self.memory(),
+        )?;
         let source_count = old.len() + usize::from(bridge_frames.is_some());
         let command_storage =
             crate::command::VoiceTransition::reserve(layers.len(), source_count, &self.memory())?;
@@ -275,6 +281,7 @@ impl AudioState {
         self.try_send(AudioCommand::TransitionGroup(Box::new(group)))
             .map_err(|_| AudioError::CommandQueueFull)?;
         self.tracked_voices.commit_growth(storage);
+        self.tracked_audio_sources.commit(source_storage);
         let ids = prepared
             .into_iter()
             .map(|voice| self.accept_voice(voice))

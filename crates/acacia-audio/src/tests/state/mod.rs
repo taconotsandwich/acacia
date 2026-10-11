@@ -101,7 +101,8 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     let mut state = AudioState::new(old_tx, &config);
     let clip = crate::AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 0.0);
     let voice_id = state.play(&clip, &PlayOptions::default()).unwrap();
-    state.tracked_audio_sources.insert(
+    crate::state::track_source(
+        &mut state,
         AudioSourceKey {
             entity: Entity::new(1, 0),
             domain: AudioSourceDomain::Source3D,

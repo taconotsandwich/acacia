@@ -11,7 +11,7 @@ use crate::AudioSource2D;
 use crate::AudioSource3D;
 use crate::{
     Attenuation, AudioClip, AudioError, AudioSourceDomain, AudioSourceKey, AudioSourceSettings,
-    AudioState, Fade, Placement, PlayOptions,
+    AudioState, Placement, PlayOptions,
 };
 
 #[derive(Default)]
@@ -200,21 +200,14 @@ fn stop_previous_voices(
     key: AudioSourceKey,
     source: &mut AudioSourceSettings,
 ) -> bool {
-    let mut voices = state.tracked_audio_sources.remove(&key).unwrap_or_default();
-    voices.retain(|&voice| {
-        if state.stop(voice, Fade::NONE).is_err() {
-            return true;
-        }
-        state.voice_pool.free(voice);
-        false
+    let finished = state.stop_source_voices(key);
+    source.instances.retain(|voice| {
+        state
+            .tracked_audio_sources
+            .get(&key)
+            .is_some_and(|voices| voices.contains(voice))
     });
-    source.instances.retain(|voice| voices.contains(voice));
-    if voices.is_empty() {
-        true
-    } else {
-        state.tracked_audio_sources.insert(key, voices);
-        false
-    }
+    finished
 }
 
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]

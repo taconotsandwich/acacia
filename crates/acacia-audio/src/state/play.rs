@@ -37,6 +37,10 @@ impl AudioState {
         options.concurrency.validate()?;
         self.reconcile_voices();
         let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
+        let sources = self.tracked_audio_sources.prepare(
+            placement_details(options.placement).1.into_iter(),
+            &self.memory(),
+        )?;
         let mut prepared = self.prepare_source(source, options, false)?;
         match self.send_concurrent_start(
             prepared.allocation.id,
@@ -48,6 +52,7 @@ impl AudioState {
                 prepared.tracked.ducking_sent = ducking.envelope.target;
                 prepared.tracked.ducking = ducking;
                 self.tracked_voices.commit_growth(storage);
+                self.tracked_audio_sources.commit(sources);
                 let id = self.accept_voice(prepared);
                 self.refresh_voice_concurrency();
                 Ok(id)
@@ -78,6 +83,10 @@ impl AudioState {
     ) -> Result<VoiceId, AudioError> {
         self.reconcile_voices();
         let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
+        let sources = self.tracked_audio_sources.prepare(
+            placement_details(options.borrow().placement).1.into_iter(),
+            &self.memory(),
+        )?;
         let mut prepared = self.prepare_source(source, options, key_off)?;
         prepared.set_ducking(ducking);
         if self
@@ -88,6 +97,7 @@ impl AudioState {
             return Err(AudioError::CommandQueueFull);
         }
         self.tracked_voices.commit_growth(storage);
+        self.tracked_audio_sources.commit(sources);
         Ok(self.accept_voice(prepared))
     }
 
@@ -96,10 +106,7 @@ impl AudioState {
         self.tracked_voices
             .insert_reserved(voice_id, prepared.tracked);
         if let Some(source) = prepared.tracked_source {
-            self.tracked_audio_sources
-                .entry(source)
-                .or_default()
-                .push(voice_id);
+            self.tracked_audio_sources.push(&source, voice_id);
         }
         voice_id
     }
@@ -258,20 +265,30 @@ impl AudioState {
                 reason: "must be finite",
             });
         }
+        let already_attached = source.is_some_and(|key| {
+            self.tracked_audio_sources
+                .get(&key)
+                .is_some_and(|voices| voices.contains(&voice_id))
+        });
+        let sources = self.tracked_audio_sources.prepare(
+            source.filter(|_| !already_attached).into_iter(),
+            &self.memory(),
+        )?;
         self.send_control(AudioCommand::SetVoicePosition {
             voice_id,
             position,
             source_rotation: Some(source_rotation),
         })?;
-        self.tracked_audio_sources.retain(|_, voices| {
+        self.tracked_audio_sources.commit(sources);
+        self.tracked_audio_sources.retain(|key, voices| {
+            if Some(*key) == source {
+                return true;
+            }
             voices.retain(|id| *id != voice_id);
             !voices.is_empty()
         });
-        if let Some(source) = source {
-            self.tracked_audio_sources
-                .entry(source)
-                .or_default()
-                .push(voice_id);
+        if let Some(source) = source.filter(|_| !already_attached) {
+            self.tracked_audio_sources.push(&source, voice_id);
         }
         if let Some(voice) = self.find_voice_mut(voice_id) {
             voice.position = position;

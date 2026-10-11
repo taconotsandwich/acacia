@@ -182,9 +182,7 @@ fn reinstall_preserves_existing_audio_state() {
     let voice_id = VoiceId(7);
     {
         let state = app.world.resource_mut::<AudioState>();
-        state
-            .tracked_audio_sources
-            .insert(source3d_key(entity), vec![voice_id]);
+        crate::state::track_source(state, source3d_key(entity), vec![voice_id]);
     }
 
     app.add_plugin(AudioPlugin::without_output());
@@ -192,7 +190,7 @@ fn reinstall_preserves_existing_audio_state() {
     let state = app.world.resource::<AudioState>();
     assert_eq!(
         state.tracked_audio_sources.get(&source3d_key(entity)),
-        Some(&vec![voice_id])
+        Some(&[voice_id][..])
     );
 }
 
@@ -352,12 +350,8 @@ fn cleanup_reuses_scratch_buffers() {
 
     {
         let state = app.world.resource_mut::<AudioState>();
-        state
-            .tracked_audio_sources
-            .insert(source3d_key(live), vec![VoiceId(10)]);
-        state
-            .tracked_audio_sources
-            .insert(source3d_key(dead), vec![VoiceId(11)]);
+        crate::state::track_source(state, source3d_key(live), vec![VoiceId(10)]);
+        crate::state::track_source(state, source3d_key(dead), vec![VoiceId(11)]);
     }
 
     {
@@ -396,9 +390,7 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
     let pooled_voice = VoiceId(11);
     {
         let state = app.world.resource_mut::<AudioState>();
-        state
-            .tracked_audio_sources
-            .insert(source3d_key(entity), vec![tracked_voice]);
+        crate::state::track_source(state, source3d_key(entity), vec![tracked_voice]);
 
         let voice = crate::VirtualVoice {
             id: tracked_voice,
@@ -460,9 +452,7 @@ fn cleanup_noop_for_live_entities() {
     let vid = VoiceId(42);
     {
         let state = app.world.resource_mut::<AudioState>();
-        state
-            .tracked_audio_sources
-            .insert(source3d_key(entity), vec![vid]);
+        crate::state::track_source(state, source3d_key(entity), vec![vid]);
     }
 
     app.update();
@@ -490,10 +480,11 @@ fn spatial_update_sends_component_runtime_properties() {
     app.add_resource(AudioSourceVelocityCache::default());
     app.add_system(Phase::LateUpdate, audio_source_spatial_update);
     let entity = app.world.spawn();
-    app.world
-        .resource_mut::<AudioState>()
-        .tracked_audio_sources
-        .insert(source3d_key(entity), vec![VoiceId(17)]);
+    crate::state::track_source(
+        app.world.resource_mut::<AudioState>(),
+        source3d_key(entity),
+        vec![VoiceId(17)],
+    );
     app.world.add_component(
         entity,
         AudioSource3D {
@@ -582,9 +573,7 @@ fn component_cleanup_frees_voices() {
     let v2 = VoiceId(11);
     {
         let state = app.world.resource_mut::<AudioState>();
-        state
-            .tracked_audio_sources
-            .insert(source3d_key(entity), vec![v1, v2]);
+        crate::state::track_source(state, source3d_key(entity), vec![v1, v2]);
 
         let voice = crate::VirtualVoice {
             id: VoiceId(0),

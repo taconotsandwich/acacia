@@ -148,7 +148,7 @@ fn source3d_play_tracks_domain_and_world_position() {
                 state
                     .tracked_audio_sources
                     .get(&key(e, AudioSourceDomain::Source3D)),
-                Some(&vec![VoiceId(voice_id)])
+                Some(&[VoiceId(voice_id)][..])
             );
             assert!(
                 !state
@@ -224,7 +224,7 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
                 state
                     .tracked_audio_sources
                     .get(&key(e, AudioSourceDomain::Source2D)),
-                Some(&vec![VoiceId(voice_id)])
+                Some(&[VoiceId(voice_id)][..])
             );
             assert!(
                 !state
@@ -320,7 +320,7 @@ fn source_stop_all_only_clears_matching_domain() {
                 state
                     .tracked_audio_sources
                     .get(&key(e, AudioSourceDomain::Source3D)),
-                Some(&vec![VoiceId(voice3d)])
+                Some(&[VoiceId(voice3d)][..])
             );
             assert!(
                 !state

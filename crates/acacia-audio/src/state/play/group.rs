@@ -19,6 +19,12 @@ impl AudioState {
         let storage = self
             .tracked_voices
             .prepare_growth(layers.len(), &self.memory())?;
+        let sources = self.tracked_audio_sources.prepare(
+            layers
+                .iter()
+                .filter_map(|(_, options)| placement_details(options.borrow().placement).1),
+            &self.memory(),
+        )?;
         let commands_storage = crate::command::VoiceGroup::reserve(layers.len(), &self.memory())?;
         let start = crate::voice::group::GroupStart::new(std::iter::empty(), &self.memory())?;
         let mut prepared = Vec::with_capacity(layers.len());
@@ -62,6 +68,7 @@ impl AudioState {
             return Err(AudioError::CommandQueueFull);
         }
         self.tracked_voices.commit_growth(storage);
+        self.tracked_audio_sources.commit(sources);
         let voices = prepared
             .into_iter()
             .map(|voice| self.accept_voice(voice))

@@ -8,7 +8,6 @@ use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::{Active, IncludeInactive, Phase, Query, Res, ResMut, With};
 
-use crate::Fade;
 use crate::command::AudioCommand;
 #[cfg(feature = "dimension-2d")]
 use crate::components::AudioSource2D;
@@ -272,22 +271,7 @@ pub(super) fn audio_source_cleanup(
         .source_poses
         .retain(|key, _| scratch.alive_sources.contains(key));
     for key in scratch.dead_entries.drain(..) {
-        if let Some(mut voice_ids) = state.tracked_audio_sources.remove(&key) {
-            let mut failed = 0;
-            for index in 0..voice_ids.len() {
-                let voice_id = voice_ids[index];
-                if state.stop(voice_id, Fade::NONE).is_ok() {
-                    state.voice_pool.free(voice_id);
-                } else {
-                    voice_ids[failed] = voice_id;
-                    failed += 1;
-                }
-            }
-            voice_ids.truncate(failed);
-            if !voice_ids.is_empty() {
-                state.tracked_audio_sources.insert(key, voice_ids);
-            }
-        }
+        state.stop_source_voices(key);
     }
 
     if let Some(mut velocity_cache) = velocity_cache {

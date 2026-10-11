@@ -277,7 +277,8 @@ pub use spatial::{
     panning::{compute_pan_angle, constant_power_pan},
 };
 pub use state::{
-    AudioClock, AudioSourceDomain, AudioSourceKey, AudioState, Placement, PlayOptions,
+    AudioClock, AudioSourceDomain, AudioSourceKey, AudioSourceTracking, AudioState, Placement,
+    PlayOptions,
 };
 pub use stream::buffers::{StreamBufferOptions, StreamBufferStatus};
 pub use stream::decoder::AudioDecoder;

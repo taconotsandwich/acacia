@@ -187,10 +187,11 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
         .unwrap()
         .instances
         .push(voice_id);
-    app.world
-        .resource_mut::<AudioState>()
-        .tracked_audio_sources
-        .insert(source3d_key(entity), vec![voice_id]);
+    crate::state::track_source(
+        app.world.resource_mut::<AudioState>(),
+        source3d_key(entity),
+        vec![voice_id],
+    );
     app.world
         .resource::<AudioState>()
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
@@ -242,10 +243,7 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
     let removed_source = app.world.spawn();
     let key = source3d_key(removed_source);
     let voice_id = VoiceId(29);
-    app.world
-        .resource_mut::<AudioState>()
-        .tracked_audio_sources
-        .insert(key, vec![voice_id]);
+    crate::state::track_source(app.world.resource_mut::<AudioState>(), key, vec![voice_id]);
     app.world
         .resource::<AudioState>()
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
@@ -257,7 +255,7 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
             .resource::<AudioState>()
             .tracked_audio_sources
             .get(&key),
-        Some(&vec![voice_id])
+        Some(&[voice_id][..])
     );
     assert_eq!(
         app.world
