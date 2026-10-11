@@ -4,10 +4,11 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::report;
 
-use super::{Registry, get, insert, release, value};
+use super::{Registry, entry_storage, get, insert, release, status_from_audio_error, value};
 use crate::AudioCommandCaptureLog;
+use crate::command_capture::json::JsonStorage;
 
-pub(super) static LOGS: Registry<Vec<u8>> = OnceLock::new();
+pub(super) static LOGS: Registry<JsonStorage> = OnceLock::new();
 
 /// Imports the complete Rust capture JSON, preserving its bytes. Structural
 /// decoding is checked here; replay creation also checks capture completeness
@@ -16,6 +17,7 @@ pub(super) static LOGS: Registry<Vec<u8>> = OnceLock::new();
 /// Data must hold length readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_command_log_import(
+    memory: u64,
     data: *const u8,
     length: u64,
     out: Out<'_, u64>,
@@ -33,16 +35,23 @@ pub unsafe extern "C" fn acacia_audio_command_log_import(
     if bytes.is_empty() {
         return value::invalid("command log data is empty");
     }
-    if let Err(error) = serde_json::from_slice::<AudioCommandCaptureLog>(bytes) {
-        return value::invalid(&error.to_string());
-    }
-    value::write(out, Ok(insert(&LOGS, bytes.to_vec())))
+    let result = crate::ffi::memory::resolve(memory).and_then(|memory| {
+        let storage = entry_storage::<JsonStorage>(&memory).map_err(status_from_audio_error)?;
+        let owned = JsonStorage::copy_from(bytes, &memory).map_err(status_from_audio_error)?;
+        serde_json::from_slice::<AudioCommandCaptureLog>(owned.as_slice())
+            .map_err(|error| value::invalid(&error.to_string()))?;
+        Ok(insert(&LOGS, owned, storage))
+    });
+    value::write(out, result)
 }
 
 /// Writes the log's byte count to `out`.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_log_size(handle: u64, out: Out<'_, u64>) -> StatusCode {
-    value::write(out, get(&LOGS, handle).map(|bytes| bytes.len() as u64))
+    value::write(
+        out,
+        get(&LOGS, handle).map(|bytes| bytes.as_slice().len() as u64),
+    )
 }
 
 /// Reads up to capacity bytes from an immutable owned log. Offset equal to the
@@ -67,10 +76,10 @@ pub unsafe extern "C" fn acacia_audio_command_log_read(
     if read.is_null() {
         return report("read", ArgError::Null { len: None });
     }
-    let result = get(&LOGS, handle).and_then(|bytes| {
+    let result = get(&LOGS, handle).and_then(|owned| {
         let source = usize::try_from(offset)
             .ok()
-            .and_then(|offset| bytes.get(offset..))
+            .and_then(|offset| owned.as_slice().get(offset..))
             .ok_or_else(|| value::invalid("command log offset exceeds its length"))?;
         Ok(abi::copy_truncating(out, source).written as u32)
     });

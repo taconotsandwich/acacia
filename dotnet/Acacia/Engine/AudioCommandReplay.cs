@@ -17,7 +17,7 @@ public sealed unsafe partial class AudioCommandReplay : IDisposable
         ulong nativeLog;
         fixed (byte* bytes = log.Json)
         {
-            AudioInterop.Check(NativeMethods.acacia_audio_command_log_import((IntPtr)bytes,
+            AudioInterop.Check(NativeMethods.acacia_audio_command_log_import(memoryHandle, (IntPtr)bytes,
                 (ulong)log.Json.Length, (IntPtr)(&nativeLog)), "Command log import failed");
         }
         try

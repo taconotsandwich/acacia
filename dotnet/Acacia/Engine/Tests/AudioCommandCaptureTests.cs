@@ -41,6 +41,10 @@ public sealed class AudioCommandCaptureTests
         var restored = AudioCommandCaptureLog.FromJson(saved);
         saved[0] = 0;
         Assert.Equal(log.ToJson(), restored.ToJson());
+        memory.SetLimit(0, AudioMemoryCategory.Recording);
+        Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(restored, memory));
+        Assert.Equal(0ul, memory.Usage().ReservedBytes);
+        memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Recording);
         memory.SetLimit(0, AudioMemoryCategory.Streams);
         Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(restored, memory));
         Assert.Equal(0ul, memory.Usage().ReservedBytes);

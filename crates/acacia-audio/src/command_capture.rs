@@ -27,6 +27,7 @@ pub use stream::{
 
 mod commands;
 pub(crate) mod decision;
+pub(crate) mod json;
 pub use decision::RecordedDecision;
 pub(crate) mod transition_voice;
 pub use transition_voice::{
@@ -181,6 +182,11 @@ pub struct AudioCommandCapture {
 }
 
 impl AudioCommandCapture {
+    #[cfg(feature = "ffi")]
+    pub(crate) fn memory(&self) -> &crate::AudioMemory {
+        &self.shared.memory
+    }
+
     pub fn stop(&self) {
         self.slot.stop(&self.shared, false);
     }

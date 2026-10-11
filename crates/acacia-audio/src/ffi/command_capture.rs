@@ -19,20 +19,48 @@ use acacia_scripting_core::{
 use super::{status_from_audio_error, value};
 use crate::{AudioCommandCapture, AudioCommandCaptureOptions, AudioState};
 
-type Registry<T> = OnceLock<Mutex<BTreeMap<u64, Arc<T>>>>;
+type Registry<T> = OnceLock<Mutex<BTreeMap<u64, Arc<Registered<T>>>>>;
+
+struct Registered<T> {
+    value: T,
+    _storage: crate::memory::MemoryReservation,
+}
+
+impl<T> std::ops::Deref for Registered<T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.value
+    }
+}
+
+fn entry_storage<T>(
+    memory: &crate::AudioMemory,
+) -> Result<crate::memory::MemoryReservation, crate::AudioError> {
+    // Admit the owned value and registry payload. BTreeMap allocator bookkeeping
+    // is separate from these engine-owned bytes.
+    let bytes = crate::memory::arc_storage_bytes::<Registered<T>>()
+        + size_of::<(u64, Arc<Registered<T>>)>();
+    memory.reserve(crate::AudioMemoryCategory::Dsp, bytes as u64)
+}
 static CAPTURES: Registry<AudioCommandCapture> = OnceLock::new();
 
-fn insert<T>(registry: &Registry<T>, value: T) -> u64 {
+fn insert<T>(registry: &Registry<T>, value: T, storage: crate::memory::MemoryReservation) -> u64 {
     let handle = alloc_handle();
     registry
         .get_or_init(Mutex::default)
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .insert(handle, Arc::new(value));
+        .insert(
+            handle,
+            Arc::new(Registered {
+                value,
+                _storage: storage,
+            }),
+        );
     handle
 }
 
-fn get<T>(registry: &Registry<T>, handle: u64) -> Result<Arc<T>, StatusCode> {
+fn get<T>(registry: &Registry<T>, handle: u64) -> Result<Arc<Registered<T>>, StatusCode> {
     registry
         .get_or_init(Mutex::default)
         .lock()
@@ -77,9 +105,12 @@ pub extern "C" fn acacia_audio_command_capture_start(
         max_payload_bytes: options.max_payload_bytes as usize,
         max_render_blocks: options.max_render_blocks as usize,
     };
-    let result = read_resource::<AudioState, _>(|audio| audio.capture_commands(options))
-        .and_then(|result| result.map_err(status_from_audio_error))
-        .map(|capture| insert(&CAPTURES, capture));
+    let result = read_resource::<AudioState, _>(|audio| {
+        let storage = entry_storage::<AudioCommandCapture>(&audio.memory())?;
+        let capture = audio.capture_commands(options)?;
+        Ok(insert(&CAPTURES, capture, storage))
+    })
+    .and_then(|result: Result<_, crate::AudioError>| result.map_err(status_from_audio_error));
     value::write(out, result)
 }
 
@@ -107,9 +138,14 @@ pub extern "C" fn acacia_audio_command_capture_snapshot(
         Err(status) => return status,
     };
     let result = get(&CAPTURES, handle).and_then(|capture| {
+        let memory = capture.memory();
+        let storage = entry_storage::<crate::command_capture::json::JsonStorage>(memory)
+            .map_err(status_from_audio_error)?;
         let log = capture.snapshot();
-        let bytes = serde_json::to_vec(&log).map_err(|error| value::invalid(&error.to_string()))?;
-        Ok(insert(&logs::LOGS, bytes))
+        let bytes =
+            crate::command_capture::json::JsonStorage::encode(&log, isize::MAX as usize, memory)
+                .map_err(status_from_audio_error)?;
+        Ok(insert(&logs::LOGS, bytes, storage))
     });
     value::write(out, result)
 }

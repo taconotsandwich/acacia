@@ -4,7 +4,9 @@ use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioCommandReplayProgress, StatusCode};
 
-use super::{Registry, get, insert, logs::LOGS, release, status_from_audio_error, value};
+use super::{
+    Registry, entry_storage, get, insert, logs::LOGS, release, status_from_audio_error, value,
+};
 use crate::{AudioCommandCaptureLog, AudioCommandReplay};
 
 static REPLAYS: Registry<Mutex<AudioCommandReplay>> = OnceLock::new();
@@ -34,10 +36,12 @@ pub extern "C" fn acacia_audio_command_replay_create(
     };
     let result = crate::ffi::memory::resolve(memory).and_then(|memory| {
         let bytes = get(&LOGS, log)?;
-        let log: AudioCommandCaptureLog =
-            serde_json::from_slice(&bytes).map_err(|error| value::invalid(&error.to_string()))?;
+        let storage =
+            entry_storage::<Mutex<AudioCommandReplay>>(&memory).map_err(status_from_audio_error)?;
+        let log: AudioCommandCaptureLog = serde_json::from_slice(bytes.as_slice())
+            .map_err(|error| value::invalid(&error.to_string()))?;
         let replay = AudioCommandReplay::new(log, &memory).map_err(status_from_audio_error)?;
-        Ok(insert(&REPLAYS, Mutex::new(replay)))
+        Ok(insert(&REPLAYS, Mutex::new(replay), storage))
     });
     value::write(out, result)
 }

@@ -16,6 +16,9 @@ const UNWRITTEN: FfiAudioCommandReplayProgress = FfiAudioCommandReplayProgress {
 #[path = "ffi_command_results.rs"]
 mod results;
 
+#[path = "ffi_command_memory.rs"]
+mod memory;
+
 fn options() -> FfiAudioCommandCaptureOptions {
     FfiAudioCommandCaptureOptions {
         max_checkpoint_bytes: 1024 * 1024,
@@ -161,6 +164,7 @@ fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released()
     // SAFETY: `bytes` is readable for its length.
     let status = unsafe {
         acacia_audio_command_log_import(
+            memory,
             bytes.as_ptr(),
             bytes.len() as u64,
             Out::from(&mut imported),
@@ -260,14 +264,17 @@ fn command_capture_ffi_rejects_bad_pointers_offsets_and_wrong_handle_kinds() {
     let mut handle = 91;
     // SAFETY: the literal is readable for its 2 bytes.
     let status =
-        unsafe { acacia_audio_command_log_import(b"{}".as_ptr(), 2, Out::from(&mut handle)) };
+        unsafe { acacia_audio_command_log_import(0, b"{}".as_ptr(), 2, Out::from(&mut handle)) };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(handle, 91);
     // SAFETY: a null `data` is refused before it is read.
     let status =
-        unsafe { acacia_audio_command_log_import(std::ptr::null(), 3, Out::from(&mut handle)) };
+        unsafe { acacia_audio_command_log_import(0, std::ptr::null(), 3, Out::from(&mut handle)) };
     assert_eq!(status, StatusCode::InvalidArgument);
-    let log = insert(&logs::LOGS, vec![1, 2, 3]);
+    let memory = crate::AudioMemory::default();
+    let bytes = crate::command_capture::json::JsonStorage::copy_from(&[1, 2, 3], &memory).unwrap();
+    let storage = entry_storage::<crate::command_capture::json::JsonStorage>(&memory).unwrap();
+    let log = insert(&logs::LOGS, bytes, storage);
     let mut output = [9; 4];
     let mut read = 99;
     // SAFETY: `output` holds 4 writable bytes.
@@ -304,7 +311,8 @@ fn command_capture_release_stops_recording_while_a_snapshot_reader_retains_owner
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(tx, &AudioConfig::default());
     let capture = audio.capture_commands(Default::default()).unwrap();
-    let handle = insert(&CAPTURES, capture);
+    let storage = entry_storage::<AudioCommandCapture>(&audio.memory()).unwrap();
+    let handle = insert(&CAPTURES, capture, storage);
     let reader = get(&CAPTURES, handle).unwrap();
     assert!(reader.snapshot().status.recording);
     assert_eq!(acacia_audio_command_capture_release(handle), StatusCode::Ok);

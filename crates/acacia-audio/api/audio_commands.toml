@@ -59,6 +59,7 @@ name = "acacia_audio_command_log_import"
 package = "acacia-audio"
 returns = "StatusCode"
 params = [
+    { name = "memory", type = "u64" },
     { name = "data", type = "*const u8" },
     { name = "length", type = "u64" },
     { name = "out", type = "*mut u64", web_single_value = true },

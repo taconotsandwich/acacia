@@ -3148,7 +3148,7 @@ acacia_status_code acacia_audio_command_capture_start(const acacia_audio_command
 acacia_status_code acacia_audio_command_capture_stop(uint64_t handle);
 acacia_status_code acacia_audio_command_capture_snapshot(uint64_t handle, uint64_t* out);
 acacia_status_code acacia_audio_command_capture_release(uint64_t handle);
-acacia_status_code acacia_audio_command_log_import(const uint8_t* data, uint64_t length, uint64_t* out);
+acacia_status_code acacia_audio_command_log_import(uint64_t memory, const uint8_t* data, uint64_t length, uint64_t* out);
 acacia_status_code acacia_audio_command_log_size(uint64_t handle, uint64_t* out);
 acacia_status_code acacia_audio_command_log_read(uint64_t handle, uint64_t offset, uint8_t* out, uint32_t capacity, uint32_t* read);
 acacia_status_code acacia_audio_command_log_release(uint64_t handle);

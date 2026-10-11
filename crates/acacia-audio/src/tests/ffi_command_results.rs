@@ -100,7 +100,12 @@ fn replay(log: &AudioCommandCaptureLog) -> u64 {
     );
     // SAFETY: `bytes` is readable for its length.
     let status = unsafe {
-        acacia_audio_command_log_import(bytes.as_ptr(), bytes.len() as u64, Out::from(&mut stored))
+        acacia_audio_command_log_import(
+            memory,
+            bytes.as_ptr(),
+            bytes.len() as u64,
+            Out::from(&mut stored),
+        )
     };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(
