@@ -13,7 +13,7 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
     let original_lock = fs::read(root.join("Cargo.lock")).unwrap();
     let original_stamp = fs::read(root.join(ENGINE_IDENTITY_FILE)).ok();
     // Reuse the Cargo target after the previous source snapshot has been deleted.
-    for _ in 0..2 {
+    for round in 0..2 {
         let snapshot = snapshot(root);
         assert!(!snapshot.source.join(".git").exists());
         assert_eq!(capture::from_source(&snapshot.source).unwrap(), expected);
@@ -37,11 +37,21 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
             .env(ENGINE_IDENTITY_ENV, "invalid inherited identity");
         snapshot.configure_check(&mut command);
         let output = command.output().unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{stderr}");
+        if round == 1 {
+            // The second snapshot lives at a new path. The identity reaches
+            // the build script through the environment, which is unchanged,
+            // so neither the script nor the crate runs again.
+            let rebuilt = stderr.lines().map(str::trim_start).any(|line| {
+                line.starts_with("Compiling acacia-engine-identity ")
+                    || line.starts_with("Checking acacia-engine-identity ")
+            });
+            assert!(
+                !rebuilt,
+                "the second snapshot rebuilt the identity crate: {stderr}"
+            );
+        }
 
         let outputs = fs::read_dir(
             snapshot

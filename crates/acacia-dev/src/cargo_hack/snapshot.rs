@@ -18,6 +18,7 @@ pub(crate) struct SourceSnapshot {
     source: PathBuf,
     target: PathBuf,
     lockfile: Lockfile,
+    identity: Option<String>,
 }
 
 impl SourceSnapshot {
@@ -39,11 +40,12 @@ impl SourceSnapshot {
         }
         let source = directory.path().join("source");
         fs::create_dir(&source).map_err(|error| error.to_string())?;
-        let snapshot = Self {
+        let mut snapshot = Self {
             directory,
             source,
             target: caller.join(TARGET_DIR),
             lockfile: Lockfile::read(root)?,
+            identity: None,
         };
         let paths = crate::git_source_files::enumerate(
             root,
@@ -58,6 +60,9 @@ impl SourceSnapshot {
         }
         // Export the caller's Git identity before Cargo sees sources without
         // .git. Generic fixture workspaces have no engine identity package.
+        // Without .git the identity build script would watch this snapshot's
+        // stamp, a new path for every check, and rerun with all its
+        // dependents each time; the environment value stays equal instead.
         if snapshot
             .source
             .join("crates/acacia-engine-identity/Cargo.toml")
@@ -65,6 +70,10 @@ impl SourceSnapshot {
         {
             let identity = capture::from_source_with(root, &mut run)?;
             capture::write(&snapshot.source.join(ENGINE_IDENTITY_FILE), &identity)?;
+            snapshot.identity = Some(
+                serde_json::to_string(&identity)
+                    .map_err(|error| format!("encode engine identity: {error}"))?,
+            );
         }
         let mut metadata = Command::new("cargo");
         metadata.args(["metadata", "--no-deps", "--format-version", "1"]);
@@ -165,6 +174,9 @@ impl SourceSnapshot {
             .env_remove(ENGINE_IDENTITY_ENV)
             .env("CARGO_TARGET_DIR", &self.target)
             .env("CARGO_BUILD_BUILD_DIR", self.target.join("build"));
+        if let Some(identity) = &self.identity {
+            command.env(ENGINE_IDENTITY_ENV, identity);
+        }
     }
 
     pub(crate) fn configure_check(&self, command: &mut Command) {
