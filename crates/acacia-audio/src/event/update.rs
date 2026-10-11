@@ -308,6 +308,7 @@ impl AudioEvents {
             let bus = mixer
                 .find_bus(instance.bus())
                 .ok_or_else(|| AudioError::InvalidBus(instance.bus().to_owned()))?;
+            let storage = instance.voices.prepare_growth(1, &self.memory)?;
             let options = super::voice_options::EventVoiceOptions {
                 time_stretch,
                 bus,
@@ -326,7 +327,8 @@ impl AudioEvents {
                 &self.memory,
             )?;
             let voice = audio.play_event_voice(&clip, &options, instance.key_off, ducking)?;
-            instance.voices.push(EventVoice {
+            instance.voices.commit_growth(storage);
+            instance.voices.push_reserved(EventVoice {
                 listeners: options.listeners,
                 time_stretch: options.time_stretch,
                 ducking_gain: ducking.target,

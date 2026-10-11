@@ -78,9 +78,11 @@ impl AudioEvents {
         }
         instance.seek = saved_seek;
         if let Some(start) = start {
-            instance.retiring.extend(request.instrument_voice.take());
+            instance
+                .retiring
+                .extend_reserved(request.instrument_voice.take());
             if request.overlaps() {
-                instance.retiring.extend(
+                instance.retiring.extend_reserved(
                     request
                         .old
                         .into_iter()
@@ -100,7 +102,7 @@ impl AudioEvents {
                 .iter()
                 .all(|voice| voice.monitor.read().state.is_terminal())
         {
-            instance.retiring.extend(
+            instance.retiring.extend_reserved(
                 request
                     .instrument_voice
                     .take()

@@ -19,7 +19,7 @@ pub(super) struct PendingTransition {
     pub late_policy: TransitionLatePolicy,
     pub at: Option<ScheduledTime>,
     pub start: Option<Arc<crate::voice::group::GroupStart>>,
-    pub old: Vec<EventVoice>,
+    pub old: crate::memory::vector::DspVec<EventVoice>,
     pub instrument: Option<EventLayer>,
     pub bridge_seconds: Option<f64>,
     pub pending_instrument: Option<Handle<crate::AudioClip>>,
@@ -47,7 +47,7 @@ impl PendingTransition {
             late_policy,
             at: None,
             start: None,
-            old: Vec::new(),
+            old: Default::default(),
             instrument,
             bridge_seconds,
             pending_instrument: None,
@@ -63,6 +63,15 @@ impl PendingTransition {
             voices.extend(previous.source_voices_mut());
         }
         voices
+    }
+
+    fn retained_voice_count(&self) -> usize {
+        self.old.len()
+            + usize::from(self.instrument_voice.is_some())
+            + self
+                .previous
+                .as_ref()
+                .map_or(0, |previous| previous.retained_voice_count())
     }
 
     pub fn overlaps(&self) -> bool {
@@ -346,6 +355,18 @@ impl AudioEvents {
         let ducking = instance
             .ducking_envelope(sample)
             .snapshot(sample, beat.sample_rate());
+        let mut voices = crate::memory::vector::DspVec::retaining_capacity();
+        let storage = voices.prepare_growth(clips.len(), &self.memory)?;
+        voices.commit_growth(storage);
+        let retirement_count = instance.voices.len()
+            + usize::from(instrument.is_some())
+            + instance
+                .transition
+                .as_ref()
+                .map_or(0, PendingTransition::retained_voice_count);
+        let retirement = instance
+            .retiring
+            .prepare_growth(retirement_count, &self.memory)?;
         let (ids, progress) = audio.transition_event_group(
             &old,
             &prepared,
@@ -357,11 +378,9 @@ impl AudioEvents {
             overlap,
             bridge_frames,
         )?;
-        let mut voices: Vec<_> = ids
-            .into_iter()
-            .zip(prepared.iter())
-            .enumerate()
-            .map(|(index, (id, (_, options)))| EventVoice {
+        instance.retiring.commit_growth(retirement);
+        voices.extend_reserved(ids.into_iter().zip(prepared.iter()).enumerate().map(
+            |(index, (id, (_, options)))| EventVoice {
                 listeners: options.listeners,
                 time_stretch: options.time_stretch,
                 ducking_gain: ducking.target,
@@ -379,8 +398,8 @@ impl AudioEvents {
                 dropped_markers: 0,
                 placement: options.placement,
                 offset: glam::Vec3::ZERO,
-            })
-            .collect();
+            },
+        ));
         let instrument_voice = instrument.as_ref().and_then(|_| voices.pop());
         let previous = std::mem::replace(&mut instance.voices, voices);
         let request = instance.transition.as_mut().expect("prepared transition");

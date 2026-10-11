@@ -21,10 +21,14 @@ impl AudioEvents {
         let Instrument::Layered { layers } = &instance.definition.instrument else {
             unreachable!()
         };
+        let pending = instance
+            .pending_layers
+            .prepare_growth(layers.len() - instance.pending_layers.len(), &self.memory)?;
+        instance.pending_layers.commit_growth(pending);
         while instance.pending_layers.len() < layers.len() {
             instance
                 .pending_layers
-                .push(resolve(&layers[instance.pending_layers.len()].clip)?);
+                .push_reserved(resolve(&layers[instance.pending_layers.len()].clip)?);
         }
         let mut clips = Vec::with_capacity(layers.len());
         for handle in &instance.pending_layers {
@@ -72,10 +76,15 @@ impl AudioEvents {
         let ducking = instance
             .ducking_envelope(sample)
             .snapshot(sample, beat.sample_rate());
+        let storage = instance.voices.prepare_growth(
+            layers.len().saturating_sub(instance.voices.len()),
+            &self.memory,
+        )?;
         let (voices, group_start) = audio.play_event_group(&prepared, instance.key_off, ducking)?;
+        instance.voices.commit_growth(storage);
         instance.voices.clear();
         for ((id, (_, options)), layer) in voices.into_iter().zip(prepared.iter()).zip(layers) {
-            instance.voices.push(EventVoice {
+            instance.voices.push_reserved(EventVoice {
                 listeners: options.listeners,
                 time_stretch: options.time_stretch,
                 ducking_gain: ducking.target,

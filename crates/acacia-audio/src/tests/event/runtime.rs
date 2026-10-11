@@ -576,3 +576,6 @@ mod global_storage;
 
 #[path = "runtime/nested_storage.rs"]
 mod nested_storage;
+
+#[path = "runtime/voice_storage.rs"]
+mod voice_storage;

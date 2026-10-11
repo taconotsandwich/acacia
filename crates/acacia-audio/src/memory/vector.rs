@@ -20,6 +20,11 @@ pub(crate) struct Growth<T> {
     old_capacity: usize,
 }
 
+pub(crate) struct IntoIter<T> {
+    values: std::vec::IntoIter<T>,
+    _storage: Option<MemoryReservation>,
+}
+
 impl<T> Default for DspVec<T> {
     fn default() -> Self {
         Self {
@@ -98,6 +103,28 @@ impl<T> DspVec<T> {
         self.values.insert(index, value);
     }
 
+    pub(crate) fn push_reserved(&mut self, value: T) {
+        assert!(self.values.len() < self.values.capacity());
+        self.values.push(value);
+    }
+
+    pub(crate) fn extend_reserved(&mut self, values: impl IntoIterator<Item = T>) {
+        for value in values {
+            self.push_reserved(value);
+        }
+    }
+
+    pub(crate) fn pop(&mut self) -> Option<T> {
+        let value = self.values.pop();
+        self.release_empty();
+        value
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.values.clear();
+        self.release_empty();
+    }
+
     pub(crate) fn try_insert_with(
         &mut self,
         index: usize,
@@ -149,6 +176,49 @@ impl<T> Deref for DspVec<T> {
 impl<T> DerefMut for DspVec<T> {
     fn deref_mut(&mut self) -> &mut [T] {
         &mut self.values
+    }
+}
+
+impl<T> IntoIterator for DspVec<T> {
+    type Item = T;
+    type IntoIter = IntoIter<T>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        IntoIter {
+            values: self.values.into_iter(),
+            _storage: self.storage,
+        }
+    }
+}
+
+impl<T> Iterator for IntoIter<T> {
+    type Item = T;
+
+    fn next(&mut self) -> Option<T> {
+        self.values.next()
+    }
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.values.size_hint()
+    }
+}
+
+impl<T> ExactSizeIterator for IntoIter<T> {}
+
+impl<'a, T> IntoIterator for &'a DspVec<T> {
+    type Item = &'a T;
+    type IntoIter = std::slice::Iter<'a, T>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.values.iter()
+    }
+}
+
+impl<'a, T> IntoIterator for &'a mut DspVec<T> {
+    type Item = &'a mut T;
+    type IntoIter = std::slice::IterMut<'a, T>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.values.iter_mut()
     }
 }
 
