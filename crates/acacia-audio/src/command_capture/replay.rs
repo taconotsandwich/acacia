@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 
 use super::RecordedAudioCommand;
+use super::commands::EncodedCommand;
 use super::{
     AudioCommandApplication, AudioCommandCaptureLog, AudioCommandDisposition,
     AudioRecordedRenderBlock,
@@ -15,7 +16,7 @@ mod validation;
 pub struct AudioCommandReplay {
     mixer: MixerEngine,
     context: super::graph_replay::ReplayContext,
-    commands: VecDeque<(AudioCommandApplication, RecordedAudioCommand, bool)>,
+    commands: VecDeque<(AudioCommandApplication, EncodedCommand, bool)>,
     blocks: VecDeque<AudioRecordedRenderBlock>,
     block_buffer: Vec<f32>,
     buffered_samples: usize,
@@ -47,11 +48,10 @@ impl AudioCommandReplay {
             crate::AudioMemoryCategory::Streams,
             (samples * size_of::<f32>()) as u64,
         )?;
-        let commands_reservation = reserve_queue::<(
-            AudioCommandApplication,
-            RecordedAudioCommand,
-            bool,
-        )>(log.commands.len(), memory)?;
+        let commands_reservation = reserve_queue::<(AudioCommandApplication, EncodedCommand, bool)>(
+            log.commands.len(),
+            memory,
+        )?;
         let blocks_reservation =
             reserve_queue::<AudioRecordedRenderBlock>(log.render_blocks.capacity(), memory)?;
         let graphs = super::graph_replay::GraphReplayRegistry::new(&log, memory)?;
@@ -93,7 +93,7 @@ impl AudioCommandReplay {
             {
                 return Err(invalid("invalid rejected transition source count"));
             }
-            commands.push_back((at, record.command, rejected));
+            commands.push_back((at, record.command.encode(memory)?, rejected));
         }
         let rate = config.sample_rate;
         let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), memory)?;
@@ -221,13 +221,13 @@ impl AudioCommandReplay {
             .front()
             .is_some_and(|(at, _, _)| at.render_block == self.next_block)
         {
-            let (at, command, rejected) = self.commands.pop_front().expect("front was checked");
+            let (at, encoded, rejected) = self.commands.pop_front().expect("front was checked");
             if at.render_frame != self.frame {
                 return Err(invalid("command does not match its render boundary"));
             }
             self.mixer.clock.set_replay_sample(at.dsp_sample);
             self.mixer.drain_reclaims();
-            let command = match command {
+            let command = match encoded.decode() {
                 RecordedAudioCommand::Transition { transition } if rejected => {
                     transition.prepare_rejected(self.rate)
                 }
@@ -236,6 +236,9 @@ impl AudioCommandReplay {
             self.mixer
                 .apply_command(command)
                 .map_err(|_| invalid("replay reclamation capacity exhausted"))?;
+            // Retain the recipe reservation while preparing its replacement
+            // resources, so dispatch cannot spend storage still being read.
+            drop(encoded);
             if self.context.failed() {
                 return Err(invalid(
                     "runtime input does not match its recorded observation",

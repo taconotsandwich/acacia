@@ -103,6 +103,10 @@ macro_rules! value_commands {
         }
 
         impl RecordedAudioCommand {
+            pub(super) fn encode(&self, memory: &crate::AudioMemory) -> Result<EncodedCommand, crate::AudioError> {
+                EncodedCommand::try_new(self, Kind::Value, isize::MAX as usize, memory).map(|(command, _)| command)
+            }
+
             pub(super) fn prepare(self, layout: &crate::SpeakerLayout, rate: u32, context: &mut super::graph_replay::ReplayContext) -> Result<AudioCommand, crate::AudioError> {
                 Ok(match self {
                     Self::SetVoiceSpatial { voice_id, spatial } => AudioCommand::SetVoiceSpatial { voice_id, spatial: spatial.prepare(&context.graphs.memory)? },

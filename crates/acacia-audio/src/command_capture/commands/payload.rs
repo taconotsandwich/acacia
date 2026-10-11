@@ -1,7 +1,7 @@
 use serde::Serialize;
 
 use super::RecordedAudioCommand;
-use crate::{AudioMemory, AudioMemoryCategory, memory::MemoryReservation};
+use crate::{AudioError, AudioMemory, AudioMemoryCategory, memory::MemoryReservation};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -24,20 +24,30 @@ impl EncodedCommand {
         limit: usize,
         memory: &AudioMemory,
     ) -> Option<(Self, usize)> {
+        Self::try_new(value, kind, limit, memory).ok()
+    }
+
+    pub(super) fn try_new(
+        value: &impl Serialize,
+        kind: Kind,
+        limit: usize,
+        memory: &AudioMemory,
+    ) -> Result<(Self, usize), AudioError> {
+        let invalid = || super::super::replay::invalid("command payload cannot be serialized");
         // JSON turns non-finite numbers into null. Check borrowed fields without
         // building a second owned recipe merely to reject that lossy conversion.
-        value.serialize(super::finite::Finite).ok()?;
-        let count = encoded_size(value, limit)?;
-        let storage = memory
-            .reserve(AudioMemoryCategory::Recording, count as u64)
-            .ok()?;
+        value
+            .serialize(super::finite::Finite)
+            .map_err(|_| invalid())?;
+        let count = encoded_size(value, limit).ok_or_else(invalid)?;
+        let storage = memory.reserve(AudioMemoryCategory::Recording, count as u64)?;
         let mut writer = FixedWriter {
             bytes: Vec::with_capacity(count),
             limit: count,
         };
-        serde_json::to_writer(&mut writer, value).ok()?;
+        serde_json::to_writer(&mut writer, value).map_err(|_| invalid())?;
         let count = writer.bytes.len();
-        Some((
+        Ok((
             Self {
                 bytes: writer.bytes,
                 kind,
