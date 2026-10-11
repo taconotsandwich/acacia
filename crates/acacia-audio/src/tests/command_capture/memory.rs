@@ -242,3 +242,76 @@ fn replay_recording_exports_keep_the_original_budget_until_the_clip_is_released(
     drop(recorded);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn replay_buffered_and_granular_samples_admit_before_conversion_and_release_after_playback() {
+    for initial in [false, true] {
+        for granular in [false, true] {
+            let mut run = Run::new();
+            let source = clip();
+            let start = |run: &mut Run| {
+                let options = PlayOptions {
+                    looping: !granular,
+                    ..Default::default()
+                };
+                if granular {
+                    run.audio
+                        .play_granular(&source, Default::default(), &options)
+                        .unwrap();
+                } else {
+                    run.audio.play(&source, &options).unwrap();
+                }
+            };
+            if initial {
+                start(&mut run);
+                run.render(32);
+                run.samples.clear();
+            }
+            let capture = run.audio.capture_commands(Default::default()).unwrap();
+            if !initial {
+                start(&mut run);
+            }
+            run.render(32);
+            capture.stop();
+            let log = capture.snapshot();
+            let memory = AudioMemory::default();
+            memory
+                .set_limit(Some(AudioMemoryCategory::Samples), 0)
+                .unwrap();
+            if initial {
+                assert!(matches!(
+                    AudioCommandReplay::new(log.clone(), &memory),
+                    Err(AudioError::MemoryBudget {
+                        category: Some(AudioMemoryCategory::Samples),
+                        ..
+                    })
+                ));
+            } else {
+                let mut replay = AudioCommandReplay::new(log.clone(), &memory).unwrap();
+                assert!(matches!(
+                    replay.render(&mut [0.0; 64]),
+                    Err(AudioError::MemoryBudget {
+                        category: Some(AudioMemoryCategory::Samples),
+                        ..
+                    })
+                ));
+                assert_eq!(replay.position_frames(), 0);
+            }
+            assert_eq!(memory.usage(None).reserved_bytes, 0);
+            memory
+                .set_limit(Some(AudioMemoryCategory::Samples), u64::MAX)
+                .unwrap();
+            let mut replay = AudioCommandReplay::new(log, &memory).unwrap();
+            let mut output = [0.0; 64];
+            assert_eq!(replay.render(&mut output).unwrap(), 32);
+            assert_eq!(output.as_slice(), run.samples);
+            assert_eq!(memory.samples().pcm_bytes, source.sample_bytes());
+            assert!(
+                memory.usage(Some(AudioMemoryCategory::Samples)).peak_bytes
+                    >= source.sample_bytes() * 2
+            );
+            drop(replay);
+            assert_eq!(memory.usage(None).reserved_bytes, 0);
+        }
+    }
+}

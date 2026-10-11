@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{AudioCommand, AudioError, VoiceStart};
 
+mod pcm;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedTimeStretch<S = Vec<u8>> {
     pub options: crate::TimeStretchOptions,
@@ -537,11 +539,14 @@ impl RecordedPlayback {
                 sample_rate,
                 channels,
             } => {
-                validate_pcm(&samples, sample_rate, channels)?;
+                let clip = pcm::prepare(samples, sample_rate, channels, &context.graphs.memory)?;
+                let crate::AudioClipData::Buffer(samples) = clip.data else {
+                    unreachable!("prepared recorded PCM")
+                };
                 AudioCommand::PlayVoice {
                     voice_id,
                     source,
-                    clip_data: samples.into(),
+                    clip_data: samples,
                     clip_sample_rate: sample_rate,
                     clip_channels: channels,
                     start: self.start.prepare(
@@ -569,14 +574,7 @@ impl RecordedPlayback {
                 options,
             } => {
                 validate_samples(&samples, sample_rate, channels)?;
-                let frames = (samples.len() / usize::from(channels)) as u64;
-                let clip = crate::AudioClip::buffered(
-                    samples.into(),
-                    sample_rate,
-                    channels,
-                    frames,
-                    frames as f64 / f64::from(sample_rate),
-                );
+                let clip = pcm::prepare(samples, sample_rate, channels, &context.graphs.memory)?;
                 let granular = crate::voice::granular::Granulator::new(
                     &clip,
                     options,

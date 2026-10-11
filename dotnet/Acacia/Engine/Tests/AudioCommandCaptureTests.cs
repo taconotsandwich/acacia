@@ -49,7 +49,12 @@ public sealed class AudioCommandCaptureTests
         Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(restored, memory));
         Assert.Equal(0ul, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Dsp);
+        memory.SetLimit(0, AudioMemoryCategory.Samples);
+        Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(restored, memory));
+        Assert.Equal(0ul, memory.Usage().ReservedBytes);
+        memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Samples);
         using var replay = AudioCommandReplay.Create(restored, memory);
+        Assert.True(memory.Usage(AudioMemoryCategory.Samples).ReservedBytes > 0);
         Assert.True(memory.Usage(AudioMemoryCategory.Dsp).ReservedBytes > 0);
         Assert.True(memory.Usage(AudioMemoryCategory.Streams).ReservedBytes > 0);
         Assert.Equal(48000u, replay.SampleRate);
