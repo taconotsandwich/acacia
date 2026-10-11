@@ -108,6 +108,7 @@ impl RecordedTransition {
             self.cancellation,
             self.fade_commit,
             Arc::clone(&context.decision_failure),
+            &context.graphs.memory,
         )?);
         progress.restore_checkpoint(state.progress)?;
         let bridge = state.bridge.map(|bridge| gate(bridge.start)).transpose()?;

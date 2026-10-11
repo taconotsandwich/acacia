@@ -229,7 +229,7 @@ impl AudioCommandReplay {
             self.mixer.drain_reclaims();
             let command = match encoded.decode() {
                 RecordedAudioCommand::Transition { transition } if rejected => {
-                    transition.prepare_rejected(self.rate)
+                    transition.prepare_rejected(self.rate, &self.context.graphs.memory)?
                 }
                 command => command.prepare(&self.layout, self.rate, &mut self.context)?,
             };

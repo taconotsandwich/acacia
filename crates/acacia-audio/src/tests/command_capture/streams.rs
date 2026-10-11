@@ -125,10 +125,13 @@ fn command_capture_replays_grouped_streams_after_both_producers_are_ready() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let (mut first, a) = streaming_voice_with_latency(48000, 1, 10).unwrap();
     let (mut second, b) = streaming_voice_with_latency(24000, 1, 10).unwrap();
-    let gate = Arc::new(GroupStart::new(vec![
-        a.priming_signal(),
-        b.priming_signal(),
-    ]));
+    let gate = Arc::new(
+        GroupStart::new(
+            vec![a.priming_signal(), b.priming_signal()],
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
+    );
     run.audio
         .try_send(AudioCommand::PlayGroup(crate::command::VoiceGroup {
             commands: vec![Some(start(31, a)), Some(start(32, b))].into_boxed_slice(),

@@ -128,6 +128,7 @@ pub(crate) fn prepare(
     frame: u64,
     transitions: &[Option<crate::RecordedTransition>],
     failed: Arc<crate::command_capture::graph_replay::ReplayFailure>,
+    memory: &crate::AudioMemory,
 ) -> Result<BTreeMap<u64, Arc<GroupStart>>, AudioError> {
     if recorded.len() > crate::mixer::voice_table::MAX_VIRTUAL_VOICES * 4 {
         return Err(super::super::replay::invalid("too many checkpoint groups"));
@@ -158,7 +159,7 @@ pub(crate) fn prepare(
                 "invalid checkpoint group identity",
             ));
         }
-        let mut gate = GroupStart::from_checkpoint(group.initial, group.outcome, frame)?;
+        let mut gate = GroupStart::from_checkpoint(group.initial, group.outcome, frame, memory)?;
         if let Some(decision) = decisions.remove(&group.id) {
             gate.readiness =
                 super::super::decision::DecisionTrace::replay(decision, Arc::clone(&failed))?;

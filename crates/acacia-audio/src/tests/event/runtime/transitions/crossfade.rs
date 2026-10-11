@@ -383,9 +383,13 @@ fn departing_unprimed_layers_never_start_after_the_destination() {
         panic!("layer group");
     };
     let (mut producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
-    let gate = Arc::new(crate::voice::group::GroupStart::new(vec![
-        stream.priming_signal(),
-    ]));
+    let gate = Arc::new(
+        crate::voice::group::GroupStart::new(
+            vec![stream.priming_signal()],
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
+    );
     let AudioCommand::PlayVoice {
         voice_id, start, ..
     } = group.commands[1].take().unwrap()

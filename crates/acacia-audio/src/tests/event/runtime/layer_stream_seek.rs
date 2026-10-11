@@ -11,17 +11,27 @@ pub(super) fn delay_replacement(
     };
     let (producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
     let signal = stream.priming_signal();
-    let gate = Arc::new(crate::voice::group::GroupStart::new(vec![signal.clone()]));
+    let gate = Arc::new(
+        crate::voice::group::GroupStart::new(vec![signal.clone()], &crate::AudioMemory::default())
+            .unwrap(),
+    );
     if let Some(bridge) = group.bridge.as_mut().filter(|bridge| bridge.slot == member) {
-        bridge.start = Arc::new(crate::voice::group::GroupStart::new(vec![signal]));
+        bridge.start = Arc::new(
+            crate::voice::group::GroupStart::new(vec![signal], &crate::AudioMemory::default())
+                .unwrap(),
+        );
     }
     group.voices[member].as_mut().unwrap().sample_source =
         crate::mixer::state::VoiceSampleSource::Stream(stream.claim());
     group.start = Arc::clone(&gate);
-    group.progress = Arc::new(crate::event::transition_status::TransitionProgress::new(
-        Arc::clone(&gate),
-        group.at,
-    ));
+    group.progress = Arc::new(
+        crate::event::transition_status::TransitionProgress::new(
+            Arc::clone(&gate),
+            group.at,
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
+    );
     h.events
         .instance_mut(id)
         .unwrap()

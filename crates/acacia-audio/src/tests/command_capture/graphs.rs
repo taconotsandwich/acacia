@@ -494,9 +494,16 @@ fn command_capture_replay_keeps_grouped_graph_inputs_waiting_for_the_group() {
         .send("gain", Some(GraphValue::Float(0.25)), 2)
         .unwrap();
     let ready = Arc::new(AtomicBool::new(false));
-    let gate = Arc::new(crate::voice::group::GroupStart::new(vec![
-        crate::voice::stream::manual::PrimingSignal::new(Arc::clone(&ready), None),
-    ]));
+    let gate = Arc::new(
+        crate::voice::group::GroupStart::new(
+            vec![crate::voice::stream::manual::PrimingSignal::new(
+                Arc::clone(&ready),
+                None,
+            )],
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
+    );
     run.audio
         .try_send(AudioCommand::PlayGroup(crate::command::VoiceGroup {
             commands: vec![Some(AudioCommand::PlaySourceGraph {

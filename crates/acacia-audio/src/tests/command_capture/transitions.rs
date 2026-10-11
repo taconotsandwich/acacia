@@ -40,10 +40,19 @@ pub(super) fn waiting(
     Arc<TransitionProgress>,
 ) {
     let ready = Arc::new(AtomicBool::new(false));
-    let start = Arc::new(GroupStart::new(vec![
-        crate::voice::stream::manual::PrimingSignal::new(Arc::clone(&ready), None),
-    ]));
-    let progress = Arc::new(TransitionProgress::new(Arc::clone(&start), at));
+    let start = Arc::new(
+        GroupStart::new(
+            vec![crate::voice::stream::manual::PrimingSignal::new(
+                Arc::clone(&ready),
+                None,
+            )],
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
+    );
+    let progress = Arc::new(
+        TransitionProgress::new(Arc::clone(&start), at, &crate::AudioMemory::default()).unwrap(),
+    );
     (
         Box::new(VoiceTransition {
             voices: vec![Some(prepared(90, 0.75, at))].into_boxed_slice(),
@@ -222,9 +231,16 @@ fn command_capture_replay_keeps_transition_instrument_readiness_and_pauses_indep
     let old = old_voice(&mut run);
     let (mut transition, ready, _) = waiting(old, 11, true, TransitionLatePolicy::WaitForReady);
     let instrument_ready = Arc::new(AtomicBool::new(false));
-    let instrument = Arc::new(GroupStart::new(vec![
-        crate::voice::stream::manual::PrimingSignal::new(Arc::clone(&instrument_ready), None),
-    ]));
+    let instrument = Arc::new(
+        GroupStart::new(
+            vec![crate::voice::stream::manual::PrimingSignal::new(
+                Arc::clone(&instrument_ready),
+                None,
+            )],
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
+    );
     transition.voices =
         vec![Some(prepared(90, 0.75, 11)), Some(prepared(91, 0.5, 11))].into_boxed_slice();
     transition.old = vec![old, VoiceId(91)].into_boxed_slice();
@@ -298,8 +314,9 @@ fn command_capture_replay_preserves_rejected_transition_source_stops() {
 
 #[test]
 fn command_capture_transition_decisions_preserve_cancellation_between_check_and_fade() {
-    let gate = Arc::new(GroupStart::new(Vec::new()));
-    let original = TransitionProgress::new(Arc::clone(&gate), 100);
+    let gate = Arc::new(GroupStart::new(Vec::new(), &crate::AudioMemory::default()).unwrap());
+    let original =
+        TransitionProgress::new(Arc::clone(&gate), 100, &crate::AudioMemory::default()).unwrap();
     original.cancellation.enable();
     original.fade_commit.enable();
     assert!(!original.cancellation_won());
@@ -315,6 +332,7 @@ fn command_capture_transition_decisions_preserve_cancellation_between_check_and_
         original.cancellation.recorded(),
         original.fade_commit.recorded(),
         Arc::clone(&failed),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let memory = crate::test_allocation::measure_memory_operations(|| {

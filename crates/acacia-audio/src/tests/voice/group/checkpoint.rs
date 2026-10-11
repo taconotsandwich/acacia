@@ -63,7 +63,9 @@ fn command_capture_group_checkpoint_restores_initial_state_before_later_outcome(
             },
         ),
     ] {
-        let restored = GroupStart::from_checkpoint(initial, outcome, 17).unwrap();
+        let restored =
+            GroupStart::from_checkpoint(initial, outcome, 17, &crate::AudioMemory::default())
+                .unwrap();
         assert_eq!(restored.recorded(), initial);
         restored.before_frame(21);
         restored.prepare(9, 21);
@@ -144,6 +146,9 @@ fn command_capture_group_checkpoint_rejects_reversed_or_changed_terminal_states(
             },
         ),
     ] {
-        assert!(GroupStart::from_checkpoint(initial, outcome, 17).is_err());
+        assert!(
+            GroupStart::from_checkpoint(initial, outcome, 17, &crate::AudioMemory::default())
+                .is_err()
+        );
     }
 }

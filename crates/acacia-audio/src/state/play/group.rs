@@ -19,6 +19,7 @@ impl AudioState {
         let storage = self
             .tracked_voices
             .prepare_growth(layers.len(), &self.memory())?;
+        let start = crate::voice::group::GroupStart::new(std::iter::empty(), &self.memory())?;
         let mut prepared = Vec::with_capacity(layers.len());
         for (clip, options) in layers {
             match self.prepare_source(StartSource::Clip(clip), options, key_off) {
@@ -34,15 +35,12 @@ impl AudioState {
                 }
             }
         }
-        let signals = prepared
-            .iter()
-            .filter_map(|voice| match &voice.command {
-                Some(AudioCommand::PlayStream { stream, .. }) => Some(stream.priming_signal()),
-                _ => None,
-            })
-            .collect();
+        let signals = prepared.iter().filter_map(|voice| match &voice.command {
+            Some(AudioCommand::PlayStream { stream, .. }) => Some(stream.priming_signal()),
+            _ => None,
+        });
         let start = Arc::new(
-            crate::voice::group::GroupStart::new(signals).with_presets(
+            start.with_producers(signals).with_presets(
                 prepared
                     .iter()
                     .filter_map(prepare::PreparedVoice::preset_monitor),

@@ -147,9 +147,16 @@ fn command_capture_checkpoint_keeps_scheduled_and_independent_group_gates_separa
     let mut signals = Vec::new();
     for group in 0..2 {
         let signal = Arc::new(AtomicBool::new(false));
-        let gate = Arc::new(GroupStart::new(vec![
-            crate::voice::stream::manual::PrimingSignal::new(Arc::clone(&signal), None),
-        ]));
+        let gate = Arc::new(
+            GroupStart::new(
+                vec![crate::voice::stream::manual::PrimingSignal::new(
+                    Arc::clone(&signal),
+                    None,
+                )],
+                &crate::AudioMemory::default(),
+            )
+            .unwrap(),
+        );
         let commands = (0..2)
             .map(|member| {
                 let mut command = groups::oscillator(40 + group * 2 + member, group as f32 - 0.5);
@@ -222,7 +229,13 @@ fn command_capture_checkpoint_retains_group_outcomes_after_stop_and_live_owner_d
 fn command_capture_checkpoint_preserves_unprimed_stream_group_members_across_captures() {
     let mut run = Run::new();
     let (mut producer, stream) = streaming_voice_with_latency(24000, 1, 120).unwrap();
-    let gate = Arc::new(GroupStart::new(vec![stream.priming_signal()]));
+    let gate = Arc::new(
+        GroupStart::new(
+            vec![stream.priming_signal()],
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
+    );
     run.audio
         .try_send(AudioCommand::PlayGroup(crate::command::VoiceGroup {
             commands: vec![

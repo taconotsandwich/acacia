@@ -5,8 +5,9 @@ impl GroupStart {
         initial: RecordedGroupGate,
         outcome: RecordedGroupGate,
         frame: u64,
+        memory: &crate::AudioMemory,
     ) -> Result<Self, crate::AudioError> {
-        let result = Self::replay(outcome)?;
+        let result = Self::replay(outcome, memory)?;
         let invalid = || crate::AudioError::InvalidParameter {
             name: "recorded group checkpoint",
             reason: "initial state and outcome disagree with the capture boundary",

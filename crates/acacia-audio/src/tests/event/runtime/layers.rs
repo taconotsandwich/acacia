@@ -197,9 +197,13 @@ fn delayed_stream_priming_rebases_the_shared_timeline_and_marker_samples() {
     };
     // Model a decoder that has opened its stream but has not primed it yet.
     let (mut producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
-    let gate = Arc::new(crate::voice::group::GroupStart::new(vec![
-        stream.priming_signal(),
-    ]));
+    let gate = Arc::new(
+        crate::voice::group::GroupStart::new(
+            vec![stream.priming_signal()],
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
+    );
     let AudioCommand::PlayVoice {
         voice_id, start, ..
     } = group.commands[1].take().unwrap()

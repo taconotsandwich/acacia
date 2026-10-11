@@ -136,15 +136,23 @@ impl TransitionObserver {
 }
 
 impl RecordedTransition {
-    pub(super) fn prepare_rejected(self, rate: u32) -> AudioCommand {
+    pub(super) fn prepare_rejected(
+        self,
+        rate: u32,
+        memory: &crate::AudioMemory,
+    ) -> Result<AudioCommand, AudioError> {
         // Keep the original rejection path: a non-overlapping transition also
         // stops its outgoing voices. An empty replacement forces that same
         // mixer path without rebuilding the rejected resources.
-        let start = Arc::new(GroupStart::new(Vec::new()));
-        AudioCommand::TransitionGroup(Box::new(VoiceTransition {
+        let start = Arc::new(GroupStart::new(Vec::new(), memory)?);
+        Ok(AudioCommand::TransitionGroup(Box::new(VoiceTransition {
             voices: Box::new([]),
             old: self.old.into_boxed_slice(),
-            progress: Arc::new(TransitionProgress::new(Arc::clone(&start), self.at)),
+            progress: Arc::new(TransitionProgress::new(
+                Arc::clone(&start),
+                self.at,
+                memory,
+            )?),
             start,
             at: self.at,
             fade_at: None,
@@ -155,7 +163,7 @@ impl RecordedTransition {
             bridge: None,
             rate,
             stopping: false,
-        }))
+        })))
     }
 
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
@@ -231,6 +239,7 @@ impl RecordedTransition {
         let start = Arc::new(GroupStart::replay_readiness(
             self.readiness,
             Arc::clone(&context.decision_failure),
+            &context.graphs.memory,
         )?);
         let progress = Arc::new(TransitionProgress::replay(
             Arc::clone(&start),
@@ -239,6 +248,7 @@ impl RecordedTransition {
             self.cancellation,
             self.fade_commit,
             Arc::clone(&context.decision_failure),
+            &context.graphs.memory,
         )?);
         let bridge = self
             .bridge
@@ -247,6 +257,7 @@ impl RecordedTransition {
                 Ok::<_, AudioError>(Arc::new(GroupStart::replay_readiness(
                     bridge.readiness,
                     Arc::clone(&context.decision_failure),
+                    &context.graphs.memory,
                 )?))
             })
             .transpose()?;

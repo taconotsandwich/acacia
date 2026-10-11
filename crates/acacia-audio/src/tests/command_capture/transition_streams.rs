@@ -17,7 +17,13 @@ pub(super) fn transition(
     release: Option<StreamingVoiceConsumer>,
     mut options: VoiceStart,
 ) -> Box<VoiceTransition> {
-    let start = Arc::new(GroupStart::new(vec![stream.priming_signal()]));
+    let start = Arc::new(
+        GroupStart::new(
+            vec![stream.priming_signal()],
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
+    );
     let at = 60;
     options.start_at = Some(at.into());
     options.resample_history =
@@ -36,7 +42,10 @@ pub(super) fn transition(
     Box::new(VoiceTransition {
         voices: vec![Some(voice)].into_boxed_slice(),
         old: Box::new([old]),
-        progress: Arc::new(TransitionProgress::new(Arc::clone(&start), at)),
+        progress: Arc::new(
+            TransitionProgress::new(Arc::clone(&start), at, &crate::AudioMemory::default())
+                .unwrap(),
+        ),
         start,
         at,
         fade_at: None,

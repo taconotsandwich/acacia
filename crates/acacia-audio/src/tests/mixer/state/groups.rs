@@ -12,7 +12,13 @@ fn group(
     [crate::VoiceMonitor; 2],
 ) {
     let (producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
-    let gate = Arc::new(GroupStart::new(vec![stream.priming_signal()]));
+    let gate = Arc::new(
+        GroupStart::new(
+            vec![stream.priming_signal()],
+            &crate::AudioMemory::default(),
+        )
+        .unwrap(),
+    );
     let monitors = std::array::from_fn(|_| {
         crate::VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &crate::AudioMemory::default()).unwrap()
     });
@@ -208,10 +214,14 @@ fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() 
             crate::command::VoiceTransition {
                 voices,
                 old: Box::new([VoiceId(3)]),
-                progress: Arc::new(crate::event::transition_status::TransitionProgress::new(
-                    Arc::clone(&group.start),
-                    0,
-                )),
+                progress: Arc::new(
+                    crate::event::transition_status::TransitionProgress::new(
+                        Arc::clone(&group.start),
+                        0,
+                        &crate::AudioMemory::default(),
+                    )
+                    .unwrap(),
+                ),
                 start: group.start,
                 at: 0,
                 fade_at: None,

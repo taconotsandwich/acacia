@@ -29,7 +29,9 @@ pub(crate) enum GroupStartState {
 pub(crate) struct GroupStart {
     pub(crate) id: u64,
     pub(crate) readiness: crate::command_capture::decision::DecisionTrace,
-    producers: Box<[crate::voice::stream::manual::PrimingSignal]>,
+    producers:
+        [Option<crate::voice::stream::manual::PrimingSignal>; crate::command::MAX_GROUP_VOICES + 1],
+    _storage: crate::memory::MemoryReservation,
     presets: [Option<crate::VoiceMonitor>; crate::command::MAX_GROUP_VOICES + 1],
     sample: AtomicU64,
     started_frame: AtomicU64,
@@ -38,18 +40,50 @@ pub(crate) struct GroupStart {
 }
 
 impl GroupStart {
-    pub(crate) fn new(producers: Vec<crate::voice::stream::manual::PrimingSignal>) -> Self {
+    pub(crate) fn new(
+        producers: impl IntoIterator<Item = crate::voice::stream::manual::PrimingSignal>,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
         static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-        Self {
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            crate::memory::arc_storage_bytes::<Self>() as u64,
+        )?;
+        Ok(Self {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             readiness: Default::default(),
-            producers: producers.into_boxed_slice(),
+            producers: std::array::from_fn(|_| None),
             presets: std::array::from_fn(|_| None),
             sample: AtomicU64::new(WAITING),
             started_frame: AtomicU64::new(u64::MAX),
             terminal_frame: AtomicU64::new(u64::MAX),
             replay: None,
+            _storage: storage,
         }
+        .with_producers(producers))
+    }
+
+    pub(crate) fn with_producers(
+        mut self,
+        producers: impl IntoIterator<Item = crate::voice::stream::manual::PrimingSignal>,
+    ) -> Self {
+        let mut producers = producers.into_iter();
+        self.producers = std::array::from_fn(|_| producers.next());
+        assert!(
+            producers.next().is_none(),
+            "bounded group producer prerequisites"
+        );
+        self
+    }
+
+    pub(crate) fn validate_gate(gate: RecordedGroupGate) -> Result<(), crate::AudioError> {
+        if matches!(gate, RecordedGroupGate::Started { dsp_sample, .. } if dsp_sample >= REJECTED) {
+            return Err(crate::AudioError::InvalidParameter {
+                name: "recorded group",
+                reason: "invalid start sample",
+            });
+        }
+        Ok(())
     }
 
     pub(crate) fn with_presets(
@@ -77,16 +111,14 @@ impl GroupStart {
         }
     }
 
-    pub(crate) fn replay(gate: RecordedGroupGate) -> Result<Self, crate::AudioError> {
-        if matches!(gate, RecordedGroupGate::Started { dsp_sample, .. } if dsp_sample >= REJECTED) {
-            return Err(crate::AudioError::InvalidParameter {
-                name: "recorded group",
-                reason: "invalid start sample",
-            });
-        }
+    pub(crate) fn replay(
+        gate: RecordedGroupGate,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        Self::validate_gate(gate)?;
         Ok(Self {
             replay: Some(gate),
-            ..Self::new(Vec::new())
+            ..Self::new(std::iter::empty(), memory)?
         })
     }
 
@@ -147,6 +179,7 @@ impl GroupStart {
         self.readiness.query(|| {
             self.producers
                 .iter()
+                .flatten()
                 .all(crate::voice::stream::manual::PrimingSignal::ready)
                 && self
                     .presets
@@ -159,10 +192,11 @@ impl GroupStart {
     pub(crate) fn replay_readiness(
         decision: crate::command_capture::RecordedDecision,
         failed: Arc<crate::command_capture::graph_replay::ReplayFailure>,
+        memory: &crate::AudioMemory,
     ) -> Result<Self, crate::AudioError> {
         Ok(Self {
             readiness: crate::command_capture::decision::DecisionTrace::replay(decision, failed)?,
-            ..Self::new(Vec::new())
+            ..Self::new(std::iter::empty(), memory)?
         })
     }
 
@@ -203,3 +237,7 @@ impl GroupStart {
 }
 
 mod checkpoint;
+
+#[cfg(test)]
+#[path = "../tests/voice/group_storage.rs"]
+mod storage_tests;

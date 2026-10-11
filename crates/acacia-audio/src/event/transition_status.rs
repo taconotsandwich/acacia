@@ -43,6 +43,7 @@ pub(crate) struct TransitionProgress {
     pub(crate) cancellation: crate::command_capture::decision::DecisionTrace,
     pub(crate) fade_commit: crate::command_capture::decision::DecisionTrace,
     replaying: bool,
+    _storage: crate::memory::MemoryReservation,
     pub(crate) start: Arc<GroupStart>,
     phase: AtomicU8,
     sample: AtomicU64,
@@ -80,16 +81,25 @@ impl TransitionProgress {
         Ok(())
     }
 
-    pub(crate) fn new(start: Arc<GroupStart>, sample: u64) -> Self {
-        Self {
+    pub(crate) fn new(
+        start: Arc<GroupStart>,
+        sample: u64,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            crate::memory::arc_storage_bytes::<Self>() as u64,
+        )?;
+        Ok(Self {
             cancellation: Default::default(),
             fade_commit: Default::default(),
             replaying: false,
+            _storage: storage,
             start,
             phase: AtomicU8::new(TransitionPhase::Preparing as u8),
             sample: AtomicU64::new(sample),
             departure: AtomicU64::new(u64::MAX),
-        }
+        })
     }
 
     pub(crate) fn publish(&self, phase: TransitionPhase, sample: u64) -> bool {
@@ -173,6 +183,7 @@ impl TransitionProgress {
         cancellation: crate::command_capture::RecordedDecision,
         fade: crate::command_capture::RecordedDecision,
         failed: Arc<crate::command_capture::graph_replay::ReplayFailure>,
+        memory: &crate::AudioMemory,
     ) -> Result<Self, AudioError> {
         Ok(Self {
             cancellation: crate::command_capture::decision::DecisionTrace::replay(
@@ -181,7 +192,7 @@ impl TransitionProgress {
             )?,
             fade_commit: crate::command_capture::decision::DecisionTrace::replay(fade, failed)?,
             replaying: true,
-            ..Self::new(start, sample)
+            ..Self::new(start, sample, memory)?
         })
     }
 

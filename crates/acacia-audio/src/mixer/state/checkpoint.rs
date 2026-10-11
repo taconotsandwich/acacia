@@ -213,6 +213,7 @@ impl MixerEngine {
             state.position.render_frame,
             &state.transitions,
             Arc::clone(&context.decision_failure),
+            self.render_scratch.memory(),
         )?;
         let mut used_groups = std::collections::BTreeSet::new();
         let graph = state

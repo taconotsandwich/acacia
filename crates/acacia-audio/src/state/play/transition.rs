@@ -182,15 +182,12 @@ impl AudioState {
             voice.set_ducking(ducking);
             prepared.push(voice);
         }
-        let signals = prepared
-            .iter()
-            .filter_map(|voice| match &voice.command {
-                Some(AudioCommand::PlayStream { stream, .. }) => Some(stream.priming_signal()),
-                _ => None,
-            })
-            .collect();
+        let signals = prepared.iter().filter_map(|voice| match &voice.command {
+            Some(AudioCommand::PlayStream { stream, .. }) => Some(stream.priming_signal()),
+            _ => None,
+        });
         let start = Arc::new(
-            crate::voice::group::GroupStart::new(signals).with_presets(
+            crate::voice::group::GroupStart::new(signals, &self.memory())?.with_presets(
                 prepared
                     .iter()
                     .filter_map(prepare::PreparedVoice::preset_monitor),
@@ -202,8 +199,7 @@ impl AudioState {
                 Some(AudioCommand::PlayStream { stream, .. }) => Some(stream.priming_signal()),
                 _ => None,
             })
-            .into_iter()
-            .collect();
+            .into_iter();
         let rate = self.clock.sample_rate();
         let mut voices = Vec::with_capacity(prepared.len());
         for voice in &mut prepared {
@@ -230,26 +226,30 @@ impl AudioState {
         let progress = Arc::new(crate::event::transition_status::TransitionProgress::new(
             Arc::clone(&start),
             at.saturating_add(bridge_frames.unwrap_or(0)),
-        ));
-        let bridge = bridge_frames.map(|remaining| {
-            let slot = voices.len() - 1;
-            crate::command::TransitionBridge {
-                slot,
-                voice: voices[slot].as_ref().expect("prepared instrument").id,
-                start: Arc::new(
-                    crate::voice::group::GroupStart::new(instrument_signals).with_presets(
-                        prepared
-                            .last()
-                            .and_then(prepare::PreparedVoice::preset_monitor)
-                            .into_iter(),
+            &self.memory(),
+        )?);
+        let bridge = bridge_frames
+            .map(|remaining| {
+                let slot = voices.len() - 1;
+                Ok::<_, AudioError>(crate::command::TransitionBridge {
+                    slot,
+                    voice: voices[slot].as_ref().expect("prepared instrument").id,
+                    start: Arc::new(
+                        crate::voice::group::GroupStart::new(instrument_signals, &self.memory())?
+                            .with_presets(
+                                prepared
+                                    .last()
+                                    .and_then(prepare::PreparedVoice::preset_monitor)
+                                    .into_iter(),
+                            ),
                     ),
-                ),
-                remaining,
-                last_sample: None,
-                running: false,
-                fading: false,
-            }
-        });
+                    remaining,
+                    last_sample: None,
+                    running: false,
+                    fading: false,
+                })
+            })
+            .transpose()?;
         let mut sources = old.to_vec();
         sources.extend(bridge.as_ref().map(|bridge| bridge.voice));
         let group = crate::command::VoiceTransition {

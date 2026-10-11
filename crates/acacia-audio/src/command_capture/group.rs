@@ -55,7 +55,7 @@ impl RecordedVoiceGroup {
             return Err(super::replay::invalid("invalid recorded voice group size"));
         }
         // Check the gate without allocating producers or touching mixer state.
-        crate::voice::group::GroupStart::replay(self.gate)?;
+        crate::voice::group::GroupStart::validate_gate(self.gate)?;
         for voice in &self.voices {
             voice.validate(rate)?;
         }
@@ -76,7 +76,10 @@ impl RecordedVoiceGroup {
             .collect::<Result<Box<[_]>, _>>()?;
         Ok(AudioCommand::PlayGroup(crate::command::VoiceGroup {
             commands,
-            start: Arc::new(crate::voice::group::GroupStart::replay(self.gate)?),
+            start: Arc::new(crate::voice::group::GroupStart::replay(
+                self.gate,
+                &context.graphs.memory,
+            )?),
         }))
     }
 }
