@@ -112,6 +112,9 @@ fn measured_renderer_admission_covers_box_and_histories_without_callback_allocat
 
 #[test]
 fn hrtf_resampling_budgets_temporary_overlap_and_preserves_source_on_refusal() {
+    // Other tests may retain the process-wide table after this conversion. Keep
+    // its allocation outside the per-owner measurement on every test schedule.
+    let _coefficients = AudioMemory::default().resample_bank().unwrap();
     let memory = AudioMemory::default();
     let source = HrtfDataset::new(48000, &measurements(), &memory).unwrap();
     let base = memory.usage(None).reserved_bytes;
