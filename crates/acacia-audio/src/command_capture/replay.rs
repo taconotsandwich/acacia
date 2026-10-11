@@ -29,6 +29,8 @@ pub struct AudioCommandReplay {
     rate: u32,
     failed: bool,
     _buffer_reservation: crate::memory::MemoryReservation,
+    _commands_reservation: crate::memory::MemoryReservation,
+    _blocks_reservation: crate::memory::MemoryReservation,
 }
 
 impl AudioCommandReplay {
@@ -45,6 +47,13 @@ impl AudioCommandReplay {
             crate::AudioMemoryCategory::Streams,
             (samples * size_of::<f32>()) as u64,
         )?;
+        let commands_reservation = reserve_queue::<(
+            AudioCommandApplication,
+            RecordedAudioCommand,
+            bool,
+        )>(log.commands.len(), memory)?;
+        let blocks_reservation =
+            reserve_queue::<AudioRecordedRenderBlock>(log.render_blocks.capacity(), memory)?;
         let graphs = super::graph_replay::GraphReplayRegistry::new(&log, memory)?;
         let initial = log.checkpoint.take().expect("validated checkpoint");
         let base = initial.position;
@@ -64,7 +73,7 @@ impl AudioCommandReplay {
         config.buffer_size = initial.limits.max_frames as u32;
         config.mix_layout = Some(initial.layout.clone());
         let layout = initial.layout.clone();
-        let mut commands = VecDeque::new();
+        let mut commands = VecDeque::with_capacity(log.commands.len());
         for record in log.commands {
             if record.disposition == AudioCommandDisposition::Discarded {
                 continue;
@@ -118,6 +127,8 @@ impl AudioCommandReplay {
             rate,
             failed: false,
             _buffer_reservation: buffer_reservation,
+            _commands_reservation: commands_reservation,
+            _blocks_reservation: blocks_reservation,
         })
     }
 
@@ -240,4 +251,15 @@ pub(super) fn invalid(reason: &'static str) -> AudioError {
         name: "command replay",
         reason,
     }
+}
+
+fn reserve_queue<T>(
+    capacity: usize,
+    memory: &crate::AudioMemory,
+) -> Result<crate::memory::MemoryReservation, AudioError> {
+    let bytes = capacity
+        .checked_mul(size_of::<T>())
+        .filter(|bytes| *bytes <= isize::MAX as usize)
+        .ok_or_else(|| invalid("replay queue exceeds the addressable range"))?;
+    memory.reserve(crate::AudioMemoryCategory::Dsp, bytes as u64)
 }

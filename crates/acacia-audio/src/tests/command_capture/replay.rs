@@ -71,6 +71,8 @@ mod onset;
 mod pcm;
 #[path = "prepared_automation.rs"]
 mod prepared_automation;
+#[path = "queue_memory.rs"]
+mod queue_memory;
 #[path = "recordings.rs"]
 mod recordings;
 #[path = "schedule.rs"]
