@@ -27,20 +27,26 @@ const CORECLR_FIXTURE_LABEL: &str = "CoreCLR import fixture worker";
 const BUILD_FIXTURE_LABEL: &str = "acacia-build import fixture worker";
 
 // The product resolves the worker only as a sibling of the running host
-// executable, so every CoreCLR libtest host needs its own staged copy.
-const CORECLR_LIBTEST_HOSTS: &[&str] = &[
-    "input_injection",
-    "project_play",
-    "runtime_api_probe",
-    "scripted_play",
+// executable, so every CoreCLR libtest host needs its own staged copy. Each
+// package's hosts build in their own cargo call, as the verify recipes run
+// them: one call over both packages would unify their features into a build
+// that no recipe runs.
+const CORECLR_LIBTEST_HOSTS: &[(&str, &[&str])] = &[
+    (
+        "acacia-editor-runtime",
+        &["input_injection", "runtime_api_probe", "scripted_play"],
+    ),
+    ("acacia-play-child", &["project_play"]),
 ];
 
-const CORECLR_LIBTEST_HOST_ARTIFACTS: CargoArtifactSelector<'static> = CargoArtifactSelector {
-    label: "CoreCLR libtest host",
-    target_names: CORECLR_LIBTEST_HOSTS,
-    target_kind: "test",
-    test_profile: true,
-};
+fn coreclr_libtest_host_artifacts<'a>(hosts: &'a [&'a str]) -> CargoArtifactSelector<'a> {
+    CargoArtifactSelector {
+        label: "CoreCLR libtest host",
+        target_names: hosts,
+        target_kind: "test",
+        test_profile: true,
+    }
+}
 
 // The same sibling rule binds the acacia-build library test host, whose
 // end-to-end product builds shell out to the import worker.
@@ -56,8 +62,14 @@ const BUILD_LIBTEST_HOST_ARTIFACTS: CargoArtifactSelector<'static> = CargoArtifa
 pub(crate) fn provision_coreclr_import_fixture(args: Vec<String>) -> Result<(), String> {
     require_staged_source("coreclr-import-fixture", &args)?;
     let root = super::workspace_root()?;
-    let mut command = locate_coreclr_libtest_hosts(&root);
-    let directories = libtest_host_directories(&CORECLR_LIBTEST_HOST_ARTIFACTS, &mut command)?;
+    let mut directories = BTreeSet::new();
+    for &(package, hosts) in CORECLR_LIBTEST_HOSTS {
+        let mut command = locate_coreclr_libtest_hosts(&root, package, hosts);
+        directories.extend(libtest_host_directories(
+            &coreclr_libtest_host_artifacts(hosts),
+            &mut command,
+        )?);
+    }
     publish_worker_siblings(
         CORECLR_FIXTURE_LABEL,
         &root.join(IMPORT_FIXTURE_WORKER),
@@ -127,10 +139,10 @@ fn host_cargo_test(root: &Path) -> Command {
     command
 }
 
-fn locate_coreclr_libtest_hosts(root: &Path) -> Command {
+fn locate_coreclr_libtest_hosts(root: &Path, package: &str, hosts: &[&str]) -> Command {
     let mut command = host_cargo_test(root);
-    command.args(["-p", "acacia-editor-runtime", "-p", "acacia-play-child"]);
-    for &host in CORECLR_LIBTEST_HOSTS {
+    command.args(["-p", package]);
+    for &host in hosts {
         command.args(["--test", host]);
     }
     command.args(["--no-run", "--message-format=json-render-diagnostics"]);

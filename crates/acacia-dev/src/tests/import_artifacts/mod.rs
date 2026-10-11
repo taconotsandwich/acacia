@@ -34,24 +34,41 @@ fn host_command_arguments(command: &Command) -> Vec<String> {
 
 #[test]
 fn the_locate_command_builds_the_libtest_hosts_for_the_host() {
+    let commands = CORECLR_LIBTEST_HOSTS
+        .iter()
+        .map(|&(package, hosts)| {
+            host_command_arguments(&locate_coreclr_libtest_hosts(
+                Path::new("/workspace"),
+                package,
+                hosts,
+            ))
+        })
+        .collect::<Vec<_>>();
     assert_eq!(
-        host_command_arguments(&locate_coreclr_libtest_hosts(Path::new("/workspace"))),
+        commands,
         [
-            "test",
-            "-p",
-            "acacia-editor-runtime",
-            "-p",
-            "acacia-play-child",
-            "--test",
-            "input_injection",
-            "--test",
-            "project_play",
-            "--test",
-            "runtime_api_probe",
-            "--test",
-            "scripted_play",
-            "--no-run",
-            "--message-format=json-render-diagnostics",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-runtime",
+                "--test",
+                "input_injection",
+                "--test",
+                "runtime_api_probe",
+                "--test",
+                "scripted_play",
+                "--no-run",
+                "--message-format=json-render-diagnostics",
+            ],
+            vec![
+                "test",
+                "-p",
+                "acacia-play-child",
+                "--test",
+                "project_play",
+                "--no-run",
+                "--message-format=json-render-diagnostics",
+            ],
         ]
     );
 
@@ -156,13 +173,13 @@ fn every_staged_host_is_a_libtest_host_of_the_coreclr_tiers() {
             .iter()
             .position(|arg| *arg == "--test")
             .unwrap_or_else(|| panic!("{} names no cargo test target", step.id));
-        hosts.insert(args[index + 1]);
+        hosts.insert((args[2], args[index + 1]));
     }
     assert_eq!(
         hosts,
         CORECLR_LIBTEST_HOSTS
             .iter()
-            .copied()
+            .flat_map(|&(package, hosts)| hosts.iter().map(move |&host| (package, host)))
             .collect::<BTreeSet<_>>()
     );
 }
