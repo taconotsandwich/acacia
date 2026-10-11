@@ -30,6 +30,11 @@ fn imported_nested_event_ids_pin_the_transitive_banks_before_the_first_update() 
             AudioBankAsset::try_from(&child).unwrap(),
         )
         .unwrap();
+    let exported = banks
+        .asset::<AudioEventDefinition>(definitions, "child")
+        .unwrap();
+    assert!(Arc::ptr_eq(&exported.get().unwrap(), &child.get().unwrap()));
+    drop(exported);
     let parent = h
         .events
         .create(Arc::new(definition(Instrument::Nested {

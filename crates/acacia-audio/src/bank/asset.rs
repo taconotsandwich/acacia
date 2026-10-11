@@ -98,10 +98,8 @@ impl AudioBankAsset {
     }
 }
 
-fn snapshot<T: Asset + Clone>(id: AssetId, asset: &Arc<T>) -> UntypedHandle {
-    let handle = Handle::new(id);
-    handle.set_loading();
-    handle.set_loaded(asset.as_ref().clone());
+fn snapshot<T: Asset>(id: AssetId, asset: &Arc<T>) -> UntypedHandle {
+    let handle = Handle::from_loaded(id, Arc::clone(asset));
     UntypedHandle::from_typed(&handle)
 }
 

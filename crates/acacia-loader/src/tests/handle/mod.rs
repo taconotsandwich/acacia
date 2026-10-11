@@ -24,6 +24,33 @@ fn handle_new_is_not_loaded() {
 }
 
 #[test]
+fn loaded_handles_share_a_payload_but_keep_reload_and_lifetime_independent() {
+    let id = AssetId::new();
+    let asset = Arc::new(TestAsset { value: 42 });
+    let weak = Arc::downgrade(&asset);
+    let first = Handle::from_loaded(id, Arc::clone(&asset));
+    let second = Handle::from_loaded(id, Arc::clone(&asset));
+    assert_eq!(first.id(), id);
+    assert_eq!(first.state(), HandleState::Loaded);
+    assert_eq!(first.ref_count(), 1);
+    assert!(first.error().is_none());
+    assert!(Arc::ptr_eq(&first.get().unwrap(), &asset));
+    assert!(Arc::ptr_eq(&second.get().unwrap(), &asset));
+    assert!(!first.set_loading());
+    assert!(first.reload_with(TestAsset { value: 7 }));
+    assert_eq!(first.get().unwrap().value, 7);
+    assert_eq!(second.get().unwrap().value, 42);
+    assert!(Arc::ptr_eq(&second.get().unwrap(), &asset));
+    drop(asset);
+    assert!(weak.upgrade().is_some());
+    first.set_missing();
+    assert!(first.get().is_none());
+    assert_eq!(second.state(), HandleState::Loaded);
+    drop(second);
+    assert!(weak.upgrade().is_none());
+}
+
+#[test]
 fn handle_state_not_loaded_to_loading() {
     let h = Handle::<TestAsset>::new(AssetId::new());
     assert!(h.set_loading());

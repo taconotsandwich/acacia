@@ -16,6 +16,7 @@ fn original_identity_resolves_after_source_handle_is_cleared_and_one_bank_unload
     let second = banks.create("second").unwrap();
     let source = loaded(clip(16));
     let identity = source.id();
+    let version = Arc::downgrade(&source.get().unwrap());
     banks
         .insert(first, "clip", AudioBankAsset::try_from(&source).unwrap())
         .unwrap();
@@ -29,6 +30,10 @@ fn original_identity_resolves_after_source_handle_is_cleared_and_one_bank_unload
         .unwrap()
         .unwrap();
     assert_eq!(retained.id(), identity);
+    assert!(Arc::ptr_eq(
+        &retained.get().unwrap(),
+        &version.upgrade().unwrap()
+    ));
     assert_eq!(retained.get().unwrap().frames, 16);
     assert!(
         banks
@@ -137,6 +142,16 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
         graph.id()
     );
     let retained = banks.asset::<SnapshotData>(bank, "snapshot").unwrap();
+    assert!(Arc::ptr_eq(
+        &retained.get().unwrap(),
+        &snapshot.get().unwrap()
+    ));
+    let exported_graph = banks.asset::<SourceGraphDefinition>(bank, "graph").unwrap();
+    assert!(Arc::ptr_eq(
+        &exported_graph.get().unwrap(),
+        &graph.get().unwrap()
+    ));
+    drop(exported_graph);
     let graph = banks
         .asset::<SourceGraphDefinition>(bank, "graph")
         .unwrap()
