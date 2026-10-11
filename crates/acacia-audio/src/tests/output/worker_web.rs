@@ -32,8 +32,15 @@ export function pump_audio_producer() { throw new Error("pump failed"); }
     let path = directory.path().join("producer.mjs");
     std::fs::write(&path, script).unwrap();
     let output = std::process::Command::new("bun")
-        .arg(path)
+        .arg(&path)
         .output()
+        .or_else(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                std::process::Command::new("node").arg(&path).output()
+            } else {
+                Err(error)
+            }
+        })
         .unwrap();
     assert!(
         output.status.success(),
