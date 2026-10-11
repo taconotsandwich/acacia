@@ -255,7 +255,7 @@ fn a_step_past_its_timeout_is_stopped_with_its_whole_process_group() {
 }
 
 #[test]
-fn a_test_runner_step_that_runs_no_test_fails() {
+fn a_test_runner_step_that_runs_no_test_or_skips_a_dotnet_test_fails() {
     let catalog = Catalog::new();
     let output = catalog.run(&["check", "empty", "--keep-going"]);
     assert_exit(&output, 1);
@@ -273,6 +273,9 @@ fn a_test_runner_step_that_runs_no_test_fails() {
         "empty.dotnet-some",
     ] {
         assert_step(&output, id, "passed", "");
+    }
+    for id in ["empty.dotnet-skipped", "empty.dotnet-skipped-minimal"] {
+        assert_step(&output, id, "failed", "1 of 2 tests did not pass)");
     }
 }
 
@@ -467,7 +470,7 @@ fn tiers_counts_the_steps_of_each_tier() {
     assert_exit(&output, 0);
     assert_eq!(
         stdout(&output),
-        "all 2\nbasic 2\nblocked 1\ndeps 3\nempty 7\ngap 1\ngap-optional 1\ngates 5\n\
+        "all 2\nbasic 2\nblocked 1\ndeps 3\nempty 9\ngap 1\ngap-optional 1\ngates 5\n\
          jobs 3\nkeep 2\nrows 2\nsignal 2\nslow 1\n"
     );
 }

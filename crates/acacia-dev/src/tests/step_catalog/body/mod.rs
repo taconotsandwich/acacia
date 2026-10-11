@@ -13,7 +13,7 @@ fn a_body_is_an_output_cleanup_a_tool_line_and_a_check() {
     let body = split_lines(&[
         "rm -f target/out.json",
         "@env -u A -u B cargo test -p fixture -- --exact 'a b' '' a'b c'd",
-        "cargo run --quiet -p acacia-dev -- dotnet-trx target/out.trx",
+        "cargo run --quiet -p acacia-dev -- produced-artifacts target/out.json",
     ])
     .unwrap();
     assert_eq!(body.unset, ["A", "B"]);
@@ -22,7 +22,7 @@ fn a_body_is_an_output_cleanup_a_tool_line_and_a_check() {
         ["cargo", "test", "-p", "fixture", "--", "--exact", "a b", "", "ab cd"]
     );
 
-    for check in ["dotnet-trx", "acceptance-partition", "produced-artifacts"] {
+    for check in ["acceptance-partition", "produced-artifacts"] {
         let check = format!("cargo run --quiet -p acacia-dev -- {check} target/out");
         assert_eq!(command(&["cargo build", &check]), ["cargo", "build"]);
     }

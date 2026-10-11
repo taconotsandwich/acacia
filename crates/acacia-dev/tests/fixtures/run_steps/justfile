@@ -88,6 +88,24 @@ dotnet-total:
 dotnet-some:
     @echo "Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, Duration: 81 ms - Tests.dll (net10.0)"
 
+# Skips a dotnet test with the detailed logger, which still exits 0
+[group("empty")]
+[metadata("id=empty.dotnet-skipped", "timeout=30", "kind=dotnet")]
+dotnet-skipped:
+    @echo "  Passed: Tests.Prints [1 ms]"
+    @echo "  Skipped Tests.Skipped [1 ms]"
+    @echo "Total tests: 2"
+    @echo "     Passed: 1"
+    @echo "    Skipped: 1"
+    @echo " Total time: 0.3133 Seconds"
+    @echo "     Passed: 2"
+
+# Skips a dotnet test with the minimal logger
+[group("empty")]
+[metadata("id=empty.dotnet-skipped-minimal", "timeout=30", "kind=dotnet")]
+dotnet-skipped-minimal:
+    @echo "Passed!  - Failed:     0, Passed:     1, Skipped:     1, Total:     2, Duration: 81 ms - Tests.dll (net10.0)"
+
 # Fails before the next step
 [group("keep")]
 [metadata("id=keep.first", "timeout=30")]

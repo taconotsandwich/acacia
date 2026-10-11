@@ -205,9 +205,7 @@ fast-managed-native-ffi:
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
 [env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-native-ffi")]
 fast-dotnet-engine-tests: fast-managed-native-ffi
-    rm -f target/acacia-dev/dotnet-test-results/fast.dotnet-engine-tests/results.trx
-    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed' --results-directory target/acacia-dev/dotnet-test-results/fast.dotnet-engine-tests --logger 'trx;LogFileName=results.trx'
-    cargo run --quiet -p acacia-dev -- dotnet-trx target/acacia-dev/dotnet-test-results/fast.dotnet-engine-tests/results.trx
+    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
 
 # C# Engine browser network contract tests
 [group("fast"), group("general")]
@@ -218,9 +216,7 @@ fast-dotnet-engine-tests: fast-managed-native-ffi
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
 [env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-native-ffi")]
 fast-dotnet-browser-network-tests: fast-managed-native-ffi
-    rm -f target/acacia-dev/dotnet-test-results/fast.dotnet-browser-network-tests/results.trx
-    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo --artifacts-path target/acacia-dev/managed-browser-network-contract --filter 'FullyQualifiedName~ManagedNetworkImports_KeepWorldAndNativeLibrariesSeparated|FullyQualifiedName~Browser_' -p:AcaciaBrowser=true -p:AcaciaSkipNativeBuild=true -p:SkipCargoBuildForTests=true -p:VSTestNoBuild=false '-p:VSTestTestCaseFilter=FullyQualifiedName~ManagedNetworkImports_KeepWorldAndNativeLibrariesSeparated|FullyQualifiedName~Browser_' --logger 'console;verbosity=detailed' --results-directory target/acacia-dev/dotnet-test-results/fast.dotnet-browser-network-tests --logger 'trx;LogFileName=results.trx'
-    cargo run --quiet -p acacia-dev -- dotnet-trx target/acacia-dev/dotnet-test-results/fast.dotnet-browser-network-tests/results.trx
+    dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo --artifacts-path target/acacia-dev/managed-browser-network-contract --filter 'FullyQualifiedName~ManagedNetworkImports_KeepWorldAndNativeLibrariesSeparated|FullyQualifiedName~Browser_' -p:AcaciaBrowser=true -p:AcaciaSkipNativeBuild=true -p:SkipCargoBuildForTests=true -p:VSTestNoBuild=false '-p:VSTestTestCaseFilter=FullyQualifiedName~ManagedNetworkImports_KeepWorldAndNativeLibrariesSeparated|FullyQualifiedName~Browser_' --logger 'console;verbosity=detailed'
 
 # managed package composition contract
 [group("fast"), group("general")]
@@ -237,9 +233,7 @@ fast-managed-package-contract:
 [env("UseSharedCompilation", "false")]
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
 fast-dotnet-editor-tests:
-    rm -f target/acacia-dev/dotnet-test-results/fast.dotnet-editor-tests/results.trx
-    dotnet test dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj --nologo -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed' --results-directory target/acacia-dev/dotnet-test-results/fast.dotnet-editor-tests --logger 'trx;LogFileName=results.trx'
-    cargo run --quiet -p acacia-dev -- dotnet-trx target/acacia-dev/dotnet-test-results/fast.dotnet-editor-tests/results.trx
+    dotnet test dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj --nologo -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
 
 # pinned dotnet tool restore
 [group("fast"), group("general")]
@@ -259,9 +253,7 @@ fast-dotnet-tool-restore:
 [env("UseSharedCompilation", "false")]
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
 fast-dotnet-weaver-tests: fast-dotnet-tool-restore
-    rm -f target/acacia-dev/dotnet-test-results/fast.dotnet-weaver-tests/results.trx
-    dotnet test dotnet/Acacia/Weaver/Tests/WeaverTests.csproj --nologo -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed' --results-directory target/acacia-dev/dotnet-test-results/fast.dotnet-weaver-tests --logger 'trx;LogFileName=results.trx'
-    cargo run --quiet -p acacia-dev -- dotnet-trx target/acacia-dev/dotnet-test-results/fast.dotnet-weaver-tests/results.trx
+    dotnet test dotnet/Acacia/Weaver/Tests/WeaverTests.csproj --nologo -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
 
 # generated FFI binding consistency
 [group("fast"), group("general")]
@@ -415,6 +407,4 @@ fast-test-framework-clocks:
 [env("UseSharedCompilation", "false")]
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
 fast-dotnet-testing-tests:
-    rm -f target/acacia-dev/dotnet-test-results/fast.dotnet-testing-tests/results.trx
-    dotnet test dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj --nologo --artifacts-path target/acacia-dev/managed-testing -p:AcaciaEditor=true -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed' --results-directory target/acacia-dev/dotnet-test-results/fast.dotnet-testing-tests --logger 'trx;LogFileName=results.trx'
-    cargo run --quiet -p acacia-dev -- dotnet-trx target/acacia-dev/dotnet-test-results/fast.dotnet-testing-tests/results.trx
+    dotnet test dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj --nologo --artifacts-path target/acacia-dev/managed-testing -p:AcaciaEditor=true -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'

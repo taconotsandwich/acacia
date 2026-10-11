@@ -16,7 +16,8 @@
 #   probe=<kind>[,<kind>]  recipe probe::<kind> exits 0 when the step can run
 #                          here and 77 when it cannot
 #   kind=<runner>          libtest, nextest or dotnet: passing without running
-#                          a test fails
+#                          a test fails, and so does a dotnet test that did
+#                          not pass, such as a skipped one
 #   optional=true          the step being unavailable never fails the run
 #   resource=<name>[,<name>]  steps that share a resource never run at once
 # A step depends only on steps, all listed before `&&`. They are its producers:

@@ -29,25 +29,34 @@ last_line() {
     tail -c +"$(($1 + 1))" "$log" | awk '/^error: recipe `[^`]*` failed/ { next } NF { line = $0 } END { print line }'
 }
 
-# How many tests the output after the offset reports running.
-tests_run() {
+# How many tests the output after the offset reports running, then how many of
+# them did not pass. Only dotnet reports the second: a failed test fails the
+# command, but a skipped one does not.
+test_counts() {
     tail -c +"$(($2 + 1))" "$log" | awk -v kind="$1" '
+        function count(name,    text) {
+            if (!match($0, name ": *[0-9]+")) return 0
+            text = substr($0, RSTART, RLENGTH)
+            sub(/^[^0-9]*/, "", text)
+            return text + 0
+        }
         { gsub(/\033\[[0-9;]*[A-Za-z]/, "") }
         kind == "libtest" && /^test result: / {
             for (i = 2; i <= NF; i++) if ($i == "passed;" || $i == "failed;") total += $(i - 1)
         }
         kind == "nextest" && /^ *Summary \[/ { summary = $0 }
-        kind == "dotnet" && /^ *Total tests: [0-9]+/ { total += $3 }
-        kind == "dotnet" && /^(Passed|Failed)! / && match($0, /Total: *[0-9]+/) {
-            count = substr($0, RSTART, RLENGTH)
-            sub(/^Total: */, "", count)
-            total += count
+        kind == "dotnet" && /^ *Total tests: [0-9]+/ { total += $3; block = 1; next }
+        kind == "dotnet" && block && /^ *Passed: *[0-9]+ *$/ { passed += $2 }
+        kind == "dotnet" && /^ *Total time:/ { block = 0 }
+        kind == "dotnet" && /^(Passed|Failed)! / {
+            total += count("Total")
+            passed += count("Passed")
         }
         END {
             if (kind == "nextest" && match(summary, /[0-9]+(\/[0-9]+)? tests? run:/)) {
                 total = substr(summary, RSTART, RLENGTH) + 0
             }
-            print total + 0
+            print total + 0, (kind == "dotnet" ? total - passed : 0)
         }'
 }
 
@@ -143,7 +152,7 @@ finish() {
 }
 
 run_step() {
-    local gate producer kind offset message
+    local gate producer kind offset message ran=0 unpassed=0
     for gate in ${hosts[$1]}; do
         gate_holds "$gate" || {
             finish unavailable "host gate \`$gate\` does not hold on $host_os $host_arch"
@@ -174,8 +183,13 @@ run_step() {
     run_group "${scripts[$1]}"
     case "$ended:$status" in
     exited:0)
-        if [ -n "${kinds[$1]}" ] && [ "$(tests_run "${kinds[$1]}" "$offset")" = 0 ]; then
+        if [ -n "${kinds[$1]}" ]; then
+            read -r ran unpassed < <(test_counts "${kinds[$1]}" "$offset")
+        fi
+        if [ -n "${kinds[$1]}" ] && [ "$ran" = 0 ]; then
             finish failed "ran 0 tests"
+        elif [ "$unpassed" != 0 ]; then
+            finish failed "$unpassed of $ran tests did not pass"
         else
             finish passed ""
         fi

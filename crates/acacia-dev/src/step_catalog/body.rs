@@ -7,7 +7,7 @@ pub(super) struct Body {
     pub(super) command: Vec<String>,
 }
 
-const CHECKS: &[&str] = &["dotnet-trx", "acceptance-partition", "produced-artifacts"];
+const CHECKS: &[&str] = &["acceptance-partition", "produced-artifacts"];
 const CHECK_PREFIX: &[&str] = &["cargo", "run", "--quiet", "-p", "acacia-dev", "--"];
 const FEATURE_CHECK: &[&str] = &["cargo", "run", "-p", "acacia-dev", "--", "feature-check"];
 
