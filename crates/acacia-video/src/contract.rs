@@ -193,10 +193,10 @@
 //!
 //! FFmpeg exists only in the editor's import path and is never reachable from
 //! the shipped player. The engine copyleft gate asserts that no crate reachable
-//! from the player pulls a copyleft native dependency, and its known-violations
-//! list is empty. The gate preserves licensing options rather than implementing
-//! one: an engine binary free of copyleft native dependencies is compatible
-//! with every outcome still under consideration.
+//! from the player is copyleft or pulls a copyleft native dependency. The gate
+//! preserves licensing options rather than implementing one: an engine binary
+//! free of copyleft native dependencies is compatible with every outcome still
+//! under consideration.
 //!
 //! Acacia's own licence is not settled and nothing in this contract depends on
 //! it.

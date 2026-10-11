@@ -54,7 +54,7 @@ quality-cargo-machete:
 [group("quality"), group("general")]
 [metadata("id=quality.engine-copyleft", "timeout=600", "host=unix-desktop")]
 quality-engine-copyleft:
-    cargo run -p acacia-dev -- copyleft
+    just copyleft
 
 # cargo-deny supply-chain policy
 [group("quality"), group("general")]

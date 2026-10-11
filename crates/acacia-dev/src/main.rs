@@ -20,7 +20,6 @@ mod cargo_inventory;
 mod cargo_selection;
 mod cargo_target;
 mod complexity;
-mod copyleft;
 #[cfg(test)]
 #[path = "tests/dependency_contract/mod.rs"]
 mod dependency_contract;
@@ -141,7 +140,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "check" => tasks::check(args),
         "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
         "packages" => tasks::packages(args),
-        "copyleft" => copyleft::copyleft(args),
         "dotnet-trx" => dotnet_trx::check(args),
         "external-texture" => external_texture::external_texture(args),
         "feature-check" => cargo_hack::feature_check(args),

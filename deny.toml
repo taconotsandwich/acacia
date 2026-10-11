@@ -46,11 +46,11 @@ allow = [
 # The allowlist above is permissive-only by policy: nothing copyleft is added to
 # it. The two exceptions below are about the wrapper crates' own WTFPL licence,
 # not the FFmpeg libraries they bind -- cargo-deny cannot see a native library at
-# all. Keeping FFmpeg out of the shipped player is enforced separately, by the
-# copyleft gate in crates/acacia-dev/src/copyleft.rs, which walks the player's
-# dependency closure. These exceptions are editor-scope: they exist so the editor
-# can probe, validate, and transcode media, and they carry no implication that a
-# game may link FFmpeg.
+# all. Keeping FFmpeg out of the shipped player is enforced separately, by
+# `just copyleft`, which checks each player root against .config/deny-player.toml.
+# These exceptions are editor-scope: they exist so the editor can probe,
+# validate, and transcode media, and they carry no implication that a game may
+# link FFmpeg.
 exceptions = [
     { allow = ["WTFPL"], crate = "ffmpeg-next@9.0.0" },
     { allow = ["WTFPL"], crate = "ffmpeg-sys-next@9.0.0" },

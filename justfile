@@ -53,8 +53,14 @@ kani *args:
 miri:
     @cargo run --quiet -p acacia-dev -- miri
 
+# Check that no player root reaches a copyleft licence or a copyleft native library.
 copyleft:
-    @cargo run --quiet -p acacia-dev -- copyleft
+    #!/bin/sh
+    set -eu
+    for root in acacia acacia-runtime acacia-runtime-cdylib; do
+        cargo deny --manifest-path "crates/$root/Cargo.toml" --all-features --exclude-dev \
+            --config .config/deny-player.toml check licenses bans
+    done
 
 # Run all benchmark sets; `list` shows cases, `check` validates the registry.
 bench *args:
