@@ -22,6 +22,8 @@ git
 glib2
 iproute
 iproute-tc
+jack-audio-connection-kit
+jack-audio-connection-kit-devel
 libX11-devel
 libXcursor-devel
 libXi-devel
@@ -38,7 +40,11 @@ nasm
 ninja-build
 openssl-devel
 pipewire-alsa
+pipewire-devel
+pipewire-utils
 pkgconf-pkg-config
+pulseaudio
+pulseaudio-utils
 python3
 qemu-system-aarch64
 rsync

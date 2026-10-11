@@ -271,9 +271,13 @@ warnings-runtime:
         -p acacia-zone \
         --all-targets --locked \
         --features acacia-animation2d/render \
+        --features acacia-audio/asio \
         --features acacia-audio/dimension-2d \
         --features acacia-audio/dimension-3d \
         --features acacia-audio/ffi \
+        --features acacia-audio/jack \
+        --features acacia-audio/pipewire \
+        --features acacia-audio/pulseaudio \
         --features acacia-boot-linkcheck/bare \
         --features acacia-boot-linkcheck/desktop \
         --features acacia-cloth/ffi \
