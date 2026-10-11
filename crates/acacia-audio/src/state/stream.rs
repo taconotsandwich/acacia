@@ -105,6 +105,7 @@ impl AudioState {
     ) -> Result<(VoiceId, VoiceMonitor), AudioError> {
         play.concurrency.validate()?;
         self.reconcile_voices();
+        let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
         let format = stream.monitor();
         validate_render_format(
             format.sample_rate(),
@@ -192,7 +193,8 @@ impl AudioState {
                     return Err(error);
                 }
             };
-        self.tracked_voices.insert(
+        self.tracked_voices.commit_growth(storage);
+        self.tracked_voices.insert_reserved(
             voice_id,
             TrackedVoice {
                 #[cfg(feature = "convolution")]

@@ -36,6 +36,7 @@ impl AudioState {
     ) -> Result<VoiceId, AudioError> {
         options.concurrency.validate()?;
         self.reconcile_voices();
+        let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
         let mut prepared = self.prepare_source(source, options, false)?;
         match self.send_concurrent_start(
             prepared.allocation.id,
@@ -46,6 +47,7 @@ impl AudioState {
             Ok(ducking) => {
                 prepared.tracked.ducking_sent = ducking.envelope.target;
                 prepared.tracked.ducking = ducking;
+                self.tracked_voices.commit_growth(storage);
                 let id = self.accept_voice(prepared);
                 self.refresh_voice_concurrency();
                 Ok(id)
@@ -75,6 +77,7 @@ impl AudioState {
         ducking: crate::command::DuckingRamp,
     ) -> Result<VoiceId, AudioError> {
         self.reconcile_voices();
+        let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
         let mut prepared = self.prepare_source(source, options, key_off)?;
         prepared.set_ducking(ducking);
         if self
@@ -84,12 +87,14 @@ impl AudioState {
             self.voice_pool.rollback(prepared.allocation);
             return Err(AudioError::CommandQueueFull);
         }
+        self.tracked_voices.commit_growth(storage);
         Ok(self.accept_voice(prepared))
     }
 
     fn accept_voice(&mut self, prepared: prepare::PreparedVoice) -> VoiceId {
         let voice_id = prepared.allocation.id;
-        self.tracked_voices.insert(voice_id, prepared.tracked);
+        self.tracked_voices
+            .insert_reserved(voice_id, prepared.tracked);
         if let Some(source) = prepared.tracked_source {
             self.tracked_audio_sources
                 .entry(source)

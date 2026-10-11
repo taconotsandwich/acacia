@@ -1,11 +1,11 @@
 use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
 
-use super::storage::Table;
 use super::{
     AudioBankAsset, AudioBankAssetKind, AudioBankId, AudioBanks, Registry, invalid, validate_name,
 };
 use crate::AudioError;
+use crate::memory::table::Table;
 
 pub(super) struct Entry {
     pub(super) id: AssetId,

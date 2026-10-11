@@ -341,6 +341,8 @@ fn pcm_memory_rejection_does_not_queue_a_voice_and_reclamation_keeps_live_owners
     audio.stop(stream.voice(), Fade::NONE).unwrap();
     apply(&mut mixer, &rx);
     mixer.drain_reclaims();
+    assert!(memory.usage(None).reserved_bytes > bytes);
+    audio.reconcile_voices();
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
     drop(stream);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

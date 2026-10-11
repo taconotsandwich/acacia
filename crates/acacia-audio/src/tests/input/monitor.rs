@@ -384,5 +384,7 @@ fn monitor_budget_rejection_preserves_the_previous_monitor_and_retires_after_rec
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
     rig.mixer.drain_reclaims();
     rig.input.lock().reap_monitor();
+    assert!(memory.usage(None).reserved_bytes > 0);
+    rig.audio.reconcile_voices();
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

@@ -12,11 +12,10 @@ mod loading;
 pub use asset::{AudioBankAsset, AudioBankAssetKind};
 pub(crate) mod memory;
 mod residency;
-mod storage;
+use crate::memory::table::Table;
 pub use loading::AudioBankLoadOptions;
 pub use memory::AudioSampleMemory;
 pub use residency::AudioBankLease;
-use storage::Table;
 
 pub const MAX_AUDIO_BANKS: usize = 128;
 pub const MAX_AUDIO_BANK_ASSETS: usize = 4096;

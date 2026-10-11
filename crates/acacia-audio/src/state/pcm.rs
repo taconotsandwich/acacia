@@ -88,7 +88,7 @@ impl AudioState {
 
     pub(crate) fn reap_pcm(&mut self) {
         let sender = self.command_sink();
-        for (voice_id, voice) in &mut self.tracked_voices {
+        for (voice_id, voice) in self.tracked_voices.iter_mut() {
             for (slot, entry) in voice.pcm.iter_mut().enumerate() {
                 if entry
                     .as_ref()

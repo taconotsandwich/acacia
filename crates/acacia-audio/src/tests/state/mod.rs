@@ -218,3 +218,5 @@ fn velocity_tiny_dt_is_zero() {
     let v = velocity_from_delta(Some(Vec3::ZERO), Vec3::new(1.0, 0.0, 0.0), 0.0);
     assert_eq!(v, Vec3::ZERO);
 }
+
+mod storage;

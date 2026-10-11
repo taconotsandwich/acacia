@@ -101,7 +101,7 @@ impl AudioState {
             .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));
         let memory = self.memory();
         let sender = self.command_sink();
-        for (&voice, tracked) in &mut self.tracked_voices {
+        for (&voice, tracked) in self.tracked_voices.iter_mut() {
             if tracked.preset_load.initial
                 && matches!(tracked.preset_load.state, EffectLoadState::Failed(_))
             {

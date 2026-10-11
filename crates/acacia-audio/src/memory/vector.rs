@@ -9,9 +9,14 @@ pub(crate) struct DspVec<T> {
 
 pub(crate) struct Insertion<'a, T> {
     target: &'a mut DspVec<T>,
-    replacement: Option<(Vec<T>, MemoryReservation)>,
+    growth: Growth<T>,
     index: usize,
     count: usize,
+}
+
+pub(crate) struct Growth<T> {
+    replacement: Option<(Vec<T>, MemoryReservation)>,
+    old_capacity: usize,
 }
 
 impl<T> Default for DspVec<T> {
@@ -31,6 +36,20 @@ impl<T> DspVec<T> {
         memory: &AudioMemory,
     ) -> Result<Insertion<'_, T>, AudioError> {
         assert!(index <= self.values.len());
+        let growth = self.prepare_growth(count, memory)?;
+        Ok(Insertion {
+            target: self,
+            growth,
+            index,
+            count,
+        })
+    }
+
+    pub(crate) fn prepare_growth(
+        &self,
+        count: usize,
+        memory: &AudioMemory,
+    ) -> Result<Growth<T>, AudioError> {
         let required = self.values.len().checked_add(count).ok_or_else(too_large)?;
         let replacement = if required > self.values.capacity() {
             let capacity = self
@@ -49,12 +68,25 @@ impl<T> DspVec<T> {
         } else {
             None
         };
-        Ok(Insertion {
-            target: self,
+        Ok(Growth {
             replacement,
-            index,
-            count,
+            old_capacity: self.values.capacity(),
         })
+    }
+
+    pub(crate) fn commit_growth(&mut self, growth: Growth<T>) {
+        assert_eq!(self.values.capacity(), growth.old_capacity);
+        if let Some((mut replacement, storage)) = growth.replacement {
+            assert!(replacement.capacity() >= self.values.len());
+            replacement.append(&mut self.values);
+            self.values = replacement;
+            self.storage = Some(storage);
+        }
+    }
+
+    pub(crate) fn insert_reserved(&mut self, index: usize, value: T) {
+        assert!(self.values.len() < self.values.capacity());
+        self.values.insert(index, value);
     }
 
     pub(crate) fn try_insert_with(
@@ -91,13 +123,9 @@ impl<T> DspVec<T> {
 impl<T> Insertion<'_, T> {
     pub(crate) fn commit(self, values: impl ExactSizeIterator<Item = T>) {
         assert_eq!(values.len(), self.count);
-        if let Some((mut replacement, storage)) = self.replacement {
-            replacement.append(&mut self.target.values);
-            self.target.values = replacement;
-            self.target.storage = Some(storage);
-        }
+        self.target.commit_growth(self.growth);
         for (offset, value) in values.enumerate() {
-            self.target.values.insert(self.index + offset, value);
+            self.target.insert_reserved(self.index + offset, value);
         }
     }
 }

@@ -133,7 +133,7 @@ impl AudioState {
         };
         let listeners = self.listeners();
         let mut updates = Vec::new();
-        for (&voice, tracked) in &mut self.tracked_voices {
+        for (&voice, tracked) in self.tracked_voices.iter_mut() {
             let Some(geometry) = &mut tracked.geometry else {
                 continue;
             };

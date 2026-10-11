@@ -88,7 +88,7 @@ pub struct AudioState {
         crate::mixer::control::impulse_response::PendingImpulse,
     >,
     spatializers: spatializers::Spatializers,
-    tracked_voices: HashMap<VoiceId, TrackedVoice>,
+    tracked_voices: crate::memory::table::Table<VoiceId, TrackedVoice>,
     command_tx: AudioCommandSender,
     command_capture: Arc<crate::command_capture::CaptureSlot>,
     pub voice_pool: VoicePool,
@@ -307,7 +307,7 @@ impl AudioState {
             ),
             reverb_zones: Default::default(),
             concurrency: crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock)),
-            tracked_voices: HashMap::new(),
+            tracked_voices: Default::default(),
             #[cfg(feature = "convolution")]
             pending_voice_impulses: Default::default(),
             spatializers: Default::default(),

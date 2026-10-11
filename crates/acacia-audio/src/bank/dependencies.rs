@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use super::{AudioBankAsset, AudioBankLease, AudioBanks, Registry, invalid, storage::Table};
-use crate::memory::{arc_storage_bytes, buffer::DspBuffer, vector::DspVec};
+use super::{AudioBankAsset, AudioBankLease, AudioBanks, Registry, invalid};
+use crate::memory::{arc_storage_bytes, buffer::DspBuffer, table::Table, vector::DspVec};
 use crate::{AudioError, AudioMemoryCategory};
 
 impl AudioBankAsset {

@@ -16,6 +16,9 @@ impl AudioState {
             ));
         }
         self.reconcile_voices();
+        let storage = self
+            .tracked_voices
+            .prepare_growth(layers.len(), &self.memory())?;
         let mut prepared = Vec::with_capacity(layers.len());
         for (clip, options) in layers {
             match self.prepare_source(StartSource::Clip(clip), options, key_off) {
@@ -58,6 +61,7 @@ impl AudioState {
             }
             return Err(AudioError::CommandQueueFull);
         }
+        self.tracked_voices.commit_growth(storage);
         let voices = prepared
             .into_iter()
             .map(|voice| self.accept_voice(voice))

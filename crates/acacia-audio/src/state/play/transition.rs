@@ -169,6 +169,9 @@ impl AudioState {
         ),
         AudioError,
     > {
+        let storage = self
+            .tracked_voices
+            .prepare_growth(layers.len(), &self.memory())?;
         let mut prepared = Vec::with_capacity(layers.len());
         for (clip, options) in layers {
             let mut voice =
@@ -263,6 +266,7 @@ impl AudioState {
         };
         self.try_send(AudioCommand::TransitionGroup(Box::new(group)))
             .map_err(|_| AudioError::CommandQueueFull)?;
+        self.tracked_voices.commit_growth(storage);
         let ids = prepared
             .into_iter()
             .map(|voice| self.accept_voice(voice))
