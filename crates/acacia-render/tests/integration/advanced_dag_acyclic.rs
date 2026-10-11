@@ -16,7 +16,7 @@
 //! directly via the public render-graph builder, which is how the real
 //! features connect to the graph. A companion test using the actual
 //! `RenderFeature` implementations lives in
-//! `crates/acacia-post/tests/advanced_graph.rs`.
+//! `crates/acacia-material/tests/integration/advanced_graph.rs`.
 
 use acacia_gpu::TextureHandle;
 use acacia_render::{RenderGraph, RenderGraphError};
