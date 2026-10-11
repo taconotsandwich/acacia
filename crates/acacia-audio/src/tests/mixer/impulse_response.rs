@@ -44,6 +44,104 @@ fn load_state(mixer: &AudioMixer) -> &EffectLoadState {
 }
 
 #[test]
+fn pending_impulse_storage_is_admitted_before_copying_and_released_on_cancellation() {
+    let (mut mixer, receiver) = controls(8);
+    mixer.queue_impulse_response(BusId(0), 0, None);
+    let memory = mixer.memory.clone();
+    let baseline = memory.usage(None).reserved_bytes;
+    let dsp = memory
+        .usage(Some(crate::AudioMemoryCategory::Dsp))
+        .reserved_bytes;
+    let config = convolution();
+    let bytes = (size_of::<((u32, usize), PendingImpulse)>() + "room".len()) as u64;
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Dsp), dsp + bytes - 1)
+        .unwrap();
+    assert!(matches!(
+        PendingImpulse::new(&config, &mixer.banks),
+        Err(AudioError::MemoryBudget { requested, available, .. })
+            if requested == bytes && available == bytes - 1
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    mixer.queue_impulse_response(BusId(0), 0, Some(&config));
+    let EffectLoadState::Failed(std::borrow::Cow::Owned(message)) = load_state(&mixer) else {
+        panic!("retained load error");
+    };
+    let error_bytes = message.len() as u64;
+    assert!(mixer.pending_impulses.is_empty());
+    assert_eq!(memory.usage(None).reserved_bytes, baseline + error_bytes);
+    memory
+        .set_limit(
+            Some(crate::AudioMemoryCategory::Dsp),
+            dsp + bytes + error_bytes,
+        )
+        .unwrap();
+    mixer.queue_impulse_response(BusId(0), 0, Some(&config));
+    assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline + bytes);
+    assert_eq!(mixer.pending_impulses.len(), 1);
+    mixer.queue_impulse_response(BusId(0), 0, None);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    assert!(receiver.is_empty());
+}
+
+#[test]
+fn deferred_impulse_update_visits_each_slot_once_when_an_earlier_load_waits() {
+    let config = AudioConfig {
+        master: MasterConfig {
+            effects: vec![
+                convolution(),
+                DspEffectConfig::ConvolutionReverb {
+                    ir: "ready".into(),
+                    mix: 1.0,
+                    gain_db: 0.0,
+                },
+            ],
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let (sender, receiver) = crossbeam_channel::bounded(8);
+    let audio = AudioState::new(sender, &config);
+    let mut mixer = AudioMixer::new(&audio, &config).unwrap();
+    let waiting = Handle::new(AssetId::new());
+    waiting.set_loading();
+    let ready = loaded(&[1.0], 48_000);
+    let mut calls = Vec::new();
+    mixer.update_impulse_responses(|path| {
+        calls.push(path.to_owned());
+        Ok(if path == "room" {
+            waiting.clone()
+        } else {
+            ready.clone()
+        })
+    });
+    assert_eq!(calls, ["room", "ready"]);
+    assert_eq!(load_state(&mixer), &EffectLoadState::Loading);
+    assert_eq!(mixer.pending_impulses.len(), 1);
+    assert!(matches!(
+        receiver.try_recv().unwrap(),
+        AudioCommand::SetBusEffect { slot: 1, .. }
+    ));
+    assert!(receiver.is_empty());
+    waiting.set_loaded(AudioClip::buffered(
+        std::sync::Arc::from([1.0]),
+        48_000,
+        1,
+        1,
+        1.0 / 48_000.0,
+    ));
+    mixer.update_impulse_responses(|_| panic!("previously resolved handles are retained"));
+    assert!(mixer.pending_impulses.is_empty());
+    assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
+    assert!(matches!(
+        receiver.try_recv().unwrap(),
+        AudioCommand::SetBusEffect { slot: 0, .. }
+    ));
+    assert!(receiver.is_empty());
+}
+
+#[test]
 fn bank_impulse_is_retained_before_its_deferred_preparation() {
     let config = AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(8);

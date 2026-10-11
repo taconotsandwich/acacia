@@ -7,6 +7,19 @@ pub(crate) struct PendingImpulse {
     config: DspEffectConfig,
     handle: Option<Handle<AudioClip>>,
     prepared: Option<std::sync::Mutex<PreparedEffect>>,
+    _storage: crate::memory::MemoryReservation,
+}
+
+pub(crate) fn next_pending(
+    pending: &std::collections::BTreeMap<(u32, usize), PendingImpulse>,
+    after: Option<(u32, usize)>,
+) -> Option<(u32, usize)> {
+    use std::ops::Bound::{Excluded, Unbounded};
+    let lower = after.map_or(Unbounded, Excluded);
+    pending
+        .range((lower, Unbounded))
+        .next()
+        .map(|(key, _)| *key)
 }
 
 pub(crate) fn audio_impulse_response_update(
@@ -82,8 +95,9 @@ impl AudioMixer {
                 .unwrap_or_else(|| resolve(reference))
         };
         self.update_bus_presets(&mut resolve);
-        let keys: Vec<_> = self.pending_impulses.keys().copied().collect();
-        for key @ (bus, slot) in keys {
+        let mut after = None;
+        while let Some(key @ (bus, slot)) = next_pending(&self.pending_impulses, after) {
+            after = Some(key);
             let mut pending = self
                 .pending_impulses
                 .remove(&key)
@@ -330,15 +344,26 @@ impl PendingImpulse {
         config: &DspEffectConfig,
         banks: &crate::AudioBanks,
     ) -> Result<Self, AudioError> {
-        let handle = if let DspEffectConfig::ConvolutionReverb { ir, .. } = config {
-            banks.resolve(ir).transpose()?
-        } else {
-            None
+        let DspEffectConfig::ConvolutionReverb { ir, .. } = config else {
+            return Err(invalid("impulse response", "requires a convolution effect"));
         };
+        let bytes = size_of::<((u32, usize), Self)>()
+            .checked_add(ir.len())
+            .ok_or_else(|| {
+                invalid(
+                    "impulse response",
+                    "pending storage exceeds the addressable range",
+                )
+            })?;
+        let storage = banks
+            .memory()
+            .reserve(crate::AudioMemoryCategory::Dsp, bytes as u64)?;
+        let handle = banks.resolve(ir).transpose()?;
         Ok(Self {
             config: config.clone(),
             handle,
             prepared: None,
+            _storage: storage,
         })
     }
 

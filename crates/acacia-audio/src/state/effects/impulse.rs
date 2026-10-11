@@ -1,7 +1,7 @@
 use super::*;
 use crate::AudioClip;
 use crate::mixer::control::EffectLoadState;
-use crate::mixer::control::impulse_response::{PendingImpulse, prepare_impulse_clip};
+use crate::mixer::control::impulse_response::{PendingImpulse, next_pending, prepare_impulse_clip};
 use acacia_loader::Handle;
 
 impl AudioState {
@@ -42,12 +42,13 @@ impl AudioState {
                 .unwrap_or_else(|| resolve(reference))
         };
         self.update_voice_presets(&mut resolve);
-        let keys: Vec<_> = self.pending_voice_impulses.keys().copied().collect();
         let (limits, rate) = self.effect_format();
         let layout = self
             .mix_layout()
             .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));
-        for key @ (id, slot) in keys {
+        let mut after = None;
+        while let Some(key @ (id, slot)) = next_pending(&self.pending_voice_impulses, after) {
+            after = Some(key);
             let mut pending = self
                 .pending_voice_impulses
                 .remove(&key)
