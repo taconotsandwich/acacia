@@ -54,12 +54,18 @@ impl VoiceGraphControl {
         }
     }
 
-    pub(crate) fn can_replace(&mut self) -> Result<(), AudioError> {
+    pub(crate) fn can_replace(&mut self, identity: Option<u64>) -> Result<(), AudioError> {
         self.resolve();
         if self.pending.is_some() {
             return Err(AudioError::InvalidParameter {
                 name: "graph replacement",
                 reason: "the previous replacement is still pending or draining",
+            });
+        }
+        if identity.is_some_and(|id| id != self.active.id) {
+            return Err(AudioError::InvalidParameter {
+                name: "live update graph",
+                reason: "graph was replaced; inspect its identity again",
             });
         }
         Ok(())

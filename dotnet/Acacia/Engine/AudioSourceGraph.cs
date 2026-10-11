@@ -1,4 +1,5 @@
 using Acacia.Engine.Serialization;
+using System.Text.Json;
 
 namespace Acacia.Engine;
 
@@ -89,6 +90,45 @@ public sealed partial class AudioSourceGraphDefinition
         return AudioGraphLayout.Read(layout);
     }
 
+    internal JsonElement CopyJson()
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream)) WriteJsonValue(writer, _value);
+        using var document = JsonDocument.Parse(stream.ToArray());
+        return document.RootElement.Clone();
+    }
+
+    private static void WriteJsonValue(Utf8JsonWriter writer, object value)
+    {
+        switch (value)
+        {
+            case IReadOnlyDictionary<string, object> table:
+                writer.WriteStartObject();
+                foreach (var (name, item) in table)
+                {
+                    writer.WritePropertyName(name);
+                    WriteJsonValue(writer, item);
+                }
+                writer.WriteEndObject();
+                break;
+            case IEnumerable<object> array:
+                writer.WriteStartArray();
+                foreach (var item in array) WriteJsonValue(writer, item);
+                writer.WriteEndArray();
+                break;
+            case string text: writer.WriteStringValue(text); break;
+            case bool boolean: writer.WriteBooleanValue(boolean); break;
+            case byte number: writer.WriteNumberValue(number); break;
+            case ushort number: writer.WriteNumberValue(number); break;
+            case uint number: writer.WriteNumberValue(number); break;
+            case ulong number: writer.WriteNumberValue(number); break;
+            case int number: writer.WriteNumberValue(number); break;
+            case long number: writer.WriteNumberValue(number); break;
+            case float number: writer.WriteNumberValue(number); break;
+            case double number: writer.WriteNumberValue(number); break;
+            default: throw new ArgumentException("Unsupported source graph value.", nameof(value));
+        }
+    }
 }
 
 [AssetCatalogType("acacia.audio.sourcegraph")]

@@ -2,7 +2,15 @@ using System.Text.Json;
 
 namespace Acacia.Engine;
 
-public readonly record struct AudioLiveTarget(AudioEffectTargetKind Kind, uint Id);
+public readonly record struct AudioLiveTarget
+{
+    public AudioEffectTargetKind Kind { get; }
+    internal uint NativeId { get; }
+    public AudioBusId? Bus => Kind == AudioEffectTargetKind.Bus ? new(NativeId) : null;
+    public AudioVoiceId? Voice => Kind == AudioEffectTargetKind.Voice ? AudioVoiceId.FromNative(NativeId) : null;
+    public AudioLiveTarget(AudioBusId bus) { Kind = AudioEffectTargetKind.Bus; NativeId = bus.Value; }
+    public AudioLiveTarget(AudioVoiceId voice) { Kind = AudioEffectTargetKind.Voice; NativeId = voice.NativeValue; }
+}
 
 public abstract record AudioLiveCommand
 {
@@ -14,16 +22,37 @@ public abstract record AudioLiveCommand
 public abstract record AudioLiveEdit
 {
     private AudioLiveEdit() { }
+    public sealed record GraphDefinition : AudioLiveEdit
+    {
+        public AudioVoiceId Voice { get; }
+        public ulong GraphId { get; }
+        public JsonElement Definition { get; }
+        public AudioSourceGraphOptions Options { get; }
+        public ulong At { get; }
+        public AudioFade Fade { get; }
+
+        /// <summary>Replace the inspected graph using clips and impulse responses from the runtime's loaded banks.</summary>
+        public GraphDefinition(AudioVoiceId voice, ulong graphId, AudioSourceGraphDefinition definition,
+            ulong at = 0, AudioFade fade = default, AudioSourceGraphOptions? options = null)
+        {
+            ArgumentNullException.ThrowIfNull(definition);
+            Options = options ?? new AudioSourceGraphOptions();
+            Options.Validate();
+            AudioGuards.RequireFade(fade, nameof(fade));
+            Voice = voice; GraphId = graphId; At = at; Fade = fade;
+            Definition = definition.CopyJson();
+        }
+    }
     public sealed record MasterVolume(float Volume) : AudioLiveEdit;
     public sealed record ClockPause(bool Paused) : AudioLiveEdit;
-    public sealed record VoiceVolume(uint Voice, float Volume, AudioFade Fade = default) : AudioLiveEdit;
-    public sealed record VoiceRate(uint Voice, float PlaybackRate) : AudioLiveEdit;
-    public sealed record VoicePan(uint Voice, float Pan) : AudioLiveEdit;
-    public sealed record VoicePause(uint Voice, bool Paused) : AudioLiveEdit;
-    public sealed record VoiceStop(uint Voice, AudioFade Fade = default) : AudioLiveEdit;
-    public sealed record VoiceSeek(uint Voice, float Seconds) : AudioLiveEdit;
-    public sealed record VoiceLoop(uint Voice, bool Looping) : AudioLiveEdit;
-    public sealed record VoiceKeyOff(uint Voice) : AudioLiveEdit;
+    public sealed record VoiceVolume(AudioVoiceId Voice, float Volume, AudioFade Fade = default) : AudioLiveEdit;
+    public sealed record VoiceRate(AudioVoiceId Voice, float PlaybackRate) : AudioLiveEdit;
+    public sealed record VoicePan(AudioVoiceId Voice, float Pan) : AudioLiveEdit;
+    public sealed record VoicePause(AudioVoiceId Voice, bool Paused) : AudioLiveEdit;
+    public sealed record VoiceStop(AudioVoiceId Voice, AudioFade Fade = default) : AudioLiveEdit;
+    public sealed record VoiceSeek(AudioVoiceId Voice, float Seconds) : AudioLiveEdit;
+    public sealed record VoiceLoop(AudioVoiceId Voice, bool Looping) : AudioLiveEdit;
+    public sealed record VoiceKeyOff(AudioVoiceId Voice) : AudioLiveEdit;
     public sealed record BusVolume(uint Bus, float Volume, AudioFade Fade = default) : AudioLiveEdit;
     public sealed record BusMute(uint Bus, bool Muted) : AudioLiveEdit;
     public sealed record BusSolo(uint Bus, bool Soloed) : AudioLiveEdit;
@@ -66,8 +95,8 @@ public abstract record AudioLiveEdit
     public sealed record EventLabel(uint Event, string Name, string Label) : AudioLiveEdit;
     public sealed record GlobalParameter(string Name, float Value) : AudioLiveEdit;
     public sealed record Tempo(double Bpm) : AudioLiveEdit;
-    public sealed record GraphValue(uint Voice, ulong GraphId, string Name, AudioGraphValue Value, ulong At) : AudioLiveEdit;
-    public sealed record GraphTrigger(uint Voice, ulong GraphId, string Name, ulong At) : AudioLiveEdit;
+    public sealed record GraphValue(AudioVoiceId Voice, ulong GraphId, string Name, AudioGraphValue Value, ulong At) : AudioLiveEdit;
+    public sealed record GraphTrigger(AudioVoiceId Voice, ulong GraphId, string Name, ulong At) : AudioLiveEdit;
 }
 
 public sealed record AudioLiveRequest(ulong Id, string Token, AudioLiveCommand Command)

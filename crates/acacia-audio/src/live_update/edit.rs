@@ -9,6 +9,16 @@ use crate::{
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AudioLiveEdit {
+    /// Prepare and replace a graph through the normal source graph path.
+    /// Clip and impulse references resolve against the runtime's loaded banks.
+    GraphDefinition {
+        voice: VoiceId,
+        graph_id: u64,
+        definition: Box<crate::SourceGraphDefinition>,
+        options: crate::SourceGraphOptions,
+        at: u64,
+        fade: Fade,
+    },
     MasterVolume {
         volume: f32,
     },
@@ -197,6 +207,33 @@ impl AudioLiveEdit {
     ) -> Result<AudioLiveEditResult, AudioError> {
         self.validate(context)?;
         match self {
+            Self::GraphDefinition {
+                voice,
+                graph_id,
+                definition,
+                options,
+                at,
+                fade,
+            } => {
+                context.audio.check_graph_replacement(*voice, *graph_id)?;
+                let graph = definition.prepare(
+                    &context.audio.memory(),
+                    context.processors,
+                    context.audio.clock_handle().sample_rate(),
+                    *options,
+                    |key| {
+                        context
+                            .audio
+                            .banks()
+                            .resolve::<crate::AudioClip>(key)?
+                            .ok()?
+                            .get()
+                    },
+                )?;
+                context
+                    .audio
+                    .replace_graph_edit(*voice, Some(*graph_id), &graph, *at, *fade)?;
+            }
             Self::MasterVolume { volume } => context.audio.set_master_volume(*volume)?,
             Self::ClockPause { paused } => context.audio.set_paused(*paused)?,
             Self::VoiceVolume {
@@ -304,7 +341,8 @@ impl AudioLiveEdit {
             | Self::VoiceStop { fade, .. }
             | Self::BusVolume { fade, .. }
             | Self::VcaVolume { fade, .. }
-            | Self::EventStop { fade, .. } => fade.validate()?,
+            | Self::EventStop { fade, .. }
+            | Self::GraphDefinition { fade, .. } => fade.validate()?,
             _ => {}
         }
         match self {
@@ -317,7 +355,8 @@ impl AudioLiveEdit {
             | Self::VoiceLoop { voice, .. }
             | Self::VoiceKeyOff { voice }
             | Self::GraphValue { voice, .. }
-            | Self::GraphTrigger { voice, .. } => context.check_voice(*voice)?,
+            | Self::GraphTrigger { voice, .. }
+            | Self::GraphDefinition { voice, .. } => context.check_voice(*voice)?,
             _ => {}
         }
         Ok(())

@@ -13,6 +13,7 @@ internal static class AudioInspectionReader
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
         Converters = {
+            new AudioInspectionVoiceIdConverter(),
             new JsonStringEnumConverter<AudioRenderState>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioListenerBlend>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioEffectType>(JsonNamingPolicy.SnakeCaseLower, false),
@@ -50,11 +51,21 @@ internal static class AudioInspectionReader
         });
     }
 
+    internal static AudioBankAssetInspection BankAsset(JsonElement value) => new(
+        value.GetProperty("bank").GetUInt64(), AssetId.From(value.GetProperty("id").GetGuid()),
+        Text(value, "name"), Text(value, "kind") switch {
+            "Clip" => AudioBankAssetKind.Clip,
+            "Event" => AudioBankAssetKind.Event,
+            "SourceGraph" => AudioBankAssetKind.SourceGraph,
+            "Snapshot" => AudioBankAssetKind.Snapshot,
+            _ => throw new JsonException("Unknown bank asset kind."),
+        }, Text(value, "reference"));
+
     internal static AudioVoiceInspection Voice(JsonElement value)
     {
         var status = value.GetProperty("status");
         var loop = value.GetProperty("loop_region");
-        return new(value.GetProperty("id").GetUInt32(), value.GetProperty("bus").GetUInt32(),
+        return new(AudioVoiceId.FromNative(value.GetProperty("id").GetUInt32()), value.GetProperty("bus").GetUInt32(),
             Float(value, "volume"), Float(value, "playback_rate"), Float(value, "pan"), value.GetProperty("priority").GetByte(),
             new(Read<AudioRenderState>(status.GetProperty("state")), status.GetProperty("dsp_sample").GetUInt64(),
                 value.GetProperty("position_seconds").GetDouble(), value.GetProperty("played_seconds").GetDouble(),
@@ -147,7 +158,8 @@ internal static class AudioInspectionReader
         value.GetProperty("id").GetUInt32(), Text(value, "name"), OptionalText(value, "asset_reference"), OptionalId(value, "parent"),
         Text(value, "bus"), Read<EventState>(value.GetProperty("state")), Float(value, "volume"), Float(value, "playback_rate"),
         Bool(value, "paused"), Bool(value, "released"), value.GetProperty("timeline_position").GetDouble(),
-        List(value, "voices", v => v.GetUInt32()), List(value, "retiring_voices", v => v.GetUInt32()),
+        List(value, "voices", v => AudioVoiceId.FromNative(v.GetUInt32())),
+        List(value, "retiring_voices", v => AudioVoiceId.FromNative(v.GetUInt32())),
         List(value, "parameters", EventParameter), List(value, "builtins", Read<AudioBuiltinParameterInspection>), OptionalText(value, "error"));
 
     private static AudioEventParameterInspection EventParameter(JsonElement value)
@@ -209,3 +221,11 @@ internal static class AudioInspectionReader
 [JsonSerializable(typeof(AudioInputSessionInspection))]
 [JsonSerializable(typeof(AudioProcessorKind))]
 internal partial class AudioInspectionJsonContext : JsonSerializerContext { }
+
+internal sealed class AudioInspectionVoiceIdConverter : JsonConverter<AudioVoiceId>
+{
+    public override AudioVoiceId Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+        AudioVoiceId.FromNative(reader.GetUInt32());
+    public override void Write(Utf8JsonWriter writer, AudioVoiceId value, JsonSerializerOptions options) =>
+        writer.WriteNumberValue(value.NativeValue);
+}

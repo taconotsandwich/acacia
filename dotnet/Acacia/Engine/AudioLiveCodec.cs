@@ -37,16 +37,22 @@ internal static class AudioLiveCodec
         ArgumentNullException.ThrowIfNull(edit);
         w.WriteString("operation", JsonNamingPolicy.SnakeCaseLower.ConvertName(edit.GetType().Name));
         switch (edit) {
+            case AudioLiveEdit.GraphDefinition v:
+                w.WriteNumber("voice", v.Voice.NativeValue); w.WriteNumber("graph_id", v.GraphId);
+                w.WritePropertyName("definition"); v.Definition.WriteTo(w);
+                w.WriteStartObject("options"); w.WriteNumber("tail_seconds", v.Options.TailSeconds);
+                w.WriteNumber("control_capacity", v.Options.ControlCapacity); w.WriteEndObject();
+                w.WriteNumber("at", v.At); Fade(w, v.Fade); break;
             case AudioLiveEdit.MasterVolume v: w.WriteNumber("volume", v.Volume); break;
             case AudioLiveEdit.ClockPause v: w.WriteBoolean("paused", v.Paused); break;
-            case AudioLiveEdit.VoiceVolume v: w.WriteNumber("voice", v.Voice); w.WriteNumber("volume", v.Volume); Fade(w, v.Fade); break;
-            case AudioLiveEdit.VoiceRate v: w.WriteNumber("voice", v.Voice); w.WriteNumber("playback_rate", v.PlaybackRate); break;
-            case AudioLiveEdit.VoicePan v: w.WriteNumber("voice", v.Voice); w.WriteNumber("pan", v.Pan); break;
-            case AudioLiveEdit.VoicePause v: w.WriteNumber("voice", v.Voice); w.WriteBoolean("paused", v.Paused); break;
-            case AudioLiveEdit.VoiceStop v: w.WriteNumber("voice", v.Voice); Fade(w, v.Fade); break;
-            case AudioLiveEdit.VoiceSeek v: w.WriteNumber("voice", v.Voice); w.WriteNumber("seconds", v.Seconds); break;
-            case AudioLiveEdit.VoiceLoop v: w.WriteNumber("voice", v.Voice); w.WriteBoolean("looping", v.Looping); break;
-            case AudioLiveEdit.VoiceKeyOff v: w.WriteNumber("voice", v.Voice); break;
+            case AudioLiveEdit.VoiceVolume v: w.WriteNumber("voice", v.Voice.NativeValue); w.WriteNumber("volume", v.Volume); Fade(w, v.Fade); break;
+            case AudioLiveEdit.VoiceRate v: w.WriteNumber("voice", v.Voice.NativeValue); w.WriteNumber("playback_rate", v.PlaybackRate); break;
+            case AudioLiveEdit.VoicePan v: w.WriteNumber("voice", v.Voice.NativeValue); w.WriteNumber("pan", v.Pan); break;
+            case AudioLiveEdit.VoicePause v: w.WriteNumber("voice", v.Voice.NativeValue); w.WriteBoolean("paused", v.Paused); break;
+            case AudioLiveEdit.VoiceStop v: w.WriteNumber("voice", v.Voice.NativeValue); Fade(w, v.Fade); break;
+            case AudioLiveEdit.VoiceSeek v: w.WriteNumber("voice", v.Voice.NativeValue); w.WriteNumber("seconds", v.Seconds); break;
+            case AudioLiveEdit.VoiceLoop v: w.WriteNumber("voice", v.Voice.NativeValue); w.WriteBoolean("looping", v.Looping); break;
+            case AudioLiveEdit.VoiceKeyOff v: w.WriteNumber("voice", v.Voice.NativeValue); break;
             case AudioLiveEdit.BusVolume v: w.WriteNumber("bus", v.Bus); w.WriteNumber("volume", v.Volume); Fade(w, v.Fade); break;
             case AudioLiveEdit.BusMute v: w.WriteNumber("bus", v.Bus); w.WriteBoolean("muted", v.Muted); break;
             case AudioLiveEdit.BusSolo v: w.WriteNumber("bus", v.Bus); w.WriteBoolean("soloed", v.Soloed); break;
@@ -71,9 +77,9 @@ internal static class AudioLiveCodec
             case AudioLiveEdit.EventLabel v: w.WriteNumber("event", v.Event); w.WriteString("name", v.Name); w.WriteString("label", v.Label); break;
             case AudioLiveEdit.GlobalParameter v: w.WriteString("name", v.Name); w.WriteNumber("value", v.Value); break;
             case AudioLiveEdit.Tempo v: w.WriteNumber("bpm", v.Bpm); break;
-            case AudioLiveEdit.GraphTrigger v: w.WriteNumber("voice", v.Voice); w.WriteNumber("graph_id", v.GraphId); w.WriteString("name", v.Name); w.WriteNumber("at", v.At); break;
+            case AudioLiveEdit.GraphTrigger v: w.WriteNumber("voice", v.Voice.NativeValue); w.WriteNumber("graph_id", v.GraphId); w.WriteString("name", v.Name); w.WriteNumber("at", v.At); break;
             case AudioLiveEdit.GraphValue v:
-                w.WriteNumber("voice", v.Voice); w.WriteNumber("graph_id", v.GraphId); w.WriteString("name", v.Name); w.WriteNumber("at", v.At);
+                w.WriteNumber("voice", v.Voice.NativeValue); w.WriteNumber("graph_id", v.GraphId); w.WriteString("name", v.Name); w.WriteNumber("at", v.At);
                 w.WriteStartObject("value");
                 switch (v.Value.Kind) {
                     case AudioGraphSignalKind.Float: w.WriteString("type", "float"); w.WriteNumber("value", v.Value.Float); break;
@@ -103,12 +109,13 @@ internal static class AudioLiveCodec
     private static void Target(Utf8JsonWriter w, AudioLiveTarget target)
     {
         EnumGuards.ThrowIfUndefined(target.Kind, nameof(target));
-        w.WriteStartObject("target"); w.WriteNumber(target.Kind.ToString(), target.Id); w.WriteEndObject();
+        w.WriteStartObject("target"); w.WriteNumber(target.Kind.ToString(), target.NativeId); w.WriteEndObject();
     }
     private static void Effect(Utf8JsonWriter w, AudioEffect effect)
     {
         var handle = effect.RequireHandle();
-        w.WriteStartObject("effect"); Target(w, new((AudioEffectTargetKind)handle.TargetKind, handle.TargetId));
+        w.WriteStartObject("effect");
+        w.WriteStartObject("target"); w.WriteNumber(((AudioEffectTargetKind)handle.TargetKind).ToString(), handle.TargetId); w.WriteEndObject();
         w.WriteNumber("slot", handle.Slot); w.WriteNumber("generation", handle.Generation); w.WriteEndObject();
     }
     private static void Value(Utf8JsonWriter w, AudioEffectValue value)

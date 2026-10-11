@@ -153,6 +153,7 @@ public sealed class ManagedOfflineAudio
         BankResidency(test);
         await ManagedBankAssets.Check(test, voice!.Value);
         await ManagedPresets.Check(test, voice!.Value);
+        ManagedLiveUpdates.Check(test, voice!.Value);
         CustomAttenuation(test);
     }
 

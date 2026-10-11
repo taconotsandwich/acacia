@@ -8,6 +8,7 @@ use crate::{AudioClip, AudioError};
 mod asset;
 mod dependencies;
 mod entries;
+mod inspection;
 mod loading;
 pub use asset::{AudioBankAsset, AudioBankAssetKind};
 pub(crate) mod memory;

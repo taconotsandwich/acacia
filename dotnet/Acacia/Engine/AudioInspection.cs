@@ -15,6 +15,7 @@ public sealed class AudioInspection
     public AudioDiagnostics Diagnostics { get; }
     public AudioSampleMemory SampleMemory { get; }
     public IReadOnlyList<AudioBankInspection> Banks { get; }
+    public IReadOnlyList<AudioBankAssetInspection> BankAssets { get; }
     public IReadOnlyList<AudioListenerInspection> Listeners { get; }
     public IReadOnlyList<AudioVoiceInspection> Voices { get; }
     public IReadOnlyList<AudioBusInspection> Buses { get; }
@@ -37,6 +38,7 @@ public sealed class AudioInspection
         Diagnostics = AudioInspectionReader.Read<AudioDiagnostics>(root.GetProperty("diagnostics"));
         SampleMemory = AudioInspectionReader.Read<AudioSampleMemory>(root.GetProperty("sample_memory"));
         Banks = AudioInspectionReader.List(root, "banks", AudioInspectionReader.Read<AudioBankInspection>);
+        BankAssets = AudioInspectionReader.List(root, "bank_assets", AudioInspectionReader.BankAsset);
         Listeners = AudioInspectionReader.List(root, "listeners", AudioInspectionReader.Listener);
         Voices = AudioInspectionReader.List(root, "voices", AudioInspectionReader.Voice);
         Buses = AudioInspectionReader.List(root, "buses", AudioInspectionReader.Bus);
@@ -84,10 +86,11 @@ public sealed class AudioInspection
 }
 
 public sealed record AudioBankInspection(ulong Id, string Name, bool Pinned, int AssetCount, uint ResidencyLeases, bool Unloading);
+public sealed record AudioBankAssetInspection(ulong Bank, AssetId Id, string Name, AudioBankAssetKind Kind, string Reference);
 public sealed record AudioInputInspection(AudioInputPermission Permission, string? Error, IReadOnlyList<AudioInputSessionInspection> Sessions);
 public sealed record AudioInputSessionInspection(
     ulong Id, bool Capturing, bool Suspended, AudioInputFormat? Format, ulong AvailableFrames, AudioInputPosition Position,
-    AudioInputDiagnostics Diagnostics, AudioInputProcessingStatus? Processing, uint? MonitorVoice,
+    AudioInputDiagnostics Diagnostics, AudioInputProcessingStatus? Processing, AudioVoiceId? MonitorVoice,
     AudioInputDriftStatus? MonitorDrift, string? Error);
 public sealed record AudioProcessorsInspection(IReadOnlyList<AudioProcessorInspection> Factories, IReadOnlyList<AudioPluginInspection> Plugins);
 public sealed record AudioProcessorInspection(
@@ -97,7 +100,7 @@ public sealed record AudioPluginInspection(ulong Id, string Name, string Path, I
 public sealed record AudioVcaInspection(uint Id, string Name, float Volume);
 public sealed record AudioListenerInspection(int Index, AudioListener Listener);
 public sealed record AudioVoiceInspection(
-    uint Id, uint Bus, float Volume, float PlaybackRate, float Pan, byte Priority,
+    AudioVoiceId Id, uint Bus, float Volume, float PlaybackRate, float Pan, byte Priority,
     AudioVoiceStatus Status, bool Looping, AudioLoopRegion? LoopRegion,
     AudioListenerSelection Listeners, IReadOnlyList<AudioVoiceSend> Sends,
     IReadOnlyList<AudioEffectInspection> Effects, IReadOnlyList<AudioGraphInterfacePin>? GraphInputs, ulong? GraphId);
@@ -128,7 +131,7 @@ public sealed record AudioEventsInspection(
 public sealed record AudioEventInspection(
     uint Id, string Name, string? AssetReference, uint? Parent, string Bus, EventState State,
     float Volume, float PlaybackRate, bool Paused, bool Released, double TimelinePosition,
-    IReadOnlyList<uint> Voices, IReadOnlyList<uint> RetiringVoices,
+    IReadOnlyList<AudioVoiceId> Voices, IReadOnlyList<AudioVoiceId> RetiringVoices,
     IReadOnlyList<AudioEventParameterInspection> Parameters,
     IReadOnlyList<AudioBuiltinParameterInspection> Builtins, string? Error);
 public sealed record AudioBuiltinParameterInspection(string Name, float Value);

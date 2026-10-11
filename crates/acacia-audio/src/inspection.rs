@@ -25,6 +25,7 @@ pub struct AudioInspection {
     pub diagnostics: AudioDiagnosticsSnapshot,
     pub sample_memory: AudioSampleMemory,
     pub banks: Vec<AudioBankInfo>,
+    pub bank_assets: Vec<AudioBankAssetInspection>,
     pub listeners: Vec<AudioListenerInspection>,
     pub voices: Vec<AudioVoiceInspection>,
     pub buses: Vec<AudioBusInspection>,
@@ -33,6 +34,15 @@ pub struct AudioInspection {
     pub beat: Option<AudioBeatInspection>,
     pub input: Option<crate::AudioInputInspection>,
     pub processors: Option<AudioProcessorsInspection>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AudioBankAssetInspection {
+    pub bank: crate::AudioBankId,
+    pub id: acacia_core::AssetId,
+    pub name: String,
+    pub kind: crate::AudioBankAssetKind,
+    pub reference: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -187,6 +197,7 @@ impl AudioInspection {
         beat: Option<&BeatClock>,
     ) -> Self {
         let clock = audio.clock_handle();
+        let (banks, bank_assets) = audio.banks().inspect();
         Self {
             dsp_sample: clock.current_samples(),
             sample_rate: clock.sample_rate(),
@@ -195,7 +206,8 @@ impl AudioInspection {
             output_latency_frames: clock.output_latency_frames(),
             diagnostics: audio.diagnostics(),
             sample_memory: audio.banks().memory().samples(),
-            banks: audio.banks().list(),
+            banks,
+            bank_assets,
             listeners: audio
                 .listeners()
                 .iter()

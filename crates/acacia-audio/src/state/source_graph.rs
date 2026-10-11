@@ -2,6 +2,14 @@ use super::AudioState;
 use crate::{AudioError, GraphValue, VoiceId};
 
 impl AudioState {
+    pub(crate) fn check_graph_replacement(
+        &mut self,
+        voice: VoiceId,
+        identity: u64,
+    ) -> Result<(), AudioError> {
+        self.graph_control(voice)?.can_replace(Some(identity))
+    }
+
     pub(crate) fn send_graph_edit(
         &mut self,
         voice: VoiceId,
@@ -26,6 +34,17 @@ impl AudioState {
         at: u64,
         fade: crate::Fade,
     ) -> Result<(), AudioError> {
+        self.replace_graph_edit(voice, None, graph, at, fade)
+    }
+
+    pub(crate) fn replace_graph_edit(
+        &mut self,
+        voice: VoiceId,
+        identity: Option<u64>,
+        graph: &crate::SourceGraph,
+        at: u64,
+        fade: crate::Fade,
+    ) -> Result<(), AudioError> {
         fade.validate()?;
         if graph.sample_rate() != self.clock.sample_rate() {
             return Err(AudioError::InvalidParameter {
@@ -34,7 +53,7 @@ impl AudioState {
             });
         }
         let control = self.graph_control(voice)?;
-        control.can_replace()?;
+        control.can_replace(identity)?;
         let channels = graph
             .layout()
             .outputs

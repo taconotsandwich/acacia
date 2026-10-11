@@ -24,6 +24,34 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
         .unwrap();
     mixer.move_effect(second, 0).unwrap();
     let bank = audio.banks().create("owned").unwrap();
+    let clip_id = "01234567-89ab-cdef-0123-456789abcdef".parse().unwrap();
+    let graph_id = "fedcba98-7654-3210-fedc-ba9876543210".parse().unwrap();
+    audio
+        .banks()
+        .insert(bank, "café", AudioBankAsset::Clip(clip_id, Arc::new(clip)))
+        .unwrap();
+    let mut definition = SourceGraphDefinition::default();
+    definition
+        .node(
+            1,
+            SourceGraphNodeKind::Clip {
+                clip: clip_id.to_string(),
+                channels: 1,
+                looping: false,
+                autoplay: true,
+            },
+        )
+        .output("audio", GraphPin::new(1, "audio"));
+    let definition = Arc::new(definition);
+    let lifetime = Arc::downgrade(&definition);
+    audio
+        .banks()
+        .insert(
+            bank,
+            "program",
+            AudioBankAsset::SourceGraph(graph_id, definition),
+        )
+        .unwrap();
     let count = rx.len();
     let snapshot = AudioInspection::capture(&audio, &mixer, None, None);
     export_fixture("audio-inspection-core.json", &snapshot);
@@ -46,11 +74,31 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     ));
     audio.set_effect_param(effect, 3, &[9][..]).unwrap();
     audio.banks().unload(bank).unwrap();
+    assert!(lifetime.upgrade().is_none());
     assert_eq!(snapshot.banks[0].id, bank);
+    assert_eq!(snapshot.banks[0].asset_count, 2);
+    assert_eq!(snapshot.bank_assets.len(), 2);
+    assert_eq!(snapshot.bank_assets[0].id, clip_id);
+    assert_eq!(snapshot.bank_assets[0].kind, AudioBankAssetKind::Clip);
+    assert_eq!(
+        snapshot.bank_assets[0].reference,
+        format!("bank:{}/café", bank.0)
+    );
+    assert_eq!(snapshot.bank_assets[1].id, graph_id);
+    assert_eq!(
+        snapshot.bank_assets[1].kind,
+        AudioBankAssetKind::SourceGraph
+    );
+    assert!(
+        AudioInspection::capture(&audio, &mixer, None, None)
+            .bank_assets
+            .is_empty()
+    );
     assert_eq!(parameters[3].value, DspValue::Data(vec![3, 7].into()));
     let decoded = AudioInspection::from_json(&snapshot.to_json().unwrap()).unwrap();
     assert_eq!(decoded.sample_memory.limit_bytes, u64::MAX);
     assert_eq!(decoded.voices[0].effects[0].handle, effect);
+    assert_eq!(decoded.bank_assets[0].id, clip_id);
     assert_eq!(
         decoded.voices[0].effects[0].parameters[3].value,
         parameters[3].value

@@ -22,9 +22,9 @@ public sealed class AudioLiveUpdateTests
         using var config = JsonDocument.Parse("{\"type\":\"Gain\",\"gain_db\":-6}");
         AudioLiveEdit[] edits = [
             new AudioLiveEdit.MasterVolume(0.5f), new AudioLiveEdit.ClockPause(true),
-            new AudioLiveEdit.VoiceVolume(7, 0.5f, fade), new AudioLiveEdit.VoiceRate(7, 2), new AudioLiveEdit.VoicePan(7, -0.5f),
-            new AudioLiveEdit.VoicePause(7, true), new AudioLiveEdit.VoiceStop(7, fade), new AudioLiveEdit.VoiceSeek(7, 0.5f),
-            new AudioLiveEdit.VoiceLoop(7, true), new AudioLiveEdit.VoiceKeyOff(7),
+            new AudioLiveEdit.VoiceVolume(new AudioVoiceId(8), 0.5f, fade), new AudioLiveEdit.VoiceRate(new AudioVoiceId(8), 2), new AudioLiveEdit.VoicePan(new AudioVoiceId(8), -0.5f),
+            new AudioLiveEdit.VoicePause(new AudioVoiceId(8), true), new AudioLiveEdit.VoiceStop(new AudioVoiceId(8), fade), new AudioLiveEdit.VoiceSeek(new AudioVoiceId(8), 0.5f),
+            new AudioLiveEdit.VoiceLoop(new AudioVoiceId(8), true), new AudioLiveEdit.VoiceKeyOff(new AudioVoiceId(8)),
             new AudioLiveEdit.BusVolume(0, 0.5f, fade), new AudioLiveEdit.BusMute(0, true), new AudioLiveEdit.BusSolo(0, true),
             new AudioLiveEdit.BusPause(0, true), new AudioLiveEdit.BusSend(0, 1, 0.5f, true), new AudioLiveEdit.VcaVolume(2, 0.5f, fade),
             new AudioLiveEdit.EffectParameter(effect, 0, new AudioEffectValue.Float(0.5f)),
@@ -32,15 +32,18 @@ public sealed class AudioLiveUpdateTests
             new AudioLiveEdit.EffectParameter(effect, 2, new AudioEffectValue.Boolean(true)),
             new AudioLiveEdit.EffectParameter(effect, 3, new AudioEffectValue.Data(new byte[] { 8, 9 })),
             new AudioLiveEdit.EffectBypass(effect, true), new AudioLiveEdit.EffectMove(effect, 2), new AudioLiveEdit.EffectRemove(effect),
-            new AudioLiveEdit.EffectAdd(new(AudioEffectTargetKind.Bus, 0), config.RootElement),
+            new AudioLiveEdit.EffectAdd(new(AudioBusId.Master), config.RootElement),
             new AudioLiveEdit.EventStart(5, new(Quantization.NextBeatMultiple, 3)), new AudioLiveEdit.EventStop(5, fade),
             new AudioLiveEdit.EventVolume(5, 0.5f), new AudioLiveEdit.EventRate(5, 2), new AudioLiveEdit.EventPause(5, true),
             new AudioLiveEdit.EventSeek(5, 0.5), new AudioLiveEdit.EventKeyOff(5), new AudioLiveEdit.EventParameter(5, "mood", 0.5f),
             new AudioLiveEdit.EventLabel(5, "mood", "café"), new AudioLiveEdit.GlobalParameter("mood", 0.5f), new AudioLiveEdit.Tempo(120),
-            new AudioLiveEdit.GraphValue(7, ulong.MaxValue - 2, "value", new AudioGraphValue(0.5f), ulong.MaxValue),
-            new AudioLiveEdit.GraphValue(7, ulong.MaxValue - 2, "value", new AudioGraphValue(3), ulong.MaxValue),
-            new AudioLiveEdit.GraphValue(7, ulong.MaxValue - 2, "value", new AudioGraphValue(true), ulong.MaxValue),
-            new AudioLiveEdit.GraphTrigger(7, ulong.MaxValue - 2, "trigger", ulong.MaxValue),
+            new AudioLiveEdit.GraphValue(new AudioVoiceId(8), ulong.MaxValue - 2, "value", new AudioGraphValue(0.5f), ulong.MaxValue),
+            new AudioLiveEdit.GraphValue(new AudioVoiceId(8), ulong.MaxValue - 2, "value", new AudioGraphValue(3), ulong.MaxValue),
+            new AudioLiveEdit.GraphValue(new AudioVoiceId(8), ulong.MaxValue - 2, "value", new AudioGraphValue(true), ulong.MaxValue),
+            new AudioLiveEdit.GraphTrigger(new AudioVoiceId(8), ulong.MaxValue - 2, "trigger", ulong.MaxValue),
+            new AudioLiveEdit.GraphDefinition(new AudioVoiceId(8), ulong.MaxValue - 2,
+                new AudioSourceGraphDefinition().Node(1, AudioSourceGraphNode.Clip("bank:1/café", 1, looping: true))
+                    .Output("audio", new AudioGraphPin(1, "audio")), ulong.MaxValue, fade),
         ];
         using var fixture = Fixture();
         var requests = fixture.RootElement.GetProperty("requests");
@@ -50,6 +53,23 @@ public sealed class AudioLiveUpdateTests
                 new AudioLiveCommand.Edit(ulong.MaxValue - 1, edits[index])).ToJson());
             Assert.True(JsonElement.DeepEquals(requests[index], actual.RootElement), $"Wire mismatch for {edits[index].GetType().Name} at {index}");
         }
+    }
+
+    [Fact]
+    public void DefinitionEditsOwnTheirPayloadAndEncodeWithoutNativeValidationOrReflection()
+    {
+        var graph = new AudioSourceGraphDefinition()
+            .Node(1, AudioSourceGraphNode.Oscillator(new() { NoiseSeed = uint.MaxValue }))
+            .Output("audio", new AudioGraphPin(1, "audio"));
+        var edit = new AudioLiveEdit.GraphDefinition(new AudioVoiceId(8), ulong.MaxValue, graph);
+        graph.Node(2, AudioSourceGraphNode.Gain(1));
+        using var message = JsonDocument.Parse(new AudioLiveRequest(1, Token,
+            new AudioLiveCommand.Edit(2, edit)).ToJson());
+        var definition = message.RootElement.GetProperty("command").GetProperty("edit").GetProperty("definition");
+        Assert.Single(definition.GetProperty("nodes").EnumerateArray());
+        Assert.Equal(uint.MaxValue, definition.GetProperty("nodes")[0].GetProperty("kind").GetProperty("options").GetProperty("noise_seed").GetUInt32());
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioLiveEdit.GraphDefinition(new AudioVoiceId(8), 1, graph,
+            options: new() { ControlCapacity = 0 }));
     }
 
     [Fact]
@@ -75,9 +95,15 @@ public sealed class AudioLiveUpdateTests
     {
         using var inspect = JsonDocument.Parse(new AudioLiveRequest(7, Token, new AudioLiveCommand.Inspect()).ToJson());
         Assert.Equal("inspect", inspect.RootElement.GetProperty("command").GetProperty("kind").GetString());
-        var edit = new AudioLiveEdit.EffectAdd(new(AudioEffectTargetKind.Bus, 0), AudioEffectType.Gain);
+        var voiceTarget = new AudioLiveTarget(new AudioVoiceId(8));
+        Assert.Equal(new AudioVoiceId(8), voiceTarget.Voice);
+        Assert.Null(voiceTarget.Bus);
+        using var voiceEdit = JsonDocument.Parse(new AudioLiveRequest(1, Token,
+            new AudioLiveCommand.Edit(2, new AudioLiveEdit.EffectAdd(voiceTarget, AudioEffectType.Gain))).ToJson());
+        Assert.Equal(7u, voiceEdit.RootElement.GetProperty("command").GetProperty("edit").GetProperty("target").GetProperty("Voice").GetUInt32());
+        var edit = new AudioLiveEdit.EffectAdd(new(AudioBusId.Master), AudioEffectType.Gain);
         Assert.Equal("Gain", edit.Config.GetProperty("type").GetString());
-        var convolution = new AudioLiveEdit.EffectAdd(new(AudioEffectTargetKind.Bus, 0), AudioEffectType.ConvolutionReverb);
+        var convolution = new AudioLiveEdit.EffectAdd(new(AudioBusId.Master), AudioEffectType.ConvolutionReverb);
         Assert.Equal("", convolution.Config.GetProperty("ir").GetString());
         using var start = JsonDocument.Parse(new AudioLiveRequest(7, Token, new AudioLiveCommand.Edit(8, new AudioLiveEdit.EventStart(1))).ToJson());
         Assert.Equal("immediate", start.RootElement.GetProperty("command").GetProperty("edit").GetProperty("quantization").GetProperty("type").GetString());
@@ -86,6 +112,9 @@ public sealed class AudioLiveUpdateTests
     [Fact]
     public void InvalidRequestsAndUnavailableNativeWorldFailBeforeOpeningSockets()
     {
+        Assert.Throws<InvalidOperationException>(() => new AudioLiveRequest(1, Token,
+            new AudioLiveCommand.Edit(2, new AudioLiveEdit.VoicePause(AudioVoiceId.Empty, true))).ToJson());
+        Assert.Throws<InvalidOperationException>(() => new AudioLiveTarget(AudioVoiceId.Empty));
         Assert.Throws<ArgumentException>(() => new AudioLiveSession("short"));
         Assert.Throws<ArgumentException>(() => new AudioLiveRequest(0, "short", new AudioLiveCommand.Inspect()).ToJson());
         Assert.Throws<InvalidOperationException>(() => new AudioLiveSession(Token));
@@ -96,6 +125,6 @@ public sealed class AudioLiveUpdateTests
             new AudioLiveCommand.Edit(2, new AudioLiveEdit.EventLabel(3, "mood", new string('x', AudioLiveRequest.MaximumBytes)))).ToJson());
         Assert.Throws<ArgumentException>(() => AudioLiveResponse.FromJson([]));
         Assert.ThrowsAny<JsonException>(() => AudioLiveResponse.FromJson("bad"u8));
-        Assert.Throws<ArgumentException>(() => new AudioLiveEdit.EffectAdd(new(AudioEffectTargetKind.Bus, 0), AudioEffectType.Custom));
+        Assert.Throws<ArgumentException>(() => new AudioLiveEdit.EffectAdd(new(AudioBusId.Master), AudioEffectType.Custom));
     }
 }

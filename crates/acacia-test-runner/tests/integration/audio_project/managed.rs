@@ -75,6 +75,21 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
         if result.descriptor.language == TestLanguage::Csharp
             && result.descriptor.name == "OfflineRecording"
         {
+            let live = &result
+                .observations
+                .iter()
+                .find(|item| item.name == "live_graph_updates")
+                .expect("managed graph edits execute through the production runtime")
+                .value;
+            for field in [
+                "definition_rendered",
+                "scheduled_sample",
+                "stale_graph_rejected",
+                "fresh_controls_rendered",
+                "detached_state_preserved",
+            ] {
+                assert_eq!(live[field], true, "{field}: {live}");
+            }
             let banks = &result
                 .observations
                 .iter()
@@ -244,6 +259,10 @@ pub(super) fn add_to_project(project: &Path) {
         ),
         ("Tests/WaveSamples.cs", include_str!("WaveSamples.cs")),
         ("Tests/ManagedPresets.cs", include_str!("ManagedPresets.cs")),
+        (
+            "Tests/ManagedLiveUpdates.cs",
+            include_str!("ManagedLiveUpdates.cs"),
+        ),
         ("Tests/StreamProfile.cs", include_str!("StreamProfile.cs")),
         (
             "Tests/ManagedPcmBuffer.cs",

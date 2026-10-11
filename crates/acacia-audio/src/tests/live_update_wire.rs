@@ -9,6 +9,18 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
         generation: u64::MAX,
     };
     let fade = Fade::s_curve(0.5);
+    let mut graph = SourceGraphDefinition::default();
+    graph
+        .node(
+            1,
+            SourceGraphNodeKind::Clip {
+                clip: "bank:1/café".into(),
+                channels: 1,
+                looping: true,
+                autoplay: true,
+            },
+        )
+        .output("audio", GraphPin::new(1, "audio"));
     let edits = vec![
         MasterVolume { volume: 0.5 },
         ClockPause { paused: true },
@@ -171,6 +183,14 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
             graph_id: u64::MAX - 2,
             name: "trigger".into(),
             at: u64::MAX,
+        },
+        GraphDefinition {
+            voice: VoiceId(7),
+            graph_id: u64::MAX - 2,
+            definition: Box::new(graph),
+            options: SourceGraphOptions::default(),
+            at: u64::MAX,
+            fade,
         },
     ];
     let requests: Vec<_> = edits
