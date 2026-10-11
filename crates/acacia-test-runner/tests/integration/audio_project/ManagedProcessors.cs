@@ -19,6 +19,7 @@ internal static class ManagedProcessors
             await Dsp(test, source, dsp, cycle, snapshot);
             await Spatializer(test, source, spatial);
         }
+        await Graph(test, source);
         Collect();
         Expect.SequenceEqual(registrations, AudioProcessors.List().Select(item => item.Id).Order().ToArray());
         CheckCounts(dsp, Cycles * 2);
@@ -37,9 +38,66 @@ internal static class ManagedProcessors
             ["failed_registration_releases_factory"] = true,
             ["typed_parameters_verified"] = true, ["bypass_verified"] = true,
             ["typed_presets_verified"] = true,
+            ["typed_graph_verified"] = true,
             ["snapshot_overrides_verified"] = true,
             ["unregister_preserves_instances"] = true, ["callback_exception_contained"] = true,
         });
+    }
+
+    private static async Task Graph(TestContext test, AudioVoice source)
+    {
+        const string name = "managed-acceptance-graph-gain";
+        var counts = new ProcessorCounts { MinimumDspFrames = 1 };
+        var (processor, root) = ProcessorFactory.Register(name, counts);
+        bool registered = true;
+        AudioSourceGraph? program = null;
+        AudioVoice? voice = null;
+        using var clip = AudioClipAsset.Buffered(new float[] { 0.125f, -0.25f }, channels: 2);
+        using var memory = AudioMemory.FromRuntime();
+        source.Pause();
+        try {
+            byte[] payload = [2];
+            var definition = new AudioSourceGraphDefinition()
+                .Node(1, AudioSourceGraphNode.Clip("input", 2, looping: true))
+                .Node(2, AudioSourceGraphNode.Effect(new AudioEffectPreset(name) {
+                    Parameters = [new(3, new AudioEffectValue.Data(payload))],
+                }, 2))
+                .Node(3, AudioSourceGraphNode.Constant(new AudioGraphValue(0.5f)))
+                .Node(4, AudioSourceGraphNode.Constant(new AudioGraphValue(3)))
+                .Node(5, AudioSourceGraphNode.Constant(new AudioGraphValue(true)))
+                .Connect(new(1, "audio"), new(2, "audio"))
+                .Connect(new(3, "out"), new(2, "param_0"))
+                .Connect(new(4, "out"), new(2, "param_1"))
+                .Connect(new(5, "out"), new(2, "param_2"))
+                .Output("audio", new(2, "audio"));
+            program = definition.Prepare(memory, 48_000,
+                new AudioSourceGraphOptions { TailSeconds = 0 },
+                new Dictionary<string, AudioClipAsset> { ["input"] = clip.Asset });
+            payload[0] = 0;
+            Expect.Equal(0, counts.Created);
+            processor.Unregister();
+            registered = false;
+            Collect();
+            Expect.True(root.IsAlive);
+            voice = Audio.Play(program);
+            program.Dispose();
+            program = null;
+            float panGain = MathF.Sqrt(0.5f);
+            RenderSignal(0.375f * panGain, -0.75f * panGain);
+            Collect();
+            Expect.True(root.IsAlive);
+        }
+        finally {
+            voice?.Stop();
+            program?.Dispose();
+            if (registered) processor.Unregister();
+            Render(new float[512]);
+            await test.Wait.Frames(2);
+            source.Resume();
+        }
+        Collect();
+        Expect.False(root.IsAlive);
+        CheckCounts(counts, 1);
     }
 
     private static async Task Dsp(TestContext test, AudioVoice source, ProcessorCounts counts, int cycle, AudioSnapshotAsset snapshot)

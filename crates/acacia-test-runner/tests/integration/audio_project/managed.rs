@@ -130,6 +130,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
                 "failed_registration_releases_factory",
                 "typed_parameters_verified",
                 "typed_presets_verified",
+                "typed_graph_verified",
                 "bypass_verified",
                 "unregister_preserves_instances",
                 "callback_exception_contained",
