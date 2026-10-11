@@ -6,7 +6,7 @@ video-playback-core:
 
 # video audio synchronization device tests
 [group("general")]
-[metadata("id=video.audio-sync-device", "timeout=900", "probe=audio-output-device", "kind=libtest")]
+[metadata("id=video.audio-sync-device", "timeout=900", "probe=audio-output-device", "kind=libtest", "exclusive=true")]
 video-audio-sync-device:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-video --lib ui::tests::audio_sync_device:: -- --ignored --test-threads=1 --nocapture
 

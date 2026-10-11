@@ -69,6 +69,7 @@ pub(crate) fn catalog_step(id: &str, kind: Option<&str>, command: &[&str]) -> Ca
         host: None,
         probe: None,
         resources: Vec::new(),
+        exclusive: false,
         kind: kind.map(str::to_owned),
         env: BTreeMap::new(),
         unset: Vec::new(),
@@ -135,6 +136,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 "resource=gpu,ui-session",
                 "kind=libtest",
                 "optional=true",
+                "exclusive=true",
             ] },
         ],
         "body": [
@@ -166,6 +168,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 host: Some("macos-aarch64".to_owned()),
                 probe: Some("macos-gui".to_owned()),
                 resources: owned(&["gpu", "ui-session"]),
+                exclusive: true,
                 kind: Some("libtest".to_owned()),
                 env: BTreeMap::from([
                     ("FROM_HOST".to_owned(), EnvValue::Literal("this".to_owned())),
@@ -289,6 +292,10 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
         (
             json!({ "a": metadata(&["id=fixture.step", "kind=junit"]) }),
             "kind `junit` is not one of",
+        ),
+        (
+            json!({ "a": metadata(&["id=fixture.step", "exclusive=yes"]) }),
+            "exclusive `yes` is not `true` or `false`",
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "rows=breadth"]) }),

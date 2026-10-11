@@ -233,3 +233,26 @@ beside:
         [ "$tries" -le 200 ] || { echo "the lane holder never started"; exit 1; }
         sleep 0.1
     done
+
+# Runs first, beside nothing exclusive
+[group("exclusive")]
+[metadata("id=exclusive.first", "timeout=30")]
+exclusive-first:
+    @echo "start first" >> "$RUN_STEPS_STATE/order"
+    @sleep 0.5
+    @echo "end first" >> "$RUN_STEPS_STATE/order"
+
+# Runs with nothing beside it
+[group("exclusive")]
+[metadata("id=exclusive.alone", "timeout=30", "exclusive=true")]
+exclusive-alone:
+    @echo "start alone" >> "$RUN_STEPS_STATE/order"
+    @sleep 0.3
+    @echo "end alone" >> "$RUN_STEPS_STATE/order"
+
+# Waits for the exclusive step before it
+[group("exclusive")]
+[metadata("id=exclusive.last", "timeout=30")]
+exclusive-last:
+    @echo "start last" >> "$RUN_STEPS_STATE/order"
+    @echo "end last" >> "$RUN_STEPS_STATE/order"

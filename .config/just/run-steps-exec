@@ -4,7 +4,8 @@
 # Each step runs in a worker, a subshell in a process group of its own, which
 # writes the step's outcome to a file and its index to the fifo on fd 3. A step
 # starts once its producers have results and no running step holds one of its
-# resources, in catalog order.
+# resources, in catalog order. An exclusive step starts only when nothing runs,
+# and nothing starts while it runs; once it can start, later steps wait for it.
 #
 # A probe runs once per run: its exit status and last line are kept in
 # $tmp/probes, and a later step with the same probe reuses them. A probe that
@@ -240,6 +241,7 @@ start() {
     local resource
     : >"$log_dir/${ids[$1]}.log"
     started_at[$1]=$SECONDS
+    [ "${exclusives[$1]}" != true ] || exclusive_running=1
     for resource in ${resources[$1]}; do
         busy="$busy$resource "
     done
@@ -271,11 +273,12 @@ start() {
 # $width run.
 admit() {
     local i producer resource
-    for ((i = 0; i < count && running < width; i++)); do
+    for ((i = 0; i < count && running < width && !exclusive_running; i++)); do
         [ -z "${started_at[i]-}" ] || continue
         for producer in ${producers[i]}; do
             [ -n "${results[producer]-}" ] || continue 2
         done
+        [ "${exclusives[i]}" != true ] || [ "$running" = 0 ] || return 0
         for resource in ${resources[i]}; do
             case "$busy" in *" $resource "*) continue 2 ;; esac
         done
@@ -299,6 +302,7 @@ report() {
     printf '%s\n' "$line"
     printf 'run-steps: %s%s\n' "$outcome" "${reason:+ ($reason)}" >>"$log_dir/$id.log"
     running=$((running - 1))
+    [ "${exclusives[$1]}" != true ] || exclusive_running=0
     for resource in ${resources[$1]}; do
         busy=${busy/ $resource / }
     done
@@ -348,7 +352,7 @@ results=()
 started_at=()
 pids=()
 passed=0 failed=0 timed_out=0 unavailable=0 failing=0
-running=0 begun=0 stopping= forwarded= busy=' '
+running=0 begun=0 stopping= forwarded= busy=' ' exclusive_running=0
 steps=steps
 [ "$count" != 1 ] || steps=step
 tier_label=$(jq -r "$jq_defs"' tiers_label' <<<"$tiers") || die "cannot read the tiers"

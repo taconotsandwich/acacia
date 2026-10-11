@@ -502,7 +502,7 @@ fn tiers_counts_the_steps_of_each_tier() {
     assert_exit(&output, 0);
     assert_eq!(
         stdout(&output),
-        "all 2\nbasic 2\nblocked 1\ndeps 3\nempty 9\ngap 1\ngap-optional 1\ngates 5\n\
+        "all 2\nbasic 2\nblocked 1\ndeps 3\nempty 9\nexclusive 3\ngap 1\ngap-optional 1\ngates 5\n\
          jobs 3\nkeep 2\nprobes 4\nrows 2\nsignal 2\nslow 1\n"
     );
 }
@@ -515,8 +515,8 @@ fn an_unknown_tier_or_an_unmatched_filter_is_a_usage_error() {
     assert_eq!(stdout(&unknown), "");
     assert_eq!(
         stderr(&unknown),
-        "run-steps: unknown tier `nope`; known tiers: all, basic, blocked, deps, empty, gap, \
-         gap-optional, gates, jobs, keep, probes, rows, signal, slow\n"
+        "run-steps: unknown tier `nope`; known tiers: all, basic, blocked, deps, empty, \
+         exclusive, gap, gap-optional, gates, jobs, keep, probes, rows, signal, slow\n"
     );
 
     let several = catalog.run(&["check", "nope", "basic", "zip"]);
@@ -524,7 +524,7 @@ fn an_unknown_tier_or_an_unmatched_filter_is_a_usage_error() {
     assert_eq!(
         stderr(&several),
         "run-steps: unknown tiers `nope`, `zip`; known tiers: all, basic, blocked, deps, empty, \
-         gap, gap-optional, gates, jobs, keep, probes, rows, signal, slow\n"
+         exclusive, gap, gap-optional, gates, jobs, keep, probes, rows, signal, slow\n"
     );
 
     let unmatched = catalog.run(&["plan", "deps", "--only", "nothing"]);
@@ -567,10 +567,15 @@ helped: helper
 shared:
 
 [group("t")]
+[metadata("id=lonely", "timeout=5", "exclusive=yes")]
+lonely:
+
+[group("t")]
 [metadata("rows=family")]
 family:
     @echo '{"id": "row", "command": ["true"], "timeout": 5, "tiers": ["t"], "after": ["gone"]}'
     @echo '{"id": "producer", "command": ["true"], "timeout": 5, "tiers": ["t"]}'
+    @echo '{"id": "solo", "command": ["true"], "timeout": 5, "tiers": ["t"], "exclusive": "yes"}'
 "#,
     )
     .unwrap();
@@ -584,6 +589,8 @@ family:
          run-steps: recipe `late`: dependencies after `&&` are not supported\n\
          run-steps: recipe `helped`: dependency `helper` is not a step; a step depends only on \
          steps\n\
+         run-steps: recipe `lonely`: exclusive must be true or false\n\
+         run-steps: rows family `family` line 3: exclusive must be true or false\n\
          run-steps: step `shared`: resource `Lane` takes lowercase letters, digits and `-`\n\
          run-steps: step `shared`: resource `gpu` is named twice\n\
          run-steps: step `row`: after names unknown step `gone`\n\

@@ -10,7 +10,15 @@ use crate::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
 use super::EnvValue;
 
 const METADATA_KEYS: &[&str] = &[
-    "id", "timeout", "host", "probe", "resource", "kind", "optional", "rows",
+    "id",
+    "timeout",
+    "host",
+    "probe",
+    "resource",
+    "kind",
+    "optional",
+    "exclusive",
+    "rows",
 ];
 
 #[derive(Deserialize)]

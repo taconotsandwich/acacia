@@ -54,6 +54,12 @@ impl Capability {
             Self::None | Self::AudioOutputDevice | Self::MetalToolchain => &[],
         }
     }
+
+    /// Whether such a row runs with nothing beside it: the audio device rows
+    /// measure timing that other steps' load would disturb.
+    pub(super) const fn exclusive(self) -> bool {
+        matches!(self, Self::AudioOutputDevice)
+    }
 }
 
 impl Fixture {
