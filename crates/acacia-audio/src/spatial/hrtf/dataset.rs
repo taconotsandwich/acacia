@@ -123,8 +123,10 @@ impl HrtfDataset {
                 Response {
                     direction: response.direction,
                     samples: output
-                        .chunks_exact(2)
-                        .map(|pair| [pair[0] * scale, pair[1] * scale])
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|&[left, right]| [left * scale, right * scale])
                         .collect(),
                 }
             })
@@ -171,17 +173,18 @@ fn kemar_measurements() -> Vec<HrtfMeasurement> {
     // archive's original PCM values; mirror its symmetric normal-pinna data.
     let data = include_bytes!("../../../data/kemar.bin");
     let mut measurements = Vec::with_capacity(710);
-    for record in data.chunks_exact(516) {
+    for record in data.as_chunks::<516>().0 {
         let elevation = f32::from(i16::from_le_bytes([record[0], record[1]])).to_radians();
         let degrees = u16::from_le_bytes([record[2], record[3]]);
         let azimuth = f32::from(degrees).to_radians();
-        let left: Vec<_> = record[4..]
-            .chunks_exact(4)
-            .map(|p| f32::from(i16::from_le_bytes([p[0], p[1]])) / 32768.0)
+        let samples = record[4..].as_chunks::<4>().0;
+        let left: Vec<_> = samples
+            .iter()
+            .map(|&[low, high, _, _]| f32::from(i16::from_le_bytes([low, high])) / 32768.0)
             .collect();
-        let right: Vec<_> = record[4..]
-            .chunks_exact(4)
-            .map(|p| f32::from(i16::from_le_bytes([p[2], p[3]])) / 32768.0)
+        let right: Vec<_> = samples
+            .iter()
+            .map(|&[_, _, low, high]| f32::from(i16::from_le_bytes([low, high])) / 32768.0)
             .collect();
         if degrees != 0 && degrees != 180 {
             measurements.push(HrtfMeasurement {

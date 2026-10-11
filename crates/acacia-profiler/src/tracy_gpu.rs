@@ -129,14 +129,14 @@ impl TracyGpuContext {
             self.live.store(false, Ordering::Release);
             return false;
         };
-        for (slot, pair) in frame.spans.iter_mut().zip(timestamps.chunks_exact(2)) {
+        for (slot, &[start, end]) in frame.spans.iter_mut().zip(timestamps.as_chunks::<2>().0) {
             if let Some(span) = slot
                 .get_mut()
                 .unwrap_or_else(|error| error.into_inner())
                 .take()
             {
-                span.upload_timestamp_start(pair[0]);
-                span.upload_timestamp_end(pair[1]);
+                span.upload_timestamp_start(start);
+                span.upload_timestamp_end(end);
             }
         }
         true

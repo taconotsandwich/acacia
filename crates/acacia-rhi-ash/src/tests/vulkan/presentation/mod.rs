@@ -154,7 +154,11 @@ fn assert_capture(
     };
     assert_eq!(bytes.len(), 64 * 48 * 4);
     assert!(
-        bytes.chunks_exact(4).all(|pixel| pixel == expected),
+        bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| *pixel == expected),
         "capture reads the rendered frame before its final presentation transition: {:?}",
         &bytes[..4]
     );

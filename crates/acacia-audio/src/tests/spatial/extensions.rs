@@ -149,8 +149,10 @@ mod hrtf {
             for _ in 0..24 {
                 engine.render(&mut output, 8, 2, 48000);
                 far_energy += output
-                    .chunks_exact(2)
-                    .map(|frame| frame[0].abs())
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|[left, _]| left.abs())
                     .sum::<f32>();
             }
         });

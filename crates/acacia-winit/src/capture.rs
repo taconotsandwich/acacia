@@ -182,8 +182,8 @@ fn pack_rgba(
         let start = row * bytes_per_row;
         let row_px = &data[start..start + row_bytes];
         if swizzle_bgra {
-            for px in row_px.chunks_exact(4) {
-                out.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
+            for &[blue, green, red, alpha] in row_px.as_chunks::<4>().0 {
+                out.extend_from_slice(&[red, green, blue, alpha]);
             }
         } else {
             out.extend_from_slice(row_px);
