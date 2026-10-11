@@ -5,7 +5,6 @@ use sha2::{Digest as _, Sha256};
 fn main() {
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_ENV");
-    println!("cargo:rerun-if-env-changed=CARGO");
     println!("cargo:rerun-if-env-changed=CARGO_HOME");
     println!("cargo:rerun-if-env-changed=CARGO_PROFILE_DEV_DEBUG");
     println!("cargo:rerun-if-env-changed=CARGO_TARGET_DIR");
