@@ -128,3 +128,74 @@ fn nested_retirement_uses_capacity_admitted_before_start() {
     drop(h);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn full_marker_backlogs_retain_only_referenced_children_without_update_allocation() {
+    let mut h = Harness::new(32);
+    let child = Handle::new(AssetId::new());
+    child.set_loading();
+    let mut data = definition(Instrument::Programmer {
+        name: "pending".into(),
+    });
+    data.timeline.markers.push(crate::event::timeline::Marker {
+        name: "retained".into(),
+        position_seconds: 0.0,
+    });
+    child.set_loaded(data);
+    h.definitions.insert("child".into(), child);
+    let parents: Vec<_> = (0..3)
+        .map(|_| {
+            let id = h
+                .events
+                .create(Arc::new(definition(Instrument::Nested {
+                    event: "child".into(),
+                    parameters: Default::default(),
+                    inherit_parameters: false,
+                    inherit_bus: false,
+                })))
+                .unwrap();
+            h.events.start(id, Quantization::Immediate).unwrap();
+            id
+        })
+        .collect();
+    h.tick();
+    let children: Vec<_> = parents
+        .iter()
+        .map(|id| h.events.child(*id).unwrap().unwrap())
+        .collect();
+    for id in parents {
+        h.events.stop(id, Fade::NONE).unwrap();
+    }
+    h.tick();
+    for id in &children {
+        assert!(h.events.retired_definitions.contains_key(id));
+    }
+    let memory = h.audio.memory();
+    let retained = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, retained).unwrap();
+    for index in 0..crate::event::notices::MAX_PENDING_NOTICES {
+        h.events.notices.push(AudioNotice::Marker {
+            event: children[if index % 2 == 0 { 2 } else { 0 }],
+            marker: 0,
+            dsp_sample: 0,
+        });
+    }
+    let measured = crate::test_allocation::measure_memory_operations(|| h.tick());
+    assert_eq!(measured.allocations, 0);
+    assert_eq!(measured.deallocations, 0);
+    assert!(!h.events.retired_definitions.contains_key(&children[1]));
+    #[cfg(feature = "ffi")]
+    {
+        assert_eq!(h.events.marker(children[0], 0).unwrap().name, "retained");
+        assert_eq!(h.events.marker(children[2], 0).unwrap().name, "retained");
+    }
+    h.events.drain_notices().for_each(drop);
+    h.tick();
+    assert_eq!(h.events.retired_definitions.len(), 2);
+    while h.events.poll_managed_notice().is_some() {}
+    h.tick();
+    assert!(h.events.retired_definitions.is_empty());
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    drop(h);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}

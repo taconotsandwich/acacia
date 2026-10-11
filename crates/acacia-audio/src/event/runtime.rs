@@ -20,6 +20,7 @@ pub struct AudioEvents {
     pub(super) selections: Selections,
     pub(super) random: Random,
     pub(super) notices: Notices,
+    pub(super) pending_markers: crate::memory::buffer::DspBuffer<AudioEventId>,
     pub(super) beat_tracker: BeatTracker,
     pub(super) last_sample: Option<u64>,
     pub(super) next_id: u32,
@@ -33,6 +34,11 @@ impl AudioEvents {
     /// Create an event controller bound to this engine. Update it with the same `AudioState`.
     pub fn new(audio: &crate::AudioState, capacity: usize, seed: u64) -> Result<Self, AudioError> {
         let notices = Notices::new(&audio.memory())?;
+        let pending_markers = crate::memory::buffer::DspBuffer::filled(
+            2 * super::notices::MAX_PENDING_NOTICES,
+            AudioEventId(0),
+            &audio.memory(),
+        )?;
         Ok(Self {
             processors: audio.processors()?.clone(),
             memory: audio.memory(),
@@ -44,6 +50,7 @@ impl AudioEvents {
             selections: Default::default(),
             random: Random::new(seed),
             notices,
+            pending_markers,
             beat_tracker: BeatTracker::new(),
             last_sample: None,
             next_id: 1,

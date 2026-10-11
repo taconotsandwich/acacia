@@ -31,11 +31,17 @@ impl AudioEvents {
             self.concurrency.is_same(&audio.concurrency),
             "AudioEvents must update with its owning AudioState"
         );
-        self.retired_definitions.retain(|id, _| {
-            self.notices
-                .pending_marker_events()
-                .any(|pending| pending == *id)
-        });
+        if !self.retired_definitions.is_empty() {
+            let mut count = 0;
+            for id in self.notices.pending_marker_events() {
+                self.pending_markers[count] = id;
+                count += 1;
+            }
+            let pending = &mut self.pending_markers[..count];
+            pending.sort_unstable();
+            self.retired_definitions
+                .retain(|id, _| pending.binary_search(id).is_ok());
+        }
         let sample = beat.clock_sample();
         self.refresh_ducking(sample, beat.sample_rate());
         let rate = f64::from(beat.sample_rate());
