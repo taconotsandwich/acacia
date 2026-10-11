@@ -30,6 +30,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             (
                 "acacia",
                 "integration",
+                "audio_geometry",
+                "all(+acacia-audio,+acacia-physics2d,+acacia-physics3d)",
+            ),
+            (
+                "acacia",
+                "integration",
                 "core_vertical",
                 "all(+acacia-audio,+acacia-input,+acacia-physics3d,+acacia-rendering3d)",
             ),
@@ -38,6 +44,13 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "integration",
                 "physics_2d_3d_parallel",
                 "all(+acacia-physics2d,+acacia-physics3d)",
+            ),
+            ("acacia-audio", "integration", "convolution", "+convolution"),
+            (
+                "acacia-audio",
+                "integration",
+                "source_graph_replacement",
+                "+test-support",
             ),
             ("acacia-cli", "integration", "project_test_process", "+test"),
             (
@@ -348,6 +361,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "integration",
                 "nativeaot_hosting",
                 "+dotnet",
+            ),
+            (
+                "acacia-script-cs",
+                "script_lifecycle",
+                "audio_processors",
+                "+acacia-audio",
             ),
             (
                 "acacia-script-cs",
