@@ -241,6 +241,7 @@ fn bank_loading_supports_each_enabled_codec_for_buffered_and_streamed_residency(
     }
     let banks = AudioBanks::default();
     let id = banks.create("codecs").unwrap();
+    let bank_storage = banks.memory().usage(None).reserved_bytes;
     for (codec, bytes) in sources {
         for load_type in [AudioClipLoadType::Buffer, AudioClipLoadType::Streaming] {
             let category = Some(AudioMemoryCategory::Streams);
@@ -260,7 +261,7 @@ fn bank_loading_supports_each_enabled_codec_for_buffered_and_streamed_residency(
                     Err(AudioError::MemoryBudget { .. })
                 ));
                 assert!(banks.asset_names(id).unwrap().is_empty());
-                assert_eq!(banks.memory().usage(None).reserved_bytes, 0);
+                assert_eq!(banks.memory().usage(None).reserved_bytes, bank_storage);
             }
             banks.memory().set_limit(category, u64::MAX).unwrap();
             banks
@@ -289,6 +290,8 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
     let banks = AudioBanks::default();
     let id = banks.create("reader capacity").unwrap();
     let memory = banks.memory();
+    let bank_storage = memory.usage(None).reserved_bytes;
+    assert!(bank_storage > 0);
     let category = Some(AudioMemoryCategory::Streams);
     let options = AudioBankLoadOptions {
         codec: AudioCodec::Wav,
@@ -306,13 +309,13 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
     .unwrap();
     let reader = memory.usage(category).reserved_bytes;
     drop(prepared);
-    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert_eq!(memory.usage(None).reserved_bytes, bank_storage);
     memory.set_limit(category, reader - 1).unwrap();
     assert!(matches!(
         banks.load_clip(id, "clip", StreamSource::Path(path.clone().into()), options),
         Err(AudioError::MemoryBudget { .. })
     ));
-    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert_eq!(memory.usage(None).reserved_bytes, bank_storage);
     assert!(banks.asset_names(id).unwrap().is_empty());
 
     memory.set_limit(category, reader).unwrap();
@@ -328,9 +331,10 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
     assert!(retained > clip.metadata.storage_bytes().unwrap());
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     banks.remove_asset(id, "clip").unwrap();
-    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    let external = memory.usage(None).reserved_bytes;
+    assert!(external > bank_storage && external < retained);
     drop(clip);
-    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert_eq!(memory.usage(None).reserved_bytes, bank_storage);
 
     let mut bytes = wave().to_vec();
     let last = bytes.len() - 4;
@@ -342,6 +346,8 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
             .is_err()
     );
     assert!(banks.asset_names(id).unwrap().is_empty());
+    assert_eq!(memory.usage(None).reserved_bytes, bank_storage);
+    banks.unload(id).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
 

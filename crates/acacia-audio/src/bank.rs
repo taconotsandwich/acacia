@@ -1,10 +1,7 @@
-use std::collections::{BTreeMap, HashMap};
 use std::sync::{
     Arc, Mutex, MutexGuard,
     atomic::{AtomicU64, Ordering},
 };
-
-use acacia_core::AssetId;
 
 use crate::{AudioClip, AudioError};
 
@@ -15,9 +12,11 @@ mod loading;
 pub use asset::{AudioBankAsset, AudioBankAssetKind};
 pub(crate) mod memory;
 mod residency;
+mod storage;
 pub use loading::AudioBankLoadOptions;
 pub use memory::AudioSampleMemory;
 pub use residency::AudioBankLease;
+use storage::Table;
 
 pub const MAX_AUDIO_BANKS: usize = 128;
 pub const MAX_AUDIO_BANK_ASSETS: usize = 4096;
@@ -40,8 +39,9 @@ pub struct AudioBankInfo {
 
 struct Bank {
     name: String,
+    _name_storage: crate::memory::MemoryReservation,
     pinned: bool,
-    entries: BTreeMap<String, AssetId>,
+    entries: Table<String, entries::Entry>,
     last_used: u64,
     residency_leases: u32,
     unloading: bool,
@@ -49,8 +49,8 @@ struct Bank {
 
 #[derive(Default)]
 struct Registry {
-    banks: BTreeMap<AudioBankId, Bank>,
-    assets: HashMap<AssetId, entries::ResidentAsset>,
+    banks: Table<AudioBankId, Bank>,
+    assets: Table<[u8; 16], entries::ResidentAsset>,
     memory: crate::AudioMemory,
     usage: u64,
 }
@@ -88,18 +88,22 @@ impl AudioBanks {
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
             .map(AudioBankId)
             .map_err(|_| invalid("bank identities exhausted"))?;
+        let memory = registry.memory.clone();
+        let name_storage = memory.reserve(crate::AudioMemoryCategory::Dsp, name.len() as u64)?;
         let last_used = registry.touch();
-        registry.banks.insert(
+        let insertion = registry.banks.prepare_insert(&id, &memory)?;
+        insertion.commit(std::iter::once((
             id,
             Bank {
                 name: name.to_owned(),
+                _name_storage: name_storage,
                 pinned: true,
-                entries: BTreeMap::new(),
+                entries: Table::default(),
                 last_used,
                 residency_leases: 0,
                 unloading: false,
             },
-        );
+        )));
         Ok(id)
     }
 
@@ -187,13 +191,13 @@ impl Registry {
 
     fn touch(&mut self) -> u64 {
         if self.usage == u64::MAX {
-            let mut order: Vec<_> = self
-                .banks
-                .iter()
-                .map(|(&id, bank)| (bank.last_used, id))
-                .collect();
+            let mut order = [(0, AudioBankId(0)); MAX_AUDIO_BANKS];
+            let order = &mut order[..self.banks.len()];
+            for (target, (&id, bank)) in order.iter_mut().zip(self.banks.iter()) {
+                *target = (bank.last_used, id);
+            }
             order.sort_unstable();
-            for (index, (_, id)) in order.into_iter().enumerate() {
+            for (index, &(_, id)) in order.iter().enumerate() {
                 self.banks.get_mut(&id).expect("existing bank").last_used = index as u64;
             }
             self.usage = self.banks.len() as u64;
@@ -248,6 +252,10 @@ pub(crate) fn invalid(reason: &'static str) -> AudioError {
 #[cfg(test)]
 #[path = "tests/banks.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/banks/storage.rs"]
+mod storage_tests;
 
 #[cfg(all(test, feature = "wav"))]
 #[path = "tests/bank_loading.rs"]

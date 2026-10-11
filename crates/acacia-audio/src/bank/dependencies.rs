@@ -29,25 +29,25 @@ impl AudioBanks {
                 continue;
             };
             let (asset, explicit_bank) = resolved?;
-            let resident = &registry.assets[&asset];
+            let resident = &registry.assets[asset.uuid().as_bytes()];
             let id = explicit_bank
                 .or_else(|| {
                     inherited
                         .iter()
                         .map(|lease| lease.bank())
-                        .find(|id| resident.owners.contains(id))
+                        .find(|id| resident.owners.contains_key(id))
                         .or_else(|| {
                             resident
                                 .owners
                                 .iter()
-                                .copied()
+                                .map(|(&id, _)| id)
                                 .find(|id| banks.contains(id))
                         })
                         .or_else(|| {
                             resident
                                 .owners
                                 .iter()
-                                .copied()
+                                .map(|(&id, _)| id)
                                 .find(|id| !registry.banks[id].unloading)
                         })
                 })
