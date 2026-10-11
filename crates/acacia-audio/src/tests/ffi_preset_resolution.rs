@@ -248,3 +248,123 @@ fn preset_array_boundaries_reject_before_reading_and_allow_empty_null_buffers() 
     assert!(unsafe { resolve(&input, &memory) }.is_err());
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn mixed_presets_preserve_typed_values_send_taps_and_modulator_slots() {
+    use acacia_scripting_core::FfiAudioVoiceSend;
+    let memory = AudioMemory::default();
+    let parameters = [
+        FfiAudioEffectParameter {
+            index: 0,
+            value: FfiAudioProcessorValue {
+                float_value: -6.0,
+                ..empty_value()
+            },
+        },
+        FfiAudioEffectParameter {
+            index: 1,
+            value: FfiAudioProcessorValue {
+                kind: 1,
+                int_value: 3,
+                ..empty_value()
+            },
+        },
+        FfiAudioEffectParameter {
+            index: 2,
+            value: FfiAudioProcessorValue {
+                kind: 2,
+                bool_value: 1,
+                ..empty_value()
+            },
+        },
+    ];
+    let effects = [
+        FfiAudioEffectPreset {
+            kind: DspEffectKind::Gain as u8,
+            bypass: 1,
+            parameters: parameters.as_ptr(),
+            parameter_count: 1,
+            ..empty_effect()
+        },
+        FfiAudioEffectPreset {
+            kind: DspEffectKind::Custom as u8,
+            processor: b"typed".as_ptr(),
+            processor_length: 5,
+            parameters: parameters[1..].as_ptr(),
+            parameter_count: 2,
+            ..empty_effect()
+        },
+    ];
+    let mut sends = [
+        FfiAudioVoiceSend {
+            bus: 7,
+            level: 0.5,
+            pre_fader: 1,
+        },
+        FfiAudioVoiceSend {
+            bus: 8,
+            level: 0.25,
+            pre_fader: 0,
+        },
+    ];
+    let modulation = crate::Modulator::volume(crate::ModulatorSource::Random {
+        min: 0.25,
+        max: 0.75,
+        rate_hz: 2.0,
+        seed: 17,
+    });
+    let mut modulators = [
+        crate::ffi::modulation::encode(None),
+        crate::ffi::modulation::encode(Some(modulation)),
+    ];
+    let mut input = FfiAudioPreset {
+        sends: sends.as_ptr(),
+        send_count: 2,
+        modulators: modulators.as_ptr(),
+        modulator_count: 2,
+        ..raw(&effects)
+    };
+    // SAFETY: every array outlives the call with its declared count.
+    let (preset, storage) = unsafe { resolve(&input, &memory) }.unwrap();
+    assert_eq!(preset.effects[0].effect.kind(), DspEffectKind::Gain);
+    assert!(preset.effects[0].bypass);
+    assert_eq!(preset.effects[0].parameters, [(0, DspValue::Float(-6.0))]);
+    assert_eq!(
+        preset.effects[1].parameters,
+        [(1, DspValue::Integer(3)), (2, DspValue::Boolean(true))]
+    );
+    assert!(!preset.effects[1].bypass);
+    assert_eq!(
+        preset.sends,
+        [
+            VoiceSend {
+                bus: crate::BusId(7),
+                level: 0.5,
+                tap: SendTap::PreFader
+            },
+            VoiceSend {
+                bus: crate::BusId(8),
+                level: 0.25,
+                tap: SendTap::PostFader
+            },
+        ]
+    );
+    assert_eq!(preset.modulators, [None, Some(modulation)]);
+    drop((preset, storage));
+    for (level, pre_fader) in [(f32::NAN, 0), (-1.0, 0), (0.5, 2)] {
+        sends[0].level = level;
+        sends[0].pre_fader = pre_fader;
+        input.sends = sends.as_ptr();
+        // SAFETY: every array outlives the call with its declared count.
+        assert!(unsafe { resolve(&input, &memory) }.is_err());
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+    sends[0].level = 0.5;
+    sends[0].pre_fader = 1;
+    modulators[1].kind = 255;
+    input.sends = sends.as_ptr();
+    input.modulators = modulators.as_ptr();
+    // SAFETY: every array outlives the call with its declared count.
+    assert!(unsafe { resolve(&input, &memory) }.is_err());
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
