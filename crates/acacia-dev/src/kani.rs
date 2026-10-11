@@ -224,8 +224,7 @@ fn cargo(root: &Path, args: &[&str]) -> Command {
     command
         .current_dir(root)
         .args(args)
-        .env("RUSTUP_AUTO_INSTALL", "0")
-        .env_remove("CARGO_PKG_NAME");
+        .env("RUSTUP_AUTO_INSTALL", "0");
     for key in [
         "RUSTFLAGS",
         "CARGO_ENCODED_RUSTFLAGS",

@@ -217,7 +217,7 @@ fn require_tool_in_path(tool: &str) -> Result<(), String> {
 
 fn cargo_subcommand_command(subcommand: &str) -> Command {
     let mut command = Command::new("cargo");
-    command.env_remove("CARGO_PKG_NAME").arg(subcommand);
+    command.arg(subcommand);
     command
 }
 

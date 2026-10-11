@@ -28,10 +28,7 @@ pub(crate) fn require_version(
 ) -> Result<(), String> {
     let version = &PINS.cargo_hack;
     let mut command = Command::new("cargo");
-    command
-        .args(["hack", "--version"])
-        .env_remove("CARGO_PKG_NAME")
-        .current_dir(root);
+    command.args(["hack", "--version"]).current_dir(root);
     let output = run(&mut command)
         .map_err(|error| format!("cargo-hack {version} is required: {error}; {INSTALL_HINT}"))?;
     if !output.status.success() {

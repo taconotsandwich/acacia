@@ -187,7 +187,6 @@ impl SourceSnapshot {
     pub(crate) fn configure(&self, command: &mut Command) {
         command
             .current_dir(&self.source)
-            .env_remove("CARGO_PKG_NAME")
             .env_remove("CARGO_BUILD_TARGET")
             .env_remove(ENGINE_IDENTITY_ENV)
             .env("CARGO_TARGET_DIR", &self.target)
