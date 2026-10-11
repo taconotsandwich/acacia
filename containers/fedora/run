@@ -10,6 +10,14 @@ set -euo pipefail
 # time. It is cached, so it is quick unless a pin changed, and the command runs
 # on the image this build returns, whatever the tag points at by then.
 #
+# The image's root filesystem is read-only, so a write outside the mounts below
+# fails with "Read-only file system" instead of vanishing with the container.
+# The tools sit read-only under /opt. The run's own scratch space is on disk:
+# HOME (/root, filled from the image's /root, which holds the crates cargo
+# install built), /tmp and /var/tmp are volumes of this run that --rm removes.
+# /run and /dev/shm (64 MB, podman's default size) are tmpfs.
+# --read-only-tmpfs=false keeps podman from laying its own tmpfs over /tmp.
+#
 # The container gets:
 # - the worktree at its own path, and the git common dir when it lies outside
 #   the worktree. The working directory is the caller's when that is inside
@@ -60,6 +68,12 @@ args=(
     --cap-add=SYS_NICE
     --security-opt label=disable
     --security-opt seccomp=unconfined
+    --read-only --read-only-tmpfs=false
+    --tmpfs /run:rw,nosuid,nodev,exec
+    --tmpfs /dev/shm:rw,nosuid,nodev,noexec,size=64m
+    --volume /root
+    --volume /tmp
+    --volume /var/tmp
     --volume acacia-cargo-registry:/root/.cargo/registry
     --volume acacia-cargo-git:/root/.cargo/git
     --volume acacia-nuget:/root/.nuget/packages

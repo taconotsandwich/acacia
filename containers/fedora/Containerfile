@@ -1,11 +1,14 @@
 # The acacia development image: Fedora 44 on x86_64, where the workspace's
 # Linux side builds and tests. It holds the package list next to this file,
 # the Rust toolchain rust-toolchain.toml pins with every target, the dotnet
-# SDK global.json pins under /root/.dotnet, and every tool .config/nextest.toml
-# and .config/dev-tools.toml pin: the cargo tools, sccache, just, kani with its
+# SDK global.json pins, and every tool .config/nextest.toml and
+# .config/dev-tools.toml pin: the cargo tools, sccache, just, kani with its
 # bundle, the miri nightly, the Android build SDK (JDK, cmdline-tools,
 # platform-tools, the platform, build-tools and the NDK), and Chrome for
-# Testing, the browser the browser tests drive. It also holds its own desktop
+# Testing, the browser the browser tests drive. The tools live under /opt,
+# which containers/fedora/run mounts read-only with the rest of the image; only
+# the crates cargo install builds live in /root/.cargo, because `cargo install
+# --list` locks its record there. It also holds its own desktop
 # session: KWin with Xwayland, PipeWire with WirePlumber and a null sink, which
 # containers/fedora/session starts. The emulator has an image of its own,
 # containers/android. The default command is a shell.
@@ -223,15 +226,15 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
 
 # The dotnet SDK global.json pins, from the linux-x64 archive the engine's own
 # SDK manifest (crates/acacia-scripting-build/dotnet-sdk.toml) names with its
-# SHA-512, into /root/.dotnet (DOTNET_ROOT).
+# SHA-512, into /opt/dotnet (DOTNET_ROOT).
 FROM fetcher AS dotnet
 COPY --from=pins /pins/dotnet.env /tmp/acacia/dotnet.env
 RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
     set -eu \
     && . /tmp/acacia/dotnet.env \
     && archive="$(acacia-fetch "$url" sha512 "$sha512")" \
-    && mkdir -p /root/.dotnet \
-    && tar -xzf "$archive" -C /root/.dotnet \
+    && mkdir -p /opt/dotnet \
+    && tar -xzf "$archive" -C /opt/dotnet \
     && rm -rf /tmp/acacia
 
 # deny, hack, llvm-cov, machete, nextest and sccache from their prebuilt x86_64
@@ -263,9 +266,9 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
 # rustup and installs it, so every rustup home here turns that off, and the
 # image keeps the pinned rustup.
 FROM fetcher AS rustup
-ENV RUSTUP_HOME=/root/.rustup \
-    CARGO_HOME=/root/.cargo \
-    PATH=/root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ENV RUSTUP_HOME=/opt/rustup \
+    CARGO_HOME=/opt/cargo \
+    PATH=/opt/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 COPY --from=pins /pins/rustup.env /tmp/acacia/rustup.env
 RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
     set -eu \
@@ -291,9 +294,9 @@ RUN --mount=type=cache,id=acacia-rustup-rust,target=/var/cache/acacia-rustup,sha
     && RUSTUP_HOME="$home" rustup set profile minimal \
     && RUSTUP_HOME="$home" rustup toolchain install \
     && find "$home/toolchains" "$home/update-hashes" -mindepth 1 -maxdepth 1 ! -name "$name" -exec rm -rf {} + \
-    && mkdir -p /root/.rustup/toolchains /root/.rustup/update-hashes \
-    && cp -a "$home/toolchains/$name" /root/.rustup/toolchains/ \
-    && cp -a "$home/update-hashes/$name" /root/.rustup/update-hashes/ \
+    && mkdir -p /opt/rustup/toolchains /opt/rustup/update-hashes \
+    && cp -a "$home/toolchains/$name" /opt/rustup/toolchains/ \
+    && cp -a "$home/update-hashes/$name" /opt/rustup/update-hashes/ \
     && rustup default "$channel" \
     && rm -rf /tmp/acacia
 
@@ -328,7 +331,7 @@ RUN --mount=type=cache,id=acacia-rustup-miri,target=/var/cache/acacia-rustup,sha
 # pointed at the path it has in the final image.
 FROM rust AS cargo-install
 COPY --from=pins /pins/crates.env /tmp/acacia/crates.env
-RUN --mount=type=cache,id=acacia-cargo-registry,target=/root/.cargo/registry,sharing=locked \
+RUN --mount=type=cache,id=acacia-cargo-registry,target=/opt/cargo/registry,sharing=locked \
     --mount=type=cache,id=acacia-cargo-install,target=/var/cache/acacia-cargo-install,sharing=locked \
     --mount=type=cache,id=acacia-kani,target=/var/cache/acacia-kani,sharing=locked \
     set -eu \
@@ -354,7 +357,7 @@ RUN --mount=type=cache,id=acacia-cargo-registry,target=/root/.cargo/registry,sha
     && find "$kani_rustup/toolchains" "$kani_rustup/update-hashes" -mindepth 1 -maxdepth 1 ! -name "$name" -exec rm -rf {} + \
     && mkdir -p /out/kani /out/rustup/toolchains /out/rustup/update-hashes \
     && cp -a "$kani_home/kani-$kani" /out/kani/ \
-    && ln -sfn "/root/.rustup/toolchains/$name" "/out/kani/kani-$kani/toolchain" \
+    && ln -sfn "/opt/rustup/toolchains/$name" "/out/kani/kani-$kani/toolchain" \
     && cp -a "$kani_rustup/toolchains/$name" /out/rustup/toolchains/ \
     && cp -a "$kani_rustup/update-hashes/$name" /out/rustup/update-hashes/ \
     && rm -rf /tmp/acacia
@@ -363,7 +366,10 @@ FROM docker.io/library/fedora:44
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# Every rustc goes through sccache, which caches compiled crates in
+# The tools are read-only under /opt at run time. HOME and CARGO_HOME are the
+# run's own: containers/fedora/run mounts a fresh volume at /root, filled from
+# the image's /root, which holds the crates cargo install built and their
+# record. Every rustc goes through sccache, which caches compiled crates in
 # /root/.cache/sccache, a volume containers/fedora/run mounts; incremental
 # workspace crates pass through uncached. containers/fedora/session starts its
 # server before the command, and an idle timeout of 0 keeps it up, so it never
@@ -372,9 +378,10 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # Chrome for Testing launch passes --no-sandbox.
 ENV LANG=en_US.UTF-8 \
     HOME=/root \
-    RUSTUP_HOME=/root/.rustup \
+    RUSTUP_HOME=/opt/rustup \
     CARGO_HOME=/root/.cargo \
-    DOTNET_ROOT=/root/.dotnet \
+    KANI_HOME=/opt/kani \
+    DOTNET_ROOT=/opt/dotnet \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1 \
     RUSTC_WRAPPER=sccache \
@@ -383,7 +390,7 @@ ENV LANG=en_US.UTF-8 \
     JAVA_HOME=/opt/jdk \
     ANDROID_HOME=/opt/android-sdk \
     ACACIA_CHROME_FOR_TESTING_PATH=/opt/chrome-for-testing/chrome-linux64/chrome \
-    PATH=/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/opt/jdk/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    PATH=/opt/dotnet:/opt/cargo/bin:/root/.cargo/bin:/opt/jdk/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # System packages, in one layer: what the workspace needs to build and test on
 # Fedora, plus what a container needs that a desktop already has: process and
@@ -434,15 +441,15 @@ RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
 # join the Rust toolchain's rustup home.
 COPY --from=android /opt/android-sdk /opt/android-sdk
 COPY --from=jdk /opt/jdk /opt/jdk
-COPY --from=dotnet /root/.dotnet /root/.dotnet
-COPY --from=rust /root/.rustup /root/.rustup
-COPY --from=rust /root/.cargo /root/.cargo
+COPY --from=dotnet /opt/dotnet /opt/dotnet
+COPY --from=rust /opt/rustup /opt/rustup
+COPY --from=rust /opt/cargo /opt/cargo
 COPY --from=chrome /opt/chrome-for-testing /opt/chrome-for-testing
-COPY --from=cargo-tools /out/bin/ /root/.cargo/bin/
+COPY --from=cargo-tools /out/bin/ /opt/cargo/bin/
 COPY --from=cargo-install /out/cargo/ /root/.cargo/
-COPY --from=cargo-install /out/kani/ /root/.kani/
-COPY --from=cargo-install /out/rustup/ /root/.rustup/
-COPY --from=miri /out/rustup/ /root/.rustup/
+COPY --from=cargo-install /out/kani/ /opt/kani/
+COPY --from=cargo-install /out/rustup/ /opt/rustup/
+COPY --from=miri /out/rustup/ /opt/rustup/
 COPY --from=pins /pins/image.env /etc/acacia-image.env
 
 # The session script and the smoke test, which also runs here so a broken

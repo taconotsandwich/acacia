@@ -10,8 +10,8 @@ set -uo pipefail
 # fails the run: the software device is not part of the gate, and llvmpipe's
 # JIT may not execute under CPU emulation on the build machine.
 
-export PATH="/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/opt/jdk/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-export DOTNET_ROOT=/root/.dotnet DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 RUSTC_WRAPPER=
+export PATH="/opt/dotnet:/opt/cargo/bin:/root/.cargo/bin:/opt/jdk/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export DOTNET_ROOT=/opt/dotnet DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 RUSTC_WRAPPER=
 export JAVA_HOME=/opt/jdk ANDROID_HOME=/opt/android-sdk
 
 if [[ -f /etc/acacia-image.env ]]; then
@@ -111,7 +111,7 @@ check cargo-llvm-cov "$ACACIA_IMAGE_CARGO_LLVM_COV" cargo llvm-cov --version
 check cargo-mutants "$ACACIA_IMAGE_CARGO_MUTANTS" cargo mutants --version
 check sccache "sccache $ACACIA_IMAGE_SCCACHE" sccache --version
 check kani "Kani Rust Verifier $ACACIA_IMAGE_KANI (cargo plugin)" cargo kani --version
-check_file kani-bundle "/root/.kani/kani-$ACACIA_IMAGE_KANI"
+check_file kani-bundle "/opt/kani/kani-$ACACIA_IMAGE_KANI"
 check miri "" cargo +"$ACACIA_IMAGE_MIRI" miri --version
 check miri-src rust-src rustup component list --installed --toolchain "$ACACIA_IMAGE_MIRI"
 check mold "" ld.mold --version
@@ -150,6 +150,19 @@ if [[ "${ACACIA_IMAGE_BUILD:-0}" != 1 ]]; then
     check x11 "" xdotool getdisplaygeometry
     check session-bus org.kde.KWin busctl --user list
     check audio-sink 'node.name = "acacia-null-sink"' wpctl inspect @DEFAULT_AUDIO_SINK@
+fi
+# The run's mounts (containers/fedora/run): the image is read-only, and the
+# run's scratch space is on disk, not tmpfs.
+if [[ "${ACACIA_IMAGE_BUILD:-0}" != 1 ]]; then
+    check read-only "Read-only file system" bash -c \
+        'if touch /opt/acacia-write-probe 2>&1; then rm -f /opt/acacia-write-probe; echo "/opt is writable"; exit 1; fi'
+    check scratch "/tmp 1777" bash -c '
+        for dir in /tmp /var/tmp "$HOME"; do
+            fs="$(stat -f -c %T "$dir")" || exit 1
+            if [[ "$fs" == tmpfs ]]; then echo "$dir is tmpfs"; exit 1; fi
+            probe="$(mktemp -p "$dir")" && rm -f "$probe" || exit 1
+        done
+        printf "%s %s on %s\n" /tmp "$(stat -c %a /tmp)" "$(stat -f -c %T /tmp)"'
 fi
 # The Android build SDK.
 check jdk "JAVA_VERSION=\"$ACACIA_IMAGE_JDK" cat "$JAVA_HOME/release"
