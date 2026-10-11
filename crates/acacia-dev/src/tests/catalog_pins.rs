@@ -1,5 +1,5 @@
 #[test]
-fn formatter_linter_and_source_inventory_gates_never_reuse_passes() {
+fn catalog_pins_the_formatter_linter_and_source_inventory_gates() {
     let steps = crate::step_catalog::live_catalog_steps();
     let lint_ids = steps
         .iter()
@@ -58,7 +58,7 @@ fn formatter_linter_and_source_inventory_gates_never_reuse_passes() {
 }
 
 #[test]
-fn artifact_reset_steps_never_reuse_passes() {
+fn catalog_pins_the_artifact_reset_steps() {
     let steps = crate::step_catalog::live_catalog_steps();
     let resets = steps
         .iter()
