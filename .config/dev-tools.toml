@@ -2,17 +2,19 @@
 # Keep each entry a flat `key = "string"` line: the images read a key with one
 # sed expression. Rust, .NET and nextest are pinned in rust-toolchain.toml,
 # global.json and .config/nextest.toml. A `-sha256` key pins the archive the
-# Fedora image downloads for the tool it names.
+# images download for the tool it names.
 android-build-tools = "34.0.0"
 android-cmdline-tools = "20.0"
 android-cmdline-tools-build = "14742923"
 android-cmdline-tools-linux-sha256 = "04453066b540409d975c676d781da1477479dde3761310f1a7eb92a1dfb15af7"
 android-emulator-build = "14472402"
+android-emulator-linux-x64-sha256 = "c8ab9ffbc4c2d11c02e06e81a9d9f81970177dc5ab599e3a30eb08a4a5496a67"
 android-ndk = "29.0.14206865"
 android-platform = "android-35"
 android-platform-tools = "36.0.2"
 android-platform-tools-linux-sha256 = "3afdea91441815ab41254193df0343d92c1b1c0d0237165c3a345c8af8891c31"
 android-system-image = "35_r09"
+android-system-image-x86_64-sha256 = "c67b9ba0ff5bc0eb6d046871bfa228af14d4d47b02f0cdae94f048e511b7566e"
 cargo-deny = "0.20.2"
 cargo-deny-linux-x64-sha256 = "9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f"
 cargo-hack = "0.6.45"

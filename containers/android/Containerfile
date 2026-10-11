@@ -12,6 +12,11 @@
 # emulator needs /dev/kvm, which run passes in, and renders with SwiftShader
 # through ANGLE (swangle), so the container needs no GPU. There is no JDK and
 # no avdmanager: the AVD is the two ini files avdmanager would write.
+#
+# The image shares containers/fedora's build cache mounts for downloads: dnf's
+# package cache, and the download cache acacia-fetch keeps
+# (containers/fedora/fetch), where each zip is checked against its sha256 pin
+# before it is used. So a build after podman rmi downloads none of them again.
 
 # The pins, read in a stage of their own. A missing one fails here, before
 # anything is downloaded.
@@ -26,8 +31,11 @@ RUN set -eu \
        } \
     && { \
            pin platform_tools android-platform-tools; \
+           pin platform_tools_sha256 android-platform-tools-linux-sha256; \
            pin emulator_build android-emulator-build; \
+           pin emulator_sha256 android-emulator-linux-x64-sha256; \
            pin system_image android-system-image; \
+           pin system_image_sha256 android-system-image-x86_64-sha256; \
        } >/pins/device.env
 
 FROM docker.io/library/fedora:44
@@ -38,13 +46,16 @@ ENV ANDROID_HOME=/opt/android-sdk \
     PATH=/opt/android-sdk/platform-tools:/opt/android-sdk/emulator:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # The zips Google names by version: platform-tools, the emulator and the
-# system image, each checked against its pins once unpacked, and then the AVD
-# `acacia` on that image. This layer comes before the libraries below, so a
-# change to that list never downloads these again. platforms/ stays empty: the
-# emulator takes a directory as an SDK only when it holds both platforms/ and
-# platform-tools/.
+# system image, fetched through acacia-fetch and each checked against its pins
+# once unpacked, and then the AVD `acacia` on that image. This layer comes
+# before the libraries below, so a change to that list never unpacks these
+# again. platforms/ stays empty: the emulator takes a directory as an SDK only
+# when it holds both platforms/ and platform-tools/.
+COPY --chmod=0755 containers/fedora/fetch /usr/local/bin/acacia-fetch
 COPY --from=pins /pins/device.env /tmp/acacia/device.env
-RUN set -eu \
+RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
+    --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
+    set -eu \
     && . /tmp/acacia/device.env \
     && api="${system_image%%_r*}" \
     && image="$ANDROID_HOME/system-images/android-$api/google_apis/x86_64" \
@@ -55,17 +66,14 @@ RUN set -eu \
            if [ "$2" != "$3" ]; then echo "$1 is ${2:-missing}, not $3" >&2; exit 1; fi; \
        } \
     && fetch() { \
-           curl --proto '=https' --tlsv1.2 -fsSL "https://dl.google.com/android/repository/$1" -o /tmp/acacia/package.zip \
-           && unzip -q /tmp/acacia/package.zip -d "$2" \
-           && rm /tmp/acacia/package.zip; \
+           archive="$(acacia-fetch "https://dl.google.com/android/repository/$1" sha256 "$2")" \
+           && unzip -q "$archive" -d "$3"; \
        } \
-    && dnf -y install --setopt=install_weak_deps=False curl unzip \
-    && dnf clean all \
-    && rm -rf /var/cache/dnf /var/cache/libdnf5 \
+    && dnf -y install --refresh --setopt=keepcache=True --setopt=install_weak_deps=False curl unzip \
     && mkdir -p "$ANDROID_HOME/platforms" "$(dirname "$image")" \
-    && fetch "platform-tools_r$platform_tools-linux.zip" "$ANDROID_HOME" \
-    && fetch "emulator-linux_x64-$emulator_build.zip" "$ANDROID_HOME" \
-    && fetch "sys-img/google_apis/x86_64-$system_image.zip" "$(dirname "$image")" \
+    && fetch "platform-tools_r$platform_tools-linux.zip" "$platform_tools_sha256" "$ANDROID_HOME" \
+    && fetch "emulator-linux_x64-$emulator_build.zip" "$emulator_sha256" "$ANDROID_HOME" \
+    && fetch "sys-img/google_apis/x86_64-$system_image.zip" "$system_image_sha256" "$(dirname "$image")" \
     && expect platform-tools "$(property "$ANDROID_HOME/platform-tools" 'Pkg\.Revision')" "$platform_tools" \
     && expect "emulator build" "$(property "$ANDROID_HOME/emulator" 'Pkg\.BuildId')" "$emulator_build" \
     && expect "system image revision" "$(property "$image" 'Pkg\.Revision')" "$((10#${system_image##*_r}))" \
@@ -102,13 +110,12 @@ RUN set -eu \
 # its headless qemu and ANGLE with SwiftShader against its own bundled
 # libraries and these, and fails the build naming each file and each library
 # still not found.
-RUN set -eu \
-    && dnf -y install --setopt=install_weak_deps=False \
+RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
+    set -eu \
+    && dnf -y install --refresh --setopt=keepcache=True --setopt=install_weak_deps=False \
         dbus-libs fontconfig libX11 libXcomposite libXcursor libXdamage libXext \
         libXfixes libXi libglvnd-glx libxcb ncurses-compat-libs nss pulseaudio-libs \
         zlib-ng-compat \
-    && dnf clean all \
-    && rm -rf /var/cache/dnf /var/cache/libdnf5 \
     && cd "$ANDROID_HOME/emulator" \
     && missing="" \
     && for file in emulator qemu/linux-x86_64/qemu-system-x86_64-headless lib64/gles_angle/*.so; do \
