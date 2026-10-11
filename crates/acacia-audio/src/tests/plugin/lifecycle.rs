@@ -37,7 +37,8 @@ fn registering_the_same_runtime_lifecycle_keeps_the_generation_live() {
         generation,
         true,
         &config,
-    );
+    )
+    .unwrap();
     let mut app = App::new();
     app.add_resource(state);
     register_process_audio_lifecycle(&mut app, control.clone(), generation);
@@ -74,7 +75,8 @@ fn audio_shutdown_retires_its_guard_without_state_and_only_once() {
         generation,
         true,
         &config,
-    );
+    )
+    .unwrap();
     let mut app = App::new();
     app.add_resource(state);
     register_process_audio_lifecycle(&mut app, control.clone(), generation);
@@ -127,7 +129,8 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
         generation,
         true,
         &runtime_config,
-    );
+    )
+    .unwrap();
     let mut app = App::new();
     app.add_resource(mutable_config);
     app.add_resource(state);

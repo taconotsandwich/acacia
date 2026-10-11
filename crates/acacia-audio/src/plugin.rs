@@ -204,16 +204,19 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         if output_mode == RuntimeOwnership::ProcessLifetime {
             process_lifecycle = Some((runtime.runtime_control.clone(), runtime.generation));
         }
-        app.add_resource(AudioState::from_runtime(
-            runtime.command_tx,
-            Arc::clone(&runtime.clock),
-            runtime.diagnostics,
-            runtime.reclaim_rx,
-            runtime.runtime_control,
-            runtime.generation,
-            output_mode == RuntimeOwnership::ProcessLifetime,
-            &effective_config,
-        ));
+        app.add_resource(
+            AudioState::from_runtime(
+                runtime.command_tx,
+                Arc::clone(&runtime.clock),
+                runtime.diagnostics,
+                runtime.reclaim_rx,
+                runtime.runtime_control,
+                runtime.generation,
+                output_mode == RuntimeOwnership::ProcessLifetime,
+                &effective_config,
+            )
+            .expect("audio runtime control storage"),
+        );
         app.add_resource(AudioClock(runtime.clock));
         app.world
             .resource_mut::<AudioState>()

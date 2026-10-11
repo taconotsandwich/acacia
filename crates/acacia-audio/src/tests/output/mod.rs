@@ -438,7 +438,8 @@ fn autoplay_status_is_shared_with_the_audio_resource() {
         generation,
         true,
         &config,
-    );
+    )
+    .unwrap();
     assert!(!state.web_autoplay_resumed());
     control.autoplay_resumed.store(true, Ordering::Release);
     assert!(state.web_autoplay_resumed());

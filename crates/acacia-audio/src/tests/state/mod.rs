@@ -50,7 +50,8 @@ fn retired_runtime_generation_rejects_commands_without_filling_the_queue() {
         generation,
         true,
         &config,
-    );
+    )
+    .unwrap();
     runtime_control.retire(generation);
 
     let returned = state
@@ -88,7 +89,8 @@ fn request_stop_all_reports_whether_the_runtime_was_fenced() {
         generation,
         true,
         &config,
-    );
+    )
+    .unwrap();
 
     assert!(state.request_stop_all());
     assert_ne!(runtime_control.current_generation(), generation);

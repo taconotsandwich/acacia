@@ -307,6 +307,7 @@ fn pcm_push_ffi_roundtrip(channels: u16) {
 fn pcm_memory_rejection_does_not_queue_a_voice_and_reclamation_keeps_live_owners_charged() {
     let (mut audio, mut mixer, rx) = setup(1, 1);
     let memory = audio.memory();
+    let baseline = memory.usage(None).reserved_bytes;
     let bytes = 48 * 2 * std::mem::size_of::<f32>() as u64;
     let streams = Some(crate::AudioMemoryCategory::Streams);
     memory.set_limit(streams, bytes - 1).unwrap();
@@ -315,14 +316,14 @@ fn pcm_memory_rejection_does_not_queue_a_voice_and_reclamation_keeps_live_owners
         Err(AudioError::MemoryBudget { .. })
     ));
     assert!(rx.is_empty());
-    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
     memory.set_limit(streams, bytes).unwrap();
     audio.set_master_volume(1.0).unwrap();
     assert!(matches!(
         audio.play_pcm_stream(options()),
         Err(AudioError::CommandQueueFull)
     ));
-    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
     apply(&mut mixer, &rx);
     let stream = audio.play_pcm_stream(options()).unwrap();
     assert!(

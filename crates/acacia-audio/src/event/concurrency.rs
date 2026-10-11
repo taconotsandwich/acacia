@@ -133,8 +133,12 @@ impl Member {
 pub(crate) struct SharedConcurrency(Arc<Mutex<Concurrency>>);
 
 impl SharedConcurrency {
-    pub fn new(clock: Arc<crate::DspClock>) -> Self {
-        Self(Arc::new(Mutex::new(Concurrency {
+    pub fn new(
+        clock: Arc<crate::DspClock>,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let decisions = super::notices::Notices::new(memory)?;
+        Ok(Self(Arc::new(Mutex::new(Concurrency {
             clock,
             settings: HashMap::new(),
             members: BTreeMap::new(),
@@ -142,13 +146,13 @@ impl SharedConcurrency {
             history: HashMap::new(),
             next_order: 0,
             next_event: 1,
-            decisions: Default::default(),
+            decisions,
             rejected: 0,
             stolen: 0,
             #[cfg(feature = "ffi")]
             polled_decisions: Vec::new(),
             listeners: Default::default(),
-        })))
+        }))))
     }
 
     pub fn lock(&self) -> MutexGuard<'_, Concurrency> {

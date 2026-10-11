@@ -62,13 +62,13 @@ impl acacia_ecs::Event for AudioNotice {}
 
 pub(crate) const MAX_PENDING_NOTICES: usize = 4096;
 
-#[derive(Default)]
 pub(crate) struct Notices {
     rust: VecDeque<AudioNotice>,
     managed: VecDeque<AudioNotice>,
     dropped: u64,
     #[cfg(feature = "ffi")]
     polled_device_changes: Vec<crate::AudioDeviceListChange>,
+    _storage: crate::memory::MemoryReservation,
 }
 
 #[cfg(feature = "ffi")]
@@ -83,6 +83,7 @@ impl crate::AudioEvents {
         &mut self,
         change: crate::AudioDeviceListChange,
     ) -> u32 {
+        assert!(self.notices.polled_device_changes.len() < MAX_PENDING_NOTICES);
         let index = self.notices.polled_device_changes.len() as u32;
         self.notices.polled_device_changes.push(change);
         index
@@ -94,6 +95,21 @@ impl crate::AudioEvents {
 }
 
 impl Notices {
+    pub(super) fn new(memory: &crate::AudioMemory) -> Result<Self, crate::AudioError> {
+        let bytes = 2 * MAX_PENDING_NOTICES * size_of::<AudioNotice>();
+        #[cfg(feature = "ffi")]
+        let bytes = bytes + MAX_PENDING_NOTICES * size_of::<crate::AudioDeviceListChange>();
+        let storage = memory.reserve(crate::AudioMemoryCategory::Dsp, bytes as u64)?;
+        Ok(Self {
+            rust: VecDeque::with_capacity(MAX_PENDING_NOTICES),
+            managed: VecDeque::with_capacity(MAX_PENDING_NOTICES),
+            dropped: 0,
+            #[cfg(feature = "ffi")]
+            polled_device_changes: Vec::with_capacity(MAX_PENDING_NOTICES),
+            _storage: storage,
+        })
+    }
+
     pub(super) fn pending_marker_events(&self) -> impl Iterator<Item = AudioEventId> + '_ {
         self.rust
             .iter()
@@ -134,3 +150,7 @@ impl Notices {
         self.dropped
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/event/notices.rs"]
+mod tests;

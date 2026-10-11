@@ -31,9 +31,11 @@ impl AudioEvents {
             self.concurrency.is_same(&audio.concurrency),
             "AudioEvents must update with its owning AudioState"
         );
-        let pending: std::collections::HashSet<_> = self.notices.pending_marker_events().collect();
-        self.retired_definitions
-            .retain(|id, _| pending.contains(id));
+        self.retired_definitions.retain(|id, _| {
+            self.notices
+                .pending_marker_events()
+                .any(|pending| pending == *id)
+        });
         let sample = beat.clock_sample();
         self.refresh_ducking(sample, beat.sample_rate());
         let rate = f64::from(beat.sample_rate());
@@ -80,15 +82,20 @@ impl AudioEvents {
                 .saturating_sub(previous_dropped)
                 .saturating_mul(2),
         );
-        let mut ids: std::collections::VecDeque<_> = self.instances.keys().copied().collect();
+        let mut cursor = AudioEventId(0);
         let mut action_budget = 1024;
-        while let Some(id) = ids.pop_front() {
+        // IDs increase across child creation. Walking the table visits the
+        // original instances before new children, each exactly once.
+        loop {
+            let Some(id) = self.instances.range_from(&cursor).next().map(|(id, _)| *id) else {
+                break;
+            };
+            cursor = AudioEventId(id.0 + 1);
             let Some(mut instance) = self.instances.remove(&id) else {
                 continue;
             };
             self.update_concurrency_member(id, &mut instance);
             self.updating += 1;
-            let first_new_id = self.next_id;
             let result = if matches!(instance.definition.instrument, Instrument::Command { .. }) {
                 self.update_command_instrument(id, &mut instance, audio, beat, &mut resolve_event)
             } else if matches!(instance.definition.instrument, Instrument::Snapshot { .. }) {
@@ -133,21 +140,21 @@ impl AudioEvents {
                 }
             }
             self.updating -= 1;
-            ids.extend(
-                self.instances
-                    .range_from(&AudioEventId(first_new_id))
-                    .map(|(id, _)| *id),
-            );
             self.store_updated(id, instance);
         }
-        let parents: Vec<_> = self
-            .instances
-            .iter()
-            .rev()
-            .filter(|(_, instance)| instance.nested.child.is_some())
-            .map(|(id, _)| *id)
-            .collect();
-        for id in parents {
+        let mut cursor = AudioEventId(self.next_id);
+        // Descendants were created after their parents; project their final
+        // states upward before refreshing the next earlier parent.
+        loop {
+            let Some(id) = self
+                .instances
+                .range_before(&cursor)
+                .rev()
+                .find_map(|(id, instance)| instance.nested.child.is_some().then_some(*id))
+            else {
+                break;
+            };
+            cursor = id;
             let Some(mut instance) = self.instances.remove(&id) else {
                 continue;
             };

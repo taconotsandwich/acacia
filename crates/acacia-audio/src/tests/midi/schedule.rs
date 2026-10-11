@@ -195,7 +195,8 @@ fn retired_runtime_refuses_dispatch_and_admission_but_allows_cancellation() {
         generation,
         true,
         &config,
-    );
+    )
+    .unwrap();
     let mut scheduler = MidiScheduler::new(&state, Default::default()).unwrap();
     let id = scheduler.schedule(0, note(60)).unwrap();
     assert!(state.request_stop_all());

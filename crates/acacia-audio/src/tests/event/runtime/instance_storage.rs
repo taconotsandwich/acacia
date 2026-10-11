@@ -41,7 +41,14 @@ fn event_table_refusal_is_atomic_and_update_reuses_admitted_slots() {
     assert_eq!(memory.usage(None).reserved_bytes, retained);
 
     h.events.release(second).unwrap();
-    h.tick();
+    h.events.notices.push(AudioNotice::Marker {
+        event: first,
+        marker: 0,
+        dsp_sample: 0,
+    });
+    let operations = crate::test_allocation::measure_memory_operations(|| h.tick());
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
     assert_eq!(h.events.state(first), EventState::Created);
     assert_eq!(h.events.instances.len(), 1);
     assert_eq!(memory.usage(None).reserved_bytes, retained);
@@ -79,6 +86,9 @@ fn nested_admission_reserves_space_for_the_parent_temporarily_outside_the_table(
     assert_eq!(h.events.instance(child).unwrap().parent(), Some(parent));
     assert!(memory.usage(None).reserved_bytes > retained);
     assert_eq!(h.events.instance(parent).unwrap().error(), None);
+    let operations = crate::test_allocation::measure_memory_operations(|| h.tick());
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
     h.events.stop(parent, Fade::NONE).unwrap();
     h.tick();
     h.tick();

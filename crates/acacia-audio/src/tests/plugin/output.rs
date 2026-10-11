@@ -77,7 +77,8 @@ pub(crate) fn app_with_dead_runtime() -> (App, AudioRuntimeControl, u64, Runtime
         generation,
         true,
         &config,
-    );
+    )
+    .unwrap();
     let mut app = App::new();
     app.add_resource(state);
     (app, control, generation, command_rx)

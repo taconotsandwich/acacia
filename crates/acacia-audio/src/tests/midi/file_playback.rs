@@ -256,7 +256,8 @@ fn stopped_and_retired_playback_cannot_dispatch_or_be_revived() {
         generation,
         true,
         &config,
-    );
+    )
+    .unwrap();
     let mut player = MidiFilePlayback::new(&state, timeline(), 0).unwrap();
     player.stop();
     player.stop();

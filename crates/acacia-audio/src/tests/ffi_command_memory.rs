@@ -98,7 +98,8 @@ fn capture_handle_refusal_submits_nothing_and_snapshot_refusal_keeps_capture_ali
     let memory = audio.memory();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(audio);
-    memory.set_limit(None, 0).unwrap();
+    let baseline = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, baseline).unwrap();
     let capture = enter_world(&mut world, |_| {
         let mut capture = 91;
         assert_eq!(

@@ -58,7 +58,8 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
         control.begin_generation(),
         true,
         &config,
-    );
+    )
+    .unwrap();
     let mut world = World::new();
     world.insert_resource(state);
     enter_world(&mut world, |_| {

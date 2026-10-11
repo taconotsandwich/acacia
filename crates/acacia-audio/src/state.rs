@@ -255,6 +255,7 @@ impl AudioState {
             false,
             config,
         )
+        .expect("new unlimited audio memory budget")
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -267,7 +268,7 @@ impl AudioState {
         runtime_generation: u64,
         runtime_config_frozen: bool,
         config: &AudioConfig,
-    ) -> Self {
+    ) -> Result<Self, crate::AudioError> {
         Self::build(
             AudioCommandSender::Runtime(command_tx),
             clock,
@@ -290,7 +291,7 @@ impl AudioState {
         runtime_generation: u64,
         runtime_config_frozen: bool,
         config: &AudioConfig,
-    ) -> Self {
+    ) -> Result<Self, crate::AudioError> {
         let memory = runtime_control
             .as_ref()
             .map(|control| control.memory.clone())
@@ -300,13 +301,15 @@ impl AudioState {
                 .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES),
             memory.clone(),
         );
-        Self {
+        let concurrency =
+            crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock), &memory)?;
+        Ok(Self {
             processors: Default::default(),
             command_tx,
             command_capture: Arc::default(),
             banks: crate::AudioBanks::new(memory),
             reverb_zones: Default::default(),
-            concurrency: crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock)),
+            concurrency,
             tracked_voices: Default::default(),
             #[cfg(feature = "convolution")]
             pending_voice_impulses: Default::default(),
@@ -328,7 +331,7 @@ impl AudioState {
             pending_output_device: None,
             pending_output_mode: None,
             output_error: None,
-        }
+        })
     }
 
     #[allow(clippy::too_many_arguments)]

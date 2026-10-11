@@ -115,6 +115,17 @@ impl<K, V> Table<K, V> {
         self.0.iter().map(|(key, _)| key)
     }
 
+    pub(crate) fn range_before<Q: Ord + ?Sized>(
+        &self,
+        key: &Q,
+    ) -> impl DoubleEndedIterator<Item = (&K, &V)>
+    where
+        K: Borrow<Q>,
+    {
+        let index = self.position(key).unwrap_or_else(|index| index);
+        self.0[..index].iter().map(|(key, value)| (key, value))
+    }
+
     pub(crate) fn values_mut(&mut self) -> impl Iterator<Item = &mut V> {
         self.0.iter_mut().map(|(_, value)| value)
     }

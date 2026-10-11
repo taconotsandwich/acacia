@@ -32,6 +32,7 @@ impl acacia_ecs::Resource for AudioEvents {}
 impl AudioEvents {
     /// Create an event controller bound to this engine. Update it with the same `AudioState`.
     pub fn new(audio: &crate::AudioState, capacity: usize, seed: u64) -> Result<Self, AudioError> {
+        let notices = Notices::new(&audio.memory())?;
         Ok(Self {
             processors: audio.processors()?.clone(),
             memory: audio.memory(),
@@ -42,7 +43,7 @@ impl AudioEvents {
             globals: Default::default(),
             selections: Default::default(),
             random: Random::new(seed),
-            notices: Notices::default(),
+            notices,
             beat_tracker: BeatTracker::new(),
             last_sample: None,
             next_id: 1,

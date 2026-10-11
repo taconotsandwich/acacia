@@ -20,6 +20,50 @@ fn close(process: &mut Option<ProcessRuntime>) {
 }
 
 #[test]
+fn refused_control_storage_preserves_the_runtime_and_can_be_retried() {
+    let config = config();
+    let memory = AudioMemory::default();
+    let mut process = None;
+    let first = prepare_process_runtime(&config, Some(memory.clone()), &mut process);
+    let generation = first.generation;
+    let baseline = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, baseline).unwrap();
+    let create = |handles: AudioRuntimeHandles| {
+        AudioState::from_runtime(
+            handles.command_tx,
+            handles.clock,
+            handles.diagnostics,
+            handles.reclaim_rx,
+            handles.runtime_control,
+            handles.generation,
+            true,
+            &handles.effective_config,
+        )
+    };
+    assert!(matches!(
+        create(first.clone()),
+        Err(crate::AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    assert_eq!(
+        process
+            .as_ref()
+            .unwrap()
+            .handles
+            .runtime_control
+            .current_generation(),
+        generation
+    );
+    memory.set_limit(None, u64::MAX).unwrap();
+    let state = create(first).unwrap();
+    assert!(state.memory().usage(None).reserved_bytes > baseline);
+    drop(state);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    close(&mut process);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
 fn runtime_and_bank_work_share_the_state_memory_limit() {
     let config = config();
     let memory = AudioMemory::default();
@@ -35,7 +79,8 @@ fn runtime_and_bank_work_share_the_state_memory_limit() {
         handles.generation,
         true,
         &handles.effective_config,
-    );
+    )
+    .unwrap();
     let category = Some(AudioMemoryCategory::Streams);
     let baseline = memory.usage(category).reserved_bytes;
     state.memory().set_limit(category, baseline + 64).unwrap();
