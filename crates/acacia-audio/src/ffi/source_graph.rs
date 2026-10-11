@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::mem::MaybeUninit;
 use std::sync::Arc;
 
@@ -11,7 +10,8 @@ use acacia_scripting_core::ffi::access::{read_resource, read_resource_optional};
 use acacia_scripting_core::{FfiAudioGraphClip, StatusCode};
 
 use super::value;
-use crate::{AudioBanks, AudioClip, AudioState, SourceGraphDefinition};
+use crate::memory::buffer::DspBuffer;
+use crate::{AudioBanks, AudioClip, AudioMemory, AudioState, SourceGraphDefinition};
 
 const MAX_GRAPH_BYTES: usize = 4 * 1024 * 1024;
 const MAX_GRAPH_CLIPS: usize = 1024;
@@ -34,41 +34,55 @@ pub(super) fn copy_bytes(bytes: &[u8], out: &mut [MaybeUninit<u8>]) -> Result<i3
         .map_err(|_| value::invalid("graph binary data exceeds the ABI length limit"))
 }
 
-/// Resolves each clip binding to its loaded clip, keyed by its reference.
+#[derive(Clone)]
+struct Binding<'a> {
+    key: &'a str,
+    clip: Arc<AudioClip>,
+}
+
+/// Resolved clip bindings in storage admitted from an audio memory owner.
+pub(super) struct Bindings<'a>(DspBuffer<Option<Binding<'a>>>);
+
+/// Resolves each clip binding to its loaded clip, borrowing its key.
 ///
 /// # Safety
 ///
-/// Each binding's `key` must be readable for `key_length` bytes.
-pub(super) unsafe fn clip_bindings(
-    bindings: &[FfiAudioGraphClip],
-) -> Result<BTreeMap<String, Arc<AudioClip>>, StatusCode> {
+/// Each binding's `key` must be readable for `key_length` bytes and stay
+/// unchanged while the result lives.
+pub(super) unsafe fn clip_bindings<'a>(
+    bindings: &'a [FfiAudioGraphClip],
+    memory: &AudioMemory,
+) -> Result<Bindings<'a>, StatusCode> {
     if bindings.len() > MAX_GRAPH_CLIPS {
         return Err(value::invalid("invalid graph clip bindings"));
     }
-    let mut assets = BTreeMap::new();
-    for binding in bindings {
+    let mut assets: DspBuffer<Option<Binding<'a>>> =
+        DspBuffer::filled(bindings.len(), None, memory).map_err(super::status_from_audio_error)?;
+    for (index, binding) in bindings.iter().enumerate() {
         if binding.key_length == 0 || binding.key_length > MAX_GRAPH_CLIP_KEY {
             return Err(value::invalid("graph clip key length is outside 1..=4096"));
         }
         // SAFETY: the caller guarantees each key is readable for its
-        // `key_length` bytes.
+        // `key_length` bytes and unchanged while the result lives.
         let key = value::name("clips", unsafe {
             abi::utf8(binding.key, binding.key_length)
         })?;
         if key.contains('\0')
-            || assets
-                .insert(
-                    key.to_owned(),
-                    super::clip::resolve_audio_clip_handle(binding.handle)?,
-                )
-                .is_some()
+            || assets[..index]
+                .iter()
+                .flatten()
+                .any(|existing| existing.key == key)
         {
             return Err(value::invalid(
                 "graph clip binding keys must be unique and contain no NUL",
             ));
         }
+        assets[index] = Some(Binding {
+            key,
+            clip: super::clip::resolve_audio_clip_handle(binding.handle)?,
+        });
     }
-    Ok(assets)
+    Ok(Bindings(assets))
 }
 
 /// Returns the required binary GraphLayout byte count, or -1 on error. Writes only when capacity
@@ -107,14 +121,15 @@ pub unsafe extern "C" fn acacia_audio_source_graph_validate(
                 "topology validation does not accept clip bindings",
             ));
         }
+        let banks = banks();
+        let memory = banks.as_ref().map(AudioBanks::memory).unwrap_or_default();
         // SAFETY: the caller passes each binding's key readable for its
         // `key_length` bytes, as this export's contract states.
-        let assets = unsafe { clip_bindings(bindings) }?;
+        let assets = unsafe { clip_bindings(bindings, &memory) }?;
         let processors = processors();
         let layout = if sample_rate == 0 {
             definition.validate(processors.as_ref())
         } else {
-            let banks = banks();
             definition.validate_assets(processors.as_ref(), sample_rate, |key| {
                 resolve(&assets, banks.as_ref(), key)
             })
@@ -203,16 +218,23 @@ pub(super) fn banks() -> Option<AudioBanks> {
 }
 
 pub(super) fn resolve(
-    bindings: &BTreeMap<String, Arc<AudioClip>>,
+    bindings: &Bindings<'_>,
     banks: Option<&AudioBanks>,
     reference: &str,
 ) -> Option<Arc<AudioClip>> {
     bindings
-        .get(reference)
-        .cloned()
+        .0
+        .iter()
+        .flatten()
+        .find(|binding| binding.key == reference)
+        .map(|binding| Arc::clone(&binding.clip))
         .or_else(|| banks?.resolve::<AudioClip>(reference)?.ok()?.get())
 }
 
 pub(super) fn processors() -> Option<crate::processor::AudioProcessors> {
     read_resource_optional::<crate::processor::AudioProcessors, _>(Clone::clone).flatten()
 }
+
+#[cfg(test)]
+#[path = "../tests/ffi/graph_bindings.rs"]
+mod binding_tests;
