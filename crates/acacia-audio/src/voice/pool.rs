@@ -1,20 +1,32 @@
-use crate::VoiceId;
+use crate::memory::vector::DspVec;
 use crate::voice::scoring::VirtualVoice;
 use crate::voice::source::VoiceState;
+use crate::{AudioError, AudioMemory, VoiceId};
 
 /// Default upper bound on the total number of virtual voices in the pool.
 pub const DEFAULT_MAX_VIRTUAL_VOICES: usize = 512;
 
-#[derive(Debug)]
 pub struct VoicePool {
-    pub virtual_voices: Vec<VirtualVoice>,
+    pub virtual_voices: DspVec<VirtualVoice>,
+    memory: AudioMemory,
     pub max_virtual_voices: usize,
     next_id: u32,
+}
+
+impl std::fmt::Debug for VoicePool {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VoicePool")
+            .field("virtual_voices", &self.virtual_voices)
+            .field("max_virtual_voices", &self.max_virtual_voices)
+            .field("next_id", &self.next_id)
+            .finish_non_exhaustive()
+    }
 }
 
 pub(crate) struct VoiceAllocation {
     pub(crate) id: VoiceId,
     evicted: Option<EvictedVoice>,
+    previous: Option<DspVec<VirtualVoice>>,
 }
 
 impl VoiceAllocation {
@@ -36,8 +48,13 @@ impl Default for VoicePool {
 
 impl VoicePool {
     pub fn new(max_virtual_voices: usize) -> Self {
+        Self::with_memory(max_virtual_voices, AudioMemory::default())
+    }
+
+    pub(crate) fn with_memory(max_virtual_voices: usize, memory: AudioMemory) -> Self {
         Self {
-            virtual_voices: Vec::new(),
+            virtual_voices: DspVec::retaining_capacity(),
+            memory,
             max_virtual_voices,
             next_id: 0,
         }
@@ -47,9 +64,9 @@ impl VoicePool {
     ///
     /// If the number of active (non-Inactive) voices has reached `max_virtual_voices`,
     /// the lowest-priority voice is evicted to make room -- but only if the incoming
-    /// voice has higher priority than the weakest existing voice. Returns `None` if
+    /// voice has higher priority than the weakest existing voice. Returns `AudioError::NoVoiceSlot` if
     /// the pool is full and the incoming voice would not outrank any existing voice.
-    pub fn allocate(&mut self, voice: VirtualVoice) -> Option<VoiceId> {
+    pub fn allocate(&mut self, voice: VirtualVoice) -> Result<VoiceId, AudioError> {
         self.allocate_reversible(voice)
             .map(|allocation| allocation.id)
     }
@@ -57,7 +74,7 @@ impl VoicePool {
     pub(crate) fn allocate_reversible(
         &mut self,
         mut voice: VirtualVoice,
-    ) -> Option<VoiceAllocation> {
+    ) -> Result<VoiceAllocation, AudioError> {
         let active_count = self.virtual_count();
         let mut evicted = None;
         if active_count >= self.max_virtual_voices {
@@ -68,10 +85,11 @@ impl VoicePool {
                 .iter()
                 .enumerate()
                 .filter(|(_, v)| v.state != VoiceState::Inactive && !v.protected)
-                .min_by_key(|(_, v)| v.priority)?;
+                .min_by_key(|(_, v)| v.priority)
+                .ok_or(AudioError::NoVoiceSlot)?;
             // Only evict if the incoming voice has strictly higher priority.
             if voice.priority <= evict_voice.priority {
-                return None;
+                return Err(AudioError::NoVoiceSlot);
             }
             evicted = Some(EvictedVoice {
                 voice: self.virtual_voices.swap_remove(evict_idx),
@@ -79,20 +97,45 @@ impl VoicePool {
             });
         }
 
+        let previous = if evicted.is_none() {
+            let storage = self.virtual_voices.prepare_growth(1, &self.memory)?;
+            self.virtual_voices.install_growth(storage)
+        } else {
+            None
+        };
         let id = VoiceId(self.next_id);
         self.next_id += 1;
         voice.id = id;
-        self.virtual_voices.push(voice);
-        Some(VoiceAllocation { id, evicted })
+        self.virtual_voices.push_reserved(voice);
+        Ok(VoiceAllocation {
+            id,
+            evicted,
+            previous,
+        })
     }
 
     pub(crate) fn rollback(&mut self, allocation: VoiceAllocation) {
         self.free(allocation.id);
-        let Some(evicted) = allocation.evicted else {
-            return;
-        };
-        let virtual_index = evicted.virtual_index.min(self.virtual_voices.len());
-        self.virtual_voices.insert(virtual_index, evicted.voice);
+        if let Some(evicted) = allocation.evicted {
+            let virtual_index = evicted.virtual_index.min(self.virtual_voices.len());
+            self.virtual_voices.push_reserved(evicted.voice);
+            let last = self.virtual_voices.len() - 1;
+            self.virtual_voices.swap(virtual_index, last);
+        }
+        if let Some(previous) = allocation.previous {
+            self.virtual_voices.rollback_growth(previous);
+        }
+    }
+
+    pub(crate) fn checkpoint(&mut self) -> Result<DspVec<VirtualVoice>, AudioError> {
+        let candidate = self.virtual_voices.copy(&self.memory)?;
+        Ok(std::mem::replace(&mut self.virtual_voices, candidate))
+    }
+
+    pub(crate) fn prepare_restore(&mut self, count: usize) -> Result<(), AudioError> {
+        let storage = self.virtual_voices.prepare_growth(count, &self.memory)?;
+        self.virtual_voices.commit_growth(storage);
+        Ok(())
     }
 
     /// Free a voice by ID, removing it from the pool.

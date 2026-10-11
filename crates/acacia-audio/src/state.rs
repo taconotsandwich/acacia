@@ -291,20 +291,20 @@ impl AudioState {
         runtime_config_frozen: bool,
         config: &AudioConfig,
     ) -> Self {
-        let voice_pool = VoicePool::new(
+        let memory = runtime_control
+            .as_ref()
+            .map(|control| control.memory.clone())
+            .unwrap_or_default();
+        let voice_pool = VoicePool::with_memory(
             (config.virtual_voices as usize)
                 .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES),
+            memory.clone(),
         );
         Self {
             processors: Default::default(),
             command_tx,
             command_capture: Arc::default(),
-            banks: crate::AudioBanks::new(
-                runtime_control
-                    .as_ref()
-                    .map(|control| control.memory.clone())
-                    .unwrap_or_default(),
-            ),
+            banks: crate::AudioBanks::new(memory),
             reverb_zones: Default::default(),
             concurrency: crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock)),
             tracked_voices: Default::default(),
@@ -363,9 +363,10 @@ impl AudioState {
         self.clock = clock;
         self.diagnostics = diagnostics;
         self.reclaim_rx = reclaim_rx;
-        self.voice_pool = VoicePool::new(
+        self.voice_pool = VoicePool::with_memory(
             (config.virtual_voices as usize)
                 .clamp(1, crate::mixer::voice_table::MAX_VIRTUAL_VOICES),
+            runtime_control.memory.clone(),
         );
         self.tracked_audio_sources.clear();
         self.reverb_zones.clear();

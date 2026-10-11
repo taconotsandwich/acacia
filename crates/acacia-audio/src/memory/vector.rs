@@ -2,7 +2,8 @@ use super::{AudioMemory, AudioMemoryCategory, MemoryReservation};
 use crate::AudioError;
 use std::ops::{Deref, DerefMut};
 
-pub(crate) struct DspVec<T> {
+#[derive(Debug)]
+pub struct DspVec<T> {
     values: Vec<T>,
     storage: Option<MemoryReservation>,
     retain_empty_capacity: bool,
@@ -20,7 +21,7 @@ pub(crate) struct Growth<T> {
     old_capacity: usize,
 }
 
-pub(crate) struct IntoIter<T> {
+pub struct IntoIter<T> {
     values: std::vec::IntoIter<T>,
     _storage: Option<MemoryReservation>,
 }
@@ -89,13 +90,29 @@ impl<T> DspVec<T> {
     }
 
     pub(crate) fn commit_growth(&mut self, growth: Growth<T>) {
+        drop(self.install_growth(growth));
+    }
+
+    pub(crate) fn install_growth(&mut self, growth: Growth<T>) -> Option<Self> {
         assert_eq!(self.values.capacity(), growth.old_capacity);
         if let Some((mut replacement, storage)) = growth.replacement {
             assert!(replacement.capacity() >= self.values.len());
             replacement.append(&mut self.values);
-            self.values = replacement;
-            self.storage = Some(storage);
+            let next = Self {
+                values: replacement,
+                storage: Some(storage),
+                retain_empty_capacity: self.retain_empty_capacity,
+            };
+            return Some(std::mem::replace(self, next));
         }
+        None
+    }
+
+    pub(crate) fn rollback_growth(&mut self, mut previous: Self) {
+        assert!(previous.values.is_empty());
+        assert!(self.values.len() <= previous.values.capacity());
+        previous.values.append(&mut self.values);
+        *self = previous;
     }
 
     pub(crate) fn insert_reserved(&mut self, index: usize, value: T) {
@@ -137,6 +154,12 @@ impl<T> DspVec<T> {
         Ok(())
     }
 
+    pub(crate) fn swap_remove(&mut self, index: usize) -> T {
+        let value = self.values.swap_remove(index);
+        self.release_empty();
+        value
+    }
+
     pub(crate) fn remove(&mut self, index: usize) -> T {
         let value = self.values.remove(index);
         self.release_empty();
@@ -153,6 +176,22 @@ impl<T> DspVec<T> {
             self.values = Vec::new();
             self.storage = None;
         }
+    }
+}
+
+impl<T: Clone> DspVec<T> {
+    pub(crate) fn copy(&self, memory: &AudioMemory) -> Result<Self, AudioError> {
+        let storage = memory.reserve(
+            AudioMemoryCategory::Dsp,
+            (self.values.capacity() * size_of::<T>()) as u64,
+        )?;
+        let mut values = Vec::with_capacity(self.values.capacity());
+        values.extend_from_slice(&self.values);
+        Ok(Self {
+            values,
+            storage: Some(storage),
+            retain_empty_capacity: self.retain_empty_capacity,
+        })
     }
 }
 

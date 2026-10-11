@@ -141,10 +141,12 @@ impl AudioState {
             playback_position: 0,
         };
         let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0, &self.memory())?;
-        let Some(allocation) = self.voice_pool.allocate_reversible(voice) else {
-            self.diagnostics.reject_voice();
-            return Err(AudioError::NoVoiceSlot);
-        };
+        let allocation = self
+            .voice_pool
+            .allocate_reversible(voice)
+            .inspect_err(|_| {
+                self.diagnostics.reject_voice();
+            })?;
         let voice_id = allocation.id;
         let time_stretch_format = (format.sample_rate(), format.channels());
         let ambisonic_options = ambisonic

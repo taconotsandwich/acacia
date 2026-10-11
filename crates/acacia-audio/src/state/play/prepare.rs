@@ -256,10 +256,12 @@ impl AudioState {
                 &self.memory(),
             ),
         }?;
-        let Some(allocation) = self.voice_pool.allocate_reversible(voice) else {
-            self.diagnostics.reject_voice();
-            return Err(AudioError::NoVoiceSlot);
-        };
+        let allocation = self
+            .voice_pool
+            .allocate_reversible(voice)
+            .inspect_err(|_| {
+                self.diagnostics.reject_voice();
+            })?;
         let voice_id = allocation.id;
         let mut tracked = TrackedVoice {
             #[cfg(feature = "convolution")]

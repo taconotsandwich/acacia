@@ -2,6 +2,8 @@ use super::*;
 use crate::BusId;
 use glam::Vec3;
 
+mod storage;
+
 fn make_voice_at(position: Vec3, priority: u8) -> VirtualVoice {
     VirtualVoice {
         id: VoiceId(0), // will be overwritten by allocate
@@ -67,12 +69,18 @@ fn max_virtual_voices_rejects_lower_priority() {
 
     // Incoming voice with priority <= min existing (100) should be rejected
     let result = pool.allocate(make_voice_at(Vec3::ZERO, 50));
-    assert!(result.is_none(), "lower priority voice should be rejected");
+    assert!(
+        matches!(result, Err(AudioError::NoVoiceSlot)),
+        "lower priority voice should be rejected"
+    );
     assert_eq!(pool.virtual_count(), 2);
 
     // Equal priority should also be rejected
     let result = pool.allocate(make_voice_at(Vec3::ZERO, 100));
-    assert!(result.is_none(), "equal priority voice should be rejected");
+    assert!(
+        matches!(result, Err(AudioError::NoVoiceSlot)),
+        "equal priority voice should be rejected"
+    );
     assert_eq!(pool.virtual_count(), 2);
 }
 

@@ -416,10 +416,11 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
             bus: crate::BusId(1),
             playback_position: 0,
         };
-        state.voice_pool.virtual_voices.push(voice.clone());
+        state.voice_pool.prepare_restore(2).unwrap();
+        state.voice_pool.virtual_voices.push_reserved(voice.clone());
         let mut voice = voice;
         voice.id = pooled_voice;
-        state.voice_pool.virtual_voices.push(voice);
+        state.voice_pool.virtual_voices.push_reserved(voice);
     }
     app.world
         .get_component_mut::<AudioSource3D>(entity)
@@ -601,12 +602,13 @@ fn component_cleanup_frees_voices() {
             bus: crate::BusId(1),
             playback_position: 0,
         };
+        state.voice_pool.prepare_restore(2).unwrap();
         let mut v = voice.clone();
         v.id = v1;
-        state.voice_pool.virtual_voices.push(v);
+        state.voice_pool.virtual_voices.push_reserved(v);
         let mut v = voice;
         v.id = v2;
-        state.voice_pool.virtual_voices.push(v);
+        state.voice_pool.virtual_voices.push_reserved(v);
     }
 
     // Despawn the entity to make it dead.

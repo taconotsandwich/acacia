@@ -49,6 +49,8 @@ impl AudioState {
         {
             return Err(AudioError::NoVoiceSlot);
         }
+        self.voice_pool
+            .prepare_restore(restoring.saturating_sub(releasing))?;
         // All controller ownership checks precede the atomic race with the
         // outgoing fade. Only the winner may restore these original sources.
         if !progress.try_cancel() {
@@ -75,7 +77,7 @@ impl AudioState {
                     .take()
                     .filter(|source| source.state != VoiceState::Inactive)
             {
-                self.voice_pool.virtual_voices.push(source);
+                self.voice_pool.virtual_voices.push_reserved(source);
             }
         }
         Ok(true)
@@ -118,7 +120,7 @@ impl AudioState {
         {
             return Err(AudioError::NoVoiceSlot);
         }
-        let old_virtual = self.voice_pool.virtual_voices.clone();
+        let old_virtual = self.voice_pool.checkpoint()?;
         if !overlap {
             for &id in old {
                 self.voice_pool.free(id);
@@ -139,8 +141,9 @@ impl AudioState {
             self.voice_pool.virtual_voices = old_virtual;
         } else if !overlap {
             for voice in old_virtual
-                .into_iter()
+                .iter()
                 .filter(|voice| old.contains(&voice.id))
+                .cloned()
             {
                 if let Some(tracked) = self.tracked_voices.get_mut(&voice.id) {
                     tracked.transition_source.get_or_insert(voice);

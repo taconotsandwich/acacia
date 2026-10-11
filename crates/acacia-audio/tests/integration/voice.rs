@@ -145,7 +145,7 @@ fn voice_is_finished_active_returns_false() {
         // Allocate a voice through the pool
         with_world_mut(|world| {
             let state = world.resource_mut::<AudioState>();
-            state.voice_pool.allocate(virtual_voice(1.0, 1.0));
+            state.voice_pool.allocate(virtual_voice(1.0, 1.0)).unwrap();
         });
 
         assert_eq!(acacia_audio_voice_is_finished(0), 0);

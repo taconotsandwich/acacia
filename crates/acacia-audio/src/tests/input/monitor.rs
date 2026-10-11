@@ -386,5 +386,12 @@ fn monitor_budget_rejection_preserves_the_previous_monitor_and_retires_after_rec
     rig.input.lock().reap_monitor();
     assert!(memory.usage(None).reserved_bytes > 0);
     rig.audio.reconcile_voices();
+    assert_eq!(
+        memory
+            .usage(Some(crate::AudioMemoryCategory::Streams))
+            .reserved_bytes,
+        0
+    );
+    drop(rig);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
