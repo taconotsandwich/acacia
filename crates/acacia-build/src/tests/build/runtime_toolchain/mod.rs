@@ -56,6 +56,55 @@ fn linux_cross_defaults_preserve_explicit_overrides() {
     assert_eq!(command.get_envs().count(), 0);
 }
 
+#[test]
+fn web_archiver_default_uses_the_toolchain_llvm_ar() {
+    let mut command = std::process::Command::new("cargo");
+    apply_web_archiver_default(
+        &mut command,
+        None,
+        Some(PathBuf::from("/toolchain/llvm-ar")),
+    );
+
+    let env: Vec<_> = command.get_envs().collect();
+    assert_eq!(
+        env,
+        [(
+            std::ffi::OsStr::new("TARGET_AR"),
+            Some(std::ffi::OsStr::new("/toolchain/llvm-ar"))
+        )]
+    );
+}
+
+#[test]
+fn web_archiver_default_preserves_an_inherited_archiver_and_a_missing_one() {
+    let mut command = std::process::Command::new("cargo");
+    apply_web_archiver_default(
+        &mut command,
+        Some(std::ffi::OsString::from("/custom/ar")),
+        Some(PathBuf::from("/toolchain/llvm-ar")),
+    );
+    apply_web_archiver_default(&mut command, None, None);
+
+    assert_eq!(command.get_envs().count(), 0);
+}
+
+#[test]
+fn llvm_ar_is_found_beside_the_host_target_libdir() {
+    let temp = tempfile::tempdir().unwrap();
+    let host = temp.path().join("lib/rustlib/host");
+    std::fs::create_dir_all(host.join("lib")).unwrap();
+    let libdir = host.join("lib");
+    let libdir = libdir.to_str().unwrap();
+    assert_eq!(llvm_ar_beside_target_libdir(libdir), None);
+
+    std::fs::create_dir_all(host.join("bin")).unwrap();
+    let llvm_ar = host
+        .join("bin")
+        .join(format!("llvm-ar{}", std::env::consts::EXE_SUFFIX));
+    std::fs::write(&llvm_ar, []).unwrap();
+    assert_eq!(llvm_ar_beside_target_libdir(libdir), Some(llvm_ar));
+}
+
 /// Cross-tool resolution requires an executable mode bit, so a fixture tool
 /// has to be written as one rather than as an empty regular file.
 fn write_executable(path: &std::path::Path) {

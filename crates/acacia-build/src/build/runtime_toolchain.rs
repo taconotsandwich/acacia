@@ -25,6 +25,10 @@ pub(super) fn configure_runtime_build_env(
         | TargetPlatform::SteamOS
         | TargetPlatform::Fedora
         | TargetPlatform::Ubuntu => configure_linux_runtime_build_env(command),
+        TargetPlatform::Web => {
+            configure_web_runtime_build_env(command);
+            Ok(())
+        }
         _ => Ok(()),
     }
 }
@@ -85,6 +89,55 @@ fn apply_linux_cross_defaults(
     if inherited_pkg_config_allow_cross.is_none() {
         command.env("PKG_CONFIG_ALLOW_CROSS", "1");
     }
+}
+
+/// Archive the Web build's C dependencies with the Rust toolchain's `llvm-ar`.
+///
+/// For wasm32, cc-rs looks for `llvm-ar` only beside the C compiler and
+/// otherwise falls back to the host `ar`. Apple's `ar` cannot index wasm
+/// objects and writes an archive with no members, so the link misses every
+/// symbol of a C dependency such as zstd. The pinned toolchain ships
+/// `llvm-ar` with its llvm-tools component. `TARGET_AR` ranks below
+/// `AR_wasm32_unknown_unknown` in cc-rs, so an archiver that the caller or the
+/// project configures still wins.
+fn configure_web_runtime_build_env(command: &mut std::process::Command) {
+    let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+    let llvm_ar = toolchain_llvm_ar(&rustc, command.get_current_dir());
+    apply_web_archiver_default(command, std::env::var_os("TARGET_AR"), llvm_ar);
+}
+
+fn apply_web_archiver_default(
+    command: &mut std::process::Command,
+    inherited_target_ar: Option<std::ffi::OsString>,
+    llvm_ar: Option<PathBuf>,
+) {
+    if let (None, Some(llvm_ar)) = (inherited_target_ar, llvm_ar) {
+        command.env("TARGET_AR", llvm_ar);
+    }
+}
+
+/// The `llvm-ar` of the toolchain that `rustc` belongs to, if it has one.
+fn toolchain_llvm_ar(rustc: &std::ffi::OsStr, current_dir: Option<&Path>) -> Option<PathBuf> {
+    let mut probe = std::process::Command::new(rustc);
+    probe.args(["--print", "target-libdir"]);
+    if let Some(dir) = current_dir {
+        probe.current_dir(dir);
+    }
+    let output = probe.output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    llvm_ar_beside_target_libdir(String::from_utf8(output.stdout).ok()?.trim())
+}
+
+/// `<sysroot>/lib/rustlib/<host>/lib` holds the host's libraries; llvm-tools
+/// installs `llvm-ar` in the sibling `bin`.
+fn llvm_ar_beside_target_libdir(target_libdir: &str) -> Option<PathBuf> {
+    let llvm_ar = Path::new(target_libdir)
+        .parent()?
+        .join("bin")
+        .join(format!("llvm-ar{}", std::env::consts::EXE_SUFFIX));
+    llvm_ar.is_file().then_some(llvm_ar)
 }
 
 fn resolve_linux_cross_tool(tool: &str) -> Result<PathBuf, CliError> {
