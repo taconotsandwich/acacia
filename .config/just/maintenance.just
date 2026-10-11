@@ -10,6 +10,32 @@ deny *args:
 machete:
     @env -u CARGO_PKG_NAME cargo machete
 
+# Keep `unsafe` out of the crates that forbid it: each crate root carries
+# #![forbid(unsafe_code)], and no non-test source spells the keyword, not even
+# in a comment or a string. Test sources sit in a `tests` folder or are named
+# `tests.rs` or `*_tests.rs`; the crate-level forbid covers them.
+unsafe-budget:
+    #!/bin/bash
+    set -euo pipefail
+    status=0
+    for package in acacia-ecs acacia-script-rs; do
+        src=crates/$package/src
+        if ! grep -qxF '#![forbid(unsafe_code)]' "$src/lib.rs"; then
+            echo "$src/lib.rs: the crate root must carry #![forbid(unsafe_code)]" >&2
+            status=1
+        fi
+        if git grep --untracked -n -w unsafe -- "$src/*.rs" \
+            ":(exclude,glob)$src/**/tests/**" \
+            ":(exclude,glob)$src/**/tests.rs" \
+            ":(exclude,glob)$src/**/*_tests.rs" >&2; then
+            echo "$package: the lines above spell \`unsafe\`, which the crate forbids" >&2
+            status=1
+        else
+            echo "unsafe budget: $package forbids unsafe and spells it nowhere"
+        fi
+    done
+    exit "$status"
+
 # Check the Kubernetes lifecycle on the configured Linux host.
 k8s:
     @containers/kubernetes/conformance

@@ -55,7 +55,6 @@ mod tasks;
 mod test_artifacts;
 mod toolchain;
 mod ui_session;
-mod unsafe_budget;
 #[cfg(test)]
 #[path = "tests/warnings/mod.rs"]
 mod warnings;
@@ -163,7 +162,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "produced-artifacts" => workspace_artifacts::produced_artifacts(args),
         "rows" => rows::rows(args),
         "serve-web" => serve_web::serve_web(args),
-        "unsafe-budget" => unsafe_budget::unsafe_budget(args),
         "help" | "-h" | "--help" => {
             print_help();
             Ok(())

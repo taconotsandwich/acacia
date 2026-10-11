@@ -55,9 +55,6 @@ miri:
 copyleft:
     @cargo run --quiet -p acacia-dev -- copyleft
 
-unsafe-budget:
-    @cargo run --quiet -p acacia-dev -- unsafe-budget
-
 # Run all benchmark sets; `list` shows cases, `check` validates the registry.
 bench *args:
     @cargo run --quiet -p acacia-dev -- bench "$@"

@@ -14,7 +14,7 @@ fast-line-cap:
 [group("fast"), group("general")]
 [metadata("id=fast.unsafe-budget", "timeout=900", "host=unix-desktop")]
 fast-unsafe-budget:
-    cargo run -p acacia-dev -- unsafe-budget
+    just unsafe-budget
 
 # source cyclomatic complexity check
 [group("fast"), group("general")]
