@@ -1,14 +1,12 @@
 # NodeComponent authored compiler diagnostics
 [group("macro-diagnostics"), group("general")]
 [metadata("id=quality.node-component-diagnostics", "timeout=600", "host=unix-desktop", "kind=libtest")]
-[env("CARGO_INCREMENTAL", "0")]
 quality-node-component-diagnostics:
     env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-node --no-default-features --features std --test node_component_diagnostics
 
 # Rust scripting authored compiler diagnostics
 [group("macro-diagnostics"), group("general")]
 [metadata("id=quality.scripting-diagnostics", "timeout=600", "host=unix-desktop", "kind=libtest")]
-[env("CARGO_INCREMENTAL", "0")]
 quality-scripting-diagnostics:
     env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-script-rs --no-default-features --features std,plugin --test scripting_diagnostics
 
