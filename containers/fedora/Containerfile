@@ -454,7 +454,9 @@ COPY --from=pins /pins/image.env /etc/acacia-image.env
 
 # The session script and the smoke test, which also runs here so a broken
 # image never finishes building. ldd first fails the build naming each library
-# Chrome for Testing still cannot find.
+# Chrome for Testing still cannot find. The files the smoke test's tools write
+# go afterwards: sdkmanager's cache, Mesa's shader cache and the JVM's perf
+# data, so every run's HOME starts from the tools alone.
 COPY containers/fedora/session /usr/local/bin/acacia-session
 COPY containers/fedora/image-smoke-test /usr/local/bin/image-smoke-test
 RUN set -eu \
@@ -466,7 +468,8 @@ RUN set -eu \
         "ACACIA_IMAGE_RUST_TARGETS=$(rustup target list --installed | wc -l | tr -d ' ')" \
         "ACACIA_IMAGE_BUILT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
         >>/etc/acacia-image.env \
-    && ACACIA_IMAGE_BUILD=1 image-smoke-test
+    && ACACIA_IMAGE_BUILD=1 image-smoke-test \
+    && rm -rf /root/.android/cache /root/.cache/mesa_shader_cache /tmp/hsperfdata_root
 
 WORKDIR /src
 CMD ["/bin/bash"]
