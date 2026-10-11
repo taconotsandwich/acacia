@@ -29,8 +29,15 @@ impl AudioState {
             return Err(crate::channels::invalid("source position must be finite"));
         }
         let rotation = crate::channels::ambisonics::normalize_rotation(rotation)?;
-        self.source_poses
-            .insert(key, SourcePose { position, rotation });
+        let pose = SourcePose { position, rotation };
+        if let Some(stored) = self.source_poses.get_mut(&key) {
+            *stored = pose;
+        } else {
+            let memory = self.memory();
+            self.source_poses
+                .prepare_insert(&key, &memory)?
+                .commit(std::iter::once((key, pose)));
+        }
         Ok(())
     }
 }

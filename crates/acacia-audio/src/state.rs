@@ -24,13 +24,13 @@ pub struct AudioClock(pub Arc<DspClock>);
 
 impl acacia_ecs::Resource for AudioClock {}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AudioSourceDomain {
     Source3D,
     Source2D,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AudioSourceKey {
     pub entity: Entity,
     pub domain: AudioSourceDomain,
@@ -93,7 +93,7 @@ pub struct AudioState {
     command_capture: Arc<crate::command_capture::CaptureSlot>,
     pub voice_pool: VoicePool,
     pub tracked_audio_sources: HashMap<AudioSourceKey, Vec<VoiceId>>,
-    pub(crate) source_poses: HashMap<AudioSourceKey, source_pose::SourcePose>,
+    pub(crate) source_poses: crate::memory::table::Table<AudioSourceKey, source_pose::SourcePose>,
     diagnostics: AudioDiagnostics,
     reclaim_rx: ReclaimReceiver,
     clock: Arc<DspClock>,
@@ -313,7 +313,7 @@ impl AudioState {
             spatializers: Default::default(),
             voice_pool,
             tracked_audio_sources: HashMap::new(),
-            source_poses: HashMap::new(),
+            source_poses: Default::default(),
             diagnostics,
             reclaim_rx,
             clock,

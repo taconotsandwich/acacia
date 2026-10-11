@@ -18,6 +18,83 @@ fn setup() -> (
     (state, rx, clip)
 }
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+#[test]
+fn source_pose_budget_refusal_preserves_updates_and_releases_removed_storage() {
+    use crate::state::{AudioSourceDomain, AudioSourceKey};
+    use glam::{Quat, Vec3};
+
+    let (mut state, rx, clip) = setup();
+    let memory = state.memory();
+    let baseline = memory.usage(None).reserved_bytes;
+    let dsp = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
+    let key = |index, domain| AudioSourceKey {
+        entity: acacia_core::Entity::new(index, 1),
+        domain,
+    };
+    let first = key(0, AudioSourceDomain::Source3D);
+    let second = key(0, AudioSourceDomain::Source2D);
+    let third = key(1, AudioSourceDomain::Source3D);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), dsp)
+        .unwrap();
+    assert!(matches!(
+        state.observe_source_pose(first, Vec3::X, Quat::IDENTITY),
+        Err(AudioError::MemoryBudget { available: 0, .. })
+    ));
+    assert!(state.source_poses.is_empty());
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
+        .unwrap();
+    state
+        .observe_source_pose(first, Vec3::X, Quat::IDENTITY)
+        .unwrap();
+    state
+        .observe_source_pose(second, Vec3::Y, Quat::IDENTITY)
+        .unwrap();
+    let admitted = memory.usage(None).reserved_bytes;
+    assert!(admitted > baseline);
+    let dsp = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), dsp)
+        .unwrap();
+    assert!(matches!(
+        state.observe_source_pose(third, Vec3::Z, Quat::IDENTITY),
+        Err(AudioError::MemoryBudget { available: 0, .. })
+    ));
+    let rotation = Quat::from_rotation_y(0.5);
+    state.observe_source_pose(first, Vec3::Z, rotation).unwrap();
+    assert_eq!(state.source_poses[&first].position, Vec3::Z);
+    assert_eq!(state.source_poses[&first].rotation, rotation);
+    assert_eq!(state.source_poses[&second].position, Vec3::Y);
+    assert!(!state.source_poses.contains_key(&third));
+    assert_eq!(memory.usage(None).reserved_bytes, admitted);
+    assert!(
+        state
+            .observe_source_pose(first, Vec3::NAN, rotation)
+            .is_err()
+    );
+    assert!(
+        state
+            .observe_source_pose(first, Vec3::X, Quat::from_array([0.0; 4]))
+            .is_err()
+    );
+    assert_eq!(state.source_poses[&first].position, Vec3::Z);
+    state.source_poses.retain(|stored, _| *stored == first);
+    assert_eq!(state.source_poses.len(), 1);
+    state.source_poses.retain(|_, _| false);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    memory
+        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
+        .unwrap();
+    state.observe_source_pose(third, Vec3::Z, rotation).unwrap();
+    assert!(memory.usage(None).reserved_bytes > baseline);
+    assert!(rx.is_empty());
+    drop((state, rx, clip));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
 #[test]
 fn voice_storage_refusal_precedes_every_start_path() {
     for kind in 0..4 {
