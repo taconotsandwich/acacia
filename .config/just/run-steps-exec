@@ -5,6 +5,10 @@
 # writes the step's outcome to a file and its index to the fifo on fd 3. A step
 # starts once its producers have results and no running step holds one of its
 # resources, in catalog order.
+#
+# A probe runs once per run: its exit status and last line are kept in
+# $tmp/probes, and a later step with the same probe reuses them. A probe that
+# timed out or was interrupted is not kept.
 
 host_os=$(uname -s)
 host_arch=$(uname -m)
@@ -152,7 +156,7 @@ finish() {
 }
 
 run_step() {
-    local gate producer kind offset message ran=0 unpassed=0
+    local gate producer kind offset message cache entry ran=0 unpassed=0
     for gate in ${hosts[$1]}; do
         gate_holds "$gate" || {
             finish unavailable "host gate \`$gate\` does not hold on $host_os $host_arch"
@@ -166,10 +170,22 @@ run_step() {
         }
     done
     for kind in ${probes[$1]}; do
-        printf 'run-steps: probe::%s\n' "$kind" >>"$log"
-        offset=$(size)
-        run_group "just --justfile $(printf %q "$justfile") $(printf %q "probe::$kind")"
-        message=$(last_line "$offset")
+        cache=$tmp/probes/$kind
+        if [ -f "$cache" ]; then
+            message=
+            { read -r status && IFS= read -r message; } <"$cache"
+            ended=exited
+            printf 'run-steps: probe::%s, kept from this run: exit %s%s\n' \
+                "$kind" "$status" "${message:+: $message}" >>"$log"
+        else
+            printf 'run-steps: probe::%s\n' "$kind" >>"$log"
+            offset=$(size)
+            run_group "just --justfile $(printf %q "$justfile") $(printf %q "probe::$kind")"
+            message=$(last_line "$offset")
+            if [ "$ended" = exited ] && entry=$(mktemp "$tmp/probes/.entry.XXXXXX"); then
+                printf '%s\n%s\n' "$status" "$message" >"$entry" && mv -f "$entry" "$cache"
+            fi
+        fi
         case "$ended:$status" in
         exited:0) continue ;;
         exited:77) finish unavailable "probe \`$kind\`: ${message:-exit 77}" ;;
@@ -337,6 +353,7 @@ steps=steps
 [ "$count" != 1 ] || steps=step
 tier_label=$(jq -r "$jq_defs"' tiers_label' <<<"$tiers") || die "cannot read the tiers"
 mkfifo "$tmp/done" && exec 3<>"$tmp/done" || die "cannot create the fifo in $tmp"
+mkdir "$tmp/probes" || die "cannot create the probe folder in $tmp"
 printf 'run-steps: %s, %s %s, logs in %s\n' "$tier_label" "$count" "$steps" "$log_dir"
 # A read that times out part-way through a line keeps what it read in bash 5,
 # and the rest of the line, which a later read returns, completes it. bash 3.2

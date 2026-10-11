@@ -155,6 +155,26 @@ gates-missing:
 [metadata("id=gates.broken", "timeout=30", "probe=broken")]
 gates-broken:
 
+# Shares a probe with the step after it
+[group("probes")]
+[metadata("id=probes.first", "timeout=30", "probe=counted")]
+probes-first:
+
+# Reuses the probe's result
+[group("probes")]
+[metadata("id=probes.second", "timeout=30", "probe=counted")]
+probes-second:
+
+# Shares an unavailable probe with the step after it
+[group("probes")]
+[metadata("id=probes.absent-first", "timeout=30", "probe=absent")]
+probes-absent-first:
+
+# Reuses the unavailable result
+[group("probes")]
+[metadata("id=probes.absent-second", "timeout=30", "probe=absent")]
+probes-absent-second:
+
 # Steps read from rows.jsonl
 [group("rows")]
 [metadata("rows=fixture")]

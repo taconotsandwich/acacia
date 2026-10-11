@@ -409,6 +409,38 @@ fn host_gates_and_probes_decide_whether_a_step_can_run_here() {
 }
 
 #[test]
+fn steps_sharing_a_probe_run_it_once_and_keep_its_result() {
+    let catalog = Catalog::new();
+    let logs = catalog.root().join("logs");
+    let output = catalog.run(&[
+        "check",
+        "probes",
+        "--keep-going",
+        "--log-dir",
+        logs.to_str().unwrap(),
+    ]);
+    assert_exit(&output, 1);
+    assert_step(&output, "probes.first", "passed", "");
+    assert_step(&output, "probes.second", "passed", "");
+    for id in ["probes.absent-first", "probes.absent-second"] {
+        assert_step(
+            &output,
+            id,
+            "unavailable",
+            "probe `absent`: no gadget attached)",
+        );
+    }
+    assert_eq!(catalog.state("counted").as_deref(), Some("run\n"));
+    assert_eq!(catalog.state("absent").as_deref(), Some("run\n"));
+    let log = |id: &str| fs::read_to_string(logs.join(format!("{id}.log"))).unwrap();
+    assert!(!log("probes.first").contains("kept from this run"));
+    assert!(log("probes.second")
+        .contains("run-steps: probe::counted, kept from this run: exit 0: widget found\n"));
+    assert!(log("probes.absent-second")
+        .contains("run-steps: probe::absent, kept from this run: exit 77: no gadget attached\n"));
+}
+
+#[test]
 fn rows_run_their_command_in_the_catalog_folder_with_their_environment() {
     let catalog = Catalog::new();
     let output = catalog
@@ -471,7 +503,7 @@ fn tiers_counts_the_steps_of_each_tier() {
     assert_eq!(
         stdout(&output),
         "all 2\nbasic 2\nblocked 1\ndeps 3\nempty 9\ngap 1\ngap-optional 1\ngates 5\n\
-         jobs 3\nkeep 2\nrows 2\nsignal 2\nslow 1\n"
+         jobs 3\nkeep 2\nprobes 4\nrows 2\nsignal 2\nslow 1\n"
     );
 }
 
@@ -484,7 +516,7 @@ fn an_unknown_tier_or_an_unmatched_filter_is_a_usage_error() {
     assert_eq!(
         stderr(&unknown),
         "run-steps: unknown tier `nope`; known tiers: all, basic, blocked, deps, empty, gap, \
-         gap-optional, gates, jobs, keep, rows, signal, slow\n"
+         gap-optional, gates, jobs, keep, probes, rows, signal, slow\n"
     );
 
     let several = catalog.run(&["check", "nope", "basic", "zip"]);
@@ -492,7 +524,7 @@ fn an_unknown_tier_or_an_unmatched_filter_is_a_usage_error() {
     assert_eq!(
         stderr(&several),
         "run-steps: unknown tiers `nope`, `zip`; known tiers: all, basic, blocked, deps, empty, \
-         gap, gap-optional, gates, jobs, keep, rows, signal, slow\n"
+         gap, gap-optional, gates, jobs, keep, probes, rows, signal, slow\n"
     );
 
     let unmatched = catalog.run(&["plan", "deps", "--only", "nothing"]);

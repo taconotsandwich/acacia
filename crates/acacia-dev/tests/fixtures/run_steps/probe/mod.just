@@ -10,3 +10,14 @@ missing:
 broken:
     @echo "widget driver crashed"
     @exit 3
+
+# Ready, and counts its runs
+counted:
+    @echo run >>"$RUN_STEPS_STATE/counted"
+    @echo "widget found"
+
+# Unavailable, and counts its runs
+absent:
+    @echo run >>"$RUN_STEPS_STATE/absent"
+    @echo "no gadget attached"
+    @exit 77
