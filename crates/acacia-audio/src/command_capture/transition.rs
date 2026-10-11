@@ -5,7 +5,7 @@ use crate::{
     event::transition_status::TransitionProgress,
     voice::group::GroupStart,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -35,7 +35,23 @@ pub struct RecordedTransition<V = Vec<RecordedPreparedVoice>, O = Vec<VoiceId>> 
 pub(crate) mod checkpoint;
 pub use checkpoint::{RecordedTransitionBridgeState, RecordedTransitionCheckpoint};
 
-pub(super) type BorrowedTransition<'a> = RecordedTransition<Vec<BorrowedPreparedVoice<'a>>>;
+pub(super) type BorrowedTransition<'a> = RecordedTransition<BorrowedVoices<'a>, &'a [VoiceId]>;
+
+pub(super) struct BorrowedVoices<'a>(&'a VoiceTransition);
+
+impl Serialize for BorrowedVoices<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut sequence = serializer.serialize_seq(Some(self.0.voices.len()))?;
+        for voice in &self.0.voices {
+            let voice = voice
+                .as_ref()
+                .and_then(BorrowedPreparedVoice::capture)
+                .ok_or_else(|| serde::ser::Error::custom("transition voice cannot be captured"))?;
+            sequence.serialize_element(&voice)?;
+        }
+        sequence.end()
+    }
+}
 
 impl<'a> BorrowedTransition<'a> {
     pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
@@ -59,13 +75,12 @@ impl<'a> BorrowedTransition<'a> {
                 })
             }
         };
+        for voice in &group.voices {
+            BorrowedPreparedVoice::capture(voice.as_ref()?)?;
+        }
         Some(Self {
-            voices: group
-                .voices
-                .iter()
-                .map(|voice| BorrowedPreparedVoice::capture(voice.as_ref()?))
-                .collect::<Option<_>>()?,
-            old: group.old.to_vec(),
+            voices: BorrowedVoices(group),
+            old: &group.old,
             at: group.at,
             fade: group.fade,
             late_policy: group.late_policy,

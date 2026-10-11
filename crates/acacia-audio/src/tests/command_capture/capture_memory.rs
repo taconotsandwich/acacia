@@ -183,3 +183,53 @@ fn graph_receipts_preserve_admission_and_outlive_the_capture() {
     drop(queued);
     assert_eq!(memory.usage(Some(Recording)).reserved_bytes, baseline);
 }
+
+#[test]
+fn captured_pcm_payloads_obey_the_recording_budget_and_release_with_the_capture() {
+    let (mut audio, rx, _) = setup(4);
+    let memory = audio.memory();
+    let baseline = memory.usage(Some(Recording)).reserved_bytes;
+    let capture = audio
+        .capture_commands(AudioCommandCaptureOptions {
+            max_payload_bytes: 512 * 1024,
+            ..options()
+        })
+        .unwrap();
+    drop(rx.recv().unwrap());
+    let retained = memory.usage(Some(Recording)).reserved_bytes;
+    let clip = crate::AudioClip::buffered(
+        vec![0.125; 16_384].into(),
+        48_000,
+        1,
+        16_384,
+        16_384.0 / 48_000.0,
+    );
+    memory.set_limit(Some(Recording), retained + 1024).unwrap();
+    audio.play(&clip, &Default::default()).unwrap();
+    let command = rx.recv().unwrap();
+    assert!(matches!(&command, AudioCommand::PlayVoice { .. }));
+    assert_eq!(capture.snapshot().status.missed_commands, 1);
+    assert_eq!(memory.usage(Some(Recording)).reserved_bytes, retained);
+    memory.set_limit(Some(Recording), u64::MAX).unwrap();
+    audio.try_send(command).unwrap();
+    let queued = rx.recv().unwrap();
+    assert!(matches!(queued, AudioCommand::Captured(_)));
+    let admitted = memory.usage(Some(Recording)).reserved_bytes;
+    let snapshot = capture.snapshot();
+    assert_eq!(snapshot.commands.len(), 1);
+    assert!(snapshot.status.payload_bytes > 16_384 * size_of::<f32>());
+    assert!(admitted >= retained + snapshot.status.payload_bytes as u64);
+    let RecordedAudioCommand::Playback { playback } = &snapshot.commands[0].command else {
+        panic!("captured playback");
+    };
+    let RecordedSource::Buffer { samples, .. } = &playback.source else {
+        panic!("captured PCM");
+    };
+    assert_eq!(samples, &vec![0.125; 16_384]);
+    assert_eq!(memory.usage(Some(Recording)).reserved_bytes, admitted);
+    drop(capture);
+    let held = memory.usage(Some(Recording)).reserved_bytes;
+    assert!(held > baseline && held + (snapshot.status.payload_bytes as u64) < admitted);
+    drop(queued);
+    assert_eq!(memory.usage(Some(Recording)).reserved_bytes, baseline);
+}

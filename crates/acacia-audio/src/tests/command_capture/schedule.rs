@@ -20,8 +20,9 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
             )
             .unwrap(),
         };
-        let (encoded, _) = super::super::commands::encode(&command, 4096).unwrap();
-        let RecordedAudioCommand::Timed { command } = encoded else {
+        let (encoded, _) =
+            super::super::commands::encode(&command, 4096, &run.audio.memory()).unwrap();
+        let RecordedAudioCommand::Timed { command } = encoded.decode() else {
             panic!("timed MIDI command")
         };
         let AudioCommand::SendMidi { voice_id, packet } =
@@ -36,8 +37,8 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     }
     beats.set_bpm(60.0).unwrap();
     let update = run.rx.recv().unwrap();
-    let (encoded, _) = super::super::commands::encode(&update, 4096).unwrap();
-    let RecordedAudioCommand::Timed { command } = encoded else {
+    let (encoded, _) = super::super::commands::encode(&update, 4096, &run.audio.memory()).unwrap();
+    let RecordedAudioCommand::Timed { command } = encoded.decode() else {
         panic!("timed update")
     };
     let AudioCommand::UpdateMusicalDeadlines(update) =

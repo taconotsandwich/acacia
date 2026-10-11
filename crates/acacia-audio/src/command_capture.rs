@@ -206,7 +206,7 @@ impl AudioCommandCapture {
                     AudioCommandDisposition::Rejected => status.rejected += 1,
                     AudioCommandDisposition::Discarded => status.discarded += 1,
                 }
-                let mut command = record.command.clone();
+                let mut command = record.command.decode();
                 if let (RecordedAudioCommand::Group { group }, Some(observed)) =
                     (&mut command, &record.group)
                 {
@@ -261,7 +261,7 @@ struct PendingRecord {
     group: Option<Arc<crate::voice::group::GroupStart>>,
     sequence: u64,
     sample: u64,
-    command: RecordedAudioCommand,
+    command: commands::EncodedCommand,
     receipt: Arc<receipt::Receipt>,
 }
 
@@ -421,6 +421,7 @@ impl CaptureSlot {
                 commands::encode(
                     &command,
                     data.options.max_payload_bytes - data.status.payload_bytes,
+                    &shared.memory,
                 )
             })
             .flatten()
@@ -443,22 +444,18 @@ impl CaptureSlot {
             data.status.missed_commands += 1;
             return Ok(());
         };
-        if matches!(recorded, RecordedAudioCommand::Unavailable { .. }) {
+        if recorded.kind == commands::Kind::Unavailable {
             stream::detach(&mut command);
             analyzers::attach(&mut command, None);
         }
         let group = match &command {
-            AudioCommand::PlayGroup(group)
-                if matches!(recorded, RecordedAudioCommand::Group { .. }) =>
-            {
+            AudioCommand::PlayGroup(group) if recorded.kind == commands::Kind::Group => {
                 Some(Arc::clone(&group.start))
             }
             _ => None,
         };
         let transition = match &command {
-            AudioCommand::TransitionGroup(group)
-                if matches!(recorded, RecordedAudioCommand::Transition { .. }) =>
-            {
+            AudioCommand::TransitionGroup(group) if recorded.kind == commands::Kind::Transition => {
                 Some(transition::TransitionObserver::capture(group))
             }
             _ => None,
@@ -485,8 +482,7 @@ impl CaptureSlot {
         let sequence = data.status.accepted_commands;
         data.status.accepted_commands += 1;
         data.status.payload_bytes += bytes;
-        data.status.unavailable +=
-            usize::from(matches!(recorded, RecordedAudioCommand::Unavailable { .. }));
+        data.status.unavailable += usize::from(recorded.kind == commands::Kind::Unavailable);
         data.records.push(PendingRecord {
             transition,
             group,

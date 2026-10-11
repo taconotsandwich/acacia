@@ -47,9 +47,9 @@ impl RecordedReverbZones {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
-pub enum RecordedMixerCommand<G = RecordedBusGraph, Z = RecordedReverbZones> {
+pub enum RecordedMixerCommand<G = Box<RecordedBusGraph>, Z = RecordedReverbZones> {
     SetBusGraph {
-        graph: Box<G>,
+        graph: G,
     },
     SetLatencyCompensation {
         compensation: Option<CompensationPreparation>,
@@ -66,7 +66,7 @@ impl<'a> BorrowedMixer<'a> {
     pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
         Some(match command {
             AudioCommand::SetBusGraph { graph } => Self::SetBusGraph {
-                graph: Box::new(BorrowedBusGraph::capture(graph)?),
+                graph: BorrowedBusGraph::capture(graph)?,
             },
             AudioCommand::SetLatencyCompensation { compensation } => Self::SetLatencyCompensation {
                 compensation: match compensation {

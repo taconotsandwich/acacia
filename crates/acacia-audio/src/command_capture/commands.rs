@@ -2,6 +2,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{AudioCommand, BusId, Fade, VoiceId};
 
+mod finite;
+mod payload;
+pub(super) use payload::{EncodedCommand, Kind, encoded_size};
+
 macro_rules! value_commands {
     ($($name:ident { $($field:ident: $ty:ty),* $(,)? }),* $(,)?) => {
         #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,6 +33,7 @@ macro_rules! value_commands {
 
         #[derive(Serialize)]
         #[serde(tag = "operation", rename_all = "snake_case")]
+        #[allow(clippy::large_enum_variant, reason = "inline borrowed recipes keep capture encoding allocation-free")]
         enum BorrowedCommand<'a> {
             SetVoiceSpatial { voice_id: &'a VoiceId, spatial: &'a crate::PreparedSpatialParams },
             UpdateVoice { source_rotation: &'a Option<glam::Quat>, voice_id: &'a VoiceId, listeners: &'a crate::ListenerSelection,
@@ -37,19 +42,19 @@ macro_rules! value_commands {
             SetVoiceEffectParam { voice_id: &'a VoiceId, slot: &'a usize, index: &'a usize, value: crate::DspValue<'a> },
             SetBusEffectParam { bus: &'a BusId, slot: &'a usize, index: &'a usize, value: crate::DspValue<'a> },
             $($name { $($field: &'a $ty),* },)*
-            Playback { playback: Box<super::source::BorrowedPlayback<'a>> },
-            Prepared { command: Box<super::prepared::BorrowedPrepared<'a>> },
-            Timed { command: Box<super::schedule::BorrowedTimed<'a>> },
-            Group { group: Box<super::group::BorrowedGroup<'a>> },
-            GraphReplacement { replacement: Box<super::graph::BorrowedGraphReplacement<'a>> },
-            Transition { transition: Box<super::transition::BorrowedTransition<'a>> },
-            Mixer { command: Box<super::mixer::BorrowedMixer<'a>> },
-            StreamReplacement { replacement: Box<super::RecordedStreamReplacement> },
-            Analyzer { command: Box<super::RecordedAnalyzerCommand> },
+            Playback { playback: super::source::BorrowedPlayback<'a> },
+            Prepared { command: super::prepared::BorrowedPrepared<'a> },
+            Timed { command: super::schedule::BorrowedTimed<'a> },
+            Group { group: super::group::BorrowedGroup<'a> },
+            GraphReplacement { replacement: super::graph::BorrowedGraphReplacement<'a> },
+            Transition { transition: super::transition::BorrowedTransition<'a> },
+            Mixer { command: super::mixer::BorrowedMixer<'a> },
+            StreamReplacement { replacement: super::RecordedStreamReplacement },
+            Analyzer { command: super::RecordedAnalyzerCommand },
             Unavailable { command: &'static str },
         }
 
-        pub(super) fn encode(command: &AudioCommand, limit: usize) -> Option<(RecordedAudioCommand, usize)> {
+        pub(super) fn encode(command: &AudioCommand, limit: usize, memory: &crate::AudioMemory) -> Option<(EncodedCommand, usize)> {
             let borrowed = match command {
                 AudioCommand::SetVoiceSpatial { voice_id, spatial } => BorrowedCommand::SetVoiceSpatial { voice_id, spatial },
                 AudioCommand::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial } => BorrowedCommand::UpdateVoice { source_rotation, voice_id, listeners, volume, playback_rate, pan, spatial },
@@ -59,25 +64,25 @@ macro_rules! value_commands {
                 $(AudioCommand::$name { $($field),* } => BorrowedCommand::$name { $($field),* },)*
                 other @ (AudioCommand::SetBusAnalyzer { .. } | AudioCommand::SetVoiceAnalyzer { .. }) =>
                     match super::RecordedAnalyzerCommand::capture(other) {
-                        Some(command) => BorrowedCommand::Analyzer { command: Box::new(command) },
+                        Some(command) => BorrowedCommand::Analyzer { command },
                         None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
                     },
                 other => match super::source::BorrowedPlayback::capture(other) {
-                    Some(playback) => BorrowedCommand::Playback { playback: Box::new(playback) },
+                    Some(playback) => BorrowedCommand::Playback { playback },
                     None => match super::prepared::BorrowedPrepared::capture(other) {
-                        Some(command) => BorrowedCommand::Prepared { command: Box::new(command) },
+                        Some(command) => BorrowedCommand::Prepared { command },
                         None => match super::schedule::BorrowedTimed::capture(other) {
-                            Some(command) => BorrowedCommand::Timed { command: Box::new(command) },
+                            Some(command) => BorrowedCommand::Timed { command },
                             None => match super::group::BorrowedGroup::capture(other) {
-                                Some(group) => BorrowedCommand::Group { group: Box::new(group) },
+                                Some(group) => BorrowedCommand::Group { group },
                                 None => match super::graph::BorrowedGraphReplacement::capture(other) {
-                                    Some(replacement) => BorrowedCommand::GraphReplacement { replacement: Box::new(replacement) },
+                                    Some(replacement) => BorrowedCommand::GraphReplacement { replacement },
                                     None => match super::transition::BorrowedTransition::capture(other) {
-                                        Some(transition) => BorrowedCommand::Transition { transition: Box::new(transition) },
+                                        Some(transition) => BorrowedCommand::Transition { transition },
                                         None => match super::mixer::BorrowedMixer::capture(other) {
-                                            Some(command) => BorrowedCommand::Mixer { command: Box::new(command) },
+                                            Some(command) => BorrowedCommand::Mixer { command },
                                             None => match super::RecordedStreamReplacement::capture(other) {
-                                                Some(replacement) => BorrowedCommand::StreamReplacement { replacement: Box::new(replacement) },
+                                                Some(replacement) => BorrowedCommand::StreamReplacement { replacement },
                                                 None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
                                             },
                                         },
@@ -88,11 +93,13 @@ macro_rules! value_commands {
                     },
                 },
             };
-            let mut writer = LimitedWriter { bytes: Vec::new(), limit };
-            serde_json::to_writer(&mut writer, &borrowed).ok()?;
-            // Besides owning only bounded data, this rejects non-finite values
-            // which JSON serializes as null but cannot replay as numbers.
-            Some((serde_json::from_slice(&writer.bytes).ok()?, writer.bytes.len()))
+            let kind = match &borrowed {
+                BorrowedCommand::Group { .. } => Kind::Group,
+                BorrowedCommand::Transition { .. } => Kind::Transition,
+                BorrowedCommand::Unavailable { .. } => Kind::Unavailable,
+                _ => Kind::Value,
+            };
+            EncodedCommand::new(&borrowed, kind, limit, memory)
         }
 
         impl RecordedAudioCommand {
@@ -200,33 +207,5 @@ fn unavailable_kind(command: &AudioCommand) -> &'static str {
         AudioCommand::ReplaceStream { .. } => "replace_stream",
         AudioCommand::Captured(_) => "capture_envelope",
         _ => "unavailable",
-    }
-}
-
-struct LimitedWriter {
-    bytes: Vec<u8>,
-    limit: usize,
-}
-
-pub(super) fn encoded_size(value: &impl Serialize, limit: usize) -> Option<usize> {
-    let mut writer = LimitedWriter {
-        bytes: Vec::new(),
-        limit,
-    };
-    serde_json::to_writer(&mut writer, value).ok()?;
-    Some(writer.bytes.len())
-}
-
-impl std::io::Write for LimitedWriter {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        if bytes.len() > self.limit.saturating_sub(self.bytes.len()) {
-            return Err(std::io::Error::other("command capture byte limit exceeded"));
-        }
-        self.bytes.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
     }
 }

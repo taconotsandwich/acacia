@@ -7,10 +7,11 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub enum RecordedPreparedCommand<
     E = RecordedEffect,
-    C = RecordedEffectChain,
+    C = Box<RecordedEffectChain>,
     P = Vec<crate::AutomationPoint>,
     T = RecordedTimeStretch,
     M = Box<super::RecordedMidiSampler>,
+    R = Box<[Option<crate::Modulator>; crate::MAX_MODULATORS]>,
 > {
     ReplaceMidi {
         voice_id: VoiceId,
@@ -24,16 +25,16 @@ pub enum RecordedPreparedCommand<
     },
     SetBusPreset {
         bus: crate::BusId,
-        effects: Box<C>,
+        effects: C,
         sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
-        modulators: Box<[Option<crate::Modulator>; crate::MAX_MODULATORS]>,
+        modulators: R,
         send_capacity: usize,
     },
     SetVoicePreset {
         voice_id: VoiceId,
-        effects: Box<C>,
+        effects: C,
         sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
-        modulators: Box<[Option<crate::Modulator>; crate::MAX_MODULATORS]>,
+        modulators: R,
         time_stretch: Option<T>,
     },
     SetVoiceTimeStretch {
@@ -61,6 +62,7 @@ pub(super) type BorrowedPrepared<'a> = RecordedPreparedCommand<
     &'a [crate::AutomationPoint],
     super::source::BorrowedTimeStretch<'a>,
     crate::midi::sampler::recording::BorrowedMidiSampler<'a>,
+    &'a [Option<crate::Modulator>; crate::MAX_MODULATORS],
 >;
 
 impl<'a> BorrowedPrepared<'a> {
@@ -114,9 +116,9 @@ impl<'a> BorrowedPrepared<'a> {
                 retired_sends,
             } => Self::SetBusPreset {
                 bus: *bus,
-                effects: Box::new(BorrowedEffectChain::capture(effects)?),
+                effects: BorrowedEffectChain::capture(effects)?,
                 sends: *sends,
-                modulators: Box::new(*modulators),
+                modulators,
                 send_capacity: retired_sends.len(),
             },
             AudioCommand::SetVoicePreset {
@@ -127,9 +129,9 @@ impl<'a> BorrowedPrepared<'a> {
                 time_stretch,
             } => Self::SetVoicePreset {
                 voice_id: *voice_id,
-                effects: Box::new(BorrowedEffectChain::capture(effects)?),
+                effects: BorrowedEffectChain::capture(effects)?,
                 sends: *sends,
-                modulators: Box::new(*modulators),
+                modulators,
                 time_stretch: stretch(time_stretch)?,
             },
             AudioCommand::SetVoiceTimeStretch {
