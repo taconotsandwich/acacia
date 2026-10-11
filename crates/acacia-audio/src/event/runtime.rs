@@ -2,14 +2,11 @@ use super::concurrency::ConcurrencyPlayback;
 use super::instance::{AudioEventId, EventInstance, EventState};
 use super::notices::{AudioNotice, Notices};
 use super::parameter_value::invalid;
-use super::selection::{Random, SelectionState};
+use super::selection::{Random, Selections};
 use super::{AudioEventDefinition, Instrument, ParameterFlags};
 use crate::clock::BeatTracker;
 use crate::{AudioClip, AudioError, Fade, Placement, Quantization};
-use std::{
-    collections::{BTreeMap, HashMap},
-    sync::Arc,
-};
+use std::{collections::BTreeMap, sync::Arc};
 
 pub struct AudioEvents {
     pub(super) processors: crate::processor::AudioProcessors,
@@ -19,7 +16,7 @@ pub struct AudioEvents {
     pub(super) instances: crate::memory::table::Table<AudioEventId, EventInstance>,
     pub(super) retired_definitions: BTreeMap<AudioEventId, Arc<AudioEventDefinition>>,
     pub(super) globals: super::globals::GlobalTable,
-    pub(super) selections: HashMap<String, SelectionState>,
+    pub(super) selections: Selections,
     pub(super) random: Random,
     pub(super) notices: Notices,
     pub(super) beat_tracker: BeatTracker,
@@ -42,7 +39,7 @@ impl AudioEvents {
             instances: crate::memory::table::Table::retaining_capacity(),
             retired_definitions: BTreeMap::new(),
             globals: Default::default(),
-            selections: HashMap::new(),
+            selections: Default::default(),
             random: Random::new(seed),
             notices: Notices::default(),
             beat_tracker: BeatTracker::new(),

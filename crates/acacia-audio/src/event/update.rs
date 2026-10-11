@@ -397,21 +397,25 @@ impl AudioEvents {
             let path = match &instance.definition.instrument {
                 Instrument::Single { clip } => clip,
                 Instrument::Multi { clips, selection } => {
-                    let selection_state = self
-                        .selections
-                        .entry(instance.definition.name.clone())
-                        .or_default();
+                    let selection_state = self.selections.prepare(
+                        &instance.definition.name,
+                        *selection,
+                        clips.len(),
+                        &self.memory,
+                    )?;
                     &clips[selection_state.choose(*selection, clips.len(), &mut self.random)]
                 }
                 Instrument::Scatterer { clips, spread, .. } => {
+                    let selection = self.selections.prepare(
+                        &instance.definition.name,
+                        SelectionMode::Random,
+                        clips.len(),
+                        &self.memory,
+                    )?;
                     let angle = self.random.unit() * std::f32::consts::TAU;
                     let radius = self.random.unit().sqrt() * spread;
                     instance.pending_offset =
                         glam::Vec3::new(angle.cos() * radius, 0.0, angle.sin() * radius);
-                    let selection = self
-                        .selections
-                        .entry(instance.definition.name.clone())
-                        .or_default();
                     &clips[selection.choose(SelectionMode::Random, clips.len(), &mut self.random)]
                 }
                 Instrument::Programmer { .. }
