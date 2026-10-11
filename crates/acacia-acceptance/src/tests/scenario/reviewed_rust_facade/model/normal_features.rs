@@ -27,11 +27,11 @@ fn a_normal_edge_authoring_feature_is_reported_and_the_video_data_is_not() {
 
 #[test]
 fn a_weak_feature_applies_only_once_its_optional_dependency_is_enabled() {
-    facade_graph(&["binary-authoring"], &[])
+    facade_graph(&["binary-tools"], &[])
         .require_feature_and_package_purity(Path::new(CRATES_ROOT))
         .unwrap();
 
-    let error = facade_graph(&["binary", "binary-authoring"], &[])
+    let error = facade_graph(&["binary", "binary-tools"], &[])
         .require_feature_and_package_purity(Path::new(CRATES_ROOT))
         .unwrap_err();
     assert!(error.contains(r#"["acacia-binary/authoring"]"#), "{error}");
@@ -113,7 +113,7 @@ fn facade_graph(probe_features: &[&str], graph_view_binary_features: &[&str]) ->
                 ],
                 json!({
                     "binary": ["dep:acacia-binary"],
-                    "binary-authoring": ["acacia-binary?/authoring"],
+                    "binary-tools": ["acacia-binary?/authoring"],
                 }),
             ),
             package(
