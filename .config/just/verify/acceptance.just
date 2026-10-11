@@ -209,8 +209,8 @@ acceptance-automated-platform-android-scenarios: acceptance-fixture-target-devic
     env -u CARGO_BUILD_TARGET cargo test -p acacia-acceptance --test acceptance
     cargo run --quiet -p acacia-dev -- acceptance-partition automated/platform/android target/acacia-dev/evidence/acceptance-platform-android.ndjson
 
-# complete acceptance catalog qualification
-[group("acceptance"), group("mac")]
-[metadata("id=acceptance.complete-catalog", "timeout=600", "host=unix-desktop")]
-acceptance-complete-catalog: acceptance-automated-headless-scenarios acceptance-automated-network-scenarios acceptance-automated-editor-scenarios acceptance-automated-gpu-scenarios acceptance-automated-managed-scenarios acceptance-automated-platform-android-arm64-scenarios acceptance-automated-platform-web-wasm32-scenarios acceptance-automated-platform-ios-scenarios acceptance-automated-platform-android-scenarios
-    cargo run -p acacia-dev -- acceptance-catalog target/acacia-dev/evidence/acceptance-headless.ndjson target/acacia-dev/evidence/acceptance-network.ndjson target/acacia-dev/evidence/acceptance-editor.ndjson target/acacia-dev/evidence/acceptance-gpu.ndjson target/acacia-dev/evidence/acceptance-managed.ndjson target/acacia-dev/evidence/acceptance-platform-android-arm64.ndjson target/acacia-dev/evidence/acceptance-platform-web-wasm32.ndjson target/acacia-dev/evidence/acceptance-platform-ios.ndjson target/acacia-dev/evidence/acceptance-platform-android.ndjson
+# acceptance catalog qualification from one host's scenario rows
+[group("acceptance"), group("general")]
+[metadata("id=acceptance.host-catalog", "timeout=600", "host=unix-desktop")]
+acceptance-host-catalog: acceptance-automated-headless-scenarios acceptance-automated-network-scenarios acceptance-automated-editor-scenarios acceptance-automated-gpu-scenarios acceptance-automated-managed-scenarios acceptance-automated-platform-android-arm64-scenarios acceptance-automated-platform-web-wasm32-scenarios
+    cargo run -p acacia-dev -- acceptance-catalog target/acacia-dev/evidence/acceptance-headless.ndjson target/acacia-dev/evidence/acceptance-network.ndjson target/acacia-dev/evidence/acceptance-editor.ndjson target/acacia-dev/evidence/acceptance-gpu.ndjson target/acacia-dev/evidence/acceptance-managed.ndjson target/acacia-dev/evidence/acceptance-platform-android-arm64.ndjson target/acacia-dev/evidence/acceptance-platform-web-wasm32.ndjson

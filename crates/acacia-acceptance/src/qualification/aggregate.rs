@@ -16,12 +16,14 @@ use super::{
 
 pub const COMPLETE_ACCEPTANCE_CATALOG_MARKER: &str = "ACACIA_ACCEPTANCE_CATALOG_COMPLETE";
 
-// No dev host runs the Windows platform scenarios yet, so the complete catalog counts them as
-// skipped instead of requiring their evidence.
-const SKIPPED_CATALOG_TARGETS: [ExecutionTarget; 1] = [ExecutionTarget::for_platform(
-    AutomationMode::Automated,
-    PlatformTarget::Windows,
-)];
+// The complete catalog qualifies one host's run, so it counts the device platforms as skipped
+// instead of requiring their evidence: no dev host runs the Windows scenarios yet, and the iOS
+// and Android scenarios run as optional rows on a device the user boots.
+const SKIPPED_CATALOG_TARGETS: [ExecutionTarget; 3] = [
+    ExecutionTarget::for_platform(AutomationMode::Automated, PlatformTarget::Windows),
+    ExecutionTarget::for_platform(AutomationMode::Automated, PlatformTarget::Ios),
+    ExecutionTarget::for_platform(AutomationMode::Automated, PlatformTarget::Android),
+];
 
 #[derive(Debug)]
 pub struct AcceptanceEvidenceSubmission {

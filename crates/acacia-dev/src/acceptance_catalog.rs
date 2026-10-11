@@ -5,7 +5,7 @@ use acacia_acceptance::{
     PublishedAcceptanceCatalogArtifact,
 };
 
-pub(crate) const ACCEPTANCE_CATALOG_PATHS: [&str; 9] = [
+pub(crate) const ACCEPTANCE_CATALOG_PATHS: [&str; 7] = [
     "target/acacia-dev/evidence/acceptance-headless.ndjson",
     "target/acacia-dev/evidence/acceptance-network.ndjson",
     "target/acacia-dev/evidence/acceptance-editor.ndjson",
@@ -13,8 +13,6 @@ pub(crate) const ACCEPTANCE_CATALOG_PATHS: [&str; 9] = [
     "target/acacia-dev/evidence/acceptance-managed.ndjson",
     "target/acacia-dev/evidence/acceptance-platform-android-arm64.ndjson",
     "target/acacia-dev/evidence/acceptance-platform-web-wasm32.ndjson",
-    "target/acacia-dev/evidence/acceptance-platform-ios.ndjson",
-    "target/acacia-dev/evidence/acceptance-platform-android.ndjson",
 ];
 
 const MAX_EVIDENCE_BYTES: u64 = 16 * 1024 * 1024;

@@ -4,7 +4,7 @@ use super::{require_exact_paths, ACCEPTANCE_CATALOG_PATHS};
 use crate::step_catalog::{live_catalog_steps, EnvValue};
 
 #[test]
-fn complete_catalog_command_requires_every_exact_path_once_and_in_order() {
+fn host_catalog_command_requires_every_exact_path_once_and_in_order() {
     assert!(require_exact_paths(&ACCEPTANCE_CATALOG_PATHS).is_ok());
 
     let mut missing = ACCEPTANCE_CATALOG_PATHS.to_vec();
@@ -12,7 +12,7 @@ fn complete_catalog_command_requires_every_exact_path_once_and_in_order() {
     assert!(require_exact_paths(&missing).is_err());
 
     let mut duplicate = ACCEPTANCE_CATALOG_PATHS.to_vec();
-    duplicate[8] = duplicate[7];
+    duplicate[6] = duplicate[5];
     assert!(require_exact_paths(&duplicate).is_err());
 
     let mut reordered = ACCEPTANCE_CATALOG_PATHS;
@@ -21,11 +21,11 @@ fn complete_catalog_command_requires_every_exact_path_once_and_in_order() {
 }
 
 #[test]
-fn complete_catalog_step_runs_the_command_on_every_exact_path() {
+fn host_catalog_step_runs_the_command_on_every_exact_path() {
     // The catalog reads this step as test-bearing from this exact command, so
     // a reworded recipe would drop its formal evidence.
     assert_eq!(
-        crate::step_catalog::recipe_lines("acceptance.complete-catalog"),
+        crate::step_catalog::recipe_lines("acceptance.host-catalog"),
         [format!(
             "cargo run -p acacia-dev -- acceptance-catalog {}",
             ACCEPTANCE_CATALOG_PATHS.join(" ")
@@ -34,7 +34,7 @@ fn complete_catalog_step_runs_the_command_on_every_exact_path() {
 }
 
 #[test]
-fn automated_acceptance_steps_write_the_complete_catalog_inputs() {
+fn automated_acceptance_steps_write_the_host_catalog_inputs() {
     let steps = live_catalog_steps();
     let written = steps
         .iter()
@@ -46,7 +46,7 @@ fn automated_acceptance_steps_write_the_complete_catalog_inputs() {
         .collect::<Vec<_>>();
     let catalog = steps
         .iter()
-        .find(|step| step.id == "acceptance.complete-catalog")
+        .find(|step| step.id == "acceptance.host-catalog")
         .unwrap();
     let read = catalog
         .args()
@@ -55,12 +55,17 @@ fn automated_acceptance_steps_write_the_complete_catalog_inputs() {
         .skip(1)
         .collect::<BTreeSet<_>>();
     assert_eq!(written.len(), 10);
-    assert_eq!(read.len(), 9);
+    assert_eq!(read.len(), 7);
     let written = written.into_iter().collect::<BTreeSet<_>>();
     assert!(read.is_subset(&written));
-    // No dev host runs the Windows scenarios yet; the catalog counts them as skipped.
+    // The device platforms' scenarios run apart from the host's; the catalog counts them as
+    // skipped.
     assert_eq!(
         written.difference(&read).copied().collect::<Vec<_>>(),
-        ["target/acacia-dev/evidence/acceptance-platform-windows.ndjson"]
+        [
+            "target/acacia-dev/evidence/acceptance-platform-android.ndjson",
+            "target/acacia-dev/evidence/acceptance-platform-ios.ndjson",
+            "target/acacia-dev/evidence/acceptance-platform-windows.ndjson",
+        ]
     );
 }
