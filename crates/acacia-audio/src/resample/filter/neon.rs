@@ -28,31 +28,35 @@ pub(super) unsafe fn dot(
     // and their matching tap counts are divisible by eight.
     unsafe {
         let fraction = vdupq_n_f32(blend);
-        let mut left = [vdupq_n_f32(0.0); 2];
-        let mut right = [vdupq_n_f32(0.0); 2];
-        for i in (0..kernels[0].len()).step_by(8) {
-            for lane in 0..2 {
-                let tap = i + lane * 4;
-                let lower = vld1q_f32(kernels[0].as_ptr().add(tap));
-                let weight = if blend == 0.0 {
-                    lower
-                } else {
-                    let upper = vld1q_f32(kernels[1].as_ptr().add(tap));
-                    vfmaq_f32(lower, fraction, vsubq_f32(upper, lower))
-                };
-                if channels == 1 {
-                    left[lane] = vfmaq_f32(left[lane], vld1q_f32(input.as_ptr().add(tap)), weight);
-                } else {
-                    let samples = vld2q_f32(input.as_ptr().add(tap * 2));
-                    left[lane] = vfmaq_f32(left[lane], samples.0, weight);
-                    right[lane] = vfmaq_f32(right[lane], samples.1, weight);
-                }
+        let mut left0 = vdupq_n_f32(0.0);
+        let mut left1 = vdupq_n_f32(0.0);
+        let mut right0 = vdupq_n_f32(0.0);
+        let mut right1 = vdupq_n_f32(0.0);
+        for tap in (0..kernels[0].len()).step_by(8) {
+            let mut weight0 = vld1q_f32(kernels[0].as_ptr().add(tap));
+            let mut weight1 = vld1q_f32(kernels[0].as_ptr().add(tap + 4));
+            if blend != 0.0 {
+                let upper0 = vld1q_f32(kernels[1].as_ptr().add(tap));
+                let upper1 = vld1q_f32(kernels[1].as_ptr().add(tap + 4));
+                weight0 = vfmaq_f32(weight0, fraction, vsubq_f32(upper0, weight0));
+                weight1 = vfmaq_f32(weight1, fraction, vsubq_f32(upper1, weight1));
+            }
+            if channels == 1 {
+                left0 = vfmaq_f32(left0, vld1q_f32(input.as_ptr().add(tap)), weight0);
+                left1 = vfmaq_f32(left1, vld1q_f32(input.as_ptr().add(tap + 4)), weight1);
+            } else {
+                let samples0 = vld2q_f32(input.as_ptr().add(tap * 2));
+                let samples1 = vld2q_f32(input.as_ptr().add((tap + 4) * 2));
+                left0 = vfmaq_f32(left0, samples0.0, weight0);
+                left1 = vfmaq_f32(left1, samples1.0, weight1);
+                right0 = vfmaq_f32(right0, samples0.1, weight0);
+                right1 = vfmaq_f32(right1, samples1.1, weight1);
             }
         }
         let mut output = [0.0; 8];
-        output[0] = vaddvq_f32(vaddq_f32(left[0], left[1]));
+        output[0] = vaddvq_f32(vaddq_f32(left0, left1));
         if channels == 2 {
-            output[1] = vaddvq_f32(vaddq_f32(right[0], right[1]));
+            output[1] = vaddvq_f32(vaddq_f32(right0, right1));
         }
         output
     }
