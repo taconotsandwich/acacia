@@ -46,9 +46,9 @@ coverage-dotnet:
         set -- test "$project" '--collect:XPlat Code Coverage' \
             --settings "$PWD/dotnet/coverlet.runsettings" \
             --results-directory "$PWD/coverage/dotnet"
-        if [ "$project" = dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj ]; then
-            set -- "$@" -p:AcaciaEditor=true
-        fi
+        case "$project" in
+            */Engine/Tests/*|*/Testing/Tests/*) set -- "$@" -p:AcaciaEditor=true ;;
+        esac
         dotnet "$@"
     done
 
