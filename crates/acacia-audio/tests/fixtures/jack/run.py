@@ -103,9 +103,11 @@ class Server:
     def dispatch(self, request):
         action = request['action']
         if action == 'restart':
+            started = time.monotonic()
             self.stop()
-            time.sleep(0.1)
+            time.sleep(request.get('downtime_ms', 100) / 1000)
             self.start(request.get('rate', 48000), request.get('frames', 256))
+            return {'restart_seconds': time.monotonic() - started}
         elif action == 'connect':
             deadline = time.monotonic() + 5
             while True:
@@ -140,22 +142,27 @@ def main():
     parser.add_argument('--binary', required=True)
     parser.add_argument('--filter', default='')
     parser.add_argument('--expect-failure', action='store_true')
-    parser.add_argument('--activation-failure', action='store_true')
+    faults = parser.add_mutually_exclusive_group()
+    faults.add_argument('--activation-failure', action='store_true')
+    faults.add_argument('--connection-failure', action='store_true')
     arguments = parser.parse_args()
     os.environ['JACK_DEFAULT_SERVER'] = f'acacia-runtime-{os.getpid()}'
     with tempfile.TemporaryDirectory(prefix='acacia-jack-') as temporary:
         directory = Path(temporary)
         server = Server(arguments.jackd, directory)
         environment = {}
-        if arguments.activation_failure:
+        if arguments.activation_failure or arguments.connection_failure:
             if sys.platform != 'linux' or ctypes.sizeof(ctypes.c_void_p) != 8:
-                raise RuntimeError('activation fault injection requires 64-bit Linux with glibc')
-            library = directory / 'activation_failure.so'
+                raise RuntimeError('client fault injection requires 64-bit Linux with glibc')
+            fault = 'activation' if arguments.activation_failure else 'connection'
+            library = directory / f'{fault}_failure.so'
             subprocess.run([
                 'cc', '-shared', '-fPIC', '-std=c11', '-Wall', '-Wextra', '-Werror',
-                str(Path(__file__).with_name('activation_failure.c')), '-o', str(library),
+                str(Path(__file__).with_name(f'{fault}_failure.c')), '-o', str(library),
             ], check=True)
-            environment = {'LD_AUDIT': str(library), 'ACACIA_JACK_ACTIVATION_FAULTS': '2'}
+            environment = {'LD_AUDIT': str(library), f'ACACIA_JACK_{fault.upper()}_FAULTS': '2' if arguments.activation_failure else '1'}
+            if not arguments.filter:
+                arguments.filter = 'rejected_activations' if arguments.activation_failure else 'failed_connection'
         run_fixture(server, arguments.binary, directory, arguments.filter, arguments.expect_failure, environment)
 
 

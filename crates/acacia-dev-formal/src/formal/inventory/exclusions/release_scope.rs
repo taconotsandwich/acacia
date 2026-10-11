@@ -27,7 +27,7 @@ pub(super) const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         target: "jack_failures",
         target_kind: "test",
         target_class: "integration-test",
-        rationale: "acacia-audio integration target `jack_failures` is excluded from generic correctness evidence because its ignored scenarios require the JACK activation-failure fixture in tests/fixtures/jack/run.py; a default Cargo run executes no assertions.",
+        rationale: "acacia-audio integration target `jack_failures` is excluded from generic correctness evidence because its ignored scenarios require JACK activation-failure or connection-failure injection in tests/fixtures/jack/run.py; a default Cargo run executes no assertions.",
     },
     ExclusionRow {
         package: "acacia-audio",

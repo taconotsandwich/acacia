@@ -90,3 +90,49 @@ fn rejected_activations_release_callbacks_ports_and_allow_duplex_after_restart()
     drop(app);
     assert_released();
 }
+
+#[test]
+#[ignore = "requires the isolated JACK fixture with --connection-failure"]
+fn failed_connection_retires_existing_clients_before_reopening() {
+    assert_eq!(
+        std::env::var("ACACIA_JACK_CONNECTION_FAULTS").as_deref(),
+        Ok("1")
+    );
+    let host = cpal::host_from_id(cpal::HostId::Jack).unwrap();
+    let output = host.default_output_device().unwrap();
+    let config = output.default_output_config().unwrap().config();
+    let (errors, notices) = std::sync::mpsc::channel();
+    let stream = output
+        .build_output_stream(
+            config,
+            |pcm: &mut [f32], _| pcm.fill(0.0),
+            move |error| {
+                let _ = errors.send(error.kind());
+            },
+            None,
+        )
+        .unwrap();
+    let error = output
+        .build_output_stream(config, |_: &mut [f32], _| {}, |_| {}, None)
+        .err()
+        .expect("second stream connection must fail");
+    assert_eq!(error.kind(), cpal::ErrorKind::DeviceNotAvailable);
+    assert_eq!(
+        notices.recv_timeout(Duration::from_secs(3)).unwrap(),
+        cpal::ErrorKind::StreamInvalidated
+    );
+    assert!(!cpal::platform::JackHost::is_available());
+    let closing = cpal::host_from_id(cpal::HostId::Jack).unwrap();
+    assert!(closing.default_output_device().is_none());
+    assert!(closing.default_input_device().is_none());
+    drop(stream);
+    assert_released();
+    let recovered = cpal::host_from_id(cpal::HostId::Jack).unwrap();
+    let stream = recovered
+        .default_output_device()
+        .unwrap()
+        .build_output_stream(config, |_: &mut [f32], _| {}, |_| {}, None)
+        .unwrap();
+    drop(stream);
+    assert_released();
+}
