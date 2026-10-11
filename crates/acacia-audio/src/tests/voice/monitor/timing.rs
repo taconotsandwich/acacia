@@ -6,7 +6,14 @@ mod marker_boundaries;
 #[test]
 fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let monitor = VoiceMonitor::new(&[0.0, 0.005, 0.01], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[0.0, 0.005, 0.01],
+        48_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let (mut producer, stream) = crate::streaming_voice(48_000, 1).unwrap();
     engine
         .apply_command(AudioCommand::PlayStream {
@@ -67,7 +74,8 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
 #[test]
 fn marker_backpressure_is_bounded_without_callback_allocations() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0);
+    let monitor =
+        VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &crate::AudioMemory::default()).unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: VoiceId(1),
@@ -97,7 +105,14 @@ fn marker_backpressure_is_bounded_without_callback_allocations() {
 #[test]
 fn markers_crossed_on_the_last_pitched_stride_arrive_at_the_callback_boundary_once() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let monitor = VoiceMonitor::new(&[0.0, 1.0 / 48_000.0, 2.0 / 48_000.0], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[0.0, 1.0 / 48_000.0, 2.0 / 48_000.0],
+        48_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: VoiceId(1),

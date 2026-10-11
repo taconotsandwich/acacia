@@ -36,7 +36,7 @@ fn set_listener(engine: &mut MixerEngine, index: usize, listener: Option<AudioLi
 }
 
 fn play(engine: &mut MixerEngine, id: u32, samples: &[f32], mut start: VoiceStart) -> VoiceMonitor {
-    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &crate::AudioMemory::default()).unwrap();
     start.monitor = Some(monitor.clone());
     start.spatial = Some(SpatialParams {
         position: Vec3::ZERO,

@@ -83,7 +83,14 @@ fn long_clip_cues_keep_single_frame_precision_with_stream_offsets() {
     let rate = 48_000.0;
     for offset in [0.0, (frame - 2) as f64 / rate] {
         let start = (frame - 2) as f64 / rate - offset;
-        let monitor = VoiceMonitor::from_cues(&cues, rate as u32, start + offset, offset);
+        let monitor = VoiceMonitor::from_cues(
+            &cues,
+            rate as u32,
+            start + offset,
+            offset,
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
         let mut writer = monitor.take_marker_writer().unwrap();
         monitor.record_progress(
             RenderProgress {

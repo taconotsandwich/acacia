@@ -140,13 +140,13 @@ impl AudioState {
             bus: play.bus,
             playback_position: 0,
         };
+        let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0, &self.memory())?;
         let Some(allocation) = self.voice_pool.allocate_reversible(voice) else {
             self.diagnostics.reject_voice();
             return Err(AudioError::NoVoiceSlot);
         };
         let voice_id = allocation.id;
         let time_stretch_format = (format.sample_rate(), format.channels());
-        let monitor = VoiceMonitor::new(&[], format.sample_rate(), 0.0, 0.0);
         let ambisonic_options = ambisonic
             .as_ref()
             .map(|value| std::sync::Mutex::new(value.options));

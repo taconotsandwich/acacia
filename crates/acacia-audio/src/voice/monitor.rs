@@ -63,11 +63,13 @@ struct MonitorData {
     preset_ready: AtomicBool,
     timeline: PlaybackTimeline,
     effect_meters: [crate::mixer::effect_meter::EffectMeter; crate::dsp::chain::MAX_EFFECTS],
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl Default for VoiceMonitor {
     fn default() -> Self {
-        Self::new(&[], 48_000, 0.0, 0.0)
+        Self::new(&[], 48_000, 0.0, 0.0, &crate::AudioMemory::default())
+            .expect("unlimited standalone voice monitor")
     }
 }
 
@@ -84,32 +86,67 @@ impl PartialEq for VoiceMonitor {
 }
 
 impl VoiceMonitor {
-    pub(crate) fn new(markers: &[f32], rate: u32, start: f64, offset: f64) -> Self {
-        Self::from_timeline(PlaybackTimeline::new(markers, rate, start, offset))
-    }
-
-    pub(crate) fn from_cues(cues: &[crate::AudioCue], rate: u32, start: f64, offset: f64) -> Self {
-        Self::from_timeline(PlaybackTimeline::from_frames(
-            cues.iter()
-                .enumerate()
-                .map(|(index, cue)| (cue.frame as f64, index as u32))
-                .collect(),
+    pub(crate) fn new(
+        markers: &[f32],
+        rate: u32,
+        start: f64,
+        offset: f64,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        Self::from_frames(
+            markers.iter().enumerate().map(|(index, position)| {
+                (
+                    (f64::from(*position) * f64::from(rate)).round(),
+                    index as u32,
+                )
+            }),
             rate,
             start,
             offset,
-        ))
+            memory,
+        )
     }
 
-    fn from_timeline(timeline: PlaybackTimeline) -> Self {
-        Self(
+    pub(crate) fn from_cues(
+        cues: &[crate::AudioCue],
+        rate: u32,
+        start: f64,
+        offset: f64,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        Self::from_frames(
+            cues.iter()
+                .enumerate()
+                .map(|(index, cue)| (cue.frame as f64, index as u32)),
+            rate,
+            start,
+            offset,
+            memory,
+        )
+    }
+
+    fn from_frames(
+        positions: impl ExactSizeIterator<Item = (f64, u32)>,
+        rate: u32,
+        start: f64,
+        offset: f64,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            crate::memory::arc_storage_bytes::<MonitorData>() as u64,
+        )?;
+        let timeline = PlaybackTimeline::from_frames(positions, rate, start, offset, memory)?;
+        Ok(Self(
             Arc::new(MonitorData {
                 status: AtomicU64::new(0),
                 preset_ready: AtomicBool::new(true),
                 effect_meters: std::array::from_fn(|_| Default::default()),
                 timeline,
+                _storage: storage,
             }),
             None,
-        )
+        ))
     }
 
     pub(crate) fn effect_meters(
@@ -201,3 +238,7 @@ impl VoiceMonitor {
 #[cfg(test)]
 #[path = "../tests/voice/monitor.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/voice/monitor/storage.rs"]
+mod storage_tests;

@@ -149,7 +149,9 @@ fn a_seek_on_a_plain_stream_reopens_the_decoder_and_reports_clip_seconds() {
         RATE,
         0.0,
         0.0,
-    );
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     play(
         &mut engine,
         &mut set,

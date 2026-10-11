@@ -20,7 +20,8 @@ fn monitored_ramp(
     clip: &Arc<[f32]>,
     start_at: Option<u64>,
 ) -> crate::VoiceMonitor {
-    let monitor = crate::VoiceMonitor::new(&[], 48_000, 0.0, 0.0);
+    let monitor =
+        crate::VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &crate::AudioMemory::default()).unwrap();
     play_ramp(
         mixer,
         clip,

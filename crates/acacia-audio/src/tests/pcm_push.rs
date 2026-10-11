@@ -343,7 +343,11 @@ fn pcm_memory_rejection_does_not_queue_a_voice_and_reclamation_keeps_live_owners
     mixer.drain_reclaims();
     assert!(memory.usage(None).reserved_bytes > bytes);
     audio.reconcile_voices();
-    assert_eq!(memory.usage(None).reserved_bytes, bytes);
+    let monitor_bytes = memory
+        .usage(Some(crate::AudioMemoryCategory::Dsp))
+        .reserved_bytes;
+    assert!(monitor_bytes > 0);
+    assert_eq!(memory.usage(None).reserved_bytes, bytes + monitor_bytes);
     drop(stream);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

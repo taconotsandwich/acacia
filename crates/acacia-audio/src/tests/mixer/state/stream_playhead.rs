@@ -71,7 +71,14 @@ fn pending_jump(mixer: &MixerEngine) -> Option<u64> {
 fn a_replacement_stream_takes_over_behind_the_seek_ramp_and_reports_its_clip_offset() {
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     let clip = ramp_clip(4_800);
-    let monitor = crate::VoiceMonitor::new(&[], STREAM_RATE, 0.0, 0.0);
+    let monitor = crate::VoiceMonitor::new(
+        &[],
+        STREAM_RATE,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let old = play_stream(
         &mut mixer,
         &clip,
@@ -287,7 +294,14 @@ fn a_replacement_for_a_missing_voice_or_with_an_unlooped_outro_goes_back_to_the_
 fn a_replacement_on_a_scheduled_voice_swaps_before_it_starts_without_a_ramp() {
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     let clip = ramp_clip(4_800);
-    let monitor = crate::VoiceMonitor::new(&[], STREAM_RATE, 0.0, 0.0);
+    let monitor = crate::VoiceMonitor::new(
+        &[],
+        STREAM_RATE,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let old = play_stream(
         &mut mixer,
         &clip,

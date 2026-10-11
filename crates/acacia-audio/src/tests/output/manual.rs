@@ -126,7 +126,14 @@ fn a_new_generation_discards_queued_pcm_without_advancing_the_manual_clock() {
 #[test]
 fn manual_completion_and_markers_are_published_before_the_call_returns() {
     let (producer, consumer, sender, control) = bridge(8);
-    let monitor = VoiceMonitor::new(&[2.0 / 48_000.0], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[2.0 / 48_000.0],
+        48_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     play(
         &sender,
         &control,

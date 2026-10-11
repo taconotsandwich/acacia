@@ -195,7 +195,9 @@ fn changing_tempo_maps_each_output_interval_to_the_next_source_position() {
 fn processed_loop_markers_use_audible_source_time_at_fractional_tempo() {
     let mut processor =
         TimePitchProcessor::new(1, 48_000, WINDOW, &crate::AudioMemory::default()).unwrap();
-    let monitor = crate::VoiceMonitor::new(&[0.05], 48_000, 0.0, 0.0);
+    let monitor =
+        crate::VoiceMonitor::new(&[0.05], 48_000, 0.0, 0.0, &crate::AudioMemory::default())
+            .unwrap();
     let mut writer = monitor.take_marker_writer().unwrap();
     let mut output = [0.0];
     let mut rendered = 0u64;

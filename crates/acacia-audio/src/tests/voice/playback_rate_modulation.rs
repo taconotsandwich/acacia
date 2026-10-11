@@ -35,7 +35,14 @@ fn engine(
 ) -> (MixerEngine, VoiceMonitor, Option<StreamingVoiceProducer>) {
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     let data: Arc<[f32]> = (0..8192).map(|frame| (frame as f32 * 0.03).sin()).collect();
-    let monitor = VoiceMonitor::new(&[72.0 / 48_000.0], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[72.0 / 48_000.0],
+        48_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let mut start = VoiceStart {
         playback_rate,
         monitor: Some(monitor.clone()),

@@ -17,7 +17,7 @@ fn start_spatial_voice(
     priority: u8,
     volume: f32,
 ) -> VoiceMonitor {
-    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &crate::AudioMemory::default()).unwrap();
     mixer
         .apply_command(AudioCommand::PlayVoice {
             voice_id: VoiceId(id),

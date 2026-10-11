@@ -169,7 +169,14 @@ fn bridge(
     )
     .unwrap();
     producer.activate();
-    let monitor = VoiceMonitor::new(&[500.0 / rate as f32], rate, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[500.0 / rate as f32],
+        rate,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     sender
         .try_send(RuntimeAudioCommand {
             generation,

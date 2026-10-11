@@ -3,7 +3,27 @@ use std::ops::Range;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-pub(crate) type MarkerWriter = Box<rtrb::Producer<VoiceMarker>>;
+pub(crate) type MarkerWriter = Box<MarkerSender>;
+
+#[derive(Debug)]
+pub(crate) struct MarkerSender {
+    producer: rtrb::Producer<VoiceMarker>,
+    _ring: std::sync::Arc<crate::memory::MemoryReservation>,
+    _storage: crate::memory::MemoryReservation,
+}
+
+impl std::ops::Deref for MarkerSender {
+    type Target = rtrb::Producer<VoiceMarker>;
+    fn deref(&self) -> &Self::Target {
+        &self.producer
+    }
+}
+
+impl std::ops::DerefMut for MarkerSender {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.producer
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VoiceMarker {
@@ -58,12 +78,13 @@ impl RenderProgress {
 }
 
 struct Markers {
-    positions: Box<[(f64, u32)]>,
+    positions: crate::memory::buffer::DspBuffer<(f64, u32)>,
     sample_rate: f64,
-    writer: crate::transport::Mailbox<rtrb::Producer<VoiceMarker>>,
+    writer: crate::transport::Mailbox<MarkerSender>,
     receiver: Mutex<rtrb::Consumer<VoiceMarker>>,
     dropped: AtomicU64,
     started: AtomicBool,
+    _ring: std::sync::Arc<crate::memory::MemoryReservation>,
 }
 
 pub(super) struct PlaybackTimeline {
@@ -75,51 +96,55 @@ pub(super) struct PlaybackTimeline {
 }
 
 impl PlaybackTimeline {
-    pub(super) fn new(positions: &[f32], rate: u32, start: f64, offset: f64) -> Self {
-        Self::from_frames(
-            positions
-                .iter()
-                .enumerate()
-                .map(|(index, position)| {
-                    (
-                        (f64::from(*position) * f64::from(rate)).round(),
-                        index as u32,
-                    )
-                })
-                .collect(),
-            rate,
-            start,
-            offset,
-        )
-    }
-
     pub(super) fn from_frames(
-        mut positions: Vec<(f64, u32)>,
+        mut frames: impl ExactSizeIterator<Item = (f64, u32)>,
         rate: u32,
         start: f64,
         offset: f64,
-    ) -> Self {
-        let markers = (!positions.is_empty()).then(|| {
-            positions.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-            let (sender, receiver) = rtrb::RingBuffer::new((positions.len() * 4).clamp(64, 4096));
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        let mut positions =
+            crate::memory::buffer::DspBuffer::try_from_fn(frames.len(), memory, |_| {
+                Ok(frames.next().expect("counted marker position"))
+            })?;
+        let markers = if positions.is_empty() {
+            None
+        } else {
+            positions.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let capacity = positions.len().saturating_mul(4).clamp(64, 4096);
+            let ring_bytes = capacity * size_of::<VoiceMarker>()
+                + crate::memory::arc_storage_bytes::<rtrb::RingBuffer<VoiceMarker>>()
+                + crate::memory::arc_storage_bytes::<crate::memory::MemoryReservation>();
+            let ring = memory.reserve(crate::AudioMemoryCategory::Dsp, ring_bytes as u64)?;
+            let storage = memory.reserve(
+                crate::AudioMemoryCategory::Dsp,
+                size_of::<MarkerSender>() as u64,
+            )?;
+            let ring = std::sync::Arc::new(ring);
+            let (sender, receiver) = rtrb::RingBuffer::new(capacity);
             let writer = crate::transport::Mailbox::default();
-            writer.put(Box::new(sender));
-            Markers {
-                positions: positions.into_boxed_slice(),
+            writer.put(Box::new(MarkerSender {
+                producer: sender,
+                _ring: std::sync::Arc::clone(&ring),
+                _storage: storage,
+            }));
+            Some(Markers {
+                positions,
                 sample_rate: f64::from(rate),
                 writer,
                 receiver: Mutex::new(receiver),
                 dropped: AtomicU64::new(0),
                 started: AtomicBool::new(false),
-            }
-        });
-        Self {
+                _ring: ring,
+            })
+        };
+        Ok(Self {
             position: AtomicU64::new(start.to_bits()),
             played: AtomicU64::new(0),
             sustaining: AtomicBool::new(false),
             offset: AtomicU64::new(offset.to_bits()),
             markers,
-        }
+        })
     }
 
     fn offset(&self) -> f64 {

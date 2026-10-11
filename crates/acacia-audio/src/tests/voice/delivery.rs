@@ -11,7 +11,14 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
     let mut mixer = MixerEngine::new_from_config(&config);
     let delivery = DeliveryQueue::default();
     mixer.defer_publications(delivery.clone());
-    let monitor = VoiceMonitor::new(&[0.0, 4.0 / 48_000.0], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[0.0, 4.0 / 48_000.0],
+        48_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     mixer
         .apply_command(AudioCommand::PlayVoice {
             voice_id: VoiceId(1),
@@ -57,7 +64,8 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
 
 #[test]
 fn retirement_stops_queued_voices_and_discards_unheard_markers() {
-    let mut monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0);
+    let mut monitor =
+        VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &crate::AudioMemory::default()).unwrap();
     let public = monitor.clone();
     let delivery = DeliveryQueue::default();
     monitor.route_delivery(delivery.clone());

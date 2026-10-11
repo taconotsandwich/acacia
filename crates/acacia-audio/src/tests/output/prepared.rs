@@ -109,7 +109,14 @@ pub(super) fn play(
 #[test]
 fn consumer_copies_prepared_pitch_conversion_and_delivers_completion_after_consumption() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
-    let monitor = VoiceMonitor::new(&[0.0, 4.0 / 24_000.0], 24_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[0.0, 4.0 / 24_000.0],
+        24_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     play(
         &sender,
         &control,
@@ -311,7 +318,14 @@ fn stream_playback_cursor_holds_during_starvation_and_tracks_partial_blocks() {
 #[test]
 fn buffer_position_and_markers_follow_copied_pcm_even_when_a_rendered_block_is_late() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
-    let monitor = VoiceMonitor::new(&[0.0, 12.0 / 48_000.0], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[0.0, 12.0 / 48_000.0],
+        48_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     play(
         &sender,
         &control,

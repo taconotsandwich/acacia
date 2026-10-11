@@ -34,7 +34,14 @@ fn start(options: TimeStretchOptions, monitor: &VoiceMonitor) -> VoiceStart {
 fn tempo_changes_duration_and_transposition_changes_pitch_in_the_mixer() {
     for (tempo, transpose, playback) in [(0.5, 12.0, 1.0), (1.5, -12.0, 1.0), (1.0, 7.0, 1.5)] {
         let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-        let monitor = VoiceMonitor::new(&[0.0, 0.1], 48_000, 0.0, 0.0);
+        let monitor = VoiceMonitor::new(
+            &[0.0, 0.1],
+            48_000,
+            0.0,
+            0.0,
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
         let mut start = start(options(tempo, transpose), &monitor);
         start.playback_rate = playback;
         let clip = tone(12_000, 440.0);
@@ -75,7 +82,9 @@ fn loop_markers_follow_emitted_source_time_instead_of_fft_lookahead() {
         48_000,
         0.0,
         0.0,
-    );
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let mut start = start(options(1.25, 7.0), &monitor);
     start.looping = true;
     start.loop_region = Some(1000..2000);
@@ -103,7 +112,14 @@ fn loop_markers_follow_emitted_source_time_instead_of_fft_lookahead() {
 #[test]
 fn seek_discards_processed_lookahead_and_rearms_source_markers() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let monitor = VoiceMonitor::new(&[0.0, 10_000.0 / 48_000.0], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[0.0, 10_000.0 / 48_000.0],
+        48_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     play_ramp(
         &mut engine,
         &tone(48_000, 440.0),
@@ -128,7 +144,7 @@ fn seek_discards_processed_lookahead_and_rearms_source_markers() {
 fn pcm_stream_cursor_tracks_playback_while_the_processor_reads_ahead() {
     let clip = tone(4000, 440.0);
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &crate::AudioMemory::default()).unwrap();
     let (mut producer, consumer) = streaming_voice(48_000, 1).unwrap();
     let feed = consumer.monitor();
     producer.write_interleaved(&clip);
@@ -195,7 +211,7 @@ fn a_stream_flush_discards_old_processed_pcm_and_publishes_the_new_generation() 
 #[test]
 fn live_rates_reuse_analysis_without_allocating_or_rewinding() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &crate::AudioMemory::default()).unwrap();
     play_ramp(
         &mut engine,
         &tone(48_000, 440.0),
@@ -231,7 +247,14 @@ fn device_delivery_publishes_only_consumed_processed_audio() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
     let delivery = DeliveryQueue::default();
     engine.defer_publications(delivery.clone());
-    let monitor = VoiceMonitor::new(&[0.0, 80.0 / 48_000.0], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[0.0, 80.0 / 48_000.0],
+        48_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let (mut producer, consumer) = streaming_voice(48_000, 1).unwrap();
     let feed = consumer.monitor();
     producer.write_interleaved(&tone(4000, 440.0));
@@ -265,7 +288,14 @@ fn device_delivery_publishes_only_consumed_processed_audio() {
 #[test]
 fn replacing_a_processed_stream_retires_its_routes_and_rebases_its_timeline() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let monitor = VoiceMonitor::new(&[2_000.0 / 48_000.0], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[2_000.0 / 48_000.0],
+        48_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let old = play_stream(
         &mut engine,
         &tone(4800, 440.0),
@@ -299,7 +329,14 @@ fn key_off_drains_processed_loop_audio_before_its_stream_release() {
     tail.finish();
     let public_tail = release.monitor();
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let monitor = VoiceMonitor::new(&[2000.0 / 48_000.0], 48_000, 1000.0 / 48_000.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[2000.0 / 48_000.0],
+        48_000,
+        1000.0 / 48_000.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let mut start = start(options(0.5, 7.0), &monitor);
     start.looping = true;
     start.start_frame = 1000;
@@ -329,7 +366,14 @@ fn key_off_drains_processed_loop_audio_before_its_stream_release() {
 #[test]
 fn enabling_a_buffered_loop_after_prefetch_reached_eof_keeps_the_voice_alive() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let monitor = VoiceMonitor::new(&[0.0, 250.0 / 48_000.0], 48_000, 0.0, 0.0);
+    let monitor = VoiceMonitor::new(
+        &[0.0, 250.0 / 48_000.0],
+        48_000,
+        0.0,
+        0.0,
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     play_ramp(
         &mut engine,
         &tone(500, 440.0),

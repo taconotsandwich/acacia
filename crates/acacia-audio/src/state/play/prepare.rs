@@ -230,11 +230,6 @@ impl AudioState {
             StartSource::Midi(bank, ..) => self.banks.admit(bank.samples())?,
             _ => {}
         }
-        let Some(allocation) = self.voice_pool.allocate_reversible(voice) else {
-            self.diagnostics.reject_voice();
-            return Err(AudioError::NoVoiceSlot);
-        };
-        let voice_id = allocation.id;
         let start_seconds = start_frame as f64 / f64::from(sample_rate);
         let offset = if source
             .clip()
@@ -246,14 +241,26 @@ impl AudioState {
             0.0
         };
         let monitor = match cue_markers {
-            Some(cues) => crate::VoiceMonitor::from_cues(cues, sample_rate, start_seconds, offset),
+            Some(cues) => crate::VoiceMonitor::from_cues(
+                cues,
+                sample_rate,
+                start_seconds,
+                offset,
+                &self.memory(),
+            ),
             None => crate::VoiceMonitor::new(
                 &options.marker_positions,
                 sample_rate,
                 start_seconds,
                 offset,
+                &self.memory(),
             ),
+        }?;
+        let Some(allocation) = self.voice_pool.allocate_reversible(voice) else {
+            self.diagnostics.reject_voice();
+            return Err(AudioError::NoVoiceSlot);
         };
+        let voice_id = allocation.id;
         let mut tracked = TrackedVoice {
             #[cfg(feature = "convolution")]
             preset_load: Default::default(),
