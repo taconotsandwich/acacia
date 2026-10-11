@@ -1,24 +1,28 @@
 use std::{
-    fs, io,
+    env, fs, io,
     path::{Component, Path, PathBuf},
     process::{Command, Output},
 };
 
 use acacia_engine_identity::{capture, ENGINE_IDENTITY_ENV, ENGINE_IDENTITY_FILE};
 use cargo_metadata::Metadata;
+use sha2::{Digest, Sha256};
 
 use super::lockfile::Lockfile;
 
-// The verifier's exclusive FeatureCoverage resource owns this cache. Ordinary
-// Cargo steps never use it; only the independent source copy is disposable.
+// Feature coverage checks share this cache, one at a time per checkout under
+// the snapshot lock. Ordinary Cargo steps never use it; only the source copy
+// is disposable.
 pub(crate) const TARGET_DIR: &str = "target/acacia-dev/feature-coverage";
+const LOCK_FILE: &str = "target/acacia-dev/feature-coverage.lock";
 
 pub(crate) struct SourceSnapshot {
-    directory: tempfile::TempDir,
     source: PathBuf,
     target: PathBuf,
     lockfile: Lockfile,
     identity: Option<String>,
+    // Released after `drop` has removed the source copy.
+    _lock: fs::File,
 }
 
 impl SourceSnapshot {
@@ -26,26 +30,40 @@ impl SourceSnapshot {
         root: &Path,
         mut run: impl FnMut(&mut Command) -> io::Result<Output>,
     ) -> Result<Self, String> {
-        let directory = tempfile::Builder::new()
-            .prefix("acacia-feature-coverage-")
-            .tempdir()
-            .map_err(|error| format!("create disposable feature workspace: {error}"))?;
         let caller = root.canonicalize().map_err(|error| error.to_string())?;
-        let temporary = directory
-            .path()
+        let temporary = env::temp_dir()
             .canonicalize()
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| format!("resolve TMPDIR: {error}"))?;
         if temporary.starts_with(&caller) {
             return Err("disposable feature workspace must be outside caller sources; choose an external TMPDIR".to_owned());
         }
-        let source = directory.path().join("source");
-        fs::create_dir(&source).map_err(|error| error.to_string())?;
+        let lockfile = Lockfile::read(root)?;
+        // Cargo records a file that a crate reads from outside its package,
+        // such as an `include!` of a workspace file, by its absolute path. A
+        // new copy path per check would make every such crate dirty, so each
+        // checkout keeps one path, and its checks take turns.
+        let source = source_path(&temporary, &caller);
+        let lock = caller.join(LOCK_FILE);
+        let lock = fs::create_dir_all(lock.parent().expect("lock file has a parent"))
+            .and_then(|()| {
+                fs::OpenOptions::new()
+                    .create(true)
+                    .truncate(false)
+                    .write(true)
+                    .open(&lock)
+            })
+            .and_then(|file| file.lock().map(|()| file))
+            .map_err(|error| format!("lock {}: {error}", lock.display()))?;
+        // A check that was killed leaves its copy behind.
+        remove(&source)?;
+        fs::create_dir(&source)
+            .map_err(|error| format!("create disposable feature workspace: {error}"))?;
         let mut snapshot = Self {
-            directory,
             source,
             target: caller.join(TARGET_DIR),
-            lockfile: Lockfile::read(root)?,
+            lockfile,
             identity: None,
+            _lock: lock,
         };
         let paths = crate::git_source_files::enumerate(
             root,
@@ -61,7 +79,7 @@ impl SourceSnapshot {
         // Export the caller's Git identity before Cargo sees sources without
         // .git. Generic fixture workspaces have no engine identity package.
         // Without .git the identity build script would watch this snapshot's
-        // stamp, a new path for every check, and rerun with all its
+        // stamp, which every check writes anew, and rerun with all its
         // dependents each time; the environment value stays equal instead.
         if snapshot
             .source
@@ -185,9 +203,7 @@ impl SourceSnapshot {
     }
 
     pub(crate) fn close(self) -> Result<(), String> {
-        self.directory
-            .close()
-            .map_err(|error| format!("remove disposable feature workspace: {error}"))
+        remove(&self.source)
     }
 
     pub(crate) fn finish(self, succeeded: bool) -> Result<(), String> {
@@ -195,6 +211,32 @@ impl SourceSnapshot {
             Lockfile::read(&self.source)?.require_subset_of(&self.lockfile)?;
         }
         self.close()
+    }
+}
+
+impl Drop for SourceSnapshot {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.source);
+    }
+}
+
+/// The one source copy path of a caller checkout.
+fn source_path(temporary: &Path, caller: &Path) -> PathBuf {
+    let digest = Sha256::digest(caller.as_os_str().as_encoded_bytes());
+    let key = digest[..8]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    temporary.join(format!("acacia-feature-coverage-{key}"))
+}
+
+fn remove(source: &Path) -> Result<(), String> {
+    match fs::remove_dir_all(source) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(format!(
+            "remove disposable feature workspace {}: {error}",
+            source.display()
+        )),
+        _ => Ok(()),
     }
 }
 

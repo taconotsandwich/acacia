@@ -99,7 +99,7 @@ fn actual_no_dev_deps_exposes_a_masked_library_error_without_touching_the_caller
     let manifest = fs::read(root.path().join("subject/Cargo.toml")).unwrap();
     let lock = fs::read(root.path().join("Cargo.lock")).unwrap();
     let snapshot = snapshot(root.path());
-    let disposable = snapshot.directory.path().to_owned();
+    let disposable = snapshot.source.clone();
     let output = hack(&snapshot);
     assert!(!output.status.success());
     assert!(
@@ -154,7 +154,7 @@ fn unpublished_featureless_library_gets_a_real_baseline_and_private_target_direc
             }),
             "{log}"
         );
-        let disposable = snapshot.directory.path().to_owned();
+        let disposable = snapshot.source.clone();
         snapshot.finish(true).unwrap();
         assert!(!disposable.exists());
         assert!(private_target.exists());
@@ -179,30 +179,80 @@ fn unpublished_featureless_library_gets_a_real_baseline_and_private_target_direc
 }
 
 #[test]
-fn simultaneous_snapshots_copy_dirty_and_untracked_bytes_without_shared_manifests() {
+fn snapshots_of_one_checkout_take_turns_on_one_path_and_copy_dirty_bytes() {
     let root = fixture(false);
+    let source = source_path(
+        &env::temp_dir().canonicalize().unwrap(),
+        &root.path().canonicalize().unwrap(),
+    );
+    write(&source, "stale/file", "left by a killed check");
     let first = snapshot(root.path());
-    write(root.path(), "subject/src/lib.rs", "pub fn changed() {}\n");
-    let second = snapshot(root.path());
+    assert_eq!(first.source, source);
+    assert!(!source.join("stale").exists());
     write(
         &first.source,
         "subject/Cargo.toml",
         "rewritten by cargo-hack\n",
     );
-    assert!(fs::read_to_string(second.source.join("subject/Cargo.toml"))
+    assert!(fs::read_to_string(root.path().join("subject/Cargo.toml"))
         .unwrap()
         .contains("dev-dependencies"));
-    assert!(fs::read_to_string(root.path().join("subject/Cargo.toml"))
+    let contender = fs::OpenOptions::new()
+        .write(true)
+        .open(root.path().join(LOCK_FILE))
+        .unwrap();
+    assert!(matches!(
+        contender.try_lock(),
+        Err(fs::TryLockError::WouldBlock)
+    ));
+    first.close().unwrap();
+    assert!(!source.exists());
+    // Another test's child can hold the lock between its fork and exec, so
+    // wait for it rather than try once.
+    contender.lock().unwrap();
+    contender.unlock().unwrap();
+
+    write(root.path(), "subject/src/lib.rs", "pub fn changed() {}\n");
+    let second = snapshot(root.path());
+    assert_eq!(second.source, source);
+    assert!(fs::read_to_string(second.source.join("subject/Cargo.toml"))
         .unwrap()
         .contains("dev-dependencies"));
     assert_eq!(
         fs::read_to_string(second.source.join("subject/src/lib.rs")).unwrap(),
         "pub fn changed() {}\n"
     );
-    assert_ne!(first.directory.path(), second.directory.path());
-    assert_eq!(first.target, second.target);
     let other_workspace = fixture(false);
-    assert_ne!(first.target, snapshot(other_workspace.path()).target);
+    let other = snapshot(other_workspace.path());
+    assert_ne!(second.source, other.source);
+    assert_ne!(second.target, other.target);
+}
+
+#[test]
+fn a_file_included_from_outside_its_package_stays_fresh_across_snapshots() {
+    let root = fixture(false);
+    write(root.path(), "shared/value.rs", "1\n");
+    write(
+        root.path(),
+        "subject/src/lib.rs",
+        "pub const VALUE: u32 = include!(\"../../shared/value.rs\");\n",
+    );
+    // Cargo records the included file by its absolute path inside the copy.
+    for round in 0..2 {
+        let snapshot = snapshot(root.path());
+        let output = hack(&snapshot);
+        let log = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{log}");
+        assert!(
+            log.contains(if round == 0 {
+                "Checking subject"
+            } else {
+                "Fresh subject"
+            }),
+            "{log}"
+        );
+        snapshot.finish(true).unwrap();
+    }
 }
 
 #[test]
@@ -211,11 +261,7 @@ fn preparation_failure_cleans_up_the_snapshot() {
     let mut disposable = None;
     let result = SourceSnapshot::prepare(root.path(), |command| {
         if command.get_program() == "cargo" {
-            disposable = command
-                .get_current_dir()
-                .unwrap()
-                .parent()
-                .map(Path::to_path_buf);
+            disposable = command.get_current_dir().map(Path::to_path_buf);
             return Err(io::Error::other("injected metadata failure"));
         }
         command.output()
@@ -228,7 +274,7 @@ fn preparation_failure_cleans_up_the_snapshot() {
 fn successful_checks_cannot_upgrade_the_copied_lockfile() {
     let root = fixture(false);
     let snapshot = snapshot(root.path());
-    let disposable = snapshot.directory.path().to_owned();
+    let disposable = snapshot.source.clone();
     let lock = fs::read_to_string(snapshot.source.join("Cargo.lock")).unwrap();
     write(
         &snapshot.source,

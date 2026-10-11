@@ -12,7 +12,7 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
     let expected = capture::from_source_with(root, Command::output).unwrap();
     let original_lock = fs::read(root.join("Cargo.lock")).unwrap();
     let original_stamp = fs::read(root.join(ENGINE_IDENTITY_FILE)).ok();
-    // Reuse the Cargo target after the previous source snapshot has been deleted.
+    // Reuse the Cargo target after the previous source copy has been removed.
     for round in 0..2 {
         let snapshot = snapshot(root);
         assert!(!snapshot.source.join(".git").exists());
@@ -40,7 +40,7 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{stderr}");
         if round == 1 {
-            // The second snapshot lives at a new path. The identity reaches
+            // The second snapshot writes its stamp anew. The identity reaches
             // the build script through the environment, which is unchanged,
             // so neither the script nor the crate runs again.
             let rebuilt = stderr.lines().map(str::trim_start).any(|line| {
@@ -85,7 +85,7 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
             }),
             "no build-script output carries the caller identity {expected}: {outputs:?}"
         );
-        let disposable = snapshot.directory.path().to_owned();
+        let disposable = snapshot.source.clone();
         snapshot.finish(true).unwrap();
         assert!(!disposable.exists());
         assert_eq!(fs::read(root.join("Cargo.lock")).unwrap(), original_lock);
