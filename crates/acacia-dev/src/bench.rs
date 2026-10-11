@@ -33,7 +33,7 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
     };
     let import_fixture_worker = if software_adapter_policy == GraphicsSoftwareAdapterPolicy::Require
     {
-        Some(super::import_artifacts::build_import_fixture_worker(&root)?)
+        Some(crate::fixtures::IMPORT_WORKER.build(&root)?)
     } else {
         None
     };

@@ -23,42 +23,8 @@ pub(crate) const IMPORT_FIXTURE_WORKER_BUILD_ARGS: &[&str] = &[
     "import-worker-fixtures",
 ];
 
-const IMPORT_FIXTURE_WORKER_ARTIFACT: CargoArtifactSelector<'static> = CargoArtifactSelector {
-    label: "sample inspection import fixture worker",
-    target_names: &["acacia-import-worker"],
-    target_kind: "bin",
-    test_profile: false,
-};
-
 const CORECLR_FIXTURE_LABEL: &str = "CoreCLR import fixture worker";
 const BUILD_FIXTURE_LABEL: &str = "acacia-build import fixture worker";
-
-pub(crate) fn build_import_fixture_worker(root: &Path) -> Result<PathBuf, String> {
-    let mut command = Command::new("cargo");
-    command
-        .current_dir(root)
-        .args(IMPORT_FIXTURE_WORKER_BUILD_ARGS)
-        .arg("--message-format=json-render-diagnostics");
-    let workers = capture_cargo_artifacts(
-        IMPORT_FIXTURE_WORKER_ARTIFACT.label,
-        &IMPORT_FIXTURE_WORKER_ARTIFACT,
-        &mut command,
-    )?;
-    if workers.len() != 1 {
-        return Err(format!(
-            "sample inspection import fixture worker build reported {} executables",
-            workers.len()
-        ));
-    }
-    let worker = workers.into_iter().next().expect("length checked");
-    confirm_staged_worker("sample inspection import fixture worker", &worker)?;
-    fs::canonicalize(&worker).map_err(|error| {
-        format!(
-            "resolve import fixture worker {}: {error}",
-            worker.display()
-        )
-    })
-}
 
 // The product resolves the worker only as a sibling of the running host
 // executable, so every CoreCLR libtest host needs its own staged copy.

@@ -152,7 +152,8 @@ impl Fixture {
         args
     }
 
-    fn build(&self, root: &Path) -> Result<PathBuf, String> {
+    /// Builds the row in [`FIXTURE_TARGET`] and returns its canonical executable.
+    pub(crate) fn build(&self, root: &Path) -> Result<PathBuf, String> {
         let label = self.executable.label;
         let mut command = Command::new("cargo");
         command
