@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Fails when an authored source file passes 640 lines. A source file is one
+# tracked or untracked (and not ignored) with a .rs, .cs, .slint, .wgsl, .h or
+# .sh extension, or named justfile, Justfile or pre-commit. Vendored code and
+# generated bindings are exempt. Files that predate the cap are frozen at their
+# exact count in .config/line-cap.tsv.
+set -euo pipefail
+
+if [ "$#" -ne 0 ]; then
+    echo "usage: just check line-cap" >&2
+    exit 2
+fi
+cd "$(dirname "$0")/../.."
+export LC_ALL=C
+
+git ls-files -z --cached --others --exclude-standard | tr '\0' '\n' | sort -u |
+    while IFS= read -r path; do
+        case $path in
+        third_party/* | bindings/output/acacia.h | bindings/output/ffi_retain.rs | \
+            bindings/output/ffi_types.rs | dotnet/Acacia/Engine/FfiTypes.g.cs | \
+            dotnet/Acacia/Engine/NativeMethods.g.cs | dotnet/Acacia/Engine/UI/UiAbi.g.cs)
+            continue ;;
+        justfile | */justfile | Justfile | */Justfile | pre-commit | */pre-commit) ;;
+        *.rs | *.cs | *.slint | *.wgsl | *.h | *.sh) ;;
+        *) continue ;;
+        esac
+        if [ -f "$path" ]; then
+            printf '%s\n' "$path"
+        fi
+    done |
+    awk -v cap=640 -v table=.config/line-cap.tsv '
+        function violation(message) {
+            print message > "/dev/stderr"
+            violations++
+        }
+        function fail(message) {
+            print message > "/dev/stderr"
+            failed = 1
+            exit 2
+        }
+        BEGIN {
+            while ((status = (getline row < table)) > 0) {
+                if (row ~ /^#/) continue
+                if (split(row, field, "\t") != 2 || field[2] !~ /^[0-9]+$/)
+                    fail(table ": malformed row: " row)
+                if (entries > 0 && field[1] <= order[entries])
+                    fail(table ": " field[1] " must sort after " order[entries])
+                order[++entries] = field[1]
+                recorded[field[1]] = field[2] + 0
+            }
+            if (status < 0) fail("read " table ": failed")
+            close(table)
+        }
+        {
+            lines = 0
+            while ((status = (getline line < $0)) > 0) lines++
+            if (status < 0) fail("read " $0 ": failed")
+            close($0)
+            if ($0 in recorded) {
+                seen[$0] = 1
+                if (lines <= cap)
+                    violation($0 ": " lines " lines is within the " cap "-line cap; delete its stale row in " table)
+                else if (lines != recorded[$0])
+                    violation($0 ": " lines " lines no longer match the recorded " recorded[$0] "; split it under the " cap "-line cap or update its count in " table)
+            } else if (lines > cap) {
+                violation($0 ": " lines " lines exceed the " cap "-line cap; split the file")
+            }
+        }
+        END {
+            if (failed) exit 2
+            for (entry = 1; entry <= entries; entry++)
+                if (!(order[entry] in seen))
+                    violation(order[entry] ": no longer present; delete its stale row in " table)
+            if (violations) {
+                print violations " line-cap violation(s)" > "/dev/stderr"
+                exit 1
+            }
+            print "line cap: all authored source files respect the " cap "-line cap"
+        }
+    '

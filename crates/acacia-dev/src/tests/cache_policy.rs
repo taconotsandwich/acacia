@@ -42,10 +42,7 @@ fn formatter_linter_and_source_inventory_gates_never_reuse_passes() {
     );
 
     for (id, expected) in [
-        (
-            "fast.line-cap",
-            &["cargo", "run", "-p", "acacia-dev", "--", "check", "line-cap"][..],
-        ),
+        ("fast.line-cap", &["just", "check", "line-cap"][..]),
         ("fast.unsafe-budget", &["just", "unsafe-budget"]),
         (
             "fast.complexity",

@@ -34,7 +34,6 @@ mod git_source_files;
 mod import_artifacts;
 mod inspect;
 mod kani;
-mod line_cap;
 mod managed_artifacts;
 mod managed_contract;
 mod miri;

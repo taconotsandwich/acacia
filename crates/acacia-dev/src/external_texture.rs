@@ -30,7 +30,7 @@ const FORBIDDEN_IDENTIFIERS: [&str; 3] = [
 // exemption safe. Only the `ExternalTexture*` family is excused here -- the
 // unambiguously wgpu and WGSL spellings below stay forbidden everywhere.
 //
-// A ratchet like the line-cap table: a crate that stops using the name must
+// A ratchet like .config/line-cap.tsv: a crate that stops using the name must
 // lose its entry, or the gate fails. Keep sorted.
 const UNRELATED_CRATES: [&str; 3] = [
     "crates/acacia-fbx/",

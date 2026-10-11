@@ -8,7 +8,7 @@ fast-rustfmt:
 [group("fast"), group("general")]
 [metadata("id=fast.line-cap", "timeout=900", "host=unix-desktop")]
 fast-line-cap:
-    cargo run -p acacia-dev -- check line-cap
+    just check line-cap
 
 # unsafe keyword budget check
 [group("fast"), group("general")]

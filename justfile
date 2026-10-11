@@ -20,8 +20,9 @@ check *args:
     #!/bin/sh
     set -eu
     case "${1-}" in
-    actions | bindgen | complexity | line-cap | nativeaot | toolchain)
+    actions | bindgen | complexity | nativeaot | toolchain)
         exec cargo run --quiet -p acacia-dev -- check "$@" ;;
+    line-cap) shift; exec {{ quote(justfile_directory() / ".config/just/line-cap") }} "$@" ;;
     tiers) shift; set -- tiers "$@" ;;
     mac | linux) platform=$1; shift; set -- check general "$platform" "$@" ;;
     "" | -*) set -- check fast "$@" ;;
