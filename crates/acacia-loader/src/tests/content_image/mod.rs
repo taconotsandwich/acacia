@@ -1,3 +1,5 @@
+use alloc::vec;
+
 use super::*;
 use crate::binary_manifest::{GraphicsManifest, GraphicsPreference, SoftwareAdapterPolicy};
 

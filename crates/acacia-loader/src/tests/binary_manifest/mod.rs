@@ -1,3 +1,5 @@
+use alloc::vec;
+
 use super::*;
 
 fn full_manifest() -> RuntimeManifest {
