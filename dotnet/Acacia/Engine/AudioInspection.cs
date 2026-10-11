@@ -100,7 +100,7 @@ public sealed record AudioVoiceInspection(
     uint Id, uint Bus, float Volume, float PlaybackRate, float Pan, byte Priority,
     AudioVoiceStatus Status, bool Looping, AudioLoopRegion? LoopRegion,
     AudioListenerSelection Listeners, IReadOnlyList<AudioVoiceSend> Sends,
-    IReadOnlyList<AudioEffectInspection> Effects, IReadOnlyList<AudioGraphInterfacePin>? GraphInputs);
+    IReadOnlyList<AudioEffectInspection> Effects, IReadOnlyList<AudioGraphInterfacePin>? GraphInputs, ulong? GraphId);
 public sealed record AudioBusInspection(
     uint Id, string Path, uint? Parent, uint? Vca, float Volume, bool Muted, bool Soloed, bool Paused,
     AudioMeterInspection Meter, AudioBusCpuCost Cost, IReadOnlyList<AudioVoiceSend> Sends,

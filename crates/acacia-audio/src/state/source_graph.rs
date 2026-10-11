@@ -2,6 +2,18 @@ use super::AudioState;
 use crate::{AudioError, GraphValue, VoiceId};
 
 impl AudioState {
+    pub(crate) fn send_graph_edit(
+        &mut self,
+        voice: VoiceId,
+        graph_id: u64,
+        name: &str,
+        value: Option<GraphValue>,
+        at: u64,
+    ) -> Result<(), AudioError> {
+        self.graph_control(voice)?
+            .send(Some(graph_id), name, value, at)
+    }
+
     /// Prepare a fresh graph away from the callback and crossfade at an output
     /// clock sample (zero/past means the next rendered sample). Channels and
     /// sample rate must match. The voice retains routing, spatialization and
@@ -82,13 +94,13 @@ impl AudioState {
         value: GraphValue,
         at: u64,
     ) -> Result<(), AudioError> {
-        self.graph_control(voice)?.send(name, Some(value), at)
+        self.graph_control(voice)?.send(None, name, Some(value), at)
     }
 
     /// Pulse a trigger input at an output-clock sample. At most one pulse per
     /// input per sample is represented; same-sample pulses coalesce.
     pub fn trigger_graph(&mut self, voice: VoiceId, name: &str, at: u64) -> Result<(), AudioError> {
-        self.graph_control(voice)?.send(name, None, at)
+        self.graph_control(voice)?.send(None, name, None, at)
     }
 
     fn graph_control(

@@ -147,24 +147,28 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
         Tempo { bpm: 120.0 },
         GraphValue {
             voice: VoiceId(7),
+            graph_id: u64::MAX - 2,
             name: "value".into(),
             value: crate::GraphValue::Float(0.5),
             at: u64::MAX,
         },
         GraphValue {
             voice: VoiceId(7),
+            graph_id: u64::MAX - 2,
             name: "value".into(),
             value: crate::GraphValue::Integer(3),
             at: u64::MAX,
         },
         GraphValue {
             voice: VoiceId(7),
+            graph_id: u64::MAX - 2,
             name: "value".into(),
             value: crate::GraphValue::Boolean(true),
             at: u64::MAX,
         },
         GraphTrigger {
             voice: VoiceId(7),
+            graph_id: u64::MAX - 2,
             name: "trigger".into(),
             at: u64::MAX,
         },

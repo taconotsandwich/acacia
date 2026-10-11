@@ -9,6 +9,7 @@ impl AudioState {
             .iter()
             .filter_map(|voice| {
                 let tracked = self.tracked_voices.get(&voice.id)?;
+                let graph = tracked.graph.as_ref().map(|graph| graph.inspection());
                 let effects = tracked
                     .effect_order
                     .slots()
@@ -49,7 +50,8 @@ impl AudioState {
                     ),
                     sends: tracked.sends.iter().flatten().copied().collect(),
                     effects,
-                    graph_inputs: tracked.graph.as_ref().map(|graph| graph.inputs().to_vec()),
+                    graph_inputs: graph.map(|(_, inputs)| inputs.to_vec()),
+                    graph_id: graph.map(|(id, _)| id),
                 })
             })
             .collect();

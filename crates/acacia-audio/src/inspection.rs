@@ -85,6 +85,8 @@ pub struct AudioVoiceInspection {
     /// In processing order; the slot remains the handle's identity.
     pub effects: Vec<AudioEffectInspection>,
     pub graph_inputs: Option<Vec<crate::GraphInterfacePin>>,
+    /// Identifies the graph accepting controls, including an accepted replacement.
+    pub graph_id: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

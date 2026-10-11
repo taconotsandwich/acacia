@@ -11,12 +11,16 @@ pub(crate) struct VoiceGraphControl {
 }
 
 impl VoiceGraphControl {
-    pub(crate) fn inputs(&self) -> &[crate::GraphInterfacePin] {
+    fn selected(&self) -> &GraphControl {
         self.pending
             .as_ref()
             .filter(|_| self.state() != GraphReplacementState::Rejected)
             .unwrap_or(&self.active)
-            .inputs()
+    }
+
+    pub(crate) fn inspection(&self) -> (u64, &[crate::GraphInterfacePin]) {
+        let selected = self.selected();
+        (selected.id, selected.inputs())
     }
 
     pub(crate) fn new(active: GraphControl, channels: usize) -> Self {
@@ -68,14 +72,19 @@ impl VoiceGraphControl {
 
     pub(crate) fn send(
         &mut self,
+        identity: Option<u64>,
         name: &str,
         value: Option<GraphValue>,
         at: u64,
     ) -> Result<(), AudioError> {
         self.resolve();
-        self.pending
-            .as_mut()
-            .unwrap_or(&mut self.active)
-            .send(name, value, at)
+        let target = self.pending.as_mut().unwrap_or(&mut self.active);
+        if identity.is_some_and(|id| id != target.id) {
+            return Err(AudioError::InvalidParameter {
+                name: "live update graph",
+                reason: "graph was replaced; inspect its identity again",
+            });
+        }
+        target.send(name, value, at)
     }
 }

@@ -141,12 +141,14 @@ pub enum AudioLiveEdit {
     },
     GraphValue {
         voice: VoiceId,
+        graph_id: u64,
         name: String,
         value: GraphValue,
         at: u64,
     },
     GraphTrigger {
         voice: VoiceId,
+        graph_id: u64,
         name: String,
         at: u64,
     },
@@ -277,13 +279,21 @@ impl AudioLiveEdit {
                 .set_bpm(*bpm)?,
             Self::GraphValue {
                 voice,
+                graph_id,
                 name,
                 value,
                 at,
-            } => context.audio.set_graph_value(*voice, name, *value, *at)?,
-            Self::GraphTrigger { voice, name, at } => {
-                context.audio.trigger_graph(*voice, name, *at)?
-            }
+            } => context
+                .audio
+                .send_graph_edit(*voice, *graph_id, name, Some(*value), *at)?,
+            Self::GraphTrigger {
+                voice,
+                graph_id,
+                name,
+                at,
+            } => context
+                .audio
+                .send_graph_edit(*voice, *graph_id, name, None, *at)?,
         }
         Ok(AudioLiveEditResult::Accepted)
     }

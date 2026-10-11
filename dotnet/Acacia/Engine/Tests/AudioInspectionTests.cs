@@ -24,6 +24,7 @@ public sealed class AudioInspectionTests
         Assert.Equal(0, voice.Status.PositionSeconds);
         Assert.False(voice.Status.Sustaining);
         Assert.Null(voice.GraphInputs);
+        Assert.Null(voice.GraphId);
         var effect = Assert.Single(voice.Effects);
         Assert.Equal(AudioEffectType.Custom, effect.Kind);
         Assert.Equal(AudioEffectTargetKind.Voice, effect.Handle.TargetKind);
@@ -76,7 +77,9 @@ public sealed class AudioInspectionTests
     [Fact]
     public void RustGraphSnapshotDiscoversTypedInputsAndNodePins()
     {
-        var input = Assert.Single(Assert.Single(Fixture("graph").Voices).GraphInputs!);
+        var voice = Assert.Single(Fixture("graph").Voices);
+        Assert.True(voice.GraphId > 0);
+        var input = Assert.Single(voice.GraphInputs!);
         Assert.Equal("value", input.Name);
         Assert.Equal(AudioGraphSignal.Float, input.Signal);
         Assert.Equal(new AudioGraphPin(1, "out"), input.Source);

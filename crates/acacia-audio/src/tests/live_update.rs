@@ -1,5 +1,8 @@
 use crate::*;
 
+#[path = "live_update_graph.rs"]
+mod graph;
+
 const TOKEN: &str = "12345678901234567890123456789012";
 
 fn request(command: AudioLiveCommand) -> AudioLiveRequest {

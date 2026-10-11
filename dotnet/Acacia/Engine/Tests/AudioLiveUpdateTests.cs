@@ -37,10 +37,10 @@ public sealed class AudioLiveUpdateTests
             new AudioLiveEdit.EventVolume(5, 0.5f), new AudioLiveEdit.EventRate(5, 2), new AudioLiveEdit.EventPause(5, true),
             new AudioLiveEdit.EventSeek(5, 0.5), new AudioLiveEdit.EventKeyOff(5), new AudioLiveEdit.EventParameter(5, "mood", 0.5f),
             new AudioLiveEdit.EventLabel(5, "mood", "café"), new AudioLiveEdit.GlobalParameter("mood", 0.5f), new AudioLiveEdit.Tempo(120),
-            new AudioLiveEdit.GraphValue(7, "value", new AudioGraphValue(0.5f), ulong.MaxValue),
-            new AudioLiveEdit.GraphValue(7, "value", new AudioGraphValue(3), ulong.MaxValue),
-            new AudioLiveEdit.GraphValue(7, "value", new AudioGraphValue(true), ulong.MaxValue),
-            new AudioLiveEdit.GraphTrigger(7, "trigger", ulong.MaxValue),
+            new AudioLiveEdit.GraphValue(7, ulong.MaxValue - 2, "value", new AudioGraphValue(0.5f), ulong.MaxValue),
+            new AudioLiveEdit.GraphValue(7, ulong.MaxValue - 2, "value", new AudioGraphValue(3), ulong.MaxValue),
+            new AudioLiveEdit.GraphValue(7, ulong.MaxValue - 2, "value", new AudioGraphValue(true), ulong.MaxValue),
+            new AudioLiveEdit.GraphTrigger(7, ulong.MaxValue - 2, "trigger", ulong.MaxValue),
         ];
         using var fixture = Fixture();
         var requests = fixture.RootElement.GetProperty("requests");

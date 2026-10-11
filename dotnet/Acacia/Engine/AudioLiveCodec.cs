@@ -71,9 +71,9 @@ internal static class AudioLiveCodec
             case AudioLiveEdit.EventLabel v: w.WriteNumber("event", v.Event); w.WriteString("name", v.Name); w.WriteString("label", v.Label); break;
             case AudioLiveEdit.GlobalParameter v: w.WriteString("name", v.Name); w.WriteNumber("value", v.Value); break;
             case AudioLiveEdit.Tempo v: w.WriteNumber("bpm", v.Bpm); break;
-            case AudioLiveEdit.GraphTrigger v: w.WriteNumber("voice", v.Voice); w.WriteString("name", v.Name); w.WriteNumber("at", v.At); break;
+            case AudioLiveEdit.GraphTrigger v: w.WriteNumber("voice", v.Voice); w.WriteNumber("graph_id", v.GraphId); w.WriteString("name", v.Name); w.WriteNumber("at", v.At); break;
             case AudioLiveEdit.GraphValue v:
-                w.WriteNumber("voice", v.Voice); w.WriteString("name", v.Name); w.WriteNumber("at", v.At);
+                w.WriteNumber("voice", v.Voice); w.WriteNumber("graph_id", v.GraphId); w.WriteString("name", v.Name); w.WriteNumber("at", v.At);
                 w.WriteStartObject("value");
                 switch (v.Value.Kind) {
                     case AudioGraphSignalKind.Float: w.WriteString("type", "float"); w.WriteNumber("value", v.Value.Float); break;

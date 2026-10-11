@@ -66,8 +66,8 @@ public abstract record AudioLiveEdit
     public sealed record EventLabel(uint Event, string Name, string Label) : AudioLiveEdit;
     public sealed record GlobalParameter(string Name, float Value) : AudioLiveEdit;
     public sealed record Tempo(double Bpm) : AudioLiveEdit;
-    public sealed record GraphValue(uint Voice, string Name, AudioGraphValue Value, ulong At) : AudioLiveEdit;
-    public sealed record GraphTrigger(uint Voice, string Name, ulong At) : AudioLiveEdit;
+    public sealed record GraphValue(uint Voice, ulong GraphId, string Name, AudioGraphValue Value, ulong At) : AudioLiveEdit;
+    public sealed record GraphTrigger(uint Voice, ulong GraphId, string Name, ulong At) : AudioLiveEdit;
 }
 
 public sealed record AudioLiveRequest(ulong Id, string Token, AudioLiveCommand Command)

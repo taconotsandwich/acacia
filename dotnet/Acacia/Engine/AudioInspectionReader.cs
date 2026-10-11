@@ -62,7 +62,8 @@ internal static class AudioInspectionReader
             Bool(value, "looping"), loop.ValueKind == JsonValueKind.Null ? null
                 : new AudioLoopRegion(loop.GetProperty("start").GetUInt64(), loop.GetProperty("end").GetUInt64()),
             Read<AudioListenerSelection>(value.GetProperty("listeners")), List(value, "sends", Send), List(value, "effects", Effect),
-            value.GetProperty("graph_inputs").ValueKind == JsonValueKind.Null ? null : List(value, "graph_inputs", GraphInput));
+            value.GetProperty("graph_inputs").ValueKind == JsonValueKind.Null ? null : List(value, "graph_inputs", GraphInput),
+            value.GetProperty("graph_id").ValueKind == JsonValueKind.Null ? null : value.GetProperty("graph_id").GetUInt64());
     }
 
     private static AudioVoiceSend Send(JsonElement value) => new(new AudioBusId(value.GetProperty("bus").GetUInt32()),
