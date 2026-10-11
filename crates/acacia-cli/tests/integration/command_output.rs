@@ -5,9 +5,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use assert_cmd::assert::OutputAssertExt;
-use predicates::str::{contains, starts_with};
-
 #[test]
 fn help_and_version_work_without_a_project_or_external_tools() {
     let directory = tempfile::tempdir().unwrap();
@@ -19,19 +16,20 @@ fn help_and_version_work_without_a_project_or_external_tools() {
         ),
         (&["pkg", "--help"][..], "Usage: acacia pkg <COMMAND>"),
     ] {
-        run_cli(directory.path(), arguments)
-            .assert()
-            .append_context("arguments", format!("{arguments:?}"))
-            .success()
-            .stdout(contains(usage))
-            .stderr(b"" as &[u8]);
+        let (stdout, stderr) = finished(run_cli(directory.path(), arguments), 0, arguments);
+        assert!(
+            stdout.contains(usage),
+            "acacia {arguments:?} stdout: {stdout}"
+        );
+        assert_eq!(stderr, "", "acacia {arguments:?}");
     }
     for version in ["--version", "-V"] {
-        run_cli(directory.path(), &[version])
-            .assert()
-            .success()
-            .stdout(format!("acacia {}\n", acacia_engine_identity::ENGINE_DESCRIPTION).into_bytes())
-            .stderr(b"" as &[u8]);
+        let (stdout, stderr) = finished(run_cli(directory.path(), &[version]), 0, &[version]);
+        assert_eq!(
+            stdout,
+            format!("acacia {}\n", acacia_engine_identity::ENGINE_DESCRIPTION)
+        );
+        assert_eq!(stderr, "", "acacia {version}");
     }
     assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
 }
@@ -50,12 +48,12 @@ fn invalid_arguments_fail_before_creating_project_files() {
             "unrecognized subcommand 'unknown-command'",
         ),
     ] {
-        run_cli(directory.path(), arguments)
-            .assert()
-            .append_context("arguments", format!("{arguments:?}"))
-            .code(2)
-            .stdout(b"" as &[u8])
-            .stderr(contains(diagnostic));
+        let (stdout, stderr) = finished(run_cli(directory.path(), arguments), 2, arguments);
+        assert_eq!(stdout, "", "acacia {arguments:?}");
+        assert!(
+            stderr.contains(diagnostic),
+            "acacia {arguments:?} stderr: {stderr}"
+        );
         assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
     }
 }
@@ -67,22 +65,33 @@ fn invalid_node_reports_the_requested_label_without_rewriting_the_source() {
     let source = b"not a node file\n";
     fs::write(&path, source).unwrap();
 
-    run_cli(
-        directory.path(),
-        &[
-            "validate-node",
-            "staged node.acacia",
-            "--path-label",
-            "assets/world.acacia",
-        ],
-    )
-    .assert()
-    .code(1)
-    .stdout(b"" as &[u8])
-    .stderr(starts_with("error: assets/world.acacia:"));
+    let arguments = [
+        "validate-node",
+        "staged node.acacia",
+        "--path-label",
+        "assets/world.acacia",
+    ];
+    let (stdout, stderr) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    assert_eq!(stdout, "");
+    assert!(
+        stderr.starts_with("error: assets/world.acacia:"),
+        "stderr: {stderr}"
+    );
 
     assert_eq!(fs::read(path).unwrap(), source);
     assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
+}
+
+/// Checks the exit code and returns stdout and stderr as text.
+fn finished(output: Output, code: i32, arguments: &[&str]) -> (String, String) {
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(
+        output.status.code(),
+        Some(code),
+        "acacia {arguments:?}\nstdout: {stdout}\nstderr: {stderr}"
+    );
+    (stdout, stderr)
 }
 
 fn run_cli(directory: &Path, arguments: &[&str]) -> Output {

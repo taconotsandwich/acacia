@@ -7,8 +7,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use assert_cmd::assert::OutputAssertExt;
-
 #[test]
 fn interrupting_test_commands_reports_cancellation_and_reaps_the_compiler() {
     for action in ["list", "run"] {
@@ -69,9 +67,9 @@ fn editor_build_command_preserves_typed_capability_failures() {
         .args(["--host", "app", "--target", "web"])
         .output()
         .unwrap();
-    let assertion = output.assert().failure();
+    assert!(!output.status.success(), "{output:?}");
     let response: Result<acacia_test_runner::TestImage, acacia_test::TestFailure> =
-        serde_json::from_slice(&assertion.get_output().stdout).unwrap();
+        serde_json::from_slice(&output.stdout).unwrap();
     let failure = response.unwrap_err();
     assert_eq!(failure.kind, acacia_test::FailureKind::Capability);
     assert!(failure.message.contains("require the Player host"));
