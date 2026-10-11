@@ -236,7 +236,7 @@ internal struct FfiAudioAutomationTarget
 internal struct FfiAudioEffectParameter
 {
     public uint Index;
-    public float Value;
+    public FfiAudioProcessorValue Value;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -244,6 +244,8 @@ internal struct FfiAudioEffectPreset
 {
     public IntPtr Parameters;
     public IntPtr Impulse;
+    public IntPtr Processor;
+    public uint ProcessorLength;
     public uint ParameterCount;
     public uint ImpulseLength;
     public byte Kind;

@@ -5,8 +5,8 @@ fn preset(gain: f32) -> AudioPreset {
     AudioPreset {
         modulators: Vec::new(),
         effects: vec![EffectPreset {
-            effect: DspEffectConfig::Gain { gain_db: 0.0 },
-            parameters: vec![(0, gain)],
+            effect: DspEffectConfig::Gain { gain_db: 0.0 }.into(),
+            parameters: vec![(0, gain.into())],
             bypass: false,
         }],
         sends: vec![VoiceSend {
@@ -223,8 +223,8 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
         },
         AudioPreset {
             effects: vec![EffectPreset {
-                effect: DspEffectConfig::Gain { gain_db: 0.0 },
-                parameters: vec![(999, 0.0)],
+                effect: DspEffectConfig::Gain { gain_db: 0.0 }.into(),
+                parameters: vec![(999, 0.0.into())],
                 bypass: false,
             }],
             ..Default::default()

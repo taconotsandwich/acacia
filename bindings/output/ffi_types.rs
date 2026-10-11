@@ -259,7 +259,7 @@ pub struct FfiAudioAutomationTarget {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioEffectParameter {
     pub index: u32,
-    pub value: f32,
+    pub value: FfiAudioProcessorValue,
 }
 
 #[repr(C)]
@@ -267,6 +267,8 @@ pub struct FfiAudioEffectParameter {
 pub struct FfiAudioEffectPreset {
     pub parameters: *const FfiAudioEffectParameter,
     pub impulse: *const u8,
+    pub processor: *const u8,
+    pub processor_length: u32,
     pub parameter_count: u32,
     pub impulse_length: u32,
     pub kind: u8,

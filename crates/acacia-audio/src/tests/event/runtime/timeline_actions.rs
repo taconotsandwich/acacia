@@ -380,7 +380,7 @@ fn managed_abi_pause_and_seek_control_action_delivery() {
         let mut world = acacia_ecs::World::new();
         world.insert_resource(std::mem::replace(
             &mut h.events,
-            AudioEvents::new(&h.audio, 512, 0x6163_6163_6961),
+            AudioEvents::new(&h.audio, 512, 0x6163_6163_6961).unwrap(),
         ));
         enter_world(&mut world, |_| {
             if paused {

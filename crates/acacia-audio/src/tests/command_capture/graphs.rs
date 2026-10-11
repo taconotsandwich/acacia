@@ -43,6 +43,7 @@ pub(super) fn graph(value: f32, name: &str, capacity: u32) -> SourceGraph {
     definition
         .prepare(
             &crate::AudioMemory::default(),
+            None,
             48000,
             SourceGraphOptions {
                 tail_seconds: 4.0 / 48000.0,
@@ -424,6 +425,7 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
     let graph = definition
         .prepare(
             &crate::AudioMemory::default(),
+            None,
             48000,
             SourceGraphOptions::default(),
             |name| {
@@ -535,6 +537,7 @@ fn command_capture_replay_uses_actual_graph_pcm_length_including_empty_clips() {
         let source = definition
             .prepare(
                 &crate::AudioMemory::default(),
+                None,
                 48000,
                 SourceGraphOptions {
                     tail_seconds: 0.0,

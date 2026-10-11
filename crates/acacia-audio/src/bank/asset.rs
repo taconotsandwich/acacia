@@ -53,7 +53,7 @@ impl AudioBankAsset {
             Self::Clip(_, clip) => crate::state::validate_clip(clip, clip.sample_rate),
             Self::Event(_, event) => event.validate(),
             Self::SourceGraph(_, graph) => graph
-                .validate()
+                .validate_structure()
                 .map(|_| ())
                 .map_err(|error| AudioError::InvalidEvent(error.to_string())),
             Self::Snapshot(_, snapshot) => snapshot.validate(),

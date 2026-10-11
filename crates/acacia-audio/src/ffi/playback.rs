@@ -131,7 +131,7 @@ fn play_spatial_audio_at(
     placement: Placement,
     options: In<'_, FfiAudioPlayOptions>,
     spatializer: &[u8],
-    preset: Option<crate::AudioPreset>,
+    preset: Option<super::preset::PresetInput<'_>>,
     markers: &[f32],
     concurrency: crate::ConcurrencyOptions,
     mix_matrix: Option<crate::ChannelMixMatrix>,

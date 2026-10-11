@@ -35,7 +35,7 @@ fn db(value: f32) -> f32 {
 #[test]
 fn authored_effects_roundtrip_and_start_atomically_with_modulation() {
     let mut definition = event();
-    definition.effects[0].parameters = vec![(0, -9.0), (0, -12.0)];
+    definition.effects[0].parameters = vec![(0, (-9.0).into()), (0, (-12.0).into())];
     let decoded: AudioEventDefinition =
         toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
     assert_eq!(decoded, definition);
@@ -48,7 +48,10 @@ fn authored_effects_roundtrip_and_start_atomically_with_modulation() {
     let id = h.events.create(Arc::new(definition)).unwrap();
     assert_eq!(h.events.effect_count(id).unwrap(), 1);
     assert_eq!(h.events.effect_kind(id, 0).unwrap(), DspEffectKind::Gain);
-    assert_eq!(h.events.effect_param(id, 0, 0).unwrap(), -12.0);
+    assert_eq!(
+        h.events.effect_param(id, 0, 0).unwrap().float().unwrap(),
+        -12.0
+    );
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     assert_eq!(h.receiver.len(), 1);
@@ -68,7 +71,10 @@ fn authored_effects_roundtrip_and_start_atomically_with_modulation() {
     h.tick();
     assert_level(&h.render(8), 1.0);
     assert!(h.events.effect_bypass(id, 0).unwrap());
-    assert_eq!(h.events.effect_param(id, 0, 0).unwrap(), -6.0);
+    assert_eq!(
+        h.events.effect_param(id, 0, 0).unwrap().float().unwrap(),
+        -6.0
+    );
 }
 
 #[test]
@@ -144,7 +150,11 @@ fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() 
             .unwrap();
         for index in 0..processor.params().len() {
             assert_eq!(
-                h.events.effect_param(id, 0, index).unwrap(),
+                h.events
+                    .effect_param(id, 0, index)
+                    .unwrap()
+                    .float()
+                    .unwrap(),
                 processor
                     .param(index)
                     .and_then(|value| value.float())
@@ -152,7 +162,11 @@ fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() 
             );
             h.events.set_effect_param(id, 0, index, f32::MAX).unwrap();
             assert_eq!(
-                h.events.effect_param(id, 0, index).unwrap(),
+                h.events
+                    .effect_param(id, 0, index)
+                    .unwrap()
+                    .float()
+                    .unwrap(),
                 processor.params()[index].float_bounds().unwrap().1
             );
         }
@@ -170,10 +184,10 @@ fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() 
     definition.effects = vec![DspEffectConfig::Gain { gain_db: 0.0 }.into(); 9];
     assert!(definition.validate().is_err());
     definition.effects.truncate(1);
-    definition.effects[0].effect = DspEffectConfig::Gain { gain_db: f32::NAN };
+    definition.effects[0].effect = DspEffectConfig::Gain { gain_db: f32::NAN }.into();
     assert!(definition.validate().is_err());
-    definition.effects[0].effect = DspEffectConfig::Gain { gain_db: 0.0 };
-    definition.effects[0].parameters = vec![(1, 0.0)];
+    definition.effects[0].effect = DspEffectConfig::Gain { gain_db: 0.0 }.into();
+    definition.effects[0].parameters = vec![(1, 0.0.into())];
     assert!(definition.validate().is_err());
 }
 
@@ -211,6 +225,6 @@ fn event_asset_references_include_impulse_responses_and_rewrite_in_place() {
         }
     );
     assert!(
-        matches!(&definition.effects[1].effect, DspEffectConfig::ConvolutionReverb { ir, .. } if ir == "resolved-room")
+        matches!(definition.effects[1].effect.builtin(), Some(DspEffectConfig::ConvolutionReverb { ir, .. }) if ir == "resolved-room")
     );
 }

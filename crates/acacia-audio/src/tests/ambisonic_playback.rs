@@ -374,6 +374,7 @@ fn ambisonic_graph_output_rotates_across_surround_speakers_without_feeding_lfe()
     let graph = definition
         .prepare(
             &crate::AudioMemory::default(),
+            None,
             48_000,
             SourceGraphOptions::default(),
             |_| Some(source.clone()),

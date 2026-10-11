@@ -6,6 +6,56 @@ namespace Acacia.Engine.Tests;
 public sealed class AudioPresetTests
 {
     [Fact]
+    public void RegisteredPresetsOwnNamesAndAllTypedParameterPayloads()
+    {
+        byte[] data = [2, 7, 9];
+        AudioEffectParameter[] parameters = [new(0, 2f), new(1, 3), new(2, true), new(3, new AudioEffectValue.Data(data))];
+        var preset = new AudioPreset { Effects = [new AudioEffectPreset("gain/音楽") { Parameters = parameters, Bypass = true }] };
+        using var scope = new AudioPresetScope(preset);
+        Array.Fill(data, (byte)0);
+        parameters[0] = new(0, 99f);
+        var value = Marshal.PtrToStructure<FfiAudioPreset>(scope.Pointer);
+        var effect = Marshal.PtrToStructure<FfiAudioEffectPreset>(value.Effects);
+        Assert.Equal((byte)AudioEffectType.Custom, effect.Kind);
+        Assert.Equal(1, effect.Bypass);
+        byte[] name = new byte[effect.ProcessorLength];
+        Marshal.Copy(effect.Processor, name, 0, name.Length);
+        Assert.Equal("gain/音楽", System.Text.Encoding.UTF8.GetString(name));
+        FfiAudioProcessorValue[] values = new FfiAudioProcessorValue[4];
+        for (int index = 0; index < values.Length; index++)
+            values[index] = Marshal.PtrToStructure<FfiAudioEffectParameter>(effect.Parameters + index * Marshal.SizeOf<FfiAudioEffectParameter>()).Value;
+        Assert.Equal(0u, values[0].Kind);
+        Assert.Equal(2f, values[0].FloatValue);
+        Assert.Equal(1u, values[1].Kind);
+        Assert.Equal(3, values[1].IntValue);
+        Assert.Equal(2u, values[2].Kind);
+        Assert.Equal(1, values[2].BoolValue);
+        Assert.Equal(3u, values[3].Kind);
+        byte[] copied = new byte[values[3].DataLen];
+        Marshal.Copy(values[3].Data, copied, 0, copied.Length);
+        Assert.Equal(new byte[] { 2, 7, 9 }, copied);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData("bad\0name")]
+    public void RegisteredPresetsRejectInvalidNames(string name)
+    {
+        Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset { Effects = [new AudioEffectPreset(name)] }));
+    }
+
+    [Fact]
+    public void PresetsRejectOversizedPayloadsAndWrongBuiltinValueTypes()
+    {
+        Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset { Effects = [new AudioEffectPreset(new string('音', 86))] }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioPreset {
+            Effects = [new AudioEffectPreset("custom") { Parameters = [new(0, new AudioEffectValue.Data(new byte[65_537]))] }] }));
+        Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset {
+            Effects = [new AudioEffectPreset(AudioEffectType.Gain) { Parameters = [new(0, true)] }] }));
+    }
+
+    [Fact]
     public void BusPresetQueriesReportUnavailableNativeMixers()
     {
         if (!NativeFfiFixture.IsAvailable("audio-bus-preset-loading",
@@ -60,9 +110,9 @@ public sealed class AudioPresetTests
         var ratio = Marshal.PtrToStructure<FfiAudioEffectParameter>(effect.Parameters);
         var gain = Marshal.PtrToStructure<FfiAudioEffectParameter>(effect.Parameters + Marshal.SizeOf<FfiAudioEffectParameter>());
         Assert.Equal(17u, ratio.Index);
-        Assert.Equal(4f, ratio.Value);
+        Assert.Equal(4f, ratio.Value.FloatValue);
         Assert.Equal(22u, gain.Index);
-        Assert.Equal(-6f, gain.Value);
+        Assert.Equal(-6f, gain.Value.FloatValue);
     }
 
     [Fact]
@@ -93,7 +143,7 @@ public sealed class AudioPresetTests
         Assert.Equal(1u, effect.ParameterCount);
         FfiAudioEffectParameter parameter = Marshal.PtrToStructure<FfiAudioEffectParameter>(effect.Parameters);
         Assert.Equal(0u, parameter.Index);
-        Assert.Equal(0.25f, parameter.Value);
+        Assert.Equal(0.25f, parameter.Value.FloatValue);
         byte[] key = new byte[effect.ImpulseLength];
         Marshal.Copy(effect.Impulse, key, 0, key.Length);
         Assert.Equal("room/音楽", System.Text.Encoding.UTF8.GetString(key));
@@ -108,7 +158,7 @@ public sealed class AudioPresetTests
     [Fact]
     public void PresetsRejectInvalidEffectsCountsAndParameters()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioPreset { Effects = new[] { new AudioEffectPreset(AudioEffectType.Custom) } }));
+        Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset { Effects = new[] { new AudioEffectPreset(AudioEffectType.Custom) } }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset { Effects = new AudioEffectPreset[9] }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset { Sends = new AudioVoiceSend[9] }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset { Modulators = new AudioModulator[9] }));

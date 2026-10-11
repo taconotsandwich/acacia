@@ -10,6 +10,11 @@ pub(super) struct PresetApplication {
 }
 
 impl AudioMixer {
+    #[cfg(feature = "ffi")]
+    pub(crate) fn memory(&self) -> &crate::AudioMemory {
+        &self.memory
+    }
+
     pub fn apply_preset(
         &mut self,
         bus: BusId,
@@ -18,8 +23,14 @@ impl AudioMixer {
         let index = self.bus_index(bus)?;
         let prepared = PreparedPreset::new(
             preset,
-            self.resources.limits,
-            self.resources.sample_rate,
+            |_, effect| {
+                effect.prepare(
+                    self.processors(),
+                    self.resources.limits,
+                    self.resources.sample_rate,
+                    &self.memory,
+                )
+            },
             &self.memory,
             |modulator| {
                 modulator.validate_bus()?;

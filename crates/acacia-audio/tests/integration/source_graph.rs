@@ -408,7 +408,7 @@ fn graph_ffi_validates_assets_and_does_not_partially_write_on_failure() {
         .output("audio", GraphPin::new(45, "audio"));
     let bytes = graph.to_runtime_bytes().unwrap();
     let expected = acacia_binary::binary_value::encode(
-        &acacia_binary::to_value(graph.validate().unwrap()).unwrap(),
+        &acacia_binary::to_value(graph.validate(None).unwrap()).unwrap(),
     )
     .unwrap();
     let mut order = vec![99; expected.len() + 1];

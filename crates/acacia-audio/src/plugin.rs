@@ -288,7 +288,8 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
 
     if app.world.get_resource::<crate::AudioEvents>().is_none() {
         let events =
-            crate::AudioEvents::new(&app.world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+            crate::AudioEvents::new(&app.world.resource::<AudioState>(), 512, 0x6163_6163_6961)
+                .expect("audio event controller");
         app.add_resource(events);
     }
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {

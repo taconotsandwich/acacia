@@ -82,6 +82,15 @@ impl<'a> BorrowedGraph<'a> {
     }
 
     fn capture_state(renderer: &'a GraphRenderer, processed: bool) -> Option<Self> {
+        if renderer.program.definition.nodes.iter().any(|node| {
+            matches!(
+                &node.kind,
+                crate::SourceGraphNodeKind::Effect { effect, .. }
+                    if matches!(effect.effect, crate::EffectDefinition::Registered { .. })
+            )
+        }) {
+            return None;
+        }
         let history = if processed {
             Some(super::processor_snapshot::BorrowedSnapshot::graph(renderer).ok()?)
         } else {
@@ -104,7 +113,7 @@ impl RecordedGraph {
     pub(super) fn channels(&self) -> Result<u16, AudioError> {
         let layout = self
             .definition
-            .validate()
+            .structure_layout()
             .map_err(AudioError::InvalidGraph)?;
         match layout
             .outputs
@@ -123,8 +132,19 @@ impl RecordedGraph {
                 "invalid recorded graph identity or sample rate",
             ));
         }
+        if self.definition.nodes.iter().any(|node| {
+            matches!(
+                &node.kind,
+                crate::SourceGraphNodeKind::Effect { effect, .. }
+                    if matches!(effect.effect, crate::EffectDefinition::Registered { .. })
+            )
+        }) {
+            return Err(super::replay::invalid(
+                "registered processors do not provide replay state",
+            ));
+        }
         self.definition
-            .validate()
+            .structure_layout()
             .map_err(AudioError::InvalidGraph)?;
         for clip in self.clips.values() {
             clip.validate()?;
@@ -146,7 +166,7 @@ impl RecordedGraph {
             .collect();
         let graph = self
             .definition
-            .prepare(&graphs.memory, rate, self.options, |name| {
+            .prepare(&graphs.memory, None, rate, self.options, |name| {
                 clips.get(name).cloned()
             })?;
         let mut nodes: BTreeMap<_, _> = self.clip_nodes.into_iter().collect();

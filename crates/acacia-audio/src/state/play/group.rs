@@ -6,7 +6,7 @@ impl AudioState {
     /// preparation or submission restores all game-side voice allocations.
     pub(crate) fn play_event_group(
         &mut self,
-        layers: &[(&AudioClip, PlayOptions)],
+        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
         key_off: bool,
         ducking: crate::command::DuckingRamp,
     ) -> Result<(Vec<VoiceId>, Arc<crate::voice::group::GroupStart>), AudioError> {

@@ -327,6 +327,7 @@ files = [
   "AudioEventAsset.cs",
   "AudioEventDispatcher.cs",
   "AudioEventInstance.cs",
+  "AudioEventInstanceEffects.cs",
   "AudioEvents.cs",
   "AudioConcurrency.cs",
   "AudioGuards.cs",

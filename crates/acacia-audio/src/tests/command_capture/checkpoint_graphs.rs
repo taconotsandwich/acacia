@@ -52,6 +52,7 @@ pub(super) fn source(
     definition
         .prepare(
             &crate::AudioMemory::default(),
+            None,
             48000,
             SourceGraphOptions {
                 tail_seconds: 0.01,

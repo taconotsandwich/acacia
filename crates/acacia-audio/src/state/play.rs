@@ -60,7 +60,7 @@ impl AudioState {
     pub(crate) fn play_event_voice(
         &mut self,
         clip: &AudioClip,
-        options: &PlayOptions,
+        options: &impl crate::preset::PlayPresetOptions,
         key_off: bool,
         ducking: crate::command::DuckingRamp,
     ) -> Result<VoiceId, AudioError> {
@@ -70,7 +70,7 @@ impl AudioState {
     fn play_source_with_gate(
         &mut self,
         source: StartSource<'_>,
-        options: &PlayOptions,
+        options: &impl crate::preset::PlayPresetOptions,
         key_off: bool,
         ducking: crate::command::DuckingRamp,
     ) -> Result<VoiceId, AudioError> {

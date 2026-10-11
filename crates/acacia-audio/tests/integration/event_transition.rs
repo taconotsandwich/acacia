@@ -4,7 +4,7 @@ use acacia_scripting_core::FfiAudioTransitionStatus;
 #[test]
 fn transition_status_preserves_optional_values_and_reports_invalid_reads() {
     let (mut world, _) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
     let mut out = FfiAudioTransitionStatus {
         destination_seconds: -1.0,

@@ -189,7 +189,7 @@ impl DspEffect for NativeDsp {
     }
 }
 
-fn validate_name(name: &str) -> Result<(), AudioError> {
+pub(crate) fn validate_name(name: &str) -> Result<(), AudioError> {
     if name.trim().is_empty() || name.len() > 256 || name.contains('\0') {
         Err(invalid(
             "processor name must contain 1..256 bytes without NUL",

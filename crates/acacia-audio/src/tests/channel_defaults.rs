@@ -25,6 +25,7 @@ fn graph_clip_nodes_normalize_speaker_order_before_graph_processing() {
             let graph = definition
                 .prepare(
                     &crate::AudioMemory::default(),
+                    None,
                     48_000,
                     SourceGraphOptions::default(),
                     |_| Some(std::sync::Arc::new(source.clone())),
@@ -177,6 +178,7 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
                 let graph = definition
                     .prepare(
                         &crate::AudioMemory::default(),
+                        None,
                         48_000,
                         SourceGraphOptions::default(),
                         |_| None,

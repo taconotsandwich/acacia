@@ -345,6 +345,7 @@ fn oscillator_graph_and_granular_voices_route_their_generated_channels() {
                     let graph = graph
                         .prepare(
                             &crate::AudioMemory::default(),
+                            None,
                             48_000,
                             SourceGraphOptions::default(),
                             |_| None,

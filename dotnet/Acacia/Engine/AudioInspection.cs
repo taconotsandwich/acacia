@@ -114,6 +114,9 @@ public sealed record AudioEffectParameterInspection(AudioEffectParameterInfo Des
 
 public abstract record AudioEffectValue
 {
+    public static implicit operator AudioEffectValue(float value) => new Float(value);
+    public static implicit operator AudioEffectValue(int value) => new Integer(value);
+    public static implicit operator AudioEffectValue(bool value) => new Boolean(value);
     public sealed record Float(float Value) : AudioEffectValue;
     public sealed record Integer(int Value) : AudioEffectValue;
     public sealed record Boolean(bool Value) : AudioEffectValue;

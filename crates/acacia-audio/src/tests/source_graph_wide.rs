@@ -47,11 +47,15 @@ fn wide_gain_mix_select_and_delay_keep_channel_values_and_exact_timing() {
             .connect(pin(4, "out"), pin(5, "a"))
             .connect(pin(1, "audio"), pin(5, "b"))
             .output("audio", pin(5, "out"));
-        assert_eq!(graph.validate().unwrap().delay_samples, 3 * width);
+        assert_eq!(graph.validate(None).unwrap().delay_samples, 3 * width);
         let graph = graph
-            .prepare(&crate::AudioMemory::default(), 48_000, options(16), |_| {
-                Some(clip(&source, channels))
-            })
+            .prepare(
+                &crate::AudioMemory::default(),
+                None,
+                48_000,
+                options(16),
+                |_| Some(clip(&source, channels)),
+            )
             .unwrap();
         let (mut audio, mut mixer, rx) = engine_channels(channels);
         audio.play(&graph, &PlayOptions::default()).unwrap();
@@ -97,9 +101,13 @@ fn constant(channels: u16, value: f32) -> SourceGraph {
         )
         .output("audio", pin(1, "audio"));
     graph
-        .prepare(&crate::AudioMemory::default(), 48_000, options(3), |_| {
-            Some(clip(&source, channels))
-        })
+        .prepare(
+            &crate::AudioMemory::default(),
+            None,
+            48_000,
+            options(3),
+            |_| Some(clip(&source, channels)),
+        )
         .unwrap()
 }
 

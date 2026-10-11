@@ -92,7 +92,7 @@ internal static class ManagedPresets
     private static AudioPreset Convolution(string key) => new() {
         Effects = [new AudioEffectPreset(AudioEffectType.ConvolutionReverb) {
             ImpulseResponse = key,
-            Parameters = [new AudioEffectParameter(0, 1), new AudioEffectParameter(1, 0)],
+            Parameters = [new AudioEffectParameter(0, 1f), new AudioEffectParameter(1, 0f)],
         }],
     };
 

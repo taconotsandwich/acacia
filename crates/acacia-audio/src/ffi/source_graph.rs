@@ -7,7 +7,7 @@ use acacia_loader::{Handle, UntypedHandle};
 use acacia_scripting_core::abi::{self, ArgError, IdOut, Out};
 use acacia_scripting_core::assets::{alloc_asset_handle, loaded_asset};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::ffi::access::read_resource;
+use acacia_scripting_core::ffi::access::{read_resource, read_resource_optional};
 use acacia_scripting_core::{FfiAudioGraphClip, StatusCode};
 
 use super::value;
@@ -110,11 +110,14 @@ pub unsafe extern "C" fn acacia_audio_source_graph_validate(
         // SAFETY: the caller passes each binding's key readable for its
         // `key_length` bytes, as this export's contract states.
         let assets = unsafe { clip_bindings(bindings) }?;
+        let processors = processors();
         let layout = if sample_rate == 0 {
-            definition.validate()
+            definition.validate(processors.as_ref())
         } else {
             let banks = banks();
-            definition.validate_assets(sample_rate, |key| resolve(&assets, banks.as_ref(), key))
+            definition.validate_assets(processors.as_ref(), sample_rate, |key| {
+                resolve(&assets, banks.as_ref(), key)
+            })
         }
         .map_err(|error| value::invalid(&error.to_string()))?;
         let layout =
@@ -208,4 +211,8 @@ pub(super) fn resolve(
         .get(reference)
         .cloned()
         .or_else(|| banks?.resolve::<AudioClip>(reference)?.ok()?.get())
+}
+
+pub(super) fn processors() -> Option<crate::processor::AudioProcessors> {
+    read_resource_optional::<crate::processor::AudioProcessors, _>(Clone::clone).flatten()
 }

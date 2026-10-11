@@ -55,7 +55,7 @@ pub struct EventInstance {
     pub(super) snapshot: super::snapshot_runtime::SnapshotState,
     pub(super) nested: super::nested::NestedState,
     pub(super) inherited: super::nested::InheritedControls,
-    pub(super) effects: Vec<crate::EffectPreset>,
+    pub(super) effects: crate::memory::buffer::DspBuffer<super::effects::EventEffect>,
     pub(super) sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     pub(super) modulators:
         [Option<crate::voice::modulation::control::ModulatorSlot>; crate::MAX_MODULATORS],
@@ -108,7 +108,10 @@ impl EventInstance {
         }
     }
 
-    pub(super) fn new(definition: Arc<AudioEventDefinition>) -> Self {
+    pub(super) fn new(
+        definition: Arc<AudioEventDefinition>,
+        effects: crate::memory::buffer::DspBuffer<super::effects::EventEffect>,
+    ) -> Self {
         Self {
             bank_leases: Vec::new(),
             listeners: definition.listeners,
@@ -140,19 +143,7 @@ impl EventInstance {
             },
             snapshot: Default::default(),
             inherited: Default::default(),
-            effects: definition
-                .effects
-                .iter()
-                .map(|effect| crate::EffectPreset {
-                    parameters: effect
-                        .parameter_values()
-                        .expect("validated event effects")
-                        .into_iter()
-                        .enumerate()
-                        .collect(),
-                    ..effect.clone()
-                })
-                .collect(),
+            effects,
             sends: definition.initial_sends().expect("validated event sends"),
             modulators: std::array::from_fn(|slot| {
                 definition

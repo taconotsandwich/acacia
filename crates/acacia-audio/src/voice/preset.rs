@@ -1,52 +1,57 @@
-use crate::{DspEffectConfig, VoiceSend};
+use crate::{DspEffectConfig, DspEffectKind, DspValue, VoiceSend};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct EffectPreset {
-    pub effect: DspEffectConfig,
-    #[serde(default)]
-    pub parameters: Vec<(usize, f32)>,
-    #[serde(default)]
-    pub bypass: bool,
+#[serde(untagged)]
+pub enum EffectDefinition {
+    BuiltIn(DspEffectConfig),
+    Registered { processor: String },
 }
 
-impl EffectPreset {
-    pub(crate) fn parameter_values(&self) -> Result<Vec<f32>, crate::AudioError> {
-        let invalid = || crate::AudioError::InvalidParameter {
-            name: "preset parameters",
-            reason: "requires finite built-in values and at most 64 edits of known parameters",
-        };
-        if self.parameters.len() > 64 {
-            return Err(invalid());
+impl EffectDefinition {
+    pub(crate) fn owned_bytes(&self) -> usize {
+        match self {
+            Self::Registered { processor } => processor.len(),
+            #[cfg(feature = "convolution")]
+            Self::BuiltIn(DspEffectConfig::ConvolutionReverb { ir, .. }) => ir.len(),
+            _ => 0,
         }
-        let params = self.effect.kind().params();
-        let mut values = self.effect.with_parameters(|values| {
-            values
-                .iter()
-                .enumerate()
-                .map(|(index, &value)| {
-                    if !value.is_finite() {
-                        return Err(invalid());
-                    }
-                    crate::dsp::clamp_param(params, index, value.into()).ok_or_else(invalid)
-                })
-                .collect::<Result<Vec<_>, _>>()
-        })?;
-        for &(index, value) in &self.parameters {
-            if !value.is_finite() {
-                return Err(invalid());
-            }
-            let value = crate::dsp::clamp_param(params, index, value.into()).ok_or_else(invalid)?;
-            *values.get_mut(index).ok_or_else(invalid)? = value;
-        }
-        Ok(values)
     }
+
+    pub fn kind(&self) -> DspEffectKind {
+        match self {
+            Self::BuiltIn(config) => config.kind(),
+            Self::Registered { .. } => DspEffectKind::Custom,
+        }
+    }
+
+    pub fn builtin(&self) -> Option<&DspEffectConfig> {
+        match self {
+            Self::BuiltIn(config) => Some(config),
+            Self::Registered { .. } => None,
+        }
+    }
+}
+
+impl From<DspEffectConfig> for EffectDefinition {
+    fn from(config: DspEffectConfig) -> Self {
+        Self::BuiltIn(config)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EffectPreset {
+    pub effect: EffectDefinition,
+    #[serde(default)]
+    pub parameters: Vec<(usize, DspValue<'static>)>,
+    #[serde(default)]
+    pub bypass: bool,
 }
 
 impl From<DspEffectConfig> for EffectPreset {
     fn from(effect: DspEffectConfig) -> Self {
         Self {
-            effect,
+            effect: effect.into(),
             parameters: Vec::new(),
             bypass: false,
         }

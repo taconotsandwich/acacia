@@ -76,5 +76,6 @@ fn source_graph_import_tracks_dependencies_and_rewrites_clip_references() {
     let bytes = fs::read(&result.outputs[0].output_path).unwrap();
     let mut decoded = SourceGraphDefinition::from_runtime_bytes(&bytes).unwrap();
     assert_eq!(*decoded.asset_references_mut()[0], clip.to_string());
-    assert_eq!(decoded.validate().unwrap(), graph.validate().unwrap());
+    assert_eq!(decoded, graph);
+    decoded.validate_structure().unwrap();
 }

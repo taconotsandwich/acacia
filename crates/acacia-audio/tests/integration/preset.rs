@@ -12,9 +12,18 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
     let (mut world, rx) = audio_world();
     let parameter = FfiAudioEffectParameter {
         index: 0,
-        value: -6.0,
+        value: acacia_scripting_core::FfiAudioProcessorValue {
+            kind: 0,
+            float_value: -6.0,
+            int_value: 0,
+            bool_value: 0,
+            data: std::ptr::null(),
+            data_len: 0,
+        },
     };
     let mut effect = FfiAudioEffectPreset {
+        processor: std::ptr::null(),
+        processor_length: 0,
         parameters: &parameter,
         parameter_count: 1,
         impulse: std::ptr::null(),
@@ -203,6 +212,8 @@ fn ffi_preset_loading_reports_failure_without_replacing_the_active_chain() {
         };
         let (mut world, rx) = audio_world();
         let mut effect = FfiAudioEffectPreset {
+            processor: std::ptr::null(),
+            processor_length: 0,
             parameters: std::ptr::null(),
             parameter_count: 0,
             impulse: std::ptr::null(),

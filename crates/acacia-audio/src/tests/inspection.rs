@@ -63,7 +63,7 @@ fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_con
     let (tx, _rx) = crossbeam_channel::bounded(64);
     let audio = AudioState::new(tx, &config);
     let mixer = AudioMixer::new(&audio, &config).unwrap();
-    let mut events = AudioEvents::new(&audio, 8, 42);
+    let mut events = AudioEvents::new(&audio, 8, 42).unwrap();
     let mut definition = AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
@@ -202,6 +202,7 @@ fn inspection_discovers_graph_controls_without_consuming_queue_capacity() {
     let graph = graph
         .prepare(
             &crate::AudioMemory::default(),
+            None,
             48_000,
             SourceGraphOptions::default(),
             |_| Some(clip.clone()),

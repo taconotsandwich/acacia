@@ -38,7 +38,7 @@ impl AudioDefinitionImporter {
                 snapshot.validate().map_err(|error| error.to_string())
             }
             AudioDefinition::SourceGraph(graph) => graph
-                .validate()
+                .validate_structure()
                 .map(|_| ())
                 .map_err(|error| error.to_string()),
         };

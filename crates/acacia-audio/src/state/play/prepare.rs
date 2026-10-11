@@ -29,7 +29,7 @@ impl AudioState {
     pub(super) fn prepare_source(
         &mut self,
         source: StartSource<'_>,
-        options: &PlayOptions,
+        options: &impl crate::preset::PlayPresetOptions,
         key_off: bool,
     ) -> Result<PreparedVoice, AudioError> {
         self.prepare_source_mode(source, options, key_off, false)
@@ -38,10 +38,12 @@ impl AudioState {
     pub(super) fn prepare_source_mode(
         &mut self,
         source: StartSource<'_>,
-        options: &PlayOptions,
+        options: &impl crate::preset::PlayPresetOptions,
         key_off: bool,
         replacement: bool,
     ) -> Result<PreparedVoice, AudioError> {
+        let parameters = options.preset_parameters();
+        let options = options.borrow();
         let output_sample_rate = self.clock.sample_rate();
         source
             .validate(output_sample_rate, options)
@@ -211,6 +213,7 @@ impl AudioState {
                 .preset
                 .as_ref()
                 .unwrap_or(&crate::AudioPreset::default()),
+            parameters,
         )?;
         #[cfg(feature = "convolution")]
         let (preset, pending_preset) = if options

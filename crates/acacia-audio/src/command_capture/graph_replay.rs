@@ -157,7 +157,7 @@ impl GraphReplayRegistry {
             graph.validate(log.sample_rate)?;
             let layout = graph
                 .definition
-                .validate()
+                .validate(None)
                 .map_err(AudioError::InvalidGraph)?;
             if layouts.insert(graph.id, layout).is_some() {
                 return Err(super::replay::invalid("duplicate recorded graph identity"));

@@ -36,6 +36,7 @@ internal static class ManagedProcessors
             ["factory_roots_released"] = true, ["instance_roots_released"] = true,
             ["failed_registration_releases_factory"] = true,
             ["typed_parameters_verified"] = true, ["bypass_verified"] = true,
+            ["typed_presets_verified"] = true,
             ["snapshot_overrides_verified"] = true,
             ["unregister_preserves_instances"] = true, ["callback_exception_contained"] = true,
         });
@@ -58,8 +59,24 @@ internal static class ManagedProcessors
             Collect();
             Expect.False(rejected.IsAlive);
             Expect.Equal(new AudioEffectParameterInfo.Integer("steps", 1, 4, 1), processor.GetParameterInfo(1));
-            bus = AudioMixer.MasterBus.AddEffect(processor);
-            voice = source.AddEffect(processor);
+            if (cycle % 2 == 0) {
+                byte[] payload = [1];
+                var preset = new AudioPreset {
+                    Effects = [new AudioEffectPreset(name) {
+                        Parameters = [new(0, 1f), new(1, 1), new(2, true),
+                            new(3, new AudioEffectValue.Data(payload))],
+                    }],
+                };
+                AudioMixer.MasterBus.ApplyPreset(preset);
+                source.ApplyPreset(preset);
+                payload[0] = 0;
+                bus = AudioMixer.MasterBus.GetEffect(0);
+                voice = source.GetEffect(0);
+            }
+            else {
+                bus = AudioMixer.MasterBus.AddEffect(processor);
+                voice = source.AddEffect(processor);
+            }
             Expect.Equal(2ul, processor.Status.LiveInstances);
             RenderSignal(0.125f, -0.25f);
             Configure(bus.Value, 0.5f, 3, 2);

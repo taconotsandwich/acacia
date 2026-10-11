@@ -53,12 +53,18 @@ fn kind_bytes(kind: &SourceGraphNodeKind) -> u64 {
             clip.len() as u64
         }
         SourceGraphNodeKind::Effect { effect, .. } => {
-            let bytes = array::<(usize, f32)>(effect.parameters.len() as u64);
-            #[cfg(feature = "convolution")]
-            if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &effect.effect {
-                return bytes.saturating_add(ir.len() as u64);
-            }
-            bytes
+            array::<(usize, crate::DspValue<'static>)>(effect.parameters.len() as u64)
+                .saturating_add(effect.effect.owned_bytes() as u64)
+                .saturating_add(
+                    effect
+                        .parameters
+                        .iter()
+                        .map(|(_, value)| match value {
+                            crate::DspValue::Data(data) => data.len() as u64,
+                            _ => 0,
+                        })
+                        .fold(0u64, u64::saturating_add),
+                )
         }
         _ => 0,
     }
@@ -77,7 +83,12 @@ fn pin_counts(kind: &SourceGraphNodeKind) -> (u64, u64) {
         | K::SampleHold { .. } => 2,
         K::Clip { .. } | K::Select { .. } => 3,
         K::Granular { .. } => 5,
-        K::Effect { effect, .. } => 1 + effect.effect.kind().params().len() as u64,
+        K::Effect { effect, .. } => {
+            1 + match &effect.effect {
+                crate::EffectDefinition::BuiltIn(config) => config.kind().params().len() as u64,
+                crate::EffectDefinition::Registered { .. } => crate::dsp::MAX_DSP_PARAMETERS as u64,
+            }
+        }
         K::Mix { inputs, .. } | K::TriggerMerge { inputs } => u64::from(*inputs),
         K::Delay { .. } => 1,
     };
@@ -130,7 +141,10 @@ impl Storage {
                 }
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => {
-                    if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &effect.effect {
+                    if let crate::EffectDefinition::BuiltIn(
+                        crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                    ) = &effect.effect
+                    {
                         clips += 1;
                         add(ir.len() as u64);
                     }

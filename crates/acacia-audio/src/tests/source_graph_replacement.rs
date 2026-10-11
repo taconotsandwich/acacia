@@ -33,6 +33,7 @@ fn constant(value: f32, tail: u32, name: &str) -> SourceGraph {
     graph
         .prepare(
             &crate::AudioMemory::default(),
+            None,
             48_000,
             options(tail),
             |_| Some(clip(&[value; 16], 1)),
@@ -211,9 +212,13 @@ fn replacement_rejects_different_channel_and_clock_formats_before_changing_contr
             )
             .output("audio", pin(1, "audio"));
         let graph = definition
-            .prepare(&crate::AudioMemory::default(), rate, options(0), |_| {
-                Some(clip(&[0.75; 16], channels))
-            })
+            .prepare(
+                &crate::AudioMemory::default(),
+                None,
+                rate,
+                options(0),
+                |_| Some(clip(&[0.75; 16], channels)),
+            )
             .unwrap();
         assert!(audio.replace_graph(voice, &graph, 0, Fade::NONE).is_err());
         assert_eq!(

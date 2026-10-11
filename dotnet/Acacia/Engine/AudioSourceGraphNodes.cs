@@ -90,19 +90,29 @@ public sealed class AudioSourceGraphNode
 
     public static AudioSourceGraphNode Effect(AudioEffectPreset preset, ushort channels)
     {
-        EnumGuards.ThrowIfUndefined(preset.Type, nameof(preset.Type));
-        if (preset.Type == AudioEffectType.Custom) throw new ArgumentException("Custom DSP requires a registered processor.", nameof(preset));
-        var effect = Table(("type", preset.Type.ToString()));
-        if (preset.ImpulseResponse is { } impulse)
+        preset.Validate();
+        var effect = preset.Type == AudioEffectType.Custom
+            ? Table(("processor", preset.Processor!))
+            : Table(("type", preset.Type.ToString()));
+        if (preset.ImpulseResponse is { Length: > 0 } impulse)
         {
             if (preset.Type != AudioEffectType.ConvolutionReverb) throw new ArgumentException("Only convolution uses an impulse response.", nameof(preset));
             effect.Add("ir", impulse);
         }
         var parameters = (preset.Parameters ?? Array.Empty<AudioEffectParameter>())
-            .Select(parameter => (object)new object[] { parameter.Index, parameter.Value }).ToArray();
+            .Select(parameter => (object)new object[] { parameter.Index, PresetValue(parameter.Value) }).ToArray();
         return new(Table(("type", "effect"), ("channels", channels), ("effect", Table(
             ("effect", effect), ("parameters", parameters), ("bypass", preset.Bypass)))));
     }
+
+    private static object PresetValue(AudioEffectValue value) => value switch
+    {
+        AudioEffectValue.Float number => Table(("Float", number.Value)),
+        AudioEffectValue.Integer number => Table(("Integer", number.Value)),
+        AudioEffectValue.Boolean boolean => Table(("Boolean", boolean.Value)),
+        AudioEffectValue.Data data => Table(("Data", data.Value.ToArray().Select(value => (object)value).ToArray())),
+        _ => throw new ArgumentException("Unknown audio effect value type.", nameof(value)),
+    };
 
     public static AudioSourceGraphNode Gain(ushort channels, float gain = 1) => new(Table(("type", "gain"), ("channels", channels), ("gain", gain)));
     public static AudioSourceGraphNode Mix(ushort channels, ushort inputs) => new(Table(("type", "mix"), ("channels", channels), ("inputs", inputs)));

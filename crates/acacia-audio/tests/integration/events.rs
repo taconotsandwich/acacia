@@ -118,7 +118,7 @@ fn tick(world: &mut World) {
 #[test]
 fn event_creation_owns_definition_and_programmer_clip_until_released_playback_finishes() {
     let (mut world, rx) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 2, 17);
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 2, 17).unwrap();
     world.insert_resource(events);
     let id = enter_world(&mut world, |scope| {
         let definition = asset();
@@ -205,7 +205,7 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
 #[test]
 fn ffi_event_parameters_share_globals_validate_labels_and_keep_values_on_failed_writes() {
     let (mut world, _rx) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
     let (first, second) = enter_world(&mut world, |scope| {
         let definition = asset();
@@ -316,7 +316,7 @@ fn ffi_event_parameters_share_globals_validate_labels_and_keep_values_on_failed_
 #[test]
 fn event_position_and_attachment_validate_before_changing_playback() {
     let (mut world, rx) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
     world.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
     let entity = world.spawn();
@@ -397,7 +397,7 @@ fn event_position_and_attachment_validate_before_changing_playback() {
 #[test]
 fn event_creation_rejects_wrong_unloaded_and_released_asset_handles() {
     let (mut world, _rx) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
     enter_world(&mut world, |_| {
         let wrong = make_audio_handle();
@@ -420,7 +420,7 @@ fn event_creation_rejects_wrong_unloaded_and_released_asset_handles() {
 #[test]
 fn timeline_position_moves_through_ffi_and_keeps_its_value_on_bad_writes() {
     let (mut world, _rx) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
     let id = enter_world(&mut world, |_| {
         let definition = asset();
@@ -457,7 +457,7 @@ fn timeline_position_moves_through_ffi_and_keeps_its_value_on_bad_writes() {
 #[test]
 fn event_send_ffi_preserves_taps_and_applies_routes_to_initial_voice() {
     let (mut world, rx) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
     enter_world(&mut world, |scope| {
         let definition = asset();

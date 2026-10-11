@@ -80,7 +80,7 @@ fn repeated_composition_keeps_presets_and_delay_state_independent() {
         .connect(outputs[1].clone(), GraphPin::new(30, "in_1"))
         .output("audio", GraphPin::new(30, "audio"));
     assert_eq!(child, original);
-    assert_eq!(parent.validate().unwrap().delay_samples, 4);
+    assert_eq!(parent.validate(None).unwrap().delay_samples, 4);
     assert_eq!(
         SourceGraphDefinition::from_runtime_bytes(&parent.to_runtime_bytes().unwrap()).unwrap(),
         parent
@@ -88,6 +88,7 @@ fn repeated_composition_keeps_presets_and_delay_state_independent() {
     let graph = parent
         .prepare(
             &crate::AudioMemory::default(),
+            None,
             48_000,
             SourceGraphOptions::default(),
             |_| {
@@ -160,7 +161,7 @@ fn composed_outputs_can_forward_bound_values_and_triggers() {
         assert!(composition.inputs.is_empty());
         assert!(composition.nodes.is_empty());
         parent.output("out", composition.outputs["out"].clone());
-        parent.validate().unwrap();
+        parent.validate(None).unwrap();
     }
 }
 

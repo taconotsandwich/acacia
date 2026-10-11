@@ -28,7 +28,7 @@ fn oscillator() -> SourceGraphDefinition {
 #[test]
 fn builders_binary_and_toml_share_the_same_layout_and_values() {
     let graph = oscillator();
-    let layout = graph.validate_assets(48_000, |_| None).unwrap();
+    let layout = graph.validate_assets(None, 48_000, |_| None).unwrap();
     assert_eq!(layout.execution_order, [7, 12]);
     assert_eq!(layout.inputs[0].name, "frequency");
     assert_eq!(layout.outputs[0].signal, GraphSignal::Audio { channels: 1 });
@@ -37,7 +37,10 @@ fn builders_binary_and_toml_share_the_same_layout_and_values() {
     let toml: SourceGraphDefinition = toml::from_str(&toml::to_string(&graph).unwrap()).unwrap();
     for decoded in [binary, toml] {
         assert_eq!(decoded, graph);
-        assert_eq!(decoded.validate_assets(48_000, |_| None).unwrap(), layout);
+        assert_eq!(
+            decoded.validate_assets(None, 48_000, |_| None).unwrap(),
+            layout
+        );
     }
 }
 
@@ -45,23 +48,23 @@ fn builders_binary_and_toml_share_the_same_layout_and_values() {
 fn invalid_connections_report_the_node_and_pin_without_installing() {
     let mut graph = oscillator();
     graph.connections[0].from = GraphPin::new(12, "audio");
-    let error = graph.validate().unwrap_err();
+    let error = graph.validate(None).unwrap_err();
     assert_eq!(error.node, Some(12));
     assert_eq!(error.pin.as_deref(), Some("frequency"));
     assert!(error.message.contains("expected Float"));
 
     graph.connections[0].from = GraphPin::new(999, "out");
-    assert_eq!(graph.validate().unwrap_err().node, Some(999));
+    assert_eq!(graph.validate(None).unwrap_err().node, Some(999));
     graph.connections[0].from = GraphPin::new(7, "missing");
     assert_eq!(
-        graph.validate().unwrap_err().pin.as_deref(),
+        graph.validate(None).unwrap_err().pin.as_deref(),
         Some("missing")
     );
     graph = oscillator();
     graph.connections.push(graph.connections[0].clone());
     assert!(
         graph
-            .validate()
+            .validate(None)
             .unwrap_err()
             .message
             .contains("more than one")
@@ -70,7 +73,7 @@ fn invalid_connections_report_the_node_and_pin_without_installing() {
     graph.node(12, SourceGraphNodeKind::OnStart);
     assert!(
         graph
-            .validate()
+            .validate(None)
             .unwrap_err()
             .message
             .contains("duplicate node")
@@ -98,7 +101,7 @@ fn feedback_needs_a_delay_on_every_cycle() {
         .output("count", GraphPin::new(1, "out"));
     assert!(
         graph
-            .validate()
+            .validate(None)
             .unwrap_err()
             .message
             .contains("zero-delay cycle")
@@ -112,13 +115,13 @@ fn feedback_needs_a_delay_on_every_cycle() {
     );
     graph.connections[1].from = GraphPin::new(3, "out");
     graph.connect(GraphPin::new(1, "out"), GraphPin::new(3, "in"));
-    let layout = graph.validate().unwrap();
+    let layout = graph.validate(None).unwrap();
     assert_eq!(layout.execution_order, [2, 3, 1]);
     assert_eq!(layout.delay_samples, 1);
     graph.connections[1].from = GraphPin::new(1, "out");
     assert!(
         graph
-            .validate()
+            .validate(None)
             .unwrap_err()
             .message
             .contains("zero-delay cycle")
@@ -127,7 +130,10 @@ fn feedback_needs_a_delay_on_every_cycle() {
         signal: GraphSignal::Float,
         frames: 0,
     };
-    assert_eq!(graph.validate().unwrap_err().pin.as_deref(), Some("frames"));
+    assert_eq!(
+        graph.validate(None).unwrap_err().pin.as_deref(),
+        Some("frames")
+    );
 }
 
 #[test]
@@ -146,7 +152,7 @@ fn clips_resolve_before_installation_and_channels_match_exactly() {
         .output("audio", GraphPin::new(1, "audio"));
     assert!(
         graph
-            .validate_assets(48_000, |_| None)
+            .validate_assets(None, 48_000, |_| None)
             .unwrap_err()
             .message
             .contains("missing")
@@ -159,7 +165,7 @@ fn clips_resolve_before_installation_and_channels_match_exactly() {
         32.0 / 48_000.0,
     ));
     let error = graph
-        .validate_assets(48_000, |_| Some(mono.clone()))
+        .validate_assets(None, 48_000, |_| Some(mono.clone()))
         .unwrap_err();
     assert_eq!(error.pin.as_deref(), Some("channels"));
     let stereo = Arc::new(AudioClip::buffered(
@@ -170,7 +176,9 @@ fn clips_resolve_before_installation_and_channels_match_exactly() {
         16.0 / 48_000.0,
     ));
     graph
-        .validate_assets(48_000, |name| (name == "take").then(|| stereo.clone()))
+        .validate_assets(None, 48_000, |name| {
+            (name == "take").then(|| stereo.clone())
+        })
         .unwrap();
     let malformed = Arc::new(AudioClip::buffered(
         Arc::from([0.0; 31]),
@@ -181,11 +189,11 @@ fn clips_resolve_before_installation_and_channels_match_exactly() {
     ));
     assert!(
         graph
-            .validate_assets(48_000, |_| Some(malformed.clone()))
+            .validate_assets(None, 48_000, |_| Some(malformed.clone()))
             .is_err()
     );
-    assert!(oscillator().validate_assets(800, |_| None).is_err());
-    assert!(graph.validate_assets(0, |_| None).is_err());
+    assert!(oscillator().validate_assets(None, 800, |_| None).is_err());
+    assert!(graph.validate_assets(None, 0, |_| None).is_err());
 }
 
 #[test]
@@ -197,14 +205,14 @@ fn layout_defaults_and_storage_bounds_fail_before_allocating_render_state() {
         default: Some(GraphValue::Boolean(true)),
     };
     assert_eq!(
-        graph.validate().unwrap_err().pin.as_deref(),
+        graph.validate(None).unwrap_err().pin.as_deref(),
         Some("default")
     );
     graph = oscillator();
     graph.nodes[0].kind = SourceGraphNodeKind::Constant {
         value: GraphValue::Float(f32::NAN),
     };
-    assert!(graph.validate().is_err());
+    assert!(graph.validate(None).is_err());
     graph = oscillator();
     graph.node(
         13,
@@ -214,7 +222,7 @@ fn layout_defaults_and_storage_bounds_fail_before_allocating_render_state() {
         },
     );
     assert_eq!(
-        graph.validate().unwrap_err().pin.as_deref(),
+        graph.validate(None).unwrap_err().pin.as_deref(),
         Some("channels")
     );
     graph.nodes.pop();
@@ -225,7 +233,10 @@ fn layout_defaults_and_storage_bounds_fail_before_allocating_render_state() {
             gain: 1.0,
         },
     );
-    assert_eq!(graph.validate().unwrap_err().pin.as_deref(), Some("audio"));
+    assert_eq!(
+        graph.validate(None).unwrap_err().pin.as_deref(),
+        Some("audio")
+    );
     graph.nodes.pop();
     graph.node(
         13,
@@ -234,10 +245,13 @@ fn layout_defaults_and_storage_bounds_fail_before_allocating_render_state() {
             frames: u32::MAX,
         },
     );
-    assert_eq!(graph.validate().unwrap_err().pin.as_deref(), Some("frames"));
+    assert_eq!(
+        graph.validate(None).unwrap_err().pin.as_deref(),
+        Some("frames")
+    );
     graph.nodes.pop();
     graph.output("audio", GraphPin::new(7, "out"));
-    assert!(graph.validate().unwrap_err().message.contains("unique"));
+    assert!(graph.validate(None).unwrap_err().message.contains("unique"));
 }
 
 #[test]
@@ -258,7 +272,7 @@ fn unknown_nodes_and_unrecognized_fields_are_not_silently_ignored() {
         default: Some(GraphValue::Float(1.0)),
     };
     assert_eq!(
-        graph.validate().unwrap_err().pin.as_deref(),
+        graph.validate(None).unwrap_err().pin.as_deref(),
         Some("default")
     );
 }

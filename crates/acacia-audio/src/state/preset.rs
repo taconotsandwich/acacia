@@ -11,12 +11,17 @@ impl AudioState {
     pub(super) fn prepare_voice_preset(
         &self,
         preset: &AudioPreset,
+        parameters: Option<&[crate::preset::effect::PresetParameters]>,
     ) -> Result<PreparedPreset, AudioError> {
         let (limits, rate) = self.effect_format();
         PreparedPreset::new(
             preset,
-            limits,
-            rate,
+            |slot, effect| match parameters {
+                Some(parameters) => {
+                    effect.prepare_resolved(&parameters[slot], limits, rate, &self.memory())
+                }
+                None => effect.prepare(self.processors()?, limits, rate, &self.memory()),
+            },
             &self.memory(),
             |modulator| modulator.validate(),
             |sends| {
@@ -46,7 +51,7 @@ impl AudioState {
                 reason: "voice is not active",
             });
         }
-        let prepared = self.prepare_voice_preset(preset)?;
+        let prepared = self.prepare_voice_preset(preset, None)?;
         let time_stretch = if prepared.modulators.iter().flatten().any(|m| m.transposes()) {
             self.prepare_transposition(voice)?
         } else {

@@ -21,7 +21,9 @@ impl PendingAssets {
             return Err(invalid("at most eight effects are supported"));
         }
         let names = preset.effects.iter().try_fold(0usize, |bytes, effect| {
-            if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &effect.effect {
+            if let Some(crate::DspEffectConfig::ConvolutionReverb { ir, .. }) =
+                effect.effect.builtin()
+            {
                 if ir.is_empty() {
                     return Err(invalid("convolution presets require an impulse asset"));
                 }
@@ -35,11 +37,10 @@ impl PendingAssets {
         let storage = memory.reserve(AudioMemoryCategory::Dsp, names as u64)?;
         let mut impulses = std::array::from_fn(|_| None);
         for (slot, effect) in preset.effects.iter().enumerate() {
-            if matches!(
-                effect.effect,
-                crate::DspEffectConfig::ConvolutionReverb { .. }
-            ) {
-                impulses[slot] = Some(PendingImpulse::new(&effect.effect, banks)?);
+            if let Some(config @ crate::DspEffectConfig::ConvolutionReverb { .. }) =
+                effect.effect.builtin()
+            {
+                impulses[slot] = Some(PendingImpulse::new(config, banks)?);
             }
         }
         Ok(Self {

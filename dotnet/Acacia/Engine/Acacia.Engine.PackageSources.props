@@ -298,6 +298,7 @@
     <Compile Include="AudioEventAsset.cs" />
     <Compile Include="AudioEventDispatcher.cs" />
     <Compile Include="AudioEventInstance.cs" />
+    <Compile Include="AudioEventInstanceEffects.cs" />
     <Compile Include="AudioEvents.cs" />
     <Compile Include="AudioConcurrency.cs" />
     <Compile Include="AudioGuards.cs" />

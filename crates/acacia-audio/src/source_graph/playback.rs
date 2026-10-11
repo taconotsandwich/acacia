@@ -39,14 +39,34 @@ impl SourceGraphDefinition {
     pub fn prepare(
         &self,
         memory: &AudioMemory,
+        processors: Option<&crate::processor::AudioProcessors>,
         sample_rate: u32,
         options: SourceGraphOptions,
         mut resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
     ) -> Result<SourceGraph, AudioError> {
         let storage = super::runtime::prepare::storage::Storage::admit(self, memory)?;
+        let effects =
+            crate::memory::buffer::DspBuffer::try_from_fn(self.nodes.len(), memory, |index| {
+                match &self.nodes[index].kind {
+                    super::SourceGraphNodeKind::Effect { effect, .. } => {
+                        effect.resolve_parameters(processors).map(Some)
+                    }
+                    _ => Ok(None),
+                }
+            })?;
+        let mut index = 0;
+        let layout = self
+            .validate_layout(|node| {
+                let parameters = effects[index]
+                    .as_ref()
+                    .map_or(&[][..], |schema| schema.descriptors());
+                index += 1;
+                Ok(node.kind.input_pins_with(parameters))
+            })
+            .map_err(AudioError::InvalidGraph)?;
         let mut clips = BTreeMap::new();
         let layout = self
-            .validate_assets(sample_rate, |key| {
+            .check_assets(layout, sample_rate, |key| {
                 if let Some(clip) = clips.get(key) {
                     return Some(Arc::clone(clip));
                 }
@@ -61,6 +81,7 @@ impl SourceGraphDefinition {
             sample_rate,
             options,
             clips,
+            effects,
             storage.retained,
         )
         .map_err(AudioError::InvalidGraph)

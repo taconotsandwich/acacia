@@ -68,9 +68,25 @@ fn value_valid(value: GraphValue) -> bool {
 }
 
 impl SourceGraphDefinition {
-    /// Validate topology and construction-time values without loading assets.
-    /// `validate_assets` additionally checks every clip and the mixer rate.
-    pub fn validate(&self) -> Result<GraphLayout, GraphError> {
+    /// Validate the complete pin schema against registered processors, without
+    /// loading clip assets or constructing DSP instances.
+    pub fn validate(
+        &self,
+        processors: Option<&crate::processor::AudioProcessors>,
+    ) -> Result<GraphLayout, GraphError> {
+        self.validate_layout(|node| {
+            node.kind
+                .input_pins(processors)
+                .map_err(|error| GraphError::new(Some(node.id), Some("effect"), error.to_string()))
+        })
+    }
+
+    pub(super) fn validate_layout(
+        &self,
+        mut input_pins: impl FnMut(
+            &super::SourceGraphNode,
+        ) -> Result<Vec<super::GraphNodePin>, GraphError>,
+    ) -> Result<GraphLayout, GraphError> {
         use SourceGraphNodeKind as Kind;
         let fail = |message| GraphError::new(None, None, message);
         if self.nodes.is_empty() || self.nodes.len() > super::MAX_GRAPH_NODES {
@@ -131,8 +147,8 @@ impl SourceGraphDefinition {
         let input_pins: Vec<_> = self
             .nodes
             .iter()
-            .map(|node| node.kind.input_pins())
-            .collect();
+            .map(&mut input_pins)
+            .collect::<Result<_, _>>()?;
         let output_pins: Vec<_> = self
             .nodes
             .iter()
@@ -299,7 +315,7 @@ fn validate_kind(id: u32, kind: &SourceGraphNodeKind) -> Result<(), GraphError> 
             .map_err(|error| GraphError::new(Some(id), Some("options"), error.to_string()))?,
         Kind::Effect { effect, .. } => {
             effect
-                .parameter_values()
+                .validate()
                 .map_err(|error| GraphError::new(Some(id), Some("effect"), error.to_string()))?;
         }
         Kind::Gain { gain, .. } if !gain.is_finite() => {

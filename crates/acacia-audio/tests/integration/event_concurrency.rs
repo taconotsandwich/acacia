@@ -62,7 +62,7 @@ fn concurrency_notice_polling_works_without_events_and_keeps_batch_payloads_unti
             .unwrap();
         assert!(world.get_resource::<AudioEvents>().is_none());
         if with_events {
-            let events = AudioEvents::new(&world.resource::<AudioState>(), 16, 123);
+            let events = AudioEvents::new(&world.resource::<AudioState>(), 16, 123).unwrap();
             world.insert_resource(events);
         }
         let name = "對話".as_bytes();
@@ -187,7 +187,7 @@ fn concurrency_notice_polling_works_without_events_and_keeps_batch_payloads_unti
 #[test]
 fn voice_concurrency_ffi_shares_unicode_groups_full_width_owners_and_protection_with_events() {
     let (mut world, _receiver) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 16, 123);
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 16, 123).unwrap();
     world.insert_resource(events);
     world
         .resource_mut::<AudioState>()
@@ -369,7 +369,7 @@ fn concurrency_configuration_requires_only_the_audio_engine_and_checks_missing_r
 #[test]
 fn concurrency_ffi_roundtrips_owner_and_settings_and_preserves_state_on_errors() {
     let (mut world, _) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
     let name = "對話".as_bytes();
     let len = name.len() as i32;

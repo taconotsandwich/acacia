@@ -902,18 +902,20 @@ generate_ffi = true
 csharp_name = "FfiAudioEffectParameter"
 fields = [
     { name = "index", type = "u32" },
-    { name = "value", type = "f32" },
+    { name = "value", type = "AudioProcessorValue" },
 ]
 
 [[types]]
 name = "AudioEffectPreset"
-web_borrows = [{ pointer = "parameters", length = "parameter_count" }, { pointer = "impulse", length = "impulse_length" }]
+web_borrows = [{ pointer = "parameters", length = "parameter_count" }, { pointer = "impulse", length = "impulse_length" }, { pointer = "processor", length = "processor_length" }]
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiAudioEffectPreset"
 fields = [
     { name = "parameters", type = "*const AudioEffectParameter" },
     { name = "impulse", type = "*const u8" },
+    { name = "processor", type = "*const u8" },
+    { name = "processor_length", type = "u32" },
     { name = "parameter_count", type = "u32" },
     { name = "impulse_length", type = "u32" },
     { name = "kind", type = "u8" },
@@ -5222,3 +5224,104 @@ params = [
     { name = "curve_len", type = "u32" },
 ]
 doc = "Atomically replace source attenuation. Copy at most 4096 validated custom curve points before returning, including deferred calls."
+
+[[functions]]
+name = "acacia_audio_event_get_effect_param_count"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "event", type = "u32" },
+    { name = "slot", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_effect_param_info"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "event", type = "u32" },
+    { name = "slot", type = "u32" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut AudioDspParam" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_effect_param_name"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "event", type = "u32" },
+    { name = "slot", type = "u32" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_set_effect_param_int"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "event", type = "u32" },
+    { name = "slot", type = "u32" },
+    { name = "index", type = "u32" },
+    { name = "value", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_effect_param_int"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "event", type = "u32" },
+    { name = "slot", type = "u32" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut i32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_set_effect_param_bool"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "event", type = "u32" },
+    { name = "slot", type = "u32" },
+    { name = "index", type = "u32" },
+    { name = "value", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_effect_param_bool"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "event", type = "u32" },
+    { name = "slot", type = "u32" },
+    { name = "index", type = "u32" },
+    { name = "out", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_audio_event_set_effect_param_data"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "event", type = "u32" },
+    { name = "slot", type = "u32" },
+    { name = "index", type = "u32" },
+    { name = "data", type = "*const u8" },
+    { name = "len", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_event_get_effect_param_data"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "event", type = "u32" },
+    { name = "slot", type = "u32" },
+    { name = "index", type = "u32" },
+    { name = "default_value", type = "u8" },
+    { name = "out", type = "*mut u8" },
+    { name = "capacity", type = "i32" },
+]

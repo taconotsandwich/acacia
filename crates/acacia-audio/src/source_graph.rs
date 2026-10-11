@@ -11,6 +11,7 @@ pub use replacement::GraphReplacementState;
 #[doc(hidden)]
 pub mod runtime;
 pub use playback::{AudioPlayable, SourceGraph, SourceGraphOptions};
+mod structure;
 mod validation;
 pub use assets::SourceGraphLoader;
 pub use pins::GraphNodePin;

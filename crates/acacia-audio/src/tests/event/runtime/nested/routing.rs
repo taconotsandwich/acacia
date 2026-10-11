@@ -243,7 +243,7 @@ fn nested_bus_inheritance_ffi_reports_effective_route_and_rejects_active_changes
     let mut world = acacia_ecs::World::new();
     world.insert_resource(std::mem::replace(
         &mut h.events,
-        AudioEvents::new(&h.audio, 512, 0x6163_6163_6961),
+        AudioEvents::new(&h.audio, 512, 0x6163_6163_6961).unwrap(),
     ));
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_event_get_inherit_bus(root.0), 1);
@@ -268,7 +268,7 @@ fn nested_bus_inheritance_ffi_reports_effective_route_and_rejects_active_changes
     let child = h.events.child(root).unwrap().unwrap();
     world.insert_resource(std::mem::replace(
         &mut h.events,
-        AudioEvents::new(&h.audio, 512, 0x6163_6163_6961),
+        AudioEvents::new(&h.audio, 512, 0x6163_6163_6961).unwrap(),
     ));
     enter_world(&mut world, |_| {
         assert_eq!(

@@ -232,6 +232,7 @@ fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
     let graph = definition
         .prepare(
             &crate::AudioMemory::default(),
+            None,
             48_000,
             Default::default(),
             |_| Some(Arc::new(clip())),

@@ -1,7 +1,7 @@
 use super::*;
 
 fn controller(h: &Harness) -> AudioEvents {
-    AudioEvents::new(&h.audio, 16, 123)
+    AudioEvents::new(&h.audio, 16, 123).unwrap()
 }
 
 fn tick(h: &mut Harness, events: &mut AudioEvents) {

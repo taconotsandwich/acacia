@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn layered_assets_use_the_existing_event_abi_for_playback_and_controls() {
     let (mut world, receiver) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961);
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
     let definition: AudioEventDefinition = toml::from_str(
         r#"

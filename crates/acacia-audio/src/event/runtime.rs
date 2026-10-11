@@ -17,6 +17,8 @@ pub(super) struct GlobalParameter {
 }
 
 pub struct AudioEvents {
+    pub(super) processors: crate::processor::AudioProcessors,
+    pub(super) memory: crate::AudioMemory,
     pub(super) banks: crate::AudioBanks,
     pub(super) concurrency: super::concurrency::SharedConcurrency,
     pub(super) instances: BTreeMap<AudioEventId, EventInstance>,
@@ -36,8 +38,10 @@ impl acacia_ecs::Resource for AudioEvents {}
 
 impl AudioEvents {
     /// Create an event controller bound to this engine. Update it with the same `AudioState`.
-    pub fn new(audio: &crate::AudioState, capacity: usize, seed: u64) -> Self {
-        Self {
+    pub fn new(audio: &crate::AudioState, capacity: usize, seed: u64) -> Result<Self, AudioError> {
+        Ok(Self {
+            processors: audio.processors()?.clone(),
+            memory: audio.memory(),
             banks: audio.banks().clone(),
             concurrency: audio.concurrency.clone(),
             instances: BTreeMap::new(),
@@ -51,7 +55,7 @@ impl AudioEvents {
             next_id: 1,
             updating: 0,
             capacity,
-        }
+        })
     }
 
     pub fn create(
@@ -70,6 +74,7 @@ impl AudioEvents {
                 return Err(invalid("conflicting global parameter definitions"));
             }
         }
+        let effects = super::effects::prepare(&definition, &self.processors, &self.memory)?;
         let id = self.concurrency.lock().event_id()?;
         self.next_id = id.0 + 1;
         for parameter in &definition.parameters {
@@ -82,7 +87,8 @@ impl AudioEvents {
                     });
             }
         }
-        self.instances.insert(id, EventInstance::new(definition));
+        self.instances
+            .insert(id, EventInstance::new(definition, effects));
         Ok(id)
     }
 

@@ -41,7 +41,7 @@ fn graph_impulse_validation_rejects_empty_streaming_and_mismatched_pcm() {
         )),
     ] {
         let error = definition
-            .validate_assets(48_000, |name| {
+            .validate_assets(None, 48_000, |name| {
                 Some(if name == "ir" {
                     invalid.clone()
                 } else {
@@ -114,6 +114,7 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
         let graph = definition
             .prepare(
                 &crate::AudioMemory::default(),
+                None,
                 48_000,
                 options(16),
                 |name| {
@@ -179,9 +180,13 @@ fn graph_clip_uses_the_same_resampler_as_clip_voices() {
                 )
                 .output("audio", pin(1, "audio"));
             let graph = definition
-                .prepare(&crate::AudioMemory::default(), 48_000, options(0), |_| {
-                    Some(Arc::new(clip.clone()))
-                })
+                .prepare(
+                    &crate::AudioMemory::default(),
+                    None,
+                    48_000,
+                    options(0),
+                    |_| Some(Arc::new(clip.clone())),
+                )
                 .unwrap();
             let mut outputs = Vec::new();
             for source in [&clip as &dyn AudioPlayable, &graph as &dyn AudioPlayable] {
@@ -291,6 +296,7 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
         let program = definition
             .prepare(
                 &crate::AudioMemory::default(),
+                None,
                 48_000,
                 options(64),
                 |name| {
@@ -365,9 +371,13 @@ fn graph_granular_node_reuses_the_generator_and_releases_on_key_off() {
         )
         .output("audio", pin(1, "audio"));
     let program = definition
-        .prepare(&crate::AudioMemory::default(), 48_000, options(64), |_| {
-            Some(Arc::clone(&data))
-        })
+        .prepare(
+            &crate::AudioMemory::default(),
+            None,
+            48_000,
+            options(64),
+            |_| Some(Arc::clone(&data)),
+        )
         .unwrap();
     let (mut audio, mut mixer, rx) = engine_channels(2);
     let voice = audio.play(&program, &PlayOptions::default()).unwrap();

@@ -85,7 +85,7 @@ impl AudioState {
     pub(crate) fn transition_event_group(
         &mut self,
         old: &[VoiceId],
-        layers: &[(&AudioClip, PlayOptions)],
+        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
         key_off: bool,
         paused: bool,
         fade: Fade,
@@ -154,7 +154,7 @@ impl AudioState {
     fn prepare_transition(
         &mut self,
         old: &[VoiceId],
-        layers: &[(&AudioClip, PlayOptions)],
+        layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
         key_off: bool,
         paused: bool,
         fade: Fade,
@@ -214,6 +214,7 @@ impl AudioState {
             .iter()
             .filter_map(|(_, options)| {
                 options
+                    .borrow()
                     .start_at
                     .as_ref()
                     .map(crate::ScheduledTime::dsp_sample)

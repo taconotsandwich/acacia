@@ -144,6 +144,7 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
         .unwrap()
         .prepare(
             &crate::AudioMemory::default(),
+            None,
             48_000,
             SourceGraphOptions::default(),
             |reference| banks.resolve::<AudioClip>(reference)?.ok()?.get(),

@@ -53,23 +53,28 @@ impl AudioEvents {
             at: start,
             fade: instance.definition.fade_in,
         };
-        let prepared: Vec<_> = clips
-            .iter()
-            .zip(layers)
-            .map(|(clip, layer)| {
-                (
+        let prepared =
+            crate::memory::buffer::DspBuffer::try_from_fn(clips.len(), &self.memory, |index| {
+                let clip = &clips[index];
+                Ok((
                     clip.as_ref(),
-                    options.build(instance, clip, Some(layer), glam::Vec3::ZERO, false),
-                )
-            })
-            .collect();
+                    options.build(
+                        instance,
+                        clip,
+                        Some(&layers[index]),
+                        glam::Vec3::ZERO,
+                        false,
+                        &self.memory,
+                    )?,
+                ))
+            })?;
         let sample = beat.clock_sample();
         let ducking = instance
             .ducking_envelope(sample)
             .snapshot(sample, beat.sample_rate());
         let (voices, group_start) = audio.play_event_group(&prepared, instance.key_off, ducking)?;
         instance.voices.clear();
-        for ((id, (_, options)), layer) in voices.into_iter().zip(prepared).zip(layers) {
+        for ((id, (_, options)), layer) in voices.into_iter().zip(prepared.iter()).zip(layers) {
             instance.voices.push(EventVoice {
                 listeners: options.listeners,
                 time_stretch: options.time_stretch,

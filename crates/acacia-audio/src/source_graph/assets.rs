@@ -10,7 +10,7 @@ impl SourceGraphDefinition {
     pub fn from_value(value: Value) -> Result<Self, GraphError> {
         let definition: Self = acacia_binary::from_value(value)
             .map_err(|error| GraphError::new(None, None, error.to_string()))?;
-        definition.validate()?;
+        definition.validate_structure()?;
         Ok(definition)
     }
 
@@ -21,7 +21,7 @@ impl SourceGraphDefinition {
     }
 
     pub fn to_runtime_bytes(&self) -> Result<Vec<u8>, GraphError> {
-        self.validate()?;
+        self.validate_structure()?;
         let value = acacia_binary::to_value(self)
             .map_err(|error| GraphError::new(None, None, error.to_string()))?;
         binary_value::encode(&value).map_err(|error| GraphError::new(None, None, error.to_string()))
@@ -35,7 +35,10 @@ impl SourceGraphDefinition {
                 | SourceGraphNodeKind::Granular { clip, .. } => references.push(clip.as_str()),
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => {
-                    if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &effect.effect {
+                    if let crate::EffectDefinition::BuiltIn(
+                        crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                    ) = &effect.effect
+                    {
                         references.push(ir.as_str());
                     }
                 }
@@ -53,7 +56,9 @@ impl SourceGraphDefinition {
                 | SourceGraphNodeKind::Granular { clip, .. } => references.push(clip),
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => {
-                    if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &mut effect.effect
+                    if let crate::EffectDefinition::BuiltIn(
+                        crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                    ) = &mut effect.effect
                     {
                         references.push(ir);
                     }
@@ -68,10 +73,19 @@ impl SourceGraphDefinition {
     /// asset server or in-memory clips; absent/not-yet-loaded assets are errors.
     pub fn validate_assets(
         &self,
+        processors: Option<&crate::processor::AudioProcessors>,
+        sample_rate: u32,
+        resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
+    ) -> Result<GraphLayout, GraphError> {
+        self.check_assets(self.validate(processors)?, sample_rate, resolve)
+    }
+
+    pub(super) fn check_assets(
+        &self,
+        layout: GraphLayout,
         sample_rate: u32,
         mut resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
     ) -> Result<GraphLayout, GraphError> {
-        let layout = self.validate()?;
         if sample_rate == 0 {
             return Err(GraphError::new(
                 None,
@@ -86,7 +100,9 @@ impl SourceGraphDefinition {
                 | SourceGraphNodeKind::Granular { clip, .. } => Some(("clip", clip)),
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => match &effect.effect {
-                    crate::DspEffectConfig::ConvolutionReverb { ir, .. } => Some(("effect.ir", ir)),
+                    crate::EffectDefinition::BuiltIn(
+                        crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                    ) => Some(("effect.ir", ir)),
                     _ => None,
                 },
                 SourceGraphNodeKind::Oscillator { options } => {

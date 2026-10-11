@@ -78,7 +78,17 @@ impl AudioEvents {
         validate_slot(slot)?;
         if let Some(modulator) = modulator {
             modulator.validate()?;
-            modulator.validate_custom_target(|_| None)?;
+            let instance = self
+                .instance(event)
+                .filter(|instance| !instance.is_released())
+                .ok_or_else(|| super::parameter_value::invalid("unknown or released event"))?;
+            modulator.validate_custom_target(|slot| {
+                instance
+                    .effects
+                    .get(slot)
+                    .filter(|effect| effect.schema.kind() == crate::DspEffectKind::Custom)
+                    .map(|effect| effect.schema.descriptors())
+            })?;
         }
         let value = modulator.map(ModulatorSlot::new);
         self.voice_instance_mut(event)?.modulators[slot] = value;

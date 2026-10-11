@@ -17,6 +17,8 @@ internal sealed unsafe class AudioPresetScope : IDisposable
             ArgumentNullException.ThrowIfNull(preset.Effects);
             ArgumentNullException.ThrowIfNull(preset.Sends);
             ArgumentNullException.ThrowIfNull(preset.Modulators);
+            if (preset.Effects.Count > 8 || preset.Sends.Count > 8 || preset.Modulators.Count > 8)
+                throw new ArgumentException("An audio preset supports at most eight effects, eight sends and eight modulators.", nameof(preset));
             AudioEffectPreset[] effects = preset.Effects.ToArray();
             AudioVoiceSend[] sends = preset.Sends.ToArray();
             AudioModulator?[] modulators = preset.Modulators.ToArray();
@@ -64,25 +66,30 @@ internal sealed unsafe class AudioPresetScope : IDisposable
 
     private FfiAudioEffectPreset ConvertEffect(AudioEffectPreset effect)
     {
-        if (!Enum.IsDefined(effect.Type) || effect.Type == AudioEffectType.Custom)
-            throw new ArgumentOutOfRangeException(nameof(effect), "Presets require a built-in effect type.");
+        effect.Validate();
         AudioEffectParameter[] parameters = effect.Parameters?.ToArray() ?? Array.Empty<AudioEffectParameter>();
+        effect = effect with { Parameters = parameters };
+        effect.Validate();
         if (parameters.Length > 64)
             throw new ArgumentException("A preset effect supports at most 64 parameter edits.", nameof(effect));
         FfiAudioEffectParameter* parameterBuffer = Allocate<FfiAudioEffectParameter>(parameters.Length);
         for (int index = 0; index < parameters.Length; index++)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(parameters[index].Index);
-            RuntimeReferenceGuards.RequireFinite(parameters[index].Value, nameof(effect));
-            parameterBuffer[index] = new FfiAudioEffectParameter { Index = (uint)parameters[index].Index, Value = parameters[index].Value };
+            parameterBuffer[index] = new FfiAudioEffectParameter { Index = (uint)parameters[index].Index, Value = ConvertValue(parameters[index].Value) };
         }
         byte[] bytes = effect.ImpulseResponse is { } key ? Encoding.UTF8.GetBytes(key) : Array.Empty<byte>();
         if (bytes.Length > 4096 || (bytes.Length > 0 && effect.Type != AudioEffectType.ConvolutionReverb))
             throw new ArgumentException("Only convolution presets accept an impulse key, up to 4096 UTF-8 bytes.", nameof(effect));
         byte* impulse = Allocate<byte>(bytes.Length);
         bytes.CopyTo(new Span<byte>(impulse, bytes.Length));
+        byte[] name = effect.Processor is { } processor ? Encoding.UTF8.GetBytes(processor) : Array.Empty<byte>();
+        byte* nameBuffer = Allocate<byte>(name.Length);
+        name.CopyTo(new Span<byte>(nameBuffer, name.Length));
         return new FfiAudioEffectPreset
         {
+            Processor = (IntPtr)nameBuffer,
+            ProcessorLength = (uint)name.Length,
             Kind = (byte)effect.Type,
             Bypass = effect.Bypass ? (byte)1 : (byte)0,
             Parameters = (IntPtr)parameterBuffer,
@@ -90,6 +97,25 @@ internal sealed unsafe class AudioPresetScope : IDisposable
             Impulse = (IntPtr)impulse,
             ImpulseLength = (uint)bytes.Length,
         };
+    }
+
+    private FfiAudioProcessorValue ConvertValue(AudioEffectValue value)
+    {
+        switch (value)
+        {
+            case AudioEffectValue.Float number:
+                return new FfiAudioProcessorValue { Kind = 0, FloatValue = number.Value };
+            case AudioEffectValue.Integer number:
+                return new FfiAudioProcessorValue { Kind = 1, IntValue = number.Value };
+            case AudioEffectValue.Boolean boolean:
+                return new FfiAudioProcessorValue { Kind = 2, BoolValue = boolean.Value ? (byte)1 : (byte)0 };
+            case AudioEffectValue.Data data:
+                byte* bytes = Allocate<byte>(data.Value.Length);
+                data.Value.Span.CopyTo(new Span<byte>(bytes, data.Value.Length));
+                return new FfiAudioProcessorValue { Kind = 3, Data = (IntPtr)bytes, DataLen = (uint)data.Value.Length };
+            default:
+                throw new ArgumentException("Unknown audio effect value type.", nameof(value));
+        }
     }
 
     private T* Allocate<T>(int count) where T : unmanaged

@@ -93,7 +93,11 @@ impl AudioEventDefinition {
         }));
         #[cfg(feature = "convolution")]
         for effect in &self.effects {
-            if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &effect.effect {
+            if let crate::EffectDefinition::BuiltIn(crate::DspEffectConfig::ConvolutionReverb {
+                ir,
+                ..
+            }) = &effect.effect
+            {
                 references.push(ir);
             }
         }
@@ -131,7 +135,10 @@ impl AudioEventDefinition {
         );
         #[cfg(feature = "convolution")]
         for effect in &mut self.effects {
-            if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &mut effect.effect
+            if let crate::EffectDefinition::BuiltIn(crate::DspEffectConfig::ConvolutionReverb {
+                ir,
+                ..
+            }) = &mut effect.effect
                 && !ir.is_empty()
             {
                 references.push(ir);
@@ -206,10 +213,20 @@ impl AudioEventDefinition {
         }
         for (index, modulator) in self.modulators.iter().enumerate() {
             nested_field(&format!("modulators[{index}]"), modulator.validate())?;
-            nested_field(
-                &format!("modulators[{index}]"),
-                modulator.validate_custom_target(|_| None),
-            )?;
+            if let crate::ModulationTarget::EffectParameter {
+                slot,
+                kind: crate::DspEffectKind::Custom,
+                ..
+            } = modulator.target
+                && self
+                    .effects
+                    .get(slot)
+                    .is_none_or(|effect| effect.effect.kind() != crate::DspEffectKind::Custom)
+            {
+                return Err(AudioError::InvalidEvent(format!(
+                    "modulators[{index}]: custom modulation requires a registered effect in its target slot"
+                )));
+            }
         }
         self.initial_sends()?;
         if self.effects.len() > crate::dsp::chain::MAX_EFFECTS {
@@ -218,10 +235,7 @@ impl AudioEventDefinition {
             ));
         }
         for (index, effect) in self.effects.iter().enumerate() {
-            nested_field(
-                &format!("effects[{index}]"),
-                effect.parameter_values().map(|_| ()),
-            )?;
+            nested_field(&format!("effects[{index}]"), effect.validate())?;
         }
         nested_field("timeline", self.timeline.validate())?;
         self.timeline.validate_transitions(self)

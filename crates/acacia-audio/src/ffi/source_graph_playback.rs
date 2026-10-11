@@ -59,9 +59,11 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
         // `key_length` bytes, as this export's contract states.
         let clips = unsafe { super::source_graph::clip_bindings(bindings) }?;
         let banks = super::source_graph::banks();
+        let processors = super::source_graph::processors();
         let graph = definition
             .prepare(
                 &memory,
+                processors.as_ref(),
                 sample_rate,
                 SourceGraphOptions {
                     tail_seconds,

@@ -86,6 +86,7 @@ pub(crate) unsafe fn marker_positions<'a>(
 pub(crate) struct ResolvedPlayOptions {
     options: PlayOptions,
     _attenuation_storage: Option<crate::memory::MemoryReservation>,
+    _preset_storage: Option<crate::memory::MemoryReservation>,
 }
 
 impl std::ops::Deref for ResolvedPlayOptions {
@@ -123,17 +124,18 @@ impl<'a> From<&'a AudioSourceSettings> for SourceDefaults<'a> {
 ///
 /// `spatializer` holds the name bytes the play call passed beside `options`.
 /// They are read only when `options` sets the spatializer flag. `preset` is
-/// the voice preset the play call passed beside `options`, if any, and
-/// `markers` the marker positions it passed, which replace the clip's cues
-/// when there are any. `concurrency` holds the groups it passed,
+/// the checked voice preset the play call passed beside `options`, if any,
+/// and `markers` the marker positions it passed, which replace the clip's
+/// cues when there are any. `concurrency` holds the groups it passed,
 /// `mix_matrix` the channel matrix and `ambisonic` the soundfield settings,
 /// if any. `curve` holds the custom attenuation points, read only when
-/// `options` sets the attenuation flag; `memory` admits their copy.
+/// `options` sets the attenuation flag; `memory` admits their copy and the
+/// preset's.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resolve_play_options(
     options: In<'_, FfiAudioPlayOptions>,
     spatializer: &[u8],
-    preset: Option<crate::AudioPreset>,
+    preset: Option<super::preset::PresetInput<'_>>,
     markers: &[f32],
     concurrency: crate::ConcurrencyOptions,
     mix_matrix: Option<crate::ChannelMixMatrix>,
@@ -151,6 +153,7 @@ pub(crate) fn resolve_play_options(
             ..Default::default()
         },
         _attenuation_storage: storage,
+        _preset_storage: None,
     };
     if let Some(defaults) = defaults {
         let overlay = defaults.overlay;
@@ -190,7 +193,11 @@ pub(crate) fn resolve_play_options(
         }
     }
 
-    resolved.preset = preset;
+    if let Some(preset) = preset {
+        let (preset, storage) = preset.resolve(memory)?;
+        resolved.preset = Some(preset);
+        resolved._preset_storage = Some(storage);
+    }
     resolved.concurrency = concurrency;
     resolved.mix_matrix = mix_matrix;
     resolved.ambisonic = super::ambisonics::resolve(ambisonic)?;

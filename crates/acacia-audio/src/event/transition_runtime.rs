@@ -324,24 +324,23 @@ impl AudioEvents {
                 layers.map(|layers| &layers[index])
             }
         };
-        let prepared: Vec<_> = clips
-            .iter()
-            .enumerate()
-            .map(|(index, clip)| {
+        let prepared =
+            crate::memory::buffer::DspBuffer::try_from_fn(clips.len(), &self.memory, |index| {
+                let clip = &clips[index];
                 let mut voice_options = options.build(
                     instance,
                     clip,
                     layer_at(index),
                     glam::Vec3::ZERO,
                     !layered && index < destination_count,
-                );
+                    &self.memory,
+                )?;
                 if index == destination_count {
                     voice_options.start_seconds = 0.0;
                     voice_options.loop_region = None;
                 }
-                (clip.as_ref(), voice_options)
-            })
-            .collect();
+                Ok((clip.as_ref(), voice_options))
+            })?;
         let old: Vec<_> = instance.voices.iter().map(|voice| voice.id).collect();
         let sample = beat.clock_sample();
         let ducking = instance
@@ -360,7 +359,7 @@ impl AudioEvents {
         )?;
         let mut voices: Vec<_> = ids
             .into_iter()
-            .zip(prepared)
+            .zip(prepared.iter())
             .enumerate()
             .map(|(index, (id, (_, options)))| EventVoice {
                 listeners: options.listeners,

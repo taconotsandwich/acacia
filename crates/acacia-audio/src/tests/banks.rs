@@ -335,6 +335,7 @@ fn banks_sample_budget_covers_granular_and_graph_playback_before_voice_admission
     let graph = definition
         .prepare(
             &crate::AudioMemory::default(),
+            None,
             48_000,
             SourceGraphOptions::default(),
             |_| Some(source.clone()),

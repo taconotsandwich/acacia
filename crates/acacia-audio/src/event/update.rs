@@ -323,7 +323,8 @@ impl AudioEvents {
                 None,
                 instance.pending_offset,
                 !matches!(instance.definition.instrument, Instrument::Scatterer { .. }),
-            );
+                &self.memory,
+            )?;
             let voice = audio.play_event_voice(&clip, &options, instance.key_off, ducking)?;
             instance.voices.push(EventVoice {
                 listeners: options.listeners,

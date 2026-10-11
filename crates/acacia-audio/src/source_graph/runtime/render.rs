@@ -174,13 +174,28 @@ fn execute(
             bypass,
         } => {
             let mut value = audio(0);
+            let mut pin = 1;
             for index in 0..effect.params().len() {
-                if node.inputs[index + 1].is_some() {
-                    let target = float(index + 1, 0.0);
-                    if effect.param(index).and_then(|value| value.float()) != Some(target) {
-                        effect.set_param(index, target.into());
+                if matches!(
+                    effect.params()[index].kind,
+                    crate::DspParamKind::Data { .. }
+                ) {
+                    continue;
+                }
+                if let Some(input) = node.inputs[pin] {
+                    let target = match values[input] {
+                        Sample::Float(value) => crate::DspValue::Float(value),
+                        Sample::Integer(value) => crate::DspValue::Integer(value),
+                        Sample::Boolean(value) => crate::DspValue::Boolean(value),
+                        _ => unreachable!("validated scalar effect pin"),
+                    };
+                    if let Ok(target) = effect.params()[index].clamp(target)
+                        && effect.param(index).as_ref() != Some(&target)
+                    {
+                        effect.set_param(index, target);
                     }
                 }
+                pin += 1;
             }
             if !*bypass {
                 effect.process(&mut value[..*channels], 1, *channels, rate);

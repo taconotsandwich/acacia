@@ -21,7 +21,7 @@ impl SourceGraphDefinition {
     /// Copy a definition with checked input defaults. The original definition
     /// and already prepared programs keep their previous values.
     pub fn with_preset(&self, preset: &GraphPreset) -> Result<Self, GraphError> {
-        self.validate()?;
+        self.validate_structure()?;
         let mut graph = self.clone();
         for (name, value) in preset {
             let node = graph.nodes.iter_mut().find(
@@ -67,7 +67,7 @@ impl SourceGraphDefinition {
             return Err(fail(None, "invalid subgraph namespace"));
         }
         let child = subgraph.with_preset(preset)?;
-        let layout = child.validate()?;
+        let layout = child.structure_layout()?;
         let mut used = BTreeSet::new();
         let mut public_names = BTreeSet::new();
         for node in &self.nodes {

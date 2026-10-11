@@ -97,7 +97,7 @@ fn invalid_event_text(error: AudioError) -> String {
 }
 
 #[test]
-fn custom_modulation_requires_installed_descriptors_not_event_templates() {
+fn custom_modulation_requires_a_registered_effect_in_its_target_slot() {
     let mut event = footstep_event();
     event.modulators.push(crate::Modulator::effect_parameter(
         0,
@@ -113,7 +113,7 @@ fn custom_modulation_requires_installed_descriptors_not_event_templates() {
     ));
     let error = invalid_event_text(event.validate().unwrap_err());
     assert!(error.contains("modulators[0]"));
-    assert!(error.contains("installed custom effect"));
+    assert!(error.contains("registered effect in its target slot"));
 }
 
 #[test]

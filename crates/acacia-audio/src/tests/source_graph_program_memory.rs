@@ -34,9 +34,13 @@ fn program_budget_refuses_before_validation_allocation_or_asset_resolution() {
         memory.set_limit(category, 0).unwrap();
         let operations = measure_memory_operations(|| {
             assert!(matches!(
-                graph.prepare(&memory, 48_000, SourceGraphOptions::default(), |_| panic!(
-                    "asset lookup before admission"
-                )),
+                graph.prepare(
+                    &memory,
+                    None,
+                    48_000,
+                    SourceGraphOptions::default(),
+                    |_| panic!("asset lookup before admission")
+                ),
                 Err(AudioError::MemoryBudget { .. })
             ));
         });
@@ -54,7 +58,7 @@ fn measure_program(graph: &SourceGraphDefinition, clip: &Arc<AudioClip>) {
     let operations = measure_memory_operations(|| {
         program = Some(
             graph
-                .prepare(&memory, 48_000, SourceGraphOptions::default(), |_| {
+                .prepare(&memory, None, 48_000, SourceGraphOptions::default(), |_| {
                     Some(Arc::clone(clip))
                 })
                 .unwrap(),
@@ -153,8 +157,8 @@ fn program_budget_covers_effect_recipes_pins_and_impulse_references() {
     let mut graph = definition(1);
     for id in 1..512 {
         let effect = crate::EffectPreset {
-            effect: crate::DspEffectConfig::Gain { gain_db: -3.0 },
-            parameters: vec![(0, 0.5); 64],
+            effect: crate::DspEffectConfig::Gain { gain_db: -3.0 }.into(),
+            parameters: vec![(0, 0.5.into()); 64],
             bypass: false,
         };
         graph.node(
@@ -189,7 +193,9 @@ fn program_owner_survives_renderers_captures_and_separate_runtime_budgets() {
     let owner = AudioMemory::default();
     let runtime = AudioMemory::default();
     let graph = definition
-        .prepare(&owner, 48_000, SourceGraphOptions::default(), |_| None)
+        .prepare(&owner, None, 48_000, SourceGraphOptions::default(), |_| {
+            None
+        })
         .unwrap();
     let bytes = owner.usage(None).reserved_bytes;
     let renderer = graph.0.instantiate(None, &runtime).unwrap();
@@ -209,19 +215,25 @@ fn failed_program_preparation_releases_headroom_and_keeps_existing_programs() {
     let mut definition = definition(12);
     let memory = AudioMemory::default();
     let graph = definition
-        .prepare(&memory, 48_000, SourceGraphOptions::default(), |_| None)
+        .prepare(&memory, None, 48_000, SourceGraphOptions::default(), |_| {
+            None
+        })
         .unwrap();
     let bytes = memory.usage(None).reserved_bytes;
     memory.set_limit(None, bytes).unwrap();
     assert!(matches!(
-        definition.prepare(&memory, 48_000, SourceGraphOptions::default(), |_| None),
+        definition.prepare(&memory, None, 48_000, SourceGraphOptions::default(), |_| {
+            None
+        }),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
     memory.set_limit(None, u64::MAX).unwrap();
     definition.outputs[0].source.pin = "missing".into();
     assert!(matches!(
-        definition.prepare(&memory, 48_000, SourceGraphOptions::default(), |_| None),
+        definition.prepare(&memory, None, 48_000, SourceGraphOptions::default(), |_| {
+            None
+        }),
         Err(AudioError::InvalidGraph(_))
     ));
     assert_eq!(memory.usage(None).reserved_bytes, bytes);

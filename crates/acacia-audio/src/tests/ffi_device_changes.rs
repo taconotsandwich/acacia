@@ -63,7 +63,7 @@ fn a_notice_batch_keeps_distinct_device_observations_until_the_next_poll() {
     let mut world = World::new();
     let (sender, _receiver) = crossbeam_channel::bounded(1);
     let audio = crate::AudioState::new(sender, &crate::AudioConfig::default());
-    let mut events = AudioEvents::new(&audio, 512, 0x6163_6163_6961);
+    let mut events = AudioEvents::new(&audio, 512, 0x6163_6163_6961).unwrap();
     events.push_managed_notice(AudioNotice::DeviceListChanged(change));
     events.push_managed_notice(AudioNotice::DeviceListChanged(AudioDeviceListChange {
         previous_generation: 7,

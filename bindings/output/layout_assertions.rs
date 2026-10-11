@@ -143,9 +143,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioAutomationTarget, index) == 20);
     assert!(std::mem::offset_of!(FfiAudioAutomationTarget, kind) == 24);
     assert!(std::mem::offset_of!(FfiAudioAutomationTarget, tap) == 25);
-    assert!(std::mem::size_of::<FfiAudioEffectParameter>() == 8);
     assert!(std::mem::offset_of!(FfiAudioEffectParameter, index) == 0);
-    assert!(std::mem::offset_of!(FfiAudioEffectParameter, value) == 4);
     assert!(std::mem::size_of::<FfiAudioVoiceSend>() == 12);
     assert!(std::mem::offset_of!(FfiAudioVoiceSend, bus) == 0);
     assert!(std::mem::offset_of!(FfiAudioVoiceSend, level) == 4);

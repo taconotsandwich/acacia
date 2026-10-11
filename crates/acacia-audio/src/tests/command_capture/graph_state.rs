@@ -14,6 +14,7 @@ fn prepare(definition: &SourceGraphDefinition) -> SourceGraph {
     definition
         .prepare(
             &crate::AudioMemory::default(),
+            None,
             48000,
             SourceGraphOptions {
                 tail_seconds: 0.01,
@@ -339,6 +340,7 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
     let source = definition
         .prepare(
             &crate::AudioMemory::default(),
+            None,
             48000,
             SourceGraphOptions::default(),
             |_| Some(Arc::clone(&clip)),

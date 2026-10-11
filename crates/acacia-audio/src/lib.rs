@@ -323,4 +323,4 @@ pub mod testing {
 
 pub use voice::routing::VoiceSend;
 
-pub use voice::preset::{AudioPreset, EffectPreset};
+pub use voice::preset::{AudioPreset, EffectDefinition, EffectPreset};

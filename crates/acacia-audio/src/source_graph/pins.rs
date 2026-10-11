@@ -16,7 +16,18 @@ fn pin(name: impl Into<String>, signal: GraphSignal, required: bool) -> GraphNod
 }
 
 impl SourceGraphNodeKind {
-    pub fn input_pins(&self) -> Vec<GraphNodePin> {
+    pub fn input_pins(
+        &self,
+        processors: Option<&crate::processor::AudioProcessors>,
+    ) -> Result<Vec<GraphNodePin>, crate::AudioError> {
+        let schema = match self {
+            Self::Effect { effect, .. } => Some(effect.resolve_parameters(processors)?),
+            _ => None,
+        };
+        Ok(self.input_pins_with(schema.as_ref().map_or(&[], |schema| schema.descriptors())))
+    }
+
+    pub(super) fn input_pins_with(&self, parameters: &[crate::DspParam]) -> Vec<GraphNodePin> {
         use GraphSignal::{Audio, Boolean, Float, Trigger};
         match self {
             Self::Input { .. } | Self::Constant { .. } | Self::OnStart => Vec::new(),
@@ -35,7 +46,7 @@ impl SourceGraphNodeKind {
                 pin("playback_rate", Float, false),
                 pin("density", Float, false),
             ],
-            Self::Effect { effect, channels } => {
+            Self::Effect { channels, .. } => {
                 let mut pins = vec![pin(
                     "audio",
                     Audio {
@@ -44,13 +55,13 @@ impl SourceGraphNodeKind {
                     true,
                 )];
                 pins.extend(
-                    effect
-                        .effect
-                        .kind()
-                        .params()
+                    parameters
                         .iter()
                         .enumerate()
-                        .map(|(index, _)| pin(format!("param_{index}"), Float, false)),
+                        .filter_map(|(index, parameter)| {
+                            parameter_signal(&parameter.kind)
+                                .map(|signal| pin(format!("param_{index}"), signal, false))
+                        }),
                 );
                 pins
             }
@@ -139,5 +150,14 @@ impl SourceGraphNodeKind {
             | Self::TriggerMerge { .. }
             | Self::TriggerGate => vec![pin("out", Trigger, false)],
         }
+    }
+}
+
+pub(super) fn parameter_signal(kind: &crate::DspParamKind) -> Option<GraphSignal> {
+    match kind {
+        crate::DspParamKind::Float { .. } => Some(GraphSignal::Float),
+        crate::DspParamKind::Integer { .. } => Some(GraphSignal::Integer),
+        crate::DspParamKind::Boolean { .. } => Some(GraphSignal::Boolean),
+        crate::DspParamKind::Data { .. } => None,
     }
 }

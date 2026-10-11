@@ -78,7 +78,7 @@ fn bank_asset_ffi_retains_original_event_identity_and_rejects_the_wrong_type() {
 #[cfg(feature = "test-support")]
 fn event_abi_retains_bank_after_caller_release_until_rendered_completion() {
     let (mut world, receiver) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 8, 17);
+    let events = AudioEvents::new(&world.resource::<AudioState>(), 8, 17).unwrap();
     world.insert_resource(events);
     let first = enter_world(&mut world, |scope| {
         let source = make_audio_handle();

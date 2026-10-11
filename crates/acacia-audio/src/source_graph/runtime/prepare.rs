@@ -27,6 +27,7 @@ pub(crate) struct Program {
     pub(crate) options: SourceGraphOptions,
     pub(crate) clips: BTreeMap<String, Arc<AudioClip>>,
     nodes: Box<[PreparedNode]>,
+    effects: DspBuffer<Option<crate::preset::effect::PresetParameters>>,
     order: Box<[usize]>,
     delays: Box<[usize]>,
     values: Box<[Sample]>,
@@ -45,6 +46,7 @@ impl Program {
         rate: u32,
         options: SourceGraphOptions,
         clips: BTreeMap<String, Arc<AudioClip>>,
+        effects: DspBuffer<Option<crate::preset::effect::PresetParameters>>,
         storage: crate::memory::MemoryReservation,
     ) -> Result<Self, GraphError> {
         if !options.tail_seconds.is_finite() || !(0.0..=600.0).contains(&options.tail_seconds) {
@@ -179,6 +181,7 @@ impl Program {
             rate,
             options,
             clips,
+            effects,
             nodes: nodes.into_boxed_slice(),
             delays: delays.into_boxed_slice(),
             values: values.into_boxed_slice(),
@@ -225,8 +228,8 @@ impl Program {
                 inputs: DspBuffer::copy_from(&node.inputs, memory)?,
                 outputs: DspBuffer::copy_from(&node.outputs, memory)?,
                 state: node_state(
-                    node.id,
-                    &node.kind,
+                    node,
+                    self.effects[index].as_ref(),
                     self.rate,
                     &self.clips,
                     &self.input_names,
@@ -272,8 +275,8 @@ impl Program {
 }
 
 fn node_state(
-    id: u32,
-    kind: &SourceGraphNodeKind,
+    node: &PreparedNode,
+    parameters: Option<&crate::preset::effect::PresetParameters>,
     rate: u32,
     clips: &BTreeMap<String, Arc<AudioClip>>,
     inputs: &BTreeMap<String, usize>,
@@ -281,6 +284,8 @@ fn node_state(
     memory: &crate::AudioMemory,
 ) -> Result<NodeState, crate::AudioError> {
     use SourceGraphNodeKind as Kind;
+    let id = node.id;
+    let kind = &node.kind;
     let fail =
         |message: String| crate::AudioError::InvalidGraph(GraphError::new(Some(id), None, message));
     Ok(match kind {
@@ -317,11 +322,23 @@ fn node_state(
         },
         Kind::Effect { effect, channels } => {
             let channels = usize::from(*channels);
-            let mut processor = effect.effect.build(1, channels, rate, memory)?;
+            let parameters = parameters.expect("prepared effect schema");
+            #[allow(unused_mut)]
+            let mut processor = effect
+                .prepare_resolved(
+                    parameters,
+                    crate::RenderLimits::new(1, channels),
+                    rate,
+                    memory,
+                )?
+                .into_effect();
             #[cfg(feature = "convolution")]
-            if let crate::DspEffectConfig::ConvolutionReverb { ir, .. } = &effect.effect {
+            if let crate::EffectDefinition::BuiltIn(
+                config @ crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+            ) = &effect.effect
+            {
                 processor = crate::mixer::control::impulse_response::prepare_impulse_clip(
-                    &effect.effect,
+                    config,
                     &clips[ir],
                     crate::RenderLimits::new(1, channels),
                     rate,
@@ -333,14 +350,11 @@ fn node_state(
                     _ => fail(error.to_string()),
                 })?
                 .into_effect();
-            }
-            for (index, value) in effect
-                .parameter_values()
-                .map_err(|error| fail(error.to_string()))?
-                .into_iter()
-                .enumerate()
-            {
-                processor.set_param(index, value.into());
+                for (index, value) in &effect.parameters {
+                    if !processor.set_param(*index, value.borrowed()) {
+                        return Err(fail("effect rejected a preset parameter".into()));
+                    }
+                }
             }
             NodeState::Effect {
                 effect: processor,

@@ -216,13 +216,13 @@ public static class AudioSettingsDataValues
             int band = parameter.Index - names.Length;
             if (band < 0)
             {
-                fields[names[parameter.Index]] = TreeWriter.Of(parameter.Value);
+                fields[names[parameter.Index]] = TreeWriter.Of(Number(parameter));
                 continue;
             }
             if (band >= bandParameters)
                 throw new FormatException($"Parameter {parameter.Index} is not a {effect.Type} parameter.");
             bands ??= [new(), new(), new()];
-            bands[band / BandNames.Length][BandNames[band % BandNames.Length]] = TreeWriter.Of(parameter.Value);
+            bands[band / BandNames.Length][BandNames[band % BandNames.Length]] = TreeWriter.Of(Number(parameter));
         }
         if (bands != null)
             fields["bands"] = bands.ToList<object>();
@@ -246,6 +246,11 @@ public static class AudioSettingsDataValues
             }
         }
     }
+
+    private static float Number(AudioEffectParameter parameter) =>
+        parameter.Value is AudioEffectValue.Float number
+            ? number.Value
+            : throw new FormatException($"Parameter {parameter.Index} of a built-in effect must be a float.");
 
     private static float Parameter(object value, string name)
     {

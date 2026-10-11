@@ -47,6 +47,7 @@ fn modulator_handles_reject_replacements_presets_and_retired_voices() {
     assert_eq!(audio.modulator(first).unwrap(), definition());
     assert!(
         crate::AudioEvents::new(&audio, 512, 0x6163_6163_6961)
+            .unwrap()
             .modulator(first)
             .is_err()
     );

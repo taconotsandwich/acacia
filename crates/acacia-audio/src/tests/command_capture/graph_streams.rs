@@ -67,6 +67,7 @@ fn graph(definition: &SourceGraphDefinition, clip: AudioClip) -> SourceGraph {
     definition
         .prepare(
             &crate::AudioMemory::default(),
+            None,
             48000,
             SourceGraphOptions {
                 tail_seconds: 0.0,

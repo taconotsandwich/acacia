@@ -34,6 +34,8 @@ mod modulation;
 mod musical_starts;
 #[path = "runtime/nested.rs"]
 mod nested;
+#[path = "runtime/registered_effects.rs"]
+mod registered_effects;
 #[path = "runtime/routing.rs"]
 mod routing;
 #[path = "runtime/snapshots.rs"]
@@ -74,7 +76,7 @@ impl Harness {
         let mut engine = MixerEngine::new_from_config(&config);
         engine.clock = audio.clock_handle();
         let beat = BeatClock::new(engine.clock_handle());
-        let events = AudioEvents::new(&audio, 512, 0x6163_6163_6961);
+        let events = AudioEvents::new(&audio, 512, 0x6163_6163_6961).unwrap();
         Self {
             events,
             audio,
