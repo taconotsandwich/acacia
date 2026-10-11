@@ -23,7 +23,6 @@ acceptance-fixture-test-worker:
 [group("acceptance"), group("general")]
 [metadata("id=acceptance.fixture-wasm-bindgen", "timeout=1200", "host=unix-desktop")]
 acceptance-fixture-wasm-bindgen:
-    rm -f target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen
     cargo run -p acacia-dev -- acceptance-wasm-bindgen
 
 # acceptance feature contract tests

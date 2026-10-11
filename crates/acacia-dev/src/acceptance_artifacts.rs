@@ -18,12 +18,23 @@ pub(crate) const ACCEPTANCE_WASM_BINDGEN: &str =
 
 const WASM_BINDGEN_PACKAGE: &str = "wasm-bindgen";
 
+/// Installs the wasm-bindgen CLI that Cargo.lock pins, unless the staged one
+/// already reports that version.
 pub(crate) fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
     require_no_args("acceptance-wasm-bindgen", &args)?;
     let root = super::workspace_root()?;
     let lock = fs::read_to_string(root.join("Cargo.lock"))
         .map_err(|error| format!("read workspace Cargo.lock: {error}"))?;
     let version = locked_wasm_bindgen_version(&lock)?;
+    let executable = root.join(ACCEPTANCE_WASM_BINDGEN);
+    if validate_wasm_bindgen(&executable, &version).is_err() {
+        install_wasm_bindgen(&root, &version)?;
+        validate_wasm_bindgen(&executable, &version)?;
+    }
+    require_produced(&root, ACCEPTANCE_WASM_BINDGEN, ArtifactKind::Executable)
+}
+
+fn install_wasm_bindgen(root: &Path, version: &str) -> Result<(), String> {
     let install_root = root.join("target/acacia-dev/acceptance-wasm-bindgen");
     fs::create_dir_all(&install_root).map_err(|error| {
         format!(
@@ -32,7 +43,7 @@ pub(crate) fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
         )
     })?;
     let status = Command::new("cargo")
-        .current_dir(&root)
+        .current_dir(root)
         .args([
             "install",
             "wasm-bindgen-cli",
@@ -45,13 +56,13 @@ pub(crate) fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
         .arg(&install_root)
         .status()
         .map_err(|error| format!("start locked wasm-bindgen installation: {error}"))?;
-    if !status.success() {
-        return Err(format!(
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!(
             "install wasm-bindgen-cli {version} failed with {status}"
-        ));
+        ))
     }
-    validate_wasm_bindgen(&root.join(ACCEPTANCE_WASM_BINDGEN), &version)?;
-    require_produced(&root, ACCEPTANCE_WASM_BINDGEN, ArtifactKind::Executable)
 }
 
 pub(crate) fn require_no_args(command: &str, args: &[String]) -> Result<(), String> {
