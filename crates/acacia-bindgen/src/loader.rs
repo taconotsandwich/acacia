@@ -377,47 +377,73 @@ impl ApiModel {
         Ok(())
     }
 
+    pub(crate) fn contains_inline_borrows(&self, ty: &TypeDef, seen: &mut HashSet<String>) -> bool {
+        if !ty.web_borrows.is_empty() {
+            return true;
+        }
+        if !seen.insert(ty.name.clone()) {
+            return false;
+        }
+        ty.fields
+            .iter()
+            .filter(|field| !field.ty.starts_with('*'))
+            .any(|field| {
+                self.types
+                    .iter()
+                    .find(|child| child.name == strip_pointer(&field.ty))
+                    .is_some_and(|child| self.contains_inline_borrows(child, seen))
+            })
+    }
+
     fn validate_borrow_tree(&self, ty: &TypeDef, path: &mut Vec<String>) -> Result<(), LoadError> {
         if ty.kind == TypeKind::Callback {
             return Ok(());
         }
-        if !path.is_empty() || !ty.web_borrows.is_empty() {
-            for field in &ty.fields {
-                if field.ty.starts_with('*')
-                    && !ty
-                        .web_borrows
-                        .iter()
-                        .any(|borrow| borrow.pointer == field.name)
-                {
-                    return Err(LoadError::InvalidWebBorrow {
-                        ty: ty.name.clone(),
-                        pointer: field.name.clone(),
-                        length: None,
-                    });
-                }
+        let active = !path.is_empty() || self.contains_inline_borrows(ty, &mut HashSet::new());
+        if !active {
+            return Ok(());
+        }
+        for field in &ty.fields {
+            if field.ty.starts_with('*')
+                && !ty
+                    .web_borrows
+                    .iter()
+                    .any(|borrow| borrow.pointer == field.name)
+            {
+                return Err(LoadError::InvalidWebBorrow {
+                    ty: ty.name.clone(),
+                    pointer: field.name.clone(),
+                    length: None,
+                });
             }
         }
-        for borrow in &ty.web_borrows {
-            let field = ty
-                .fields
+        for field in &ty.fields {
+            let borrow = ty
+                .web_borrows
                 .iter()
-                .find(|field| field.name == borrow.pointer)
-                .unwrap();
-            let base = field.ty.strip_prefix("*const ").unwrap();
-            let Some(child) = self.types.iter().find(|child| child.name == base) else {
+                .find(|borrow| borrow.pointer == field.name);
+            if field.ty.starts_with('*') && borrow.is_none() {
+                continue;
+            }
+            let Some(child) = self
+                .types
+                .iter()
+                .find(|child| child.name == strip_pointer(&field.ty))
+            else {
                 continue;
             };
             if path.len() >= 16 || child.name == ty.name || path.contains(&child.name) {
                 return Err(LoadError::InvalidWebBorrow {
                     ty: ty.name.clone(),
-                    pointer: borrow.pointer.clone(),
-                    length: borrow.length.clone(),
+                    pointer: field.name.clone(),
+                    length: borrow.and_then(|borrow| borrow.length.clone()),
                 });
             }
             path.push(ty.name.clone());
             self.validate_borrow_tree(child, path)?;
             path.pop();
         }
+
         Ok(())
     }
 }

@@ -13,3 +13,5 @@ include!("native_callbacks.rs");
 include!("audio_worker.rs");
 
 include!("audio_memory.rs");
+
+include!("inline_borrows.rs");
