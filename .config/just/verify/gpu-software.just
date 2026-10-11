@@ -1,6 +1,6 @@
 # project test live renderer frame evidence
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.project-tests-capture", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.project-tests-capture", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -9,7 +9,7 @@ gpu-software-project-tests-capture:
 
 # project test authoring mutation, undo, and scoped viewport capture
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.project-tests-editor-capture", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.project-tests-editor-capture", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -19,7 +19,7 @@ gpu-software-project-tests-editor-capture: import-fixture-worker
 
 # viewport capture freshness and failed readback rejection
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.project-tests-viewport-capture", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.project-tests-viewport-capture", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -28,7 +28,7 @@ gpu-software-project-tests-viewport-capture:
 
 # runtime offscreen render tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.runtime-offscreen-render", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.runtime-offscreen-render", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -37,7 +37,7 @@ gpu-software-runtime-offscreen-render:
 
 # GPU texture readback tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.texture-readback", "timeout=180", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.texture-readback", "timeout=180", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -46,7 +46,7 @@ gpu-software-texture-readback:
 
 # GPU ordered compute-copy-readback contract
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.ordered-compute-readback", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.ordered-compute-readback", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -55,7 +55,7 @@ gpu-software-ordered-compute-readback:
 
 # video surface presentation readback
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.video-presentation", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.video-presentation", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -65,7 +65,7 @@ gpu-software-video-presentation:
 
 # GPU phase-gate integration tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.phase-gate", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.phase-gate", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -74,7 +74,7 @@ gpu-software-phase-gate:
 
 # GPU resource stress tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.stress", "timeout=600", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.stress", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -83,7 +83,7 @@ gpu-software-stress:
 
 # render GPU allocation tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.render-allocator", "timeout=600", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.render-allocator", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -92,7 +92,7 @@ gpu-software-render-allocator:
 
 # render graph GPU execution tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.render-execute", "timeout=600", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.render-execute", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -101,7 +101,7 @@ gpu-software-render-execute:
 
 # render graph GPU phase-gate tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.render-phase-gate", "timeout=600", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.render-phase-gate", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -110,7 +110,7 @@ gpu-software-render-phase-gate:
 
 # native timestamp collector and optional Tracy reporting
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.render-timestamps", "timeout=600", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.render-timestamps", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -119,7 +119,7 @@ gpu-software-render-timestamps:
 
 # wgpu timestamp readback and cleanup
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.wgpu-timestamps", "timeout=600", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.wgpu-timestamps", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -128,7 +128,7 @@ gpu-software-wgpu-timestamps:
 
 # VFX GPU buffer-pool tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.vfx-buffer-pool", "timeout=600", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.vfx-buffer-pool", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -137,7 +137,7 @@ gpu-software-vfx-buffer-pool:
 
 # cloth GPU mesh-output tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.cloth-mesh-output", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.cloth-mesh-output", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -146,7 +146,7 @@ gpu-software-cloth-mesh-output:
 
 # shader GPU variant-cache tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.shader-variant-cache", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.shader-variant-cache", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -155,7 +155,7 @@ gpu-software-shader-variant-cache:
 
 # tilemap GPU frame-upload tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.tilemap-frame-upload", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.tilemap-frame-upload", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -164,7 +164,7 @@ gpu-software-tilemap-frame-upload:
 
 # four-storage-buffer downlevel pipeline contract
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.downlevel-storage-buffer-contract", "timeout=600", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.downlevel-storage-buffer-contract", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -173,7 +173,7 @@ gpu-software-downlevel-storage-buffer-contract:
 
 # 2D frame preparation and viewport pixel contracts
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.render2d-frame", "timeout=600", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.render2d-frame", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -182,7 +182,7 @@ gpu-software-render2d-frame:
 
 # four-group 3D geometry and lighting pixel contracts
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.render3d-bindings", "timeout=600", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.render3d-bindings", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -191,7 +191,7 @@ gpu-software-render3d-bindings:
 
 # UI composition, text, and atlas pixel contracts
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.ui-pixels", "timeout=600", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.ui-pixels", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -200,7 +200,7 @@ gpu-software-ui-pixels:
 
 # UI isolated layer render graph contracts
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.ui-layer-graph", "timeout=600", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.ui-layer-graph", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -209,7 +209,7 @@ gpu-software-ui-layer-graph:
 
 # window frame capture GPU readback contracts
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.window-frame-capture", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.window-frame-capture", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -218,7 +218,7 @@ gpu-software-window-frame-capture:
 
 # GPU ordered backend recording contract
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.ordered-backend-recording", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.ordered-backend-recording", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -227,7 +227,7 @@ gpu-software-ordered-backend-recording:
 
 # acacia-gpu library adapter contracts
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.acacia-gpu-library", "timeout=600", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.acacia-gpu-library", "timeout=600", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -236,7 +236,7 @@ gpu-software-acacia-gpu-library:
 
 # animation morph-target GPU ownership contract
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.animation-morph-target", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.animation-morph-target", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -245,7 +245,7 @@ gpu-software-animation-morph-target:
 
 # photometric light upload contract
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.material-light-upload", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.material-light-upload", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -254,7 +254,7 @@ gpu-software-material-light-upload:
 
 # material LOD mesh GPU resolution contract
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.material-lod-mesh", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.material-lod-mesh", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -263,7 +263,7 @@ gpu-software-material-lod-mesh:
 
 # material instance buffer upload dedup contract
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.material-instance-upload-dedup", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.material-instance-upload-dedup", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -272,7 +272,7 @@ gpu-software-material-instance-upload-dedup:
 
 # batched unlit vertex-override exclusion contract
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.material-unlit-vertex-override", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.material-unlit-vertex-override", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -281,7 +281,7 @@ gpu-software-material-unlit-vertex-override:
 
 # Light2D plugin GPU bootstrap contract
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.light2d-plugin", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.light2d-plugin", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -290,7 +290,7 @@ gpu-software-light2d-plugin:
 
 # editor shell model-thumbnail GPU contracts
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.shell-model-thumbnails", "timeout=1200", "host=unix-desktop", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.shell-model-thumbnails", "timeout=1200", "host=unix-desktop", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -299,7 +299,7 @@ gpu-software-shell-model-thumbnails:
 
 # scripting FFI GPU readback contract
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.scripting-ffi-readback", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.scripting-ffi-readback", "timeout=300", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -308,7 +308,7 @@ gpu-software-scripting-ffi-readback:
 
 # shell viewport model tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.shell-viewport-model", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.shell-viewport-model", "timeout=1800", "host=unix-desktop", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -317,7 +317,7 @@ gpu-software-shell-viewport-model:
 
 # host viewport model tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.host-viewport-model", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.host-viewport-model", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -327,7 +327,7 @@ gpu-software-host-viewport-model: import-fixture-worker
 
 # shell viewport presentation tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.shell-viewport-presentation", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-software", "kind=libtest")]
+[metadata("id=gpu-software.shell-viewport-presentation", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]

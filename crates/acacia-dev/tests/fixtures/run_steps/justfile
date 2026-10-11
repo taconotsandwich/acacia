@@ -152,3 +152,46 @@ signal-wait:
     echo $! > "$RUN_STEPS_STATE/signal.tmp"
     mv "$RUN_STEPS_STATE/signal.tmp" "$RUN_STEPS_STATE/signal.pid"
     wait
+
+# Waits beside it until the runner is stopped
+[group("signal")]
+[metadata("id=signal.beside", "timeout=60")]
+signal-beside:
+    #!/bin/sh
+    sleep 60 &
+    echo $! > "$RUN_STEPS_STATE/beside.tmp"
+    mv "$RUN_STEPS_STATE/beside.tmp" "$RUN_STEPS_STATE/beside.pid"
+    wait
+
+# Holds the lane until the step beside it has started
+[group("jobs")]
+[metadata("id=jobs.lane-first", "timeout=30", "resource=lane")]
+lane-first:
+    #!/bin/sh
+    touch "$RUN_STEPS_STATE/lane-first"
+    tries=0
+    until [ -e "$RUN_STEPS_STATE/beside" ]; do
+        tries=$((tries + 1))
+        [ "$tries" -le 200 ] || { echo "nothing ran beside it"; exit 1; }
+        sleep 0.1
+    done
+    touch "$RUN_STEPS_STATE/lane-first.done"
+
+# Takes the lane once the first holder is done
+[group("jobs")]
+[metadata("id=jobs.lane-second", "timeout=30", "resource=lane")]
+lane-second:
+    @[ -e "$RUN_STEPS_STATE/lane-first.done" ] || { echo "ran beside lane-first"; exit 1; }
+
+# Runs beside the lane holder
+[group("jobs")]
+[metadata("id=jobs.beside", "timeout=30")]
+beside:
+    #!/bin/sh
+    touch "$RUN_STEPS_STATE/beside"
+    tries=0
+    until [ -e "$RUN_STEPS_STATE/lane-first" ]; do
+        tries=$((tries + 1))
+        [ "$tries" -le 200 ] || { echo "the lane holder never started"; exit 1; }
+        sleep 0.1
+    done

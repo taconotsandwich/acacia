@@ -44,6 +44,16 @@ impl Capability {
             Self::None | Self::DotnetToolchain | Self::MetalToolchain => None,
         }
     }
+
+    /// The resources such a row holds while it runs: GPU rows share the
+    /// adapter, and .NET rows the managed build output.
+    pub(super) const fn resources(self) -> &'static [&'static str] {
+        match self {
+            Self::GpuAdapter => &["gpu"],
+            Self::DotnetToolchain => &["dotnet-output"],
+            Self::None | Self::AudioOutputDevice | Self::MetalToolchain => &[],
+        }
+    }
 }
 
 impl Fixture {

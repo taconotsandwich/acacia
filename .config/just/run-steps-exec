@@ -1,0 +1,345 @@
+# Sourced by run-steps once the selected steps are in its arrays: runs them,
+# up to $width at once, and exits with the run's status.
+#
+# Each step runs in a worker, a subshell in a process group of its own, which
+# writes the step's outcome to a file and its index to the fifo on fd 3. A step
+# starts once its producers have results and no running step holds one of its
+# resources, in catalog order.
+
+host_os=$(uname -s)
+host_arch=$(uname -m)
+gate_holds() {
+    case "$1" in
+    macos) [ "$host_os" = Darwin ] ;;
+    macos-aarch64) [ "$host_os" = Darwin ] && [ "$host_arch" = arm64 ] ;;
+    linux) [ "$host_os" = Linux ] ;;
+    linux-x86_64) [ "$host_os" = Linux ] && [ "$host_arch" = x86_64 ] ;;
+    unix-desktop) gate_holds macos-aarch64 || gate_holds linux-x86_64 ;;
+    *) return 1 ;;
+    esac
+}
+
+size() {
+    wc -c <"$log" | tr -d ' '
+}
+
+# The last line printed after the offset, without just's own report of the
+# recipe's exit status.
+last_line() {
+    tail -c +"$(($1 + 1))" "$log" | awk '/^error: recipe `[^`]*` failed/ { next } NF { line = $0 } END { print line }'
+}
+
+# How many tests the output after the offset reports running.
+tests_run() {
+    tail -c +"$(($2 + 1))" "$log" | awk -v kind="$1" '
+        { gsub(/\033\[[0-9;]*[A-Za-z]/, "") }
+        kind == "libtest" && /^test result: / {
+            for (i = 2; i <= NF; i++) if ($i == "passed;" || $i == "failed;") total += $(i - 1)
+        }
+        kind == "nextest" && /^ *Summary \[/ { summary = $0 }
+        kind == "dotnet" && /^ *Total tests: [0-9]+/ { total += $3 }
+        kind == "dotnet" && /^(Passed|Failed)! / && match($0, /Total: *[0-9]+/) {
+            count = substr($0, RSTART, RLENGTH)
+            sub(/^Total: */, "", count)
+            total += count
+        }
+        END {
+            if (kind == "nextest" && match(summary, /[0-9]+(\/[0-9]+)? tests? run:/)) {
+                total = substr(summary, RSTART, RLENGTH) + 0
+            }
+            print total + 0
+        }'
+}
+
+# Stops what is left of a process group: TERM, then KILL 10 s later.
+stop_group() {
+    local tries=0
+    kill -TERM -- -"$1" 2>/dev/null || return 0
+    while kill -0 -- -"$1" 2>/dev/null; do
+        if [ "$tries" -eq 100 ]; then
+            kill -KILL -- -"$1" 2>/dev/null
+        elif [ "$tries" -eq 200 ]; then
+            printf 'run-steps: process group %s outlived KILL\n' "$1" >&2
+            return
+        fi
+        tries=$((tries + 1))
+        sleep 0.1
+    done
+}
+
+# After the delay, marks the job as timed out and stops its group.
+watch() {
+    set -m
+    (
+        sleep "$1"
+        : >"$marker"
+        kill -TERM -- -"$job"
+        sleep 10
+        kill -KILL -- -"$job"
+    ) </dev/null >/dev/null 2>&1 3>&- &
+    dog=$!
+    set +m
+}
+
+unwatch() {
+    kill -TERM -- -"$dog" 2>/dev/null
+    wait "$dog" 2>/dev/null
+    dog=
+}
+
+# Waits for the job's leader to exit, through any further signals.
+reap() {
+    local seen
+    while :; do
+        seen=$signals
+        wait "$job" 2>/dev/null
+        [ "$signals" != "$seen" ] || return 0
+    done
+}
+
+# Runs a script in a process group of its own with its output appended to the
+# step's log. Leaves the exit status in $status and how the script ended in
+# $ended: exited, timed-out or interrupted.
+run_group() {
+    local remaining=$((deadline - SECONDS))
+    status=
+    if [ -n "$interrupted" ]; then
+        ended=interrupted
+        return
+    elif [ "$remaining" -le 0 ]; then
+        ended=timed-out
+        return
+    fi
+    sequence=$((sequence + 1))
+    rm -f "$marker"
+    set -m
+    (
+        export ACACIA_VERIFY_PROCESS_TOKEN="acacia-verify-$$-$sequence-$run_id"
+        eval "$1"
+    ) </dev/null >>"$log" 2>&1 3>&- &
+    job=$!
+    set +m
+    watch "$remaining"
+    [ -n "$interrupted" ] || wait "$job" 2>/dev/null
+    status=$?
+    if [ -n "$interrupted" ]; then
+        ended=interrupted
+        unwatch
+        watch 0
+        reap
+    elif [ -e "$marker" ]; then
+        ended=timed-out
+    else
+        ended=exited
+    fi
+    unwatch
+    stop_group "$job"
+    job=
+}
+
+finish() {
+    outcome=$1
+    reason=$2
+}
+
+run_step() {
+    local gate producer kind offset message
+    for gate in ${hosts[$1]}; do
+        gate_holds "$gate" || {
+            finish unavailable "host gate \`$gate\` does not hold on $host_os $host_arch"
+            return
+        }
+    done
+    for producer in ${producers[$1]}; do
+        [ "${results[producer]}" = passed ] || {
+            finish failed "producer \`${ids[producer]}\` did not pass"
+            return
+        }
+    done
+    for kind in ${probes[$1]}; do
+        printf 'run-steps: probe::%s\n' "$kind" >>"$log"
+        offset=$(size)
+        run_group "just --justfile $(printf %q "$justfile") $(printf %q "probe::$kind")"
+        message=$(last_line "$offset")
+        case "$ended:$status" in
+        exited:0) continue ;;
+        exited:77) finish unavailable "probe \`$kind\`: ${message:-exit 77}" ;;
+        exited:*) finish failed "probe \`$kind\` failed with exit $status${message:+: $message}" ;;
+        timed-out:*) finish timed-out "probe \`$kind\` outlived the ${timeouts[$1]}s timeout" ;;
+        *) finish failed interrupted ;;
+        esac
+        return
+    done
+    offset=$(size)
+    run_group "${scripts[$1]}"
+    case "$ended:$status" in
+    exited:0)
+        if [ -n "${kinds[$1]}" ] && [ "$(tests_run "${kinds[$1]}" "$offset")" = 0 ]; then
+            finish failed "ran 0 tests"
+        else
+            finish passed ""
+        fi
+        ;;
+    exited:77)
+        message=$(last_line "$offset")
+        finish unavailable "${message:-exit 77}"
+        ;;
+    exited:*) finish failed "exit $status" ;;
+    timed-out:*) finish timed-out "outlived the ${timeouts[$1]}s timeout" ;;
+    *) finish failed interrupted ;;
+    esac
+}
+
+fails_run() {
+    case "$outcome" in
+    passed) return 1 ;;
+    unavailable) [ "${optionals[$1]}" != true ] ;;
+    *) return 0 ;;
+    esac
+}
+
+# Stops the worker's job and watchdog when the worker exits before its step
+# ends.
+drop_job() {
+    [ -z "$job" ] || stop_group "$job"
+    [ -z "$dog" ] || kill -TERM -- -"$dog" 2>/dev/null
+}
+
+# Starts step $1 in a worker and takes its resources.
+start() {
+    local resource
+    : >"$log_dir/${ids[$1]}.log"
+    started_at[$1]=$SECONDS
+    for resource in ${resources[$1]}; do
+        busy="$busy$resource "
+    done
+    set -m
+    (
+        set +m
+        trap 'interrupted=130 signals=$((signals + 1))' INT
+        trap 'interrupted=143 signals=$((signals + 1))' TERM
+        trap drop_job EXIT
+        # bash 3.2 skips the EXIT trap when an untrapped signal kills a
+        # subshell, so the other terminating signals exit through it.
+        trap exit HUP QUIT ALRM USR1 USR2
+        job= dog= interrupted= sequence=$(($1 * 1000))
+        log=$log_dir/${ids[$1]}.log
+        marker=$tmp/timed-out-$1
+        deadline=$((SECONDS + timeouts[$1]))
+        run_step "$1"
+        printf '%s\n%s\n' "$outcome" "$reason" >"$tmp/result-$1"
+        echo "$1" >&3
+    ) </dev/null &
+    pids[$1]=$!
+    set +m
+    workers="$workers $! "
+    running=$((running + 1))
+    begun=$((begun + 1))
+}
+
+# Starts every waiting step that can start, in catalog order, while fewer than
+# $width run.
+admit() {
+    local i producer resource
+    for ((i = 0; i < count && running < width; i++)); do
+        [ -z "${started_at[i]-}" ] || continue
+        for producer in ${producers[i]}; do
+            [ -n "${results[producer]-}" ] || continue 2
+        done
+        for resource in ${resources[i]}; do
+            case "$busy" in *" $resource "*) continue 2 ;; esac
+        done
+        start "$i"
+    done
+}
+
+# Records step $1's outcome, prints its line and frees its resources.
+report() {
+    local id=${ids[$1]} resource line
+    results[$1]=$outcome
+    case "$outcome" in
+    passed) passed=$((passed + 1)) ;;
+    failed) failed=$((failed + 1)) ;;
+    timed-out) timed_out=$((timed_out + 1)) ;;
+    unavailable) unavailable=$((unavailable + 1)) ;;
+    esac
+    line=$(printf '%-11s %s %ss' "$outcome" "$id" "$((SECONDS - started_at[$1]))")
+    [ "$outcome" = passed ] || line="$line $log_dir/$id.log"
+    [ -z "$reason" ] || line="$line ($reason)"
+    printf '%s\n' "$line"
+    printf 'run-steps: %s%s\n' "$outcome" "${reason:+ ($reason)}" >>"$log_dir/$id.log"
+    running=$((running - 1))
+    for resource in ${resources[$1]}; do
+        busy=${busy/ $resource / }
+    done
+    workers=${workers/ ${pids[$1]} / }
+    if fails_run "$1"; then
+        failing=1
+        [ "$keep_going" = 1 ] || stopping=1
+    fi
+}
+
+# Reports step $1 from the result its worker wrote, once.
+collect() {
+    [ -z "${results[$1]-}" ] || return 0
+    { read -r outcome && read -r reason; } <"$tmp/result-$1"
+    wait "${pids[$1]}" 2>/dev/null
+    report "$1"
+}
+
+# Reports every running step whose worker is gone without its index on the
+# fifo.
+collect_lost() {
+    local i
+    for ((i = 0; i < count; i++)); do
+        [ -n "${started_at[i]-}" ] && [ -z "${results[i]-}" ] || continue
+        ! kill -0 "${pids[i]}" 2>/dev/null || continue
+        if [ -s "$tmp/result-$i" ]; then
+            collect "$i"
+        else
+            wait "${pids[i]}" 2>/dev/null
+            outcome=failed
+            reason=${interrupted:+interrupted}
+            reason=${reason:-the worker exited without a result}
+            report "$i"
+        fi
+    done
+}
+
+run_id=$(date +%s)$(printf '%05d' "$RANDOM")
+interrupted=
+signals=0
+trap 'interrupted=130 signals=$((signals + 1))' INT
+trap 'interrupted=143 signals=$((signals + 1))' TERM
+
+count=${#ids[@]}
+results=()
+started_at=()
+pids=()
+passed=0 failed=0 timed_out=0 unavailable=0 failing=0
+running=0 begun=0 stopping= forwarded= busy=' '
+steps=steps
+[ "$count" != 1 ] || steps=step
+tier_label=$(jq -r "$jq_defs"' tiers_label' <<<"$tiers") || die "cannot read the tiers"
+mkfifo "$tmp/done" && exec 3<>"$tmp/done" || die "cannot create the fifo in $tmp"
+printf 'run-steps: %s, %s %s, logs in %s\n' "$tier_label" "$count" "$steps" "$log_dir"
+admit
+while [ "$running" -gt 0 ]; do
+    if [ -n "$interrupted" ] && [ -z "$forwarded" ]; then
+        forwarded=1
+        for worker in $workers; do
+            kill -TERM "$worker" 2>/dev/null
+        done
+    fi
+    if read -r -t 1 -u 3 done; then
+        collect "$done"
+        [ -n "$stopping$interrupted" ] || admit
+    else
+        collect_lost
+        [ -n "$stopping$interrupted" ] || admit
+    fi
+done
+printf 'run-steps: %s passed, %s failed, %s timed out, %s unavailable, %s not run\n' \
+    "$passed" "$failed" "$timed_out" "$unavailable" "$((count - begun))"
+[ -z "$interrupted" ] || exit "$interrupted"
+exit "$failing"

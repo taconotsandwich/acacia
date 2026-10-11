@@ -119,7 +119,7 @@ fast-editor-play-tests: editor-play-child-fixture
 
 # editor runtime ordinary tests
 [group("fast"), group("general")]
-[metadata("id=fast.editor-runtime-tests", "timeout=1200", "host=unix-desktop", "kind=libtest")]
+[metadata("id=fast.editor-runtime-tests", "timeout=1200", "host=unix-desktop", "resource=gpu", "kind=libtest")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 fast-editor-runtime-tests: editor-play-child-fixture
@@ -133,7 +133,7 @@ fast-play-child-tests:
 
 # editor host ordinary tests
 [group("fast"), group("general")]
-[metadata("id=fast.editor-host-tests", "timeout=1800", "host=unix-desktop", "kind=libtest")]
+[metadata("id=fast.editor-host-tests", "timeout=1800", "host=unix-desktop", "resource=dotnet-output", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
@@ -172,7 +172,7 @@ fast-runtime-plugin-dylib-scripts:
 
 # editor shell unit tests
 [group("fast"), group("general")]
-[metadata("id=fast.editor-shell-tests", "timeout=1800", "host=unix-desktop", "kind=libtest")]
+[metadata("id=fast.editor-shell-tests", "timeout=1800", "host=unix-desktop", "resource=dotnet-output,gpu", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
@@ -197,7 +197,7 @@ fast-managed-native-ffi:
 
 # C# Engine tests
 [group("fast"), group("general")]
-[metadata("id=fast.dotnet-engine-tests", "timeout=300", "kind=dotnet")]
+[metadata("id=fast.dotnet-engine-tests", "timeout=300", "resource=dotnet-output", "kind=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -211,7 +211,7 @@ fast-dotnet-engine-tests: fast-managed-native-ffi
 
 # C# Engine browser network contract tests
 [group("fast"), group("general")]
-[metadata("id=fast.dotnet-browser-network-tests", "timeout=300", "kind=dotnet")]
+[metadata("id=fast.dotnet-browser-network-tests", "timeout=300", "resource=dotnet-output", "kind=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]
@@ -224,14 +224,14 @@ fast-dotnet-browser-network-tests: fast-managed-native-ffi
 
 # managed package composition contract
 [group("fast"), group("general")]
-[metadata("id=fast.managed-package-contract", "timeout=900", "host=unix-desktop")]
+[metadata("id=fast.managed-package-contract", "timeout=900", "host=unix-desktop", "resource=dotnet-output")]
 fast-managed-package-contract:
     rm -f target/acacia-dev/managed-contract/report.json
     cargo run -p acacia-dev -- packages managed
 
 # C# Editor tests
 [group("fast"), group("general")]
-[metadata("id=fast.dotnet-editor-tests", "timeout=900", "host=unix-desktop", "kind=dotnet")]
+[metadata("id=fast.dotnet-editor-tests", "timeout=900", "host=unix-desktop", "resource=dotnet-output", "kind=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]
@@ -243,7 +243,7 @@ fast-dotnet-editor-tests:
 
 # pinned dotnet tool restore
 [group("fast"), group("general")]
-[metadata("id=fast.dotnet-tool-restore", "timeout=300")]
+[metadata("id=fast.dotnet-tool-restore", "timeout=300", "resource=dotnet-output")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
@@ -252,7 +252,7 @@ fast-dotnet-tool-restore:
 
 # C# Weaver tests
 [group("fast"), group("general")]
-[metadata("id=fast.dotnet-weaver-tests", "timeout=300", "kind=dotnet")]
+[metadata("id=fast.dotnet-weaver-tests", "timeout=300", "resource=dotnet-output", "kind=dotnet")]
 [env("ACACIA_REQUIRE_ILVERIFY", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -409,7 +409,7 @@ fast-test-framework-clocks:
 
 # C# project testing SDK, static registration, and engine awaiters
 [group("fast"), group("test-framework"), group("general")]
-[metadata("id=fast.dotnet-testing-tests", "timeout=300", "kind=dotnet")]
+[metadata("id=fast.dotnet-testing-tests", "timeout=300", "resource=dotnet-output", "kind=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]

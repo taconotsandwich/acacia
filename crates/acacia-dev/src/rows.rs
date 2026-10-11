@@ -137,6 +137,15 @@ impl Row {
         }
     }
 
+    /// Steps that share a resource never run at once. Feature checks share
+    /// their checkout's one source snapshot.
+    pub(crate) fn resources(&self) -> &'static [&'static str] {
+        match &self.kind {
+            RowKind::Libtest(libtest) => libtest.capability.resources(),
+            RowKind::FeatureCheck => &["feature-coverage"],
+        }
+    }
+
     /// The step runner's runner kind; a row without tests has none, so the
     /// zero-test guard does not judge it.
     pub(crate) fn runner_kind(&self) -> Option<&'static str> {
@@ -161,6 +170,7 @@ struct RowLine<'a> {
     unset: &'a [&'static str],
     host: Vec<&'a str>,
     probe: Vec<&'a str>,
+    resource: &'a [&'static str],
     kind: Option<&'a str>,
     optional: bool,
     after: &'a [&'static str],
@@ -201,6 +211,7 @@ fn json_line(root: &Path, row: &Row) -> Result<String, String> {
         unset: row.unset(),
         host: row.host.map(Host::name).into_iter().collect(),
         probe: row.probe().into_iter().collect(),
+        resource: row.resources(),
         kind: row.runner_kind(),
         // Only target-device steps are optional, and no generated row needs one.
         optional: false,

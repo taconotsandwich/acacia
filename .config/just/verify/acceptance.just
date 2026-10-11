@@ -80,7 +80,7 @@ acceptance-automated-editor-scenarios: import-fixture-worker acceptance-fixture-
 
 # automated GPU acceptance scenarios
 [group("acceptance"), group("general")]
-[metadata("id=acceptance.automated-gpu-scenarios", "timeout=600", "host=unix-desktop")]
+[metadata("id=acceptance.automated-gpu-scenarios", "timeout=600", "host=unix-desktop", "resource=gpu")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "gpu")]
 [env("ACACIA_REQUIRE_GPU", "1")]
@@ -94,7 +94,7 @@ acceptance-automated-gpu-scenarios: acceptance-fixture-test-worker
 
 # automated managed acceptance scenarios
 [group("acceptance"), group("general")]
-[metadata("id=acceptance.automated-managed-scenarios", "timeout=3600", "host=unix-desktop")]
+[metadata("id=acceptance.automated-managed-scenarios", "timeout=3600", "host=unix-desktop", "resource=dotnet-output")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "managed")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
@@ -163,7 +163,7 @@ acceptance-fixture-target-runtime-android: import-fixture-worker acceptance-fixt
 
 # automated Windows runtime acceptance scenarios
 [group("acceptance")]
-[metadata("id=acceptance.automated-platform-windows-scenarios", "timeout=3600", "host=unix-desktop", "probe=windows-device", "optional=true")]
+[metadata("id=acceptance.automated-platform-windows-scenarios", "timeout=3600", "host=unix-desktop", "probe=windows-device", "resource=target-device", "optional=true")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "platform")]
 [env("ACACIA_ACCEPTANCE_TARGET", "windows")]
@@ -177,7 +177,7 @@ acceptance-automated-platform-windows-scenarios:
 
 # automated iOS runtime acceptance scenarios
 [group("acceptance"), group("mac")]
-[metadata("id=acceptance.automated-platform-ios-scenarios", "timeout=3600", "host=macos-aarch64", "probe=ios-device", "optional=true")]
+[metadata("id=acceptance.automated-platform-ios-scenarios", "timeout=3600", "host=macos-aarch64", "probe=ios-device", "resource=target-device", "optional=true")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "platform")]
 [env("ACACIA_ACCEPTANCE_TARGET", "ios")]
@@ -194,7 +194,7 @@ acceptance-automated-platform-ios-scenarios: acceptance-fixture-target-device-ru
 
 # automated Android runtime acceptance scenarios
 [group("acceptance"), group("general")]
-[metadata("id=acceptance.automated-platform-android-scenarios", "timeout=3600", "host=unix-desktop", "probe=android-device", "optional=true")]
+[metadata("id=acceptance.automated-platform-android-scenarios", "timeout=3600", "host=unix-desktop", "probe=android-device", "resource=target-device", "optional=true")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "platform")]
 [env("ACACIA_ACCEPTANCE_TARGET", "android")]

@@ -9,7 +9,9 @@ use crate::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
 
 use super::EnvValue;
 
-const METADATA_KEYS: &[&str] = &["id", "timeout", "host", "probe", "kind", "optional", "rows"];
+const METADATA_KEYS: &[&str] = &[
+    "id", "timeout", "host", "probe", "resource", "kind", "optional", "rows",
+];
 
 #[derive(Deserialize)]
 pub(super) struct Dump {

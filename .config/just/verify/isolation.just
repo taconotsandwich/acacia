@@ -144,19 +144,19 @@ isolation-render-timestamp-tests:
 
 # runtime wasm32 featureless check
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.runtime-wasm-featureless-check", "timeout=600")]
+[metadata("id=isolation.runtime-wasm-featureless-check", "timeout=600", "resource=runtime-wasm")]
 isolation-runtime-wasm-featureless-check:
     cargo check -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32
 
 # runtime wasm32 render-neutral check
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.runtime-wasm-window-check", "timeout=600")]
+[metadata("id=isolation.runtime-wasm-window-check", "timeout=600", "resource=runtime-wasm")]
 isolation-runtime-wasm-window-check:
     cargo check -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-window
 
 # runtime wasm32 combined render check
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.runtime-wasm-render-check", "timeout=600")]
+[metadata("id=isolation.runtime-wasm-render-check", "timeout=600", "resource=runtime-wasm")]
 isolation-runtime-wasm-render-check:
     cargo check -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-rendering2d,acacia-rendering3d,acacia-window
 
@@ -186,13 +186,13 @@ isolation-engine-no-std-desktop-probe:
 
 # runtime wasm32 web-entry artifact reset
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.runtime-wasm-web-reset", "timeout=30")]
+[metadata("id=isolation.runtime-wasm-web-reset", "timeout=30", "resource=runtime-wasm")]
 isolation-runtime-wasm-web-reset:
     rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
 
 # runtime wasm32 web-entry build
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.runtime-wasm-web-build", "timeout=600")]
+[metadata("id=isolation.runtime-wasm-web-build", "timeout=600", "resource=runtime-wasm")]
 isolation-runtime-wasm-web-build:
     rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
     cargo build -p acacia-runtime-cdylib -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-window
@@ -200,19 +200,19 @@ isolation-runtime-wasm-web-build:
 
 # runtime wasm32 web-entry export tripwire
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.runtime-wasm-web-tripwire", "timeout=30")]
+[metadata("id=isolation.runtime-wasm-web-tripwire", "timeout=30", "resource=runtime-wasm")]
 isolation-runtime-wasm-web-tripwire: isolation-runtime-wasm-web-build
     grep -q -a acacia_runtime_run_web target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
 
 # runtime wasm32 scaffold web artifact reset
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.runtime-wasm-scaffold-reset", "timeout=30")]
+[metadata("id=isolation.runtime-wasm-scaffold-reset", "timeout=30", "resource=runtime-wasm")]
 isolation-runtime-wasm-scaffold-reset:
     rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
 
 # runtime wasm32 scaffold web build
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.runtime-wasm-scaffold-build", "timeout=600")]
+[metadata("id=isolation.runtime-wasm-scaffold-build", "timeout=600", "resource=runtime-wasm")]
 isolation-runtime-wasm-scaffold-build:
     rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
     cargo build -p acacia-runtime-cdylib -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-window
@@ -220,45 +220,45 @@ isolation-runtime-wasm-scaffold-build:
 
 # runtime wasm32 scaffold web export tripwire
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.runtime-wasm-scaffold-tripwire", "timeout=30")]
+[metadata("id=isolation.runtime-wasm-scaffold-tripwire", "timeout=30", "resource=runtime-wasm")]
 isolation-runtime-wasm-scaffold-tripwire: isolation-runtime-wasm-scaffold-build
     grep -q -a acacia_runtime_run_web target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
 
 # no_std desktop host probe reset
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.nostd-host-desktop-reset", "timeout=30", "host=unix-desktop")]
+[metadata("id=isolation.nostd-host-desktop-reset", "timeout=30", "host=unix-desktop", "resource=nostd-host")]
 isolation-nostd-host-desktop-reset:
     rm -rf target/acacia-dev/nostd-host/desktop
 
 # no_std desktop host end-to-end build
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.nostd-host-desktop-build", "timeout=1800", "host=unix-desktop")]
+[metadata("id=isolation.nostd-host-desktop-build", "timeout=1800", "host=unix-desktop", "resource=nostd-host")]
 isolation-nostd-host-desktop-build:
     rm -f target/acacia-dev/nostd-host/desktop/receipt.txt
     cargo run -p acacia-dev -- nostd-host-probe desktop --out target/acacia-dev/nostd-host/desktop
 
 # no_std desktop host receipt tripwire
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.nostd-host-desktop-tripwire", "timeout=30", "host=unix-desktop")]
+[metadata("id=isolation.nostd-host-desktop-tripwire", "timeout=30", "host=unix-desktop", "resource=nostd-host")]
 isolation-nostd-host-desktop-tripwire: isolation-nostd-host-desktop-build
     grep -q '^status=ok$' target/acacia-dev/nostd-host/desktop/receipt.txt
 
 # no_std bare host probe reset
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.nostd-host-bare-reset", "timeout=30", "host=unix-desktop")]
+[metadata("id=isolation.nostd-host-bare-reset", "timeout=30", "host=unix-desktop", "resource=nostd-host")]
 isolation-nostd-host-bare-reset:
     rm -rf target/acacia-dev/nostd-host/bare
 
 # no_std bare host end-to-end build
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.nostd-host-bare-build", "timeout=1800", "host=unix-desktop")]
+[metadata("id=isolation.nostd-host-bare-build", "timeout=1800", "host=unix-desktop", "resource=nostd-host")]
 isolation-nostd-host-bare-build:
     rm -f target/acacia-dev/nostd-host/bare/receipt.txt target/acacia-dev/nostd-host/bare/staged/libacacia_host.a
     cargo run -p acacia-dev -- nostd-host-probe bare --out target/acacia-dev/nostd-host/bare
 
 # no_std bare host staticlib symbol tripwire
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.nostd-host-bare-tripwire", "timeout=30", "host=unix-desktop")]
+[metadata("id=isolation.nostd-host-bare-tripwire", "timeout=30", "host=unix-desktop", "resource=nostd-host")]
 isolation-nostd-host-bare-tripwire: isolation-nostd-host-bare-build
     grep -q -a acacia_host_init target/acacia-dev/nostd-host/bare/staged/libacacia_host.a
 

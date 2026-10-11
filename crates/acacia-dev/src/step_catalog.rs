@@ -38,6 +38,9 @@ pub(crate) struct CatalogStep {
     pub(crate) tiers: Vec<String>,
     pub(crate) host: Option<String>,
     pub(crate) probe: Option<String>,
+    /// What it holds while it runs: steps that share a resource never run at
+    /// once.
+    pub(crate) resources: Vec<String>,
     /// The runner kind whose zero-test guard judges it.
     pub(crate) kind: Option<String>,
     pub(crate) env: BTreeMap<String, EnvValue>,
@@ -57,6 +60,16 @@ pub(crate) enum EnvValue {
 
 const HOSTS: &[&str] = &["unix-desktop", "macos-aarch64", "linux-x86_64"];
 const KINDS: &[&str] = &["libtest", "nextest", "dotnet"];
+pub(crate) const RESOURCES: &[&str] = &[
+    "dotnet-output",
+    "feature-coverage",
+    "gpu",
+    "nostd-host",
+    "project-play-build",
+    "runtime-wasm",
+    "target-device",
+    "ui-session",
+];
 
 impl CatalogStep {
     pub(crate) fn program(&self) -> &str {
@@ -208,6 +221,20 @@ fn recipe_step(
     {
         return Err(format!("{what}: a step names at most one probe"));
     }
+    let resources = metadata
+        .get("resource")
+        .map(|names| names.split(',').map(str::to_owned).collect::<Vec<_>>())
+        .unwrap_or_default();
+    for (index, name) in resources.iter().enumerate() {
+        if !RESOURCES.contains(&name.as_str()) {
+            return Err(format!(
+                "{what}: resource `{name}` is not one of {RESOURCES:?}"
+            ));
+        }
+        if resources[..index].contains(name) {
+            return Err(format!("{what}: resource `{name}` is named twice"));
+        }
+    }
     let kind = metadata.get("kind").cloned();
     if let Some(kind) = kind.as_deref().filter(|kind| !KINDS.contains(kind)) {
         return Err(format!("{what}: kind `{kind}` is not one of {KINDS:?}"));
@@ -247,6 +274,7 @@ fn recipe_step(
         tiers: attributes.groups.clone(),
         host,
         probe,
+        resources,
         kind,
         env,
         unset: body.unset,
@@ -293,6 +321,11 @@ fn row_step(row: &Row) -> CatalogStep {
         tiers: row.tiers.iter().map(|tier| (*tier).to_owned()).collect(),
         host: row.host.map(|host| Host::name(host).to_owned()),
         probe: row.probe().map(str::to_owned),
+        resources: row
+            .resources()
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect(),
         kind: row.runner_kind().map(str::to_owned),
         env,
         unset: row.unset().iter().map(|name| (*name).to_owned()).collect(),

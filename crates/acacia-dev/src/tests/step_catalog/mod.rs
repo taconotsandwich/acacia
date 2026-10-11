@@ -3,6 +3,9 @@ use serde_json::{json, Value};
 use super::*;
 use crate::cargo_inventory::{InventoryKind, InventoryPackage, InventoryTarget};
 
+#[path = "resources.rs"]
+mod resources;
+
 pub(crate) fn fixture_inventory(targets: Vec<InventoryTarget>) -> CargoInventory {
     CargoInventory {
         packages: BTreeMap::from([(
@@ -65,6 +68,7 @@ pub(crate) fn catalog_step(id: &str, kind: Option<&str>, command: &[&str]) -> Ca
         tiers: Vec::new(),
         host: None,
         probe: None,
+        resources: Vec::new(),
         kind: kind.map(str::to_owned),
         env: BTreeMap::new(),
         unset: Vec::new(),
@@ -128,6 +132,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 "timeout=60",
                 "host=macos-aarch64",
                 "probe=macos-gui",
+                "resource=gpu,ui-session",
                 "kind=libtest",
                 "optional=true",
             ] },
@@ -160,6 +165,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 tiers: owned(&["all", "fast"]),
                 host: Some("macos-aarch64".to_owned()),
                 probe: Some("macos-gui".to_owned()),
+                resources: owned(&["gpu", "ui-session"]),
                 kind: Some("libtest".to_owned()),
                 env: BTreeMap::from([
                     ("FROM_HOST".to_owned(), EnvValue::Literal("this".to_owned())),
@@ -271,6 +277,14 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
         (
             json!({ "a": metadata(&["id=fixture.step", "probe=macos-gui,linux-kde-gui"]) }),
             "a step names at most one probe",
+        ),
+        (
+            json!({ "a": metadata(&["id=fixture.step", "resource=gpu,disk"]) }),
+            "resource `disk` is not one of",
+        ),
+        (
+            json!({ "a": metadata(&["id=fixture.step", "resource=gpu,gpu"]) }),
+            "resource `gpu` is named twice",
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "kind=junit"]) }),

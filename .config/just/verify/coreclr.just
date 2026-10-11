@@ -1,18 +1,18 @@
 # CoreCLR input injection compile
 [group("input"), group("coreclr"), group("general")]
-[metadata("id=coreclr.input-injection-compile", "timeout=180", "host=unix-desktop")]
+[metadata("id=coreclr.input-injection-compile", "timeout=180", "host=unix-desktop", "resource=dotnet-output")]
 coreclr-input-injection-compile:
     cargo test -p acacia-editor-runtime --test input_injection --no-run
 
 # CoreCLR sibling import worker fixture
 [group("coreclr"), group("dogfood-runtime"), group("general")]
-[metadata("id=coreclr.fixture-import-worker", "timeout=1200", "host=unix-desktop")]
+[metadata("id=coreclr.fixture-import-worker", "timeout=1200", "host=unix-desktop", "resource=dotnet-output")]
 coreclr-fixture-import-worker: import-fixture-worker
     cargo run -p acacia-dev -- coreclr-import-fixture target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
 
 # editor Acacia.Engine build for the CoreCLR rows
 [group("coreclr"), group("dogfood-runtime"), group("general")]
-[metadata("id=coreclr.engine-build", "timeout=600", "host=unix-desktop")]
+[metadata("id=coreclr.engine-build", "timeout=600", "host=unix-desktop", "resource=dotnet-output")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]
@@ -24,13 +24,13 @@ coreclr-engine-build:
 
 # CoreCLR scripted play compile
 [group("coreclr"), group("general")]
-[metadata("id=coreclr.scripted-play-compile", "timeout=180", "host=unix-desktop")]
+[metadata("id=coreclr.scripted-play-compile", "timeout=180", "host=unix-desktop", "resource=dotnet-output")]
 coreclr-scripted-play-compile:
     cargo test -p acacia-editor-runtime --test scripted_play --no-run
 
 # CoreCLR scripted play
 [group("coreclr"), group("general")]
-[metadata("id=coreclr.scripted-play", "timeout=300", "host=unix-desktop", "kind=libtest")]
+[metadata("id=coreclr.scripted-play", "timeout=300", "host=unix-desktop", "resource=dotnet-output", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
@@ -38,13 +38,13 @@ coreclr-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
 
 # CoreCLR and linked Rust scripts in one project child
 [group("coreclr"), group("general")]
-[metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=unix-desktop", "resource=dotnet-output,project-play-build", "kind=libtest")]
 coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test project_play managed_and_native_scripts_run_in_one_session -- --ignored --exact --test-threads=1
 
 # CoreCLR input injection
 [group("coreclr"), group("general")]
-[metadata("id=coreclr.input-injection", "timeout=300", "host=unix-desktop", "kind=libtest")]
+[metadata("id=coreclr.input-injection", "timeout=300", "host=unix-desktop", "resource=dotnet-output", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-input-injection: coreclr-engine-build coreclr-fixture-import-worker
@@ -52,25 +52,25 @@ coreclr-input-injection: coreclr-engine-build coreclr-fixture-import-worker
 
 # CoreCLR reload preserves native field state
 [group("coreclr"), group("general")]
-[metadata("id=coreclr.hot-reload-state", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=coreclr.hot-reload-state", "timeout=600", "host=unix-desktop", "resource=dotnet-output", "kind=libtest")]
 coreclr-hot-reload-state:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-script-cs --features dotnet,dimension-3d --test script_lifecycle hot_reload_preserves_state_and_applies_new_speed -- --exact
 
 # CoreCLR managed ABI handshake
 [group("coreclr"), group("general")]
-[metadata("id=coreclr.managed-abi-handshake", "timeout=600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=coreclr.managed-abi-handshake", "timeout=600", "host=unix-desktop", "resource=dotnet-output", "kind=libtest")]
 coreclr-managed-abi-handshake:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-script-cs --features dotnet --test script_lifecycle built_editor_engine_reports_the_editor_managed_abi_handshake -- --exact
 
 # CoreCLR runtime API probe compile
 [group("dogfood-runtime"), group("general")]
-[metadata("id=coreclr.runtime-api-probe-compile", "timeout=180", "host=unix-desktop")]
+[metadata("id=coreclr.runtime-api-probe-compile", "timeout=180", "host=unix-desktop", "resource=dotnet-output")]
 coreclr-runtime-api-probe-compile:
     cargo test -p acacia-editor-runtime --test runtime_api_probe --no-run
 
 # CoreCLR runtime API probe
 [group("dogfood-runtime"), group("general")]
-[metadata("id=coreclr.runtime-api-probe", "timeout=300", "host=unix-desktop", "kind=libtest")]
+[metadata("id=coreclr.runtime-api-probe", "timeout=300", "host=unix-desktop", "resource=dotnet-output", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-runtime-api-probe: coreclr-engine-build coreclr-fixture-import-worker
@@ -78,14 +78,14 @@ coreclr-runtime-api-probe: coreclr-engine-build coreclr-fixture-import-worker
 
 # managed static discovery, gameplay conformance, and shipping exclusion
 [group("test-framework"), group("general")]
-[metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=unix-desktop", "kind=libtest")]
+[metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=unix-desktop", "resource=dotnet-output,project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_project:: --ignored --test-threads=1
 
 # managed authoring routes and rejected startup cleanup
 [group("test-framework"), group("general")]
-[metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=unix-desktop", "kind=libtest")]
+[metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=unix-desktop", "resource=dotnet-output,project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed-editor:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_editor_project:: --ignored --test-threads=1

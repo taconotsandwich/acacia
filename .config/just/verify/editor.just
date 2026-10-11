@@ -7,13 +7,13 @@ editor-play-child-fixture:
 
 # Project Rust script build, rebuild, and selection
 [group("fast"), group("general")]
-[metadata("id=editor.project-play", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=editor.project-play", "timeout=3600", "host=unix-desktop", "resource=project-play-build", "kind=libtest")]
 editor-project-play:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test project_play multiple_scripts_rebuild_and_project_switch_run_the_selected_code -- --ignored --exact --test-threads=1
 
 # managed editor declaration fixture
 [group("fast"), group("editor"), group("general")]
-[metadata("id=editor.managed-declarations", "timeout=600", "host=unix-desktop")]
+[metadata("id=editor.managed-declarations", "timeout=600", "host=unix-desktop", "resource=dotnet-output")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]
@@ -33,7 +33,7 @@ editor-cli-session: import-fixture-worker editor-play-child-fixture
 
 # Native and managed declaration rebuild completion
 [group("editor"), group("general")]
-[metadata("id=editor.declaration-reload", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[metadata("id=editor.declaration-reload", "timeout=3600", "host=unix-desktop", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
@@ -77,7 +77,7 @@ editor-project-tests-authoring: import-fixture-worker
 
 # native project test isolation and gameplay conformance
 [group("test-framework"), group("general")]
-[metadata("id=editor.project-tests-native", "timeout=7200", "host=unix-desktop", "kind=libtest")]
+[metadata("id=editor.project-tests-native", "timeout=7200", "host=unix-desktop", "resource=project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 editor-project-tests-native:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- native_project:: --ignored --test-threads=1
