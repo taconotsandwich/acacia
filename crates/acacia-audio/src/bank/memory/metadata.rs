@@ -44,7 +44,7 @@ impl MetadataPreparation {
 }
 
 impl SampleMemory {
-    pub(crate) fn admit_metadata(&mut self, record: Box<Record>) {
+    pub(crate) fn admit_record(&mut self, record: Box<Record>) {
         self.allocations.push(record);
     }
 }

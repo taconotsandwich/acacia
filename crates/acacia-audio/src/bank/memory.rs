@@ -4,10 +4,12 @@ use crate::{AudioClip, AudioClipData, AudioError};
 
 mod export;
 mod metadata;
+mod owner;
 mod path;
 mod records;
 pub(crate) use export::ExportRecords;
 pub(crate) use metadata::MetadataPreparation;
+pub(crate) use owner::ClipPreparation;
 pub(crate) use path::PathPreparation;
 use records::Record;
 use records::Records;
@@ -38,6 +40,7 @@ enum Payload {
     Encoded(Weak<[u8]>),
     Metadata(Weak<crate::AudioClipMetadata>),
     Path(Weak<std::path::Path>),
+    Clip(Weak<AudioClip>),
 }
 
 impl Payload {
@@ -60,13 +63,14 @@ impl Payload {
             Self::Encoded(value) => (1, value.as_ptr().cast::<u8>() as usize),
             Self::Metadata(value) => (2, value.as_ptr() as usize),
             Self::Path(value) => (3, value.as_ptr().cast::<u8>() as usize),
+            Self::Clip(value) => (4, value.as_ptr() as usize),
         }
     }
 
     fn category(&self) -> crate::AudioMemoryCategory {
         match self {
             Self::Pcm(_) | Self::Encoded(_) => crate::AudioMemoryCategory::Samples,
-            Self::Metadata(_) | Self::Path(_) => crate::AudioMemoryCategory::Dsp,
+            Self::Metadata(_) | Self::Path(_) | Self::Clip(_) => crate::AudioMemoryCategory::Dsp,
         }
     }
 
@@ -76,6 +80,7 @@ impl Payload {
             Self::Encoded(value) => value.strong_count() != 0,
             Self::Metadata(value) => value.strong_count() != 0,
             Self::Path(value) => value.strong_count() != 0,
+            Self::Clip(value) => value.strong_count() != 0,
         }
     }
 }
@@ -137,7 +142,7 @@ impl SampleMemory {
             match allocation.payload {
                 Payload::Pcm(_) => result.pcm_bytes += allocation.bytes,
                 Payload::Encoded(_) => result.encoded_bytes += allocation.bytes,
-                Payload::Metadata(_) | Payload::Path(_) => {}
+                Payload::Metadata(_) | Payload::Path(_) | Payload::Clip(_) => {}
             }
         }
         result

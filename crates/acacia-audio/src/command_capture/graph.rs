@@ -158,18 +158,31 @@ impl RecordedGraph {
         graphs: &mut super::graph_replay::GraphReplayRegistry,
         streams: &mut super::stream::StreamReplayRegistry,
     ) -> Result<Box<GraphRenderer>, AudioError> {
+        let validation = crate::source_graph::runtime::prepare::storage::Storage::admit(
+            &self.definition,
+            &graphs.memory,
+        )?;
         self.validate(rate)?;
-        let clips: BTreeMap<_, _> = self
-            .clips
-            .into_iter()
-            .map(|(name, clip)| (name, Arc::new(clip.prepare())))
-            .collect();
+        drop(validation);
+        let _names = graphs.memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            self.clips.keys().map(|name| name.capacity() as u64).sum(),
+        )?;
+        let mut recorded = self.clips.into_iter();
+        let clips =
+            crate::memory::buffer::DspBuffer::try_from_fn(recorded.len(), &graphs.memory, |_| {
+                let (name, clip) = recorded.next().expect("counted recorded clips");
+                Ok((name, clip.prepare(&graphs.memory)?))
+            })?;
         let graph = self
             .definition
             .prepare(&graphs.memory, None, rate, self.options, |name| {
-                clips.get(name).cloned()
+                clips
+                    .binary_search_by(|(key, _)| key.as_str().cmp(name))
+                    .ok()
+                    .map(|index| Arc::clone(&clips[index].1))
             })?;
-        let mut nodes: BTreeMap<_, _> = self.clip_nodes.into_iter().collect();
+        let mut nodes = self.clip_nodes;
         let mut renderer =
             graph
                 .0
@@ -187,12 +200,21 @@ impl RecordedGraph {
                                         samples,
                                     ))
                                 }
-                                AudioClipData::Streaming { .. } => nodes
-                                    .remove(&id)
-                                    .ok_or_else(|| {
-                                        super::replay::invalid("missing recorded graph node source")
-                                    })?
-                                    .prepare(streams)?,
+                                AudioClipData::Streaming { .. } => {
+                                    let index = nodes
+                                        .iter()
+                                        .position(|(key, _)| *key == id)
+                                        .ok_or_else(|| {
+                                            super::replay::invalid(
+                                                "missing recorded graph node source",
+                                            )
+                                        })?;
+                                    nodes.swap_remove(index).1.prepare(
+                                        streams,
+                                        clip,
+                                        &graphs.memory,
+                                    )?
+                                }
                             })
                         },
                     )

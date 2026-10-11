@@ -6,6 +6,10 @@ use std::sync::Arc;
 mod borrowed;
 pub(super) use borrowed::{BorrowedClipNodes, BorrowedClips};
 
+#[cfg(test)]
+#[path = "../tests/command_capture/graph_assets_memory.rs"]
+mod memory_tests;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RecordedGraphAsset<S = Vec<f32>> {
@@ -57,28 +61,42 @@ impl RecordedGraphClip {
         super::source::validate_pcm(samples, self.sample_rate, self.channels)
     }
 
-    pub(super) fn prepare(self) -> AudioClip {
-        let mut clip = match self.data {
-            RecordedGraphAsset::Buffer { samples } => AudioClip::buffered(
-                samples.into(),
-                self.sample_rate,
-                self.channels,
-                self.frames,
-                self.duration,
-            ),
-            // Only the asset's format and metadata enter graph validation.
-            // Its prepared node receives captured PCM; no path is opened.
-            RecordedGraphAsset::Streaming { codec } => AudioClip::streaming(
-                Default::default(),
-                codec,
-                self.sample_rate,
-                self.channels,
-                self.frames,
-                self.duration,
-            ),
-        };
-        clip.metadata = Arc::new(self.metadata);
-        clip
+    pub(super) fn prepare(self, memory: &crate::AudioMemory) -> Result<Arc<AudioClip>, AudioError> {
+        memory.allocate_clip_owner(|| {
+            let metadata =
+                memory.allocate_metadata(self.metadata.storage_bytes()?, || Ok(self.metadata))?;
+            let make = |data: AudioClipData| AudioClip {
+                load_type: data.load_type(),
+                data,
+                metadata,
+                sample_rate: self.sample_rate,
+                channels: self.channels,
+                frames: self.frames,
+                duration: self.duration,
+            };
+            match self.data {
+                RecordedGraphAsset::Buffer { samples } => {
+                    let working = (samples.capacity() as u64 + samples.len() as u64) * 4;
+                    memory.allocate_clip(working, None, || {
+                        Ok(make(AudioClipData::Buffer(samples.into())))
+                    })
+                }
+                RecordedGraphAsset::Streaming { codec } => {
+                    // Replay uses recorded PCM, never opens this empty path.
+                    let _path = memory.reserve(
+                        crate::AudioMemoryCategory::Dsp,
+                        size_of::<[usize; 2]>() as u64,
+                    )?;
+                    let clip = make(AudioClipData::Streaming {
+                        path: Arc::from(std::path::Path::new("")),
+                        codec,
+                        encoded: None,
+                    });
+                    memory.admit([&clip])?;
+                    Ok(clip)
+                }
+            }
+        })
     }
 }
 
@@ -127,10 +145,25 @@ impl RecordedGraphClipSource {
     pub(super) fn prepare(
         self,
         streams: &mut super::stream::StreamReplayRegistry,
+        clip: &AudioClip,
+        memory: &crate::AudioMemory,
     ) -> Result<crate::mixer::state::VoiceSampleSource, AudioError> {
         use crate::mixer::state::VoiceSampleSource;
         Ok(match self {
-            Self::Buffer { samples } => VoiceSampleSource::Buffer(samples.into()),
+            Self::Buffer { samples } => {
+                let working = (samples.capacity() as u64 + samples.len() as u64) * 4;
+                let restored = memory.allocate_clip(working, None, || {
+                    Ok(AudioClip {
+                        data: AudioClipData::Buffer(samples.into()),
+                        load_type: crate::AudioClipLoadType::Buffer,
+                        ..clip.clone()
+                    })
+                })?;
+                let AudioClipData::Buffer(samples) = restored.data else {
+                    unreachable!("restored recorded PCM")
+                };
+                VoiceSampleSource::Buffer(samples)
+            }
             Self::Stream { stream } => VoiceSampleSource::Stream(streams.prepare(stream)?.claim()),
         })
     }

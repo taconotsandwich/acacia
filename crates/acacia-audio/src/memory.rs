@@ -318,6 +318,20 @@ impl AudioMemory {
         Ok(clip)
     }
 
+    pub(crate) fn allocate_clip_owner(
+        &self,
+        build: impl FnOnce() -> Result<crate::AudioClip, AudioError>,
+    ) -> Result<Arc<crate::AudioClip>, AudioError> {
+        let prepared = {
+            let mut samples = self.lock();
+            samples.collect();
+            crate::bank::memory::ClipPreparation::new(&samples.budget)?
+        };
+        let (clip, record) = prepared.finish(build()?);
+        self.lock().admit_record(record);
+        Ok(clip)
+    }
+
     pub(crate) fn allocate_metadata(
         &self,
         bytes: u64,
@@ -329,7 +343,7 @@ impl AudioMemory {
             crate::bank::memory::MetadataPreparation::new(&samples.budget, bytes)?
         };
         let (metadata, record) = prepared.finish(build()?)?;
-        self.lock().admit_metadata(record);
+        self.lock().admit_record(record);
         Ok(metadata)
     }
 
