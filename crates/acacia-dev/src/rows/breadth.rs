@@ -499,7 +499,7 @@ fn build_rows(rows: &[TargetRow]) -> Result<Vec<Row>, String> {
 }
 
 fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
-    let mut env = vec![("CARGO_BUILD_JOBS", "4")];
+    let mut env = Vec::new();
     if first.capability == Capability::GpuAdapter {
         env.push(("ACACIA_REQUIRE_GPU", "1"));
         env.push(("ACACIA_GPU_TEST_ADAPTER", "hardware"));

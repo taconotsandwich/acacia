@@ -227,14 +227,12 @@ isolation-runtime-wasm-scaffold-tripwire: isolation-runtime-wasm-scaffold-build
 # no_std desktop host probe reset
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.nostd-host-desktop-reset", "timeout=30", "host=unix-desktop")]
-[env("CARGO_BUILD_JOBS", "4")]
 isolation-nostd-host-desktop-reset:
     rm -rf target/acacia-dev/nostd-host/desktop
 
 # no_std desktop host end-to-end build
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.nostd-host-desktop-build", "timeout=1800", "host=unix-desktop")]
-[env("CARGO_BUILD_JOBS", "4")]
 isolation-nostd-host-desktop-build:
     rm -f target/acacia-dev/nostd-host/desktop/receipt.txt
     cargo run -p acacia-dev -- nostd-host-probe desktop --out target/acacia-dev/nostd-host/desktop
@@ -242,21 +240,18 @@ isolation-nostd-host-desktop-build:
 # no_std desktop host receipt tripwire
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.nostd-host-desktop-tripwire", "timeout=30", "host=unix-desktop")]
-[env("CARGO_BUILD_JOBS", "4")]
 isolation-nostd-host-desktop-tripwire: isolation-nostd-host-desktop-build
     grep -q '^status=ok$' target/acacia-dev/nostd-host/desktop/receipt.txt
 
 # no_std bare host probe reset
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.nostd-host-bare-reset", "timeout=30", "host=unix-desktop")]
-[env("CARGO_BUILD_JOBS", "4")]
 isolation-nostd-host-bare-reset:
     rm -rf target/acacia-dev/nostd-host/bare
 
 # no_std bare host end-to-end build
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.nostd-host-bare-build", "timeout=1800", "host=unix-desktop")]
-[env("CARGO_BUILD_JOBS", "4")]
 isolation-nostd-host-bare-build:
     rm -f target/acacia-dev/nostd-host/bare/receipt.txt target/acacia-dev/nostd-host/bare/staged/libacacia_host.a
     cargo run -p acacia-dev -- nostd-host-probe bare --out target/acacia-dev/nostd-host/bare
@@ -264,7 +259,6 @@ isolation-nostd-host-bare-build:
 # no_std bare host staticlib symbol tripwire
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.nostd-host-bare-tripwire", "timeout=30", "host=unix-desktop")]
-[env("CARGO_BUILD_JOBS", "4")]
 isolation-nostd-host-bare-tripwire: isolation-nostd-host-bare-build
     grep -q -a acacia_host_init target/acacia-dev/nostd-host/bare/staged/libacacia_host.a
 

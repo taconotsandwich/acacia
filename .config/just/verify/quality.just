@@ -2,7 +2,6 @@
 [group("macro-diagnostics"), group("general")]
 [metadata("id=quality.node-component-diagnostics", "timeout=600", "host=unix-desktop", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
-[env("CARGO_BUILD_JOBS", "2")]
 quality-node-component-diagnostics:
     env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-node --no-default-features --features std --test node_component_diagnostics
 
@@ -10,7 +9,6 @@ quality-node-component-diagnostics:
 [group("macro-diagnostics"), group("general")]
 [metadata("id=quality.scripting-diagnostics", "timeout=600", "host=unix-desktop", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
-[env("CARGO_BUILD_JOBS", "2")]
 quality-scripting-diagnostics:
     env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-script-rs --no-default-features --features std,plugin --test scripting_diagnostics
 

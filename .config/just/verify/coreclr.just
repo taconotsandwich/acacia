@@ -79,7 +79,6 @@ coreclr-runtime-api-probe: coreclr-engine-build coreclr-fixture-import-worker
 # managed static discovery, gameplay conformance, and shipping exclusion
 [group("test-framework"), group("general")]
 [metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=unix-desktop", "kind=libtest")]
-[env("CARGO_BUILD_JOBS", "3")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_project:: --ignored --test-threads=1
@@ -87,7 +86,6 @@ coreclr-project-tests-managed:
 # managed authoring routes and rejected startup cleanup
 [group("test-framework"), group("general")]
 [metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=unix-desktop", "kind=libtest")]
-[env("CARGO_BUILD_JOBS", "3")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed-editor:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_editor_project:: --ignored --test-threads=1

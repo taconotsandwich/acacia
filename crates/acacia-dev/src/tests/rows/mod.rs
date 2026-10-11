@@ -25,7 +25,7 @@ fn libtest_rows_print_the_runner_keys_in_order() {
         timeout: 600,
         host: Some(Host::MacOsAarch64),
         tiers: &["mac"],
-        env: vec![("CARGO_BUILD_JOBS", "4"), ("ACACIA_REQUIRE_GPU", "1")],
+        env: vec![("ACACIA_REQUIRE_GPU", "1")],
         workspace_env: vec![("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)],
         waits: &["import.fixture-worker"],
         kind: RowKind::Libtest(Libtest {
@@ -42,8 +42,8 @@ fn libtest_rows_print_the_runner_keys_in_order() {
     let expected = concat!(
         r#"{"id":"breadth.acacia-alpha","name":"acacia-alpha breadth tests","#,
         r#""command":["cargo","test","-p","acacia-alpha"],"timeout":600,"tiers":["mac"],"#,
-        r#""env":{"ACACIA_IMPORT_FIXTURE_WORKER_PATH":<worker>,"ACACIA_REQUIRE_GPU":"1","#,
-        r#""CARGO_BUILD_JOBS":"4"},"unset":["CARGO_BUILD_TARGET"],"host":["macos-aarch64"],"#,
+        r#""env":{"ACACIA_IMPORT_FIXTURE_WORKER_PATH":<worker>,"ACACIA_REQUIRE_GPU":"1"},"#,
+        r#""unset":["CARGO_BUILD_TARGET"],"host":["macos-aarch64"],"#,
         r#""probe":["gpu-adapter-hardware"],"kind":"libtest","optional":false,"#,
         r#""after":["import.fixture-worker"]}"#,
     )
@@ -87,7 +87,7 @@ fn feature_rows_print_the_snapshot_command_without_a_runner_kind() {
             r#""command":["cargo","run","-p","acacia-dev","--","feature-check","cargo","hack","#,
             r#""check","--no-dev-deps","-p","acacia-fs","--lib","--target","#,
             r#""x86_64-unknown-linux-gnu","--each-feature"],"timeout":1200,"tiers":["linux"],"#,
-            r#""env":{"CARGO_BUILD_JOBS":"2"},"unset":[],"host":["linux-x86_64"],"probe":[],"#,
+            r#""env":{},"unset":[],"host":["linux-x86_64"],"probe":[],"#,
             r#""kind":null,"optional":false,"after":[]}"#,
         )
     );

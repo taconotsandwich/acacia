@@ -78,7 +78,6 @@ editor-project-tests-authoring: import-fixture-worker
 # native project test isolation and gameplay conformance
 [group("test-framework"), group("general")]
 [metadata("id=editor.project-tests-native", "timeout=7200", "host=unix-desktop", "kind=libtest")]
-[env("CARGO_BUILD_JOBS", "3")]
 [env("CARGO_INCREMENTAL", "0")]
 editor-project-tests-native:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- native_project:: --ignored --test-threads=1

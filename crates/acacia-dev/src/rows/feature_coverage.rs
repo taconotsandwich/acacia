@@ -50,7 +50,7 @@ pub(crate) fn feature_row(package: &str, check: Check) -> Row {
         timeout: 1_200,
         host,
         tiers,
-        env: vec![("CARGO_BUILD_JOBS", "2")],
+        env: Vec::new(),
         workspace_env: Vec::new(),
         waits: &[],
         kind: RowKind::FeatureCheck,
