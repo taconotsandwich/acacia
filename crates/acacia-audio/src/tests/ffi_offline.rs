@@ -41,6 +41,8 @@ fn options() -> FfiAudioClipAnalysisOptions {
         onset_min_interval_ms: 0.0,
         onset_silence_db: 0.0,
         onset_event_capacity: 0,
+        start_frame: 0,
+        end_frame: 0,
     }
 }
 
@@ -53,6 +55,7 @@ const NO_PROGRESS: FfiAudioClipAnalysisProgress = FfiAudioClipAnalysisProgress {
     total_known: 7,
     peak: -1.0,
     rms: -1.0,
+    start_frame: 7,
 };
 
 fn create(
@@ -81,6 +84,46 @@ fn read_histogram(
             capacity,
         )
     }
+}
+
+#[test]
+fn selected_range_uses_full_width_source_frames_and_preserves_output_on_rejection() {
+    let memory = MemoryHandle::new();
+    let clip = asset(vec![1.0, 0.25, -0.5, 0.75, 1.0]);
+    let mut config = options();
+    config.flags |= 32;
+    config.start_frame = 1;
+    config.end_frame = u64::from(u32::MAX) + 4;
+    let mut id = 777;
+    assert_eq!(
+        create(memory.0, clip, &config, &mut id),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(id, 777);
+    config.end_frame = 4;
+    assert_eq!(create(memory.0, clip, &config, &mut id), StatusCode::Ok);
+    release_asset_handle(clip).unwrap();
+    let mut result = NO_PROGRESS;
+    assert_eq!(
+        acacia_audio_analysis_step(id, 512, Out::from(&mut result)),
+        StatusCode::Ok
+    );
+    assert_eq!(result.start_frame, 1);
+    assert_eq!(result.processed_frames, 3);
+    assert_eq!(result.total_frames, 3);
+    assert_eq!(result.peak, 0.75);
+    let mut envelope = FfiAudioEnvelopeSnapshot {
+        level: -1.0,
+        sample_rate: 7,
+        dsp_sample: 7,
+        sequence: 7,
+    };
+    assert_eq!(
+        acacia_audio_analysis_get_envelope(id, Out::from(&mut envelope)),
+        1
+    );
+    assert_eq!(envelope.dsp_sample, 4);
+    assert_eq!(acacia_audio_analysis_release(id), StatusCode::Ok);
 }
 
 #[test]
@@ -149,7 +192,7 @@ fn failed_jobs_retain_their_error_and_bad_create_does_not_publish_a_handle() {
     let clip = asset(vec![f32::NAN]);
     let mut id = 0;
     let mut invalid = options();
-    invalid.flags = 32;
+    invalid.flags = 64;
     assert_eq!(
         create(memory.0, clip, &invalid, &mut id),
         StatusCode::InvalidArgument

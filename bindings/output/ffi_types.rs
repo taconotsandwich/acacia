@@ -798,6 +798,8 @@ pub struct FfiAudioClipAnalysisOptions {
     pub onset_min_interval_ms: f32,
     pub onset_silence_db: f32,
     pub onset_event_capacity: u32,
+    pub start_frame: u64,
+    pub end_frame: u64,
 }
 
 #[repr(C)]
@@ -811,6 +813,7 @@ pub struct FfiAudioClipAnalysisProgress {
     pub total_known: u8,
     pub peak: f32,
     pub rms: f32,
+    pub start_frame: u64,
 }
 
 #[repr(C)]

@@ -32,6 +32,7 @@ fn with_job<T>(
 
 fn progress(value: AudioClipAnalysisProgress) -> FfiAudioClipAnalysisProgress {
     FfiAudioClipAnalysisProgress {
+        start_frame: value.start_frame,
         processed_frames: value.processed_frames,
         total_frames: value.total_frames.unwrap_or(0),
         sample_rate: value.sample_rate,

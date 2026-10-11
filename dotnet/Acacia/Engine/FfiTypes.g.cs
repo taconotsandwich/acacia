@@ -805,6 +805,8 @@ internal struct FfiAudioClipAnalysisOptions
     public float OnsetMinIntervalMs;
     public float OnsetSilenceDb;
     public uint OnsetEventCapacity;
+    public ulong StartFrame;
+    public ulong EndFrame;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -818,6 +820,7 @@ internal struct FfiAudioClipAnalysisProgress
     public byte TotalKnown;
     public float Peak;
     public float Rms;
+    public ulong StartFrame;
 }
 
 [StructLayout(LayoutKind.Sequential)]

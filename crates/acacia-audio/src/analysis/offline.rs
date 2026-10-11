@@ -8,6 +8,10 @@ use std::sync::Arc;
 
 #[derive(Debug, Clone)]
 pub struct AudioClipAnalysisOptions {
+    /// Inclusive source frame; analyzer history begins here without preceding PCM.
+    pub start_frame: u64,
+    /// Exclusive source frame, or the end of the clip when omitted.
+    pub end_frame: Option<u64>,
     pub loudness: bool,
     pub envelope: Option<EnvelopeOptions>,
     #[cfg(feature = "analysis")]
@@ -21,6 +25,8 @@ pub struct AudioClipAnalysisOptions {
 impl Default for AudioClipAnalysisOptions {
     fn default() -> Self {
         Self {
+            start_frame: 0,
+            end_frame: None,
             loudness: true,
             envelope: None,
             #[cfg(feature = "analysis")]
@@ -44,6 +50,8 @@ pub enum AudioClipAnalysisState {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AudioClipAnalysisProgress {
+    /// Selected range origin. Counts below are relative to this source frame.
+    pub start_frame: u64,
     pub processed_frames: u64,
     pub total_frames: Option<u64>,
     pub sample_rate: u32,
@@ -79,6 +87,21 @@ impl Source {
         }
     }
 
+    fn seek(&mut self, frame: u64, channels: usize) -> Result<u64, AudioError> {
+        match self {
+            Self::Buffer { samples, offset } => {
+                let position = usize::try_from(frame)
+                    .ok()
+                    .and_then(|frame| frame.checked_mul(channels))
+                    .filter(|position| *position <= samples.len())
+                    .ok_or_else(invalid_range)?;
+                *offset = position;
+                Ok(frame)
+            }
+            Self::Decoder(decoder) => decoder.seek(frame),
+        }
+    }
+
     fn at_end(&self) -> bool {
         matches!(self, Self::Buffer { samples, offset } if *offset == samples.len())
     }
@@ -92,6 +115,8 @@ pub struct AudioClipAnalysis {
     buffer: Box<[f32]>,
     progress: AudioClipAnalysisProgress,
     squares: f64,
+    skip_frames: u64,
+    end_frame: Option<u64>,
     error: Option<String>,
     taps: Taps,
     _memory: crate::AudioMemory,
@@ -110,6 +135,12 @@ impl AudioClipAnalysis {
         {
             return Err(AudioError::InvalidClipMetadata);
         }
+        if options
+            .end_frame
+            .is_some_and(|end| end < options.start_frame)
+        {
+            return Err(invalid_range());
+        }
         let buffer_samples = 1024 * usize::from(clip.channels);
         let reservation = memory.reserve(
             crate::AudioMemoryCategory::Analysis,
@@ -117,7 +148,7 @@ impl AudioClipAnalysis {
         )?;
         let layout = clip.speaker_layout()?;
         let taps = Taps::new(options, clip.sample_rate, &layout, memory)?;
-        let (source, total_frames) = match &clip.data {
+        let (mut source, source_frames) = match &clip.data {
             AudioClipData::Buffer(samples) => {
                 if !samples.len().is_multiple_of(usize::from(clip.channels)) {
                     return Err(AudioError::InvalidClipMetadata);
@@ -154,11 +185,27 @@ impl AudioClipAnalysis {
                 (Source::Decoder(decoder), total)
             }
         };
+        if source_frames.is_some_and(|total| {
+            options.start_frame > total || options.end_frame.is_some_and(|end| end > total)
+        }) {
+            return Err(invalid_range());
+        }
+        let end_frame = options.end_frame.or(source_frames);
+        let total_frames = end_frame.map(|end| end - options.start_frame);
+        let actual = if options.start_frame != 0 && total_frames != Some(0) {
+            source.seek(options.start_frame, usize::from(clip.channels))?
+        } else {
+            options.start_frame
+        };
+        let skip_frames = options.start_frame.checked_sub(actual).ok_or_else(|| {
+            AudioError::Decode("decoder seek passed the selected range start".into())
+        })?;
         memory.admit([clip])?;
         Ok(Self {
             source,
             buffer: vec![0.0; buffer_samples].into_boxed_slice(),
             progress: AudioClipAnalysisProgress {
+                start_frame: options.start_frame,
                 processed_frames: 0,
                 total_frames,
                 sample_rate: clip.sample_rate,
@@ -168,6 +215,8 @@ impl AudioClipAnalysis {
                 rms: 0.0,
             },
             squares: 0.0,
+            skip_frames,
+            end_frame,
             error: None,
             taps,
             _memory: memory.clone(),
@@ -182,9 +231,9 @@ impl AudioClipAnalysis {
         self.error.as_deref()
     }
 
-    /// Process at most max_frames (1..=65536) of source audio. Analysis clocks
-    /// start at zero in source frames. Intermediate reads expose the latest
-    /// hop; poll onset events between steps to avoid a full bounded queue.
+    /// Decode at most max_frames (1..=65536), including codec seek preroll.
+    /// Snapshots use original source frames; preroll contributes no analysis.
+    /// Poll onset events between steps to avoid a full bounded queue.
     pub fn step(&mut self, max_frames: usize) -> Result<AudioClipAnalysisProgress, AudioError> {
         if !(1..=65_536).contains(&max_frames) {
             return Err(AudioError::InvalidParameter {
@@ -209,9 +258,27 @@ impl AudioClipAnalysis {
 
     fn process(&mut self, max_frames: usize) -> Result<(), AudioError> {
         let channels = usize::from(self.progress.channels);
+        if self.progress.total_frames == Some(self.progress.processed_frames) {
+            self.finish();
+            return Ok(());
+        }
         let mut remaining = max_frames;
         while remaining > 0 {
-            let limit = remaining.min(1024);
+            let source_frame = self.progress.start_frame + self.progress.processed_frames;
+            let available = if self.skip_frames != 0 {
+                self.skip_frames
+            } else {
+                self.end_frame
+                    .unwrap_or(u64::MAX)
+                    .saturating_sub(source_frame)
+            };
+            let limit = remaining
+                .min(1024)
+                .min(available.min(usize::MAX as u64) as usize);
+            if limit == 0 {
+                self.finish();
+                break;
+            }
             let frames = self
                 .source
                 .read(&mut self.buffer[..limit * channels], limit, channels)?;
@@ -221,8 +288,18 @@ impl AudioClipAnalysis {
                 ));
             }
             if frames == 0 {
+                if self.skip_frames != 0 || self.end_frame.is_some_and(|end| source_frame < end) {
+                    return Err(AudioError::Decode(
+                        "clip ended before the selected range".into(),
+                    ));
+                }
                 self.finish();
                 break;
+            }
+            remaining -= frames;
+            if self.skip_frames != 0 {
+                self.skip_frames -= frames as u64;
+                continue;
             }
             let samples = &self.buffer[..frames * channels];
             if samples.iter().any(|sample| !sample.is_finite()) {
@@ -230,12 +307,8 @@ impl AudioClipAnalysis {
                     "offline analysis encountered non-finite PCM".into(),
                 ));
             }
-            self.taps.analyze(
-                samples,
-                channels,
-                self.progress.sample_rate,
-                self.progress.processed_frames,
-            );
+            self.taps
+                .analyze(samples, channels, self.progress.sample_rate, source_frame);
             for &sample in samples {
                 self.progress.peak = self.progress.peak.max(sample.abs());
                 self.squares += f64::from(sample).powi(2);
@@ -244,8 +317,9 @@ impl AudioClipAnalysis {
             self.progress.rms =
                 (self.squares / self.progress.processed_frames as f64 / channels as f64).sqrt()
                     as f32;
-            remaining -= frames;
-            if self.source.at_end() {
+            if self.progress.total_frames == Some(self.progress.processed_frames)
+                || self.source.at_end()
+            {
                 self.finish();
                 break;
             }
@@ -256,10 +330,23 @@ impl AudioClipAnalysis {
     fn finish(&mut self) {
         self.progress.total_frames = Some(self.progress.processed_frames);
         self.progress.state = AudioClipAnalysisState::Finished;
-        self.taps
-            .finish(self.progress.processed_frames, self.progress.sample_rate);
+        self.taps.finish(
+            self.progress.start_frame + self.progress.processed_frames,
+            self.progress.sample_rate,
+        );
     }
 }
+
+fn invalid_range() -> AudioError {
+    AudioError::InvalidParameter {
+        name: "offline analysis range",
+        reason: "must be ordered source frames within the clip",
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/analysis/offline_range.rs"]
+mod range_tests;
 
 #[cfg(test)]
 #[path = "../tests/analysis/offline.rs"]

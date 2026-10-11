@@ -6,6 +6,35 @@ namespace Acacia.Engine.Tests;
 public class AudioClipAnalysisTests
 {
     [Fact]
+    public void SelectedRange_ExcludesSurroundingAudioAndRetainsSourceClock()
+    {
+        using var memory = AudioMemory.Create();
+        using var clip = AudioClipAsset.Buffered([1f, 0.25f, -0.5f, 0.75f, 1f], 48_000, 1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClipAnalysis.Create(clip.Asset, memory,
+            new AudioClipAnalysisOptions { StartFrame = 3, EndFrame = 2 }));
+        Assert.Throws<InvalidOperationException>(() => AudioClipAnalysis.Create(clip.Asset, memory,
+            new AudioClipAnalysisOptions { StartFrame = 1, EndFrame = 6 }));
+        using var analysis = AudioClipAnalysis.Create(clip.Asset, memory, new AudioClipAnalysisOptions {
+            StartFrame = 1,
+            EndFrame = 4,
+            Envelope = new AudioEnvelopeOptions { AttackMs = 0, ReleaseMs = 0 },
+        });
+        clip.Dispose();
+        Assert.Equal(1UL, analysis.Progress.StartFrame);
+        Assert.Equal(3UL, analysis.Progress.TotalFrames);
+        Assert.Equal(2UL, analysis.Step(2).ProcessedFrames);
+        var result = analysis.Step();
+        Assert.Equal(AudioClipAnalysisState.Finished, result.State);
+        Assert.Equal(3UL, result.ProcessedFrames);
+        Assert.Equal(0.75f, result.Peak);
+        Assert.InRange(result.Rms, 0.54006f, 0.54007f);
+        Assert.Equal(4UL, analysis.Envelope!.Value.DspSample);
+        Assert.Equal(4UL, analysis.Loudness!.Value.DspSample);
+        analysis.Dispose();
+        Assert.Equal(0UL, memory.Usage().ReservedBytes);
+    }
+
+    [Fact]
     public async Task IndependentJob_OwnsClipAndRunsEveryAnalyzerOnWorker()
     {
         using var analysisMemory = AudioMemory.Create();
@@ -69,8 +98,8 @@ public class AudioClipAnalysisTests
     public void LayoutAndInvalidCreation_AreChecked()
     {
         using var analysisMemory = AudioMemory.Create();
-        Assert.Equal(88, Marshal.SizeOf<FfiAudioClipAnalysisOptions>());
-        Assert.Equal(32, Marshal.SizeOf<FfiAudioClipAnalysisProgress>());
+        Assert.Equal(104, Marshal.SizeOf<FfiAudioClipAnalysisOptions>());
+        Assert.Equal(40, Marshal.SizeOf<FfiAudioClipAnalysisProgress>());
         Assert.Equal(22, Marshal.OffsetOf<FfiAudioClipAnalysisProgress>(nameof(FfiAudioClipAnalysisProgress.State)).ToInt32());
         Assert.Equal(24, Marshal.OffsetOf<FfiAudioClipAnalysisProgress>(nameof(FfiAudioClipAnalysisProgress.Peak)).ToInt32());
         Assert.Throws<ArgumentNullException>(() => AudioClipAnalysis.Create(null!, analysisMemory));

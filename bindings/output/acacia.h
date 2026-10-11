@@ -764,31 +764,6 @@ struct acacia_audio_pcm_format {
     uint16_t channels;
 };
 
-struct acacia_audio_clip_analysis_options {
-    uint32_t flags;
-    float envelope_attack_ms;
-    float envelope_release_ms;
-    uint32_t envelope_hop_size;
-    uint32_t envelope_mode;
-    uint32_t spectrum_window_size;
-    uint32_t spectrum_hop_size;
-    uint32_t spectrum_window;
-    float spectrum_min_hz;
-    float spectrum_max_hz;
-    float constant_q_min_hz;
-    uint32_t constant_q_bands;
-    uint32_t constant_q_bands_per_octave;
-    uint32_t constant_q_hop_size;
-    uint32_t constant_q_window;
-    uint32_t onset_window_size;
-    uint32_t onset_hop_size;
-    float onset_sensitivity;
-    float onset_history_ms;
-    float onset_min_interval_ms;
-    float onset_silence_db;
-    uint32_t onset_event_capacity;
-};
-
 struct acacia_audio_command_capture_options {
     uint32_t max_checkpoint_bytes;
     uint32_t max_input_bytes;
@@ -1318,6 +1293,33 @@ struct acacia_audio_onset_snapshot {
     uint64_t dropped_events;
 };
 
+struct acacia_audio_clip_analysis_options {
+    uint32_t flags;
+    float envelope_attack_ms;
+    float envelope_release_ms;
+    uint32_t envelope_hop_size;
+    uint32_t envelope_mode;
+    uint32_t spectrum_window_size;
+    uint32_t spectrum_hop_size;
+    uint32_t spectrum_window;
+    float spectrum_min_hz;
+    float spectrum_max_hz;
+    float constant_q_min_hz;
+    uint32_t constant_q_bands;
+    uint32_t constant_q_bands_per_octave;
+    uint32_t constant_q_hop_size;
+    uint32_t constant_q_window;
+    uint32_t onset_window_size;
+    uint32_t onset_hop_size;
+    float onset_sensitivity;
+    float onset_history_ms;
+    float onset_min_interval_ms;
+    float onset_silence_db;
+    uint32_t onset_event_capacity;
+    uint64_t start_frame;
+    uint64_t end_frame;
+};
+
 struct acacia_audio_clip_analysis_progress {
     uint64_t processed_frames;
     uint64_t total_frames;
@@ -1327,6 +1329,7 @@ struct acacia_audio_clip_analysis_progress {
     uint8_t total_known;
     float peak;
     float rms;
+    uint64_t start_frame;
 };
 
 struct acacia_audio_modulator {

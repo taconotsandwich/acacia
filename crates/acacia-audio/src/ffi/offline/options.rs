@@ -6,7 +6,7 @@ use crate::{AudioClipAnalysisOptions, EnvelopeMode, EnvelopeOptions};
 pub(super) fn decode(
     raw: &FfiAudioClipAnalysisOptions,
 ) -> Result<AudioClipAnalysisOptions, StatusCode> {
-    if raw.flags & !31 != 0 {
+    if raw.flags & !63 != 0 {
         return Err(value::invalid("unknown clip analysis flags"));
     }
     #[cfg(not(feature = "analysis"))]
@@ -30,6 +30,8 @@ pub(super) fn decode(
         })
     };
     Ok(AudioClipAnalysisOptions {
+        start_frame: raw.start_frame,
+        end_frame: (raw.flags & 32 != 0).then_some(raw.end_frame),
         loudness: raw.flags & 1 != 0,
         envelope,
         #[cfg(feature = "analysis")]

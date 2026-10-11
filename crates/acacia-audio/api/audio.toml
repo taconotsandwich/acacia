@@ -4162,6 +4162,8 @@ fields = [
     { name = "onset_min_interval_ms", type = "f32" },
     { name = "onset_silence_db", type = "f32" },
     { name = "onset_event_capacity", type = "u32" },
+    { name = "start_frame", type = "u64" },
+    { name = "end_frame", type = "u64" },
 ]
 
 [[types]]
@@ -4178,6 +4180,7 @@ fields = [
     { name = "total_known", type = "u8" },
     { name = "peak", type = "f32" },
     { name = "rms", type = "f32" },
+    { name = "start_frame", type = "u64" },
 ]
 
 [[functions]]

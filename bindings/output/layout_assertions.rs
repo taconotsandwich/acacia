@@ -456,7 +456,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioOnsetSnapshot, onset_count) == 32);
     assert!(std::mem::offset_of!(FfiAudioOnsetSnapshot, last_onset_sample) == 40);
     assert!(std::mem::offset_of!(FfiAudioOnsetSnapshot, dropped_events) == 48);
-    assert!(std::mem::size_of::<FfiAudioClipAnalysisOptions>() == 88);
+    assert!(std::mem::size_of::<FfiAudioClipAnalysisOptions>() == 104);
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisOptions, flags) == 0);
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisOptions, envelope_attack_ms) == 4);
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisOptions, envelope_release_ms) == 8);
@@ -479,7 +479,9 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisOptions, onset_min_interval_ms) == 76);
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisOptions, onset_silence_db) == 80);
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisOptions, onset_event_capacity) == 84);
-    assert!(std::mem::size_of::<FfiAudioClipAnalysisProgress>() == 32);
+    assert!(std::mem::offset_of!(FfiAudioClipAnalysisOptions, start_frame) == 88);
+    assert!(std::mem::offset_of!(FfiAudioClipAnalysisOptions, end_frame) == 96);
+    assert!(std::mem::size_of::<FfiAudioClipAnalysisProgress>() == 40);
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisProgress, processed_frames) == 0);
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisProgress, total_frames) == 8);
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisProgress, sample_rate) == 16);
@@ -488,6 +490,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisProgress, total_known) == 23);
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisProgress, peak) == 24);
     assert!(std::mem::offset_of!(FfiAudioClipAnalysisProgress, rms) == 28);
+    assert!(std::mem::offset_of!(FfiAudioClipAnalysisProgress, start_frame) == 32);
     assert!(std::mem::size_of::<FfiAudioModulator>() == 80);
     assert!(std::mem::offset_of!(FfiAudioModulator, seed) == 0);
     assert!(std::mem::offset_of!(FfiAudioModulator, kind) == 8);

@@ -3,15 +3,17 @@ namespace Acacia.Engine;
 public enum AudioClipAnalysisState : byte { Ready, Running, Finished, Failed }
 
 public readonly record struct AudioClipAnalysisProgress(ulong ProcessedFrames, ulong? TotalFrames,
-    uint SampleRate, ushort Channels, AudioClipAnalysisState State, float Peak, float Rms)
+    uint SampleRate, ushort Channels, AudioClipAnalysisState State, float Peak, float Rms, ulong StartFrame)
 {
     internal static AudioClipAnalysisProgress FromNative(FfiAudioClipAnalysisProgress value) =>
         new(value.ProcessedFrames, value.TotalKnown != 0 ? value.TotalFrames : null, value.SampleRate,
-            value.Channels, (AudioClipAnalysisState)value.State, value.Peak, value.Rms);
+            value.Channels, (AudioClipAnalysisState)value.State, value.Peak, value.Rms, value.StartFrame);
 }
 
 public sealed record AudioClipAnalysisOptions
 {
+    public ulong StartFrame { get; init; }
+    public ulong? EndFrame { get; init; }
     public bool Loudness { get; init; } = true;
     public AudioEnvelopeOptions? Envelope { get; init; }
     public AudioSpectrumOptions? Spectrum { get; init; }
@@ -26,7 +28,13 @@ public sealed record AudioClipAnalysisOptions
 
     internal FfiAudioClipAnalysisOptions ToNative()
     {
-        FfiAudioClipAnalysisOptions value = new() { Flags = Loudness ? 1u : 0u };
+        if (EndFrame is ulong end && end < StartFrame)
+            throw new ArgumentOutOfRangeException(nameof(EndFrame), "EndFrame must be at least StartFrame.");
+        FfiAudioClipAnalysisOptions value = new() {
+            Flags = (Loudness ? 1u : 0u) | (EndFrame.HasValue ? 32u : 0u),
+            StartFrame = StartFrame,
+            EndFrame = EndFrame ?? 0,
+        };
         if (Envelope is { } envelope)
         {
             value.Flags |= 2;
@@ -73,7 +81,7 @@ public sealed record AudioClipAnalysisOptions
 /// <summary>
 /// Owned offline analysis at the clip's native rate, without a world or playback device.
 /// Step bounds processing to a requested frame count; the object can be used on a worker.
-/// Dispose releases the decoder and results. Snapshots use source-frame clocks starting at zero.
+/// Dispose releases the decoder and results. Snapshots use the original clip's source-frame clock.
 /// </summary>
 public sealed unsafe class AudioClipAnalysis : IDisposable
 {
@@ -107,7 +115,7 @@ public sealed unsafe class AudioClipAnalysis : IDisposable
         }
     }
 
-    /// <summary>Process at most 1..65536 frames. Poll onset events between steps to avoid queue overflow.</summary>
+    /// <summary>Decode at most 1..65536 frames, including seek preroll. Poll onset events between steps to avoid queue overflow.</summary>
     public AudioClipAnalysisProgress Step(int maxFrames = 1024)
     {
         if (maxFrames is < 1 or > 65536) throw new ArgumentOutOfRangeException(nameof(maxFrames));
