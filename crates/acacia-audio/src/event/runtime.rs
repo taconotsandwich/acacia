@@ -6,7 +6,7 @@ use super::selection::{Random, Selections};
 use super::{AudioEventDefinition, Instrument, ParameterFlags};
 use crate::clock::BeatTracker;
 use crate::{AudioClip, AudioError, Fade, Placement, Quantization};
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 pub struct AudioEvents {
     pub(super) processors: crate::processor::AudioProcessors,
@@ -14,7 +14,8 @@ pub struct AudioEvents {
     pub(super) banks: crate::AudioBanks,
     pub(super) concurrency: super::concurrency::SharedConcurrency,
     pub(super) instances: crate::memory::table::Table<AudioEventId, EventInstance>,
-    pub(super) retired_definitions: BTreeMap<AudioEventId, Arc<AudioEventDefinition>>,
+    pub(super) retired_definitions:
+        crate::memory::table::Table<AudioEventId, Arc<AudioEventDefinition>>,
     pub(super) globals: super::globals::GlobalTable,
     pub(super) selections: Selections,
     pub(super) random: Random,
@@ -37,7 +38,7 @@ impl AudioEvents {
             banks: audio.banks().clone(),
             concurrency: audio.concurrency.clone(),
             instances: crate::memory::table::Table::retaining_capacity(),
-            retired_definitions: BTreeMap::new(),
+            retired_definitions: crate::memory::table::Table::retaining_capacity(),
             globals: Default::default(),
             selections: Default::default(),
             random: Random::new(seed),
@@ -69,6 +70,9 @@ impl AudioEvents {
         let storage = self
             .instances
             .prepare_growth(self.updating + 1, &self.memory)?;
+        let retirement = self
+            .retired_definitions
+            .prepare_growth(self.instances.len() + self.updating + 1, &self.memory)?;
         let effects = super::effects::prepare(&definition, &self.processors, &self.memory)?;
         let instance = EventInstance::new(Arc::clone(&definition), effects, &self.memory)?;
         let globals =
@@ -76,6 +80,7 @@ impl AudioEvents {
         let id = self.concurrency.lock().event_id()?;
         self.next_id = id.0 + 1;
         globals.install(&mut self.globals);
+        self.retired_definitions.commit_growth(retirement);
         self.instances.commit_growth(storage);
         self.instances.insert_reserved(id, instance);
         Ok(id)

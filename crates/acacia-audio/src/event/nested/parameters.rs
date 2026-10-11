@@ -89,13 +89,13 @@ pub(in crate::event) fn validate(
 
 pub(in crate::event) fn apply(source: &EventInstance, child: &mut EventInstance) {
     if !source.nested.inherit_parameters {
-        child.nested.inherited_parameters.clear();
+        child.nested.inherited_parameters.fill(None);
         return;
     }
-    child
-        .nested
-        .inherited_parameters
-        .resize(child.definition.parameters.len(), None);
+    debug_assert_eq!(
+        child.nested.inherited_parameters.len(),
+        child.definition.parameters.len()
+    );
     for (parameter, inherited) in child
         .definition
         .parameters

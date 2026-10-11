@@ -144,7 +144,8 @@ impl AudioEvents {
         self.update_concurrency_member(id, &mut instance);
         if (instance.released || instance.auto_release) && instance.state == EventState::Stopped {
             if instance.auto_release {
-                self.retired_definitions.insert(id, instance.definition);
+                self.retired_definitions
+                    .insert_reserved(id, instance.definition);
             }
         } else {
             self.instances.insert_reserved(id, instance);

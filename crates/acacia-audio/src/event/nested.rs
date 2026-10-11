@@ -10,18 +10,20 @@ use crate::{AudioError, AudioMixer, Placement};
 
 pub(super) mod parameters;
 mod routing;
+pub(super) mod storage;
 
 #[derive(Default)]
 pub(super) struct NestedState {
     pub inherit_parameters: bool,
     pub inherit_bus: bool,
     pub inherited_bus: Option<String>,
-    pub inherited_parameters: Vec<Option<f32>>,
+    pub inherited_parameters: crate::memory::buffer::DspBuffer<Option<f32>>,
     pub parent: Option<AudioEventId>,
     pub reference: String,
     pub child: Option<AudioEventId>,
-    pub ancestors: Vec<Arc<AudioEventDefinition>>,
+    pub ancestors: crate::memory::buffer::DspBuffer<Arc<AudioEventDefinition>>,
     pub pending: Option<Handle<AudioEventDefinition>>,
+    pub _reference_storage: Option<crate::memory::MemoryReservation>,
 }
 
 pub(super) struct InheritedControls {
@@ -53,7 +55,8 @@ impl Default for InheritedControls {
 impl AudioEvents {
     fn retire_child(&mut self, id: AudioEventId) {
         if let Some(child) = self.instances.remove(&id) {
-            self.retired_definitions.insert(id, child.definition);
+            self.retired_definitions
+                .insert_reserved(id, child.definition);
         }
     }
 

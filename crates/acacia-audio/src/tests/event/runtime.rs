@@ -573,3 +573,6 @@ mod instance_storage;
 
 #[path = "runtime/global_storage.rs"]
 mod global_storage;
+
+#[path = "runtime/nested_storage.rs"]
+mod nested_storage;

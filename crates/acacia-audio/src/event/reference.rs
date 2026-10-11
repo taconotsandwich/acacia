@@ -51,16 +51,29 @@ impl AudioEvents {
             }
             ParameterValue::new(parameter).set(parameter, *value)?;
         }
-        let new_globals: Vec<_> = definition
-            .parameters
-            .iter()
-            .filter(|parameter| {
-                parameter.flags.contains(ParameterFlags::GLOBAL)
-                    && !self.globals.contains_key(&parameter.name)
-            })
-            .map(|parameter| parameter.name.clone())
-            .collect();
-        let child = self.create(definition)?;
+        let prepared = super::nested::storage::PreparedReference::new(
+            source,
+            &definition,
+            reference,
+            &self.memory,
+        )?;
+        let new_globals = crate::memory::buffer::DspBuffer::try_from_fn(
+            definition.parameters.len(),
+            &self.memory,
+            |index| {
+                let parameter = &definition.parameters[index];
+                Ok(parameter.flags.contains(ParameterFlags::GLOBAL)
+                    && !self.globals.contains_key(&parameter.name))
+            },
+        )?;
+        let child = self.create(Arc::clone(&definition))?;
+        prepared.install(
+            &mut self
+                .instances
+                .get_mut(&child)
+                .expect("created child")
+                .nested,
+        );
         self.set_concurrency_owner(child, source.concurrency_owner)?;
         for (name, value) in parameters {
             self.set_parameter(child, name, *value)?;
@@ -71,7 +84,6 @@ impl AudioEvents {
         ) {
             let time_stretch = self.effective_time_stretch(source);
             let child = self.instances.get_mut(&child).expect("created child");
-            child.nested.inherited_bus = source.nested.inherit_bus.then(|| source.bus().to_owned());
             super::nested::parameters::apply(source, child);
             child.inherited = super::nested::InheritedControls {
                 listeners: source.listener_override(),
@@ -94,8 +106,10 @@ impl AudioEvents {
             &source.bank_leases,
         ) {
             self.instances.remove(&child);
-            for name in new_globals {
-                self.globals.remove(&name);
+            for (parameter, created) in definition.parameters.iter().zip(new_globals.iter()) {
+                if *created {
+                    self.globals.remove(&parameter.name);
+                }
             }
             return Err(error);
         }
@@ -103,13 +117,7 @@ impl AudioEvents {
             .instances
             .get_mut(&child)
             .expect("created referenced event");
-        child_instance.nested.reference = reference.into();
         child_instance.start_at = start_at;
-        child_instance.nested.ancestors = source.nested.ancestors.clone();
-        child_instance
-            .nested
-            .ancestors
-            .push(Arc::clone(&source.definition));
         Ok(child)
     }
 }
