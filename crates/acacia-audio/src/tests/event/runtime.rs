@@ -570,3 +570,6 @@ mod parameter_storage;
 
 #[path = "runtime/instance_storage.rs"]
 mod instance_storage;
+
+#[path = "runtime/global_storage.rs"]
+mod global_storage;

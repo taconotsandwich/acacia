@@ -1,20 +1,15 @@
 use super::concurrency::ConcurrencyPlayback;
 use super::instance::{AudioEventId, EventInstance, EventState};
 use super::notices::{AudioNotice, Notices};
-use super::parameter_value::{ParameterValue, invalid};
+use super::parameter_value::invalid;
 use super::selection::{Random, SelectionState};
-use super::{AudioEventDefinition, Instrument, ParameterDefinition, ParameterFlags};
+use super::{AudioEventDefinition, Instrument, ParameterFlags};
 use crate::clock::BeatTracker;
 use crate::{AudioClip, AudioError, Fade, Placement, Quantization};
 use std::{
     collections::{BTreeMap, HashMap},
     sync::Arc,
 };
-
-pub(super) struct GlobalParameter {
-    pub definition: ParameterDefinition,
-    pub value: ParameterValue,
-}
 
 pub struct AudioEvents {
     pub(super) processors: crate::processor::AudioProcessors,
@@ -23,7 +18,7 @@ pub struct AudioEvents {
     pub(super) concurrency: super::concurrency::SharedConcurrency,
     pub(super) instances: crate::memory::table::Table<AudioEventId, EventInstance>,
     pub(super) retired_definitions: BTreeMap<AudioEventId, Arc<AudioEventDefinition>>,
-    pub(super) globals: HashMap<String, GlobalParameter>,
+    pub(super) globals: super::globals::GlobalTable,
     pub(super) selections: HashMap<String, SelectionState>,
     pub(super) random: Random,
     pub(super) notices: Notices,
@@ -46,7 +41,7 @@ impl AudioEvents {
             concurrency: audio.concurrency.clone(),
             instances: crate::memory::table::Table::retaining_capacity(),
             retired_definitions: BTreeMap::new(),
-            globals: HashMap::new(),
+            globals: Default::default(),
             selections: HashMap::new(),
             random: Random::new(seed),
             notices: Notices::default(),
@@ -79,18 +74,11 @@ impl AudioEvents {
             .prepare_growth(self.updating + 1, &self.memory)?;
         let effects = super::effects::prepare(&definition, &self.processors, &self.memory)?;
         let instance = EventInstance::new(Arc::clone(&definition), effects, &self.memory)?;
+        let globals =
+            super::globals::PreparedGlobals::new(&self.globals, &definition, &self.memory)?;
         let id = self.concurrency.lock().event_id()?;
         self.next_id = id.0 + 1;
-        for parameter in &definition.parameters {
-            if parameter.flags.contains(ParameterFlags::GLOBAL) {
-                self.globals
-                    .entry(parameter.name.clone())
-                    .or_insert_with(|| GlobalParameter {
-                        definition: parameter.clone(),
-                        value: ParameterValue::new(parameter),
-                    });
-            }
-        }
+        globals.install(&mut self.globals);
         self.instances.commit_growth(storage);
         self.instances.insert_reserved(id, instance);
         Ok(id)

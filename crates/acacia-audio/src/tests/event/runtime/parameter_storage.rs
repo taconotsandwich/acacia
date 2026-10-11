@@ -49,7 +49,6 @@ fn event_parameter_admission_rolls_back_before_ids_and_globals_are_published() {
     let data = Arc::new(data);
     let memory = h.audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
-    let dsp = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
     let bytes = (2 * size_of::<crate::event::parameter_value::ParameterValue>() + 1) as u64;
     let next = h.events.next_id;
     for category in [Some(AudioMemoryCategory::Dsp), None] {
@@ -67,11 +66,18 @@ fn event_parameter_admission_rolls_back_before_ids_and_globals_are_published() {
         memory.set_limit(category, u64::MAX).unwrap();
     }
     memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), dsp + bytes)
+        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
         .unwrap();
     let first = h.events.create(Arc::clone(&data)).unwrap();
     assert_eq!(first.0, next);
-    assert_eq!(memory.usage(None).reserved_bytes, baseline + bytes);
+    let retained = memory.usage(None).reserved_bytes;
+    assert!(retained >= baseline + bytes);
+    memory
+        .set_limit(
+            Some(AudioMemoryCategory::Dsp),
+            memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
+        )
+        .unwrap();
     assert!(matches!(
         h.events.create(Arc::clone(&data)),
         Err(AudioError::MemoryBudget { .. })
@@ -80,9 +86,9 @@ fn event_parameter_admission_rolls_back_before_ids_and_globals_are_published() {
     h.events.set_parameter(first, "local", 0.75).unwrap();
     assert_eq!(h.events.instance(first).unwrap().local_parameter(0), 0.75);
     h.events.release(first).unwrap();
-    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    assert_eq!(memory.usage(None).reserved_bytes, retained - bytes);
     let second = h.events.create(data).unwrap();
     assert_eq!(h.events.instance(second).unwrap().local_parameter(0), 0.5);
     h.events.release(second).unwrap();
-    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    assert_eq!(memory.usage(None).reserved_bytes, retained - bytes);
 }
