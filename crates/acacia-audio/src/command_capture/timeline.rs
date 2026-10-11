@@ -31,6 +31,7 @@ pub(crate) struct Timeline {
     claimed: AtomicUsize,
     completed: AtomicUsize,
     slots: Box<[Slot]>,
+    _storage: crate::memory::MemoryReservation,
 }
 const STOPPED: usize = 1 << (usize::BITS - 1);
 
@@ -47,12 +48,17 @@ impl std::fmt::Debug for Timeline {
 }
 
 impl Timeline {
-    pub(crate) fn new(capacity: usize) -> Self {
-        Self {
+    pub(crate) fn new(
+        capacity: usize,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        let storage = super::storage::reserve::<Self, Slot>(capacity, memory)?;
+        Ok(Self {
             claimed: AtomicUsize::new(0),
             completed: AtomicUsize::new(0),
             slots: (0..capacity).map(|_| Slot::default()).collect(),
-        }
+            _storage: storage,
+        })
     }
 
     pub(crate) fn active(&self) -> bool {

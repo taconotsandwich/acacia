@@ -369,7 +369,7 @@ fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_e
 
 #[test]
 fn command_capture_timeline_stop_seals_admission_and_publishes_inflight_blocks() {
-    let timeline = timeline::Timeline::new(1);
+    let timeline = timeline::Timeline::new(1, &crate::AudioMemory::default()).unwrap();
     let ticket = timeline.claim().unwrap();
     timeline.stop();
     assert!(timeline.claim().is_none());

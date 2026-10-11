@@ -281,6 +281,9 @@ fn command_capture_runtime_retirement_and_dropped_queues_are_explicit() {
 #[path = "command_capture/replay.rs"]
 mod replay;
 
+#[path = "command_capture/capture_memory.rs"]
+mod capture_memory;
+
 fn begin(rx: &crossbeam_channel::Receiver<AudioCommand>, mixer: &mut MixerEngine) {
     let command = rx.recv().unwrap();
     assert!(matches!(&command, AudioCommand::Captured(value) if value.command.is_none()));

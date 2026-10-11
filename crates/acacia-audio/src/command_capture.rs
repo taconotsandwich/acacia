@@ -7,6 +7,7 @@ use crate::{AudioCommand, AudioError};
 pub(crate) mod analyzers;
 pub(crate) mod checkpoint;
 mod observations;
+mod storage;
 pub use crate::mixer::state::checkpoint::{RecordedMixerState, RecordedMixerVoice};
 pub use crate::spatial::{
     occlusion::RecordedOcclusionFilter,
@@ -292,6 +293,7 @@ impl CaptureSlot {
         self: &Arc<Self>,
         options: AudioCommandCaptureOptions,
         config: &crate::AudioConfig,
+        memory: &crate::AudioMemory,
         start_sample: u64,
         generation: u64,
         send: impl FnOnce(AudioCommand) -> Result<(), AudioError>,
@@ -317,16 +319,18 @@ impl CaptureSlot {
                 reason: "a capture is recording or finishing an in-flight render block",
             });
         }
-        let timeline = Arc::new(timeline::Timeline::new(options.max_render_blocks));
+        let timeline = Arc::new(timeline::Timeline::new(options.max_render_blocks, memory)?);
         let inputs = Arc::new(observations::InputCaptureBuffer::new(
             options.max_input_bytes,
             Arc::clone(&timeline),
-        ));
+            memory,
+        )?);
         let shared = Arc::new(Shared {
             checkpoint: Arc::new(checkpoint::Checkpoint::new(
                 options.max_checkpoint_bytes,
                 Arc::clone(&inputs),
-            )),
+                memory,
+            )?),
             inputs,
             config: config.clone(),
             timeline,

@@ -44,14 +44,17 @@ pub(crate) struct Checkpoint {
     transitions: transitions::Transitions,
     state: AtomicU8,
     pub(crate) receipt: Arc<Receipt>,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl Checkpoint {
     pub(super) fn new(
         capacity: usize,
         inputs: Arc<super::observations::InputCaptureBuffer>,
-    ) -> Self {
-        Self {
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        let storage = super::storage::reserve::<Self, AtomicU8>(capacity, memory)?;
+        Ok(Self {
             bytes: (0..capacity).map(|_| AtomicU8::new(0)).collect(),
             length: AtomicUsize::new(0),
             compensation_length: AtomicUsize::new(0),
@@ -65,7 +68,8 @@ impl Checkpoint {
             transitions: transitions::Transitions::new(),
             state: AtomicU8::new(0),
             receipt: Arc::default(),
-        }
+            _storage: storage,
+        })
     }
 
     pub(crate) fn capture(&self, mixer: &mut MixerEngine) {

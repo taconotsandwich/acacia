@@ -14,6 +14,7 @@ pub(crate) struct InputCaptureBuffer {
     claimed: AtomicUsize,
     missed: AtomicUsize,
     timeline: Arc<Timeline>,
+    _storage: crate::memory::MemoryReservation,
 }
 
 pub(super) struct InputSnapshot {
@@ -25,15 +26,22 @@ pub(super) struct InputSnapshot {
 }
 
 impl InputCaptureBuffer {
-    pub(in crate::command_capture) fn new(bytes: usize, timeline: Arc<Timeline>) -> Self {
-        Self {
+    pub(in crate::command_capture) fn new(
+        bytes: usize,
+        timeline: Arc<Timeline>,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        let count = bytes / size_of::<u32>();
+        let storage = super::storage::reserve::<Self, AtomicU32>(count, memory)?;
+        Ok(Self {
             words: (0..bytes / size_of::<u32>())
                 .map(|_| AtomicU32::new(0))
                 .collect(),
             claimed: AtomicUsize::new(0),
             missed: AtomicUsize::new(0),
             timeline,
-        }
+            _storage: storage,
+        })
     }
 
     pub(super) fn record_stream(&self, stream: u64, event: RecordedStreamEvent<&[f32]>) {

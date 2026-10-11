@@ -8,6 +8,7 @@ impl AudioState {
         self.command_capture.start(
             options,
             &self.runtime_config,
+            &self.memory(),
             self.clock.current_samples(),
             self.runtime_generation,
             |command| {
