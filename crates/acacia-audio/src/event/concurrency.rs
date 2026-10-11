@@ -6,6 +6,8 @@ pub use decisions::{
     ConcurrencyScope,
 };
 pub(crate) use decisions::{DecisionCause, PlannedStop, Rejection};
+#[cfg(feature = "ffi")]
+pub(crate) const MAX_POLLED_DECISIONS: usize = 2 * super::notices::MAX_PENDING_NOTICES;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -138,6 +140,13 @@ impl SharedConcurrency {
         memory: &crate::AudioMemory,
     ) -> Result<Self, AudioError> {
         let decisions = super::notices::Notices::new(memory)?;
+        #[cfg(feature = "ffi")]
+        let polled_decisions = {
+            let mut values = crate::memory::vector::DspVec::retaining_capacity();
+            let growth = values.prepare_growth(MAX_POLLED_DECISIONS, memory)?;
+            values.commit_growth(growth);
+            values
+        };
         Ok(Self(Arc::new(Mutex::new(Concurrency {
             clock,
             settings: HashMap::new(),
@@ -150,7 +159,7 @@ impl SharedConcurrency {
             rejected: 0,
             stolen: 0,
             #[cfg(feature = "ffi")]
-            polled_decisions: Vec::new(),
+            polled_decisions,
             listeners: Default::default(),
         }))))
     }
@@ -169,7 +178,7 @@ pub(crate) struct Concurrency {
     pub rejected: u64,
     pub stolen: u64,
     #[cfg(feature = "ffi")]
-    pub polled_decisions: Vec<ConcurrencyDecision>,
+    pub polled_decisions: crate::memory::vector::DspVec<ConcurrencyDecision>,
     pub clock: Arc<crate::DspClock>,
     pub listeners: crate::ListenerSet,
     pub settings: HashMap<String, ConcurrencySettings>,

@@ -28,6 +28,12 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
     if out.is_empty() {
         return 0;
     }
+    // Both independent queues can hold a full batch. A concurrent producer
+    // may refill them while polling, so bound retained payloads per call too.
+    let limit = out
+        .len()
+        .min(crate::event::concurrency::MAX_POLLED_DECISIONS);
+    let out = &mut out[..limit];
     let concurrency = super::concurrency_notices::begin_poll();
     let sample_rate = read_resource_optional::<BeatClock, _>(BeatClock::sample_rate)
         .flatten()

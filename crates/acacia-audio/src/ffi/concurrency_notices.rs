@@ -19,7 +19,7 @@ pub(super) fn begin_poll() -> Option<SharedConcurrency> {
 pub(super) fn retain(shared: &SharedConcurrency, decision: ConcurrencyDecision) -> u32 {
     let mut concurrency = shared.lock();
     let index = concurrency.polled_decisions.len() as u32;
-    concurrency.polled_decisions.push(decision);
+    concurrency.polled_decisions.push_reserved(decision);
     index
 }
 
@@ -46,7 +46,7 @@ pub(super) fn append(out: &mut [MaybeUninit<FfiAudioNotice>], count: usize) -> u
                 beat: 0.0,
                 position: 0.0,
             });
-            concurrency.polled_decisions.push(decision);
+            concurrency.polled_decisions.push_reserved(decision);
             count += 1;
         }
         count
@@ -134,3 +134,7 @@ pub extern "C" fn acacia_audio_concurrency_get_diagnostics(
     });
     value::write(out, result)
 }
+
+#[cfg(test)]
+#[path = "../tests/ffi_concurrency_notices.rs"]
+mod tests;
