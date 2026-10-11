@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
+
+const { run_audio_producer, run_audio_thread } = await import(pathToFileURL(process.argv[2]).href);
 
 let worker;
 let cloneFails = false;

@@ -24,19 +24,19 @@ export function pump_audio_producer() { throw new Error("pump failed"); }
 "#,
     )
     .unwrap();
-    let script = format!(
-        "{}\n{}",
-        include_str!("../../output/worker/shared.js"),
-        include_str!("worker_web.mjs")
-    );
     let path = directory.path().join("producer.mjs");
-    std::fs::write(&path, script).unwrap();
+    std::fs::write(&path, include_str!("worker_web.mjs")).unwrap();
+    let worker_source = concat!(env!("CARGO_MANIFEST_DIR"), "/src/output/worker/shared.js");
     let output = std::process::Command::new("bun")
         .arg(&path)
+        .arg(worker_source)
         .output()
         .or_else(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
-                std::process::Command::new("node").arg(&path).output()
+                std::process::Command::new("node")
+                    .arg(&path)
+                    .arg(worker_source)
+                    .output()
             } else {
                 Err(error)
             }

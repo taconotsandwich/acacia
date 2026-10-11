@@ -10,6 +10,7 @@ use syn::{
     visit::{self, Visit},
 };
 
+mod api_boundary;
 mod child_stdio;
 mod file_walk;
 #[path = "ledger.rs"]
