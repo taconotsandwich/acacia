@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
     sync::atomic::{AtomicU64, Ordering},
+    time::{Duration, SystemTime},
 };
 
 use crate::{
@@ -63,6 +64,31 @@ fn revision_scans_committed_bytes_while_worktree_scans_record_dirty_provenance()
         }
         other => panic!("expected worktree provenance, got {other:?}"),
     }
+}
+
+#[test]
+fn worktree_scans_leave_the_index_untouched() {
+    let repository = FixtureRepository::new();
+    repository.write("specs/runtime.md", "# Runtime\n\nA committed claim.\n");
+    repository.commit("initial specification");
+    let index = repository.path().join(".git/index");
+    let before = fs::read(&index).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(repository.path().join("specs/runtime.md"))
+        .unwrap()
+        .set_modified(SystemTime::now() - Duration::from_secs(24 * 60 * 60))
+        .unwrap();
+
+    let snapshot = SpecificationScanner::scan_worktree(repository.path()).unwrap();
+    assert!(!snapshot.source.is_dirty());
+    assert!(
+        fs::read(&index).unwrap() == before,
+        "the scan rewrote the index"
+    );
+    // A plain status refreshes the stale entry, so the check above can fail.
+    repository.git(&["status"]);
+    assert!(fs::read(&index).unwrap() != before, "status kept the index");
 }
 
 #[test]

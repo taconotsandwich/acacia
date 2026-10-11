@@ -288,11 +288,12 @@ fn parse_git_head(output: &[u8]) -> Result<GitCommit, String> {
 
 fn read_git_status(repository_root: &Path) -> Result<Vec<u8>, String> {
     let mut command = Command::new("git");
-    command.arg("-C").arg(repository_root).args([
-        "status",
-        "--porcelain=v1",
-        "--untracked-files=all",
-    ]);
+    // A refreshed index would rerun the engine-identity build script.
+    command
+        .arg("-C")
+        .arg(repository_root)
+        .args(["status", "--porcelain=v1", "--untracked-files=all"])
+        .env("GIT_OPTIONAL_LOCKS", "0");
     let output = run_captured(
         &mut command,
         "derive trusted Git worktree status",

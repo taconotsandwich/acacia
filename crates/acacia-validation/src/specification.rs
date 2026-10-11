@@ -488,10 +488,13 @@ fn git(
     operation: &'static str,
     args: &[&str],
 ) -> Result<Vec<u8>, SpecificationScanError> {
+    // A scan only reads: `git status` would otherwise rewrite the index, and in
+    // the engine checkout that reruns the engine-identity build script.
     let output = Command::new("git")
         .arg("-C")
         .arg(repository)
         .args(args)
+        .env("GIT_OPTIONAL_LOCKS", "0")
         .output()
         .map_err(|error| SpecificationScanError::Git {
             operation,
