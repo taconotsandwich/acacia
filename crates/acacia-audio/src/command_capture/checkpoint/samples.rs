@@ -1,7 +1,7 @@
+use super::queue::CapturedQueue;
 use super::*;
 use crate::mixer::state::{ActiveVoice, VoiceSampleSource};
 use crate::{RecordedSource, VoiceId};
-use std::sync::OnceLock;
 
 #[derive(Debug)]
 enum Data {
@@ -20,20 +20,17 @@ type Captured = (VoiceId, Data);
 
 #[derive(Debug)]
 pub(crate) struct Samples {
-    sender: crossbeam_channel::Sender<Captured>,
-    receiver: crossbeam_channel::Receiver<Captured>,
-    saved: OnceLock<Vec<Captured>>,
+    captured: CapturedQueue<Captured>,
 }
 
 impl Samples {
-    pub(super) fn new() -> Self {
-        let (sender, receiver) =
-            crossbeam_channel::bounded(crate::mixer::voice_table::MAX_VIRTUAL_VOICES * 3);
-        Self {
-            sender,
-            receiver,
-            saved: OnceLock::new(),
-        }
+    pub(super) fn new(memory: &crate::AudioMemory) -> Result<Self, crate::AudioError> {
+        Ok(Self {
+            captured: CapturedQueue::new(
+                crate::mixer::voice_table::MAX_VIRTUAL_VOICES * 3,
+                memory,
+            )?,
+        })
     }
 
     pub(super) fn bytes(mixer: &MixerEngine) -> Option<usize> {
@@ -87,14 +84,11 @@ impl Samples {
         } else {
             return true;
         };
-        self.sender.try_send((voice.id, data)).is_ok()
+        self.captured.push((voice.id, data))
     }
 
     pub(super) fn restore(&self, state: &mut RecordedMixerState) -> bool {
-        let samples = self
-            .saved
-            .get_or_init(|| self.receiver.try_iter().collect());
-        let mut samples = samples.iter();
+        let mut samples = self.captured.snapshot().iter();
         for saved in state.voices_mut() {
             match &saved.playback.source {
                 RecordedSource::Buffer { .. }

@@ -1,23 +1,17 @@
+use super::queue::CapturedQueue;
 use super::*;
 use crate::command_capture::transition::TransitionObserver;
-use std::sync::OnceLock;
 
 #[derive(Debug)]
 pub(super) struct Transitions {
-    sender: crossbeam_channel::Sender<(usize, TransitionObserver)>,
-    receiver: crossbeam_channel::Receiver<(usize, TransitionObserver)>,
-    saved: OnceLock<Vec<(usize, TransitionObserver)>>,
+    captured: CapturedQueue<(usize, TransitionObserver)>,
 }
 
 impl Transitions {
-    pub(super) fn new() -> Self {
-        let (sender, receiver) =
-            crossbeam_channel::bounded(crate::mixer::voice_table::MAX_VIRTUAL_VOICES);
-        Self {
-            sender,
-            receiver,
-            saved: OnceLock::new(),
-        }
+    pub(super) fn new(memory: &crate::AudioMemory) -> Result<Self, crate::AudioError> {
+        Ok(Self {
+            captured: CapturedQueue::new(crate::mixer::voice_table::MAX_VIRTUAL_VOICES, memory)?,
+        })
     }
 
     pub(super) fn bytes(mixer: &MixerEngine) -> usize {
@@ -28,10 +22,9 @@ impl Transitions {
     pub(super) fn capture(&self, mixer: &MixerEngine) -> bool {
         for (slot, group) in mixer.checkpoint_transitions().iter().enumerate() {
             if let Some(group) = group
-                && self
-                    .sender
-                    .try_send((slot, TransitionObserver::capture(group)))
-                    .is_err()
+                && !self
+                    .captured
+                    .push((slot, TransitionObserver::capture(group)))
             {
                 return false;
             }
@@ -40,9 +33,7 @@ impl Transitions {
     }
 
     pub(super) fn restore(&self, state: &mut RecordedMixerState) -> bool {
-        let captured = self
-            .saved
-            .get_or_init(|| self.receiver.try_iter().collect());
+        let captured = self.captured.snapshot();
         if state.transitions.iter().flatten().count() != captured.len() {
             return false;
         }

@@ -10,21 +10,27 @@ pub(super) struct Analyzers {
     input: Arc<InputCaptureBuffer>,
     retired: crossbeam_channel::Sender<AnalyzerTrace>,
     _retained: crossbeam_channel::Receiver<AnalyzerTrace>,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl Analyzers {
-    pub(super) fn new(input: Arc<InputCaptureBuffer>) -> Self {
+    pub(super) fn new(
+        input: Arc<InputCaptureBuffer>,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
         // One attachment per slot in the bus graph, active/scheduled tables,
         // and pending transitions. Retired traces die with the checkpoint on
         // the control thread, even if its predecessor capture has been dropped.
         let capacity =
             MAX_BUSES * MAX_BUS_ANALYZERS + 3 * MAX_VIRTUAL_VOICES * crate::pcm::MAX_SUBSCRIPTIONS;
+        let storage = super::queue::reserve::<AnalyzerTrace>(capacity, 0, memory)?;
         let (retired, retained) = crossbeam_channel::bounded(capacity);
-        Self {
+        Ok(Self {
             input,
             retired,
             _retained: retained,
-        }
+            _storage: storage,
+        })
     }
 
     pub(super) fn attach(&self, mixer: &mut MixerEngine) -> bool {

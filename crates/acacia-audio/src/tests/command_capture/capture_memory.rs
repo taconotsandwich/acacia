@@ -12,6 +12,30 @@ fn options() -> AudioCommandCaptureOptions {
 }
 
 #[test]
+fn small_payload_limits_do_not_bypass_checkpoint_queue_admission() {
+    let (audio, rx, _) = setup(4);
+    let memory = audio.memory();
+    let baseline = memory.usage(Some(Recording)).reserved_bytes;
+    // The byte buffers fit, but the voice/stream/analyzer checkpoint queues
+    // retain their engine-wide capacities even for an otherwise empty capture.
+    memory
+        .set_limit(Some(Recording), baseline + 64 * 1024)
+        .unwrap();
+    assert!(matches!(
+        audio.capture_commands(options()),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert!(rx.is_empty());
+    assert_eq!(memory.usage(Some(Recording)).reserved_bytes, baseline);
+    memory.set_limit(Some(Recording), u64::MAX).unwrap();
+    let capture = audio.capture_commands(options()).unwrap();
+    assert!(memory.usage(Some(Recording)).reserved_bytes > baseline + 64 * 1024);
+    drop(capture);
+    drop(rx.recv().unwrap());
+    assert_eq!(memory.usage(Some(Recording)).reserved_bytes, baseline);
+}
+
+#[test]
 fn capture_buffer_refusal_rolls_back_and_does_not_occupy_the_slot() {
     let (audio, rx, _) = setup(4);
     let memory = audio.memory();

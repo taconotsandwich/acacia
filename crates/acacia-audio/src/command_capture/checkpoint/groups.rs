@@ -1,6 +1,7 @@
+use super::queue::CapturedQueue;
 use super::*;
 use crate::{AudioError, RecordedGroupGate, voice::group::GroupStart};
-use std::{collections::BTreeMap, sync::OnceLock};
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecordedGroupCheckpoint {
@@ -17,9 +18,7 @@ struct Captured {
 
 #[derive(Debug)]
 pub(super) struct Groups {
-    sender: crossbeam_channel::Sender<Captured>,
-    receiver: crossbeam_channel::Receiver<Captured>,
-    saved: OnceLock<Vec<Captured>>,
+    captured: CapturedQueue<Captured>,
 }
 
 fn gates(mixer: &MixerEngine) -> impl Iterator<Item = &Arc<GroupStart>> {
@@ -50,14 +49,13 @@ fn gates(mixer: &MixerEngine) -> impl Iterator<Item = &Arc<GroupStart>> {
 }
 
 impl Groups {
-    pub(super) fn new() -> Self {
-        let (sender, receiver) =
-            crossbeam_channel::bounded(crate::mixer::voice_table::MAX_VIRTUAL_VOICES * 4);
-        Self {
-            sender,
-            receiver,
-            saved: OnceLock::new(),
-        }
+    pub(super) fn new(memory: &crate::AudioMemory) -> Result<Self, AudioError> {
+        Ok(Self {
+            captured: CapturedQueue::new(
+                crate::mixer::voice_table::MAX_VIRTUAL_VOICES * 4,
+                memory,
+            )?,
+        })
     }
 
     pub(super) fn bytes(mixer: &MixerEngine) -> usize {
@@ -70,14 +68,10 @@ impl Groups {
 
     pub(super) fn capture(&self, mixer: &MixerEngine) -> bool {
         for gate in gates(mixer) {
-            if self
-                .sender
-                .try_send(Captured {
-                    gate: Arc::clone(gate),
-                    initial: gate.recorded(),
-                })
-                .is_err()
-            {
+            if !self.captured.push(Captured {
+                gate: Arc::clone(gate),
+                initial: gate.recorded(),
+            }) {
                 return false;
             }
         }
@@ -88,10 +82,7 @@ impl Groups {
         if !state.groups.is_empty() {
             return false;
         }
-        let captured = self
-            .saved
-            .get_or_init(|| self.receiver.try_iter().collect());
-        let mut captured = captured.iter();
+        let mut captured = self.captured.snapshot().iter();
         let mut groups = BTreeMap::new();
         let ids = state
             .active

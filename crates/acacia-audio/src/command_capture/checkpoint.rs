@@ -12,6 +12,7 @@ use std::{
 mod analyzers;
 mod graphs;
 pub(crate) mod groups;
+mod queue;
 mod samples;
 mod streams;
 mod transitions;
@@ -61,11 +62,11 @@ impl Checkpoint {
             graphs_length: AtomicUsize::new(0),
             analyzers_length: AtomicUsize::new(0),
             retained_bytes: AtomicUsize::new(0),
-            samples: Samples::new(),
-            streams: streams::Streams::new(Arc::clone(&inputs)),
-            analyzers: analyzers::Analyzers::new(inputs),
-            groups: groups::Groups::new(),
-            transitions: transitions::Transitions::new(),
+            samples: Samples::new(memory)?,
+            streams: streams::Streams::new(Arc::clone(&inputs), memory)?,
+            analyzers: analyzers::Analyzers::new(inputs, memory)?,
+            groups: groups::Groups::new(memory)?,
+            transitions: transitions::Transitions::new(memory)?,
             state: AtomicU8::new(0),
             receipt: Arc::default(),
             _storage: storage,

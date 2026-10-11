@@ -6,17 +6,23 @@ pub(super) struct Streams {
     input: Arc<InputCaptureBuffer>,
     retired: crossbeam_channel::Sender<StreamTrace>,
     _retained: crossbeam_channel::Receiver<StreamTrace>,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl Streams {
-    pub(super) fn new(input: Arc<InputCaptureBuffer>) -> Self {
-        let (retired, retained) =
-            crossbeam_channel::bounded(crate::mixer::voice_table::MAX_VIRTUAL_VOICES * 6);
-        Self {
+    pub(super) fn new(
+        input: Arc<InputCaptureBuffer>,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
+        let capacity = crate::mixer::voice_table::MAX_VIRTUAL_VOICES * 6;
+        let storage = super::queue::reserve::<StreamTrace>(capacity, 0, memory)?;
+        let (retired, retained) = crossbeam_channel::bounded(capacity);
+        Ok(Self {
             input,
             retired,
             _retained: retained,
-        }
+            _storage: storage,
+        })
     }
 
     pub(super) fn attach(&self, mixer: &mut MixerEngine) -> bool {
