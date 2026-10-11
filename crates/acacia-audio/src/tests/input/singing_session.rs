@@ -1,0 +1,222 @@
+use super::*;
+use crate::mixer::MixerEngine;
+use crate::test_allocation::measure_memory_operations;
+use crate::{
+    AudioClip, AudioClipData, AudioConfig, AudioMemory, AudioRecordingOptions, AudioState, Fade,
+    PlayOptions, TimeStretchOptions, VoiceId,
+};
+
+const RATE: u32 = 48_000;
+const BLOCK: usize = 240;
+const BLOCKS_PER_SECOND: usize = RATE as usize / BLOCK;
+const SECONDS: usize = 60;
+
+struct Session {
+    audio: AudioState,
+    mixer: MixerEngine,
+    commands: crossbeam_channel::Receiver<crate::AudioCommand>,
+    input: AudioInputSession,
+    writer: CaptureWriter,
+    memory: AudioMemory,
+}
+
+impl Session {
+    fn new() -> Self {
+        let config = AudioConfig {
+            buffer_size: BLOCK as u32,
+            physical_voices: 2,
+            virtual_voices: 4,
+            ..Default::default()
+        };
+        let (sender, commands) = crossbeam_channel::bounded(32);
+        let audio = AudioState::new(sender, &config);
+        let memory = audio.memory();
+        let clock = audio.clock_handle();
+        let mut mixer =
+            MixerEngine::new_with_diagnostics(&config, Default::default(), &memory).unwrap();
+        mixer.clock = Arc::clone(&clock);
+        let (writer, reader) = capture_ring(BLOCK * 8, 1, RATE, clock, &memory).unwrap();
+        let input = AudioInputSession::with_capture(reader, format(RATE, 1, RATE, 1)).unwrap();
+        Self {
+            audio,
+            mixer,
+            commands,
+            input,
+            writer,
+            memory,
+        }
+    }
+
+    fn apply_commands(&mut self) {
+        for command in self.commands.try_iter() {
+            self.mixer.apply_command(command).unwrap();
+        }
+    }
+
+    fn backing(&mut self) -> (AudioClip, VoiceId) {
+        let samples: Arc<[f32]> = sine(RATE as usize * 2, 220.0, RATE, 1)
+            .into_iter()
+            .map(|sample| sample * 0.2)
+            .collect();
+        let clip = AudioClip::buffered(samples, RATE, 1, u64::from(RATE) * 2, 2.0);
+        let voice = self
+            .audio
+            .play(
+                &clip,
+                &PlayOptions {
+                    pan: -1.0,
+                    looping: true,
+                    loop_region: Some(12_000..84_000),
+                    time_stretch: TimeStretchOptions {
+                        tempo: 0.8,
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        (clip, voice)
+    }
+}
+
+fn microphone(frame: usize) -> f32 {
+    (frame % 257) as f32 / 1024.0 - 0.125
+}
+
+#[test]
+fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption() {
+    let mut session = Session::new();
+    let memory = session.memory.clone();
+    let clock = session.audio.clock_handle();
+    let (clip, backing) = session.backing();
+    let position = session.audio.voice_monitor(backing).unwrap();
+    let monitor = session
+        .input
+        .monitor(
+            &mut session.audio,
+            &AudioInputMonitorOptions {
+                latency_ms: 10,
+                // Both sides share one test clock; preserve exact PCM here.
+                drift: None,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    session.audio.set_pan(monitor, 1.0).unwrap();
+    let recording = session
+        .input
+        .start_recording(AudioRecordingOptions {
+            max_frames: RATE * SECONDS as u32,
+        })
+        .unwrap();
+    session.apply_commands();
+    let admitted = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, admitted).unwrap();
+    let mut expected = Vec::with_capacity(RATE as usize * SECONDS);
+    let mut captured = 0;
+    let mut discontinuities = 0;
+    let mut output = [0.0; BLOCK * 2];
+    let mut read = [0.0; BLOCK];
+    let mut previous_position = 0.0;
+    let mut backing_energy = 0.0_f64;
+
+    for block in 0..SECONDS * BLOCKS_PER_SECOND {
+        let second = block / BLOCKS_PER_SECOND;
+        let interrupted = second == 30;
+        let paused_take = second == 10;
+        if block % BLOCKS_PER_SECOND == 0 {
+            recording.set_paused(paused_take).unwrap();
+            if second == 30 {
+                clock
+                    .session
+                    .interrupted(crate::AudioSessionReason::Interruption);
+            } else if second == 31 {
+                let revision = clock.session.interruption_ended(true).unwrap();
+                clock.session.complete_resume(revision, Ok(()));
+            }
+            if second.is_multiple_of(4) {
+                session
+                    .audio
+                    .set_tempo(backing, [0.8, 1.25, 1.0][second / 4 % 3])
+                    .unwrap();
+                session
+                    .audio
+                    .set_loop_region(backing, Some(12_000..84_000))
+                    .unwrap();
+                session.audio.seek(backing, 0.5).unwrap();
+            }
+            session.apply_commands();
+        }
+        let input = std::array::from_fn::<_, BLOCK, _>(|offset| microphone(captured + offset));
+        let before = clock.current_samples();
+        let operations = measure_memory_operations(|| {
+            session.writer.write(&input);
+            session.mixer.render(&mut output, BLOCK, 2, RATE);
+            clock.advance(BLOCK as u64);
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        assert_eq!(session.input.is_suspended(), interrupted);
+        assert!(output.iter().all(|sample| sample.is_finite()));
+        let span = session.input.read(&mut read).unwrap();
+        if interrupted {
+            assert_eq!(span.frames, 0);
+            assert_eq!(clock.current_samples(), before);
+            assert_eq!(position.position_seconds(), previous_position);
+            assert!(output.iter().all(|sample| *sample == 0.0));
+        } else {
+            assert_eq!(span.frames, BLOCK);
+            assert_eq!(span.source_frame, captured as u64);
+            assert_eq!(span.dsp_sample, before);
+            assert_eq!(read, input);
+            discontinuities += usize::from(span.discontinuous);
+            assert_eq!(clock.current_samples(), before + BLOCK as u64);
+            if !paused_take {
+                expected.extend_from_slice(&input);
+            }
+            if block > 4 && second != 31 {
+                for (offset, frame) in output.as_chunks::<2>().0.iter().enumerate() {
+                    let expected = microphone(captured - BLOCK + offset);
+                    assert!(
+                        (frame[1] - expected).abs() < 1e-6,
+                        "monitor diverged at block {block}, frame {offset}: actual={}, expected={expected}, backing={}",
+                        frame[1],
+                        frame[0]
+                    );
+                    backing_energy += f64::from(frame[0] * frame[0]);
+                }
+            }
+            captured += BLOCK;
+        }
+        previous_position = position.position_seconds();
+        assert!((0.0..=2.0).contains(&previous_position));
+        session.mixer.drain_reclaims();
+    }
+
+    assert_eq!(captured, RATE as usize * (SECONDS - 1));
+    assert_eq!(discontinuities, 1);
+    assert!(backing_energy > 100.0);
+    assert_eq!(
+        session.input.diagnostics(),
+        AudioInputDiagnostics::default()
+    );
+    assert_eq!(session.input.position().consumed, captured as u64);
+    assert_eq!(memory.usage(None).reserved_bytes, admitted);
+    let take = recording.finish();
+    assert_eq!(take.status.frames, RATE as u64 * (SECONDS as u64 - 2));
+    assert_eq!(take.status.dropped_frames, 0);
+    assert_eq!(take.status.discontinuities, 1);
+    assert!(!take.status.limit_reached);
+    let AudioClipData::Buffer(samples) = &take.clip.data else {
+        panic!("recorded clip must own buffered PCM")
+    };
+    assert_eq!(samples.as_ref(), expected);
+    session
+        .input
+        .stop_monitor(&mut session.audio, Fade::NONE)
+        .unwrap();
+    session.audio.stop(backing, Fade::NONE).unwrap();
+    session.apply_commands();
+    session.input.stop();
+    drop((session, clip, position, take));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}

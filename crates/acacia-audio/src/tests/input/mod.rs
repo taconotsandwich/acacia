@@ -23,6 +23,7 @@ mod permission;
 mod processing;
 mod resource;
 mod sessions;
+mod singing_session;
 mod subscriptions;
 mod suspension;
 mod timestamps;
