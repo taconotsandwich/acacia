@@ -5,6 +5,7 @@ use std::ops::{Deref, DerefMut};
 pub(crate) struct DspVec<T> {
     values: Vec<T>,
     storage: Option<MemoryReservation>,
+    retain_empty_capacity: bool,
 }
 
 pub(crate) struct Insertion<'a, T> {
@@ -24,11 +25,19 @@ impl<T> Default for DspVec<T> {
         Self {
             values: Vec::new(),
             storage: None,
+            retain_empty_capacity: false,
         }
     }
 }
 
 impl<T> DspVec<T> {
+    pub(crate) fn retaining_capacity() -> Self {
+        Self {
+            retain_empty_capacity: true,
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn prepare_insert(
         &mut self,
         index: usize,
@@ -113,7 +122,7 @@ impl<T> DspVec<T> {
     }
 
     fn release_empty(&mut self) {
-        if self.values.is_empty() {
+        if self.values.is_empty() && !self.retain_empty_capacity {
             self.values = Vec::new();
             self.storage = None;
         }

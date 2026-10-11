@@ -147,7 +147,7 @@ impl AudioEvents {
                 self.retired_definitions.insert(id, instance.definition);
             }
         } else {
-            self.instances.insert(id, instance);
+            self.instances.insert_reserved(id, instance);
         }
     }
 }

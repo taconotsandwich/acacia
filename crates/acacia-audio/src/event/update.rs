@@ -135,7 +135,7 @@ impl AudioEvents {
             self.updating -= 1;
             ids.extend(
                 self.instances
-                    .range(AudioEventId(first_new_id)..)
+                    .range_from(&AudioEventId(first_new_id))
                     .map(|(id, _)| *id),
             );
             self.store_updated(id, instance);

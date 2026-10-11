@@ -3,6 +3,13 @@ use super::*;
 #[test]
 fn event_parameter_admission_rolls_back_before_ids_and_globals_are_published() {
     let mut h = Harness::new(32);
+    let warmup = h
+        .events
+        .create(Arc::new(definition(Instrument::Programmer {
+            name: "warmup".into(),
+        })))
+        .unwrap();
+    h.events.release(warmup).unwrap();
     let mut data = definition(Instrument::Single {
         clip: "tone".into(),
     });

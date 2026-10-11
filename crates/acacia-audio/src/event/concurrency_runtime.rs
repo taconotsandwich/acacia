@@ -31,7 +31,7 @@ impl AudioEvents {
         let mut concurrency = self.concurrency.lock();
         let listeners = concurrency.listeners;
         concurrency.prune_finished();
-        for (id, instance) in &mut self.instances {
+        for (id, instance) in self.instances.iter_mut() {
             if let Some(fade) = concurrency
                 .forced_stops
                 .remove(&ConcurrencyPlayback::Event(*id))
@@ -47,7 +47,7 @@ impl AudioEvents {
                 matches!(instance.state, EventState::Playing | EventState::Sustaining)
             })
         });
-        for (id, instance) in &self.instances {
+        for (id, instance) in self.instances.iter() {
             if let Some(current) = concurrency
                 .members
                 .get_mut(&ConcurrencyPlayback::Event(*id))

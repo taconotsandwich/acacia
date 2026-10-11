@@ -21,7 +21,7 @@ pub struct AudioEvents {
     pub(super) memory: crate::AudioMemory,
     pub(super) banks: crate::AudioBanks,
     pub(super) concurrency: super::concurrency::SharedConcurrency,
-    pub(super) instances: BTreeMap<AudioEventId, EventInstance>,
+    pub(super) instances: crate::memory::table::Table<AudioEventId, EventInstance>,
     pub(super) retired_definitions: BTreeMap<AudioEventId, Arc<AudioEventDefinition>>,
     pub(super) globals: HashMap<String, GlobalParameter>,
     pub(super) selections: HashMap<String, SelectionState>,
@@ -44,7 +44,7 @@ impl AudioEvents {
             memory: audio.memory(),
             banks: audio.banks().clone(),
             concurrency: audio.concurrency.clone(),
-            instances: BTreeMap::new(),
+            instances: crate::memory::table::Table::retaining_capacity(),
             retired_definitions: BTreeMap::new(),
             globals: HashMap::new(),
             selections: HashMap::new(),
@@ -74,6 +74,9 @@ impl AudioEvents {
                 return Err(invalid("conflicting global parameter definitions"));
             }
         }
+        let storage = self
+            .instances
+            .prepare_growth(self.updating + 1, &self.memory)?;
         let effects = super::effects::prepare(&definition, &self.processors, &self.memory)?;
         let instance = EventInstance::new(Arc::clone(&definition), effects, &self.memory)?;
         let id = self.concurrency.lock().event_id()?;
@@ -88,7 +91,8 @@ impl AudioEvents {
                     });
             }
         }
-        self.instances.insert(id, instance);
+        self.instances.commit_growth(storage);
+        self.instances.insert_reserved(id, instance);
         Ok(id)
     }
 
