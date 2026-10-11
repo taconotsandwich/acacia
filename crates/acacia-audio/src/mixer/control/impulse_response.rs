@@ -252,6 +252,7 @@ pub(crate) fn prepare_impulse_clip(
         });
     }
     let source = clip.speaker_layout()?;
+    let _matrix_storage;
     let matrix = if channels > 1 && source != *layout {
         if let (Some(source), Some(destination)) = (source.speakers(), layout.speakers())
             && !destination.iter().all(|speaker| source.contains(speaker))
@@ -261,16 +262,37 @@ pub(crate) fn prepare_impulse_clip(
                 reason: "named impulse speakers must match the effect layout",
             });
         }
+        _matrix_storage = Some(memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            (source.channels() * layout.channels() * size_of::<f32>()) as u64,
+        )?);
         Some(crate::ChannelMixMatrix::for_layouts(&source, layout))
     } else {
+        _matrix_storage = None;
         None
     };
-    let mut resampled = Vec::new();
+    let mut _conversion_storage = None;
+    let mut resampled;
     let samples = if clip.sample_rate == rate && matrix.is_none() {
         samples.as_ref()
     } else {
-        let frames = ((samples.len() / channels) as u64 * u64::from(rate))
-            .div_ceil(u64::from(clip.sample_rate)) as usize;
+        let too_large = || AudioError::InvalidParameter {
+            name: "impulse response",
+            reason: "converted storage exceeds the addressable range",
+        };
+        let frames = (samples.len() / channels) as u64;
+        let frames = frames
+            .checked_mul(u64::from(rate))
+            .ok_or_else(too_large)?
+            .div_ceil(u64::from(clip.sample_rate));
+        let frames = usize::try_from(frames).map_err(|_| too_large())?;
+        let count = frames.checked_mul(channels).ok_or_else(too_large)?;
+        let bytes = count
+            .checked_mul(size_of::<f32>())
+            .filter(|bytes| *bytes <= isize::MAX as usize)
+            .ok_or_else(too_large)?;
+        _conversion_storage = Some(memory.reserve(crate::AudioMemoryCategory::Dsp, bytes as u64)?);
+        resampled = Vec::with_capacity(count);
         crate::resample::convert_source_format_into(
             samples,
             crate::resample::ResampleSpec {

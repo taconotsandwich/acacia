@@ -275,3 +275,138 @@ fn direct_impulse_assignment_preserves_parameters_bypass_and_rejects_other_effec
         Err(AudioError::InvalidClipMetadata)
     ));
 }
+
+#[test]
+fn impulse_conversion_admits_pcm_before_resampling_and_releases_preparation() {
+    let memory = crate::AudioMemory::default();
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Dsp), 0)
+        .unwrap();
+    let clip = loaded(&[0.5, 0.5], 24_000).get().unwrap();
+    let prepare = || {
+        prepare_impulse_clip(
+            &convolution(),
+            &clip,
+            RenderLimits::new(8, 2),
+            48_000,
+            &crate::SpeakerLayout::stereo(),
+            &memory,
+        )
+    };
+    assert!(matches!(
+        prepare(),
+        Err(AudioError::MemoryBudget {
+            category: Some(crate::AudioMemoryCategory::Dsp),
+            requested: 16,
+            available: 0,
+        })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Dsp), u64::MAX)
+        .unwrap();
+    let mut effect = prepare().unwrap();
+    let mut signal = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    effect.processor.process(&mut signal, 4, 2, 48_000);
+    assert!(signal.into_iter().all(|sample| (sample - 0.5).abs() < 1e-5));
+    assert!(memory.usage(None).reserved_bytes > 0);
+    drop(effect);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn impulse_conversion_matrix_is_reserved_during_pcm_admission_and_rolls_back() {
+    let source = crate::SpeakerLayout::stereo();
+    let destination =
+        crate::SpeakerLayout::new(source.speakers().unwrap().iter().rev().copied().collect())
+            .unwrap();
+    let clip = AudioClip::buffered(
+        std::sync::Arc::from([0.25; 4]),
+        24_000,
+        2,
+        2,
+        2.0 / 24_000.0,
+    )
+    .with_speaker_layout(source)
+    .unwrap();
+    let memory = crate::AudioMemory::default();
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Dsp), 16)
+        .unwrap();
+    assert!(matches!(
+        prepare_impulse_clip(
+            &convolution(),
+            &clip,
+            RenderLimits::new(8, 2),
+            48_000,
+            &destination,
+            &memory,
+        ),
+        Err(AudioError::MemoryBudget {
+            category: Some(crate::AudioMemoryCategory::Dsp),
+            requested: 32,
+            available: 0,
+        })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert_eq!(memory.usage(None).peak_bytes, 16);
+}
+
+#[test]
+fn impulse_conversion_refusal_preserves_the_installed_effect_and_allows_retry() {
+    let (mut mixer, receiver) = controls(8);
+    let slot = mixer.effect_handle(BusId(0), 0).unwrap();
+    mixer
+        .set_impulse_response(slot, &loaded(&[0.25], 48_000).get().unwrap())
+        .unwrap();
+    let AudioCommand::SetBusEffect {
+        effect: Some(mut original),
+        ..
+    } = receiver.recv().unwrap()
+    else {
+        panic!("installed impulse");
+    };
+    let memory = mixer.memory.clone();
+    let before = memory.usage(None).reserved_bytes;
+    let dsp = memory
+        .usage(Some(crate::AudioMemoryCategory::Dsp))
+        .reserved_bytes;
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Dsp), dsp)
+        .unwrap();
+    let replacement = loaded(&[0.5, 0.5], 24_000).get().unwrap();
+    assert!(matches!(
+        mixer.set_impulse_response(slot, &replacement),
+        Err(AudioError::MemoryBudget {
+            requested: 16,
+            available: 0,
+            ..
+        })
+    ));
+    assert!(receiver.is_empty());
+    assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
+    assert_eq!(memory.usage(None).reserved_bytes, before);
+    let mut signal = [1.0, 1.0];
+    original.processor.process(&mut signal, 1, 2, 48_000);
+    assert!(
+        signal
+            .into_iter()
+            .all(|sample| (sample - 0.25).abs() < 1e-5)
+    );
+    memory
+        .set_limit(Some(crate::AudioMemoryCategory::Dsp), u64::MAX)
+        .unwrap();
+    mixer.set_impulse_response(slot, &replacement).unwrap();
+    let AudioCommand::SetBusEffect {
+        effect: Some(mut effect),
+        ..
+    } = receiver.recv().unwrap()
+    else {
+        panic!("replacement impulse");
+    };
+    let mut signal = [1.0, 1.0];
+    effect.processor.process(&mut signal, 1, 2, 48_000);
+    assert!(signal.into_iter().all(|sample| (sample - 0.5).abs() < 1e-5));
+    drop((original, effect, mixer, receiver));
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
