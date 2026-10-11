@@ -10,6 +10,7 @@ mod generators;
 mod limits;
 mod listeners;
 mod modulation;
+mod playback;
 mod routing;
 mod spatial;
 mod start;
@@ -88,30 +89,9 @@ impl MixerEngine {
                 prepared,
             } => self.set_voice_time_stretch(voice_id, options, prepared),
             AudioCommand::TransitionGroup(group) => self.install_transition(group),
-            AudioCommand::PlayGroup(mut group) => {
-                for slot in &mut group.commands {
-                    let command = slot.take().expect("validated group start");
-                    let id = match &command {
-                        AudioCommand::PlayVoice { voice_id, .. }
-                        | AudioCommand::PlayStream { voice_id, .. }
-                        | AudioCommand::PlayGranular { voice_id, .. }
-                        | AudioCommand::PlayMidi { voice_id, .. }
-                        | AudioCommand::PlaySourceGraph { voice_id, .. }
-                        | AudioCommand::PlayOscillator { voice_id, .. } => *voice_id,
-                        _ => unreachable!("validated group contains only starts"),
-                    };
-                    self.apply_prepared_command(command);
-                    let sample = self.clock.current_samples();
-                    if let Some(voice) = self.voice_mut(&id) {
-                        voice.group_start = Some(Arc::clone(&group.start));
-                        voice.report(PlaybackState::Scheduled, sample);
-                    } else {
-                        group.start.cancel();
-                    }
-                }
-                self.reclaimer
-                    .defer(Reclaim::Command(AudioCommand::PlayGroup(group)));
-            }
+            command @ (AudioCommand::PlayGroup(_)
+            | AudioCommand::PlayVoice { .. }
+            | AudioCommand::PlayStream { .. }) => self.apply_start_command(command),
             command @ (AudioCommand::PlaySourceGraph { .. }
             | AudioCommand::ReplaceSourceGraph { .. }
             | AudioCommand::PlayOscillator { .. }
@@ -148,119 +128,22 @@ impl MixerEngine {
                 };
                 self.reclaimer.defer(Reclaim::Graph(retired));
             }
-            AudioCommand::PlayVoice {
-                voice_id,
-                source: _,
-                clip_data,
-                clip_sample_rate,
-                clip_channels,
-                start,
-            } => {
-                let voice = self.new_active_voice(
-                    voice_id,
-                    VoiceSampleSource::Buffer(clip_data),
-                    clip_sample_rate,
-                    clip_channels,
-                    start,
-                );
-                self.start_voice(voice);
-            }
-            AudioCommand::PlayStream {
-                voice_id,
-                stream,
-                release,
-                start,
-            } => {
-                let stream = stream.claim();
-                let sample_rate = stream.sample_rate();
-                let channels = stream.channels();
-                let mut voice = self.new_active_voice(
-                    voice_id,
-                    VoiceSampleSource::Stream(stream),
-                    sample_rate,
-                    channels,
-                    start,
-                );
-                voice.release_source = release.map(|release| release.claim());
-                self.start_voice(voice);
-            }
-            AudioCommand::KeyOffVoice { voice_id } => {
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    voice.key_off();
-                }
-            }
-            AudioCommand::StopVoice { voice_id, fade } => {
-                let sample = self.clock.current_samples();
-                self.stop_voice(voice_id, fade, sample);
-            }
-            AudioCommand::StopVoiceAt { voice_id, at, fade } => {
-                self.stop_voice_at(voice_id, at, fade);
-            }
-            AudioCommand::PauseVoice { voice_id } => {
-                self.pause_transition_sources(voice_id, true);
-                let sample = self.clock.current_samples();
-                if let Some(voice) = self.voice_mut(&voice_id)
-                    && voice.state != VoiceState::Stopping
-                {
-                    voice.state = VoiceState::Paused;
-                    voice.report(PlaybackState::Paused, sample);
-                }
-            }
-            AudioCommand::ResumeVoice { voice_id } => {
-                self.pause_transition_sources(voice_id, false);
-                let sample = self.clock.current_samples();
-                let scheduled = self.scheduled_voices.get_mut(&voice_id).is_some()
-                    || self
-                        .transitions
-                        .iter()
-                        .flatten()
-                        .any(|group| group.contains(voice_id));
-                if let Some(voice) = self.voice_mut(&voice_id)
-                    && voice.state == VoiceState::Paused
-                {
-                    voice.state = VoiceState::Playing;
-                    voice.report(
-                        if scheduled {
-                            PlaybackState::Scheduled
-                        } else {
-                            PlaybackState::Playing
-                        },
-                        sample,
-                    );
-                }
-            }
-            AudioCommand::SetVoiceVolume {
-                voice_id,
-                volume,
-                fade,
-            } => {
-                let output_sample_rate = self.output_sample_rate;
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    let volume = sanitize_volume(volume);
-                    voice.volume = volume;
-                    voice.volume_fade = FadeState::new_transition(
-                        voice.volume_fade.current,
-                        volume,
-                        fade.duration_samples(output_sample_rate),
-                        fade.shape,
-                    );
-                }
-            }
+            command @ (AudioCommand::KeyOffVoice { .. }
+            | AudioCommand::StopVoice { .. }
+            | AudioCommand::StopVoiceAt { .. }
+            | AudioCommand::PauseVoice { .. }
+            | AudioCommand::ResumeVoice { .. }
+            | AudioCommand::SetVoiceVolume { .. }
+            | AudioCommand::SetVoicePlaybackRate { .. }
+            | AudioCommand::SeekVoice { .. }
+            | AudioCommand::SetVoiceLoop { .. }
+            | AudioCommand::ReplaceStream { .. }) => self.apply_playback_command(command),
             command @ (AudioCommand::SetVoiceTapeSpeed { .. }
             | AudioCommand::SetVoiceDucking { .. }
             | AudioCommand::SetVoiceModulator { .. }
             | AudioCommand::ControlVoiceModulator { .. }
             | AudioCommand::SetBusModulator { .. }
             | AudioCommand::ControlBusModulator { .. }) => self.apply_modulation_command(command),
-            AudioCommand::SetVoicePlaybackRate {
-                voice_id,
-                playback_rate,
-            } => {
-                let max_playback_rate = self.render_limits.max_playback_rate;
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    voice.playback_rate = clamp_playback_rate(playback_rate, max_playback_rate);
-                }
-            }
             command @ (AudioCommand::SetAutomation { .. }
             | AudioCommand::SetVoiceSend { .. }
             | AudioCommand::SetReverbZones(_)
@@ -390,38 +273,6 @@ impl MixerEngine {
             }
             AudioCommand::SetDspClockPause { paused } => {
                 self.clock.set_paused(paused);
-            }
-            AudioCommand::SeekVoice { voice_id, frame } => {
-                self.queue_seek(voice_id, frame);
-            }
-            AudioCommand::SetVoiceLoop {
-                voice_id,
-                looping,
-                loop_region,
-            } => {
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    voice.set_loop(looping, loop_region);
-                }
-            }
-            AudioCommand::ReplaceStream {
-                voice_id,
-                stream,
-                release,
-                start_frame,
-                looping,
-                loop_region,
-                offset_seconds,
-            } => {
-                self.queue_stream_replacement(voice_id, stream, release, |stream, release| {
-                    playhead::StreamReplacement {
-                        stream,
-                        release,
-                        start_frame,
-                        looping,
-                        loop_region,
-                        offset_seconds,
-                    }
-                });
             }
         }
     }

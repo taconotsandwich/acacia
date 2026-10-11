@@ -190,3 +190,71 @@ impl MixerEngine {
         }
     }
 }
+
+impl MixerEngine {
+    pub(super) fn apply_start_command(&mut self, command: AudioCommand) {
+        match command {
+            AudioCommand::PlayGroup(mut group) => {
+                for slot in &mut group.commands {
+                    let command = slot.take().expect("validated group start");
+                    let id = match &command {
+                        AudioCommand::PlayVoice { voice_id, .. }
+                        | AudioCommand::PlayStream { voice_id, .. }
+                        | AudioCommand::PlayGranular { voice_id, .. }
+                        | AudioCommand::PlayMidi { voice_id, .. }
+                        | AudioCommand::PlaySourceGraph { voice_id, .. }
+                        | AudioCommand::PlayOscillator { voice_id, .. } => *voice_id,
+                        _ => unreachable!("validated group contains only starts"),
+                    };
+                    self.apply_prepared_command(command);
+                    let sample = self.clock.current_samples();
+                    if let Some(voice) = self.voice_mut(&id) {
+                        voice.group_start = Some(Arc::clone(&group.start));
+                        voice.report(PlaybackState::Scheduled, sample);
+                    } else {
+                        group.start.cancel();
+                    }
+                }
+                self.reclaimer
+                    .defer(Reclaim::Command(AudioCommand::PlayGroup(group)));
+            }
+            AudioCommand::PlayVoice {
+                voice_id,
+                source: _,
+                clip_data,
+                clip_sample_rate,
+                clip_channels,
+                start,
+            } => {
+                let voice = self.new_active_voice(
+                    voice_id,
+                    VoiceSampleSource::Buffer(clip_data),
+                    clip_sample_rate,
+                    clip_channels,
+                    start,
+                );
+                self.start_voice(voice);
+            }
+            AudioCommand::PlayStream {
+                voice_id,
+                stream,
+                release,
+                start,
+            } => {
+                let stream = stream.claim();
+                let sample_rate = stream.sample_rate();
+                let channels = stream.channels();
+                let mut voice = self.new_active_voice(
+                    voice_id,
+                    VoiceSampleSource::Stream(stream),
+                    sample_rate,
+                    channels,
+                    start,
+                );
+                voice.release_source = release.map(|release| release.claim());
+                self.start_voice(voice);
+            }
+            _ => unreachable!("start commands are routed by apply_prepared_command"),
+        }
+    }
+}
