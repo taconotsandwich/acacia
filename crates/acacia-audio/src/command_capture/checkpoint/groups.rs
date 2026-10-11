@@ -136,7 +136,7 @@ pub(crate) fn prepare(
     recorded: &[RecordedGroupCheckpoint],
     frame: u64,
     transitions: &[Option<crate::RecordedTransition>],
-    failed: Arc<std::sync::atomic::AtomicBool>,
+    failed: Arc<crate::command_capture::graph_replay::ReplayFailure>,
 ) -> Result<BTreeMap<u64, Arc<GroupStart>>, AudioError> {
     if recorded.len() > crate::mixer::voice_table::MAX_VIRTUAL_VOICES * 4 {
         return Err(super::super::replay::invalid("too many checkpoint groups"));

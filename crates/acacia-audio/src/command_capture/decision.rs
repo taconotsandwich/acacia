@@ -1,3 +1,4 @@
+use super::graph_replay::ReplayFailure;
 use serde::{Deserialize, Serialize};
 use std::sync::{
     Arc,
@@ -27,7 +28,7 @@ impl RecordedDecision {
 #[derive(Debug)]
 struct Replay {
     decision: RecordedDecision,
-    failed: Arc<AtomicBool>,
+    failed: Arc<ReplayFailure>,
 }
 
 #[derive(Debug)]
@@ -74,7 +75,7 @@ impl DecisionTrace {
 
     pub(crate) fn replay(
         decision: RecordedDecision,
-        failed: Arc<AtomicBool>,
+        failed: Arc<ReplayFailure>,
     ) -> Result<Self, crate::AudioError> {
         decision.validate()?;
         Ok(Self {
@@ -87,7 +88,7 @@ impl DecisionTrace {
         if let Some(replay) = &self.replay {
             let index = self.queries.fetch_add(1, Ordering::Relaxed);
             if index >= replay.decision.queries {
-                replay.failed.store(true, Ordering::Relaxed);
+                replay.failed.value.store(true, Ordering::Relaxed);
                 return false;
             }
             return replay
@@ -117,3 +118,7 @@ impl DecisionTrace {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/command_capture/decision_memory.rs"]
+mod memory_tests;

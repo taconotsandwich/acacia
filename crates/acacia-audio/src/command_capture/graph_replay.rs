@@ -13,7 +13,7 @@ use std::sync::{
 pub(crate) struct ReplayContext {
     pub(crate) analyzers: super::analyzers::AnalyzerReplayRegistry,
     pub(super) streams: super::stream::StreamReplayRegistry,
-    pub(crate) decision_failure: Arc<AtomicBool>,
+    pub(crate) decision_failure: Arc<ReplayFailure>,
     pub(crate) schedule: crate::clock::deadline::ReplaySchedule,
     pub(super) graphs: GraphReplayRegistry,
 }
@@ -23,13 +23,13 @@ impl ReplayContext {
         self.graphs.failed()
             || self.analyzers.failed()
             || self.streams.failed()
-            || self.decision_failure.load(Ordering::Relaxed)
+            || self.decision_failure.value.load(Ordering::Relaxed)
     }
 }
 
 #[derive(Debug)]
-pub(super) struct ReplayFailure {
-    pub(super) value: AtomicBool,
+pub(crate) struct ReplayFailure {
+    pub(crate) value: AtomicBool,
     _storage: MemoryReservation,
 }
 

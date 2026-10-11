@@ -306,7 +306,9 @@ fn command_capture_transition_decisions_preserve_cancellation_between_check_and_
     assert!(original.try_cancel());
     assert!(!original.commit_fade(90, 100));
     assert!(original.cancellation_won());
-    let failed = Arc::new(AtomicBool::new(false));
+    let failed =
+        crate::command_capture::graph_replay::ReplayFailure::new(&crate::AudioMemory::default())
+            .unwrap();
     let replay = TransitionProgress::replay(
         gate,
         100,
@@ -321,7 +323,7 @@ fn command_capture_transition_decisions_preserve_cancellation_between_check_and_
         assert!(replay.cancellation_won());
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
-    assert!(!failed.load(Ordering::Relaxed));
+    assert!(!failed.value.load(Ordering::Relaxed));
 }
 
 #[test]

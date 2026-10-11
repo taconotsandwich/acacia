@@ -1,6 +1,6 @@
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, AtomicU64, Ordering},
+    atomic::{AtomicU64, Ordering},
 };
 
 const WAITING: u64 = u64::MAX;
@@ -158,7 +158,7 @@ impl GroupStart {
 
     pub(crate) fn replay_readiness(
         decision: crate::command_capture::RecordedDecision,
-        failed: Arc<AtomicBool>,
+        failed: Arc<crate::command_capture::graph_replay::ReplayFailure>,
     ) -> Result<Self, crate::AudioError> {
         Ok(Self {
             readiness: crate::command_capture::decision::DecisionTrace::replay(decision, failed)?,

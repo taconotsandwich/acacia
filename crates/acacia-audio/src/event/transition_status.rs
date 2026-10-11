@@ -2,7 +2,7 @@ use super::{AudioEventId, AudioEvents, TransitionLatePolicy};
 use crate::{AudioError, voice::group::GroupStart};
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering},
+    atomic::{AtomicU8, AtomicU64, Ordering},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -172,7 +172,7 @@ impl TransitionProgress {
         sample: u64,
         cancellation: crate::command_capture::RecordedDecision,
         fade: crate::command_capture::RecordedDecision,
-        failed: Arc<AtomicBool>,
+        failed: Arc<crate::command_capture::graph_replay::ReplayFailure>,
     ) -> Result<Self, AudioError> {
         Ok(Self {
             cancellation: crate::command_capture::decision::DecisionTrace::replay(

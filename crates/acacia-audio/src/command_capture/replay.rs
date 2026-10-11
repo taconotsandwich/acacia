@@ -96,7 +96,7 @@ impl AudioCommandReplay {
             streams,
             schedule,
             graphs,
-            decision_failure: Default::default(),
+            decision_failure: super::graph_replay::ReplayFailure::new(memory)?,
         };
         mixer.restore_checkpoint(initial, &mut context)?;
         Ok(Self {
