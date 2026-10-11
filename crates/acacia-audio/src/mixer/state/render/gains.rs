@@ -18,13 +18,14 @@ pub(super) fn advance_virtual_gains(
     shape: RenderCallbackShape,
     scratch: &mut RenderScratch,
 ) {
+    let pan_modulated = has_modulation(voice, crate::ModulationTarget::Pan);
     voice.fade.advance_frames(shape.frames as u32);
     voice.seek_ramp.advance_frames(shape.frames as u32);
     for frame in 0..shape.frames {
         pan_at(
             &voice.pan_automation,
             voice.pan,
-            &mut voice.modulators,
+            pan_modulated.then_some(&mut voice.modulators),
             shape,
             &scratch.sidechain_inputs,
             frame,
@@ -41,6 +42,7 @@ pub(super) fn apply_voice_gains(
     scratch: &mut RenderScratch,
     spatial_state: &mut SpatialVoiceState,
 ) {
+    let pan_modulated = has_modulation(voice, crate::ModulationTarget::Pan);
     let speaker_output = scratch
         .speaker_output
         .as_ref()
@@ -86,7 +88,7 @@ pub(super) fn apply_voice_gains(
             let pan = pan_at(
                 &voice.pan_automation,
                 voice.pan,
-                &mut voice.modulators,
+                pan_modulated.then_some(&mut voice.modulators),
                 shape,
                 &scratch.sidechain_inputs,
                 frame,
@@ -171,7 +173,7 @@ pub(super) fn apply_voice_gains(
             let pan = pan_at(
                 &voice.pan_automation,
                 voice.pan,
-                &mut voice.modulators,
+                pan_modulated.then_some(&mut voice.modulators),
                 shape,
                 &scratch.sidechain_inputs,
                 frame,
@@ -205,7 +207,7 @@ pub(super) fn apply_voice_gains(
             let pan = pan_at(
                 &voice.pan_automation,
                 voice.pan,
-                &mut voice.modulators,
+                pan_modulated.then_some(&mut voice.modulators),
                 shape,
                 &scratch.sidechain_inputs,
                 frame,
@@ -249,7 +251,7 @@ pub(super) fn apply_voice_gains(
 fn pan_at(
     curve: &crate::AutomationCurve,
     base: f32,
-    modulators: &mut crate::voice::effect_modulation::Modulators,
+    modulators: Option<&mut crate::voice::effect_modulation::Modulators>,
     shape: RenderCallbackShape,
     inputs: &crate::voice::sidechain::SidechainInputs,
     frame: usize,
@@ -257,6 +259,9 @@ fn pan_at(
     let base = curve
         .value_at(shape.dsp_sample.saturating_add(frame as u64))
         .unwrap_or(base);
+    let Some(modulators) = modulators else {
+        return base.clamp(-1.0, 1.0);
+    };
     crate::voice::modulation::evaluate(
         modulators,
         crate::ModulationTarget::Pan,
@@ -278,6 +283,7 @@ fn pan_balance_gains(pan: f32) -> (f32, f32) {
 }
 
 fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mut RenderScratch) {
+    let volume_modulated = has_modulation(voice, crate::ModulationTarget::Volume);
     scratch.pre_fader.extend_from_slice(&scratch.processed);
     for (index, frame) in scratch
         .processed
@@ -291,14 +297,18 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
                     .value_at(shape.dsp_sample.saturating_add(index as u64))
                     .unwrap_or(1.0),
             );
-        let volume = crate::voice::modulation::evaluate(
-            &mut voice.modulators,
-            crate::ModulationTarget::Volume,
-            base,
-            shape.sample_rate,
-            &scratch.sidechain_inputs,
-            index,
-        )
+        let volume = if volume_modulated {
+            crate::voice::modulation::evaluate(
+                &mut voice.modulators,
+                crate::ModulationTarget::Volume,
+                base,
+                shape.sample_rate,
+                &scratch.sidechain_inputs,
+                index,
+            )
+        } else {
+            base
+        }
         .clamp(0.0, f64::from(f32::MAX)) as f32;
         let ducking = voice.advance_ducking(
             shape
@@ -311,4 +321,12 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
             *sample *= volume;
         }
     }
+}
+
+fn has_modulation(voice: &ActiveVoice, target: crate::ModulationTarget) -> bool {
+    voice
+        .modulators
+        .iter()
+        .flatten()
+        .any(|modulator| modulator.target() == target)
 }
