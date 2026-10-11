@@ -1,7 +1,6 @@
 use super::instance::EventVoice;
-use super::{
-    AudioEventId, AudioEvents, EventInstance, EventLayer, EventState, EventTransition, Instrument,
-};
+use super::transition_storage::{PreparedLayer, PreviousTransition};
+use super::{AudioEventId, AudioEvents, EventInstance, EventState, EventTransition, Instrument};
 use crate::{
     AudioError, AudioMixer, AudioState, BeatClock, Fade, Quantization, ScheduledTime,
     TransitionLatePolicy,
@@ -12,7 +11,7 @@ use std::sync::Arc;
 pub(super) struct PendingTransition {
     pub cancel_requested: bool,
     pub progress: Option<Arc<super::transition_status::TransitionProgress>>,
-    pub previous: Option<Box<PendingTransition>>,
+    pub previous: Option<Box<PreviousTransition>>,
     pub seconds: f64,
     pub quantization: Quantization,
     pub fade: Fade,
@@ -20,7 +19,7 @@ pub(super) struct PendingTransition {
     pub at: Option<ScheduledTime>,
     pub start: Option<Arc<crate::voice::group::GroupStart>>,
     pub old: crate::memory::vector::DspVec<EventVoice>,
-    pub instrument: Option<EventLayer>,
+    pub instrument: Option<Arc<PreparedLayer>>,
     pub bridge_seconds: Option<f64>,
     pub pending_instrument: Option<Handle<crate::AudioClip>>,
     pub instrument_voice: Option<EventVoice>,
@@ -34,7 +33,7 @@ impl PendingTransition {
         fade: Fade,
         late_policy: TransitionLatePolicy,
         immediate_cursor: bool,
-        instrument: Option<EventLayer>,
+        instrument: Option<Arc<PreparedLayer>>,
         bridge_seconds: Option<f64>,
     ) -> Self {
         Self {
@@ -132,18 +131,31 @@ impl AudioEvents {
             transition.fade,
             late_policy.unwrap_or(transition.late_policy),
             false,
-            transition.instrument.clone(),
+            PreparedLayer::copy(transition.instrument.as_ref(), &self.memory)?,
             transition.bridge_seconds,
         );
+        let memory = self.memory.clone();
         let instance = self.instance_mut(id)?;
-        Self::request_transition(instance, request);
-        Ok(())
+        Self::request_transition(instance, request, &memory)
     }
 
-    pub(super) fn request_transition(instance: &mut EventInstance, mut request: PendingTransition) {
+    pub(super) fn request_transition(
+        instance: &mut EventInstance,
+        mut request: PendingTransition,
+        memory: &crate::AudioMemory,
+    ) -> Result<(), AudioError> {
+        let storage = instance
+            .transition
+            .as_ref()
+            .filter(|previous| previous.start.is_some())
+            .map(|_| PreviousTransition::reserve(memory))
+            .transpose()?;
         if let Some(previous) = instance.transition.take() {
             request.previous = if previous.start.is_some() {
-                Some(Box::new(previous))
+                Some(PreviousTransition::new(
+                    previous,
+                    storage.expect("admitted predecessor"),
+                ))
             } else {
                 previous.previous
             };
@@ -159,6 +171,7 @@ impl AudioEvents {
             progress: None,
         });
         instance.transition = Some(request);
+        Ok(())
     }
 
     fn transition_matches(&self, instance: &EventInstance, transition: &EventTransition) -> bool {
@@ -181,9 +194,12 @@ impl AudioEvents {
             })
     }
 
-    pub(super) fn evaluate_transitions(&self, instance: &mut EventInstance) {
+    pub(super) fn evaluate_transitions(
+        &self,
+        instance: &mut EventInstance,
+    ) -> Result<(), AudioError> {
         if instance.paused() {
-            return;
+            return Ok(());
         }
         let mut selected = None;
         for (index, transition) in instance.definition.timeline.transitions.iter().enumerate() {
@@ -194,7 +210,7 @@ impl AudioEvents {
             instance.transition_matches[index] = matched;
         }
         if instance.transition.is_some() {
-            return;
+            return Ok(());
         }
         if let Some(index) = selected {
             let transition = &instance.definition.timeline.transitions[index];
@@ -210,11 +226,13 @@ impl AudioEvents {
                     transition.fade,
                     transition.late_policy,
                     false,
-                    transition.instrument.clone(),
+                    PreparedLayer::copy(transition.instrument.as_ref(), &self.memory)?,
                     transition.bridge_seconds,
                 ),
-            );
+                &self.memory,
+            )?;
         }
+        Ok(())
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -328,7 +346,7 @@ impl AudioEvents {
         };
         let layer_at = |index| {
             if index == destination_count {
-                instrument.as_ref()
+                instrument.as_deref().map(|layer| &layer.value)
             } else {
                 layers.map(|layers| &layers[index])
             }

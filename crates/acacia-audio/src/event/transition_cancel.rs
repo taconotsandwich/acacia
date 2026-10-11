@@ -51,7 +51,7 @@ impl AudioEvents {
         let prepared = if request.progress.is_some() {
             &mut *request
         } else if let Some(previous) = &mut request.previous {
-            &mut **previous
+            &mut ***previous
         } else {
             &mut *request
         };
@@ -64,7 +64,10 @@ impl AudioEvents {
             // caught up with the output clock.
             if request_is_committed(progress) && request.progress.is_none() {
                 let at = request.planned_destination(audio.clock_handle().sample_rate());
-                let previous = request.previous.take().map(|previous| *previous);
+                let previous = request
+                    .previous
+                    .take()
+                    .map(|mut previous| previous.value.take().expect("retained predecessor"));
                 if let Some(observation) = &mut instance.last_transition {
                     observation.status.phase = TransitionPhase::Cancelled;
                     observation.status.start_sample = at;

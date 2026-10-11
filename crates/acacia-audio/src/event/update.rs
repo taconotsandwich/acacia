@@ -204,7 +204,7 @@ impl AudioEvents {
             }
             return Ok(());
         }
-        self.evaluate_transitions(instance);
+        self.evaluate_transitions(instance)?;
         let defer_transition = Self::apply_transition_cancellation(instance, audio);
         let (volume, playback_rate) = self.apply_automation(instance, mixer)?;
         let ducking = instance

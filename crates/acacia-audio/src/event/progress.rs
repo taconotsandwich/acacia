@@ -33,11 +33,11 @@ impl AudioEvents {
             start
         };
         let had_previous = request.previous.is_some();
-        if let Some(previous) = request.previous.take() {
+        if let Some(mut previous) = request.previous.take() {
             if request.start.is_some() {
                 std::mem::swap(&mut instance.voices, &mut request.old);
             }
-            instance.transition = Some(*previous);
+            instance.transition = previous.value.take();
             self.update_progress(
                 id,
                 instance,
@@ -46,7 +46,8 @@ impl AudioEvents {
                 rate,
                 count,
             );
-            request.previous = instance.transition.take().map(Box::new);
+            previous.value = instance.transition.take();
+            request.previous = previous.value.is_some().then_some(previous);
             if request.start.is_some() {
                 std::mem::swap(&mut instance.voices, &mut request.old);
             }

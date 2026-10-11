@@ -304,3 +304,6 @@ fn a_rendered_future_start_does_not_publish_the_jump_before_the_output_clock() {
     h.tick();
     assert!((h.events.timeline_position(id) - (0.75 + 116.0 / 48_000.0)).abs() < 1e-8);
 }
+
+#[path = "transitions/storage.rs"]
+mod storage;

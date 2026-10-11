@@ -318,6 +318,7 @@ impl AudioEvents {
         if let Some(child) = child {
             self.set_timeline_position(child, seconds)?;
         }
+        let memory = self.memory.clone();
         let instance = self.instance_mut(id)?;
         if child.is_none()
             && instance.spawned != 0
@@ -334,7 +335,8 @@ impl AudioEvents {
                     None,
                     None,
                 ),
-            );
+                &memory,
+            )?;
             instance.seek = None;
         } else {
             instance.seek = child.is_none().then_some(seconds);
