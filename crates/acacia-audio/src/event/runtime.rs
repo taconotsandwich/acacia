@@ -75,6 +75,7 @@ impl AudioEvents {
             }
         }
         let effects = super::effects::prepare(&definition, &self.processors, &self.memory)?;
+        let instance = EventInstance::new(Arc::clone(&definition), effects, &self.memory)?;
         let id = self.concurrency.lock().event_id()?;
         self.next_id = id.0 + 1;
         for parameter in &definition.parameters {
@@ -87,8 +88,7 @@ impl AudioEvents {
                     });
             }
         }
-        self.instances
-            .insert(id, EventInstance::new(definition, effects));
+        self.instances.insert(id, instance);
         Ok(id)
     }
 

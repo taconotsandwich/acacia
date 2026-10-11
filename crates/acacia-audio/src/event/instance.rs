@@ -49,7 +49,7 @@ pub struct EventInstance {
     pub(super) concurrency_owner: u64,
     pub(super) transition: Option<super::transition_runtime::PendingTransition>,
     pub(super) last_transition: Option<super::transition_status::TransitionObservation>,
-    pub(super) transition_matches: Vec<bool>,
+    pub(super) transition_matches: crate::memory::buffer::DspBuffer<bool>,
     pub(super) layer_start: Option<Arc<crate::voice::group::GroupStart>>,
     pub(super) auto_release: bool,
     pub(super) snapshot: super::snapshot_runtime::SnapshotState,
@@ -61,7 +61,7 @@ pub struct EventInstance {
         [Option<crate::voice::modulation::control::ModulatorSlot>; crate::MAX_MODULATORS],
     pub(super) definition: Arc<AudioEventDefinition>,
     pub(super) state: EventState,
-    pub(super) parameters: Vec<ParameterValue>,
+    pub(super) parameters: crate::memory::buffer::DspBuffer<ParameterValue>,
     pub(super) builtins: [f32; 4],
     pub(super) voices: Vec<EventVoice>,
     pub(super) retiring: Vec<EventVoice>,
@@ -111,8 +111,19 @@ impl EventInstance {
     pub(super) fn new(
         definition: Arc<AudioEventDefinition>,
         effects: crate::memory::buffer::DspBuffer<super::effects::EventEffect>,
-    ) -> Self {
-        Self {
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let transition_matches = crate::memory::buffer::DspBuffer::filled(
+            definition.timeline.transitions.len(),
+            false,
+            memory,
+        )?;
+        let parameters = crate::memory::buffer::DspBuffer::try_from_fn(
+            definition.parameters.len(),
+            memory,
+            |index| Ok(ParameterValue::new(&definition.parameters[index])),
+        )?;
+        Ok(Self {
             bank_leases: Default::default(),
             listeners: definition.listeners,
             timeline_actions: Default::default(),
@@ -121,7 +132,7 @@ impl EventInstance {
             concurrency_owner: 0,
             transition: None,
             last_transition: None,
-            transition_matches: vec![false; definition.timeline.transitions.len()],
+            transition_matches,
             layer_start: None,
             auto_release: false,
             nested: super::nested::NestedState {
@@ -152,11 +163,7 @@ impl EventInstance {
                     .copied()
                     .map(crate::voice::modulation::control::ModulatorSlot::new)
             }),
-            parameters: definition
-                .parameters
-                .iter()
-                .map(ParameterValue::new)
-                .collect(),
+            parameters,
             definition,
             state: EventState::Created,
             builtins: [0.0; 4],
@@ -186,7 +193,7 @@ impl EventInstance {
             pending_layers: Vec::new(),
             pending_clip: None,
             pending_offset: glam::Vec3::ZERO,
-        }
+        })
     }
 
     /// Parent ownership does not transfer through this ID.

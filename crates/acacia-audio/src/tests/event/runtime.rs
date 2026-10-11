@@ -564,3 +564,6 @@ fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip(
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
 }
+
+#[path = "runtime/parameter_storage.rs"]
+mod parameter_storage;
