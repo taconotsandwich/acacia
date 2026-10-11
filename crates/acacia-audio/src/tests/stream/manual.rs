@@ -11,6 +11,7 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
         reclaims,
         clock,
         crate::RenderLimits::new(256, 2),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let context = GraphStreamContext {

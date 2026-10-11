@@ -2,21 +2,50 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use crate::memory::MemoryReservation;
 use crate::mixer::cost::Stopwatch;
 use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::voice::stream::StreamingVoiceProducer;
-use crate::{AudioCodec, AudioError};
+use crate::{AudioCodec, AudioError, AudioMemory, AudioMemoryCategory};
 
 use super::io::{IoCost, IoMeasure};
-use super::refill::DecodedStream;
+use super::refill::{DecodedStream, PreparedStreamPolicy};
 use super::source::StreamSource;
 use super::storage::PreparedStreamRequest;
 
-pub(crate) struct StreamPermit(Arc<AtomicUsize>);
+pub(crate) struct StreamCounter {
+    value: AtomicUsize,
+    _storage: crate::memory::MemoryReservation,
+}
+
+impl StreamCounter {
+    pub(super) fn with_storage(storage: crate::memory::MemoryReservation) -> Arc<Self> {
+        Arc::new(Self {
+            value: AtomicUsize::new(0),
+            _storage: storage,
+        })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn new(memory: &crate::AudioMemory) -> Result<Arc<Self>, AudioError> {
+        Ok(Self::with_storage(memory.reserve(
+            crate::AudioMemoryCategory::Streams,
+            crate::memory::arc_storage_bytes::<Self>() as u64,
+        )?))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn load(&self, ordering: Ordering) -> usize {
+        self.value.load(ordering)
+    }
+}
+
+pub(crate) struct StreamPermit(Arc<StreamCounter>);
 
 impl StreamPermit {
-    pub(crate) fn acquire(count: &Arc<AtomicUsize>, capacity: usize) -> Result<Self, AudioError> {
+    pub(crate) fn acquire(count: &Arc<StreamCounter>, capacity: usize) -> Result<Self, AudioError> {
         count
+            .value
             .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
                 (count < capacity).then_some(count + 1)
             })
@@ -27,7 +56,7 @@ impl StreamPermit {
 
 impl Drop for StreamPermit {
     fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::AcqRel);
+        self.0.value.fetch_sub(1, Ordering::AcqRel);
     }
 }
 
@@ -138,6 +167,19 @@ impl OpenStream {
     }
 }
 
+type PreparedPolicies = (usize, PreparedStreamPolicy, Option<PreparedStreamPolicy>);
+
+fn reserve_entries<T>(count: usize, memory: &AudioMemory) -> Result<MemoryReservation, AudioError> {
+    let bytes = count
+        .checked_mul(size_of::<T>())
+        .filter(|bytes| *bytes <= isize::MAX as usize)
+        .ok_or(AudioError::InvalidParameter {
+            name: "stream storage",
+            reason: "capacity exceeds the addressable range",
+        })?;
+    memory.reserve(AudioMemoryCategory::Streams, bytes as u64)
+}
+
 pub(crate) struct StreamSet {
     refill_count: u64,
     decoded_frames: u64,
@@ -145,22 +187,32 @@ pub(crate) struct StreamSet {
     pending_open_cost: Duration,
     pending_open_io: IoCost,
     slots: Box<[Option<OpenStream>]>,
+    _slots_storage: MemoryReservation,
+    memory: AudioMemory,
     next: usize,
     diagnostics: AudioDiagnostics,
 }
 
 impl StreamSet {
-    pub(crate) fn new(capacity: usize, diagnostics: AudioDiagnostics) -> Self {
-        Self {
+    pub(crate) fn new(
+        capacity: usize,
+        diagnostics: AudioDiagnostics,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let capacity = capacity.max(1);
+        let storage = reserve_entries::<Option<OpenStream>>(capacity, memory)?;
+        Ok(Self {
             refill_count: 0,
             decoded_frames: 0,
             pending_open_window: diagnostics.stream_window(),
             pending_open_cost: Duration::ZERO,
             pending_open_io: IoCost::default(),
-            slots: (0..capacity.max(1)).map(|_| None).collect(),
+            slots: (0..capacity).map(|_| None).collect(),
+            _slots_storage: storage,
+            memory: memory.clone(),
             next: 0,
             diagnostics,
-        }
+        })
     }
 
     pub(crate) fn open(&mut self, request: PreparedStreamRequest) {
@@ -194,26 +246,29 @@ impl StreamSet {
         buffers.validate()?;
         // Prepare every allocation first. A failure leaves the entire running
         // set and the caller's configured policy untouched.
-        let prepared = self
+        let count = self
             .slots
             .iter()
-            .enumerate()
-            .filter_map(|(index, slot)| {
-                slot.as_ref()
-                    .filter(|stream| !stream.released())
-                    .map(|stream| {
-                        Ok((
-                            index,
-                            stream.body.prepare_policy(buffers)?,
-                            stream
-                                .release
-                                .as_ref()
-                                .map(|release| release.prepare_policy(buffers))
-                                .transpose()?,
-                        ))
-                    })
-            })
-            .collect::<Result<Vec<_>, AudioError>>()?;
+            .flatten()
+            .filter(|stream| !stream.released())
+            .count();
+        let _storage = reserve_entries::<PreparedPolicies>(count, &self.memory)?;
+        let mut prepared = Vec::with_capacity(count);
+        for (index, stream) in self.slots.iter().enumerate().filter_map(|(index, slot)| {
+            slot.as_ref()
+                .filter(|stream| !stream.released())
+                .map(|stream| (index, stream))
+        }) {
+            prepared.push((
+                index,
+                stream.body.prepare_policy(buffers)?,
+                stream
+                    .release
+                    .as_ref()
+                    .map(|release| release.prepare_policy(buffers))
+                    .transpose()?,
+            ));
+        }
         for (index, body, release) in prepared {
             let stream = self.slots[index].as_mut().expect("prepared stream");
             stream.decode_frames = buffers.decode_frames as usize;

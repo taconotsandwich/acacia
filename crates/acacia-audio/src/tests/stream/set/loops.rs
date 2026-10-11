@@ -4,7 +4,7 @@ use crate::{AudioCommand, AudioConfig, VoiceId, VoiceSource, VoiceStart};
 
 fn paired_voice(
     set: &mut StreamSet,
-    count: &Arc<AtomicUsize>,
+    count: &Arc<StreamCounter>,
     rate: u32,
     region: std::ops::Range<u64>,
     start: u64,
@@ -54,8 +54,13 @@ fn paired_voice(
 
 #[test]
 fn prefetched_loops_key_off_into_the_outro_without_allocating_or_using_an_extra_voice_slot() {
-    let mut set = StreamSet::new(1, AudioDiagnostics::default());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(
+        1,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
     engine
         .prepare_render(RenderLimits::new(64, 1), 1_000)
@@ -115,8 +120,13 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
     ] {
         for region in [8..16, 0..32] {
             for start in [0, 9] {
-                let mut set = StreamSet::new(1, AudioDiagnostics::default());
-                let count = Arc::new(AtomicUsize::new(0));
+                let mut set = StreamSet::new(
+                    1,
+                    AudioDiagnostics::default(),
+                    &crate::AudioMemory::default(),
+                )
+                .unwrap();
+                let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
                 let mut stream = MixerEngine::new_from_config(&AudioConfig::default());
                 let mut buffer = MixerEngine::new_from_config(&AudioConfig::default());
                 stream
@@ -188,8 +198,13 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
 
 #[test]
 fn rejected_outro_command_reclaims_both_consumers_off_the_callback() {
-    let mut set = StreamSet::new(1, AudioDiagnostics::default());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(
+        1,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
     let mut command = paired_voice(&mut set, &count, 48_000, 8..16, 0);
     let AudioCommand::PlayStream {
@@ -216,8 +231,13 @@ fn rejected_outro_command_reclaims_both_consumers_off_the_callback() {
 
 #[test]
 fn a_loop_end_more_than_two_to_the_thirty_second_frames_ahead_decodes_to_the_clip_end_and_loops() {
-    let mut set = StreamSet::new(1, AudioDiagnostics::default());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(
+        1,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
     engine
         .prepare_render(RenderLimits::new(64, 1), 1_000)

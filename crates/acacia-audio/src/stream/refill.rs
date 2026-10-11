@@ -9,6 +9,7 @@ use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::voice::stream::StreamingVoiceProducer;
 
 mod configure;
+pub(super) use configure::PreparedStreamPolicy;
 
 pub(super) struct DecodedStream {
     read_limit: ReadLimit,

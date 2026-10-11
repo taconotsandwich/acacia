@@ -14,7 +14,7 @@ fn ramp(frame: usize) -> f32 {
 /// the mixer command carries.
 fn open(
     set: &mut StreamSet,
-    count: &Arc<AtomicUsize>,
+    count: &Arc<StreamCounter>,
     start: u64,
     looping: bool,
     region: Option<std::ops::Range<u64>>,
@@ -71,7 +71,7 @@ fn fill(set: &mut StreamSet) {
 fn play(
     engine: &mut MixerEngine,
     set: &mut StreamSet,
-    count: &Arc<AtomicUsize>,
+    count: &Arc<StreamCounter>,
     start: u64,
     region: Option<std::ops::Range<u64>>,
     monitor: Option<crate::VoiceMonitor>,
@@ -127,8 +127,13 @@ fn render(engine: &mut MixerEngine, set: &mut StreamSet, frames: usize) -> Vec<f
 
 #[test]
 fn a_seek_on_a_plain_stream_reopens_the_decoder_and_reports_clip_seconds() {
-    let mut set = StreamSet::new(2, AudioDiagnostics::default());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(
+        2,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let mut engine = engine();
     let monitor = crate::VoiceMonitor::from_cues(
         &[
@@ -193,8 +198,13 @@ fn a_seek_on_a_plain_stream_reopens_the_decoder_and_reports_clip_seconds() {
 
 #[test]
 fn a_seek_inside_a_looping_region_reopens_it_and_still_keys_off_into_the_outro() {
-    let mut set = StreamSet::new(2, AudioDiagnostics::default());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(
+        2,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let mut engine = engine();
     play(&mut engine, &mut set, &count, 100, Some(100..200), None);
     let before = render(&mut engine, &mut set, 64);
@@ -229,8 +239,13 @@ fn a_seek_inside_a_looping_region_reopens_it_and_still_keys_off_into_the_outro()
 
 #[test]
 fn a_new_region_ahead_of_the_playhead_plays_into_it_and_then_loops_there() {
-    let mut set = StreamSet::new(2, AudioDiagnostics::default());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(
+        2,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let mut engine = engine();
     play(&mut engine, &mut set, &count, 100, Some(100..200), None);
     render(&mut engine, &mut set, 64);
@@ -253,8 +268,13 @@ fn a_new_region_ahead_of_the_playhead_plays_into_it_and_then_loops_there() {
 
 #[test]
 fn a_second_seek_before_the_first_stream_primes_retires_the_first_stream() {
-    let mut set = StreamSet::new(3, AudioDiagnostics::default());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(
+        3,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let mut engine = engine();
     play(&mut engine, &mut set, &count, 0, None, None);
     render(&mut engine, &mut set, 64);

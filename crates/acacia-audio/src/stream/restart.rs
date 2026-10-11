@@ -13,14 +13,28 @@ use crate::{AudioClip, AudioClipData, AudioError, StreamBufferOptions};
 /// One render-thread writer requests restarts; the worker publishes a matching
 /// acknowledgement only after seeking and flushing. Old replies never expose
 /// an earlier playback's PCM to the current request.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct RestartSignal {
     requested: AtomicU64,
     published: AtomicU64,
     generation: AtomicU64,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl RestartSignal {
+    pub(crate) fn new(memory: &crate::AudioMemory) -> Result<Arc<Self>, AudioError> {
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Streams,
+            crate::memory::arc_storage_bytes::<Self>() as u64,
+        )?;
+        Ok(Arc::new(Self {
+            requested: AtomicU64::new(0),
+            published: AtomicU64::new(0),
+            generation: AtomicU64::new(0),
+            _storage: storage,
+        }))
+    }
+
     pub(crate) fn request(&self) -> u64 {
         self.requested
             .fetch_add(1, Ordering::AcqRel)
@@ -133,7 +147,7 @@ impl GraphStreamContext<'_> {
         if ended {
             return Ok(GraphStream::Buffered(prefix));
         }
-        let signal = Arc::new(RestartSignal::default());
+        let signal = RestartSignal::new(self.memory)?;
         let request = signal.request();
         let (consumer, _) = self.driver.open_restartable(
             StreamOpen {
@@ -159,3 +173,7 @@ impl GraphStreamContext<'_> {
 #[cfg(all(test, feature = "wav", not(target_arch = "wasm32")))]
 #[path = "../tests/stream/restart.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/stream/restart_memory.rs"]
+mod memory_tests;

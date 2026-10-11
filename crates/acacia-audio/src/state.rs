@@ -167,13 +167,14 @@ impl AudioRuntimeControl {
         if let Some(driver) = streams.as_ref() {
             return Ok(Arc::clone(driver));
         }
-        let driver = Arc::new(crate::stream::worker::StreamDriver::new(
+        let driver = crate::stream::worker::StreamDriver::new(
             capacity,
             diagnostics,
             reclaim_rx,
             clock,
             limits,
-        )?);
+            &self.memory,
+        )?;
         *streams = Some(Arc::clone(&driver));
         Ok(driver)
     }

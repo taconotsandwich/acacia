@@ -106,6 +106,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
             assert_eq!(cost["memory_bytes"], 0);
             assert_eq!(cost["cost_resets_verified"], true);
             assert_eq!(cost["live_buffer_changes_verified"], true);
+            assert_eq!(cost["budget_rejection_preserves_policy"], true);
             assert_eq!(cost["refill_percent"], 73);
             assert_eq!(cost["prebuffer_percent"], 51);
             assert_eq!(cost["read_chunk_bytes"], 512);

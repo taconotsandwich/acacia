@@ -29,8 +29,8 @@ fn read_exact(source: &mut crate::voice::stream::StreamingVoiceSource, start: us
 #[test]
 fn shrinking_a_live_encoded_stream_waits_for_unread_pcm_and_preserves_every_frame() {
     let diagnostics = AudioDiagnostics::default();
-    let mut set = StreamSet::new(1, diagnostics.clone());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(1, diagnostics.clone(), &crate::AudioMemory::default()).unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let consumer = enqueue(&mut set, &count, 2048, 1000, false, 0);
     let monitor = consumer.monitor();
     let mut stream = consumer.claim();
@@ -95,8 +95,8 @@ fn shrinking_a_live_encoded_stream_waits_for_unread_pcm_and_preserves_every_fram
 #[test]
 fn superseding_an_unacknowledged_grow_with_a_shrink_does_not_deadlock_priming() {
     let diagnostics = AudioDiagnostics::default();
-    let mut set = StreamSet::new(1, diagnostics.clone());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(1, diagnostics.clone(), &crate::AudioMemory::default()).unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let consumer = enqueue(&mut set, &count, 2048, 1000, false, 0);
     let mut stream = consumer.claim();
     set.configure_buffers(options(200)).unwrap();
@@ -125,8 +125,8 @@ fn superseding_an_unacknowledged_grow_with_a_shrink_does_not_deadlock_priming() 
 #[test]
 fn invalid_live_policy_leaves_all_decoders_and_their_pcm_unchanged() {
     let diagnostics = AudioDiagnostics::default();
-    let mut set = StreamSet::new(2, diagnostics.clone());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(2, diagnostics.clone(), &crate::AudioMemory::default()).unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let first = super::buffers::configured_stream(&mut set, &count, 128, 1000);
     let second = super::buffers::configured_stream(&mut set, &count, 256, 1000);
     set.pump_round(false);
@@ -157,8 +157,13 @@ fn live_file_read_policy_reaches_active_decoders_without_changing_pcm() {
     };
     let file = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(file.path(), bytes).unwrap();
-    let mut set = StreamSet::new(1, AudioDiagnostics::default());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(
+        1,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let (producer, consumer) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
     set.open(
         StreamRequest {

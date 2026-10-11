@@ -195,6 +195,7 @@ fn measure_flac_seek(rate: u32, channels: u16) {
         reclaim_rx,
         std::sync::Arc::new(crate::DspClock::new(48_000)),
         crate::RenderLimits::new(512, 2),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let (steady, _) = driver

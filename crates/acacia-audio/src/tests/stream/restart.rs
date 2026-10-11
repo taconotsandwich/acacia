@@ -16,6 +16,7 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
         reclaims,
         Arc::new(crate::DspClock::new(1000)),
         crate::RenderLimits::new(128, 2),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let memory = crate::AudioMemory::default();
@@ -116,6 +117,7 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
         reclaims,
         Arc::new(crate::DspClock::new(48_000)),
         crate::RenderLimits::new(512, 2),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let context = GraphStreamContext {
@@ -180,6 +182,7 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
         reclaims,
         Arc::new(crate::DspClock::new(48_000)),
         crate::RenderLimits::new(512, 2),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let context = GraphStreamContext {
@@ -275,7 +278,7 @@ fn stale_worker_replies_cannot_replace_a_new_prefix_or_clear_retained_samples() 
     use crate::voice::stream::{StreamingReadStatus, streaming_voice_with_latency};
     let (mut producer, consumer) = streaming_voice_with_latency(1000, 1, 100).unwrap();
     let mut source = consumer.claim();
-    let signal = Arc::new(RestartSignal::default());
+    let signal = RestartSignal::new(&crate::AudioMemory::default()).unwrap();
     let first = signal.request();
     source.set_restart_prefix(Arc::from([0.1, 0.2, 0.3, 0.4]), Arc::clone(&signal), first);
     producer.write_interleaved(&[0.9; 30]);
@@ -317,6 +320,7 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
         reclaims,
         Arc::new(crate::DspClock::new(48_000)),
         crate::RenderLimits::new(512, 2),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let context = GraphStreamContext {
@@ -433,6 +437,7 @@ fn graph_prefix_headroom_and_residency_share_the_sample_budget() {
         reclaims,
         Arc::new(crate::DspClock::new(48_000)),
         crate::RenderLimits::new(512, 2),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let memory = crate::AudioMemory::default();

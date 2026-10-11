@@ -37,7 +37,7 @@ fn source(frames: usize, rate: u32) -> StreamSource {
 
 fn enqueue(
     set: &mut StreamSet,
-    count: &Arc<AtomicUsize>,
+    count: &Arc<StreamCounter>,
     frames: usize,
     rate: u32,
     looping: bool,
@@ -71,8 +71,13 @@ fn enqueue(
 #[test]
 fn refill_preserves_native_frames_across_partial_reads() {
     for source_rate in [8_000, 44_100, 48_000, 192_000] {
-        let mut set = StreamSet::new(1, AudioDiagnostics::default());
-        let count = Arc::new(AtomicUsize::new(0));
+        let mut set = StreamSet::new(
+            1,
+            AudioDiagnostics::default(),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
+        let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
         let consumer = enqueue(&mut set, &count, 4_096, source_rate, false, 0);
         assert_eq!(consumer.monitor().sample_rate(), source_rate);
         let mut source = consumer.claim();
@@ -108,8 +113,13 @@ fn refill_preserves_native_frames_across_partial_reads() {
 
 #[test]
 fn looping_seeks_on_worker_and_releases_capacity_after_consumer_drop() {
-    let mut set = StreamSet::new(1, AudioDiagnostics::default());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(
+        1,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let consumer = enqueue(&mut set, &count, 100, 1_000, true, 75);
     assert!(StreamPermit::acquire(&count, 1).is_err());
     let mut source = consumer.claim();
@@ -132,8 +142,13 @@ fn looping_seeks_on_worker_and_releases_capacity_after_consumer_drop() {
 #[test]
 fn short_and_empty_streams_finish_without_waiting_for_the_priming_threshold() {
     for frames in [0, 4] {
-        let mut set = StreamSet::new(1, AudioDiagnostics::default());
-        let count = Arc::new(AtomicUsize::new(0));
+        let mut set = StreamSet::new(
+            1,
+            AudioDiagnostics::default(),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
+        let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
         let consumer = enqueue(&mut set, &count, frames, 48_000, false, 0);
         let mut source = consumer.claim();
         set.pump(1_024, false);

@@ -9,8 +9,9 @@ fn file_decoding_reports_io_and_memory_decoding_does_not() {
     std::fs::write(file.path(), &bytes).unwrap();
     for from_file in [false, true] {
         let diagnostics = AudioDiagnostics::default();
-        let mut set = StreamSet::new(1, diagnostics.clone());
-        let count = Arc::new(AtomicUsize::new(0));
+        let mut set =
+            StreamSet::new(1, diagnostics.clone(), &crate::AudioMemory::default()).unwrap();
+        let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
         let (producer, consumer) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
         set.open(
             StreamRequest {
@@ -70,8 +71,8 @@ fn file_decoding_reports_io_and_memory_decoding_does_not() {
 #[test]
 fn resetting_between_decoder_open_and_refill_preserves_counters_but_discards_old_time() {
     let diagnostics = AudioDiagnostics::default();
-    let mut set = StreamSet::new(1, diagnostics.clone());
-    let count = Arc::new(AtomicUsize::new(0));
+    let mut set = StreamSet::new(1, diagnostics.clone(), &crate::AudioMemory::default()).unwrap();
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
     let consumer = enqueue(&mut set, &count, 64, 48_000, false, 0);
     let mut source = consumer.claim();
     // Model a completed slow open awaiting publication, without sleeping.
@@ -117,8 +118,9 @@ fn symphonia_file_decoding_and_seeking_report_io_separately_from_memory() {
         let mut reference = None;
         for from_file in [false, true] {
             let diagnostics = AudioDiagnostics::default();
-            let mut set = StreamSet::new(1, diagnostics.clone());
-            let count = Arc::new(AtomicUsize::new(0));
+            let mut set =
+                StreamSet::new(1, diagnostics.clone(), &crate::AudioMemory::default()).unwrap();
+            let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
             let (producer, consumer) = streaming_voice_with_latency(44_100, 2, 100).unwrap();
             set.open(
                 StreamRequest {

@@ -139,6 +139,7 @@ fn mixed_plays(default_mix_matrix: Option<crate::ChannelMixMatrix>) {
             reclaim_rx,
             Arc::new(crate::DspClock::new(48_000)),
             crate::RenderLimits::new(512, 2),
+            &crate::AudioMemory::default(),
         )
         .unwrap();
         let pcm = signal(buffer_rate);

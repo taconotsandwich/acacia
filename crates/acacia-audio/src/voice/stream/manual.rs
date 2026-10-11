@@ -9,6 +9,9 @@ use std::sync::Weak;
 pub(crate) struct DecoderRefill {
     driver: Weak<SharedDriver>,
     clock: Arc<DspClock>,
+    // A Weak keeps the driver's allocation after its fields have been dropped.
+    // Keep that allocation admitted until the final decoder reference goes away.
+    _storage: Arc<crate::memory::MemoryReservation>,
 }
 
 impl DecoderRefill {
@@ -59,8 +62,17 @@ impl PrimingSignal {
 }
 
 impl StreamingVoiceConsumer {
-    pub(crate) fn set_decoder(&mut self, driver: Weak<SharedDriver>, clock: Arc<DspClock>) {
-        self.decoder = Some(DecoderRefill { driver, clock });
+    pub(crate) fn set_decoder(
+        &mut self,
+        driver: Weak<SharedDriver>,
+        clock: Arc<DspClock>,
+        storage: Arc<crate::memory::MemoryReservation>,
+    ) {
+        self.decoder = Some(DecoderRefill {
+            driver,
+            clock,
+            _storage: storage,
+        });
     }
 
     pub(crate) fn decoded_capacity_frames(&self) -> usize {

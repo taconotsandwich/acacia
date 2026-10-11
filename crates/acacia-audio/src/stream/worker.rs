@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crossbeam_channel::{Receiver, Sender};
@@ -9,9 +9,12 @@ use crate::voice::stream::{StreamingVoiceConsumer, streaming_voice_with_capacity
 use crate::{AudioCodec, AudioError, DspClock, RenderLimits};
 
 use super::decoder::codec_enabled;
-use super::set::{StreamPermit, StreamRequest, StreamSet};
+use super::set::{StreamCounter, StreamPermit, StreamRequest, StreamSet};
 use super::source::StreamSource;
 use super::storage::PreparedStreamRequest;
+
+mod storage;
+use storage::WorkerStorage;
 
 /// Everything a stream needs to start decoding a clip for one voice.
 pub(crate) struct StreamOpen {
@@ -29,18 +32,20 @@ pub(crate) struct StreamOpen {
 
 pub(crate) struct StreamDriver {
     sender: Sender<PreparedStreamRequest>,
-    count: Arc<AtomicUsize>,
+    count: Arc<StreamCounter>,
     capacity: usize,
-    stopped: Arc<AtomicBool>,
     shared: Arc<SharedDriver>,
     decoded_frames: usize,
     #[cfg(not(target_arch = "wasm32"))]
     thread: std::sync::Mutex<Option<std::thread::JoinHandle<()>>>,
+    _storage: crate::memory::MemoryReservation,
 }
 
 pub(crate) struct SharedDriver {
     clock: Arc<DspClock>,
+    stopped: AtomicBool,
     state: Mutex<DriverState>,
+    storage: Arc<crate::memory::MemoryReservation>,
 }
 
 struct DriverState {
@@ -48,6 +53,7 @@ struct DriverState {
     receiver: Receiver<PreparedStreamRequest>,
     set: StreamSet,
     reclaim_rx: ReclaimReceiver,
+    _queue_storage: crate::memory::MemoryReservation,
 }
 
 impl StreamDriver {
@@ -57,37 +63,30 @@ impl StreamDriver {
         reclaim_rx: ReclaimReceiver,
         clock: Arc<DspClock>,
         limits: RenderLimits,
-    ) -> Result<Self, AudioError> {
+        memory: &crate::AudioMemory,
+    ) -> Result<Arc<Self>, AudioError> {
         let capacity = capacity.clamp(1, 256);
+        let storage = WorkerStorage::new(2 * capacity, memory)?;
         // A seek or loop change opens a replacement stream while the old one
         // still plays, so the set holds one extra stream per voice.
+        let set = StreamSet::new(2 * capacity, diagnostics, memory)?;
         let (sender, receiver) = crossbeam_channel::bounded(2 * capacity);
-        let set = StreamSet::new(2 * capacity, diagnostics);
-        let stopped = Arc::new(AtomicBool::new(false));
         let shared = Arc::new(SharedDriver {
             clock,
+            stopped: AtomicBool::new(false),
             state: Mutex::new(DriverState {
                 buffers: None,
                 receiver,
                 set,
                 reclaim_rx,
+                _queue_storage: storage.queue,
             }),
+            storage: Arc::new(storage.shared),
         });
-        #[cfg(not(target_arch = "wasm32"))]
-        let closing = Arc::clone(&stopped);
-        #[cfg(not(target_arch = "wasm32"))]
-        let decoding = Arc::clone(&shared);
-        #[cfg(not(target_arch = "wasm32"))]
-        let thread = std::thread::Builder::new()
-            .name("acacia-audio-stream".into())
-            .spawn(move || {
-                run(decoding, closing);
-            })?;
-        Ok(Self {
+        let driver = Arc::new(Self {
             sender,
-            count: Arc::new(AtomicUsize::new(0)),
+            count: StreamCounter::with_storage(storage.counter),
             capacity,
-            stopped,
             shared,
             decoded_frames: RenderLimits {
                 max_source_channels: 1,
@@ -95,8 +94,18 @@ impl StreamDriver {
             }
             .decoded_capacity(),
             #[cfg(not(target_arch = "wasm32"))]
-            thread: std::sync::Mutex::new(Some(thread)),
-        })
+            thread: std::sync::Mutex::new(None),
+            _storage: storage.driver,
+        });
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let decoding = Arc::clone(&driver.shared);
+            let thread = std::thread::Builder::new()
+                .name("acacia-audio-stream".into())
+                .spawn(move || run(decoding))?;
+            *driver.thread.lock().expect("audio stream worker") = Some(thread);
+        }
+        Ok(driver)
     }
 
     /// Open a stream for a new voice. Fails with `NoVoiceSlot` once
@@ -132,7 +141,7 @@ impl StreamDriver {
         permit_cap: usize,
         restart: Option<Arc<super::restart::RestartSignal>>,
     ) -> Result<(StreamingVoiceConsumer, Option<StreamingVoiceConsumer>), AudioError> {
-        if self.stopped.load(Ordering::Acquire) {
+        if self.shared.stopped.load(Ordering::Acquire) {
             return Err(AudioError::CommandQueueFull);
         }
         open.buffers.validate()?;
@@ -152,7 +161,11 @@ impl StreamDriver {
             None,
             Some(&open.memory),
         )?;
-        consumer.set_decoder(Arc::downgrade(&self.shared), Arc::clone(&self.shared.clock));
+        consumer.set_decoder(
+            Arc::downgrade(&self.shared),
+            Arc::clone(&self.shared.clock),
+            Arc::clone(&self.shared.storage),
+        );
         let (release, release_consumer) = if open
             .loop_region
             .as_ref()
@@ -166,7 +179,11 @@ impl StreamDriver {
                 None,
                 Some(&open.memory),
             )?;
-            consumer.set_decoder(Arc::downgrade(&self.shared), Arc::clone(&self.shared.clock));
+            consumer.set_decoder(
+                Arc::downgrade(&self.shared),
+                Arc::clone(&self.shared.clock),
+                Arc::clone(&self.shared.storage),
+            );
             (Some(producer), Some(consumer))
         } else {
             (None, None)
@@ -201,7 +218,7 @@ impl StreamDriver {
             .state
             .lock()
             .expect("audio stream configuration");
-        if self.stopped.load(Ordering::Acquire) {
+        if self.shared.stopped.load(Ordering::Acquire) {
             return Err(AudioError::CommandQueueFull);
         }
         while let Ok(request) = state.receiver.try_recv() {
@@ -217,7 +234,7 @@ impl StreamDriver {
         // The receiver is shared with manual rendering and outlives worker
         // shutdown. Admission must serialize with the final queue drain.
         let state = self.shared.state.lock().expect("audio stream admission");
-        if self.stopped.load(Ordering::Acquire) {
+        if self.shared.stopped.load(Ordering::Acquire) {
             return Err(AudioError::CommandQueueFull);
         }
         // Preparation can race a global policy change. Apply the latest policy
@@ -232,14 +249,14 @@ impl StreamDriver {
 
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn pump(&self) {
-        if self.stopped.load(Ordering::Acquire) {
+        if self.shared.stopped.load(Ordering::Acquire) {
             return;
         }
         self.shared.pump(false);
     }
 
     pub(crate) fn shutdown(&self) {
-        self.stopped.store(true, Ordering::Release);
+        self.shared.stopped.store(true, Ordering::Release);
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(thread) = self
             .thread
@@ -267,10 +284,14 @@ impl Drop for StreamDriver {
 #[path = "../tests/stream/worker.rs"]
 mod tests;
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "../tests/stream/worker_memory.rs"]
+mod memory_tests;
+
 #[cfg(not(target_arch = "wasm32"))]
-fn run(shared: Arc<SharedDriver>, stopped: Arc<AtomicBool>) {
+fn run(shared: Arc<SharedDriver>) {
     use std::time::Duration;
-    while !stopped.load(Ordering::Acquire) {
+    while !shared.stopped.load(Ordering::Acquire) {
         if shared.pump(false) == 0 {
             std::thread::park_timeout(Duration::from_millis(2));
         }

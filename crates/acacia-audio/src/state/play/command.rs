@@ -142,13 +142,14 @@ impl AudioState {
                 )?);
             }
             if self.streams.is_none() {
-                self.streams = Some(Arc::new(StreamDriver::new(
+                self.streams = Some(StreamDriver::new(
                     capacity,
                     self.diagnostics.clone(),
                     self.reclaim_rx.clone(),
                     Arc::clone(&self.clock),
                     limits,
-                )?));
+                    &self.memory(),
+                )?);
             }
             // A runtime controller may reuse its worker across play generations.
             // Install this generation's policy before admitting its first stream.

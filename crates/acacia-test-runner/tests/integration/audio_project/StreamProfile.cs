@@ -47,6 +47,7 @@ internal static class StreamProfile
                 ["ring_ms"] = buffers.RingMs,
                 ["read_chunk_bytes"] = buffers.ReadChunkBytes,
                 ["live_buffer_changes_verified"] = true,
+                ["budget_rejection_preserves_policy"] = true,
             });
         }
         finally {
@@ -98,7 +99,20 @@ internal static class StreamProfile
     private static void CheckLiveBuffers()
     {
         AudioStreamBufferOptions original = Audio.StreamBuffers;
+        using var memory = AudioMemory.FromRuntime();
+        AudioMemoryUsage before = memory.Usage(AudioMemoryCategory.Streams);
         try {
+            AudioStreamBufferStatus retained = Audio.StreamBufferStatus;
+            memory.SetLimit(before.ReservedBytes, AudioMemoryCategory.Streams);
+            bool rejected = false;
+            try { Audio.StreamBuffers = original with { DecodeFrames = original.DecodeFrames + 128 }; }
+            catch (InvalidOperationException) { rejected = true; }
+            Expect.True(rejected);
+            Expect.Equal(original, Audio.StreamBuffers);
+            Expect.Equal(retained.CapacityFrames, Audio.StreamBufferStatus.CapacityFrames);
+            Expect.Equal(retained.RequestedCapacityFrames, Audio.StreamBufferStatus.RequestedCapacityFrames);
+            Expect.Equal(before.ReservedBytes, memory.Usage(AudioMemoryCategory.Streams).ReservedBytes);
+            memory.SetLimit(before.LimitBytes, AudioMemoryCategory.Streams);
             Audio.StreamBuffers = original with { RingMs = 4, DecodeFrames = 256, ReadChunkBytes = 256 };
             AudioStreamBufferStatus grown = Audio.StreamBufferStatus;
             Expect.True(grown.ActiveDecoders > 0);
@@ -114,7 +128,10 @@ internal static class StreamProfile
             Expect.True(applied.DecodedFrames >= grown.DecodedFrames);
             Expect.True(applied.RefillCount >= grown.RefillCount);
         }
-        finally { Audio.StreamBuffers = original; }
+        finally {
+            memory.SetLimit(before.LimitBytes, AudioMemoryCategory.Streams);
+            Audio.StreamBuffers = original;
+        }
     }
 
     private static void Drain(AudioBank bank, string name)

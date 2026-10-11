@@ -112,7 +112,7 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
 }
 
 #[cfg(feature = "wav")]
-fn wav_source() -> StreamSource {
+pub(super) fn wav_source() -> StreamSource {
     let mut bytes = std::io::Cursor::new(Vec::new());
     let mut writer = hound::WavWriter::new(
         &mut bytes,
@@ -132,7 +132,7 @@ fn wav_source() -> StreamSource {
 }
 
 #[cfg(feature = "wav")]
-fn wav_open(source: StreamSource, looping: bool) -> StreamOpen {
+pub(super) fn wav_open(source: StreamSource, looping: bool) -> StreamOpen {
     StreamOpen {
         memory: crate::AudioMemory::default(),
         source,
@@ -161,6 +161,7 @@ fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
         reclaim_rx,
         Arc::new(crate::DspClock::new(48_000)),
         crate::RenderLimits::new(512, 2),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let source = wav_source();
@@ -189,6 +190,7 @@ fn a_replacement_may_take_one_extra_slot_per_voice() {
         reclaim_rx,
         Arc::new(crate::DspClock::new(48_000)),
         crate::RenderLimits::new(512, 2),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let source = wav_source();
@@ -216,6 +218,7 @@ fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped()
         reclaim_rx,
         Arc::new(crate::DspClock::new(48_000)),
         crate::RenderLimits::new(256, 2),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let (producer, consumer) = crate::streaming_voice_with_latency(48_000, 1, 1).unwrap();
@@ -255,6 +258,7 @@ fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
         reclaim_rx,
         Arc::new(crate::DspClock::new(48_000)),
         crate::RenderLimits::new(256, 2),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let memory = crate::AudioMemory::default();
@@ -321,6 +325,7 @@ fn release_decoder_capacity_is_admitted_before_queueing_the_body() {
         reclaim_rx,
         Arc::new(crate::DspClock::new(48_000)),
         crate::RenderLimits::new(256, 2),
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     let file = tempfile::NamedTempFile::new().unwrap();

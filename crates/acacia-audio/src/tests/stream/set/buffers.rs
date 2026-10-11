@@ -4,7 +4,7 @@ use crate::{AudioCommand, AudioConfig, VoiceId, VoiceSource, VoiceStart};
 
 pub(super) fn configured_stream(
     set: &mut StreamSet,
-    count: &Arc<AtomicUsize>,
+    count: &Arc<StreamCounter>,
     decode_frames: usize,
     rate: u32,
 ) -> StreamingVoiceConsumer {
@@ -34,8 +34,13 @@ pub(super) fn configured_stream(
 
 #[test]
 fn worker_round_honors_each_streams_decode_quantum_without_starving_its_neighbor() {
-    let count = Arc::new(AtomicUsize::new(0));
-    let mut set = StreamSet::new(2, AudioDiagnostics::default());
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
+    let mut set = StreamSet::new(
+        2,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let small = configured_stream(&mut set, &count, 128, 48_000);
     let large = configured_stream(&mut set, &count, 4096, 48_000);
     assert_eq!(set.pump_round(false), 128 + 4096);
@@ -49,8 +54,13 @@ fn worker_round_honors_each_streams_decode_quantum_without_starving_its_neighbor
 #[test]
 fn refill_and_prebuffer_thresholds_round_up_and_manual_rendering_fills_the_ring() {
     for prebuffer_percent in [0, 17, 33] {
-        let count = Arc::new(AtomicUsize::new(0));
-        let mut set = StreamSet::new(1, AudioDiagnostics::default());
+        let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
+        let mut set = StreamSet::new(
+            1,
+            AudioDiagnostics::default(),
+            &crate::AudioMemory::default(),
+        )
+        .unwrap();
         let (producer, consumer) = streaming_voice_with_latency(1000, 1, 101).unwrap();
         let buffers = crate::StreamBufferOptions {
             ring_ms: 101,
@@ -109,8 +119,13 @@ fn refill_and_prebuffer_thresholds_round_up_and_manual_rendering_fills_the_ring(
 
 #[test]
 fn reaching_eof_exactly_at_the_refill_target_publishes_completion_without_another_round() {
-    let count = Arc::new(AtomicUsize::new(0));
-    let mut set = StreamSet::new(1, AudioDiagnostics::default());
+    let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
+    let mut set = StreamSet::new(
+        1,
+        AudioDiagnostics::default(),
+        &crate::AudioMemory::default(),
+    )
+    .unwrap();
     let (producer, consumer) = streaming_voice_with_latency(1000, 1, 101).unwrap();
     set.open(
         StreamRequest {
@@ -151,8 +166,13 @@ fn reaching_eof_exactly_at_the_refill_target_publishes_completion_without_anothe
 fn small_and_large_refills_match_buffered_duration_and_pcm() {
     for decode_frames in [128, 1024, 16_384] {
         for rate in [8_000, 44_100, 192_000] {
-            let count = Arc::new(AtomicUsize::new(0));
-            let mut set = StreamSet::new(1, AudioDiagnostics::default());
+            let count = StreamCounter::new(&crate::AudioMemory::default()).unwrap();
+            let mut set = StreamSet::new(
+                1,
+                AudioDiagnostics::default(),
+                &crate::AudioMemory::default(),
+            )
+            .unwrap();
             let consumer = configured_stream(&mut set, &count, decode_frames, rate);
             let mut stream = MixerEngine::new_from_config(&AudioConfig::default());
             let mut buffer = MixerEngine::new_from_config(&AudioConfig::default());
