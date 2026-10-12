@@ -30,9 +30,14 @@ size() {
 }
 
 # The last line printed after the offset, without just's own report of the
-# recipe's exit status.
+# recipe's exit status or cargo's status lines, whose verb cargo right-aligns
+# to 12 columns: `cargo run` prints Running before the program's own lines.
 last_line() {
-    tail -c +"$(($1 + 1))" "$log" | awk '/^error: recipe `[^`]*` failed/ { next } NF { line = $0 } END { print line }'
+    tail -c +"$(($1 + 1))" "$log" | awk '
+        /^error: recipe `[^`]*` failed/ { next }
+        match($0, /^ +[A-Z][a-z]+ /) && RLENGTH == 13 { next }
+        NF { line = $0 }
+        END { print line }'
 }
 
 # How many tests the output after the offset reports running, then how many of

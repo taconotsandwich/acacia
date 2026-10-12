@@ -305,6 +305,12 @@ lock-worker:
     echo "   Compiling worker v0.1.0"
     sleep 60
 
+# Fails after its probe waited for cargo's lock longer than its timeout
+[group("lock")]
+[metadata("id=lock.probed", "timeout=10", "probe=cargo")]
+lock-probed:
+    @exit 3
+
 # Fails on the fake GPU adapter
 [group("adapter")]
 [metadata("id=adapter.fail", "timeout=30", "probe=adapter")]

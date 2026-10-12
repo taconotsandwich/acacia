@@ -25,3 +25,14 @@ absent:
 # Ready, and names the fake GPU adapter it found
 adapter:
     @echo "gpu adapter: 'Fake GPU' on fake, driver fake 1.2.3: Fake LLVM 9.9, class Cpu" >&2
+
+# Stands for `cargo run` of a ready probe that prints nothing, after cargo
+# waited for the lock lock.holder holds
+cargo:
+    #!/bin/sh
+    echo "    Blocking waiting for file lock on build directory" >&2
+    touch "$RUN_STEPS_STATE/blocked"
+    until [ -e "$RUN_STEPS_STATE/released" ]; do sleep 0.1; done
+    echo "   Compiling acacia-dev v0.1.0" >&2
+    echo "    Finished \`dev\` profile [unoptimized + debuginfo] target(s) in 14.02s" >&2
+    echo "     Running \`target/debug/acacia-dev probe cargo\`" >&2
