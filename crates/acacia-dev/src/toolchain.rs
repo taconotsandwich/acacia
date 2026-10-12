@@ -88,22 +88,6 @@ struct DotnetSdk {
 }
 
 #[derive(Debug, Deserialize)]
-struct WorkspaceManifest {
-    workspace: Workspace,
-}
-
-#[derive(Debug, Deserialize)]
-struct Workspace {
-    package: WorkspacePackage,
-}
-
-#[derive(Debug, Deserialize)]
-struct WorkspacePackage {
-    #[serde(rename = "rust-version")]
-    rust_version: String,
-}
-
-#[derive(Debug, Deserialize)]
 struct NextestConfig {
     #[serde(rename = "nextest-version")]
     nextest_version: String,
@@ -138,20 +122,6 @@ impl ToolchainPins {
             REQUIRED_RUST_COMPONENTS,
             &rust_config.toolchain.components,
         )?;
-
-        let manifest_path = root.join("Cargo.toml");
-        let manifest_text = read_text(&manifest_path)?;
-        let manifest: WorkspaceManifest = toml::from_str(&manifest_text)
-            .map_err(|error| format!("parse {}: {error}", manifest_path.display()))?;
-        let workspace_rust = Version::parse(
-            &manifest.workspace.package.rust_version,
-            "workspace rust-version",
-        )?;
-        if workspace_rust != rust {
-            return Err(format!(
-                "workspace rust-version {workspace_rust} does not match rust-toolchain.toml pin {rust}"
-            ));
-        }
 
         let dotnet_path = root.join("global.json");
         let dotnet_file = read_text(&dotnet_path)?;
