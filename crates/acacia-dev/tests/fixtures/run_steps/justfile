@@ -256,3 +256,19 @@ exclusive-alone:
 exclusive-last:
     @echo "start last" >> "$RUN_STEPS_STATE/order"
     @echo "end last" >> "$RUN_STEPS_STATE/order"
+
+# Outlives its timeout beside a child that outlives TERM
+[group("stubborn")]
+[metadata("id=stubborn.timeout", "timeout=5")]
+stubborn-timeout:
+    #!/bin/sh
+    sh stubborn.sh timeout &
+    wait
+
+# Waits beside a child that outlives TERM until the runner is stopped
+[group("stubborn")]
+[metadata("id=stubborn.wait", "timeout=60")]
+stubborn-wait:
+    #!/bin/sh
+    sh stubborn.sh wait &
+    wait

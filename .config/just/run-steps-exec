@@ -81,23 +81,26 @@ stop_group() {
     done
 }
 
-# After the delay, marks the job as timed out and stops its group.
+# After the delay, marks the job as timed out and stops its group. Once it has
+# fired it ignores TERM, so unwatch waits until the group is stopped.
 watch() {
     set -m
     (
         sleep "$1"
+        trap '' TERM
         : >"$marker"
-        kill -TERM -- -"$job"
-        sleep 10
-        kill -KILL -- -"$job"
-    ) </dev/null >/dev/null 2>&1 3>&- &
+        stop_group "$job"
+    ) </dev/null >/dev/null 3>&- &
     dog=$!
     set +m
 }
 
+# Stops the watchdog, or waits for it to finish stopping the group.
 unwatch() {
     kill -TERM -- -"$dog" 2>/dev/null
-    wait "$dog" 2>/dev/null
+    while kill -0 "$dog" 2>/dev/null; do
+        wait "$dog" 2>/dev/null
+    done
     dog=
 }
 
@@ -136,18 +139,21 @@ run_group() {
     watch "$remaining"
     [ -n "$interrupted" ] || wait "$job" 2>/dev/null
     status=$?
+    ended=exited
     if [ -n "$interrupted" ]; then
         ended=interrupted
         unwatch
         watch 0
         reap
-    elif [ -e "$marker" ]; then
-        ended=timed-out
-    else
-        ended=exited
     fi
+    # A watchdog that fired has stopped the group by the time it is gone, so
+    # the group gets TERM once.
     unwatch
-    stop_group "$job"
+    if [ -e "$marker" ]; then
+        [ "$ended" = interrupted ] || ended=timed-out
+    else
+        stop_group "$job"
+    fi
     job=
 }
 
@@ -232,8 +238,8 @@ fails_run() {
 # Stops the worker's job and watchdog when the worker exits before its step
 # ends.
 drop_job() {
-    [ -z "$job" ] || stop_group "$job"
-    [ -z "$dog" ] || kill -TERM -- -"$dog" 2>/dev/null
+    [ -z "$dog" ] || unwatch
+    [ -z "$job" ] || [ -e "$marker" ] || stop_group "$job"
 }
 
 # Starts step $1 in a worker and takes its resources.
