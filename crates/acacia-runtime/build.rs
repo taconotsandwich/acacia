@@ -43,7 +43,15 @@ fn configure_shader_library() {
 
     println!("cargo:rerun-if-env-changed={VARIABLE}");
     let path = match std::env::var_os(VARIABLE) {
-        Some(path) => std::path::PathBuf::from(path),
+        Some(path) => {
+            let path = std::path::PathBuf::from(path);
+            println!("cargo:rerun-if-changed={}", path.display());
+            path
+        }
+        // The fallback is this script's own output, so it is not watched.
+        // Cargo dates a script run from its start, so a file the script
+        // writes looks changed to the next build, which would rerun the
+        // script and rebuild every crate above this one.
         None => {
             let path = std::path::PathBuf::from(
                 std::env::var_os("OUT_DIR").expect("Cargo always provides OUT_DIR"),
@@ -58,7 +66,6 @@ fn configure_shader_library() {
     if !path.is_file() {
         panic!("baked shader library does not exist: {}", path.display());
     }
-    println!("cargo:rerun-if-changed={}", path.display());
     println!("cargo:rustc-env={VARIABLE}={}", path.display());
 }
 
