@@ -215,7 +215,7 @@ input::selection { background-color: #0078d4; }
 .field-title.dim { color: #9a9a9a; }
 .field-badge { position: absolute; right: 12px; top: 8px; height: 16px; padding: 0 5px; align-content: center; background-color: #151515; border-width: 1px; border-color: #343434; border-radius: 2px; font-size: 10px; white-space: nowrap; pointer-events: none; }
 .field-modified { position: absolute; right: 14px; top: 7px; width: 68px; height: 20px; align-content: center; text-align: right; color: #9a9a9a; font-size: 10px; white-space: nowrap; pointer-events: none; }
-#field-script-enabled { position: absolute; right: 6px; top: 0; width: 18px; height: 32px; }
+#field-section-enabled { position: absolute; right: 6px; top: 0; width: 18px; height: 32px; }
 #field-menu { position: absolute; right: 6px; top: 4px; }
 .inspector-section.has-menu .field-fold { right: 32px; }
 .inspector-section.has-menu .field-badge { right: 44px; }
@@ -224,7 +224,8 @@ input::selection { background-color: #0078d4; }
 .inspector-section.has-check .field-badge { right: 36px; }
 .inspector-section.has-menu-check .field-fold { right: 56px; }
 .inspector-section.has-menu-check .field-badge { right: 68px; }
-.inspector-section.has-menu-check #field-script-enabled { right: 38px; }
+.inspector-section.has-menu-check .field-modified { right: 46px; }
+.inspector-section.has-menu-check #field-section-enabled { right: 38px; }
 .ui-section-band { position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; background-color: #111111; border-bottom-width: 1px; border-color: #202020; pointer-events: box-only; }
 .ui-section-band img { position: absolute; top: 5px; width: 16px; height: 16px; pointer-events: none; }
 .ui-section-chevron { left: 8px; }

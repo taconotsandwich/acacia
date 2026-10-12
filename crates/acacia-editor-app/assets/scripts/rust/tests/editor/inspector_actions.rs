@@ -226,6 +226,28 @@ fn named_source(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui::
 }
 
 #[test]
+fn inspector_component_enable_is_undoable() {
+    let (mut app, thread, entity) = component_fixture();
+    let section = |thread: &SessionThread| {
+        fields::panel(thread)
+            .rows
+            .into_iter()
+            .find(|row| row.component == "Counter" && row.editor_kind == "section-header")
+            .unwrap()
+    };
+    let row = section(&thread);
+    assert!(row.enabled);
+    let point = row_point(&app, entity, &row, "field-section-enabled");
+    click_at(&mut app, point);
+    assert!(!section(&thread).enabled);
+    thread.handle().command(|session| session.undo()).unwrap();
+    settle(&mut app);
+    assert!(section(&thread).enabled);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
 fn inspector_script_enable_and_remove_are_undoable() {
     let (temp, mut app, thread, entity) = asset_preview::project_fixture();
     let manifest = temp
@@ -260,7 +282,7 @@ fn inspector_script_enable_and_remove_are_undoable() {
     };
     let row = section(&thread).unwrap();
     assert!(row.enabled);
-    let point = row_point(&app, entity, &row, "field-script-enabled");
+    let point = row_point(&app, entity, &row, "field-section-enabled");
     click_at(&mut app, point);
     assert!(!section(&thread).unwrap().enabled);
     thread.handle().command(|session| session.undo()).unwrap();

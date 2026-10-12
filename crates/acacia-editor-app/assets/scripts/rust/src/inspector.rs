@@ -456,20 +456,20 @@ impl Inspector {
             };
             let value = value.get();
             let result = match id {
-                "field-script-enabled" => {
+                "field-section-enabled" => {
                     let panel = self.panel.as_ref()?;
                     let row = panel.rows.iter().find(|row| {
-                        row.script
+                        !row.component.is_empty()
                             && row.editor_kind == "section-header"
                             && Some(row.stamp.as_str()) == event.item_text_key()
                     })?;
                     let stamp = panel.target.stamp.clone();
-                    let script = row.component.clone();
+                    let section = row.field_key.clone();
                     session.command(move |session| {
                         session.act_on_inspector_node(
                             &stamp,
-                            InspectorNodeAction::SetScriptEnabled {
-                                script: &script,
+                            InspectorNodeAction::SetSectionEnabled {
+                                section: &section,
                                 enabled: value,
                             },
                         )

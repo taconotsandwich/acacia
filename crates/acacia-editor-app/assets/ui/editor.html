@@ -78,8 +78,8 @@
         </button>
         <label class="field-badge" data-bind-visible="$item.badge-visible" data-bind-text="$item.badge"></label>
         <label class="field-modified" data-bind-visible="$item.modified">Modified</label>
-        <toggle id="field-script-enabled" focusable="false" data-bind-visible="$item.script-toggle" data-bind-enabled="$item.script-editable" data-bind-checked="$item.script-enabled"></toggle>
-        <ui-use component="bound-tooltip" text="$item.script-tooltip" anchor="field-script-enabled" align="start"></ui-use>
+        <toggle id="field-section-enabled" focusable="false" data-bind-visible="$item.section-toggle" data-bind-enabled="$item.section-editable" data-bind-checked="$item.section-enabled"></toggle>
+        <ui-use component="bound-tooltip" text="$item.section-tooltip" anchor="field-section-enabled" align="start"></ui-use>
         <button id="field-menu" class="icon-button" data-action="inspector-component-menu" data-bind-visible="$item.removable" focusable="false"><img src="project://assets/ui/icons/ellipsis-vertical.png"><ui-use component="tooltip" text="Component actions"></ui-use></button>
       </div>
       <button id="field-ui-section" class="ui-section-band" data-action="inspector-section" data-bind-visible="$item.ui-section" focusable="false">

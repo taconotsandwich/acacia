@@ -51,7 +51,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let picker = reference || combo || kind == "flags";
     let structure = ArrayActions::new(row.array_index, row.fixed_size, row.editable, &row.value);
     let removable = section && cx.node && row.is_removable && !cx.multi;
-    let check = section && cx.node && row.script;
+    let check = section && cx.node && !row.component.is_empty();
     let invalid = feedback.stamp == row.stamp && !feedback.message.is_empty();
     UiCollectionRow::new(&row.stamp)
         .text(
@@ -167,17 +167,17 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
             "modified",
             section && row.is_modified && !row.script && !cx.asset,
         )
-        .flag("script-toggle", check)
-        .flag("script-editable", check && !cx.multi)
-        .flag("script-enabled", row.enabled)
+        .flag("section-toggle", check)
+        .flag("section-editable", check && !cx.multi)
+        .flag("section-enabled", row.enabled)
         .text(
-            "script-tooltip",
+            "section-tooltip",
             if cx.multi {
-                "Multiple nodes selected"
+                String::from("Multiple nodes selected")
             } else if row.enabled {
-                "Disable script"
+                format!("Disable {}", row.group)
             } else {
-                "Enable script"
+                format!("Enable {}", row.group)
             },
         )
         .flag("removable", removable)
