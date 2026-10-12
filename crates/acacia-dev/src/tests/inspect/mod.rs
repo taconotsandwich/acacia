@@ -1,17 +1,16 @@
 use super::*;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::{
-    path::PathBuf,
     process::{Child, Stdio},
     thread,
     time::Instant,
 };
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 const SIGNAL_PARENT_ENV: &str = "ACACIA_INSPECT_TEST_SIGNAL_PARENT";
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 const PROCESS_GROUP_ENV: &str = "ACACIA_INSPECT_TEST_PROCESS_GROUP";
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 const SLEEP_ENV: &str = "ACACIA_INSPECT_TEST_SLEEP";
 
 fn presets() -> Vec<TemplatePreset> {
@@ -95,7 +94,7 @@ fn inspection_project_does_not_alias_canonical_sample() {
     assert_eq!(source_store.registry().to_toml().unwrap(), source_registry);
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn interrupt_kills_the_inspection_process_group() {
     let staging = tempfile::tempdir().unwrap();
@@ -132,7 +131,7 @@ fn interrupt_kills_the_inspection_process_group() {
     processes.process_group = None;
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn inspection_signal_parent_helper() {
     let Some(pid_path) = std::env::var_os(SIGNAL_PARENT_ENV) else {
@@ -158,7 +157,7 @@ fn inspection_signal_parent_helper() {
     signals.clear();
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn inspection_process_group_helper() {
     let Some(pid_path) = std::env::var_os(PROCESS_GROUP_ENV) else {
@@ -188,7 +187,7 @@ fn inspection_process_group_helper() {
     let _ = sleeper.wait();
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn inspection_sleep_helper() {
     if std::env::var_os(SLEEP_ENV).is_some() {
@@ -196,13 +195,13 @@ fn inspection_sleep_helper() {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 struct InspectionTestProcesses {
     parent: Child,
     process_group: Option<i32>,
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 impl InspectionTestProcesses {
     fn new(parent: Child) -> Self {
         Self {
@@ -212,7 +211,7 @@ impl InspectionTestProcesses {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 impl Drop for InspectionTestProcesses {
     fn drop(&mut self) {
         if self.parent.try_wait().ok().flatten().is_none() {
@@ -238,7 +237,7 @@ impl Drop for InspectionTestProcesses {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn wait_for_test_pids(path: &Path) -> (i32, i32) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
@@ -257,7 +256,7 @@ fn wait_for_test_pids(path: &Path) -> (i32, i32) {
     panic!("inspection process group did not become ready");
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn wait_for_processes_to_exit(processes: &[i32], timeout: Duration) -> bool {
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
@@ -271,11 +270,26 @@ fn wait_for_processes_to_exit(processes: &[i32], timeout: Duration) -> bool {
 
 #[cfg(target_os = "linux")]
 fn process_has_exited(process: i32) -> bool {
-    let path = PathBuf::from(format!("/proc/{process}/stat"));
-    let Ok(stat) = std::fs::read_to_string(path) else {
+    let Ok(stat) = std::fs::read_to_string(format!("/proc/{process}/stat")) else {
         return true;
     };
     stat.rsplit_once(") ")
         .and_then(|(_, fields)| fields.chars().next())
         .is_some_and(|state| matches!(state, 'X' | 'Z'))
+}
+
+#[cfg(target_os = "macos")]
+fn process_has_exited(process: i32) -> bool {
+    let mut info = std::mem::MaybeUninit::<libc::proc_bsdinfo>::uninit();
+    let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
+    let written = unsafe {
+        libc::proc_pidinfo(
+            process,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            size,
+        )
+    };
+    written != size || unsafe { info.assume_init() }.pbi_status == libc::SZOMB
 }
