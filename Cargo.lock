@@ -966,6 +966,7 @@ dependencies = [
  "acacia-import",
  "acacia-light3d",
  "acacia-mesh",
+ "acacia-module-files",
  "acacia-node",
  "acacia-paths",
  "acacia-profiler",
