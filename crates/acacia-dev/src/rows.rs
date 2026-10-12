@@ -23,12 +23,16 @@ pub(crate) use self::{
 
 const USAGE: &str = "usage: acacia-dev rows <breadth|feature-coverage>";
 
-/// Packages whose binary other steps' tests run, with the resource every
-/// step that rebuilds the binary holds: cargo replaces it in place.
-const BIN_LANES: &[(&str, &str)] = &[
+/// The lanes of the bins steps run, by the package whose rows build one: a
+/// step that runs a bin holds its lane, and so does every step that can
+/// replace or remove that bin or a file it runs, since cargo replaces a bin
+/// in place. The bin uplift guard checks both ways that a step holds a lane
+/// exactly when it needs it.
+pub(crate) const BIN_LANES: &[(&str, &str)] = &[
     ("acacia-acceptance", "acacia-acceptance-bin"),
     ("acacia-bindgen", "acacia-bindgen-bin"),
     ("acacia-cli", "acacia-cli-bin"),
+    ("acacia-dev", "acacia-dev-test-bin"),
     ("acacia-import", "acacia-cli-bin"),
     ("acacia-video-fixtures", "acacia-video-fixtures-bin"),
 ];

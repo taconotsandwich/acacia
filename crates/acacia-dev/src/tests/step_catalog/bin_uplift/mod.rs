@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::*;
+use crate::rows::BIN_LANES;
 
 #[path = "cargo.rs"]
 mod cargo;
@@ -196,6 +197,37 @@ fn findings(steps: &[CatalogStep], effects: &[Effects], runner: bool) -> Vec<Str
     found.into_iter().collect()
 }
 
+/// Each step that holds one of `lanes` and needs it not: without it, no
+/// pair with the step is unsafe.
+fn idle(
+    steps: &[CatalogStep],
+    effects: &[Effects],
+    runner: bool,
+    lanes: &BTreeSet<&str>,
+) -> Vec<String> {
+    let before = before(steps);
+    let mut idle = Vec::new();
+    for (step, own) in steps.iter().zip(effects) {
+        for lane in step
+            .resources
+            .iter()
+            .filter(|resource| lanes.contains(resource.as_str()))
+        {
+            let mut alone = step.clone();
+            alone.resources.retain(|resource| resource != lane);
+            let alone = (&alone, own);
+            let needed = steps.iter().zip(effects).any(|other| {
+                !unsafe_slots(alone, other, &before, runner).is_empty()
+                    || !unsafe_slots(other, alone, &before, runner).is_empty()
+            });
+            if !needed {
+                idle.push(format!("{}: {lane}", step.id));
+            }
+        }
+    }
+    idle
+}
+
 /// What the guard reads the live workspace with.
 struct Live {
     root: std::path::PathBuf,
@@ -260,5 +292,15 @@ fn every_bin_a_step_runs_is_safe_from_the_steps_beside_it() {
         found.is_empty(),
         "steps that can replace or remove a bin another step runs, with no shared `resource=`:\n{}",
         found.join("\n")
+    );
+    let lanes = BIN_LANES
+        .iter()
+        .map(|(_, lane)| *lane)
+        .collect::<BTreeSet<_>>();
+    let idle = idle(&steps, &effects, runner, &lanes);
+    assert!(
+        idle.is_empty(),
+        "steps that hold a bin lane they do not need:\n{}",
+        idle.join("\n")
     );
 }

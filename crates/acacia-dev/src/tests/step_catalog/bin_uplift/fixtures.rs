@@ -462,6 +462,27 @@ fn on_macos_only_the_runner_keeps_an_identical_build_from_cargo_run() {
 }
 
 #[test]
+fn a_bin_lane_is_checked_both_ways() {
+    let fixture = fixture("", "fn main() {}", &[], None);
+    let mut steps = vec![
+        step("run", LINUX, &["cargo", "run", "-p", "fixture"]),
+        step(
+            "build",
+            LINUX,
+            &["cargo", "build", "-p", "fixture", "--features", "gated"],
+        ),
+        step("check", LINUX, &["cargo", "check", "-p", "fixture"]),
+    ];
+    for step in &mut steps {
+        step.resources.push("tool-bin".to_owned());
+    }
+    let effects = fixture.effects(&steps);
+    let lanes = BTreeSet::from(["tool-bin"]);
+    assert!(findings(&steps, &effects, true).is_empty());
+    assert_eq!(idle(&steps, &effects, true, &lanes), ["check: tool-bin"]);
+}
+
+#[test]
 fn a_script_runs_the_commands_its_shell_would() {
     let run = |text: &str, args: &[&str]| {
         let args = args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
