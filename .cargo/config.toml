@@ -1,3 +1,8 @@
 # Linker flags, target defaults
 [target.x86_64-unknown-linux-gnu]
 rustflags = ["-C", "link-arg=-fuse-ld=mold"]
+
+# Cargo on macOS replaces a bin on every build; its runner execs a copy that
+# another build cannot remove (see the script).
+[target.aarch64-apple-darwin]
+runner = ".config/cargo/stable-exec"

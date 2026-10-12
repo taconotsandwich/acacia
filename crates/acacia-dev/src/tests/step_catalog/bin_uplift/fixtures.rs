@@ -92,12 +92,13 @@ impl Fixture {
         effects
     }
 
-    fn findings(&self, steps: &[CatalogStep]) -> Vec<String> {
-        findings(steps, &self.effects(steps))
+    fn findings(&self, steps: &[CatalogStep], runner: bool) -> Vec<String> {
+        findings(steps, &self.effects(steps), runner)
     }
 }
 
 const LINUX: Option<&str> = Some("linux-x86_64");
+const MACOS: Option<&str> = Some("macos-aarch64");
 
 /// A test that starts `tool` by a path under the target folder, and one
 /// that starts it beside the test's own executable.
@@ -143,7 +144,7 @@ fn a_test_that_starts_a_bin_by_any_path_runs_it() {
         ),
     ];
     assert_eq!(
-        fixture.findings(&steps),
+        fixture.findings(&steps, true),
         [
             "beside and build: target/debug/tool",
             "path and build: target/debug/tool",
@@ -201,7 +202,7 @@ impl Plan {
         ),
     ];
     assert_eq!(
-        fixture.findings(&steps),
+        fixture.findings(&steps, true),
         [
             "starts and build: target/debug/tool",
             "variable and build: target/debug/tool",
@@ -248,7 +249,7 @@ pub fn starter() -> Starter {
         ),
     ];
     assert_eq!(
-        fixture.findings(&steps),
+        fixture.findings(&steps, true),
         ["starts and build: target/debug/tool"]
     );
 }
@@ -273,7 +274,7 @@ fn a_filter_that_skips_every_test_starting_a_bin_runs_none() {
         ),
     ];
     assert_eq!(
-        fixture.findings(&steps),
+        fixture.findings(&steps, true),
         ["exact and build: target/debug/tool"]
     );
 }
@@ -291,7 +292,7 @@ fn cargo_run_runs_the_bin_it_builds() {
         ),
     ];
     assert_eq!(
-        fixture.findings(&steps),
+        fixture.findings(&steps, true),
         ["run and other: target/debug/tool"]
     );
 }
@@ -325,7 +326,7 @@ fn main() {
         step("release", LINUX, &["target/release/tool"]),
     ];
     assert_eq!(
-        fixture.findings(&steps),
+        fixture.findings(&steps, true),
         [
             "debug and unit: target/debug/tool",
             "release and debug: target/release/tool",
@@ -371,7 +372,7 @@ fn builds_ours() {
         ),
     ];
     assert_eq!(
-        fixture.findings(&steps),
+        fixture.findings(&steps, true),
         ["run and ours: target/debug/tool"]
     );
 }
@@ -400,7 +401,7 @@ fn a_variable_that_changes_the_build_makes_another_bin() {
         build("watched", "FIXTURE_SCRIPT=other"),
     ];
     assert_eq!(
-        fixture.findings(&steps),
+        fixture.findings(&steps, true),
         [
             "run and flags: target/debug/tool",
             "run and profile: target/debug/tool",
@@ -423,7 +424,7 @@ fn a_step_that_builds_a_bin_two_ways_may_run_either() {
     both.lines.push(owned(&["cargo", "run", "-p", "fixture"]));
     let steps = [both, step("test", LINUX, &gated)];
     assert_eq!(
-        fixture.findings(&steps),
+        fixture.findings(&steps, true),
         ["both and test: target/debug/tool"]
     );
 }
@@ -441,9 +442,23 @@ fn cargo_test_builds_bins_with_its_dev_dependencies_features() {
         step("test", LINUX, &["cargo", "test", "-p", "fixture"]),
     ];
     assert_eq!(
-        fixture.findings(&steps),
+        fixture.findings(&steps, true),
         ["run and test: target/debug/tool"]
     );
+}
+
+#[test]
+fn on_macos_only_the_runner_keeps_an_identical_build_from_cargo_run() {
+    let fixture = fixture("", "fn main() {}", &[], None);
+    let steps = [
+        step("run", MACOS, &["cargo", "run", "-p", "fixture"]),
+        step("same", MACOS, &["cargo", "build", "-p", "fixture"]),
+    ];
+    assert_eq!(
+        fixture.findings(&steps, false),
+        ["run and same: target/debug/tool"]
+    );
+    assert!(fixture.findings(&steps, true).is_empty());
 }
 
 #[test]

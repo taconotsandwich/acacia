@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# The macOS runner of `cargo run`, `cargo test` and `cargo bench`. Cargo on
+# macOS replaces a bin in its profile folder on every build, even an unchanged
+# one, so another Cargo call can remove the bin between this call's build and
+# its exec. A bin in a profile folder (one with deps/ beside it) runs instead
+# from a hidden copy beside it that changes only with its contents; anything
+# else, such as a test in deps/, runs as it is. The copy keeps the bin's name
+# as argv[0], and its folder for lookups beside the executable.
+set -u
+exe=$1
+shift
+folder=${exe%/*}
+if [ "$folder" = "$exe" ] || [ ! -d "$folder/deps" ]; then
+    exec "$exe" "$@"
+fi
+stable=$folder/.${exe##*/}.run
+attempt=0
+while [ "$attempt" -lt 20 ]; do
+    if cmp -s "$exe" "$stable"; then
+        exec -a "$exe" "$stable" "$@"
+    fi
+    # The copy lands whole under its final name, so a runner beside this one
+    # execs either the old copy or the new one.
+    staged=$(mktemp "$stable.XXXXXX") || exit 1
+    if { cp -c "$exe" "$staged" 2>/dev/null || cp "$exe" "$staged"; } &&
+        mv -f "$staged" "$stable"; then
+        continue
+    fi
+    rm -f "$staged"
+    attempt=$((attempt + 1))
+    sleep 0.05
+done
+echo "stable-exec: cannot copy $exe" >&2
+exit 1

@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::effects::{Build, Effects, Env, Place, Reader, Slot};
+use super::effects::{Build, Effects, Env, Place, Reader, Slot, Via};
 use super::filters;
 use super::reach::{every_test, Target};
 use super::sites::Site;
@@ -472,7 +472,7 @@ impl Reader<'_> {
         effects
             .writes
             .insert((slot.clone(), self.identity(cargo, &packages, false, call)));
-        effects.uses.insert(slot.clone());
+        effects.uses(slot.clone(), Via::Run);
         let words = line
             .get(split + 1..)
             .unwrap_or_default()

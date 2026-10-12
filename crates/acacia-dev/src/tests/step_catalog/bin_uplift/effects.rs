@@ -98,16 +98,31 @@ pub(super) enum Build {
     Opaque(String),
 }
 
+/// How a step starts a bin. `cargo run` execs it as soon as Cargo leaves
+/// it; anything else execs whatever is there when it starts.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(super) enum Via {
+    Run,
+    Exec,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Effects {
     pub(super) writes: BTreeSet<(Slot, Build)>,
     pub(super) removes: BTreeSet<Slot>,
     /// Folders removed with everything in them.
     pub(super) clears: BTreeSet<String>,
-    pub(super) uses: BTreeSet<Slot>,
+    pub(super) uses: BTreeMap<Slot, Via>,
     pub(super) errors: Vec<String>,
     /// The bins already followed, with their arguments.
     followed: BTreeSet<(Slot, Vec<String>)>,
+}
+
+impl Effects {
+    pub(super) fn uses(&mut self, slot: Slot, via: Via) {
+        let entry = self.uses.entry(slot).or_insert(via);
+        *entry = (*entry).max(via);
+    }
 }
 
 /// What the guard reads a step with.
@@ -196,7 +211,7 @@ impl Reader<'_> {
         // A bin a variable names, the command may run.
         for value in env.values().flatten() {
             if let Some(slot) = slot_path(value, self.analysis) {
-                effects.uses.insert(slot);
+                effects.uses(slot, Via::Exec);
             }
         }
         let Some((program, args)) = words.split_first() else {
@@ -238,7 +253,7 @@ impl Reader<'_> {
                         // A bin a project names, its tests may start.
                         for value in project.values {
                             if let Some(slot) = slot_path(&value, self.analysis) {
-                                effects.uses.insert(slot);
+                                effects.uses(slot, Via::Exec);
                             }
                         }
                     }
@@ -248,7 +263,7 @@ impl Reader<'_> {
             }
             _ => {
                 if let Some(slot) = slot_path(program, self.analysis) {
-                    effects.uses.insert(slot.clone());
+                    effects.uses(slot.clone(), Via::Exec);
                     self.follow(&slot, args, &env, effects, depth);
                     true
                 } else if let Some(text) = self.script(program) {
@@ -270,7 +285,7 @@ impl Reader<'_> {
         // also build or copy it there.
         for word in args {
             if let Some(slot) = slot_path(word, self.analysis) {
-                effects.uses.insert(slot.clone());
+                effects.uses(slot.clone(), Via::Exec);
                 if !read {
                     effects
                         .writes
@@ -340,19 +355,19 @@ impl Reader<'_> {
         effects: &mut Effects,
         depth: usize,
     ) {
-        let run = |slot: Slot, effects: &mut Effects| {
-            effects.uses.insert(slot.clone());
+        let run = |slot: Slot, via: Via, effects: &mut Effects| {
+            effects.uses(slot.clone(), via);
             self.follow(&slot, &[], env, effects, depth);
         };
         match site {
             Site::BinExe(bin) => {
                 if test {
-                    run(place.slot(bin), effects);
+                    run(place.slot(bin), Via::Exec, effects);
                 }
             }
             Site::Beside { bin, deps } => {
                 if !test || *deps {
-                    run(place.slot(bin), effects);
+                    run(place.slot(bin), Via::Exec, effects);
                 }
             }
             Site::TargetPath { folder, bin } => {
@@ -361,7 +376,7 @@ impl Reader<'_> {
                     bin: bin.clone(),
                     under: false,
                 };
-                run(slot, effects);
+                run(slot, Via::Exec, effects);
             }
             Site::Cargo(cargo) => {
                 let places = match &cargo.folder {
@@ -391,7 +406,7 @@ impl Reader<'_> {
                             .writes
                             .insert((slot.clone(), Build::Opaque(cargo.label.clone())));
                         if cargo.run {
-                            run(slot, effects);
+                            run(slot, Via::Run, effects);
                         }
                     }
                 }

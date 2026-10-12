@@ -5,9 +5,11 @@
 //! tests and bins those run reach in the workspace's code.
 //!
 //! Cargo leaves each bin at `<target folder>/<triple?>/<profile>/<bin>` on
-//! every build, and leaves an identical one in place.
+//! every build. On Linux it hard-links the bin there and leaves an identical
+//! one in place; on macOS it copies it again even when it is unchanged.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use super::*;
 
@@ -40,9 +42,31 @@ mod variables;
 #[path = "workspace.rs"]
 mod workspace;
 
-use effects::{Build, Effects, Reader, Slot};
+use effects::{Build, Effects, Reader, Slot, Via};
 use reach::Analysis;
 use workspace::Workspace;
+
+/// The runner `cargo run` starts a macOS bin through: it execs a stable copy
+/// of the bin, so a build that copies the same bin again cannot replace it
+/// while it starts.
+const MACOS_RUNNER: &str = ".config/cargo/stable-exec";
+
+/// Whether the workspace's Cargo configuration starts macOS bins through
+/// [`MACOS_RUNNER`].
+fn macos_runner(root: &Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(root.join(".cargo/config.toml")) else {
+        return false;
+    };
+    let Ok(config) = text.parse::<toml::Table>() else {
+        return false;
+    };
+    let runner = config
+        .get("target")
+        .and_then(|targets| targets.get("aarch64-apple-darwin"))
+        .and_then(|target| target.get("runner"))
+        .and_then(toml::Value::as_str);
+    runner == Some(MACOS_RUNNER) && root.join(MACOS_RUNNER).is_file()
+}
 
 /// The hosts a step can run on, as (Linux, macOS).
 fn hosts(step: &CatalogStep) -> (bool, bool) {
@@ -80,10 +104,14 @@ fn before(steps: &[CatalogStep]) -> BTreeMap<&str, BTreeSet<&str>> {
         .collect()
 }
 
-/// Whether `--jobs` may run the two steps at once: never when either runs
-/// alone, they share a resource, one waits for the other, or no host runs
-/// both.
-fn beside(one: &CatalogStep, other: &CatalogStep, before: &BTreeMap<&str, BTreeSet<&str>>) -> bool {
+/// The hosts on which `--jobs` may run the two steps at once, as (Linux,
+/// macOS): never when either runs alone, they share a resource, or one
+/// waits for the other.
+fn beside(
+    one: &CatalogStep,
+    other: &CatalogStep,
+    before: &BTreeMap<&str, BTreeSet<&str>>,
+) -> (bool, bool) {
     let apart = one.id == other.id
         || one.exclusive
         || other.exclusive
@@ -93,24 +121,35 @@ fn beside(one: &CatalogStep, other: &CatalogStep, before: &BTreeMap<&str, BTreeS
             .any(|resource| other.resources.contains(resource))
         || before[one.id.as_str()].contains(other.id.as_str())
         || before[other.id.as_str()].contains(one.id.as_str());
+    if apart {
+        return (false, false);
+    }
     let (one_linux, one_macos) = hosts(one);
     let (other_linux, other_macos) = hosts(other);
-    !apart && ((one_linux && other_linux) || (one_macos && other_macos))
+    (one_linux && other_linux, one_macos && other_macos)
 }
 
 /// The bins `other` can remove or replace while `user` runs them, when
-/// `--jobs` may run the two at once: a removal always can, and a build can
-/// unless the user builds the bin itself, the same way and only that way,
-/// before it runs it: then the other build finds it fresh.
+/// `--jobs` may run the two at once:
+/// - a removal always can;
+/// - on Linux, a build can unless the user builds the bin itself, the same
+///   way and only that way, before it runs it: then the other build finds
+///   it fresh;
+/// - on macOS, any build can, save that `cargo run` through the runner is
+///   as safe as on Linux.
 fn unsafe_slots<'a>(
     (user, used): (&CatalogStep, &'a Effects),
     (other, done): (&CatalogStep, &Effects),
     before: &BTreeMap<&str, BTreeSet<&str>>,
+    runner: bool,
 ) -> Vec<&'a Slot> {
     if used.uses.is_empty()
         || (done.writes.is_empty() && done.removes.is_empty() && done.clears.is_empty())
-        || !beside(user, other, before)
     {
+        return Vec::new();
+    }
+    let (linux, macos) = beside(user, other, before);
+    if !linux && !macos {
         return Vec::new();
     }
     let builds = |effects: &Effects, slot: &Slot| {
@@ -123,7 +162,7 @@ fn unsafe_slots<'a>(
     };
     used.uses
         .iter()
-        .filter(|slot| {
+        .filter(|(slot, via)| {
             let removes = done.removes.iter().any(|removed| removed.meets(slot))
                 || done.clears.iter().any(|folder| slot.cleared_by(folder));
             let own = builds(used, slot);
@@ -133,19 +172,23 @@ fn unsafe_slots<'a>(
                 || writes.iter().any(|build| {
                     matches!(build, Build::Opaque(_)) || own.iter().any(|mine| mine != build)
                 });
-            removes || (!writes.is_empty() && differs)
+            let copies = **via == Via::Exec || !runner;
+            let replaces =
+                !writes.is_empty() && ((linux && differs) || (macos && (differs || copies)));
+            removes || replaces
         })
+        .map(|(slot, _)| slot)
         .collect()
 }
 
 /// Each pair of steps where the second can remove or replace a bin the
 /// first runs, as `user and other: slot`.
-fn findings(steps: &[CatalogStep], effects: &[Effects]) -> Vec<String> {
+fn findings(steps: &[CatalogStep], effects: &[Effects], runner: bool) -> Vec<String> {
     let before = before(steps);
     let mut found = BTreeSet::new();
     for user in steps.iter().zip(effects) {
         for other in steps.iter().zip(effects) {
-            for slot in unsafe_slots(user, other, &before) {
+            for slot in unsafe_slots(user, other, &before, runner) {
                 found.insert(format!("{} and {}: {slot}", user.0.id, other.0.id));
             }
         }
@@ -211,7 +254,8 @@ fn every_bin_a_step_runs_is_safe_from_the_steps_beside_it() {
         "the guard cannot read:\n{}",
         errors.join("\n")
     );
-    let found = findings(&steps, &effects);
+    let runner = macos_runner(&live.root);
+    let found = findings(&steps, &effects, runner);
     assert!(
         found.is_empty(),
         "steps that can replace or remove a bin another step runs, with no shared `resource=`:\n{}",
