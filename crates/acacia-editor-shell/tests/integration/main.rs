@@ -4,12 +4,9 @@
 //! camera, and asserts the offscreen FrameTarget readback reflects it: an empty
 //! renderer draws the editor grid, missing mesh references stay unresolved, the
 //! editor camera still drives the frame, and resizing changes the readback
-//! dimensions. Lives in the shell crate (which depends on the render stack) and
-//! shares `src/viewport.rs` via `#[path]`. Skips when no GPU adapter is
-//! available.
+//! dimensions. Drives the renderer of `acacia_editor_host::viewport`. Skips
+//! when no GPU adapter is available.
 
-// The binary drives the full camera (pan/look/fly/frame via input callbacks);
-// this test only exercises orbit/zoom, so allow the rest to read as unused here.
 use acacia_editor_host::viewport;
 
 use acacia_node::NodeFile;
