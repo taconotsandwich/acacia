@@ -14,8 +14,6 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     ("acacia-editor-runtime", "scripted_play"),
     // Holds its staged payload paths as process state.
     ("acacia-editor-runtime", "editor_play_native_payload"),
-    // Deferred opt-in GUI probe (deferred_targets.tsv).
-    ("acacia-editor-app", "normal_close"),
     // Blocks managed-play service starts for the whole process.
     ("acacia-net", "managed_play_admission"),
     // Each starts CoreCLR once per process with its own runtimeconfig;
