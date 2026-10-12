@@ -160,7 +160,7 @@ fn popup_and_field(
 #[test]
 fn flags_picker_keeps_open_for_multiple_edits_and_escape_preserves_undo() {
     let (mut app, thread, entity) = fixture();
-    attach(&thread, "Layers");
+    attach(&thread, "RenderLayers");
     settle(&mut app);
     let before = thread.handle().read().snapshot.nodes.clone();
     let row = open_field(&mut app, &thread, entity, "flags");
@@ -274,7 +274,7 @@ fn enum_picker_keyboard_navigation_commits_only_on_enter_and_clickaway_cancels()
 #[test]
 fn document_reload_discards_the_picker_and_restores_inspector_controls() {
     let (mut app, thread, entity) = fixture();
-    attach(&thread, "Layers");
+    attach(&thread, "RenderLayers");
     settle(&mut app);
     open_field(&mut app, &thread, entity, "flags");
     let before = thread.handle().read().snapshot.nodes.clone();

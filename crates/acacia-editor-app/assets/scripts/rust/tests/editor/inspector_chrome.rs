@@ -224,14 +224,14 @@ fn component_picker_search_attaches_the_chosen_component_and_closes_on_selection
                 .unwrap(),
         )
     };
-    type_field(&mut app, entity, &source, "Layers");
+    type_field(&mut app, entity, &source, "RenderLayers");
     let option = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         document
             .collection_item_handle(
                 document.element_handle("component-options").unwrap(),
-                &acacia_ui::UiSelectionKey::Text("Component\nLayers".into()),
+                &acacia_ui::UiSelectionKey::Text("Component\nRenderLayers".into()),
                 "component-option",
             )
             .unwrap()
@@ -246,7 +246,7 @@ fn component_picker_search_attaches_the_chosen_component_and_closes_on_selection
         .find(|node| node.id == snapshot.selected_node_id)
         .unwrap()
         .components
-        .contains_key("Layers"));
+        .contains_key("RenderLayers"));
     thread.handle().command(|session| session.undo()).unwrap();
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     settle(&mut app);
@@ -269,13 +269,13 @@ fn a_secondary_press_raises_the_component_menu_from_the_title_only() {
     let id = node(&thread);
     thread
         .handle()
-        .command(move |session| session.attach_component_to_node(&id, "Layers"))
+        .command(move |session| session.attach_component_to_node(&id, "RenderLayers"))
         .unwrap();
     settle(&mut app);
     let rows = fields::panel(&thread).rows;
     let index = rows
         .iter()
-        .position(|row| row.component == "Layers" && row.editor_kind == "section-header")
+        .position(|row| row.component == "RenderLayers" && row.editor_kind == "section-header")
         .unwrap();
     fields::scroll(&mut app, entity, index as f32 * 26.0);
     let header = rows[index].clone();
