@@ -1,12 +1,21 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 use syn::{
-    ext::IdentExt, punctuated::Punctuated, AttrStyle, Attribute, Expr, Item, ItemMod, Lit, Meta,
-    MetaList, MetaNameValue, Token,
+    ext::IdentExt, punctuated::Punctuated, AttrStyle, Attribute, Expr, Item, Lit, Meta, MetaList,
+    MetaNameValue, Token,
 };
+
+use super::module_files::{DeclaredModule, ModuleContext};
+use module_tests::module_tests;
+pub(crate) use module_tests::GatedModule;
+#[cfg(test)]
+pub(crate) use module_tests::ModuleTest;
+
+#[path = "module_tests.rs"]
+mod module_tests;
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum FeaturePredicate {
@@ -54,17 +63,18 @@ impl FeaturePredicate {
         })
     }
 
-    /// The feature gates of the top-level `mod` items of the crate root at
-    /// `path`, by module name: each item's outer `cfg`s, projected and
-    /// checked as the root's own gate is. A module whose `cfg`s project to
-    /// no feature predicate is absent. A `cfg` in the module's own file or
-    /// block, or one a `cfg_attr` introduces, is rejected: the gate belongs
-    /// on the `mod` item.
+    /// The feature-gated top-level `mod` items of the crate root at `path`,
+    /// by module name: each item's outer `cfg`s, projected and checked as
+    /// the root's own gate is, and the tests it holds. A module whose `cfg`s
+    /// project to no feature predicate is absent. A `cfg` in the module's own
+    /// file or block, or one a `cfg_attr` introduces, is rejected: the gate
+    /// belongs on the `mod` item.
     pub(super) fn load_module_gates(
         path: &Path,
         available_features: &BTreeSet<String>,
-    ) -> Result<BTreeMap<String, Self>, String> {
+    ) -> Result<BTreeMap<String, GatedModule>, String> {
         let file = parse_source(path)?;
+        let context = ModuleContext::mod_rs(path);
         let mut gates = BTreeMap::new();
         let mut names = BTreeSet::new();
         for item in &file.items {
@@ -78,24 +88,34 @@ impl FeaturePredicate {
                     path.display()
                 ));
             }
-            if module.content.is_some() {
-                reject_inner_gates(&module.attrs, path, &name)?;
-            } else {
-                let module_path = module_file(module, path, &name)?;
-                reject_inner_gates(&parse_source(&module_path)?.attrs, &module_path, &name)?;
+            let declaration = context.declare(module, Path::is_file).map_err(|error| {
+                format!("parse Cargo target source {}: {error}", path.display())
+            })?;
+            match declaration.module {
+                DeclaredModule::Inline(_) => reject_inner_gates(&module.attrs, path, &name)?,
+                DeclaredModule::File(module_path, _) => {
+                    reject_inner_gates(&parse_source(&module_path)?.attrs, &module_path, &name)?
+                }
             }
             let outer = module.attrs.iter().filter(|attribute| !is_inner(attribute));
             let Some(predicate) = attribute_gate(outer, path, &format!("module `{name}`"))? else {
                 continue;
             };
-            let unknown = undeclared_features(&predicate, available_features);
-            if !unknown.is_empty() {
-                return Err(format!(
-                    "Cargo target source {} module `{name}` references undeclared package features {unknown:?}",
-                    path.display()
-                ));
+            let tests = module_tests(path, module)?;
+            for gate in [Some(&predicate)]
+                .into_iter()
+                .chain(tests.iter().map(|test| test.gate.as_ref()))
+                .flatten()
+            {
+                let unknown = undeclared_features(gate, available_features);
+                if !unknown.is_empty() {
+                    return Err(format!(
+                        "Cargo target source {} module `{name}` references undeclared package features {unknown:?}",
+                        path.display()
+                    ));
+                }
             }
-            gates.insert(name, predicate);
+            gates.insert(name, GatedModule { predicate, tests });
         }
         Ok(gates)
     }
@@ -270,40 +290,6 @@ fn reject_inner_gates(attributes: &[Attribute], path: &Path, name: &str) -> Resu
         }
     }
     Ok(())
-}
-
-/// The file of the declared module `name` of the crate root at `root`, as
-/// rustc finds it: its `#[path]`, relative to the root's directory, else
-/// `name.rs`, else `name/mod.rs`.
-fn module_file(module: &ItemMod, root: &Path, name: &str) -> Result<PathBuf, String> {
-    let directory = root
-        .parent()
-        .expect("a Cargo target source has a parent directory");
-    let Some(attribute) = module
-        .attrs
-        .iter()
-        .find(|attribute| attribute.path().is_ident("path"))
-    else {
-        let file = directory.join(format!("{name}.rs"));
-        return Ok(if file.is_file() {
-            file
-        } else {
-            directory.join(name).join("mod.rs")
-        });
-    };
-    if let Meta::NameValue(MetaNameValue {
-        value: Expr::Lit(literal),
-        ..
-    }) = &attribute.meta
-    {
-        if let Lit::Str(file) = &literal.lit {
-            return Ok(directory.join(file.value()));
-        }
-    }
-    Err(format!(
-        "parse Cargo target source {}: module `{name}` `path` must be a string literal",
-        root.display()
-    ))
 }
 
 fn undeclared_features(

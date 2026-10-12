@@ -14,13 +14,13 @@ fn parse(source: &str, features: &[&str]) -> Result<Option<FeaturePredicate>, St
     .map(|gate| gate.predicate)
 }
 
-/// The canonical module gates of the root `source`, written beside `files`;
-/// an error names the temporary directory `<dir>`.
-fn module_gates(
+/// The gated modules of the root `source`, written beside `files`; an error
+/// names the temporary directory `<dir>`.
+fn gated_modules(
     source: &str,
     files: &[(&str, &str)],
     features: &[&str],
-) -> Result<BTreeMap<String, String>, String> {
+) -> Result<BTreeMap<String, GatedModule>, String> {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("target.rs");
     std::fs::write(&path, source).unwrap();
@@ -36,13 +36,40 @@ fn module_gates(
             .map(|feature| (*feature).to_owned())
             .collect(),
     )
-    .map(|gates| {
+    .map_err(|error| error.replace(&directory.path().display().to_string(), "<dir>"))
+}
+
+/// The canonical gates of [`gated_modules`].
+fn module_gates(
+    source: &str,
+    files: &[(&str, &str)],
+    features: &[&str],
+) -> Result<BTreeMap<String, String>, String> {
+    gated_modules(source, files, features).map(|gates| {
         gates
             .into_iter()
-            .map(|(module, predicate)| (module, predicate.canonical()))
+            .map(|(name, module)| (name, module.predicate.canonical()))
             .collect()
     })
-    .map_err(|error| error.replace(&directory.path().display().to_string(), "<dir>"))
+}
+
+/// The tests of the module `gated` of `source`, each as its name, canonical
+/// nested gate and whether it is ignored.
+fn gated_tests(
+    source: &str,
+    files: &[(&str, &str)],
+) -> Result<Vec<(String, Option<String>, bool)>, String> {
+    let mut modules = gated_modules(source, files, &["fbx", "mesh", "obj"])?;
+    Ok(modules
+        .remove("gated")
+        .expect("module `gated`")
+        .tests
+        .into_iter()
+        .map(|test| {
+            let gate = test.gate.map(|gate| gate.canonical());
+            (test.name, gate, test.ignored)
+        })
+        .collect())
 }
 
 #[test]
@@ -155,11 +182,7 @@ mod ungated;
 #[cfg(feature = "mesh")]
 mod gated;
 #[cfg(all(feature = "mesh", not(feature = "animation"), any(feature = "obj", feature = "fbx")))]
-mod composite {
-    #[cfg(feature = "missing")]
-    #[test]
-    fn item_cfgs_inside_a_module_are_not_modeled() {}
-}
+mod composite {}
 #[cfg(feature = "mesh")]
 #[cfg(not(feature = "animation"))]
 mod stacked {}
@@ -172,7 +195,7 @@ mod always {}
 "#,
         &[
             ("ungated.rs", ""),
-            ("gated.rs", "#[cfg(feature = \"missing\")]\nmod nested {}\n"),
+            ("gated.rs", "#[cfg(feature = \"obj\")]\nmod nested {}\n"),
         ],
         &["animation", "fbx", "mesh", "obj"],
     )
@@ -264,5 +287,112 @@ fn module_gates_reject_an_inner_cfg_in_the_module_file_rustc_reads() {
             module_gates(source, files, &["dynamic", "mesh"]).unwrap_err(),
             expected
         );
+    }
+}
+
+#[test]
+fn module_tests_are_named_as_libtest_names_them_with_their_nested_gates() {
+    let tests = gated_tests(
+        r#"
+#[cfg(feature = "mesh")]
+mod gated {
+    #[test]
+    fn plain() {}
+    #[test]
+    #[ignore = "slow"]
+    fn ignored() {}
+    #[cfg(feature = "obj")]
+    #[test]
+    fn nested_gate() {}
+    fn helper() {
+        #[test]
+        fn inside_a_body() {}
+    }
+    #[tokio::test]
+    async fn runtime() {}
+    #[cfg(feature = "fbx")]
+    mod inner {
+        #[cfg(not(feature = "obj"))]
+        #[test]
+        fn deep() {}
+    }
+    mod file;
+    macro_rules! define { () => {}; }
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(4))]
+        #[test]
+        #[ignore]
+        fn generated(value in 0..4u8, other: u8) { assert!(value < 4); }
+        fn helper_case(value in 0..4u8) {}
+    }
+    #[cfg(feature = "obj")]
+    include!("parts.rs");
+}
+"#,
+        &[
+            (
+                "gated/file.rs",
+                "#![cfg(feature = \"obj\")]\n#[test]\nfn in_file() {}\n",
+            ),
+            ("parts.rs", "#[test]\nfn spliced() {}\n"),
+        ],
+    )
+    .unwrap();
+    let expected = [
+        ("gated::plain", None, false),
+        ("gated::ignored", None, true),
+        ("gated::nested_gate", Some("+obj"), false),
+        ("gated::runtime", None, false),
+        ("gated::inner::deep", Some("all(+fbx,-obj)"), false),
+        ("gated::file::in_file", Some("+obj"), false),
+        ("gated::generated", None, true),
+        ("gated::spliced", Some("+obj"), false),
+    ]
+    .map(|(name, gate, ignored)| (name.to_owned(), gate.map(str::to_owned), ignored));
+    assert_eq!(tests, expected);
+}
+
+#[test]
+fn module_tests_reject_what_the_walk_cannot_name() {
+    for (body, expected) in [
+        (
+            "thread_local! { static VALUE: u8 = 0; }",
+            "parse Cargo target source <dir>/target.rs: macro `thread_local!` in module `gated` may expand to tests or modules, which cannot be modeled",
+        ),
+        (
+            "wrapped! { mod hidden; }",
+            "parse Cargo target source <dir>/target.rs: macro `wrapped!` in module `gated` wraps an out-of-line module, which cannot be resolved",
+        ),
+        (
+            "#[cfg_attr(feature = \"obj\", ignore)]\n#[test]\nfn maybe_ignored() {}",
+            "parse Cargo target source <dir>/target.rs: function `gated::maybe_ignored` `cfg_attr` that sets `ignore` is not modeled",
+        ),
+        (
+            "#[cfg_attr(all(), cfg_attr(feature = \"obj\", tokio::test))]\nasync fn maybe_test() {}",
+            "parse Cargo target source <dir>/target.rs: function `gated::maybe_test` `cfg_attr` that sets `test` is not modeled",
+        ),
+        (
+            "#[cfg_attr(feature = \"obj\", cfg(feature = \"fbx\"))]\n#[test]\nfn maybe_gated() {}",
+            "parse Cargo target source <dir>/target.rs: function `gated::maybe_gated` `cfg_attr` that introduces `cfg` is not modeled",
+        ),
+        (
+            "#[test_case(1)]\nfn generated(value: u8) {}",
+            "parse Cargo target source <dir>/target.rs: function `gated::generated` attribute `test_case` may generate tests, which cannot be modeled",
+        ),
+        (
+            "#[cfg_attr(feature = \"obj\", path = \"other.rs\")]\nmod moved;",
+            "parse Cargo target source <dir>/target.rs: `mod moved` takes its path from cfg_attr, which cannot be resolved",
+        ),
+        (
+            "mod missing;",
+            "parse Cargo target source <dir>/target.rs: `mod missing;` resolves to neither of <dir>/gated/missing.rs and <dir>/gated/missing/mod.rs",
+        ),
+        (
+            "#[cfg(feature = \"missing\")]\n#[test]\nfn undeclared() {}",
+            "Cargo target source <dir>/target.rs module `gated` references undeclared package features [\"missing\"]",
+        ),
+    ] {
+        let source = format!("#[cfg(feature = \"mesh\")]\nmod gated {{\n{body}\n}}\n");
+        assert_eq!(gated_tests(&source, &[]).unwrap_err(), expected, "{body}");
     }
 }

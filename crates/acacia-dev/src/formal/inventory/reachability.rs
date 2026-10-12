@@ -49,18 +49,23 @@ pub(super) fn feature_configurations(
                     reachable,
                 )?);
             }
-            for (module, predicate) in &target.module_feature_gates {
-                if predicate.is_implied_by_required_features(&target.required_features) {
+            for (name, module) in &target.module_feature_gates {
+                // A module without tests has nothing to run.
+                if module.tests.is_empty()
+                    || module
+                        .predicate
+                        .is_implied_by_required_features(&target.required_features)
+                {
                     continue;
                 }
                 let reachable = reaches.iter().any(|reach| {
                     reach.reaches(package_name, target)
-                        && reaches_module(&reach.selection, &reach.enabled, module, predicate)
+                        && reaches_module(&reach.selection, &reach.enabled, module)
                 });
                 configurations.push(configuration(
                     package_name,
                     target,
-                    format!("module={module};source={}", predicate.canonical()),
+                    format!("module={name};source={}", module.predicate.canonical()),
                     reachable,
                 )?);
             }

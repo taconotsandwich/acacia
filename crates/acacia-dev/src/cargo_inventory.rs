@@ -10,10 +10,11 @@ use crate::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
 
 #[path = "cargo_inventory/feature_gate.rs"]
 mod feature_gate;
-#[cfg(test)]
 #[path = "cargo_inventory/module_files.rs"]
 mod module_files;
-pub(crate) use feature_gate::FeaturePredicate;
+#[cfg(test)]
+pub(crate) use feature_gate::ModuleTest;
+pub(crate) use feature_gate::{FeaturePredicate, GatedModule};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum InventoryKind {
@@ -34,9 +35,9 @@ pub(crate) struct InventoryTarget {
     pub(crate) kind: InventoryKind,
     pub(crate) required_features: BTreeSet<String>,
     pub(crate) source_feature_gate: Option<FeaturePredicate>,
-    /// The feature gates of a libtest integration test's top-level modules,
-    /// by module name; empty for every other kind.
-    pub(crate) module_feature_gates: BTreeMap<String, FeaturePredicate>,
+    /// The feature-gated top-level modules of a libtest integration test,
+    /// with their tests, by module name; empty for every other kind.
+    pub(crate) module_feature_gates: BTreeMap<String, GatedModule>,
     pub(crate) tested_by_default: bool,
     pub(crate) benched_by_default: bool,
     pub(crate) uses_libtest_harness: bool,

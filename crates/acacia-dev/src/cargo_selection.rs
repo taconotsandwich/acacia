@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::cargo_inventory::{
-    CargoInventory, FeaturePredicate, InventoryKind, InventoryPackage, InventoryTarget,
+    CargoInventory, GatedModule, InventoryKind, InventoryPackage, InventoryTarget,
 };
 
 #[path = "cargo_selection/command.rs"]
@@ -157,24 +157,41 @@ pub(crate) fn default_executing_targets(
 }
 
 /// Whether a step that executes an integration target, with `selection`
-/// and the `enabled` features, runs that target's module `module` gated on
-/// `predicate`: the features build it, the step has no filter or one that
-/// starts with `module::`, and, unless `--exact`, no skip is a substring of
-/// `module::`. A filter that only might match the module does not count.
+/// and the `enabled` features, runs a test of its gated module `module`:
+/// the features build the module and the test, the step's ignored mode
+/// runs the test, and its filters select the test as libtest does.
 pub(crate) fn reaches_module(
     selection: &CommandSelection<'_>,
     enabled: &BTreeSet<String>,
-    module: &str,
-    predicate: &FeaturePredicate,
+    module: &GatedModule,
 ) -> bool {
-    let prefix = format!("{module}::");
-    predicate.matches(enabled)
-        && (selection.filters.is_empty()
-            || selection
-                .filters
-                .iter()
-                .any(|filter| filter.starts_with(&prefix)))
-        && (selection.exact || !selection.skips.iter().any(|skip| prefix.contains(skip)))
+    module.predicate.matches(enabled)
+        && module.tests.iter().any(|test| {
+            test.gate
+                .as_ref()
+                .is_none_or(|predicate| predicate.matches(enabled))
+                && if selection.ignored_only {
+                    test.ignored
+                } else {
+                    selection.include_ignored || !test.ignored
+                }
+                && selects_test(selection, &test.name)
+        })
+}
+
+/// Whether libtest runs the test `name` under the filters and skips of
+/// `selection`: a filter or skip matches a name it is a substring of, or,
+/// with `--exact`, the name it equals.
+pub(crate) fn selects_test(selection: &CommandSelection<'_>, name: &str) -> bool {
+    let matches = |pattern: &&str| {
+        if selection.exact {
+            name == *pattern
+        } else {
+            name.contains(*pattern)
+        }
+    };
+    (selection.filters.is_empty() || selection.filters.iter().any(matches))
+        && !selection.skips.iter().any(matches)
 }
 
 pub(crate) fn explicitly_selected_targets(

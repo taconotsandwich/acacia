@@ -1,6 +1,8 @@
 use super::*;
 use crate::cargo_inventory::{FeaturePredicate, InventoryKind};
-use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_target, fixture_test};
+use crate::step_catalog::tests::{
+    catalog_step, fixture_inventory, fixture_target, fixture_test, gated_module,
+};
 
 /// Package `fixture`: a library, an example, and a custom-harness test gated
 /// on feature `gated`.
@@ -242,7 +244,10 @@ fn a_filter_cannot_select_a_module_the_enabled_features_compile_out() {
     let mut suite = fixture_target("suite", "test", InventoryKind::IntegrationTest);
     suite.module_feature_gates = BTreeMap::from([(
         "gated_module".to_owned(),
-        FeaturePredicate::Feature("gated".to_owned()),
+        gated_module(
+            "gated_module",
+            FeaturePredicate::Feature("gated".to_owned()),
+        ),
     )]);
     let inventory = fixture_inventory(vec![suite]);
     let classified = |features: &[&str]| {

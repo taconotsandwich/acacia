@@ -234,15 +234,25 @@ fn every_discovered_gpu_source_has_one_required_step() {
             let enabled =
                 crate::cargo_selection::enabled_features(package, metadata, &selection.cargo)
                     .expect("a classified cargo test command's features resolve");
-            let ungated = crate::cargo_inventory::FeaturePredicate::All(Vec::new());
-            let gate = metadata
+            let gated = metadata
                 .targets
                 .iter()
                 .find(|target| target.name == "integration")
-                .and_then(|target| target.module_feature_gates.get(module))
-                .unwrap_or(&ungated);
+                .and_then(|target| target.module_feature_gates.get(module));
+            let prefix = format!("{module}::");
+            // The tests of an ungated module are not modeled: its filter
+            // names it.
+            let reached = gated.map_or_else(
+                || {
+                    selection
+                        .filters
+                        .iter()
+                        .any(|filter| filter.starts_with(&prefix))
+                },
+                |gated| crate::cargo_selection::reaches_module(&selection, &enabled, gated),
+            );
             assert!(
-                crate::cargo_selection::reaches_module(&selection, &enabled, module, gate),
+                reached,
                 "{source} maps to {id}, which does not reach module {module}"
             );
         }

@@ -11,21 +11,16 @@ use syn::{
     Attribute, Expr, ExprLit, ItemMod, Lit, Macro, Meta, MetaNameValue, Token,
 };
 
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-enum Ownership {
-    /// A module; `Some(name)` is a non-mod-rs file `name.rs`, whose
-    /// submodules live in `<dir>/<name>/`.
-    Owned(Option<String>),
-    /// A block, where a `mod` item loads a file only through `#[path]`.
-    Block,
-}
-
 /// The directory the items of a module, or of a block inside one, resolve
 /// `mod` and `#[path]` against.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) struct ModuleContext {
     dir: PathBuf,
-    ownership: Ownership,
+    /// `Some(name)` in a non-mod-rs file `name.rs`, whose submodules live in
+    /// `<dir>/<name>/`.
+    relative: Option<String>,
+    /// In a block, where a `mod` item loads a file only through `#[path]`.
+    in_block: bool,
 }
 
 pub(crate) enum DeclaredModule {
@@ -35,9 +30,10 @@ pub(crate) enum DeclaredModule {
     File(PathBuf, ModuleContext),
 }
 
-/// A `mod` item resolved in its context, with its `#[path]` literal and
-/// what that literal resolves to when it has one.
+/// A `mod` item resolved in its context.
 pub(crate) struct Declaration {
+    /// Its `#[path]` literal and what that resolves to.
+    #[cfg(test)]
     pub(crate) path: Option<(String, PathBuf)>,
     pub(crate) module: DeclaredModule,
 }
@@ -46,21 +42,24 @@ impl ModuleContext {
     /// The context of a mod-rs file: a crate root, a `mod.rs`, a file a
     /// `#[path]` loads, or a file an `include!` splices.
     pub(crate) fn mod_rs(file: &Path) -> Self {
-        Self::file(file, Ownership::Owned(None))
+        Self::file(file, None)
     }
 
-    fn file(file: &Path, ownership: Ownership) -> Self {
+    fn file(file: &Path, relative: Option<String>) -> Self {
         Self {
             dir: file.parent().unwrap_or(Path::new("")).to_path_buf(),
-            ownership,
+            relative,
+            in_block: false,
         }
     }
 
     /// The context of a block inside this module.
+    #[cfg(test)]
     pub(crate) fn block(&self) -> Self {
         Self {
             dir: self.dir.clone(),
-            ownership: Ownership::Block,
+            relative: None,
+            in_block: true,
         }
     }
 
@@ -88,19 +87,18 @@ impl ModuleContext {
             // An inline module's `#[path]` names its directory.
             (Some(_), Some(dir)) => DeclaredModule::Inline(Self {
                 dir,
-                ownership: Ownership::Owned(None),
+                relative: None,
+                in_block: false,
             }),
             (Some(_), None) => {
                 let mut dir = self.dir.clone();
-                let ownership = match &self.ownership {
-                    Ownership::Owned(relative) => {
-                        dir.extend(relative);
-                        Ownership::Owned(None)
-                    }
-                    Ownership::Block => Ownership::Block,
-                };
+                dir.extend(&self.relative);
                 dir.push(&name);
-                DeclaredModule::Inline(Self { dir, ownership })
+                DeclaredModule::Inline(Self {
+                    dir,
+                    relative: None,
+                    in_block: self.in_block,
+                })
             }
             (None, Some(file)) => {
                 let context = Self::mod_rs(&file);
@@ -108,7 +106,11 @@ impl ModuleContext {
             }
             (None, None) => self.default_file(&name, exists)?,
         };
-        Ok(Declaration { path, module })
+        Ok(Declaration {
+            #[cfg(test)]
+            path,
+            module,
+        })
     }
 
     /// The file rustc loads for `mod name;` without `#[path]`.
@@ -117,19 +119,18 @@ impl ModuleContext {
         name: &str,
         exists: impl Fn(&Path) -> bool,
     ) -> Result<DeclaredModule, String> {
-        let Ownership::Owned(relative) = &self.ownership else {
+        if self.in_block {
             return Err(format!(
                 "`mod {name};` inside a block loads no file without #[path]"
             ));
-        };
-        let dir = relative
-            .as_ref()
-            .map_or(self.dir.clone(), |relative| self.dir.join(relative));
+        }
+        let mut dir = self.dir.clone();
+        dir.extend(&self.relative);
         let flat = dir.join(format!("{name}.rs"));
         let nested = dir.join(name).join("mod.rs");
         match (exists(&flat), exists(&nested)) {
             (true, false) => {
-                let context = Self::file(&flat, Ownership::Owned(Some(name.to_owned())));
+                let context = Self::file(&flat, Some(name.to_owned()));
                 Ok(DeclaredModule::File(flat, context))
             }
             (false, true) => {

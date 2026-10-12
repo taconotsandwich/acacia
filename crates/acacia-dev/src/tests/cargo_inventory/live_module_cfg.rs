@@ -12,12 +12,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 target
                     .module_feature_gates
                     .iter()
-                    .map(move |(module, predicate)| {
+                    .map(move |(name, module)| {
                         (
                             package.as_str(),
                             target.name.as_str(),
-                            module.as_str(),
-                            predicate.canonical(),
+                            name.as_str(),
+                            module.predicate.canonical(),
                         )
                     })
             })
@@ -475,7 +475,8 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
         .iter()
         .find(|target| target.name == "integration")
         .expect("acacia-import integration target")
-        .module_feature_gates["model_dirty_tracking"];
+        .module_feature_gates["model_dirty_tracking"]
+        .predicate;
     assert_eq!(
         model_dirty.canonical(),
         "all(+import-worker-fixtures,any(+acacia-import-obj,all(+acacia-animation3d,+acacia-import-gltf)))"

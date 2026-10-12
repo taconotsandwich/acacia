@@ -1,7 +1,9 @@
 use serde_json::{json, Value};
 
 use super::*;
-use crate::cargo_inventory::{InventoryKind, InventoryPackage, InventoryTarget};
+use crate::cargo_inventory::{
+    FeaturePredicate, GatedModule, InventoryKind, InventoryPackage, InventoryTarget, ModuleTest,
+};
 
 #[path = "bin_uplift.rs"]
 mod bin_uplift;
@@ -59,6 +61,19 @@ pub(crate) fn fixture_target(
         source_feature_gate: None,
         module_feature_gates: BTreeMap::new(),
         doctest: false,
+    }
+}
+
+/// The module `name`, gated on `predicate`, holding one unignored test
+/// `<name>::case`.
+pub(crate) fn gated_module(name: &str, predicate: FeaturePredicate) -> GatedModule {
+    GatedModule {
+        predicate,
+        tests: vec![ModuleTest {
+            name: format!("{name}::case"),
+            gate: None,
+            ignored: false,
+        }],
     }
 }
 

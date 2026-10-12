@@ -172,20 +172,20 @@ fn reached_modules(
     let mut modules = BTreeSet::new();
     let mut errors = Vec::new();
     for target in executed {
-        for (module, predicate) in &target.module_feature_gates {
-            if reaches_module(selection, enabled, module, predicate) {
-                modules.insert((target.name.clone(), module.clone()));
-            } else if !predicate.matches(enabled) {
-                let prefix = format!("{module}::");
+        for (name, module) in &target.module_feature_gates {
+            if reaches_module(selection, enabled, module) {
+                modules.insert((target.name.clone(), name.clone()));
+            } else if !module.predicate.matches(enabled) {
+                let prefix = format!("{name}::");
                 for filter in selection
                     .filters
                     .iter()
                     .filter(|filter| filter.starts_with(&prefix))
                 {
                     errors.push(format!(
-                        "suite test:{} module `{module}` selected by filter `{filter}` is disabled by source feature cfg `{}`, enabled features are {enabled:?}",
+                        "suite test:{} module `{name}` selected by filter `{filter}` is disabled by source feature cfg `{}`, enabled features are {enabled:?}",
                         target.name,
-                        predicate.canonical()
+                        module.predicate.canonical()
                     ));
                 }
             }

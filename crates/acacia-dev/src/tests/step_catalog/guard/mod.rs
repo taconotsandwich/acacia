@@ -2,7 +2,9 @@ use super::*;
 use crate::cargo_inventory::{FeaturePredicate, InventoryKind, InventoryPackage};
 use crate::step_catalog::live_catalog_steps;
 use crate::step_catalog::omissions::{target_omissions, validate_deferred_target_ledger_text};
-use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_target, fixture_test};
+use crate::step_catalog::tests::{
+    catalog_step, fixture_inventory, fixture_target, fixture_test, gated_module,
+};
 
 fn live_inventory() -> CargoInventory {
     CargoInventory::workspace(&crate::workspace_root().expect("workspace root"))
@@ -139,7 +141,7 @@ fn assert_inverse_module_gate(
         metadata_target
             .module_feature_gates
             .get(module)
-            .map(FeaturePredicate::canonical)
+            .map(|module| module.predicate.canonical())
             .as_deref(),
         Some(expected_gate)
     );
@@ -389,7 +391,10 @@ fn gated_module_inventory() -> CargoInventory {
     let mut suite = fixture_target("suite", "test", InventoryKind::IntegrationTest);
     suite.module_feature_gates = BTreeMap::from([(
         "gated_module".to_owned(),
-        FeaturePredicate::Feature("gated".to_owned()),
+        gated_module(
+            "gated_module",
+            FeaturePredicate::Feature("gated".to_owned()),
+        ),
     )]);
     fixture_inventory(vec![
         fixture_target("fixture", "lib", InventoryKind::Library),
@@ -422,9 +427,13 @@ fn every_gated_module_of_an_executed_suite_must_be_reached() {
         &[&[]],
         // A step that only builds the suite does not run it.
         &[&[], &["--features", "gated", "--no-run"]],
-        // A filter reaches the module only if it starts with `gated_module::`.
-        &[&["--features", "gated", "--", "gated_module"]],
+        // A filter selects the tests whose names contain it, and a test name
+        // does not hold its target's.
         &[&["--features", "gated", "--", "suite::gated_module::"]],
+        // With `--exact`, a filter selects the test it names.
+        &[&["--features", "gated", "--", "--exact", "gated_module::"]],
+        // `--ignored` runs only the ignored tests.
+        &[&["--features", "gated", "--", "--ignored"]],
         // Without `--exact`, a skip excludes every test path containing it.
         &[&["--features", "gated", "--", "--skip", "gated"]],
     ];
@@ -443,6 +452,9 @@ fn every_gated_module_of_an_executed_suite_must_be_reached() {
             &["--features", "gated", "--", "other::", "gated_module::case"],
         ],
         &[&["--features", "gated", "--", "--skip", "gated", "--exact"]],
+        &[&["--features", "gated", "--", "gated_module"]],
+        &[&["--features", "gated", "--", "--exact", "gated_module::case"]],
+        &[&["--features", "gated", "--", "--include-ignored"]],
     ];
     for commands in reached {
         assert_eq!(module_check(commands), Ok(()), "{commands:?}");

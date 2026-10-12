@@ -44,11 +44,11 @@ pub(crate) fn validate(inventory: &CargoInventory, steps: &[CatalogStep]) -> Res
     }
 }
 
-/// Every gated module of every integration target a test-bearing step
-/// executes is run by one of them; the error lists the others as sorted
-/// `package test:target module m (predicate)` labels. It is checked once
-/// the ledger check passes, when the targets no step executes are exactly
-/// the deferred ones, so a deferred target is exempt.
+/// Every gated module with tests of every integration target a
+/// test-bearing step executes is run by one of them; the error lists the
+/// others as sorted `package test:target module m (predicate)` labels. It
+/// is checked once the ledger check passes, when the targets no step
+/// executes are exactly the deferred ones, so a deferred target is exempt.
 fn module_coverage(
     inventory: &CargoInventory,
     tests: &BTreeMap<&str, CargoTest>,
@@ -71,13 +71,15 @@ fn module_coverage(
             {
                 continue;
             }
-            for (module, predicate) in &target.module_feature_gates {
-                if !reached.contains(&(&test.package, &target.name, module)) {
+            for (name, module) in &target.module_feature_gates {
+                if !module.tests.is_empty()
+                    && !reached.contains(&(&test.package, &target.name, name))
+                {
                     unreached.insert(format!(
-                        "{} test:{} module {module} ({})",
+                        "{} test:{} module {name} ({})",
                         test.package,
                         target.name,
-                        predicate.canonical()
+                        module.predicate.canonical()
                     ));
                 }
             }

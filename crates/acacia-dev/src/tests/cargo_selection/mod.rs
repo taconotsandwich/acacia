@@ -296,3 +296,50 @@ fn a_custom_harness_is_selected_by_its_exact_test_target() {
         assert!(!selects_custom_harness(&inventory, args), "{args:?}");
     }
 }
+
+#[test]
+fn a_gated_module_is_reached_only_through_a_test_the_step_runs() {
+    use crate::cargo_inventory::{FeaturePredicate, ModuleTest};
+
+    let feature = |name: &str| FeaturePredicate::Feature(name.to_owned());
+    let test = |name: &str, gate: Option<FeaturePredicate>, ignored| ModuleTest {
+        name: name.to_owned(),
+        gate,
+        ignored,
+    };
+    let module = GatedModule {
+        predicate: feature("mesh"),
+        tests: vec![
+            test("gated::plain", None, false),
+            test("gated::slow", None, true),
+            test("gated::obj_only", Some(feature("obj")), false),
+        ],
+    };
+    let enabled = BTreeSet::from(["mesh".to_owned()]);
+    for (args, reached) in [
+        (&["test"][..], true),
+        (&["test", "gated::plain"], true),
+        (&["test", "--", "--exact", "gated::plain"], true),
+        (&["test", "--", "--exact", "gated::"], false),
+        (&["test", "--", "--exact", "gated::slow"], false),
+        (&["test", "--", "--ignored"], true),
+        (&["test", "--", "--ignored", "gated::plain"], false),
+        (
+            &["test", "--", "--include-ignored", "--exact", "gated::slow"],
+            true,
+        ),
+        (&["test", "--", "obj_only"], false),
+        (&["test", "--", "gated", "--skip", "plain"], false),
+        (&["test", "--", "--exact", "--skip", "gated::"], true),
+        (&["test", "--", "other"], false),
+    ] {
+        let selection = command_selection(args).unwrap();
+        assert_eq!(
+            reaches_module(&selection, &enabled, &module),
+            reached,
+            "{args:?}"
+        );
+    }
+    let selection = command_selection(&["test"]).unwrap();
+    assert!(!reaches_module(&selection, &BTreeSet::new(), &module));
+}
