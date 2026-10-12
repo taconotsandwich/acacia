@@ -13,7 +13,12 @@ func waitFor(_ message: String, probe: UnsafeMutableRawPointer? = nil, _ conditi
     while true {
         if let probe { audio_probe_update(probe) }
         if condition() { return }
-        try require(Date() < deadline, message)
+        if Date() >= deadline {
+            if let probe {
+                print("Timeout: state=\(audio_probe_state(probe)), samples=\(audio_probe_samples(probe)), paused=\(audio_probe_paused(probe, -1)), alive=\(audio_probe_alive(probe))")
+            }
+            throw CheckFailure(message: message)
+        }
         Thread.sleep(forTimeInterval: 0.01)
     }
 }
@@ -28,7 +33,10 @@ func interrupt(_ began: Bool, resume: Bool = false) {
 
 func route(_ reason: AVAudioSession.RouteChangeReason) {
     NotificationCenter.default.post(name: AVAudioSession.routeChangeNotification,
-        object: AVAudioSession.sharedInstance(), userInfo: [AVAudioSessionRouteChangeReasonKey: reason.rawValue])
+        object: AVAudioSession.sharedInstance(), userInfo: [
+            AVAudioSessionRouteChangeReasonKey: reason.rawValue,
+            "AcaciaProbeInjected": true,
+        ])
 }
 
 func checkRouteLoss(_ probe: UnsafeMutableRawPointer, interrupted: Bool) throws {
@@ -142,7 +150,9 @@ func checks() throws {
     try require(audio_probe_device_notifications() == 0, "device notification ownership failed")
     let routeObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: session, queue: nil) { notification in
         let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] ?? "missing"
-        print("Route notification: reason=\(reason), rate=\(session.sampleRate), inputs=\(session.inputNumberOfChannels), category=\(session.category.rawValue)")
+        let injected = notification.userInfo?["AcaciaProbeInjected"] as? Bool ?? false
+        let ports = session.currentRoute.outputs.map { "\($0.portType.rawValue):\($0.portName)" }
+        print("Route notification: reason=\(reason), injected=\(injected), rate=\(session.sampleRate), inputs=\(session.inputNumberOfChannels), category=\(session.category.rawValue), outputs=\(ports)")
     }
     defer { NotificationCenter.default.removeObserver(routeObserver) }
     var candidate: UnsafeMutableRawPointer?

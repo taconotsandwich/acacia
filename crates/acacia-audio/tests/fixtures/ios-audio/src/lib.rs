@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions, AudioInputSession,
-    AudioPlugin, AudioState, PlayOptions, VoiceId,
+    AudioBackend, AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions,
+    AudioInputSession, AudioPlugin, AudioState, PlayOptions, VoiceId,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -9,6 +9,7 @@ mod devices;
 
 pub struct Probe {
     app: App,
+    backend: AudioBackend,
     voice: VoiceId,
     input: AudioInputSession,
     secondary: Option<AudioInputSession>,
@@ -128,13 +129,29 @@ pub unsafe extern "C" fn audio_probe_processing(probe: *mut Probe, mode: i32) ->
 
 #[no_mangle]
 pub extern "C" fn audio_probe_create() -> *mut Probe {
+    let backend = match std::env::var("ACACIA_AUDIO_PROBE_BACKEND").as_deref() {
+        Ok("phase") => AudioBackend::Phase,
+        Ok("coreaudio") | Err(std::env::VarError::NotPresent) => AudioBackend::CoreAudio,
+        value => {
+            eprintln!("FAIL unknown iOS probe backend: {value:?}");
+            return std::ptr::null_mut();
+        }
+    };
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioConfig {
+        output_backend: Some(backend),
+        ..Default::default()
+    });
     app.add_plugin(AudioPlugin);
-    if app.world.resource::<AudioState>().output_format().is_none() {
-        eprintln!("FAIL no iOS audio output");
-        return std::ptr::null_mut();
+    {
+        let state = app.world.resource::<AudioState>();
+        let output = state.output_format();
+        eprintln!("Requested backend: {backend:?}; output format: {output:?}");
+        if !output.is_some_and(|format| format.backend == backend) {
+            eprintln!("FAIL requested iOS output backend did not open");
+            return std::ptr::null_mut();
+        }
     }
     let clip = AudioClip::buffered(vec![0.0; 48_000].into(), 48_000, 1, 48_000, 1.0);
     let voice = app
@@ -164,6 +181,7 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
     eprintln!("Capture format: {:?}", input.format());
     Box::into_raw(Box::new(Probe {
         app,
+        backend,
         voice,
         input,
         secondary: None,
@@ -223,7 +241,7 @@ pub unsafe extern "C" fn audio_probe_switch(probe: *mut Probe) -> i32 {
         .app
         .world
         .resource_mut::<AudioState>()
-        .switch_output_device(None, None)
+        .switch_output_device(None, Some(probe.backend))
     {
         eprintln!("output replacement: {error}");
         return -1;
@@ -231,6 +249,13 @@ pub unsafe extern "C" fn audio_probe_switch(probe: *mut Probe) -> i32 {
     probe.app.update();
     if let Some(error) = probe.app.world.resource::<AudioState>().output_error() {
         eprintln!("output replacement: {error}");
+        return -1;
+    }
+    let state = probe.app.world.resource::<AudioState>();
+    let output = state.output_format();
+    eprintln!("Replacement output format: {output:?}");
+    if !output.is_some_and(|format| format.backend == probe.backend) {
+        eprintln!("FAIL output replacement changed the requested backend");
         return -1;
     }
     0
@@ -316,14 +341,18 @@ pub unsafe extern "C" fn audio_probe_update(probe: *mut Probe) {
 #[no_mangle]
 pub unsafe extern "C" fn audio_probe_alive(probe: *mut Probe) -> i32 {
     let probe = unsafe { &*probe };
-    i32::from(
-        probe
-            .app
-            .world
-            .resource::<AudioState>()
-            .voice_state(probe.voice)
-            == acacia_audio::VoiceState::Playing,
-    )
+    let state = probe.app.world.resource::<AudioState>();
+    let Some(format) = state.output_format() else {
+        return 0;
+    };
+    if format.backend != probe.backend {
+        eprintln!(
+            "FAIL recovery changed output backend: expected {:?}, got {:?}",
+            probe.backend, format.backend
+        );
+        return 0;
+    }
+    i32::from(state.voice_state(probe.voice) == acacia_audio::VoiceState::Playing)
 }
 
 #[no_mangle]
