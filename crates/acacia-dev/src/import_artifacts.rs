@@ -36,7 +36,7 @@ const CORECLR_LIBTEST_HOSTS: &[(&str, &[&str])] = &[
         "acacia-editor-runtime",
         &["input_injection", "runtime_api_probe", "scripted_play"],
     ),
-    ("acacia-play-child", &["project_play"]),
+    ("acacia-play-child", &["integration"]),
 ];
 
 fn coreclr_libtest_host_artifacts<'a>(hosts: &'a [&'a str]) -> CargoArtifactSelector<'a> {

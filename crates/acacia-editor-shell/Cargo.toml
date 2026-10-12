@@ -12,8 +12,7 @@ name = "acacia-editor-shell"
 path = "src/main.rs"
 
 [[test]]
-name = "viewport_render"
-path = "tests/viewport_render.rs"
+name = "integration"
 required-features = [
     "editor-package-acacia-editor",
     "editor-package-acacia-rendering2d",

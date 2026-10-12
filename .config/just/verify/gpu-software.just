@@ -61,7 +61,7 @@ gpu-software-ordered-compute-readback:
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_VIDEO_PRESENTATION_ARTIFACT_DIR", justfile_directory() / "target/acacia-dev/video-presentation-readback")]
 gpu-software-video-presentation:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test video_presentation -- --ignored --nocapture
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test integration -- --ignored --nocapture
 
 # GPU phase-gate integration tests
 [group("gpu-software"), group("linux")]
@@ -169,7 +169,7 @@ gpu-software-tilemap-frame-upload:
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-downlevel-storage-buffer-contract:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu-test-support --test downlevel_storage_buffers four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five -- --exact --nocapture
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu-test-support --test integration four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five -- --exact --nocapture
 
 # 2D frame preparation and viewport pixel contracts
 [group("gpu-software"), group("linux")]
@@ -313,7 +313,7 @@ gpu-software-scripting-ffi-readback:
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-shell-viewport-model:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --test viewport_render --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --test integration --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui --
 
 # host viewport model tests
 [group("gpu-software"), group("linux")]

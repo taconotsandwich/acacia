@@ -42,6 +42,5 @@ insta = { workspace = true }
 tempfile = { workspace = true }
 
 [[test]]
-name = "phase_gate"
-path = "tests/phase_gate.rs"
+name = "integration"
 required-features = ["loader"]

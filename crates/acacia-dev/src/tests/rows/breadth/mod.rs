@@ -90,13 +90,13 @@ fn policy_contains_only_the_three_exception_shapes() {
             "acacia-core",
             "--no-default-features",
             "--test",
-            "fresh_ids"
+            "integration"
         ]
     );
     assert_eq!(fresh_ids.targets.len(), 1);
     assert_eq!(
         fresh_ids.targets[0].target,
-        CargoTestTarget::IntegrationTest("fresh_ids")
+        CargoTestTarget::IntegrationTest("integration")
     );
     assert!(catalog
         .explicit

@@ -35,6 +35,5 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 
 [[test]]
-name = "shader_registry"
-path = "tests/shader_registry.rs"
+name = "integration"
 required-features = ["shader-authoring"]

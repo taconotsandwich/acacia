@@ -42,7 +42,7 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             ("acacia-cli", "integration", "project_test_process", "+test"),
             (
                 "acacia-dylib",
-                "phase_gate",
+                "integration",
                 "native_importer_provenance",
                 "+native-importer",
             ),
@@ -65,8 +65,8 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "workflows",
                 "+import-worker-fixtures",
             ),
-            ("acacia-fbx", "import", "mesh_feature", "+mesh"),
-            ("acacia-fbx", "import", "no_mesh_feature", "-mesh"),
+            ("acacia-fbx", "integration", "mesh_feature", "+mesh"),
+            ("acacia-fbx", "integration", "no_mesh_feature", "-mesh"),
             ("acacia-http", "integration", "ffi", "+ffi"),
             (
                 "acacia-import",
@@ -218,7 +218,7 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "transform_2d_node",
                 "+authoring",
             ),
-            ("acacia-obj", "import", "mesh_feature", "+mesh"),
+            ("acacia-obj", "integration", "mesh_feature", "+mesh"),
             (
                 "acacia-post",
                 "integration",

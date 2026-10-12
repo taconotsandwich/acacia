@@ -40,7 +40,7 @@ coreclr-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
 [group("coreclr"), group("general")]
 [metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=unix-desktop", "resource=dotnet-output,project-play-build", "kind=libtest")]
 coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test project_play managed_and_native_scripts_run_in_one_session -- --ignored --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration managed_and_native_scripts_run_in_one_session -- --ignored --exact --test-threads=1
 
 # CoreCLR input injection
 [group("coreclr"), group("general")]

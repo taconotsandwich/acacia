@@ -65,7 +65,7 @@ fn the_locate_command_builds_the_libtest_hosts_for_the_host() {
                 "-p",
                 "acacia-play-child",
                 "--test",
-                "project_play",
+                "integration",
                 "--no-run",
                 "--message-format=json-render-diagnostics",
             ],

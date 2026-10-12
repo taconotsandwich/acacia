@@ -10,9 +10,9 @@
 //! The descriptors these are generated from live beside them in `api/`,
 //! registered with acacia-bindgen through `API_SOURCE_DIRS`. The table below is
 //! the crate's side of the [`acacia_scripting_core::domain_ffi`] contract:
-//! `tests/ffi.rs` asserts it names every export this crate declares. All six
-//! descriptor domains share one table because the contract allows a crate
-//! exactly one.
+//! `tests/integration/main.rs` asserts it names every export this crate
+//! declares. All six descriptor domains share one table because the contract
+//! allows a crate exactly one.
 
 pub mod character;
 pub mod collider;

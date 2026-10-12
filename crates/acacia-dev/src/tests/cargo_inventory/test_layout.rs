@@ -41,6 +41,7 @@ fn each_package_builds_at_most_one_libtest_integration_binary() {
         CargoInventory::workspace(&crate::workspace_root().unwrap()).expect("live inventory");
     let mut separate = BTreeSet::new();
     let mut crowded = Vec::new();
+    let mut misnamed = Vec::new();
     for (package, metadata) in &inventory.packages {
         let mut merged = Vec::new();
         for target in &metadata.targets {
@@ -57,8 +58,10 @@ fn each_package_builds_at_most_one_libtest_integration_binary() {
                 merged.push(entry.1);
             }
         }
-        if merged.len() > 1 {
-            crowded.push(format!("{package}: {}", merged.join(", ")));
+        match merged.as_slice() {
+            [] | ["integration"] => {}
+            [name] => misnamed.push(format!("{package}: {name}")),
+            _ => crowded.push(format!("{package}: {}", merged.join(", "))),
         }
     }
     assert!(
@@ -67,6 +70,13 @@ fn each_package_builds_at_most_one_libtest_integration_binary() {
          tests/integration/main.rs, or list a target that needs its own process in \
          SEPARATE_BINARIES with the reason:\n{}",
         crowded.join("\n")
+    );
+    assert!(
+        misnamed.is_empty(),
+        "libtest integration binaries not named `integration`; move the target to \
+         tests/integration/main.rs and name it `integration`, or list a target that \
+         needs its own process in SEPARATE_BINARIES with the reason:\n{}",
+        misnamed.join("\n")
     );
     let stale = SEPARATE_BINARIES
         .iter()
