@@ -174,7 +174,7 @@ document.querySelector('#measure').addEventListener('click', async () => {
     await phase('baseline', 5000);
     stopLoad = startLoad(4);
     await phase('four-workers', 10000);
-    stopLoad();
+    await stopLoad();
     await phase('main-thread-stall', 500, true);
     await phase('recovery', 3000);
     document.querySelector('#measurement').textContent = JSON.stringify({state:'complete',measurements});
