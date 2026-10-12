@@ -31,11 +31,12 @@ impl Crossover {
     }
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
-struct MultibandState<S> {
-    values: [f32; 23],
+#[derive(serde::Serialize)]
+struct MultibandState<S, B> {
+    values: [f32; 24],
     sample_rate: u32,
     channels: usize,
+    lookahead: lookahead::State<B>,
     crossovers: [CrossoverState<S>; 3],
     envelopes: [f32; 3],
     attack: [f32; 3],
@@ -48,6 +49,7 @@ impl MultibandDynamics {
             values: self.values,
             sample_rate: self.sample_rate,
             channels: self.channels,
+            lookahead: self.lookahead.state(),
             crossovers: [
                 self.lower.snapshot_state(),
                 self.upper.snapshot_state(),
@@ -60,7 +62,24 @@ impl MultibandDynamics {
     }
 
     pub(super) fn restore_state(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
-        let saved: MultibandState<Vec<[f32; 2]>> = snapshot::read(self.kind(), input)?;
+        let mut reader = snapshot::Reader::new(self.kind(), input)?;
+        let values: [f32; 24] = reader.read()?;
+        let sample_rate = reader.read()?;
+        let channels = reader.read()?;
+        let lookahead =
+            self.lookahead
+                .read_state(&mut reader, values[Self::LOOKAHEAD_MS], sample_rate)?;
+        let saved = MultibandState::<Vec<[f32; 2]>, _> {
+            values,
+            sample_rate,
+            channels,
+            lookahead,
+            crossovers: reader.read()?,
+            envelopes: reader.read()?,
+            attack: reader.read()?,
+            release: reader.read()?,
+        };
+        reader.finish()?;
         if !snapshot::parameters(&saved.values, Self::PARAMS)
             || !saved
                 .envelopes
@@ -78,6 +97,7 @@ impl MultibandDynamics {
         let lower = Crossover::from_snapshot_state(lower)?;
         let upper = Crossover::from_snapshot_state(upper)?;
         let low_phase = Crossover::from_snapshot_state(low_phase)?;
+        self.lookahead.restore(saved.lookahead);
         self.values = saved.values;
         self.sample_rate = saved.sample_rate;
         self.channels = saved.channels;

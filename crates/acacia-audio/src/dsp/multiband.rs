@@ -1,6 +1,7 @@
 //! Three-band dynamics with fourth-order Linkwitz–Riley crossovers.
 //! The low band receives the upper crossover's all-pass response so the
-//! three bands sum flat at unity gain. Phase changes, but no lookahead is used.
+//! three bands sum flat at unity gain. Optional lookahead delays the program
+//! bands while the linked detectors analyze the current input.
 
 use super::{
     DspEffect, DspEffectKind, DspParam, DspSnapshotError, HighPass, LowPass, MAX_CHANNELS,
@@ -9,6 +10,7 @@ use super::{
 };
 
 mod config;
+mod lookahead;
 mod state;
 pub use config::DynamicsBandConfig;
 
@@ -19,7 +21,8 @@ pub use config::DynamicsBandConfig;
 /// Requested crossover frequencies are sorted and limited below Nyquist;
 /// each effective lower threshold is limited to its upper threshold.
 pub struct MultibandDynamics {
-    values: [f32; 23],
+    values: [f32; 24],
+    lookahead: lookahead::Lookahead,
     sample_rate: u32,
     channels: usize,
     lower: Crossover,
@@ -54,6 +57,7 @@ impl MultibandDynamics {
     pub const HIGH_ATTACK_MS: usize = 20;
     pub const HIGH_RELEASE_MS: usize = 21;
     pub const HIGH_GAIN_DB: usize = 22;
+    pub const LOOKAHEAD_MS: usize = 23;
     pub const PARAMS: &'static [DspParam] = &[
         DspParam::new("low_crossover_hz", 10.0, 20_000.0, 200.0),
         DspParam::new("high_crossover_hz", 10.0, 20_000.0, 3000.0),
@@ -78,11 +82,17 @@ impl MultibandDynamics {
         DspParam::new("high_attack_ms", 0.0, 2000.0, 10.0),
         DspParam::new("high_release_ms", 0.0, 10_000.0, 100.0),
         DspParam::new("high_gain_db", -24.0, 24.0, 0.0),
+        DspParam::new("lookahead_ms", 0.0, lookahead::MAX_MS, 0.0),
     ];
 
-    pub fn new(sample_rate: u32) -> Self {
+    pub fn new(
+        channels: usize,
+        sample_rate: u32,
+        memory: &crate::AudioMemory,
+    ) -> Result<Self, crate::AudioError> {
         let mut effect = Self {
             values: defaults(Self::PARAMS),
+            lookahead: lookahead::Lookahead::new(channels, sample_rate, memory)?,
             sample_rate,
             channels: 0,
             lower: Crossover::new(sample_rate),
@@ -93,10 +103,12 @@ impl MultibandDynamics {
             release: [0.0; 3],
         };
         effect.recompute();
-        effect
+        Ok(effect)
     }
 
     fn recompute(&mut self) {
+        self.lookahead
+            .set_delay(self.values[Self::LOOKAHEAD_MS], self.sample_rate);
         let low = self.values[0].min(self.values[1]);
         let high = self.values[0].max(self.values[1]);
         self.lower.set_cutoff(low);
@@ -153,7 +165,7 @@ impl DspEffect for MultibandDynamics {
             self.reset();
             self.recompute();
         }
-        let count = channels.min(MAX_CHANNELS);
+        let count = channels.min(self.lookahead.channels());
         for frame in samples.chunks_exact_mut(channels) {
             let (low, rest) = self.lower.split(&frame[..count], sample_rate);
             let (mid, high) = self.upper.split(&rest[..count], sample_rate);
@@ -162,14 +174,15 @@ impl DspEffect for MultibandDynamics {
             for ch in 0..count {
                 low[ch] = low_low[ch] + low_high[ch];
             }
+            let peaks = self
+                .lookahead
+                .record([&low[..count], &mid[..count], &high[..count]]);
             let gains = [
-                self.band_gain(0, &low[..count]),
-                self.band_gain(1, &mid[..count]),
-                self.band_gain(2, &high[..count]),
+                self.band_gain(0, &[peaks[0]]),
+                self.band_gain(1, &[peaks[1]]),
+                self.band_gain(2, &[peaks[2]]),
             ];
-            for ch in 0..count {
-                frame[ch] = low[ch] * gains[0] + mid[ch] * gains[1] + high[ch] * gains[2];
-            }
+            self.lookahead.mix(gains, &mut frame[..count]);
         }
         flush_non_finite(samples);
     }
@@ -179,15 +192,32 @@ impl DspEffect for MultibandDynamics {
         self.upper.reset();
         self.low_phase.reset();
         self.envelopes = [0.0; 3];
+        self.lookahead.reset();
+    }
+
+    fn latency_frames(&self) -> usize {
+        self.lookahead.frames()
     }
 
     fn tail_samples(&self) -> usize {
+        self.tail_samples_with_params(&[])
+    }
+
+    fn tail_samples_with_params(&self, ranges: &[super::DspParamRange]) -> usize {
         // Bound the IIR decay conservatively to twenty periods of the lower
         // crossover. Dynamics may amplify that decay but generate no signal.
         let cutoff = self.values[0]
             .min(self.values[1])
             .min(0.49 * self.sample_rate.max(1) as f32);
-        (20.0 * self.sample_rate.max(1) as f32 / cutoff).ceil() as usize
+        let delay = super::tail::bounds(
+            Self::PARAMS,
+            ranges,
+            Self::LOOKAHEAD_MS,
+            self.values[Self::LOOKAHEAD_MS],
+        )
+        .1;
+        ((20.0 * self.sample_rate.max(1) as f32 / cutoff).ceil() as usize)
+            .saturating_add(self.lookahead.delay_frames(delay, self.sample_rate))
     }
 
     fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
@@ -266,3 +296,7 @@ impl Crossover {
 #[cfg(test)]
 #[path = "../tests/dsp/multiband.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../tests/dsp/multiband_lookahead.rs"]
+mod lookahead_tests;

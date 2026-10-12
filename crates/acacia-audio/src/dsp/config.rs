@@ -30,6 +30,8 @@ pub enum DspEffectConfig {
         high_crossover_hz: f32,
         #[serde(default)]
         bands: [DynamicsBandConfig; 3],
+        #[serde(default)]
+        lookahead_ms: f32,
     },
     LowPass {
         #[serde(default = "low_pass_cutoff_default")]

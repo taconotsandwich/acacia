@@ -9,7 +9,10 @@ use super::support::kept;
 
 #[test]
 fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
-    let config = AudioConfig::default();
+    let config = AudioConfig {
+        sample_rate: 48_000,
+        ..Default::default()
+    };
     let (tx, rx) = crossbeam_channel::bounded(32);
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
@@ -57,7 +60,20 @@ fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
         );
         assert_eq!(acacia_audio_effect_get_param(handle, 22), -9.0);
         assert_eq!(
-            acacia_audio_effect_set_param(handle, 23, 0.0),
+            acacia_audio_effect_set_param(handle, MultibandDynamics::LOOKAHEAD_MS as u32, 5.0),
+            StatusCode::Ok
+        );
+        let AudioCommand::SetBusEffectParam { index, value, .. } = rx.recv().unwrap() else {
+            panic!("lookahead parameter command");
+        };
+        assert!(effect.set_param(index, value.borrowed()));
+        assert_eq!(effect.effect().latency_frames(), 240);
+        assert_eq!(
+            acacia_audio_effect_get_param(handle, MultibandDynamics::LOOKAHEAD_MS as u32),
+            5.0
+        );
+        assert_eq!(
+            acacia_audio_effect_set_param(handle, MultibandDynamics::PARAMS.len() as u32, 0.0),
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_audio_effect_set_bypass(handle, 1), StatusCode::Ok);

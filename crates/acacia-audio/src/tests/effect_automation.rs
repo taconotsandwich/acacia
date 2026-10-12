@@ -243,16 +243,23 @@ fn clock_effect_handles_reject_replacements_bad_ranges_and_queue_failure() {
         assert!(h.cancel(handle).is_err());
         assert!((h.sample() - 0.1 * db(2.0)).abs() < 1e-6);
     }
-    let mut h = Harness::new(
-        false,
-        DspEffectConfig::for_kind(DspEffectKind::Limiter).unwrap(),
-        &[0.1; 4],
-        true,
-    );
-    assert!(
-        h.schedule(dsp::Limiter::LOOKAHEAD_MS, &[point(0, 1.0)])
-            .is_err()
-    );
+    for bus in [false, true] {
+        for (kind, index) in [
+            (DspEffectKind::Limiter, dsp::Limiter::LOOKAHEAD_MS),
+            (
+                DspEffectKind::MultibandDynamics,
+                dsp::MultibandDynamics::LOOKAHEAD_MS,
+            ),
+        ] {
+            let mut h = Harness::new(
+                bus,
+                DspEffectConfig::for_kind(kind).unwrap(),
+                &[0.1; 4],
+                true,
+            );
+            assert!(h.schedule(index, &[point(0, 1.0)]).is_err());
+        }
+    }
 }
 
 #[test]

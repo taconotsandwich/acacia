@@ -235,4 +235,5 @@ public enum AudioMultibandDynamicsParam
     HighAttackMs = 20,
     HighReleaseMs = 21,
     HighGainDb = 22,
+    LookaheadMs = 23,
 }

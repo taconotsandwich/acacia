@@ -154,6 +154,7 @@ public sealed class ManagedOfflineAudio
         await ManagedBankAssets.Check(test, voice!.Value);
         await ManagedPresets.Check(test, voice!.Value);
         ManagedLiveUpdates.Check(test, voice!.Value);
+        ManagedMultiband.Check(test, voice!.Value);
         CustomAttenuation(test);
     }
 

@@ -7,8 +7,10 @@ impl DspEffectConfig {
                 low_crossover_hz,
                 high_crossover_hz,
                 bands,
+                lookahead_ms,
             } => {
-                let mut values = [0.0; 23];
+                let mut values = [0.0; 24];
+                values[23] = *lookahead_ms;
                 values[0] = *low_crossover_hz;
                 values[1] = *high_crossover_hz;
                 for (band, config) in bands.iter().enumerate() {

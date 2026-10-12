@@ -125,6 +125,7 @@ public static class AudioSettingsDataValues
     private static readonly string[] BandNames = ["upper_threshold_db", "upper_ratio", "lower_threshold_db",
         "lower_ratio", "attack_ms", "release_ms", "gain_db"];
     private const int Bands = 3;
+    private const string Lookahead = "lookahead_ms";
 
     public static AudioBackend ReadBackend(object node)
     {
@@ -194,6 +195,8 @@ public static class AudioSettingsDataValues
         }
         if (kind == AudioEffectType.MultibandDynamics && fields.TryGetValue("bands", out object? bands))
             ReadBands(TreeReader.ArrayOf(bands), parameters);
+        if (kind == AudioEffectType.MultibandDynamics && fields.TryGetValue(Lookahead, out object? lookahead))
+            parameters.Add(new((int)AudioMultibandDynamicsParam.LookaheadMs, Parameter(lookahead, Lookahead)));
         string? impulse = null;
         if (kind == AudioEffectType.ConvolutionReverb)
         {
@@ -213,6 +216,11 @@ public static class AudioSettingsDataValues
         Dictionary<string, object>[]? bands = null;
         foreach (AudioEffectParameter parameter in effect.Parameters ?? [])
         {
+            if (effect.Type == AudioEffectType.MultibandDynamics && parameter.Index == (int)AudioMultibandDynamicsParam.LookaheadMs)
+            {
+                fields[Lookahead] = TreeWriter.Of(Number(parameter));
+                continue;
+            }
             int band = parameter.Index - names.Length;
             if (band < 0)
             {
@@ -273,7 +281,7 @@ public static class AudioSettingsDataValues
 
     /// <summary>
     /// The settings keys of an effect's parameters, in parameter order; a multiband effect's
-    /// band parameters follow its crossovers in the band tables. Null for a custom effect.
+    /// band parameters follow its crossovers in the band tables and its lookahead follows the bands. Null for a custom effect.
     /// </summary>
     private static string[]? ParameterNames(AudioEffectType kind) => kind switch
     {

@@ -310,6 +310,12 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
         (0, DspEffectKind::Gain, 0, f32::NAN),
         (0, DspEffectKind::Custom, 64, 1.0),
         (0, DspEffectKind::Limiter, dsp::Limiter::LOOKAHEAD_MS, 1.0),
+        (
+            0,
+            DspEffectKind::MultibandDynamics,
+            dsp::MultibandDynamics::LOOKAHEAD_MS,
+            1.0,
+        ),
     ] {
         assert!(
             Modulator::effect_parameter(slot, kind, index, amount, constant(1.0))

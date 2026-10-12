@@ -90,6 +90,14 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
             ] {
                 assert_eq!(live[field], true, "{field}: {live}");
             }
+            let multiband = &result
+                .observations
+                .iter()
+                .find(|item| item.name == "multiband_lookahead")
+                .expect("multiband lookahead renders through managed effect controls")
+                .value;
+            assert_eq!(multiband["latency_frames"], 240);
+            assert_eq!(multiband["voice_and_bus_match_delayed_program"], true);
             let banks = &result
                 .observations
                 .iter()
@@ -259,6 +267,10 @@ pub(super) fn add_to_project(project: &Path) {
         ),
         ("Tests/WaveSamples.cs", include_str!("WaveSamples.cs")),
         ("Tests/ManagedPresets.cs", include_str!("ManagedPresets.cs")),
+        (
+            "Tests/ManagedMultiband.cs",
+            include_str!("ManagedMultiband.cs"),
+        ),
         (
             "Tests/ManagedLiveUpdates.cs",
             include_str!("ManagedLiveUpdates.cs"),

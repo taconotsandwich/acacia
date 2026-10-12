@@ -127,7 +127,10 @@ impl EffectControl {
             .get(index)
             .and_then(DspParam::float_bounds)
             .ok_or_else(|| invalid("automation", "requires a float effect parameter"))?;
-        if self.kind == DspEffectKind::Limiter && index == crate::dsp::Limiter::LOOKAHEAD_MS {
+        if (self.kind == DspEffectKind::Limiter && index == crate::dsp::Limiter::LOOKAHEAD_MS)
+            || (self.kind == DspEffectKind::MultibandDynamics
+                && index == crate::dsp::MultibandDynamics::LOOKAHEAD_MS)
+        {
             return Err(invalid(
                 "automation",
                 "latency-changing lookahead requires a prepared routing update",

@@ -1,0 +1,149 @@
+use crate::dsp::snapshot::{Reader, Sequence};
+use crate::dsp::{DspSnapshotError, MAX_CHANNELS, frames_for_ms};
+use crate::memory::buffer::DspBuffer;
+use crate::{AudioError, AudioMemory};
+
+pub(super) const MAX_MS: f32 = 10.0;
+
+pub(super) struct Lookahead {
+    lines: DspBuffer<f32>,
+    peaks: DspBuffer<f32>,
+    channels: usize,
+    capacity: usize,
+    write: usize,
+    frames: usize,
+}
+
+#[derive(serde::Serialize)]
+pub(super) struct State<B> {
+    channels: usize,
+    capacity: usize,
+    lines: B,
+    peaks: B,
+    write: usize,
+    frames: usize,
+}
+
+impl Lookahead {
+    pub(super) fn new(
+        channels: usize,
+        rate: u32,
+        memory: &AudioMemory,
+    ) -> Result<Self, AudioError> {
+        let channels = channels.clamp(1, MAX_CHANNELS);
+        let invalid = || AudioError::InvalidParameter {
+            name: "multiband lookahead",
+            reason: "capacity exceeds the addressable range",
+        };
+        let capacity = frames_for_ms(MAX_MS, rate)
+            .checked_add(1)
+            .ok_or_else(invalid)?;
+        let samples = capacity
+            .checked_mul(channels)
+            .and_then(|n| n.checked_mul(3))
+            .ok_or_else(invalid)?;
+        Ok(Self {
+            lines: DspBuffer::filled(samples, 0.0, memory)?,
+            peaks: DspBuffer::filled(capacity * 3, 0.0, memory)?,
+            channels,
+            capacity,
+            write: 0,
+            frames: 0,
+        })
+    }
+
+    pub(super) fn channels(&self) -> usize {
+        self.channels
+    }
+    pub(super) fn frames(&self) -> usize {
+        self.frames
+    }
+    pub(super) fn delay_frames(&self, milliseconds: f32, rate: u32) -> usize {
+        frames_for_ms(milliseconds, rate).min(self.capacity - 1)
+    }
+    pub(super) fn set_delay(&mut self, milliseconds: f32, rate: u32) {
+        self.frames = self.delay_frames(milliseconds, rate);
+    }
+
+    pub(super) fn record(&mut self, bands: [&[f32]; 3]) -> [f32; 3] {
+        let mut current = [0.0f32; 3];
+        for (band, samples) in bands.iter().enumerate() {
+            for (channel, sample) in samples.iter().copied().enumerate() {
+                self.lines[(self.write * self.channels + channel) * 3 + band] = sample;
+                current[band] = current[band].max(sample.abs());
+            }
+        }
+        self.peaks[self.write * 3..self.write * 3 + 3].copy_from_slice(&current);
+        // Keep transients in the detector until their delayed program frame
+        // leaves the window, even when the configured release is immediate.
+        let mut peaks = current;
+        for offset in 1..=self.frames {
+            let slot = (self.write + self.capacity - offset) % self.capacity;
+            for (band, peak) in peaks.iter_mut().enumerate() {
+                *peak = peak.max(self.peaks[slot * 3 + band]);
+            }
+        }
+        peaks
+    }
+
+    pub(super) fn mix(&mut self, gains: [f32; 3], output: &mut [f32]) {
+        let read = (self.write + self.capacity - self.frames) % self.capacity;
+        for (channel, sample) in output.iter_mut().enumerate() {
+            let read = (read * self.channels + channel) * 3;
+            *sample = self.lines[read] * gains[0]
+                + self.lines[read + 1] * gains[1]
+                + self.lines[read + 2] * gains[2];
+        }
+        self.write = (self.write + 1) % self.capacity;
+    }
+
+    pub(super) fn reset(&mut self) {
+        self.lines.fill(0.0);
+        self.peaks.fill(0.0);
+        self.write = 0;
+    }
+
+    pub(super) fn state(&self) -> State<&[f32]> {
+        State {
+            channels: self.channels,
+            capacity: self.capacity,
+            lines: &self.lines,
+            peaks: &self.peaks,
+            write: self.write,
+            frames: self.frames,
+        }
+    }
+
+    pub(super) fn read_state<'a>(
+        &self,
+        reader: &mut Reader<'a>,
+        milliseconds: f32,
+        rate: u32,
+    ) -> Result<State<Sequence<'a, f32>>, DspSnapshotError> {
+        let state = State {
+            channels: reader.read()?,
+            capacity: reader.read()?,
+            lines: reader.samples(self.lines.len())?,
+            peaks: reader.sequence(self.peaks.len(), |_, value: f32| {
+                value.is_finite() && value >= 0.0
+            })?,
+            write: reader.read()?,
+            frames: reader.read()?,
+        };
+        if state.channels != self.channels
+            || state.capacity != self.capacity
+            || state.write >= self.capacity
+            || state.frames != self.delay_frames(milliseconds, rate)
+        {
+            return Err(DspSnapshotError::InvalidState);
+        }
+        Ok(state)
+    }
+
+    pub(super) fn restore(&mut self, state: State<Sequence<'_, f32>>) {
+        state.lines.copy_to(&mut self.lines);
+        state.peaks.copy_to(&mut self.peaks);
+        self.write = state.write;
+        self.frames = state.frames;
+    }
+}

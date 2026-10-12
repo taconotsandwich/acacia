@@ -10,9 +10,9 @@ impl DspEffectConfig {
         memory: &crate::AudioMemory,
     ) -> Result<Box<dyn DspEffect>, AudioError> {
         let mut effect: Box<dyn DspEffect> = match self {
-            Self::MultibandDynamics { .. } => {
-                crate::dsp::owned::build(memory, || Ok(MultibandDynamics::new(sample_rate)))?
-            }
+            Self::MultibandDynamics { .. } => crate::dsp::owned::build(memory, || {
+                MultibandDynamics::new(channels, sample_rate, memory)
+            })?,
             Self::PitchShift { .. } => {
                 crate::dsp::owned::build(memory, || PitchShift::new(channels, sample_rate, memory))?
             }

@@ -195,6 +195,7 @@ public sealed class AudioMixerSettingsTests : IDisposable
             type = "MultibandDynamics"
             low_crossover_hz = 200.0
             high_crossover_hz = 2500.0
+            lookahead_ms = 5.0
             [[master.effects.bands]]
             upper_threshold_db = -12.0
             [[master.effects.bands]]
@@ -210,6 +211,7 @@ public sealed class AudioMixerSettingsTests : IDisposable
             new AudioEffectParameter((int)AudioMultibandDynamicsParam.LowUpperThresholdDb, -12f),
             new AudioEffectParameter((int)AudioMultibandDynamicsParam.MidLowerRatio, 0.5f),
             new AudioEffectParameter((int)AudioMultibandDynamicsParam.HighGainDb, -4f),
+            new AudioEffectParameter((int)AudioMultibandDynamicsParam.LookaheadMs, 5f),
         }, effect.Parameters);
     }
 

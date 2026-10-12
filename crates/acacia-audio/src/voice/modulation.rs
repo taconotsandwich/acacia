@@ -176,6 +176,8 @@ impl Modulator {
                     }
                     || (kind == crate::DspEffectKind::Limiter
                         && index == crate::dsp::Limiter::LOOKAHEAD_MS)
+                    || (kind == crate::DspEffectKind::MultibandDynamics
+                        && index == crate::dsp::MultibandDynamics::LOOKAHEAD_MS)
                 {
                     return Err(crate::AudioError::InvalidParameter {
                         name: "effect modulator",
