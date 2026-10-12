@@ -54,6 +54,9 @@ fn install_wasm_bindgen(root: &Path, version: &str) -> Result<(), String> {
             "--root",
         ])
         .arg(&install_root)
+        // A kept build folder, where a reinstall reuses what the last one compiled.
+        .arg("--target-dir")
+        .arg(install_root.join("build"))
         .status()
         .map_err(|error| format!("start locked wasm-bindgen installation: {error}"))?;
     if status.success() {
