@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use acacia_audio::ffi::{acacia_audio_play, acacia_audio_play_at, acacia_audio_play_at_2d};
-use acacia_audio::{
-    AudioClip, AudioClipData, AudioClipLoadType, AudioCodec, AudioCommand, AudioState,
-};
+#[cfg(feature = "wav")]
+use acacia_audio::AudioCodec;
+use acacia_audio::{AudioClip, AudioClipData, AudioClipLoadType, AudioCommand, AudioState};
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_loader::handle::{Handle, UntypedHandle};
@@ -16,10 +16,9 @@ use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 use glam::Vec3;
 
-use super::support::{
-    audio_world, audio_world_with_queue_capacity, generate_pcm16_wav_bytes, make_audio_handle,
-    make_streaming_audio_handle,
-};
+use super::support::{audio_world, audio_world_with_queue_capacity, make_audio_handle};
+#[cfg(feature = "wav")]
+use super::support::{generate_pcm16_wav_bytes, make_streaming_audio_handle};
 
 #[test]
 fn play_returns_voice_id_and_command_uses_clip_data() {
@@ -115,6 +114,10 @@ fn play_rejects_clip_with_mismatched_load_type() {
     clear_world_ptr();
 }
 
+// The two streaming tests feed the decoder WAV bytes. `wav` is an opt-in
+// feature of acacia-audio that this target does not require, and without it
+// the FFI arm reports the missing decoder instead of starting a stream.
+#[cfg(feature = "wav")]
 #[test]
 fn play_streaming_clip_decodes_and_uses_streaming_source() {
     let (mut world, rx) = audio_world();
@@ -139,6 +142,7 @@ fn play_streaming_clip_decodes_and_uses_streaming_source() {
     clear_world_ptr();
 }
 
+#[cfg(feature = "wav")]
 #[test]
 fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
     let (mut world, rx) = audio_world();
@@ -215,6 +219,7 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
     clear_world_ptr();
 }
 
+#[cfg(feature = "wav")]
 fn wait_for_stream(stream: &acacia_audio::StreamingVoiceConsumer, frames: usize) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     while stream.buffered_frames() < frames && std::time::Instant::now() < deadline {

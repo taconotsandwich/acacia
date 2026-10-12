@@ -7,12 +7,15 @@
 //! needs `AudioMixer`, and only the global and playback surface reaches for
 //! the config and the DSP clock.
 
+#[cfg(feature = "wav")]
 use std::path::PathBuf;
 use std::sync::Arc;
 
+#[cfg(feature = "wav")]
+use acacia_audio::AudioCodec;
 use acacia_audio::{
-    AudioClip, AudioClock, AudioCodec, AudioCommand, AudioConfig, AudioMixer, AudioSource2D,
-    AudioSource3D, AudioState, DspClock,
+    AudioClip, AudioClock, AudioCommand, AudioConfig, AudioMixer, AudioSource2D, AudioSource3D,
+    AudioState, DspClock,
 };
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
@@ -107,6 +110,7 @@ pub fn make_audio_handle() -> u64 {
 }
 
 /// Publish a loaded streaming clip pointing at `path`.
+#[cfg(feature = "wav")]
 pub fn make_streaming_audio_handle(path: PathBuf) -> u64 {
     let handle = Handle::<AudioClip>::new(AssetId::new());
     handle.set_loading();
@@ -122,6 +126,7 @@ pub fn make_streaming_audio_handle(path: PathBuf) -> u64 {
 }
 
 /// Build a silent PCM16 WAV image the streaming decoder can read.
+#[cfg(feature = "wav")]
 pub fn generate_pcm16_wav_bytes(sample_rate: u32, channels: u16, frames: usize) -> Vec<u8> {
     let data_len = frames * channels as usize * 2;
     let mut bytes = Vec::with_capacity(44 + data_len);
