@@ -189,7 +189,7 @@ impl CargoInventory {
     }
 }
 
-fn workspace_metadata(root: &Path) -> Result<Metadata, String> {
+pub(crate) fn workspace_metadata(root: &Path) -> Result<Metadata, String> {
     let mut metadata_command = MetadataCommand::new();
     metadata_command.manifest_path(root.join("Cargo.toml"));
     metadata_command.no_deps();

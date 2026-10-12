@@ -131,7 +131,7 @@ fn gpu_probe_test_source_inventory_is_derived_and_exact() {
     let root = gpu_workspace_root();
     let mut rust_sources = Vec::new();
     collect_rust_sources(&root.join("crates"), &mut rust_sources);
-    let companions = redirect_companions(&rust_sources);
+    let companions = redirect_companions(&root);
     let discovered = rust_sources
         .iter()
         .filter(|path| source_contains_gpu_probe_test(path, &companions))
@@ -349,17 +349,28 @@ type RedirectCompanions =
 
 // A `#[cfg(test)] #[path = "..."] mod tests;` redirect splits what used to be one file in two:
 // the `#[cfg(test)]` probe helpers stay beside the engine code while the tests move under
-// `src/tests/`. Probe propagation is per file, so pair the halves back up before propagating.
-fn redirect_companions(sources: &[std::path::PathBuf]) -> RedirectCompanions {
+// `src/tests/`. Probe propagation is per file, so pair the halves back up before propagating,
+// with each `#[path]` resolved where rustc resolves it.
+fn redirect_companions(root: &std::path::Path) -> RedirectCompanions {
+    let roots = crate::source_modules::workspace_roots(root).expect("workspace crate roots");
+    let tree =
+        crate::source_modules::walk(&roots, |path| std::fs::read_to_string(root.join(path)).ok());
+    assert!(
+        tree.errors.is_empty(),
+        "module wiring the walk cannot place: {:?}",
+        tree.errors
+    );
     let mut companions = RedirectCompanions::new();
-    for source in sources {
-        for target in redirected_module_files(source) {
-            companions
-                .entry(source.clone())
-                .or_default()
-                .insert(target.clone());
-            companions.entry(target).or_default().insert(source.clone());
+    for wiring in tree.wiring.iter().filter(|wiring| !wiring.spliced) {
+        let (source, target) = (root.join(&wiring.file), root.join(&wiring.resolved));
+        if !target.is_file() {
+            continue;
         }
+        companions
+            .entry(source.clone())
+            .or_default()
+            .insert(target.clone());
+        companions.entry(target).or_default().insert(source);
     }
     companions
 }
@@ -374,75 +385,6 @@ fn probe_names_across_redirect(
         unit.extend(gpu_probe_functions(companion));
     }
     propagated_probe_functions(&unit)
-}
-
-fn redirected_module_files(path: &std::path::Path) -> Vec<std::path::PathBuf> {
-    let Ok(source) = std::fs::read_to_string(path) else {
-        return Vec::new();
-    };
-    if !source.contains("#[path") {
-        return Vec::new();
-    }
-    let Ok(syntax) = syn::parse_file(&source) else {
-        return Vec::new();
-    };
-    let parent = path.parent().unwrap_or_else(|| std::path::Path::new(""));
-    let mut targets = Vec::new();
-    collect_redirected_module_files(parent, &syntax.items, &mut targets);
-    targets
-}
-
-fn collect_redirected_module_files(
-    parent: &std::path::Path,
-    items: &[syn::Item],
-    targets: &mut Vec<std::path::PathBuf>,
-) {
-    for item in items {
-        let syn::Item::Mod(item_mod) = item else {
-            continue;
-        };
-        if let Some((_, nested)) = item_mod.content.as_ref() {
-            collect_redirected_module_files(parent, nested, targets);
-            continue;
-        }
-        let Some(relative) = item_mod.attrs.iter().find_map(module_path_attribute) else {
-            continue;
-        };
-        let target = normalize_module_path(parent.join(relative));
-        if target.is_file() {
-            targets.push(target);
-        }
-    }
-}
-
-fn module_path_attribute(attribute: &syn::Attribute) -> Option<String> {
-    if !attribute.path().is_ident("path") {
-        return None;
-    }
-    let syn::Meta::NameValue(value) = &attribute.meta else {
-        return None;
-    };
-    let syn::Expr::Lit(expression) = &value.value else {
-        return None;
-    };
-    let syn::Lit::Str(literal) = &expression.lit else {
-        return None;
-    };
-    Some(literal.value())
-}
-
-fn normalize_module_path(path: std::path::PathBuf) -> std::path::PathBuf {
-    let mut normalized = std::path::PathBuf::new();
-    for component in path.components() {
-        match component {
-            std::path::Component::CurDir => {}
-            std::path::Component::ParentDir => {
-                normalized.pop();
-            }
-            _ => normalized.push(component.as_os_str()),
-        }
-    }
-    normalized
 }
 
 fn gpu_probe_functions(path: &std::path::Path) -> Vec<GpuProbeFunction> {

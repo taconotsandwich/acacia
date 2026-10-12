@@ -32,16 +32,45 @@ pub(super) enum TestKind {
     Function,
 }
 
+// Where a crate root places a file: its module path from that root.
+#[derive(Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(super) struct Placement {
+    pub(super) file: PathBuf,
+    pub(super) root: PathBuf,
+    pub(super) module: Vec<String>,
+}
+
 #[derive(Default)]
 pub(super) struct ModuleTree {
     pub(super) wiring: BTreeSet<Wiring>,
     pub(super) tests: BTreeSet<TestSite>,
     pub(super) reached: BTreeSet<PathBuf>,
-    pub(super) errors: Vec<String>,
+    pub(super) placements: BTreeSet<Placement>,
+    pub(super) errors: BTreeSet<String>,
+}
+
+// Every workspace member target's crate root, relative to `root`.
+pub(super) fn workspace_roots(root: &Path) -> Result<Vec<PathBuf>, String> {
+    let metadata = crate::cargo_inventory::workspace_metadata(root)?;
+    metadata
+        .packages
+        .iter()
+        .filter(|package| metadata.workspace_members.contains(&package.id))
+        .flat_map(|package| &package.targets)
+        .map(|target| {
+            target
+                .src_path
+                .as_std_path()
+                .strip_prefix(root)
+                .map(Path::to_path_buf)
+                .map_err(|_| format!("{} is outside the workspace", target.src_path))
+        })
+        .collect()
 }
 
 // Walks every module file the crate roots load, following `mod`, `#[path]`
-// and `include!` the way rustc's expander does, with every cfg taken.
+// and `include!` the way rustc's expander does, with every cfg taken. A file
+// two modules load is walked once for each, at each one's module path.
 pub(super) fn walk(roots: &[PathBuf], read: impl Fn(&Path) -> Option<String>) -> ModuleTree {
     let mut tree = ModuleTree::default();
     let mut pending = roots
@@ -51,30 +80,52 @@ pub(super) fn walk(roots: &[PathBuf], read: impl Fn(&Path) -> Option<String>) ->
             context: ModuleContext::mod_rs(root),
             spliced: false,
             test_only: false,
+            root: root.clone(),
+            module: Vec::new(),
+            loaders: Vec::new(),
         })
         .collect::<Vec<_>>();
     let mut walked = BTreeSet::new();
-    while let Some(Pending {
-        file,
-        context,
-        spliced,
-        test_only,
-    }) = pending.pop()
-    {
-        if !walked.insert((file.clone(), context.clone(), test_only)) {
+    while let Some(next) = pending.pop() {
+        if next.loaders.contains(&next.file) {
+            let chain = next
+                .loaders
+                .iter()
+                .chain([&next.file])
+                .map(|file| file.display().to_string())
+                .collect::<Vec<_>>();
+            tree.errors.insert(format!(
+                "{} loads itself: {}",
+                next.file.display(),
+                chain.join(" -> ")
+            ));
             continue;
         }
-        let Some(source) = read(&file) else {
+        if !walked.insert((
+            next.file.clone(),
+            next.context.clone(),
+            next.test_only,
+            next.root.clone(),
+            next.module.clone(),
+        )) {
+            continue;
+        }
+        let Some(source) = read(&next.file) else {
             tree.errors
-                .push(format!("{}: cannot be read", file.display()));
+                .insert(format!("{}: cannot be read", next.file.display()));
             continue;
         };
-        tree.reached.insert(file.clone());
+        tree.reached.insert(next.file.clone());
+        tree.placements.insert(Placement {
+            file: next.file.clone(),
+            root: next.root.clone(),
+            module: next.module.clone(),
+        });
         let mut walk = FileWalk {
-            file: &file,
-            contexts: vec![context],
+            from: &next,
+            contexts: vec![next.context.clone()],
             modules: Vec::new(),
-            test_only,
+            test_only: next.test_only,
             exists: &|path: &Path| read(path).is_some(),
             tree: &mut tree,
             pending: &mut pending,
@@ -83,7 +134,9 @@ pub(super) fn walk(roots: &[PathBuf], read: impl Fn(&Path) -> Option<String>) ->
             Ok(syntax) => syn::visit::Visit::visit_file(&mut walk, &syntax),
             // An include! in expression position splices an expression.
             Err(error) => match syn::parse_str::<syn::Expr>(&source) {
-                Ok(expression) if spliced => syn::visit::Visit::visit_expr(&mut walk, &expression),
+                Ok(expression) if next.spliced => {
+                    syn::visit::Visit::visit_expr(&mut walk, &expression)
+                }
                 _ => walk.error(error.to_string()),
             },
         }
@@ -98,10 +151,15 @@ struct Pending {
     spliced: bool,
     // Whether only `cfg(test)` builds it.
     test_only: bool,
+    // The crate root that reaches it, and its module path from there.
+    root: PathBuf,
+    module: Vec<String>,
+    // The files that load it, from the root down.
+    loaders: Vec<PathBuf>,
 }
 
 struct FileWalk<'a> {
-    file: &'a Path,
+    from: &'a Pending,
     contexts: Vec<ModuleContext>,
     // The inline modules from the file's own module down to the item.
     modules: Vec<String>,
@@ -120,12 +178,12 @@ impl FileWalk<'_> {
     fn error(&mut self, message: String) {
         self.tree
             .errors
-            .push(format!("{}: {message}", self.file.display()));
+            .insert(format!("{}: {message}", self.from.file.display()));
     }
 
     fn record(&mut self, spliced: bool, literal: String, resolved: PathBuf) {
         self.tree.wiring.insert(Wiring {
-            file: self.file.to_path_buf(),
+            file: self.from.file.clone(),
             spliced,
             literal,
             resolved,
@@ -145,9 +203,34 @@ impl FileWalk<'_> {
             .collect::<Vec<_>>()
             .join("::");
         self.tree.tests.insert(TestSite {
-            file: self.file.to_path_buf(),
+            file: self.from.file.clone(),
             path,
             kind,
+        });
+    }
+
+    // Queues `file`, which the item at the walk's position loads: as the
+    // module `name` there, or spliced into it when `name` is `None`.
+    fn load(
+        &mut self,
+        file: PathBuf,
+        context: ModuleContext,
+        name: Option<&syn::Ident>,
+        test_only: bool,
+    ) {
+        let mut module = self.from.module.clone();
+        module.extend(self.modules.iter().cloned());
+        module.extend(name.map(|name| name.unraw().to_string()));
+        let mut loaders = self.from.loaders.clone();
+        loaders.push(self.from.file.clone());
+        self.pending.push(Pending {
+            file,
+            context,
+            spliced: name.is_none(),
+            test_only,
+            root: self.from.root.clone(),
+            module,
+            loaders,
         });
     }
 }
@@ -185,12 +268,12 @@ impl<'ast> syn::visit::Visit<'ast> for FileWalk<'_> {
                 if test_only {
                     self.record_test(&item.ident, TestKind::FileModule(file.clone()));
                 }
-                self.pending.push(Pending {
+                self.load(
                     file,
                     context,
-                    spliced: false,
-                    test_only: self.test_only || test_only,
-                });
+                    Some(&item.ident),
+                    self.test_only || test_only,
+                );
             }
         }
     }
@@ -210,15 +293,10 @@ impl<'ast> syn::visit::Visit<'ast> for FileWalk<'_> {
     }
 
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
-        if let Some((literal, resolved)) = included_file(self.file, mac) {
+        if let Some((literal, resolved)) = included_file(&self.from.file, mac) {
             self.record(true, literal, resolved.clone());
             let context = ModuleContext::mod_rs(&resolved);
-            self.pending.push(Pending {
-                file: resolved,
-                context,
-                spliced: true,
-                test_only: self.test_only,
-            });
+            self.load(resolved, context, None, self.test_only);
         } else if let Some(hidden) = hidden_wiring(mac) {
             let name = mac.path.segments.last().map(|segment| &segment.ident);
             self.error(format!(
@@ -269,13 +347,16 @@ fn predicate_requires_test(meta: &syn::Meta) -> bool {
 }
 
 fn walk_sources(sources: &[(&str, &str)]) -> ModuleTree {
+    walk_roots(&["c/src/lib.rs"], sources)
+}
+
+fn walk_roots(roots: &[&str], sources: &[(&str, &str)]) -> ModuleTree {
     let sources = sources
         .iter()
         .map(|(path, source)| (PathBuf::from(path), source.to_string()))
         .collect::<std::collections::BTreeMap<_, _>>();
-    walk(&[PathBuf::from("c/src/lib.rs")], |path| {
-        sources.get(path).cloned()
-    })
+    let roots = roots.iter().map(PathBuf::from).collect::<Vec<_>>();
+    walk(&roots, |path| sources.get(path).cloned())
 }
 
 fn resolved_paths(tree: &ModuleTree) -> Vec<String> {
@@ -310,7 +391,7 @@ fn path_inside_an_inline_module_resolves_below_its_module_directories() {
         ),
         ("c/src/inline/s.rs", ""),
     ]);
-    assert_eq!(tree.errors, Vec::<String>::new());
+    assert_eq!(tree.errors, BTreeSet::new());
     assert_eq!(
         resolved_paths(&tree),
         [
@@ -346,7 +427,7 @@ fn path_on_an_inline_module_names_its_directory() {
         ("c/src/t.rs", ""),
         ("c/src/inline/u.rs", ""),
     ]);
-    assert_eq!(tree.errors, Vec::<String>::new());
+    assert_eq!(tree.errors, BTreeSet::new());
     assert_eq!(
         resolved_paths(&tree),
         [
@@ -368,22 +449,23 @@ fn wiring_the_walk_cannot_place_fails_closed() {
         "c/src/lib.rs",
         "#[cfg_attr(test, path = \"x.rs\")] mod a; fn f() { mod b; } mod missing; \
          macro_rules! declare { ($name:ident) => { mod $name; }; } \
-         wrapped! { #[path = \"y.rs\"] mod y; }",
+         wrapped! { #[path = \"y.rs\"] mod y; } #[path = \"lib.rs\"] mod again;",
     )]);
-    let errors = tree.errors.join("\n");
+    let errors = tree.errors.iter().cloned().collect::<Vec<_>>().join("\n");
     for expected in [
         "`mod a` takes its path from cfg_attr, which cannot be resolved",
         "`mod b;` inside a block loads no file without #[path]",
         "`mod missing;` resolves to neither of c/src/missing.rs and c/src/missing/mod.rs",
         "macro `macro_rules!` wraps an out-of-line module",
         "macro `wrapped!` wraps a #[path] attribute",
+        "c/src/lib.rs loads itself: c/src/lib.rs -> c/src/lib.rs",
     ] {
         assert!(
             errors.contains(expected),
             "{expected} missing from:\n{errors}"
         );
     }
-    assert_eq!(tree.errors.len(), 5, "{errors}");
+    assert_eq!(tree.errors.len(), 6, "{errors}");
 }
 
 #[test]
@@ -405,7 +487,7 @@ fn unit_tests_are_recorded_outside_test_only_modules_only() {
         ("c/src/tests/more.rs", "#[tokio::test] async fn more() {}"),
         ("c/src/flat.rs", "#[test] fn flat() {}"),
     ]);
-    assert_eq!(tree.errors, Vec::<String>::new());
+    assert_eq!(tree.errors, BTreeSet::new());
     let sites = tree
         .tests
         .iter()
@@ -423,4 +505,52 @@ fn unit_tests_are_recorded_outside_test_only_modules_only() {
         ]
     );
     assert_eq!(tree.reached.len(), 5);
+}
+
+#[test]
+fn each_root_places_a_file_at_the_module_path_it_reaches_it_by() {
+    let tree = walk_roots(
+        &["c/src/lib.rs", "c/src/main.rs"],
+        &[
+            (
+                "c/src/lib.rs",
+                "mod a; #[path = \"a.rs\"] mod again; mod inline { include!(\"inc.rs\"); }",
+            ),
+            // `mod a;` makes a.rs a non-mod-rs file and `#[path]` a mod-rs
+            // one, so its `mod b;` loads a different file through each.
+            ("c/src/a.rs", "mod b;"),
+            ("c/src/a/b.rs", ""),
+            ("c/src/b.rs", ""),
+            ("c/src/inc.rs", ""),
+            ("c/src/main.rs", "#[path = \"a.rs\"] mod shared;"),
+        ],
+    );
+    assert_eq!(tree.errors, BTreeSet::new());
+    let mut placements = tree
+        .placements
+        .iter()
+        .map(|placement| {
+            format!(
+                "{} {} {}",
+                placement.file.display(),
+                placement.root.display(),
+                placement.module.join("::")
+            )
+        })
+        .collect::<Vec<_>>();
+    placements.sort();
+    assert_eq!(
+        placements,
+        [
+            "c/src/a.rs c/src/lib.rs a",
+            "c/src/a.rs c/src/lib.rs again",
+            "c/src/a.rs c/src/main.rs shared",
+            "c/src/a/b.rs c/src/lib.rs a::b",
+            "c/src/b.rs c/src/lib.rs again::b",
+            "c/src/b.rs c/src/main.rs shared::b",
+            "c/src/inc.rs c/src/lib.rs inline",
+            "c/src/lib.rs c/src/lib.rs ",
+            "c/src/main.rs c/src/main.rs ",
+        ]
+    );
 }

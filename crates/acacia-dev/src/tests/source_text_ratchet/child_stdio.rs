@@ -13,9 +13,9 @@ use self::{
     source_location::{function_locations, terminal_line, FunctionLocation},
 };
 use super::{
-    function_index, functions_from_parsed_sources, parse_owned_sources, repository_parsed_sources,
-    resolve_call, source_scope, test_inventory::include_module_overrides, FunctionFacts,
-    FunctionId, ParsedSource,
+    function_index, functions_with_declared_modules, owned_modules, parse_owned_sources,
+    repository_modules, repository_parsed_sources, resolve_call, source_scope,
+    test_inventory::DeclaredModules, FunctionFacts, FunctionId, ParsedSource,
 };
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -219,7 +219,8 @@ fn repository_violations(root: &Path) -> Result<Vec<ChildStdioViolation>, String
                 .map_err(|error| format!("read {}: {error}", source.path.display()))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(child_stdio_violations(&sources, &source_texts))
+    let modules = repository_modules(root)?;
+    Ok(child_stdio_violations(&sources, &source_texts, &modules))
 }
 
 fn violations_from_sources(sources: &[(&str, &str)]) -> Result<Vec<ChildStdioViolation>, String> {
@@ -232,18 +233,19 @@ fn violations_from_sources(sources: &[(&str, &str)]) -> Result<Vec<ChildStdioVio
         .iter()
         .map(|(_, source)| source.clone())
         .collect::<Vec<_>>();
-    Ok(child_stdio_violations(&parsed, &source_texts))
+    let modules = owned_modules(&owned)?;
+    Ok(child_stdio_violations(&parsed, &source_texts, &modules))
 }
 
 fn child_stdio_violations(
     sources: &[ParsedSource],
     source_texts: &[String],
+    overrides: &DeclaredModules,
 ) -> Vec<ChildStdioViolation> {
-    let overrides = include_module_overrides(sources);
-    let functions = functions_with_module_overrides(sources, &overrides);
-    let imports = module_imports(sources, &overrides);
+    let functions = functions_with_module_overrides(sources, overrides);
+    let imports = module_imports(sources, overrides);
     let local_functions =
-        local_functions_with_module_overrides(sources, source_texts, &overrides, &imports);
+        local_functions_with_module_overrides(sources, source_texts, overrides, &imports);
     let index = function_index(&functions);
     let local_index = local_functions.into_iter().fold(
         BTreeMap::<FunctionId, Vec<ChildStdioViolation>>::new(),
@@ -273,11 +275,12 @@ fn child_stdio_violations(
 
 fn functions_with_module_overrides(
     sources: &[ParsedSource],
-    overrides: &BTreeMap<PathBuf, Vec<Vec<String>>>,
+    overrides: &DeclaredModules,
 ) -> Vec<FunctionFacts> {
     let mut functions = Vec::new();
     for source in sources {
-        let source_functions = functions_from_parsed_sources(std::slice::from_ref(source));
+        let source_functions =
+            functions_with_declared_modules(std::slice::from_ref(source), &DeclaredModules::new());
         let (_, default_module) = source_scope(&source.path);
         for module in source_modules(&source.path, &default_module, overrides) {
             for function in &source_functions {
@@ -293,7 +296,7 @@ fn functions_with_module_overrides(
 fn local_functions_with_module_overrides(
     sources: &[ParsedSource],
     source_texts: &[String],
-    overrides: &BTreeMap<PathBuf, Vec<Vec<String>>>,
+    overrides: &DeclaredModules,
     imports: &BTreeMap<ModuleId, ImportFacts>,
 ) -> Vec<LocalFunctionFacts> {
     let mut functions = Vec::new();
@@ -319,7 +322,7 @@ fn local_functions_with_module_overrides(
 
 fn module_imports(
     sources: &[ParsedSource],
-    overrides: &BTreeMap<PathBuf, Vec<Vec<String>>>,
+    overrides: &DeclaredModules,
 ) -> BTreeMap<ModuleId, ImportFacts> {
     let mut imports = BTreeMap::new();
     loop {
@@ -382,7 +385,7 @@ fn collect_module_imports(
 fn source_modules(
     path: &Path,
     default_module: &[String],
-    overrides: &BTreeMap<PathBuf, Vec<Vec<String>>>,
+    overrides: &DeclaredModules,
 ) -> Vec<Vec<String>> {
     overrides
         .get(path)

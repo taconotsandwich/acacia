@@ -5,13 +5,16 @@ use std::{
 
 use super::{
     functions_with_declared_modules, source_text_inventory,
-    test_inventory::{include_module_overrides, normalized_path},
+    test_inventory::{normalized_path, DeclaredModules},
     ParsedSource,
 };
 
-pub(super) fn inventory(sources: &[ParsedSource], files: &[PathBuf]) -> Vec<(String, String)> {
-    let modules = include_module_overrides(sources);
-    let mut functions = functions_with_declared_modules(sources, &modules);
+pub(super) fn inventory(
+    sources: &[ParsedSource],
+    files: &[PathBuf],
+    modules: &DeclaredModules,
+) -> Vec<(String, String)> {
+    let mut functions = functions_with_declared_modules(sources, modules);
     let test_files = functions
         .iter()
         .filter(|function| function.test_call_site.is_some())
@@ -125,7 +128,7 @@ fn contract() { stage(); }
 mod helper;
 #[test]
 fn contract() {
-    assert!(include_str!("contracts/helper.rs").contains("expected"));
+    assert!(include_str!("helper.rs").contains("expected"));
 }
 #[test]
 fn integration_contract() {
@@ -133,7 +136,7 @@ fn integration_contract() {
 }
 "#,
             ),
-            ("crates/example/src/tests/contracts/helper.rs", ""),
+            ("crates/example/src/tests/helper.rs", ""),
             ("crates/example/tests/integration.rs", ""),
         ])
         .unwrap();

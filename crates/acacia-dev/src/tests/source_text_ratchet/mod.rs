@@ -18,7 +18,9 @@ mod source_inputs;
 #[path = "test_inventory.rs"]
 mod test_inventory;
 
-use {file_walk::workspace_files, ledger::LEGACY_SOURCE_TEXT_TESTS};
+use {
+    file_walk::workspace_files, ledger::LEGACY_SOURCE_TEXT_TESTS, test_inventory::DeclaredModules,
+};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct FunctionId {
@@ -273,7 +275,26 @@ fn constant_source_contract() {
 fn repository_inventory(root: &Path) -> Result<Vec<(String, String)>, String> {
     let sources = repository_parsed_sources(root)?;
     let files = workspace_files(root, [])?;
-    Ok(source_inputs::inventory(&sources, &files))
+    let modules = repository_modules(root)?;
+    Ok(source_inputs::inventory(&sources, &files, &modules))
+}
+
+// Where the workspace's crate roots declare each file they reach.
+fn repository_modules(root: &Path) -> Result<DeclaredModules, String> {
+    let roots = crate::source_modules::workspace_roots(root)?;
+    test_inventory::declared_modules(&roots, |path| std::fs::read_to_string(root.join(path)).ok())
+}
+
+// Where the conventional crate roots among synthetic sources declare each
+// file they reach.
+fn owned_modules(sources: &[(PathBuf, String)]) -> Result<DeclaredModules, String> {
+    let roots = test_inventory::conventional_roots(sources.iter().map(|(path, _)| path.as_path()));
+    test_inventory::declared_modules(&roots, |path| {
+        sources
+            .iter()
+            .find(|(source, _)| source == path)
+            .map(|(_, text)| text.clone())
+    })
 }
 
 fn repository_parsed_sources(root: &Path) -> Result<Vec<ParsedSource>, String> {
@@ -304,12 +325,13 @@ fn inventory_from_sources(sources: &[(&str, &str)]) -> Result<Vec<(String, Strin
 fn inventory_from_owned_sources(
     sources: &[(PathBuf, String)],
 ) -> Result<Vec<(String, String)>, String> {
+    let modules = owned_modules(sources)?;
     let sources = parse_owned_sources(sources)?;
     let files = sources
         .iter()
         .map(|source| source.path.clone())
         .collect::<Vec<_>>();
-    Ok(source_inputs::inventory(&sources, &files))
+    Ok(source_inputs::inventory(&sources, &files, &modules))
 }
 
 fn parse_owned_sources(sources: &[(PathBuf, String)]) -> Result<Vec<ParsedSource>, String> {
@@ -326,17 +348,12 @@ fn parse_owned_sources(sources: &[(PathBuf, String)]) -> Result<Vec<ParsedSource
         .collect()
 }
 
-fn functions_from_parsed_sources(sources: &[ParsedSource]) -> Vec<FunctionFacts> {
-    let overrides = test_inventory::include_module_overrides(sources);
-    functions_with_declared_modules(sources, &overrides)
-}
-
 // A file sits in the module its declaration establishes, not the one its directory spells: a
 // `#[path]` redirect or an `include!` splice moves it. Deriving the module from the directory
 // instead both misnames the test and cuts call resolution to helpers in the declaring module.
 fn functions_with_declared_modules(
     sources: &[ParsedSource],
-    overrides: &BTreeMap<PathBuf, Vec<Vec<String>>>,
+    overrides: &DeclaredModules,
 ) -> Vec<FunctionFacts> {
     let mut functions = Vec::new();
     for source in sources {

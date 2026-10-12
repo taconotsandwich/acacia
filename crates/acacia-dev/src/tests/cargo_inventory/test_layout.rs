@@ -108,21 +108,7 @@ fn unit_tests_are_modules_under_src_tests() {
             violations.push(format!("{relative}: a tests/ folder inside src/tests/"));
         }
     }
-    let metadata = workspace_metadata(&root).unwrap();
-    let roots = metadata
-        .packages
-        .iter()
-        .filter(|package| metadata.workspace_members.contains(&package.id))
-        .flat_map(|package| &package.targets)
-        .map(|target| {
-            target
-                .src_path
-                .as_std_path()
-                .strip_prefix(&root)
-                .unwrap_or_else(|_| panic!("{} is outside the workspace", target.src_path))
-                .to_path_buf()
-        })
-        .collect::<Vec<_>>();
+    let roots = source_modules::workspace_roots(&root).unwrap();
     let tree = source_modules::walk(&roots, |path| std::fs::read_to_string(root.join(path)).ok());
     violations.extend(tree.errors);
     for wiring in &tree.wiring {
