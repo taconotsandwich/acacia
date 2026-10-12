@@ -20,8 +20,11 @@ set -euo pipefail
 #
 # The container gets:
 # - the worktree at its own path, and the git common dir when it lies outside
-#   the worktree. The working directory is the caller's when that is inside
-#   the worktree, else the worktree's top.
+#   the worktree, each also under every link at the root that leads into it:
+#   on an ostree host such as Fedora Atomic, /home links to var/home, so the
+#   caller's /home/... paths name the same files as git's /var/home/... ones.
+#   The working directory is the caller's when that is inside the worktree,
+#   else the worktree's top.
 # - /dev/dri with the caller's groups, for the GPU tests and the session's
 #   compositor. Nothing else of the host's desktop reaches the container: the
 #   display, the session bus and the audio device are the session's own.
@@ -82,14 +85,23 @@ args=(
     --volume acacia-cache:/root/.cache/acacia
     --volume acacia-miri:/root/.cache/miri
     --volume acacia-sccache:/root/.cache/sccache
-    --volume "$top:$top"
     --env CARGO_BUILD_JOBS
     --env RUST_TEST_THREADS
 )
+dirs=("$top")
 case "$common/" in
     "$top"/*) ;;
-    *) args+=(--volume "$common:$common") ;;
+    *) dirs+=("$common") ;;
 esac
+for dir in "${dirs[@]}"; do
+    args+=(--volume "$dir:$dir")
+    for link in /*; do
+        [[ -L "$link" ]] && target="$(cd -P "$link" 2>/dev/null && pwd)" || continue
+        case "$dir/" in
+            "$target"/*) args+=(--volume "$dir:$link${dir#"$target"}") ;;
+        esac
+    done
+done
 
 if [[ -e /dev/dri ]]; then
     args+=(--device /dev/dri --group-add keep-groups)
