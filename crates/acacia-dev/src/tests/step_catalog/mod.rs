@@ -144,7 +144,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
         "body": [
             ["rm -f target/out.json"],
             ["@env -u CARGO_BUILD_TARGET -u OTHER cargo test -p fixture --test 'two words'"],
-            ["cargo run --quiet -p acacia-dev -- produced-artifacts target/out.json"],
+            [".config/just/require-produced target/out.json"],
         ],
         "dependencies": [{ "arguments": [], "recipe": "producer", "star": null }],
         "parameters": [],

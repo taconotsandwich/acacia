@@ -21,7 +21,7 @@ editor-project-play:
 editor-managed-declarations:
     rm -f target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Editor.dll target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Engine.dll target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Editor.runtimeconfig.json
     dotnet build dotnet/Acacia/Editor/Acacia.Editor.csproj --nologo --artifacts-path target/acacia-dev/editor-declarations -p:AcaciaEditor=true
-    cargo run --quiet -p acacia-dev -- produced-artifacts target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Editor.dll target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Engine.dll target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Editor.runtimeconfig.json
+    .config/just/require-produced target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Editor.dll target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Engine.dll target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug/Acacia.Editor.runtimeconfig.json
 
 # editor CLI session tests
 [group("fast"), group("editor"), group("general")]

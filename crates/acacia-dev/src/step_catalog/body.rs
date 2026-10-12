@@ -7,8 +7,19 @@ pub(super) struct Body {
     pub(super) command: Vec<String>,
 }
 
-const CHECKS: &[&str] = &["acceptance-partition", "produced-artifacts"];
-const CHECK_PREFIX: &[&str] = &["cargo", "run", "--quiet", "-p", "acacia-dev", "--"];
+/// The lines that check what the tool wrote: each starts with one of these.
+const CHECKS: &[&[&str]] = &[
+    &[
+        "cargo",
+        "run",
+        "--quiet",
+        "-p",
+        "acacia-dev",
+        "--",
+        "acceptance-partition",
+    ],
+    &[".config/just/require-produced"],
+];
 const FEATURE_CHECK: &[&str] = &["cargo", "run", "-p", "acacia-dev", "--", "feature-check"];
 
 pub(super) fn split(what: &str, lines: &[&str]) -> Result<Body, String> {
@@ -55,10 +66,7 @@ pub(super) fn split(what: &str, lines: &[&str]) -> Result<Body, String> {
 }
 
 fn is_check(line: &[String]) -> bool {
-    has_prefix(line, CHECK_PREFIX)
-        && line
-            .get(CHECK_PREFIX.len())
-            .is_some_and(|check| CHECKS.contains(&check.as_str()))
+    CHECKS.iter().any(|check| has_prefix(line, check))
 }
 
 /// The command a `feature-check` wrapper runs in its disposable copy.

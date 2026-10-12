@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Fails unless each named path, which a plain tool such as `dotnet build` was
+# to write, is a nonempty regular file beneath the workspace, reached without
+# a symbolic link. Paths are workspace-relative and canonical.
+set -euo pipefail
+
+if [ "$#" -eq 0 ]; then
+    echo "usage: .config/just/require-produced <path>..." >&2
+    exit 2
+fi
+cd "$(dirname "$0")/../.."
+
+failed=0
+for path in "$@"; do
+    reason=
+    case $path in
+    "" | /* | *//* | */ | . | ./* | */. | */./* | .. | ../* | */.. | */../* | *\\*)
+        reason="must be a nonempty, canonical, workspace-relative path" ;;
+    esac
+    if [ -z "$reason" ]; then
+        prefix=
+        rest=$path
+        while :; do
+            component=${rest%%/*}
+            prefix=${prefix:+$prefix/}$component
+            if [ -L "$prefix" ]; then
+                reason="passes through the symbolic link $prefix"
+                break
+            fi
+            if [ "$rest" = "$component" ]; then
+                break
+            fi
+            rest=${rest#*/}
+        done
+    fi
+    if [ -z "$reason" ]; then
+        if [ ! -e "$path" ]; then
+            reason="does not exist"
+        elif [ ! -f "$path" ]; then
+            reason="is not a file"
+        elif [ ! -s "$path" ]; then
+            reason="is empty"
+        fi
+    fi
+    if [ -n "$reason" ]; then
+        echo "declared artifact was not produced: $path $reason" >&2
+        failed=1
+    fi
+done
+exit "$failed"

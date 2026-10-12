@@ -6,4 +6,6 @@ mod dependency_contract;
 #[cfg(unix)]
 mod mutants;
 #[cfg(unix)]
+mod require_produced;
+#[cfg(unix)]
 mod run_steps;

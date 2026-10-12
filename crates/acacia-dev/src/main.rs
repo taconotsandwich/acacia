@@ -152,7 +152,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "miri" => miri::miri(args),
         "mutants" => mutants::mutants(args),
         "nostd-host-probe" => nostd_host_probe::nostd_host_probe(args),
-        "produced-artifacts" => workspace_artifacts::produced_artifacts(args),
         "rows" => rows::rows(args),
         "serve-web" => serve_web::serve_web(args),
         "help" | "-h" | "--help" => {

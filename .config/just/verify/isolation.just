@@ -196,7 +196,7 @@ isolation-runtime-wasm-web-reset:
 isolation-runtime-wasm-web-build:
     rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
     cargo build -p acacia-runtime-cdylib -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-window
-    cargo run --quiet -p acacia-dev -- produced-artifacts target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
+    .config/just/require-produced target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
 
 # runtime wasm32 web-entry export tripwire
 [group("feature-isolation"), group("general")]
@@ -216,7 +216,7 @@ isolation-runtime-wasm-scaffold-reset:
 isolation-runtime-wasm-scaffold-build:
     rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
     cargo build -p acacia-runtime-cdylib -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-window
-    cargo run --quiet -p acacia-dev -- produced-artifacts target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
+    .config/just/require-produced target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
 
 # runtime wasm32 scaffold web export tripwire
 [group("feature-isolation"), group("general")]

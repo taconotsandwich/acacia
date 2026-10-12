@@ -13,7 +13,7 @@ fn a_body_is_an_output_cleanup_a_tool_line_and_a_check() {
     let body = split_lines(&[
         "rm -f target/out.json",
         "@env -u A -u B cargo test -p fixture -- --exact 'a b' '' a'b c'd",
-        "cargo run --quiet -p acacia-dev -- produced-artifacts target/out.json",
+        ".config/just/require-produced target/out.json",
     ])
     .unwrap();
     assert_eq!(body.unset, ["A", "B"]);
@@ -22,24 +22,17 @@ fn a_body_is_an_output_cleanup_a_tool_line_and_a_check() {
         ["cargo", "test", "-p", "fixture", "--", "--exact", "a b", "", "ab cd"]
     );
 
-    for check in ["acceptance-partition", "produced-artifacts"] {
-        let check = format!("cargo run --quiet -p acacia-dev -- {check} target/out");
-        assert_eq!(command(&["cargo build", &check]), ["cargo", "build"]);
+    for check in [
+        "cargo run --quiet -p acacia-dev -- acceptance-partition target/out",
+        ".config/just/require-produced target/out",
+    ] {
+        assert_eq!(command(&["cargo build", check]), ["cargo", "build"]);
     }
 
     assert_eq!(command(&["rm -f target/out"]), ["rm", "-f", "target/out"]);
     assert_eq!(
-        command(&["cargo run --quiet -p acacia-dev -- produced-artifacts x"]),
-        [
-            "cargo",
-            "run",
-            "--quiet",
-            "-p",
-            "acacia-dev",
-            "--",
-            "produced-artifacts",
-            "x"
-        ]
+        command(&[".config/just/require-produced x"]),
+        [".config/just/require-produced", "x"]
     );
     assert_eq!(
         command(&["cargo run -p acacia-dev -- feature-check cargo hack check -p fixture"]),

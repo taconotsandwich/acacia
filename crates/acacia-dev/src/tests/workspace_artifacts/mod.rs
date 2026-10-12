@@ -76,19 +76,3 @@ fn artifact_declarations_require_canonical_workspace_relative_paths() {
         assert!(error.contains(expected), "{path:?}: {error}");
     }
 }
-
-#[test]
-fn produced_artifacts_checks_every_named_path() {
-    assert_eq!(produced_artifacts(Vec::new()).unwrap_err(), USAGE);
-    assert_eq!(produced_artifacts(vec!["Cargo.toml".to_owned()]), Ok(()));
-    let error = produced_artifacts(
-        ["Cargo.toml", "target/acacia-dev/never-produced.bin"]
-            .map(str::to_owned)
-            .to_vec(),
-    )
-    .unwrap_err();
-    assert!(
-        error.starts_with("declared artifact was not produced: "),
-        "{error}"
-    );
-}

@@ -1,24 +1,9 @@
 use std::path::{Component, Path, PathBuf};
 
-const USAGE: &str = "usage: acacia-dev produced-artifacts <path>...";
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ArtifactKind {
     File,
     Executable,
-}
-
-/// Checks the files a plain tool such as `dotnet build` was to write; the
-/// acacia-dev producers check their own outputs.
-pub(crate) fn produced_artifacts(args: Vec<String>) -> Result<(), String> {
-    if args.is_empty() {
-        return Err(USAGE.to_owned());
-    }
-    let root = crate::workspace_root()?;
-    for path in &args {
-        require_produced(&root, path, ArtifactKind::File)?;
-    }
-    Ok(())
 }
 
 /// A producing step passes only if each output it declares is a nonempty
