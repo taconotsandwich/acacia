@@ -113,12 +113,16 @@ RUN set -eu \
        } >crates.env \
     && pin miri miri-toolchain dev-tools.toml >miri.env \
     && { \
+           pin llvmpipe_mesa llvmpipe-mesa dev-tools.toml; \
+           pin llvmpipe_llvm llvmpipe-llvm dev-tools.toml; \
+       } >llvmpipe.env \
+    && { \
            pin rustup rustup dev-tools.toml; \
            pin rustup_sha256 rustup-linux-x64-sha256 dev-tools.toml; \
        } >rustup.env \
     && rust="$(value channel rust-toolchain.toml)" \
     && if [ -z "$rust" ]; then echo "no channel in rust-toolchain.toml" >&2; exit 1; fi \
-    && for env in jdk android browser dotnet prebuilt crates miri rustup; do . "./$env.env"; done \
+    && for env in jdk android browser dotnet prebuilt crates miri llvmpipe rustup; do . "./$env.env"; done \
     && printf '%s\n' \
         "ACACIA_IMAGE_RUSTUP=$rustup" \
         "ACACIA_IMAGE_RUST=$rust" \
@@ -140,6 +144,8 @@ RUN set -eu \
         "ACACIA_IMAGE_ANDROID_BUILD_TOOLS=$build_tools" \
         "ACACIA_IMAGE_ANDROID_NDK=$ndk" \
         "ACACIA_IMAGE_CHROME_FOR_TESTING=$chrome" \
+        "ACACIA_IMAGE_LLVMPIPE_MESA=$llvmpipe_mesa" \
+        "ACACIA_IMAGE_LLVMPIPE_LLVM=$llvmpipe_llvm" \
         >image.env
 
 # What the tool stages need beyond the base image: gcc links cargo install's

@@ -29,6 +29,7 @@ fi
 : "${ACACIA_IMAGE_ANDROID_PLATFORM:=}" "${ACACIA_IMAGE_ANDROID_BUILD_TOOLS:=}"
 : "${ACACIA_IMAGE_ANDROID_NDK:=}"
 : "${ACACIA_IMAGE_CHROME_FOR_TESTING:=}"
+: "${ACACIA_IMAGE_LLVMPIPE_MESA:=}" "${ACACIA_IMAGE_LLVMPIPE_LLVM:=}"
 
 failures=0
 
@@ -78,6 +79,15 @@ check_file() {
         printf 'FAIL  %-16s %s is missing\n' "$1" "$2"
         failures=$((failures + 1))
     fi
+}
+
+# llvmpipe_versions: the Mesa that mesa-vulkan-drivers installs and the LLVM
+# it links, in the form Mesa's own driver info gives them.
+llvmpipe_versions() {
+    local llvm
+    llvm="$(rpm -q --requires mesa-vulkan-drivers | grep -m 1 '^libLLVM')" || return 1
+    rpm -q --queryformat 'Mesa %{VERSION}' mesa-vulkan-drivers || return 1
+    rpm -q --queryformat ' (LLVM %{VERSION})\n' --whatprovides "$llvm"
 }
 
 # sdk_package <path>: the line `sdkmanager --list_installed` printed for the
@@ -180,6 +190,11 @@ check chrome "Google Chrome for Testing $ACACIA_IMAGE_CHROME_FOR_TESTING" "$ACAC
 # can never run costs a failed driver load every time: see the Containerfile.
 check vulkan-icds "" bash -c '! ls /usr/share/vulkan/icd.d 2>/dev/null | grep -E "^(asahi|broadcom|freedreno|panfrost|powervr_mesa)_icd"'
 soft vulkan bash -c 'vulkaninfo --summary 2>/dev/null | grep -E "deviceName" | head -n 1'
+# llvmpipe's output moves with Mesa and LLVM, which dnf updates with the rest of
+# the packages. gpu-software.video-presentation's SOFTWARE_TOLERANCE was
+# measured on the pinned versions, so others fail here until it is measured
+# again and the pins follow.
+check llvmpipe "Mesa $ACACIA_IMAGE_LLVMPIPE_MESA (LLVM $ACACIA_IMAGE_LLVMPIPE_LLVM)" llvmpipe_versions
 
 if [[ "$failures" -eq 0 ]]; then
     printf 'all checks passed\n'

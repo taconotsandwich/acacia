@@ -2,7 +2,9 @@
 # Keep each entry a flat `key = "string"` line: the images read a key with one
 # sed expression. Rust, .NET and nextest are pinned in rust-toolchain.toml,
 # global.json and .config/nextest.toml. A `-sha256` key pins the archive the
-# images download for the tool it names.
+# images download for the tool it names. The `llvmpipe-` keys are the Mesa
+# and LLVM llvmpipe's software tolerances were measured on; the Fedora image's
+# smoke test fails when its packages are other versions.
 android-build-tools = "34.0.0"
 android-cmdline-tools = "20.0"
 android-cmdline-tools-build = "14742923"
@@ -31,6 +33,8 @@ jdk = "21.0.12.1+1"
 jdk-linux-x64-sha256 = "ce79869e1307ed8ee1e2baa86a412b1eb5b75d10a01006d788a6f968bcfaee94"
 just = "1.58.0"
 kani-verifier = "0.68.0"
+llvmpipe-llvm = "22.1.8"
+llvmpipe-mesa = "26.2.4"
 miri-toolchain = "nightly-2026-10-09"
 rustup = "1.29.1"
 rustup-linux-x64-sha256 = "dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb71"
