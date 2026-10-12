@@ -160,7 +160,8 @@ pub(crate) fn publish_executable(
     fs::File::open(&temporary)
         .and_then(|file| file.sync_all())
         .map_err(|error| format!("synchronize {label} {}: {error}", temporary.display()))?;
-    remove_generated_file(destination)?;
+    // One rename replaces the destination, so a step that starts it beside
+    // this one finds either executable, never none.
     fs::rename(&temporary, destination)
         .map_err(|error| format!("publish {label} {}: {error}", destination.display()))?;
     let published = fs::metadata(destination).map_err(|error| {
