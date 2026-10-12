@@ -345,3 +345,9 @@ isolation-runtime-android-lint:
 [metadata("id=isolation.runtime-script-ui-lint", "timeout=600")]
 isolation-runtime-script-ui-lint:
     cargo clippy --no-deps -p acacia-runtime --all-targets --features scripting-rs,acacia-ui -- -D warnings
+
+# runtime lint with the project-tests feature
+[group("feature-isolation"), group("general")]
+[metadata("id=isolation.runtime-project-tests-lint", "timeout=600")]
+isolation-runtime-project-tests-lint:
+    cargo clippy --no-deps -p acacia-runtime --all-targets --features project-tests -- -D warnings
