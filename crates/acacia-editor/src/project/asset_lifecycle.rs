@@ -227,7 +227,7 @@ pub(crate) fn stale_source_paths_from_assets(assets: &[AssetEntry]) -> Vec<Strin
 /// Authored file types that are visible in the asset registry but do not have
 /// an importer. Importable formats are discovered exclusively through the
 /// project service's package-filtered catalog.
-const DIRECT_AUTHORED_ASSET_EXTENSIONS: &[&str] = &["cs", "css"];
+const DIRECT_AUTHORED_ASSET_EXTENSIONS: &[&str] = &["cs"];
 
 /// Reconcile the registry with the project's `assets/` tree: register any
 /// source asset files that exist on disk but are absent from the registry, and
@@ -297,7 +297,6 @@ fn canonical_source_asset_type(
         Some("acaciadata") => acacia_asset::read_acaciadata_type_header(absolute_path)
             .map_err(|_| EditorProjectError::InvalidDataAssetTypeHeader(registry_path.to_owned())),
         Some("acacia") => Ok("acacia.node.nodeasset".to_string()),
-        Some("css") => Ok("acacia.uicore.cascadingstylesheets".to_string()),
         Some(extension) => Ok(acacia_asset::asset_type_for_path(extension).to_string()),
         None => Ok(acacia_asset::asset_type_for_path(registry_path).to_string()),
     }

@@ -217,7 +217,8 @@ fn source_reconciliation_uses_project_catalog_and_direct_authored_types() {
         "[node_file]\nid = \"11111111-1111-4111-8111-111111111111\"\nname = \"Scene\"\nformat_version = 1\n",
     )
     .expect("write node source");
-    std::fs::write(assets_dir.join("theme.CSS"), "body {}").expect("write direct authored source");
+    std::fs::write(assets_dir.join("Player.CS"), "class Player {}")
+        .expect("write direct authored source");
     std::fs::write(assets_dir.join("music.WAV"), []).expect("write disabled-package source");
     std::fs::write(assets_dir.join("ignored.unknown"), []).expect("write unknown source");
 
@@ -235,9 +236,9 @@ fn source_reconciliation_uses_project_catalog_and_direct_authored_types() {
     );
     assert_eq!(
         registry
-            .lookup_by_path("assets/theme.CSS")
+            .lookup_by_path("assets/Player.CS")
             .map(|entry| entry.type_name()),
-        Some("acacia.uicore.cascadingstylesheets")
+        Some("acacia.asset.script")
     );
     assert!(registry.lookup_by_path("assets/music.WAV").is_none());
     assert!(registry.lookup_by_path("assets/ignored.unknown").is_none());
