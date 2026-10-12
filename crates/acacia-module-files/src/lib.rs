@@ -14,7 +14,7 @@ use syn::{
 /// The directory the items of a module, or of a block inside one, resolve
 /// `mod` and `#[path]` against.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) struct ModuleContext {
+pub struct ModuleContext {
     dir: PathBuf,
     /// `Some(name)` in a non-mod-rs file `name.rs`, whose submodules live in
     /// `<dir>/<name>/`.
@@ -23,7 +23,7 @@ pub(crate) struct ModuleContext {
     in_block: bool,
 }
 
-pub(crate) enum DeclaredModule {
+pub enum DeclaredModule {
     /// An inline module, whose items resolve in this context.
     Inline(ModuleContext),
     /// An out-of-line module's file, whose items resolve in this context.
@@ -31,17 +31,16 @@ pub(crate) enum DeclaredModule {
 }
 
 /// A `mod` item resolved in its context.
-pub(crate) struct Declaration {
+pub struct Declaration {
     /// Its `#[path]` literal and what that resolves to.
-    #[cfg(test)]
-    pub(crate) path: Option<(String, PathBuf)>,
-    pub(crate) module: DeclaredModule,
+    pub path: Option<(String, PathBuf)>,
+    pub module: DeclaredModule,
 }
 
 impl ModuleContext {
     /// The context of a mod-rs file: a crate root, a `mod.rs`, a file a
     /// `#[path]` loads, or a file an `include!` splices.
-    pub(crate) fn mod_rs(file: &Path) -> Self {
+    pub fn mod_rs(file: &Path) -> Self {
         Self::file(file, None)
     }
 
@@ -54,8 +53,7 @@ impl ModuleContext {
     }
 
     /// The context of a block inside this module.
-    #[cfg(test)]
-    pub(crate) fn block(&self) -> Self {
+    pub fn block(&self) -> Self {
         Self {
             dir: self.dir.clone(),
             relative: None,
@@ -65,7 +63,7 @@ impl ModuleContext {
 
     /// Resolves the `mod` item `item` declared in this context; `exists`
     /// says whether a candidate file exists.
-    pub(crate) fn declare(
+    pub fn declare(
         &self,
         item: &ItemMod,
         exists: impl Fn(&Path) -> bool,
@@ -106,11 +104,7 @@ impl ModuleContext {
             }
             (None, None) => self.default_file(&name, exists)?,
         };
-        Ok(Declaration {
-            #[cfg(test)]
-            path,
-            module,
-        })
+        Ok(Declaration { path, module })
     }
 
     /// The file rustc loads for `mod name;` without `#[path]`.
@@ -150,7 +144,7 @@ impl ModuleContext {
 /// The literal and the file of `include!("literal")` in `file`, which
 /// resolves against `file`'s own directory. `None` for any other macro and
 /// for an include! of a computed path, which splices build output.
-pub(crate) fn included_file(file: &Path, mac: &Macro) -> Option<(String, PathBuf)> {
+pub fn included_file(file: &Path, mac: &Macro) -> Option<(String, PathBuf)> {
     let names = mac
         .path
         .segments
@@ -167,7 +161,7 @@ pub(crate) fn included_file(file: &Path, mac: &Macro) -> Option<(String, PathBuf
 
 /// Module wiring inside a macro's tokens, which only its expansion places:
 /// an include!, a `#[path]` attribute, or an out-of-line `mod name;`.
-pub(crate) fn hidden_wiring(mac: &Macro) -> Option<&'static str> {
+pub fn hidden_wiring(mac: &Macro) -> Option<&'static str> {
     hidden_wiring_in(TokenBuffer::new2(mac.tokens.clone()).begin())
 }
 
@@ -257,3 +251,7 @@ fn normalize(path: &Path) -> PathBuf {
     }
     normalized
 }
+
+#[cfg(test)]
+#[path = "tests/lib/mod.rs"]
+mod tests;

@@ -3,12 +3,12 @@ use std::{
     path::Path,
 };
 
+use acacia_module_files::{included_file, DeclaredModule};
 use syn::{
     ext::IdentExt, punctuated::Punctuated, AttrStyle, Attribute, Expr, Item, Lit, Meta, MetaList,
     MetaNameValue, Token,
 };
 
-use super::module_files::{included_file, DeclaredModule};
 use module_tests::{module_tests, root_tests};
 pub(crate) use module_tests::{GatedModule, ModuleTest};
 

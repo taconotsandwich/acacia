@@ -112,6 +112,7 @@ warnings-runtime:
         -p acacia-material \
         -p acacia-mesh \
         -p acacia-model-import \
+        -p acacia-module-files \
         -p acacia-navigation-core \
         -p acacia-navigation2d \
         -p acacia-navigation3d \

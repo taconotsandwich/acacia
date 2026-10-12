@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use acacia_module_files::{hidden_wiring, included_file, DeclaredModule, ModuleContext};
 use syn::{
     ext::IdentExt,
     parse::{ParseStream, Parser},
@@ -11,7 +12,6 @@ use syn::{
     Attribute, Ident, Item, ItemMod, Meta, Token,
 };
 
-use super::super::module_files::{hidden_wiring, included_file, DeclaredModule, ModuleContext};
 use super::{attribute_gate, is_inner, normalize_all, parse_source, FeaturePredicate};
 
 /// A top-level module of a libtest integration test that a feature gates.

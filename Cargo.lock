@@ -580,6 +580,7 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-fs",
  "acacia-gpu",
+ "acacia-module-files",
  "acacia-project",
  "acacia-rhi",
  "acacia-shader",
@@ -1540,6 +1541,13 @@ dependencies = [
  "toml",
  "toml_edit",
  "uuid",
+]
+
+[[package]]
+name = "acacia-module-files"
+version = "0.1.0"
+dependencies = [
+ "syn 2.0.118",
 ]
 
 [[package]]

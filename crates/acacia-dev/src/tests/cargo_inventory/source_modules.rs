@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use acacia_module_files::{hidden_wiring, included_file, DeclaredModule, ModuleContext};
 use syn::ext::IdentExt;
-
-use super::module_files::{hidden_wiring, included_file, DeclaredModule, ModuleContext};
 
 // One `include!` literal (spliced) or `#[path]` literal, resolved in the
 // module context rustc resolves it in.
