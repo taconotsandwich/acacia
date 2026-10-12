@@ -1,4 +1,9 @@
 use super::OutputAccess;
+#[cfg(not(all(
+    target_arch = "wasm32",
+    feature = "web-worklet",
+    target_feature = "atomics"
+)))]
 use std::sync::Arc;
 
 mod wake;

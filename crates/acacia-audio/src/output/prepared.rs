@@ -40,6 +40,10 @@ pub(super) struct PreparedConsumer {
 }
 
 pub(super) struct RenderProducer {
+    #[cfg(any(
+        not(target_arch = "wasm32"),
+        all(feature = "web-worklet", target_feature = "atomics")
+    ))]
     pub(super) wake: super::worker::RenderWake,
     activated: bool,
     mixer: MixerEngine,
@@ -116,6 +120,10 @@ impl RenderProducer {
         };
         let generation = control.current_generation();
         let producer = Self {
+            #[cfg(any(
+                not(target_arch = "wasm32"),
+                all(feature = "web-worklet", target_feature = "atomics")
+            ))]
             wake,
             activated: false,
             mixer,

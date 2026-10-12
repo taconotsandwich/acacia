@@ -49,6 +49,9 @@ fn consumed_blocks_wake_producer_without_waiting_for_its_timer() {
                 MemoryOperations {
                     allocations: 0,
                     deallocations: 0,
+                    allocated_bytes: 0,
+                    deallocated_bytes: 0,
+                    peak_live_bytes: 0,
                 }
             );
             assert_eq!(output, [0.25; 128]);

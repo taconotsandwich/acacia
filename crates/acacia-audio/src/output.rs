@@ -331,7 +331,7 @@ impl AudioOutputStream {
         let web_autoplay_resumed = std::sync::Arc::clone(&runtime_control.autoplay_resumed);
         if config.output_mode == AudioOutputMode::Manual {
             let prepared = runtime::prepare(
-                runtime::OutputPlatform::Native,
+                runtime::OutputPlatform::CURRENT,
                 config,
                 config.buffer_size as usize,
                 2,

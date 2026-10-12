@@ -78,6 +78,9 @@ fn web_output_survives_ten_millisecond_device_bursts() {
                             MemoryOperations {
                                 allocations: 0,
                                 deallocations: 0,
+                                allocated_bytes: 0,
+                                deallocated_bytes: 0,
+                                peak_live_bytes: 0,
                             }
                         );
                         assert!(output.iter().all(|&sample| sample == 0.25));
