@@ -192,8 +192,7 @@ fast-editor-mcp-tests: import-fixture-worker
 [group("fast"), group("general")]
 [metadata("id=fast.managed-native-ffi", "timeout=1800", "host=unix-desktop")]
 fast-managed-native-ffi:
-    rm -f target/acacia-dev/managed-native-ffi/libacacia_http.dylib target/acacia-dev/managed-native-ffi/libacacia_net.dylib target/acacia-dev/managed-native-ffi/libacacia_runtime.dylib
-    cargo run -p acacia-dev -- managed-native-ffi
+    .config/just/managed-native-ffi
 
 # C# Engine tests
 [group("fast"), group("general")]

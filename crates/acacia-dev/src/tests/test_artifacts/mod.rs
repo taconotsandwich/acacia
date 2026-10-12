@@ -7,17 +7,6 @@ const FIXTURE_LIBTEST: CargoArtifactSelector<'static> = CargoArtifactSelector {
     test_profile: true,
 };
 
-const FIXTURE_CDYLIB: CargoArtifactSelector<'static> = CargoArtifactSelector {
-    label: "fixture cdylib",
-    target_names: &["fixture_worker"],
-    target_kind: DYNAMIC_LIBRARY_KIND,
-    test_profile: false,
-};
-
-fn dynamic_library(stem: &str) -> String {
-    format!("/tmp/{stem}.{}", std::env::consts::DLL_EXTENSION)
-}
-
 #[test]
 fn cargo_messages_select_only_the_requested_libtest_executable() {
     let mut artifacts = BTreeSet::new();
@@ -56,56 +45,6 @@ fn cargo_messages_select_only_the_requested_libtest_executable() {
         BTreeSet::from([PathBuf::from("/tmp/fixture-worker-test")])
     );
     assert_eq!(finished, Some(true));
-
-    let mut libraries = BTreeSet::new();
-    let mut library_finished = None;
-    let selected = dynamic_library("libfixture_worker");
-    let message = serde_json::json!({
-        "reason": "compiler-artifact",
-        "target": { "name": "fixture_worker", "kind": ["rlib", DYNAMIC_LIBRARY_KIND] },
-        "profile": { "test": false },
-        "executable": Value::Null,
-        "filenames": [
-            "/tmp/libfixture_worker.rlib",
-            &selected,
-            "/tmp/libfixture_worker.a",
-        ]
-    });
-    observe_cargo_message(
-        &message,
-        &FIXTURE_CDYLIB,
-        &mut libraries,
-        &mut library_finished,
-    )
-    .unwrap();
-    assert_eq!(libraries, BTreeSet::from([PathBuf::from(selected)]));
-
-    let unnamed = serde_json::json!({
-        "reason": "compiler-artifact",
-        "target": { "name": "fixture_worker", "kind": [DYNAMIC_LIBRARY_KIND] },
-        "profile": { "test": false },
-        "filenames": ["/tmp/libfixture_worker.rlib"]
-    });
-    assert!(observe_cargo_message(
-        &unnamed,
-        &FIXTURE_CDYLIB,
-        &mut libraries,
-        &mut library_finished
-    )
-    .is_err());
-
-    let listless = serde_json::json!({
-        "reason": "compiler-artifact",
-        "target": { "name": "fixture_worker", "kind": [DYNAMIC_LIBRARY_KIND] },
-        "profile": { "test": false }
-    });
-    assert!(observe_cargo_message(
-        &listless,
-        &FIXTURE_CDYLIB,
-        &mut libraries,
-        &mut library_finished
-    )
-    .is_err());
 }
 
 #[test]

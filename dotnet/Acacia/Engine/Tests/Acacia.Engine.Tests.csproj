@@ -70,7 +70,7 @@
     <AcaciaRuntimeCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_runtime.dll</AcaciaRuntimeCdylibName>
     <AcaciaRuntimeCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_runtime.dylib</AcaciaRuntimeCdylibName>
     <AcaciaRuntimeCdylibName Condition="'$(AcaciaRuntimeCdylibName)' == ''">libacacia_runtime.so</AcaciaRuntimeCdylibName>
-    <AcaciaNativeStagingHint>Run `cargo run -p acacia-dev -- managed-native-ffi`, the verifier step fast.managed-native-ffi, which publishes it into target/acacia-dev/managed-native-ffi.</AcaciaNativeStagingHint>
+    <AcaciaNativeStagingHint>Run `.config/just/managed-native-ffi`, the verifier step fast.managed-native-ffi, which publishes it into target/acacia-dev/managed-native-ffi.</AcaciaNativeStagingHint>
     <AcaciaNetCdylib>$(AcaciaWorkspaceTargetDir)/$(AcaciaNetCdylibName)</AcaciaNetCdylib>
     <AcaciaHttpCdylib>$(AcaciaWorkspaceTargetDir)/$(AcaciaHttpCdylibName)</AcaciaHttpCdylib>
     <AcaciaRuntimeCdylib>$(AcaciaWorkspaceTargetDir)/$(AcaciaRuntimeCdylibName)</AcaciaRuntimeCdylib>

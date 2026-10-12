@@ -8,8 +8,6 @@ use std::{
 
 use serde_json::Value;
 
-pub(crate) const DYNAMIC_LIBRARY_KIND: &str = "cdylib";
-
 pub(crate) struct CargoArtifactSelector<'a> {
     pub(crate) label: &'a str,
     /// Cargo target names, which use underscores even when the package name uses dashes.
@@ -19,12 +17,6 @@ pub(crate) struct CargoArtifactSelector<'a> {
 }
 
 impl CargoArtifactSelector<'_> {
-    // Cargo leaves `executable` null for library artifacts, so a dynamic library
-    // is only reachable through the emitted filenames.
-    fn names_dynamic_libraries(&self) -> bool {
-        self.target_kind == DYNAMIC_LIBRARY_KIND
-    }
-
     fn matches(&self, message: &Value) -> bool {
         let target = message.get("target");
         target
@@ -94,11 +86,6 @@ fn observe_cargo_message(
     build_finished: &mut Option<bool>,
 ) -> Result<(), String> {
     match message.get("reason").and_then(Value::as_str) {
-        Some("compiler-artifact")
-            if selector.names_dynamic_libraries() && selector.matches(message) =>
-        {
-            insert_dynamic_libraries(message, selector, artifacts)?;
-        }
         Some("compiler-artifact") if selector.matches(message) => {
             let executable = message
                 .get("executable")
@@ -132,34 +119,6 @@ fn observe_cargo_message(
         _ => {}
     }
     Ok(())
-}
-
-fn insert_dynamic_libraries(
-    message: &Value,
-    selector: &CargoArtifactSelector<'_>,
-    artifacts: &mut BTreeSet<PathBuf>,
-) -> Result<(), String> {
-    let filenames = message
-        .get("filenames")
-        .and_then(Value::as_array)
-        .ok_or_else(|| format!("{} compiler artifact has no filenames list", selector.label))?;
-    let extension = std::env::consts::DLL_EXTENSION;
-    let mut named = false;
-    for filename in filenames.iter().filter_map(Value::as_str) {
-        let path = Path::new(filename);
-        if path.extension().and_then(|found| found.to_str()) == Some(extension) {
-            artifacts.insert(path.to_path_buf());
-            named = true;
-        }
-    }
-    if named {
-        Ok(())
-    } else {
-        Err(format!(
-            "{} compiler artifact names no .{extension} dynamic library",
-            selector.label
-        ))
-    }
 }
 
 pub(crate) fn publish_executable(

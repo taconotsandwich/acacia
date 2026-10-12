@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Builds the three native libraries the managed tests load, and stages each one
+# into target/acacia-dev/managed-native-ffi, the folder the dotnet test steps
+# name as AcaciaWorkspaceTargetDir. Cargo decides where it writes a library;
+# its JSON messages name the exact file. CARGO_BUILD_TARGET is cleared because
+# the libraries are loaded into the managed test host, so they must be
+# host-native.
+set -euo pipefail
+
+if [ "$#" -ne 0 ]; then
+    echo "usage: .config/just/managed-native-ffi" >&2
+    exit 2
+fi
+cd "$(dirname "$0")/../.."
+
+case $(uname -s) in
+Darwin) extension=dylib ;;
+Linux) extension=so ;;
+*)
+    echo "managed-native-ffi: unsupported host $(uname -s)" >&2
+    exit 1
+    ;;
+esac
+
+out=target/acacia-dev/managed-native-ffi
+mkdir -p "$out"
+rm -f "$out/libacacia_http.$extension" "$out/libacacia_net.$extension" \
+    "$out/libacacia_runtime.$extension"
+
+# stage <package> <cargo target name> <features>
+stage() {
+    local package=$1 target=$2 features=$3
+    local messages=$out/.$target.messages status=0 finished built
+    env -u CARGO_BUILD_TARGET cargo build -p "$package" --lib --features "$features" \
+        --message-format=json-render-diagnostics >"$messages" || status=$?
+    jq -R -j '(try fromjson catch null) as $message
+        | if ($message | type) == "object" then
+            if $message.reason == "compiler-message" then $message.message.rendered // "" else "" end
+          elif test("^\\s*$") then ""
+          else . + "\n" end' "$messages" >&2
+    if [ "$status" -ne 0 ]; then
+        echo "managed-native-ffi: $package build failed with exit status $status" >&2
+        exit 1
+    fi
+    finished=$(jq -R -r '(try fromjson catch null)
+        | select(type == "object" and .reason == "build-finished") | .success' "$messages")
+    if [ "$finished" != true ]; then
+        echo "managed-native-ffi: $package build did not report exactly one successful build-finished message" >&2
+        exit 1
+    fi
+    built=$(jq -R -r --arg target "$target" --arg extension ".$extension" '(try fromjson catch null)
+        | select(type == "object" and .reason == "compiler-artifact"
+            and .target.name == $target and any(.target.kind[]?; . == "cdylib")
+            and .profile.test == false)
+        | .filenames[]? | select(endswith($extension))' "$messages")
+    case $built in
+    "" | *$'\n'*)
+        echo "managed-native-ffi: $package build reported [${built//$'\n'/ }] instead of exactly one .$extension library" >&2
+        exit 1
+        ;;
+    esac
+    cp "$built" "$out/.lib$target.$extension.tmp"
+    mv -f "$out/.lib$target.$extension.tmp" "$out/lib$target.$extension"
+    rm -f "$messages"
+}
+
+runtime_features=
+for feature in acacia-ui acacia-rendering2d acacia-animation2d acacia-rendering3d \
+    acacia-physics3d acacia-terrain3d acacia-collections internal-navigation acacia-video; do
+    runtime_features=${runtime_features:+$runtime_features,}acacia-runtime/$feature
+done
+
+stage acacia-http-cdylib acacia_http acacia-http/ffi
+stage acacia-net-cdylib acacia_net acacia-net/ffi
+stage acacia-runtime-cdylib acacia_runtime "$runtime_features"
+.config/just/require-produced "$out/libacacia_http.$extension" "$out/libacacia_net.$extension" \
+    "$out/libacacia_runtime.$extension"
