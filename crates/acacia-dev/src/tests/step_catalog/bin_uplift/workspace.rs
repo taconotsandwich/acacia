@@ -1,7 +1,7 @@
 //! The workspace as one program: every member target's items, read from the
 //! root file Cargo metadata names for it, and the member libraries each target
 //! can name. Build scripts run while Cargo builds, never under a step's tests,
-//! so they are left out.
+//! so only the variables they watch are kept.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -18,6 +18,9 @@ pub(super) struct Workspace {
     pub(super) bins: BTreeMap<String, String>,
     /// Each member package, by name.
     pub(super) members: BTreeMap<String, Member>,
+    /// The variables whose value Cargo builds into a member: those a build
+    /// script watches and those `env!` or `option_env!` reads.
+    pub(super) watched: BTreeSet<String>,
 }
 
 /// A member package: its manifest, relative to the root, its bins, and the
@@ -80,6 +83,7 @@ impl Workspace {
         // dependents name it by when they do not rename it.
         let mut libraries = BTreeMap::new();
         let mut targets = Vec::new();
+        let mut scripts = Vec::new();
         for package in &packages {
             let member = members
                 .entry(package.name.to_string())
@@ -97,6 +101,7 @@ impl Workspace {
                 });
             for target in &package.targets {
                 if target.kind.contains(&TargetKind::CustomBuild) {
+                    scripts.push(target.src_path.as_std_path());
                     continue;
                 }
                 if target.kind.contains(&TargetKind::Bin) {
@@ -114,8 +119,10 @@ impl Workspace {
         let files = targets
             .iter()
             .map(|(_, target)| target.src_path.as_std_path())
+            .chain(scripts.iter().copied())
             .collect::<Vec<_>>();
-        let parsed = units(&files)?;
+        let mut parsed = units(&files)?;
+        let script_units = parsed.split_off(targets.len());
         let mut crates = targets
             .iter()
             .zip(parsed)
@@ -170,11 +177,21 @@ impl Workspace {
                 }
             }
         }
-        Ok(Workspace::new(crates, members))
+        let scripts = scripts
+            .iter()
+            .map(|script| script.display().to_string())
+            .zip(script_units)
+            .collect::<Vec<_>>();
+        Workspace::new(crates, members, &scripts)
     }
 
-    /// The workspace of `crates` and the targets of `members`.
-    pub(super) fn new(crates: Vec<Crate>, members: BTreeMap<String, Member>) -> Workspace {
+    /// The workspace of `crates`, the targets of `members`, whose build
+    /// scripts are `scripts`, each with the name its errors carry.
+    pub(super) fn new(
+        crates: Vec<Crate>,
+        members: BTreeMap<String, Member>,
+        scripts: &[(String, source::Unit)],
+    ) -> Result<Workspace, String> {
         let bins = members
             .iter()
             .flat_map(|(package, member)| {
@@ -184,10 +201,68 @@ impl Workspace {
                     .map(move |bin| (bin.clone(), package.clone()))
             })
             .collect();
-        Workspace {
+        let mut watched = BTreeSet::new();
+        for (script, unit) in scripts {
+            watched.extend(rerun_variables(unit).map_err(|error| format!("{script}: {error}"))?);
+        }
+        let units = crates
+            .iter()
+            .map(|krate| &krate.unit)
+            .chain(scripts.iter().map(|(_, unit)| unit));
+        for unit in units {
+            for item in &unit.items {
+                for names in item.names.selected(&[]) {
+                    watched.extend(names.envs.iter().cloned());
+                }
+            }
+        }
+        Ok(Workspace {
             program: Program::new(crates),
             bins,
             members,
-        }
+            watched,
+        })
     }
+}
+
+/// The variables a build script tells Cargo to rerun it for: each
+/// `cargo:rerun-if-env-changed=NAME` literal, with a `{NAME}` argument read
+/// from the string constant it names.
+fn rerun_variables(unit: &source::Unit) -> Result<BTreeSet<String>, String> {
+    let selected = unit
+        .items
+        .iter()
+        .flat_map(|item| item.names.selected(&[]))
+        .collect::<Vec<_>>();
+    let constant = |name: &str| {
+        unit.items
+            .iter()
+            .filter(|item| item.kind == source::Kind::Value && item.name == name)
+            .find_map(|item| item.names.literals.first().cloned())
+            .or_else(|| {
+                selected
+                    .iter()
+                    .find_map(|names| names.consts.get(name).cloned())
+            })
+    };
+    let mut found = BTreeSet::new();
+    for literal in selected.iter().flat_map(|names| &names.literals) {
+        let Some(variable) = literal
+            .strip_prefix("cargo::rerun-if-env-changed=")
+            .or_else(|| literal.strip_prefix("cargo:rerun-if-env-changed="))
+        else {
+            continue;
+        };
+        if !variable.contains(['{', '}']) {
+            found.insert(variable.to_owned());
+            continue;
+        }
+        let resolved = variable
+            .strip_prefix('{')
+            .and_then(|rest| rest.strip_suffix('}'))
+            .and_then(constant)
+            .ok_or_else(|| format!("cannot read the variable `{literal}` watches"))?;
+        found.insert(resolved);
+    }
+    Ok(found)
 }

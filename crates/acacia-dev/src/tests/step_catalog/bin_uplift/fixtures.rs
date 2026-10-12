@@ -1,5 +1,6 @@
 //! The guard on a small workspace: one package, `fixture`, with a library,
-//! the bin `tool`, and the integration tests a case gives as text.
+//! the bin `tool`, and the integration tests and build script a case gives
+//! as text.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -16,8 +17,9 @@ struct Fixture {
     inventory: CargoInventory,
 }
 
-/// The library is `lib`, `tool` runs `main` and `tests` are (name, text).
-fn fixture(lib: &str, main: &str, tests: &[(&str, &str)]) -> Fixture {
+/// The library is `lib`, `tool` runs `main`, `tests` are (name, text) and
+/// `script` is the build script's text.
+fn fixture(lib: &str, main: &str, tests: &[(&str, &str)], script: Option<&str>) -> Fixture {
     let unit = |text: &str| unit_of(text).unwrap();
     let krate = |target: &str, kind: &str, text: &str, library: bool| Crate {
         package: "fixture".to_owned(),
@@ -55,8 +57,12 @@ fn fixture(lib: &str, main: &str, tests: &[(&str, &str)]) -> Fixture {
             default_run: None,
         },
     )]);
+    let scripts = script
+        .map(|text| ("build.rs".to_owned(), unit(text)))
+        .into_iter()
+        .collect::<Vec<_>>();
     Fixture {
-        analysis: Analysis::new(Workspace::new(crates, members)),
+        analysis: Analysis::new(Workspace::new(crates, members, &scripts).unwrap()),
         inventory: fixture_inventory(targets),
     }
 }
@@ -117,6 +123,7 @@ fn a_test_that_starts_a_bin_by_any_path_runs_it() {
         "",
         "fn main() {}",
         &[("by_path", BY_PATH), ("beside", BESIDE)],
+        None,
     );
     let steps = [
         step(
@@ -176,7 +183,7 @@ impl Plan {
             "#[test]\nfn starts() { std::process::Command::new(fixture::tool()).status().unwrap(); }\n",
         ),
     ];
-    let fixture = fixture(lib, "fn main() {}", &tests);
+    let fixture = fixture(lib, "fn main() {}", &tests, None);
     let test = |id, test, variable: Option<&'static str>| {
         let mut command = variable.map_or_else(Vec::new, |variable| vec!["env", variable]);
         command.extend(["cargo", "test", "-p", "fixture", "--test", test]);
@@ -229,7 +236,7 @@ pub fn starter() -> Starter {
             "#[test]\nfn starts() { fixture::starter().go(); }\n",
         ),
     ];
-    let fixture = fixture(lib, "fn main() {}", &tests);
+    let fixture = fixture(lib, "fn main() {}", &tests, None);
     let test = |id| step(id, LINUX, &["cargo", "test", "-p", "fixture", "--test", id]);
     let steps = [
         test("idle"),
@@ -249,7 +256,7 @@ pub fn starter() -> Starter {
 #[test]
 fn a_filter_that_skips_every_test_starting_a_bin_runs_none() {
     let mixed = format!("{BY_PATH}\n#[test]\nfn other() {{}}\n");
-    let fixture = fixture("", "fn main() {}", &[("mixed", &mixed)]);
+    let fixture = fixture("", "fn main() {}", &[("mixed", &mixed)], None);
     let test = |id, filter: &[&str]| {
         let mut command = vec!["cargo", "test", "-p", "fixture", "--test", "mixed", "--"];
         command.extend(filter);
@@ -273,7 +280,7 @@ fn a_filter_that_skips_every_test_starting_a_bin_runs_none() {
 
 #[test]
 fn cargo_run_runs_the_bin_it_builds() {
-    let fixture = fixture("", "fn main() {}", &[]);
+    let fixture = fixture("", "fn main() {}", &[], None);
     let steps = [
         step("run", LINUX, &["cargo", "run", "-p", "fixture"]),
         step("same", LINUX, &["cargo", "build", "-p", "fixture"]),
@@ -311,7 +318,7 @@ fn main() {
         .unwrap();
 }
 "#;
-    let fixture = fixture(lib, main, &[]);
+    let fixture = fixture(lib, main, &[], None);
     let steps = [
         step("unit", LINUX, &["cargo", "test", "-p", "fixture", "--lib"]),
         step("debug", LINUX, &["target/debug/tool"]),
@@ -353,7 +360,7 @@ fn builds_ours() {
         .unwrap();
 }
 "#;
-    let fixture = fixture(lib, "fn main() {}", &[("ours", ours)]);
+    let fixture = fixture(lib, "fn main() {}", &[("ours", ours)], None);
     let steps = [
         step("run", LINUX, &["cargo", "run", "-p", "fixture"]),
         step("unit", LINUX, &["cargo", "test", "-p", "fixture", "--lib"]),
@@ -370,8 +377,47 @@ fn builds_ours() {
 }
 
 #[test]
+fn a_variable_that_changes_the_build_makes_another_bin() {
+    let main =
+        r#"fn main() { println!("{} {}", env!("FIXTURE_FLAVOR"), env!("CARGO_PKG_NAME")); }"#;
+    let script = r#"fn main() { println!("cargo::rerun-if-env-changed=FIXTURE_SCRIPT"); }"#;
+    let fixture = fixture("", main, &[], Some(script));
+    let build = |id, variable| {
+        step(
+            id,
+            LINUX,
+            &["env", variable, "cargo", "build", "-p", "fixture"],
+        )
+    };
+    let steps = [
+        step("run", LINUX, &["cargo", "run", "-p", "fixture"]),
+        build("color", "CARGO_TERM_COLOR=always"),
+        build("jobs", "CARGO_BUILD_JOBS=2"),
+        build("package", "CARGO_PKG_NAME=other"),
+        build("flags", "RUSTFLAGS=-Cdebuginfo=0"),
+        build("profile", "CARGO_PROFILE_DEV_OPT_LEVEL=1"),
+        build("read", "FIXTURE_FLAVOR=other"),
+        build("watched", "FIXTURE_SCRIPT=other"),
+    ];
+    assert_eq!(
+        fixture.findings(&steps),
+        [
+            "run and flags: target/debug/tool",
+            "run and profile: target/debug/tool",
+            "run and read: target/debug/tool",
+            "run and watched: target/debug/tool",
+        ]
+    );
+}
+
+#[test]
 fn a_step_that_builds_a_bin_two_ways_may_run_either() {
-    let fixture = fixture("", "fn main() {}", &[("idle", "#[test]\nfn idle() {}\n")]);
+    let fixture = fixture(
+        "",
+        "fn main() {}",
+        &[("idle", "#[test]\nfn idle() {}\n")],
+        None,
+    );
     let gated = ["cargo", "test", "-p", "fixture", "--features", "gated"];
     let mut both = step("both", LINUX, &gated);
     both.lines.push(owned(&["cargo", "run", "-p", "fixture"]));

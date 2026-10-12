@@ -35,6 +35,8 @@ mod shell;
 mod sites;
 #[path = "source.rs"]
 mod source;
+#[path = "variables.rs"]
+mod variables;
 #[path = "workspace.rs"]
 mod workspace;
 

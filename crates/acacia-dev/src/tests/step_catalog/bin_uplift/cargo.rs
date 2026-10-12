@@ -7,6 +7,7 @@ use super::effects::{Build, Effects, Env, Place, Reader, Slot};
 use super::filters;
 use super::reach::{every_test, Target};
 use super::sites::Site;
+use super::variables::changes_build;
 use crate::cargo_inventory::InventoryKind;
 use crate::cargo_selection::{
     cargo_command_selection, command_selection, custom_harness_command_selection, enabled_features,
@@ -102,32 +103,6 @@ fn profile<'a>(cargo: &CargoCommandSelection<'a>) -> &'a str {
 
 fn folder(cargo: &CargoCommandSelection<'_>, env: &Env) -> Option<String> {
     profile_folder(cargo.target_dir, cargo.target, profile(cargo), env)
-}
-
-/// Whether an environment variable a step sets or removes changes what Cargo
-/// builds: the profile and compiler settings, and the variables a workspace
-/// build script watches (`rerun-if-env-changed`). A variable only the tests
-/// read at run time leaves the binary as it is.
-fn changes_build(name: &str) -> bool {
-    const WATCHED: [&str; 13] = [
-        "ACACIA_ENGINE_IDENTITY",
-        "ACACIA_SHADER_LIBRARY_PATH",
-        "CARGO_BUILD_RUSTC",
-        "CARGO_BUILD_RUSTFLAGS",
-        "CARGO_ENCODED_RUSTFLAGS",
-        "CARGO_HOME",
-        "CARGO_INCREMENTAL",
-        "HOME",
-        "RUSTC",
-        "RUSTDOCFLAGS",
-        "RUSTFLAGS",
-        "RUSTUP_TOOLCHAIN",
-        "USERPROFILE",
-    ];
-    let target_setting = name.strip_prefix("CARGO_TARGET_").is_some_and(|rest| {
-        rest.ends_with("_RUSTFLAGS") || rest.ends_with("_LINKER") || rest.ends_with("_RUNNER")
-    });
-    name.starts_with("CARGO_PROFILE_") || target_setting || WATCHED.contains(&name)
 }
 
 impl Reader<'_> {
@@ -276,10 +251,11 @@ impl Reader<'_> {
                 (name.clone(), features)
             })
             .collect();
+        let watched = &self.analysis.workspace.watched;
         let env = call
             .env
             .iter()
-            .filter(|(name, _)| changes_build(name))
+            .filter(|(name, _)| changes_build(name, watched))
             .map(|(name, value)| match value {
                 Some(value) => format!("{name}={value}"),
                 None => format!("-{name}"),

@@ -2,7 +2,7 @@
 //! it calls and the string literals it holds, read from its syntax and, inside
 //! a macro call, from its tokens.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use syn::buffer::{Cursor, TokenBuffer};
 use syn::visit::{self, Visit};
@@ -23,6 +23,10 @@ pub(super) struct Names {
     /// Each literal-dispatching `match`: its arms as (literals, body), an
     /// arm that tests no literal with none.
     pub(super) matches: Vec<Vec<(Vec<String>, Names)>>,
+    /// The variables `env!` and `option_env!` read while the crate compiles.
+    pub(super) envs: BTreeSet<String>,
+    /// The string constants declared inside the body, by name.
+    pub(super) consts: BTreeMap<String, String>,
 }
 
 impl Names {
@@ -137,6 +141,19 @@ impl<'ast> Visit<'ast> for Collector {
         visit::visit_expr_call(self, call);
     }
 
+    fn visit_item_const(&mut self, item: &'ast syn::ItemConst) {
+        if let syn::Expr::Lit(syn::ExprLit {
+            lit: Lit::Str(text),
+            ..
+        }) = &*item.expr
+        {
+            self.names
+                .consts
+                .insert(item.ident.to_string(), text.value());
+        }
+        visit::visit_item_const(self, item);
+    }
+
     fn visit_lit_str(&mut self, literal: &'ast syn::LitStr) {
         self.names.literals.push(literal.value());
     }
@@ -144,6 +161,9 @@ impl<'ast> Visit<'ast> for Collector {
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
         let path = segments(&mac.path);
         let buffer = TokenBuffer::new2(mac.tokens.clone());
+        if reads_env(&path) {
+            self.names.envs.extend(first_literal(buffer.begin()));
+        }
         self.names.macros.insert(path);
         tokens(buffer.begin(), &mut self.names);
     }
@@ -186,6 +206,21 @@ fn spawns(path: &[String]) -> bool {
     path.ends_with(&["Command".to_owned(), "new".to_owned()])
 }
 
+/// Whether the macro `path` reads a variable while the crate compiles.
+fn reads_env(path: &[String]) -> bool {
+    path.last()
+        .is_some_and(|last| last == "env" || last == "option_env")
+}
+
+/// The string literal a token stream starts with.
+fn first_literal(cursor: Cursor<'_>) -> Option<String> {
+    let (literal, _) = cursor.literal()?;
+    match Lit::new(literal) {
+        Lit::Str(text) => Some(text.value()),
+        _ => None,
+    }
+}
+
 /// Reads a macro's tokens: `a::b` is a path, `.m` a method, `m!` a macro and
 /// a string literal a literal, at any depth of groups; `Command::new(..)` is
 /// a spawn of its leading literal.
@@ -193,12 +228,19 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
     let mut path: Vec<String> = Vec::new();
     let mut separated = false;
     let mut after_dot = false;
-    let flush = |path: &mut Vec<String>, names: &mut Names, bang: bool, method: bool| {
+    // Whether the group that follows is an `env!` call's.
+    let mut reading = false;
+    let flush = |path: &mut Vec<String>,
+                 names: &mut Names,
+                 reading: &mut bool,
+                 bang: bool,
+                 method: bool| {
         if path.is_empty() {
             return;
         }
         let taken = std::mem::take(path);
         if bang {
+            *reading = reads_env(&taken);
             names.macros.insert(taken);
         } else if method && taken.len() == 1 {
             names.methods.extend(taken);
@@ -210,7 +252,7 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
     while !cursor.eof() {
         if let Some((ident, next)) = cursor.ident() {
             if !path.is_empty() && !separated {
-                flush(&mut path, names, false, method);
+                flush(&mut path, names, &mut reading, false, method);
                 method = false;
             }
             if path.is_empty() {
@@ -231,7 +273,13 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
                 cursor = next.punct().map_or(next, |(_, after)| after);
                 continue;
             }
-            flush(&mut path, names, punct.as_char() == '!', method);
+            flush(
+                &mut path,
+                names,
+                &mut reading,
+                punct.as_char() == '!',
+                method,
+            );
             method = false;
             separated = false;
             after_dot = punct.as_char() == '.';
@@ -241,7 +289,7 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
                 next
             };
         } else if let Some((literal, next)) = cursor.literal() {
-            flush(&mut path, names, false, method);
+            flush(&mut path, names, &mut reading, false, method);
             method = false;
             if let Lit::Str(text) = Lit::new(literal) {
                 names.literals.push(text.value());
@@ -249,6 +297,9 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
             after_dot = false;
             cursor = next;
         } else if let Some((inside, _, _, next)) = cursor.any_group() {
+            if std::mem::take(&mut reading) {
+                names.envs.extend(first_literal(inside));
+            }
             if spawns(&path) {
                 let program = inside
                     .literal()
@@ -259,13 +310,13 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
                     .unwrap_or_default();
                 names.spawns.push(program);
             }
-            flush(&mut path, names, false, method);
+            flush(&mut path, names, &mut reading, false, method);
             method = false;
             after_dot = false;
             tokens(inside, names);
             cursor = next;
         } else if let Some((_, next)) = cursor.token_tree() {
-            flush(&mut path, names, false, method);
+            flush(&mut path, names, &mut reading, false, method);
             method = false;
             after_dot = false;
             cursor = next;
@@ -273,7 +324,7 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
             break;
         }
     }
-    flush(&mut path, names, false, method);
+    flush(&mut path, names, &mut reading, false, method);
 }
 
 /// A `use` tree's imports as (local name, path), a glob as (`*`, path).
