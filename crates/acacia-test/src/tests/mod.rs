@@ -1,0 +1,80 @@
+use super::*;
+use serde_json::json;
+
+fn descriptor() -> TestDescriptor {
+    serde_json::from_value(json!({
+        "id": "movement::walk", "name": "walk", "language": "rust",
+        "source": { "file": "tests/movement.rs", "line": 12 }
+    }))
+    .unwrap()
+}
+
+#[test]
+fn discovery_metadata_defaults_to_a_bounded_headless_application() {
+    let test = descriptor();
+    test.validate().unwrap();
+    assert_eq!(test.options.host, TestHost::App);
+    assert_eq!(test.options.presentation, TestPresentation::Headless);
+    assert_eq!(test.options.frame_delta_secs, 1.0 / 60.0);
+    assert_eq!(test.options.fixed_delta_secs, None);
+    assert!(test.options.max_frames > 0 && test.options.timeout_ms > 0);
+    assert!(test.parameters.is_empty());
+    assert!(serde_json::from_value::<TestOptions>(json!({"unknown_option": 1})).is_err());
+}
+
+#[test]
+fn invalid_clock_and_budget_metadata_is_rejected_before_execution() {
+    for delta in [0.0, -1.0, f32::NAN, f32::INFINITY, 0.2] {
+        let mut test = descriptor();
+        test.options.frame_delta_secs = delta;
+        assert!(test.validate().is_err());
+        test.options.frame_delta_secs = 0.01;
+        test.options.fixed_delta_secs = Some(delta);
+        assert!(test.validate().is_err());
+    }
+    let mut test = descriptor();
+    test.options.max_frames = 0;
+    assert!(test.validate().is_err());
+    test.options = TestOptions::default();
+    test.options.timeout_ms = 0;
+    assert!(test.validate().is_err());
+    test.options = TestOptions::default();
+    test.id = " ".into();
+    assert!(test.validate().is_err());
+}
+
+#[test]
+fn result_round_trip_preserves_failure_locations_and_rejects_a_false_pass() {
+    let mut failure = TestFailure::assertion("position differs");
+    failure.expected = Some(Box::new(json!([1, 2])));
+    failure.actual = Some(Box::new(json!([1, 3])));
+    failure.frame = Some(7);
+    failure.fixed_tick = Some(4);
+    assert_eq!(failure.source.as_ref().unwrap().file, file!());
+    let result = TestResult {
+        descriptor: descriptor(),
+        status: TestStatus::Passed,
+        frames: 7,
+        fixed_ticks: 4,
+        elapsed_ms: 3,
+        failures: vec![failure],
+        observations: vec![Observation {
+            name: "position".into(),
+            value: json!([1, 3]),
+            frame: 7,
+            fixed_tick: 4,
+        }],
+        artifacts: vec!["position.json".into()],
+        logs: vec![TestLog {
+            frame: 7,
+            level: "info".into(),
+            message: "moved".into(),
+        }],
+    };
+    assert!(!result.passed());
+    let event = TestEvent::Finished { result };
+    let encoded = serde_json::to_value(&event).unwrap();
+    assert_eq!(encoded["event"], "finished");
+    let decoded: TestEvent = serde_json::from_value(encoded).unwrap();
+    assert_eq!(decoded, event);
+}

@@ -186,52 +186,9 @@ fn attenuation_model_from_u8(value: u8) -> AttenuationModel {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn authored_fade_shape_crosses_play_options_and_invalid_values_fail() {
-        let mut options = FfiAudioPlayOptions {
-            flags: PLAY_OPT_FADE_IN,
-            fade_in_shape: 3,
-            fade_in_seconds: 0.25,
-            ..Default::default()
-        };
-        assert_eq!(
-            unsafe { resolve_play_options(&options, None, false) }
-                .unwrap()
-                .fade_in,
-            Fade::s_curve(0.25)
-        );
-        options.fade_in_shape = 255;
-        assert!(unsafe { resolve_play_options(&options, None, false) }.is_err());
-        options.fade_in_shape = 0;
-        options.fade_in_seconds = f32::NAN;
-        assert!(unsafe { resolve_play_options(&options, None, false) }.is_err());
-    }
-}
+#[path = "../tests/ffi/options/mod.rs"]
+mod tests;
 
 #[cfg(test)]
-mod spatializer_tests {
-    use super::*;
-
-    #[test]
-    fn spatializer_name_is_copied_before_the_callers_buffer_expires() {
-        let mut bytes = b"user-renderer".to_vec();
-        let mut ffi = FfiAudioPlayOptions {
-            flags: PLAY_OPT_SPATIALIZER,
-            spatializer_name: bytes.as_ptr(),
-            spatializer_length: bytes.len() as u32,
-            ..Default::default()
-        };
-        let options = unsafe { resolve_play_options(&ffi, None, false) }.unwrap();
-        bytes.fill(0xff);
-        assert_eq!(options.spatializer.as_deref(), Some("user-renderer"));
-        assert!(unsafe { resolve_play_options(&ffi, None, false) }.is_err());
-        ffi.spatializer_length = 257;
-        assert!(unsafe { resolve_play_options(&ffi, None, false) }.is_err());
-        ffi.spatializer_length = 4;
-        ffi.spatializer_name = std::ptr::null();
-        assert!(unsafe { resolve_play_options(&ffi, None, false) }.is_err());
-    }
-}
+#[path = "../tests/ffi/options/spatializer_tests/mod.rs"]
+mod spatializer_tests;

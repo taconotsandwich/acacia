@@ -1,6 +1,7 @@
 mod audio;
 mod author;
 #[cfg(test)]
+#[path = "tests/author_inspect/mod.rs"]
 mod author_inspect;
 mod author_media_spec;
 mod av1;
@@ -8,6 +9,7 @@ mod capability;
 mod ebml;
 mod generate;
 #[cfg(test)]
+#[path = "tests/inspect/mod.rs"]
 mod inspect;
 mod manifest;
 mod reference;
@@ -178,4 +180,5 @@ fn print_help() {
 }
 
 #[cfg(test)]
+#[path = "tests/mod.rs"]
 mod tests;

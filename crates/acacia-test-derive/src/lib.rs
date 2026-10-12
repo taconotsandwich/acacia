@@ -149,4 +149,5 @@ fn hook(args: TokenStream, item: TokenStream, name: &str) -> TokenStream {
 }
 
 #[cfg(test)]
+#[path = "tests/mod.rs"]
 mod tests;

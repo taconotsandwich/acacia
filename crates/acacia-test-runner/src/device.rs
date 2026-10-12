@@ -265,4 +265,5 @@ fn error(error: impl std::fmt::Display) -> String {
 }
 
 #[cfg(all(test, unix))]
+#[path = "tests/device/failure_tests/mod.rs"]
 mod failure_tests;

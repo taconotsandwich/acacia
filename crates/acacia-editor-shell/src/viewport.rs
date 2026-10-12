@@ -103,9 +103,8 @@ pub(crate) mod rendering {
 #[cfg(all(test, feature = "editor-package-acacia-rendering3d"))]
 use acacia_editor_host::viewport::gpu_ready_or_skip;
 #[cfg(all(test, feature = "editor-package-acacia-rendering3d"))]
-mod readback {
-    pub(super) use acacia_editor_host::viewport::opaque_black;
-}
+#[path = "tests/viewport/readback/mod.rs"]
+mod readback;
 
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 #[cfg(test)]

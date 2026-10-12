@@ -60,7 +60,7 @@ mod descriptor;
 pub use descriptor::register_text_renderer_descriptor;
 
 #[cfg(test)]
-#[path = "text_renderer/tests.rs"]
+#[path = "tests/text_renderer/mod.rs"]
 mod tests;
 
 impl acacia_ecs::EnableableComponent for TextRenderer {}

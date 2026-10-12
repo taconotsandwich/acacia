@@ -39,4 +39,5 @@ pub fn report_runtime(content_identity: &EngineBuildIdentity) {
 }
 
 #[cfg(test)]
+#[path = "tests/mod.rs"]
 mod tests;

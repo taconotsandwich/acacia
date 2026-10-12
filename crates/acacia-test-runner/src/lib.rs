@@ -20,4 +20,5 @@ pub use request::TestRunRequest;
 pub use target::{TestBuildRequest, TestImage, TestRuntime, TestTarget, DEFAULT_BUILD_TIMEOUT};
 
 #[cfg(test)]
+#[path = "tests/mod.rs"]
 mod tests;

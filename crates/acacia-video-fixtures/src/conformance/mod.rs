@@ -322,4 +322,5 @@ impl fmt::Display for ReferenceRecordError {
 impl std::error::Error for ReferenceRecordError {}
 
 #[cfg(test)]
+#[path = "../tests/conformance/mod.rs"]
 mod tests;

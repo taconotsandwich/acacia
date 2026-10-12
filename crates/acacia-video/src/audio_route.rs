@@ -424,13 +424,5 @@ fn stream_master_position(session: &mut PlaybackSession) -> Option<f64> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::effective_audio_speed;
-
-    #[test]
-    fn mixer_speed_floor_matches_the_audio_timeline() {
-        assert_eq!(effective_audio_speed(0.0), 0.0);
-        assert_eq!(effective_audio_speed(0.005), 0.01);
-        assert_eq!(effective_audio_speed(0.5), 0.5);
-    }
-}
+#[path = "tests/audio_route/mod.rs"]
+mod tests;

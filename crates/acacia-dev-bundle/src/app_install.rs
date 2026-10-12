@@ -118,4 +118,5 @@ fn print_install_help(command: &str) {
 }
 
 #[cfg(all(test, unix))]
+#[path = "tests/app_install/mod.rs"]
 mod tests;

@@ -77,4 +77,5 @@ impl Drop for EventWatcher {
 }
 
 #[cfg(test)]
+#[path = "tests/watch/mod.rs"]
 mod tests;

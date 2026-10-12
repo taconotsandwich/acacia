@@ -1,4 +1,5 @@
 use super::*;
+use source_modules::TestKind;
 
 // Integration test targets that keep their own binary. Every other libtest
 // integration target of a package is a module of its one `integration` binary.
@@ -155,6 +156,30 @@ fn unit_tests_are_modules_under_src_tests() {
             ));
         }
     }
+    for site in &tree.tests {
+        let relative = site.file.to_str().unwrap();
+        let Some((_, inside)) = split_crate_source(relative) else {
+            continue;
+        };
+        let path = &site.path;
+        match &site.kind {
+            TestKind::FileModule(resolved) if !in_src_tests(resolved) => violations.push(format!(
+                "{relative}: #[cfg(test)] mod {path} loads {} from outside src/tests; \
+                 move it under src/tests as a #[cfg(test)] #[path] module",
+                resolved.display()
+            )),
+            TestKind::FileModule(_) => {}
+            _ if inside.starts_with("tests/") => {}
+            TestKind::InlineModule => violations.push(format!(
+                "{relative}: #[cfg(test)] module `{path}` has its body outside src/tests; \
+                 move it under src/tests as a #[cfg(test)] #[path] module"
+            )),
+            TestKind::Function => violations.push(format!(
+                "{relative}: test function `{path}` is outside src/tests; move it under \
+                 src/tests as part of a #[cfg(test)] #[path] module"
+            )),
+        }
+    }
     // Wiring in a source no target's module tree loads goes unchecked.
     for relative in &files {
         let path = Path::new(relative);
@@ -178,6 +203,13 @@ fn split_crate_source(relative: &str) -> Option<(&str, &str)> {
     let rest = relative.strip_prefix("crates/")?;
     let (name, inside) = rest.split_once("/src/")?;
     (!name.contains('/')).then(|| (&relative[..("crates/".len() + name.len())], inside))
+}
+
+// Whether a file lies under some crate's `src/tests/`.
+fn in_src_tests(path: &Path) -> bool {
+    path.to_str()
+        .and_then(split_crate_source)
+        .is_some_and(|(_, inside)| inside.starts_with("tests/"))
 }
 
 fn nests_tests_folder(inside: &str) -> bool {
@@ -208,44 +240,13 @@ struct TestItems {
 
 impl<'ast> syn::visit::Visit<'ast> for TestItems {
     fn visit_item_fn(&mut self, item: &'ast syn::ItemFn) {
-        self.found |= item.attrs.iter().any(|attribute| {
-            attribute.path().segments.last().is_some_and(|segment| {
-                segment.ident == "test" || segment.ident.to_string().ends_with("_test")
-            })
-        });
+        self.found |= item.attrs.iter().any(source_modules::is_test_attribute);
         syn::visit::visit_item_fn(self, item);
     }
 
     fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
-        self.found |= item.content.is_some()
-            && item.attrs.iter().any(|attribute| {
-                attribute.path().is_ident("cfg")
-                    && attribute
-                        .parse_args::<syn::Meta>()
-                        .is_ok_and(|meta| requires_test(&meta))
-            });
+        self.found |=
+            item.content.is_some() && item.attrs.iter().any(source_modules::requires_test);
         syn::visit::visit_item_mod(self, item);
-    }
-}
-
-// Whether a cfg predicate holds only under `cfg(test)`.
-fn requires_test(meta: &syn::Meta) -> bool {
-    match meta {
-        syn::Meta::Path(path) => path.is_ident("test"),
-        syn::Meta::List(list) => {
-            let Ok(nested) = list.parse_args_with(
-                syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated,
-            ) else {
-                return false;
-            };
-            if list.path.is_ident("all") {
-                nested.iter().any(requires_test)
-            } else if list.path.is_ident("any") {
-                !nested.is_empty() && nested.iter().all(requires_test)
-            } else {
-                false
-            }
-        }
-        syn::Meta::NameValue(_) => false,
     }
 }

@@ -56,5 +56,5 @@ pub fn backend() -> Option<Arc<dyn DecodeBackend>> {
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
+#[path = "tests/mod.rs"]
 mod tests;

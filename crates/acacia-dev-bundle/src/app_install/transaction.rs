@@ -187,5 +187,5 @@ impl Drop for Transaction {
 }
 
 #[cfg(all(test, unix))]
-#[path = "transaction_tests.rs"]
+#[path = "../tests/app_install/transaction/mod.rs"]
 mod tests;

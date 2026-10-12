@@ -188,5 +188,5 @@ pub(super) fn qualify(bytes: &[u8], expected: &[&str]) -> Result<(), String> {
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
+#[path = "../tests/kani/export/mod.rs"]
 mod tests;
