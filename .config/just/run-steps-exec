@@ -81,12 +81,38 @@ stop_group() {
     done
 }
 
-# After the delay, marks the job as timed out and stops its group. Once it has
-# fired it ignores TERM, so unwatch waits until the group is stopped.
+# Whether the log ends with cargo waiting for a file lock another process holds.
+cargo_blocked() {
+    tail -c 256 "$log" | tr '\r' '\n' | awk '
+        { gsub(/\033\[[0-9;]*[A-Za-z]/, "") }
+        NF { line = $0 }
+        END { exit line !~ /^ *Blocking waiting for file lock / }'
+}
+
+# How many seconds the step has spent with cargo waiting for a file lock.
+lock_waits() {
+    awk '{ s += $1 } END { print s + 0 }' "$waits"
+}
+
+# Once the job has used the given seconds, marks it as timed out and stops its
+# group. The seconds since the last look are not used when cargo waits for a
+# file lock: under --jobs another step's build holds it, and the step is not
+# doing its own work. Once it has fired the watchdog ignores TERM, so unwatch
+# waits until the group is stopped.
 watch() {
     set -m
     (
-        sleep "$1"
+        end=$((SECONDS + $1))
+        last=$SECONDS
+        while [ "$SECONDS" -lt "$end" ]; do
+            sleep 1
+            now=$SECONDS
+            if cargo_blocked; then
+                echo $((now - last)) >>"$waits"
+                end=$((end + now - last))
+            fi
+            last=$now
+        done
         trap '' TERM
         : >"$marker"
         stop_group "$job"
@@ -118,7 +144,7 @@ reap() {
 # step's log. Leaves the exit status in $status and how the script ended in
 # $ended: exited, timed-out or interrupted.
 run_group() {
-    local remaining=$((deadline - SECONDS))
+    local remaining=$((deadline + $(lock_waits) - SECONDS))
     status=
     if [ -n "$interrupted" ]; then
         ended=interrupted
@@ -263,8 +289,13 @@ start() {
         job= dog= interrupted= sequence=$(($1 * 1000))
         log=$log_dir/${ids[$1]}.log
         marker=$tmp/timed-out-$1
+        waits=$tmp/lock-waits-$1
+        : >"$waits"
         deadline=$((SECONDS + timeouts[$1]))
         run_step "$1"
+        waited=$(lock_waits)
+        [ "$waited" = 0 ] || printf 'run-steps: %ss waiting for a cargo file lock did not count toward the %ss timeout\n' \
+            "$waited" "${timeouts[$1]}" >>"$log"
         printf '%s\n%s\n' "$outcome" "$reason" >"$tmp/result-$1"
         echo "$1" >&3
     ) </dev/null &

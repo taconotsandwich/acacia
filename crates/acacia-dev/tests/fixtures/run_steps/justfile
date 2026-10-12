@@ -272,3 +272,35 @@ stubborn-wait:
     #!/bin/sh
     sh stubborn.sh wait &
     wait
+
+# Stands for a build that holds cargo's lock for 14s after another step
+# starts waiting for it
+[group("lock")]
+[metadata("id=lock.holder", "timeout=60")]
+lock-holder:
+    #!/bin/sh
+    until [ -e "$RUN_STEPS_STATE/blocked" ]; do sleep 0.1; done
+    sleep 14
+    touch "$RUN_STEPS_STATE/released"
+
+# Waits for cargo's lock longer than its timeout
+[group("lock")]
+[metadata("id=lock.waiter", "timeout=10")]
+lock-waiter:
+    #!/bin/sh
+    echo "    Blocking waiting for file lock on build directory"
+    touch "$RUN_STEPS_STATE/blocked"
+    until [ -e "$RUN_STEPS_STATE/released" ]; do sleep 0.1; done
+    echo "   Compiling waiter v0.1.0"
+    echo "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 14.02s"
+
+# Waits for cargo's lock, then works longer than its timeout
+[group("lock")]
+[metadata("id=lock.worker", "timeout=10")]
+lock-worker:
+    #!/bin/sh
+    echo "    Blocking waiting for file lock on build directory"
+    touch "$RUN_STEPS_STATE/blocked"
+    until [ -e "$RUN_STEPS_STATE/released" ]; do sleep 0.1; done
+    echo "   Compiling worker v0.1.0"
+    sleep 60

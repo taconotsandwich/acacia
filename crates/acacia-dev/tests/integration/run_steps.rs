@@ -1,4 +1,5 @@
 mod jobs;
+mod lock;
 mod stopping;
 
 use std::{
@@ -504,7 +505,7 @@ fn tiers_counts_the_steps_of_each_tier() {
     assert_eq!(
         stdout(&output),
         "all 2\nbasic 2\nblocked 1\ndeps 3\nempty 9\nexclusive 3\ngap 1\ngap-optional 1\ngates 5\n\
-         jobs 3\nkeep 2\nprobes 4\nrows 2\nsignal 2\nslow 1\nstubborn 2\n"
+         jobs 3\nkeep 2\nlock 3\nprobes 4\nrows 2\nsignal 2\nslow 1\nstubborn 2\n"
     );
 }
 
@@ -517,7 +518,8 @@ fn an_unknown_tier_or_an_unmatched_filter_is_a_usage_error() {
     assert_eq!(
         stderr(&unknown),
         "run-steps: unknown tier `nope`; known tiers: all, basic, blocked, deps, empty, \
-         exclusive, gap, gap-optional, gates, jobs, keep, probes, rows, signal, slow, stubborn\n"
+         exclusive, gap, gap-optional, gates, jobs, keep, lock, probes, rows, signal, slow, \
+         stubborn\n"
     );
 
     let several = catalog.run(&["check", "nope", "basic", "zip"]);
@@ -525,7 +527,8 @@ fn an_unknown_tier_or_an_unmatched_filter_is_a_usage_error() {
     assert_eq!(
         stderr(&several),
         "run-steps: unknown tiers `nope`, `zip`; known tiers: all, basic, blocked, deps, empty, \
-         exclusive, gap, gap-optional, gates, jobs, keep, probes, rows, signal, slow, stubborn\n"
+         exclusive, gap, gap-optional, gates, jobs, keep, lock, probes, rows, signal, slow, \
+         stubborn\n"
     );
 
     let unmatched = catalog.run(&["plan", "deps", "--only", "nothing"]);
