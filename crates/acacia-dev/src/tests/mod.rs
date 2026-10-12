@@ -4,7 +4,6 @@ use acacia_engine_packages::feature_sync::resolve_editor_build_plan;
 include!("support.rs");
 include!("macos_support.rs");
 include!("cli.rs");
-include!("cargo_environment.rs");
 include!("process.rs");
 include!("catalog_pins.rs");
 include!("gpu_inventory.rs");

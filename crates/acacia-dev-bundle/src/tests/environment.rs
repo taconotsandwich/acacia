@@ -1,3 +1,5 @@
+use super::*;
+
 #[test]
 fn only_the_package_environment_of_cargo_run_is_dropped() {
     for name in [

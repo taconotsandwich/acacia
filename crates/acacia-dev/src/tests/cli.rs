@@ -72,30 +72,6 @@ fn parses_engine_package_sync_options() {
 }
 
 #[test]
-fn bundle_dispatch_is_the_only_bundle_entrypoint() {
-    assert!(run(vec!["bundle".into(), "build".into(), "--help".into()]).is_ok());
-    assert!(run(vec!["bundle".into(), "install".into(), "--help".into()]).is_ok());
-    assert!(run(vec!["bundle".into(), "reinstall".into(), "--help".into()]).is_ok());
-    for command in ["install", "list", "use", "uninstall"] {
-        assert!(run(vec![
-            "bundle".into(),
-            "dev".into(),
-            command.into(),
-            "--help".into()
-        ])
-        .is_ok());
-    }
-    assert!(run(vec!["bundle".into(), "list".into(), "--help".into()]).is_err());
-    assert!(run(vec!["bundle".into(), "use".into(), "--help".into()]).is_err());
-    assert!(run(vec!["bundle".into(), "uninstall".into(), "--help".into()]).is_ok());
-    assert!(run(vec!["build".into(), "--help".into()]).is_err());
-    assert!(run(vec!["install".into(), "--help".into()]).is_err());
-    assert!(run(vec!["uninstall".into(), "--help".into()]).is_err());
-    assert!(run(vec!["build-bundle".into(), "--help".into()]).is_err());
-    assert!(run(vec!["verify".into(), "--help".into()]).is_err());
-}
-
-#[test]
 fn editor_build_plan_resolves_named_toml_profile() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let profile_root = editor_build_profile_root(&workspace);

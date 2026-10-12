@@ -69,7 +69,7 @@ bench *args:
 
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
 bundle *args:
-    @cargo run --quiet -p acacia-dev -- bundle "$@"
+    @cargo run --quiet -p acacia-dev-bundle -- "$@"
 
 # Check package contracts; `sync` checks generated features, `plan` prints the editor plan.
 packages *args:

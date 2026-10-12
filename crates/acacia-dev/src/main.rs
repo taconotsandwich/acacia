@@ -80,15 +80,7 @@ use acacia_validation::ActionDisposition;
 use wait_timeout::ChildExt;
 
 fn main() -> ExitCode {
-    // `cargo run` hands this binary its own package environment, `CARGO` and
-    // `OUT_DIR`, and every child cargo would inherit them. Build scripts that
-    // watch those names, such as ring's and acacia-acceptance's, would then
-    // rerun and rebuild their dependents.
-    for (name, _) in env::vars_os() {
-        if name.to_str().is_some_and(is_cargo_package_variable) {
-            env::remove_var(name);
-        }
-    }
+    acacia_dev_bundle::drop_cargo_run_environment();
     let args = env::args().skip(1).collect::<Vec<_>>();
     // A probe reports unavailable apart from failed, which needs its own exit
     // status rather than the one failure every other command shares.
@@ -102,20 +94,6 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-/// Without `CARGO`, child builds run `cargo` from PATH, and the rustup proxy
-/// there resolves the same toolchain from the inherited `RUSTUP_TOOLCHAIN`.
-fn is_cargo_package_variable(name: &str) -> bool {
-    name.starts_with("CARGO_PKG_")
-        || matches!(
-            name,
-            "CARGO"
-                | "OUT_DIR"
-                | "CARGO_MANIFEST_DIR"
-                | "CARGO_MANIFEST_PATH"
-                | "CARGO_MANIFEST_LINKS"
-        )
 }
 
 fn run(mut args: Vec<String>) -> Result<(), String> {
@@ -133,7 +111,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "acceptance-catalog" => acceptance_catalog::qualify(args),
         "acceptance-partition" => acceptance_partition::qualify(args),
         "build-import-fixture" => import_artifacts::provision_build_import_fixture(args),
-        "bundle" => acacia_dev_bundle::cmd_bundle(args),
         "bench" => tasks::bench(args),
         "check" => tasks::check(args),
         "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
