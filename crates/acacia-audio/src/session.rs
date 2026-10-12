@@ -228,6 +228,26 @@ impl Session {
     }
 
     #[cfg(any(target_os = "ios", test))]
+    pub(crate) fn route_reconfigured(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        // VoiceProcessingIO changes the configuration of the existing ports.
+        // Retiring it here would generate another configuration notification
+        // and repeatedly replace the unit. Its client PCM formats stay fixed.
+        self.capture_epoch.fetch_add(1, Ordering::Release);
+        if self.state() == AudioSessionState::Active {
+            self.change(
+                &mut inner,
+                AudioSessionState::Active,
+                AudioSessionReason::RouteChanged,
+                AudioSessionRecovery::NotAttempted,
+                None,
+            );
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        Self::wake(&mut inner);
+    }
+
+    #[cfg(any(target_os = "ios", test))]
     pub(crate) fn route_changed(&self, unavailable: bool) {
         let mut inner = self.inner.lock().unwrap();
         self.device_epoch.fetch_add(1, Ordering::Release);

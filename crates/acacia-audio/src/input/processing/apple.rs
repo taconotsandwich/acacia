@@ -118,6 +118,22 @@ pub(crate) fn candidates(
 
 /// VoiceProcessingIO needs echo cancellation for required noise suppression or
 /// gain control. Reserve that session-wide requirement before touching hardware.
+pub(crate) fn session_preference(options: &[Options]) -> Result<bool, AudioError> {
+    let preference = super::shared_echo_preference(options.iter().copied().map(echo_requirement))?;
+    candidates(
+        options,
+        if preference {
+            State::Enabled
+        } else {
+            State::Disabled
+        },
+        !options
+            .iter()
+            .any(|options| options.echo_cancellation == Mode::RequireDisabled),
+    )?;
+    Ok(preference)
+}
+
 pub(crate) fn echo_requirement(options: Options) -> Mode {
     if options.echo_cancellation == Mode::RequireDisabled {
         Mode::RequireDisabled

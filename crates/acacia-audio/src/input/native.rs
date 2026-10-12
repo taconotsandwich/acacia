@@ -167,8 +167,20 @@ pub(super) fn open(
             #[cfg(target_os = "ios")]
             let processing =
                 super::ios::processing::Lease::open(options.processing, watch.sender(), &session)?;
+            let open_capture = || {
+                open_stream(
+                    &options,
+                    Arc::clone(&clock),
+                    sample_rate,
+                    watch.sender(),
+                    &memory,
+                )
+            };
+            #[cfg(target_os = "ios")]
             let (stream, reader, device, capture) =
-                open_stream(&options, clock, sample_rate, watch.sender(), &memory)?;
+                recovery::open_route_stable(&session, open_capture)?;
+            #[cfg(not(target_os = "ios"))]
+            let (stream, reader, device, capture) = open_capture()?;
             let events = watch.events.clone();
             let input = NativeInput {
                 stream: Some(stream),

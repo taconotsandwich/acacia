@@ -21,7 +21,11 @@ use crate::input::{
 
 struct Requests {
     next: u64,
-    captures: Vec<(u64, AudioInputProcessingMode, Weak<crate::session::Session>)>,
+    captures: Vec<(
+        u64,
+        AudioInputProcessingOptions,
+        Weak<crate::session::Session>,
+    )>,
     original: Option<bool>,
 }
 
@@ -72,7 +76,9 @@ pub(crate) fn voice_allowed() -> bool {
         .unwrap()
         .captures
         .iter()
-        .any(|(_, mode, _)| *mode == AudioInputProcessingMode::RequireDisabled)
+        .any(|(_, options, _)| {
+            options.echo_cancellation == AudioInputProcessingMode::RequireDisabled
+        })
 }
 
 fn wake(owners: Vec<Weak<crate::session::Session>>) {
@@ -98,26 +104,13 @@ impl Lease {
         let name = unsafe { AVAudioSessionRouteChangeNotification }
             .ok_or_else(|| AudioError::Device("audio route notification unavailable".into()))?;
         let mut requests = REQUESTS.lock().unwrap();
-        let preference = shared_echo_preference(
-            requests
-                .captures
-                .iter()
-                .map(|(_, mode, _)| *mode)
-                .chain(std::iter::once(apple::echo_requirement(options))),
-        )?;
-        apple::candidates(
-            &[options],
-            if preference {
-                AudioInputProcessingState::Enabled
-            } else {
-                AudioInputProcessingState::Disabled
-            },
-            !requests
-                .captures
-                .iter()
-                .any(|(_, mode, _)| *mode == AudioInputProcessingMode::RequireDisabled)
-                && options.echo_cancellation != AudioInputProcessingMode::RequireDisabled,
-        )?;
+        let all: Vec<_> = requests
+            .captures
+            .iter()
+            .map(|(_, options, _)| *options)
+            .chain(std::iter::once(options))
+            .collect();
+        let preference = apple::session_preference(&all)?;
         super::configure_session()?;
         // SAFETY: session configuration is serialized with all capture leases.
         let session = unsafe { AVAudioSession::sharedInstance() };
@@ -151,9 +144,7 @@ impl Lease {
             .checked_add(1)
             .expect("capture lease identities exhausted");
         let id = requests.next;
-        requests
-            .captures
-            .push((id, apple::echo_requirement(options), Arc::downgrade(owner)));
+        requests.captures.push((id, options, Arc::downgrade(owner)));
         let owners = requests
             .captures
             .iter()
@@ -179,9 +170,11 @@ fn configure(session: &AVAudioSession, preference: bool) -> Result<(), AudioErro
             let mode = AVAudioSessionModeDefault.ok_or_else(|| {
                 AudioError::Device("default audio session mode unavailable".into())
             })?;
-            session
-                .setMode_error(mode)
-                .map_err(|error| AudioError::Device(format!("audio session mode: {error}")))?;
+            if &*session.mode() != mode {
+                session
+                    .setMode_error(mode)
+                    .map_err(|error| AudioError::Device(format!("audio session mode: {error}")))?;
+            }
         }
         if session.prefersEchoCancelledInput() != preference {
             // Preference rejection is allowed for soft requests. The caller
@@ -201,7 +194,12 @@ pub(crate) fn restore_session() -> Result<bool, AudioError> {
     if requests.captures.is_empty() {
         return Ok(false);
     }
-    let preference = shared_echo_preference(requests.captures.iter().map(|(_, mode, _)| *mode))?;
+    let preference = shared_echo_preference(
+        requests
+            .captures
+            .iter()
+            .map(|(_, options, _)| apple::echo_requirement(*options)),
+    )?;
     super::configure_session()?;
     // SAFETY: the held `REQUESTS` lock serializes session configuration with
     // all capture leases.
@@ -220,7 +218,13 @@ impl Drop for Lease {
         let preference = if requests.captures.is_empty() {
             requests.original.take()
         } else {
-            shared_echo_preference(requests.captures.iter().map(|(_, mode, _)| *mode)).ok()
+            shared_echo_preference(
+                requests
+                    .captures
+                    .iter()
+                    .map(|(_, options, _)| apple::echo_requirement(*options)),
+            )
+            .ok()
         };
         if let Some(preference) = preference {
             // SAFETY: the shared session is a process-wide singleton, and

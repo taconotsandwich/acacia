@@ -29,9 +29,13 @@ pub(super) fn configure_session() -> Result<(), AudioError> {
         let session = AVAudioSession::sharedInstance();
         let options = AVAudioSessionCategoryOptions::DefaultToSpeaker
             | AVAudioSessionCategoryOptions::AllowBluetoothHFP;
-        session
-            .setCategory_withOptions_error(category, options)
-            .map_err(|error| AudioError::Device(format!("audio session category: {error}")))?;
+        // Reapplying the same category still posts a route-change notification
+        // on iOS. Avoid invalidating the shared unit while another port opens.
+        if &*session.category() != category || session.categoryOptions() != options {
+            session
+                .setCategory_withOptions_error(category, options)
+                .map_err(|error| AudioError::Device(format!("audio session category: {error}")))?;
+        }
     }
     Ok(())
 }

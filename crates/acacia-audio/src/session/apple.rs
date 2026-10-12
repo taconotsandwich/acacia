@@ -1,5 +1,5 @@
 use std::ptr::NonNull;
-use std::sync::{Arc, Weak};
+use std::sync::{Arc, Mutex, Weak};
 
 use block2::RcBlock;
 use objc2::rc::Retained;
@@ -161,6 +161,9 @@ impl Observer {
         // SAFETY: the framework owns notification constants for the process lifetime.
         let route = unsafe { AVAudioSessionRouteChangeNotification }
             .ok_or("audio route-change notification unavailable")?;
+        // SAFETY: the shared session is a process-wide singleton, and reading its
+        // category is a thread-safe Objective-C message without arguments.
+        let route_category = Mutex::new(unsafe { audio.category() });
         observer.observe(route, move |notification| {
             let Some(session) = session.upgrade() else {
                 return;
@@ -176,11 +179,29 @@ impl Observer {
                     session.route_changed(true);
                 }
                 Some(AVAudioSessionRouteChangeReason::NewDeviceAvailable)
-                | Some(AVAudioSessionRouteChangeReason::CategoryChange)
                 | Some(AVAudioSessionRouteChangeReason::Override)
-                | Some(AVAudioSessionRouteChangeReason::WakeFromSleep)
-                | Some(AVAudioSessionRouteChangeReason::RouteConfigurationChange) => {
+                | Some(AVAudioSessionRouteChangeReason::WakeFromSleep) => {
                     session.route_changed(false);
+                }
+                Some(AVAudioSessionRouteChangeReason::RouteConfigurationChange) => {
+                    session.route_reconfigured();
+                }
+                Some(AVAudioSessionRouteChangeReason::CategoryChange) => {
+                    // VoiceProcessingIO implicitly enters voiceChat mode and
+                    // posts this notification without replacing the category.
+                    // Only a different category invalidates the client ports.
+                    // SAFETY: the shared session is a process-wide singleton, and reading
+                    // its category is a thread-safe Objective-C message without arguments.
+                    let current = unsafe { AVAudioSession::sharedInstance().category() };
+                    let mut previous = route_category.lock().unwrap();
+                    let changed = *previous != current;
+                    *previous = current;
+                    drop(previous);
+                    if changed {
+                        session.route_changed(false);
+                    } else {
+                        session.route_reconfigured();
+                    }
                 }
                 _ => {}
             }

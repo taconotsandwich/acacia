@@ -1,6 +1,51 @@
 use super::*;
 
 #[test]
+fn session_reservation_rejects_conflicts_before_changing_echo_preference() {
+    for gain in [Mode::Required, Mode::RequireDisabled] {
+        let active = Options {
+            echo_cancellation: Mode::Required,
+            noise_suppression: Mode::Required,
+            automatic_gain_control: gain,
+        };
+        for conflicting in [
+            Options {
+                echo_cancellation: Mode::RequireDisabled,
+                ..Default::default()
+            },
+            Options {
+                noise_suppression: Mode::RequireDisabled,
+                ..Default::default()
+            },
+            Options {
+                automatic_gain_control: if gain == Mode::Required {
+                    Mode::RequireDisabled
+                } else {
+                    Mode::Required
+                },
+                ..Default::default()
+            },
+        ] {
+            for requests in [[active, conflicting], [conflicting, active]] {
+                assert!(session_preference(&requests).is_err());
+            }
+        }
+        assert!(session_preference(&[Options::default(), active]).unwrap());
+    }
+    let raw = Options {
+        echo_cancellation: Mode::RequireDisabled,
+        noise_suppression: Mode::RequireDisabled,
+        automatic_gain_control: Mode::RequireDisabled,
+    };
+    let preferred = Options {
+        echo_cancellation: Mode::Preferred,
+        noise_suppression: Mode::Preferred,
+        automatic_gain_control: Mode::Preferred,
+    };
+    assert!(!session_preference(&[raw, preferred]).unwrap());
+}
+
+#[test]
 fn unreadable_gain_does_not_erase_confirmed_echo_and_noise_processing() {
     let status = voice_status(Some(0), None);
     assert_eq!(status.echo_cancellation, State::Enabled);

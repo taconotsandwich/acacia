@@ -23,6 +23,28 @@ impl Retry {
     }
 }
 
+// A capture's processing preference can change the iOS route asynchronously.
+// Keep its lease while retrying the discarded stream with a freshly selected
+// device format. Never retry ordinary failures or override an interruption.
+#[cfg(any(target_os = "ios", test))]
+pub(super) fn open_route_stable<T>(
+    session: &crate::session::Session,
+    mut open: impl FnMut() -> Result<T, crate::AudioError>,
+) -> Result<T, crate::AudioError> {
+    for attempt in 0..3 {
+        let epoch = session.device_epoch();
+        let result = open();
+        if attempt == 2
+            || !matches!(&result, Err(crate::AudioError::Device(_)))
+            || session.suspended()
+            || session.device_epoch() == epoch
+        {
+            return result;
+        }
+    }
+    unreachable!()
+}
+
 #[cfg(test)]
 #[path = "../../tests/input/native_recovery.rs"]
 mod tests;

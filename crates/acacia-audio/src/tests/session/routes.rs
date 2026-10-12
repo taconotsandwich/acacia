@@ -2,6 +2,41 @@ use super::*;
 
 #[test]
 #[cfg(not(target_arch = "wasm32"))]
+fn configuration_changes_preserve_devices_and_consent_but_mark_capture_gaps() {
+    let clock = DspClock::new(48_000);
+    let session = &clock.session;
+    let watch = session.watch();
+    for epoch in 1..=5 {
+        session.route_reconfigured();
+        assert_eq!(session.device_epoch(), 0);
+        assert_eq!(session.capture_epoch(), epoch);
+        assert_eq!(session.state(), AudioSessionState::Active);
+        watch.events.try_recv().unwrap();
+        clock.advance(128);
+    }
+    assert_eq!(clock.current_samples(), 640);
+    assert_eq!(session.inner.lock().unwrap().notices.len(), 1);
+    session.route_changed(true);
+    session.route_reconfigured();
+    assert_eq!(session.state(), AudioSessionState::ResumeRequired);
+    assert_eq!(session.device_epoch(), 1);
+    assert!(session.inner.lock().unwrap().route_requires_consent);
+    let revision = session.begin_resume().unwrap().unwrap();
+    session.route_reconfigured();
+    session.complete_resume(revision, Ok(()));
+    assert_eq!(session.state(), AudioSessionState::Active);
+    session.interrupted(AudioSessionReason::Interruption);
+    session.route_reconfigured();
+    assert_eq!(session.state(), AudioSessionState::Interrupted);
+    assert!(session.begin_resume().is_err());
+    session.media_services_lost();
+    session.route_reconfigured();
+    assert_eq!(session.state(), AudioSessionState::Unavailable);
+    assert_eq!(session.device_epoch(), 2);
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
 fn active_routes_invalidate_devices_and_wake_owners_even_when_notices_coalesce() {
     let clock = DspClock::new(48_000);
     let session = &clock.session;
