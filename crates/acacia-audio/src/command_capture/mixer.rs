@@ -109,7 +109,7 @@ impl RecordedMixerCommand {
             },
             Self::SetLatencyCompensation { compensation } => AudioCommand::SetLatencyCompensation {
                 compensation: compensation
-                    .map(CompensationPreparation::build)
+                    .map(|preparation| preparation.build(analyzers.memory()))
                     .transpose()?,
             },
             Self::SetReverbZones { zones } => {

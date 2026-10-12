@@ -163,9 +163,15 @@ fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
         (SpeakerLayout::mono(), 48000),
         (SpeakerLayout::stereo(), 44100),
     ] {
-        let compensation =
-            crate::mixer::compensation::LatencyCompensation::new(32, &speakers, rate, 4, &layout)
-                .unwrap();
+        let compensation = crate::mixer::compensation::LatencyCompensation::new(
+            32,
+            &speakers,
+            rate,
+            4,
+            &layout,
+            &run.audio.memory(),
+        )
+        .unwrap();
         let meter = std::sync::Arc::clone(&compensation.meter);
         run.audio
             .try_send(AudioCommand::SetLatencyCompensation {

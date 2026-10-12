@@ -203,6 +203,7 @@ fn solo_discards_excluded_delay_history_and_callback_changes_do_not_allocate() {
         1000,
         config.physical_voices as usize,
         &engine.graph.layout,
+        &crate::AudioMemory::default(),
     )
     .unwrap();
     engine

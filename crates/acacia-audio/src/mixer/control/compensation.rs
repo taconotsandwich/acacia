@@ -18,6 +18,7 @@ impl AudioMixer {
                 self.resources.sample_rate,
                 self.physical_voices,
                 &self.layout,
+                &self.memory,
             )?)
         };
         let meter = compensation.as_ref().map(|c| Arc::clone(&c.meter));

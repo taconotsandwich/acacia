@@ -11,7 +11,7 @@ fn compensation_snapshot_rejects_invalid_delay_dimensions_and_cursors() {
         buses: 1,
         send_slots: 32,
     }
-    .build()
+    .build(&crate::AudioMemory::default())
     .unwrap();
     value.lines[0] = DelayLine {
         key: Some(RouteKey {
@@ -32,7 +32,8 @@ fn compensation_snapshot_rejects_invalid_delay_dimensions_and_cursors() {
         value.write_snapshot(&mut bytes).unwrap(),
         value.snapshot_size().unwrap()
     );
-    let restored = LatencyCompensation::from_snapshot(&bytes).unwrap();
+    let restored =
+        LatencyCompensation::from_snapshot(&bytes, &crate::AudioMemory::default()).unwrap();
     assert_eq!(restored.memory, value.memory);
     assert_eq!(restored.lines[0].cursor, 6);
     assert_eq!(restored.meter.read(), value.meter.read());
@@ -57,7 +58,7 @@ fn compensation_snapshot_rejects_invalid_delay_dimensions_and_cursors() {
         }
         let invalid = postcard::to_stdvec(&(magic, saved)).unwrap();
         assert!(
-            LatencyCompensation::from_snapshot(&invalid).is_err(),
+            LatencyCompensation::from_snapshot(&invalid, &crate::AudioMemory::default()).is_err(),
             "mutation {mutation}"
         );
     }

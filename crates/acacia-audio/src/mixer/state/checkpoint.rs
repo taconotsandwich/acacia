@@ -304,7 +304,7 @@ impl MixerEngine {
         let compensation = state
             .compensation
             .map(|snapshot| {
-                crate::mixer::compensation::LatencyCompensation::from_snapshot(&snapshot)
+                crate::mixer::compensation::LatencyCompensation::from_snapshot(&snapshot, memory)
             })
             .transpose()?;
         self.graph = graph;

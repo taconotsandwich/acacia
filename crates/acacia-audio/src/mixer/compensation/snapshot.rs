@@ -1,5 +1,6 @@
 use super::*;
 use crate::DspSnapshotError;
+use crate::dsp::snapshot::{Reader, Sequence};
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 
 #[derive(Serialize, Deserialize)]
@@ -65,64 +66,105 @@ impl LatencyCompensation {
         crate::dsp::snapshot::write_value((*b"LCMP", self.snapshot()), output)
     }
 
-    pub(crate) fn from_snapshot(bytes: &[u8]) -> Result<Box<Self>, AudioError> {
-        type Saved = State<Vec<Option<Line<Vec<f32>>>>, Vec<usize>>;
-        let ((magic, saved), remaining): (([u8; 4], Saved), _) =
-            postcard::take_from_bytes(bytes).map_err(|_| invalid())?;
-        if magic != *b"LCMP" || !remaining.is_empty() {
-            return Err(invalid());
-        }
-        saved.preparation.validate()?;
+    pub(crate) fn from_snapshot(
+        bytes: &[u8],
+        memory: &crate::AudioMemory,
+    ) -> Result<Box<Self>, AudioError> {
+        let saved = read_snapshot(bytes).map_err(|_| invalid())?;
         let preparation = saved.preparation;
-        let voices = preparation.voices * VOICE_ROUTES;
-        let lines = voices + preparation.buses + preparation.send_slots;
-        let stride = preparation.frames as usize * preparation.channels;
-        let status = saved.meter >> 32;
-        if saved.lines.len() != lines
-            || saved.downstream.len() != MAX_BUSES
-            || saved.path.len() != MAX_BUSES
-            || status > LatencyCompensationState::FormatMismatch as u64
-            || saved.active != (status == LatencyCompensationState::Active as u64)
-            || saved.enabled == (status == LatencyCompensationState::Disabled as u64)
-            || (!saved.processed && status > LatencyCompensationState::Pending as u64)
-            || saved.lines.iter().enumerate().any(|(index, line)| {
-                line.as_ref().is_some_and(|line| {
-                    line.key.target as usize >= preparation.buses
-                        || line.key.tap > 2
-                        || (index >= voices && line.key.owner as usize >= preparation.buses)
-                        || line.samples.len() > stride
-                        || !line.samples.len().is_multiple_of(preparation.channels)
-                        || !line.cursor.is_multiple_of(preparation.channels)
-                        || if line.samples.is_empty() {
-                            line.cursor != 0
-                        } else {
-                            line.cursor >= line.samples.len()
-                        }
-                })
-            })
-        {
-            return Err(invalid());
-        }
-        let mut restored = preparation.build()?;
-        for (index, (destination, line)) in restored.lines.iter_mut().zip(saved.lines).enumerate() {
-            if let Some(line) = line {
-                let offset = index * stride;
-                restored.memory[offset..offset + line.samples.len()].copy_from_slice(&line.samples);
+        let mut restored = preparation.build(memory)?;
+        let mut reader = Reader::from_bytes(saved.lines);
+        for (index, destination) in restored.lines.iter_mut().enumerate() {
+            if let Some(line) = read_line(&mut reader, preparation, index).map_err(|_| invalid())? {
+                let offset = index * restored.stride;
+                let delay = line.samples.len();
+                line.samples
+                    .copy_to(&mut restored.memory[offset..offset + delay]);
                 *destination = DelayLine {
                     key: Some(line.key),
-                    delay: line.samples.len(),
+                    delay,
                     cursor: line.cursor,
                 };
             }
         }
-        restored.downstream.copy_from_slice(&saved.downstream);
-        restored.path.copy_from_slice(&saved.path);
+        saved.downstream.copy_to(&mut restored.downstream);
+        saved.path.copy_to(&mut restored.path);
         restored.active = saved.active;
         restored.enabled = saved.enabled;
         restored.processed = saved.processed;
         restored.meter.value.store(saved.meter, Ordering::Release);
         Ok(restored)
     }
+}
+
+fn read_snapshot(bytes: &[u8]) -> Result<State<&[u8], Sequence<'_, usize>>, DspSnapshotError> {
+    let mut reader = Reader::with_header(*b"LCMP", bytes)?;
+    let preparation: CompensationPreparation = reader.read()?;
+    preparation
+        .validate()
+        .map_err(|_| DspSnapshotError::InvalidState)?;
+    let count = preparation.voices * VOICE_ROUTES + preparation.buses + preparation.send_slots;
+    if reader.read::<usize>()? != count {
+        return Err(DspSnapshotError::InvalidState);
+    }
+    let start = reader.remaining();
+    for index in 0..count {
+        read_line(&mut reader, preparation, index)?;
+    }
+    let lines = &start[..start.len() - reader.remaining().len()];
+    let saved = State {
+        preparation,
+        lines,
+        downstream: reader.sequence(MAX_BUSES, |_, _: usize| true)?,
+        path: reader.sequence(MAX_BUSES, |_, _: usize| true)?,
+        active: reader.read()?,
+        enabled: reader.read()?,
+        processed: reader.read()?,
+        meter: reader.read()?,
+    };
+    reader.finish()?;
+    let status = saved.meter >> 32;
+    if status > LatencyCompensationState::FormatMismatch as u64
+        || saved.active != (status == LatencyCompensationState::Active as u64)
+        || saved.enabled == (status == LatencyCompensationState::Disabled as u64)
+        || (!saved.processed && status > LatencyCompensationState::Pending as u64)
+    {
+        return Err(DspSnapshotError::InvalidState);
+    }
+    Ok(saved)
+}
+
+fn read_line<'a>(
+    reader: &mut Reader<'a>,
+    preparation: CompensationPreparation,
+    index: usize,
+) -> Result<Option<Line<Sequence<'a, f32>>>, DspSnapshotError> {
+    if !reader.read::<bool>()? {
+        return Ok(None);
+    }
+    let line = Line {
+        key: reader.read::<RouteKey>()?,
+        cursor: reader.read::<usize>()?,
+        samples: reader.bounded_sequence(
+            preparation.frames as usize * preparation.channels,
+            |_, value: f32| value.is_finite(),
+        )?,
+    };
+    if line.key.target as usize >= preparation.buses
+        || line.key.tap > 2
+        || (index >= preparation.voices * VOICE_ROUTES
+            && line.key.owner as usize >= preparation.buses)
+        || !line.samples.len().is_multiple_of(preparation.channels)
+        || !line.cursor.is_multiple_of(preparation.channels)
+        || if line.samples.len() == 0 {
+            line.cursor != 0
+        } else {
+            line.cursor >= line.samples.len()
+        }
+    {
+        return Err(DspSnapshotError::InvalidState);
+    }
+    Ok(Some(line))
 }
 
 fn invalid() -> AudioError {

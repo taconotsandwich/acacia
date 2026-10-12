@@ -36,11 +36,21 @@ impl CompensationPreparation {
         Ok(())
     }
 
-    pub(crate) fn build(self) -> Result<Box<LatencyCompensation>, AudioError> {
+    pub(crate) fn build(
+        self,
+        memory: &crate::AudioMemory,
+    ) -> Result<Box<LatencyCompensation>, AudioError> {
         self.validate()?;
         let count = self.voices * VOICE_ROUTES + self.buses + self.send_slots;
         let stride = self.frames as usize * self.channels;
         let samples = stride * count;
+        let meter_bytes = crate::memory::arc_storage_bytes::<CompensationMeter>() as u64;
+        let bytes = samples as u64 * size_of::<f32>() as u64
+            + count as u64 * size_of::<DelayLine>() as u64
+            + size_of::<LatencyCompensation>() as u64
+            + meter_bytes;
+        let mut storage = memory.reserve(crate::AudioMemoryCategory::Dsp, bytes)?;
+        let meter_storage = storage.split(meter_bytes);
         let mut memory = Vec::new();
         memory.try_reserve_exact(samples).map_err(|_| invalid())?;
         memory.resize(samples, 0.0);
@@ -48,6 +58,7 @@ impl CompensationPreparation {
             meter: Arc::new(CompensationMeter {
                 budget: self.frames,
                 value: AtomicU64::new((LatencyCompensationState::Pending as u64) << 32),
+                _storage: meter_storage,
             }),
             memory: memory.into_boxed_slice(),
             lines: (0..count).map(|_| DelayLine::default()).collect(),
@@ -63,6 +74,7 @@ impl CompensationPreparation {
             active: false,
             enabled: true,
             processed: false,
+            _storage: storage,
         }))
     }
 }

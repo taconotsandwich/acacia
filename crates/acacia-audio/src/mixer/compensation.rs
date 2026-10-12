@@ -7,6 +7,9 @@ use crate::{AudioError, BusId, SendTap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+#[cfg(test)]
+#[path = "../tests/mixer/compensation_memory.rs"]
+mod memory_tests;
 mod preparation;
 mod snapshot;
 pub use preparation::CompensationPreparation;
@@ -52,6 +55,7 @@ pub struct LatencyCompensationStatus {
 pub(crate) struct CompensationMeter {
     budget: u32,
     value: AtomicU64,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl CompensationMeter {
@@ -103,6 +107,7 @@ pub struct LatencyCompensation {
     active: bool,
     enabled: bool,
     processed: bool,
+    _storage: crate::memory::MemoryReservation,
 }
 
 impl LatencyCompensation {
@@ -112,6 +117,7 @@ impl LatencyCompensation {
         sample_rate: u32,
         voices: usize,
         layout: &GraphLayout,
+        memory: &crate::AudioMemory,
     ) -> Result<Box<Self>, AudioError> {
         CompensationPreparation {
             frames,
@@ -122,7 +128,7 @@ impl LatencyCompensation {
             buses: layout.routes.len(),
             send_slots: layout.sends.len(),
         }
-        .build()
+        .build(memory)
     }
 
     pub(crate) fn disable(&mut self) {

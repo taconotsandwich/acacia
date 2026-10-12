@@ -144,7 +144,12 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
         )
         .unwrap();
         let compensation = crate::mixer::compensation::LatencyCompensation::new(
-            frames, &format, 48000, 4, &layout,
+            frames,
+            &format,
+            48000,
+            4,
+            &layout,
+            &run.audio.memory(),
         )
         .unwrap();
         let meter = std::sync::Arc::clone(&compensation.meter);
