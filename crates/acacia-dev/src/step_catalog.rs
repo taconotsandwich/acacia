@@ -49,6 +49,9 @@ pub(crate) struct CatalogStep {
     pub(crate) unset: Vec<String>,
     /// The program, then its arguments.
     pub(crate) command: Vec<String>,
+    /// Every line it runs, one word per entry: the outputs it removes, the
+    /// tool line with any wrapper around the command, and the check line.
+    pub(crate) lines: Vec<Vec<String>>,
     /// The steps that finish before it starts.
     pub(crate) dependencies: Vec<String>,
 }
@@ -64,6 +67,8 @@ const HOSTS: &[&str] = &["unix-desktop", "macos-aarch64", "linux-x86_64"];
 const KINDS: &[&str] = &["libtest", "nextest", "dotnet"];
 pub(crate) const RESOURCES: &[&str] = &[
     "acacia-cli-bin",
+    "acacia-dev-test-bin",
+    "acacia-play-child-bin",
     "dotnet-output",
     "feature-coverage",
     "gpu",
@@ -293,6 +298,7 @@ fn recipe_step(
         env,
         unset: body.unset,
         command: body.command,
+        lines: body.lines,
         dependencies,
     })
 }
@@ -348,6 +354,11 @@ fn row_step(row: &Row) -> CatalogStep {
             .iter()
             .map(|word| (*word).to_owned())
             .collect(),
+        lines: vec![row
+            .command()
+            .iter()
+            .map(|word| (*word).to_owned())
+            .collect()],
         dependencies: row.waits.iter().map(|id| (*id).to_owned()).collect(),
     }
 }

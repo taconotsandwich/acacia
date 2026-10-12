@@ -48,7 +48,7 @@ fast-editor-clippy:
 
 # dev runner unit tests
 [group("fast"), group("general")]
-[metadata("id=fast.dev-tests", "timeout=1200", "host=unix-desktop", "kind=libtest")]
+[metadata("id=fast.dev-tests", "timeout=1200", "host=unix-desktop", "resource=acacia-cli-bin,acacia-dev-test-bin,acacia-play-child-bin", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 fast-dev-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev
@@ -95,7 +95,7 @@ fast-import-format-contracts:
 
 # sprite atlas option rejection contract
 [group("fast"), group("general")]
-[metadata("id=fast.sprite-atlas-option-rejection", "timeout=900", "kind=nextest")]
+[metadata("id=fast.sprite-atlas-option-rejection", "timeout=900", "resource=acacia-cli-bin", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-sprite-atlas-option-rejection:
@@ -127,7 +127,7 @@ fast-editor-runtime-tests: editor-play-child-fixture
 
 # Play child protocol and manifest tests
 [group("fast"), group("general")]
-[metadata("id=fast.play-child-tests", "timeout=1200", "host=unix-desktop", "kind=libtest")]
+[metadata("id=fast.play-child-tests", "timeout=1200", "host=unix-desktop", "resource=acacia-play-child-bin", "kind=libtest")]
 fast-play-child-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child
 
@@ -226,7 +226,7 @@ fast-managed-package-contract:
 
 # C# Editor tests
 [group("fast"), group("general")]
-[metadata("id=fast.dotnet-editor-tests", "timeout=900", "host=unix-desktop", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=fast.dotnet-editor-tests", "timeout=900", "host=unix-desktop", "resource=dotnet-output,acacia-cli-bin", "kind=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]

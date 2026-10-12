@@ -1,6 +1,6 @@
 # Linux KDE GUI preflight
 [group("ui-linux"), group("linux")]
-[metadata("id=ui-linux.preflight", "timeout=60", "host=linux-x86_64", "probe=linux-kde-gui", "resource=ui-session", "kind=libtest")]
+[metadata("id=ui-linux.preflight", "timeout=60", "host=linux-x86_64", "probe=linux-kde-gui", "resource=ui-session,acacia-cli-bin,acacia-dev-test-bin,acacia-play-child-bin", "kind=libtest")]
 ui-linux-preflight:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev tests::linux_ui_preflight -- --ignored --exact
 

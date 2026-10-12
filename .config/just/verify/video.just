@@ -20,7 +20,7 @@ video-decode-conformance:
 
 # video importer tests
 [group("general")]
-[metadata("id=video.importer", "timeout=900", "kind=nextest")]
+[metadata("id=video.importer", "timeout=900", "resource=acacia-cli-bin", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 video-importer:

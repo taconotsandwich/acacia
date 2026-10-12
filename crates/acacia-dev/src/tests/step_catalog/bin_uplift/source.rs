@@ -1,17 +1,94 @@
-//! The files a workspace target compiles: the root file Cargo metadata names
+//! The items a workspace target compiles: the root file Cargo metadata names
 //! for it, then every module it declares, by `#[path]` or by the 2018 layout,
-//! and every item-level `include!` of a literal path, transitively.
+//! and every item-level `include!` of a literal path, transitively. `cfg` is
+//! not read, so every configuration's items are there.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use syn::{Expr, Item, Lit, Meta};
+use syn::visit::Visit;
+use syn::{Expr, ImplItem, Item as SynItem, Lit, Meta, TraitItem};
 
-/// Every file of the module tree rooted at `root`, the root first.
-pub(super) fn module_files(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let mut files = Vec::new();
+use super::names::{flatten, Names};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Kind {
+    Fn,
+    /// A `const` or `static`.
+    Value,
+    /// A `macro_rules!` definition.
+    Macro,
+    /// An item-level macro call, such as one that declares tests.
+    Anonymous,
+}
+
+#[derive(Debug)]
+pub(super) struct Item {
+    pub(super) module: Vec<String>,
+    pub(super) name: String,
+    /// The type, and the trait, an associated item belongs to.
+    pub(super) owners: Vec<String>,
+    pub(super) kind: Kind,
+    /// Whether a test attribute makes it a test.
+    pub(super) test: bool,
+    /// The type parameters in scope: a path through one names an
+    /// associated item of whatever type it stands for.
+    pub(super) generics: Vec<String>,
+    /// Whether it takes `self`, so a method call can reach it.
+    pub(super) receiver: bool,
+    /// The names in its signature, or in a constant's type: the types its
+    /// callers hand it and it hands back.
+    pub(super) signature: BTreeSet<String>,
+    pub(super) names: Names,
+}
+
+/// A compiled target's items, each module's `use` declarations as (local
+/// name, path), a glob as (`*`, path), and each type it defines with the
+/// names its fields, variants or alias spell.
+#[derive(Debug, Default)]
+pub(super) struct Unit {
+    pub(super) items: Vec<Item>,
+    pub(super) uses: BTreeMap<Vec<String>, Vec<(String, Vec<String>)>>,
+    pub(super) types: BTreeMap<String, BTreeSet<String>>,
+}
+
+/// Every path segment a piece of syntax spells, type arguments among them.
+#[derive(Default)]
+struct Spelled(BTreeSet<String>);
+
+impl<'ast> Visit<'ast> for Spelled {
+    fn visit_path_segment(&mut self, segment: &'ast syn::PathSegment) {
+        self.0.insert(segment.ident.to_string());
+        syn::visit::visit_path_segment(self, segment);
+    }
+}
+
+fn spelled(visit: impl FnOnce(&mut Spelled)) -> BTreeSet<String> {
+    let mut spelled = Spelled::default();
+    visit(&mut spelled);
+    spelled.0
+}
+
+pub(super) fn unit(root: &Path) -> Result<Unit, String> {
+    let mut unit = Unit::default();
     // A crate root declares its modules beside itself, as a `mod.rs` does.
-    visit_file(root, &folder(root), &mut files)?;
-    Ok(files)
+    visit_file(root, &folder(root), &[], &mut unit)?;
+    Ok(unit)
+}
+
+/// The items of a crate root whose text is `text` and whose modules are all
+/// inline.
+pub(super) fn unit_of(text: &str) -> Result<Unit, String> {
+    let syntax = syn::parse_file(text).map_err(|error| format!("parse: {error}"))?;
+    let mut unit = Unit::default();
+    let at = Place {
+        file: Path::new("lib.rs"),
+        children: Path::new(""),
+        paths: Path::new(""),
+        module: &[],
+    };
+    visit_items(&syntax.items, &at, &mut unit)?;
+    Ok(unit)
 }
 
 fn folder(file: &Path) -> PathBuf {
@@ -25,57 +102,302 @@ fn parse(file: &Path) -> Result<syn::File, String> {
 }
 
 /// Reads `file`, whose `mod x;` declarations find `x` in `children`.
-fn visit_file(file: &Path, children: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
+fn visit_file(
+    file: &Path,
+    children: &Path,
+    module: &[String],
+    unit: &mut Unit,
+) -> Result<(), String> {
     let syntax = parse(file)?;
-    files.push(file.to_path_buf());
-    visit_items(&syntax.items, file, children, &folder(file), files)
+    let at = Place {
+        file,
+        children,
+        paths: &folder(file),
+        module,
+    };
+    visit_items(&syntax.items, &at, unit)
 }
 
 /// `children` is where `mod x;` finds `x.rs` or `x/mod.rs`; `paths` is where
 /// `#[path]` resolves, the file's folder or, inside an inline module, that
 /// module's folder.
-fn visit_items(
-    items: &[Item],
-    file: &Path,
-    children: &Path,
-    paths: &Path,
-    files: &mut Vec<PathBuf>,
-) -> Result<(), String> {
-    for item in items {
-        match item {
-            Item::Mod(module) => {
+struct Place<'a> {
+    file: &'a Path,
+    children: &'a Path,
+    paths: &'a Path,
+    module: &'a [String],
+}
+
+fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(), String> {
+    let item = |name: String, owners: Vec<String>, kind, test, generics, receiver, names| Item {
+        module: at.module.to_vec(),
+        name,
+        owners,
+        kind,
+        test,
+        generics,
+        receiver,
+        signature: BTreeSet::new(),
+        names,
+    };
+    let typed = |item: Item, signature| Item { signature, ..item };
+    for syntax in items {
+        match syntax {
+            SynItem::Mod(module) => {
                 let name = module.ident.to_string();
-                let inner = children.join(&name);
+                let inner = at.children.join(&name);
+                let mut path = at.module.to_vec();
+                path.push(name.clone());
                 if let Some((_, content)) = &module.content {
-                    visit_items(content, file, &inner, &inner, files)?;
-                } else if let Some(path) = path_attribute(&module.attrs) {
+                    let nested = Place {
+                        file: at.file,
+                        children: &inner,
+                        paths: &inner,
+                        module: &path,
+                    };
+                    visit_items(content, &nested, unit)?;
+                } else if let Some(file) = path_attribute(&module.attrs) {
                     // Rust reads a `#[path]` file as a `mod.rs`: its modules
                     // sit beside it.
-                    let target = paths.join(path);
-                    visit_file(&target, &folder(&target), files)?;
+                    let target = at.paths.join(file);
+                    visit_file(&target, &folder(&target), &path, unit)?;
                 } else {
-                    let flat = children.join(format!("{name}.rs"));
-                    let nested = inner.join("mod.rs");
-                    let target = if flat.is_file() { flat } else { nested };
-                    visit_file(&target, &inner, files)?;
+                    let flat = at.children.join(format!("{name}.rs"));
+                    let target = if flat.is_file() {
+                        flat
+                    } else {
+                        inner.join("mod.rs")
+                    };
+                    visit_file(&target, &inner, &path, unit)?;
                 }
             }
-            Item::Macro(item) if item.mac.path.is_ident("include") => {
+            SynItem::Macro(call) if call.mac.path.is_ident("include") => {
                 // A path built by other macros, such as one under `OUT_DIR`,
                 // names a generated file outside the tree.
-                let Ok(path) = item.mac.parse_body::<syn::LitStr>() else {
+                let Ok(path) = call.mac.parse_body::<syn::LitStr>() else {
                     continue;
                 };
-                let target = folder(file).join(path.value());
+                let target = folder(at.file).join(path.value());
                 let syntax = parse(&target)?;
-                files.push(target.clone());
-                // The included items join the including module.
-                visit_items(&syntax.items, &target, children, paths, files)?;
+                // The included items join the including module, and their
+                // `#[path]` resolves beside the included file.
+                let included = Place {
+                    file: &target,
+                    paths: &folder(&target),
+                    ..*at
+                };
+                visit_items(&syntax.items, &included, unit)?;
+            }
+            SynItem::Macro(call) => {
+                let names = Names::of(|collector| collector.visit_macro(&call.mac));
+                unit.items.push(match &call.ident {
+                    Some(name) => item(
+                        name.to_string(),
+                        Vec::new(),
+                        Kind::Macro,
+                        false,
+                        Vec::new(),
+                        false,
+                        names,
+                    ),
+                    None => item(
+                        String::new(),
+                        Vec::new(),
+                        Kind::Anonymous,
+                        false,
+                        Vec::new(),
+                        false,
+                        names,
+                    ),
+                });
+            }
+            SynItem::Fn(function) => {
+                let names = Names::of(|collector| collector.visit_block(&function.block));
+                let test = test_attribute(&function.attrs);
+                let signature = spelled(|spelled| spelled.visit_signature(&function.sig));
+                unit.items.push(typed(
+                    item(
+                        function.sig.ident.to_string(),
+                        Vec::new(),
+                        Kind::Fn,
+                        test,
+                        parameters(&[&function.sig.generics]),
+                        false,
+                        names,
+                    ),
+                    signature,
+                ));
+            }
+            SynItem::Const(value) => {
+                let names = Names::of(|collector| collector.visit_expr(&value.expr));
+                unit.items.push(typed(
+                    item(
+                        value.ident.to_string(),
+                        Vec::new(),
+                        Kind::Value,
+                        false,
+                        Vec::new(),
+                        false,
+                        names,
+                    ),
+                    spelled(|spelled| spelled.visit_type(&value.ty)),
+                ));
+            }
+            SynItem::Static(value) => {
+                let names = Names::of(|collector| collector.visit_expr(&value.expr));
+                unit.items.push(typed(
+                    item(
+                        value.ident.to_string(),
+                        Vec::new(),
+                        Kind::Value,
+                        false,
+                        Vec::new(),
+                        false,
+                        names,
+                    ),
+                    spelled(|spelled| spelled.visit_type(&value.ty)),
+                ));
+            }
+            SynItem::Struct(definition) => {
+                let fields = spelled(|spelled| spelled.visit_fields(&definition.fields));
+                unit.types
+                    .entry(definition.ident.to_string())
+                    .or_default()
+                    .extend(fields);
+            }
+            SynItem::Enum(definition) => {
+                let fields = spelled(|spelled| {
+                    for variant in &definition.variants {
+                        spelled.visit_fields(&variant.fields);
+                    }
+                });
+                unit.types
+                    .entry(definition.ident.to_string())
+                    .or_default()
+                    .extend(fields);
+            }
+            SynItem::Union(definition) => {
+                let fields = spelled(|spelled| spelled.visit_fields_named(&definition.fields));
+                unit.types
+                    .entry(definition.ident.to_string())
+                    .or_default()
+                    .extend(fields);
+            }
+            SynItem::Type(alias) => {
+                let target = spelled(|spelled| spelled.visit_type(&alias.ty));
+                unit.types
+                    .entry(alias.ident.to_string())
+                    .or_default()
+                    .extend(target);
+            }
+            SynItem::Impl(block) => {
+                let mut owners = type_name(&block.self_ty).into_iter().collect::<Vec<_>>();
+                if let Some((_, path, _)) = &block.trait_ {
+                    owners.extend(path.segments.last().map(|last| last.ident.to_string()));
+                }
+                for member in &block.items {
+                    let (name, kind, generics, receiver, signature, names) = match member {
+                        ImplItem::Fn(function) => (
+                            function.sig.ident.to_string(),
+                            Kind::Fn,
+                            parameters(&[&block.generics, &function.sig.generics]),
+                            function.sig.receiver().is_some(),
+                            spelled(|spelled| spelled.visit_signature(&function.sig)),
+                            Names::of(|collector| collector.visit_block(&function.block)),
+                        ),
+                        ImplItem::Const(value) => (
+                            value.ident.to_string(),
+                            Kind::Value,
+                            parameters(&[&block.generics]),
+                            false,
+                            spelled(|spelled| spelled.visit_type(&value.ty)),
+                            Names::of(|collector| collector.visit_expr(&value.expr)),
+                        ),
+                        _ => continue,
+                    };
+                    unit.items.push(typed(
+                        item(name, owners.clone(), kind, false, generics, receiver, names),
+                        signature,
+                    ));
+                }
+            }
+            SynItem::Trait(definition) => {
+                // `Self` in a default body stands for every implementing
+                // type, as a type parameter does.
+                let owners = vec![definition.ident.to_string()];
+                for member in &definition.items {
+                    let (name, kind, generics, receiver, signature, names) = match member {
+                        TraitItem::Fn(function) => match &function.default {
+                            Some(body) => (
+                                function.sig.ident.to_string(),
+                                Kind::Fn,
+                                trait_parameters(&[&definition.generics, &function.sig.generics]),
+                                function.sig.receiver().is_some(),
+                                spelled(|spelled| spelled.visit_signature(&function.sig)),
+                                Names::of(|collector| collector.visit_block(body)),
+                            ),
+                            None => continue,
+                        },
+                        TraitItem::Const(value) => match &value.default {
+                            Some((_, expr)) => (
+                                value.ident.to_string(),
+                                Kind::Value,
+                                trait_parameters(&[&definition.generics]),
+                                false,
+                                spelled(|spelled| spelled.visit_type(&value.ty)),
+                                Names::of(|collector| collector.visit_expr(expr)),
+                            ),
+                            None => continue,
+                        },
+                        _ => continue,
+                    };
+                    unit.items.push(typed(
+                        item(name, owners.clone(), kind, false, generics, receiver, names),
+                        signature,
+                    ));
+                }
+            }
+            SynItem::Use(declaration) => {
+                let uses = unit.uses.entry(at.module.to_vec()).or_default();
+                flatten(&declaration.tree, &mut Vec::new(), uses);
             }
             _ => {}
         }
     }
     Ok(())
+}
+
+fn parameters(generics: &[&syn::Generics]) -> Vec<String> {
+    generics
+        .iter()
+        .flat_map(|generics| generics.type_params())
+        .map(|parameter| parameter.ident.to_string())
+        .collect()
+}
+
+fn trait_parameters(generics: &[&syn::Generics]) -> Vec<String> {
+    let mut parameters = parameters(generics);
+    parameters.push("Self".to_owned());
+    parameters
+}
+
+fn type_name(ty: &syn::Type) -> Option<String> {
+    match ty {
+        syn::Type::Path(path) => path.path.segments.last().map(|last| last.ident.to_string()),
+        _ => None,
+    }
+}
+
+/// Whether a function's attributes make it a test: one whose last segment
+/// holds `test`, such as `#[test]`, `#[tokio::test]` or `#[test_case]`.
+fn test_attribute(attributes: &[syn::Attribute]) -> bool {
+    attributes.iter().any(|attribute| {
+        attribute
+            .path()
+            .segments
+            .last()
+            .is_some_and(|last| last.ident.to_string().contains("test"))
+    })
 }
 
 fn path_attribute(attributes: &[syn::Attribute]) -> Option<String> {

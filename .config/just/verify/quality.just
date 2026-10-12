@@ -18,7 +18,7 @@ quality-toolchain-pins:
 
 # workspace dependency boundary contract
 [group("quality"), group("general")]
-[metadata("id=quality.dependency-contract", "timeout=1200", "host=unix-desktop", "kind=nextest")]
+[metadata("id=quality.dependency-contract", "timeout=1200", "host=unix-desktop", "resource=acacia-cli-bin,acacia-dev-test-bin,acacia-play-child-bin", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 quality-dependency-contract:
@@ -64,7 +64,7 @@ quality-cargo-deny:
 
 # ratcheted workspace line-coverage floor
 [group("quality"), group("general")]
-[metadata("id=quality.coverage-floor", "timeout=2880", "host=unix-desktop")]
+[metadata("id=quality.coverage-floor", "timeout=2880", "host=unix-desktop", "resource=acacia-dev-test-bin")]
 quality-coverage-floor:
     just coverage-check
 

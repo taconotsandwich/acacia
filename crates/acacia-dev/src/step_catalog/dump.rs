@@ -24,6 +24,8 @@ const METADATA_KEYS: &[&str] = &[
 #[derive(Deserialize)]
 pub(super) struct Dump {
     modules: BTreeMap<String, Module>,
+    #[cfg(test)]
+    recipes: BTreeMap<String, Recipe>,
 }
 
 #[derive(Deserialize)]
@@ -89,6 +91,113 @@ impl Dump {
             ));
         }
         Ok(module)
+    }
+}
+
+#[cfg(test)]
+impl Dump {
+    /// The recipe `path` names: `name` at the top, `module::name` inside a
+    /// module.
+    pub(crate) fn recipe(&self, path: &str) -> Option<&Recipe> {
+        match path.split_once("::") {
+            Some((module, name)) => self.modules.get(module)?.recipes.get(name),
+            None => self.recipes.get(path),
+        }
+    }
+}
+
+#[cfg(test)]
+impl Recipe {
+    pub(crate) fn shebang(&self) -> bool {
+        self.shebang
+    }
+
+    /// Its parameters' names, and whether the last takes every remaining
+    /// argument.
+    pub(crate) fn parameters(&self) -> (Vec<String>, bool) {
+        let names = self
+            .parameters
+            .iter()
+            .filter_map(|parameter| parameter.get("name")?.as_str().map(str::to_owned))
+            .collect();
+        let variadic = self.parameters.last().is_some_and(|parameter| {
+            parameter
+                .get("kind")
+                .and_then(Value::as_str)
+                .is_some_and(|kind| kind != "singular")
+        });
+        (names, variadic)
+    }
+
+    /// The variables its `env` attributes set.
+    pub(crate) fn env(&self) -> Vec<(String, String)> {
+        self.attributes
+            .iter()
+            .filter_map(
+                |attribute| match attribute.get("env")?.as_array()?.as_slice() {
+                    [Value::String(key), Value::String(value)] => {
+                        Some((key.clone(), value.clone()))
+                    }
+                    _ => None,
+                },
+            )
+            .collect()
+    }
+
+    /// Its body, one line per entry, with each interpolation rendered: a
+    /// parameter as its value, a path joined to `justfile_directory()`
+    /// relative to it, `justfile()` as `justfile`, and anything else as
+    /// `<expression>`.
+    pub(crate) fn text(&self, values: &BTreeMap<String, String>) -> Vec<String> {
+        self.body
+            .iter()
+            .map(|line| {
+                line.iter()
+                    .map(|fragment| match fragment {
+                        Value::String(text) => text.clone(),
+                        Value::Array(expression) => match expression.as_slice() {
+                            [inner] => render(inner, values),
+                            _ => "<expression>".to_owned(),
+                        },
+                        _ => "<expression>".to_owned(),
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+}
+
+#[cfg(test)]
+fn render(expression: &Value, values: &BTreeMap<String, String>) -> String {
+    let parts = expression.as_array().map(Vec::as_slice).unwrap_or_default();
+    match parts {
+        [Value::String(call), Value::String(name)]
+            if call == "call" && name == "justfile_directory" =>
+        {
+            String::new()
+        }
+        [Value::String(call), Value::String(name)] if call == "call" && name == "justfile" => {
+            "justfile".to_owned()
+        }
+        [Value::String(call), Value::String(name), inner] if call == "call" && name == "quote" => {
+            render(inner, values)
+        }
+        [Value::String(join), first, Value::String(path)] if join == "join" => {
+            let first = render(first, values);
+            if first.is_empty() {
+                path.clone()
+            } else {
+                format!("{first}/{path}")
+            }
+        }
+        [Value::String(variable), Value::String(name)] if variable == "variable" => values
+            .get(name)
+            .cloned()
+            .unwrap_or_else(|| "<expression>".to_owned()),
+        _ => match expression {
+            Value::String(text) => text.clone(),
+            _ => "<expression>".to_owned(),
+        },
     }
 }
 

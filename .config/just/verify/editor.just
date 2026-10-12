@@ -1,13 +1,13 @@
 # compiled Play child fixture
 [group("fast"), group("editor"), group("general")]
-[metadata("id=editor.play-child-fixture", "timeout=1200", "host=unix-desktop")]
+[metadata("id=editor.play-child-fixture", "timeout=1200", "host=unix-desktop", "resource=acacia-dev-test-bin")]
 editor-play-child-fixture:
     rm -f target/acacia-dev/play-child-fixture/debug/acacia-play-child
     env -u CARGO_BUILD_TARGET cargo run -p acacia-dev -- fixture play-child
 
 # Project Rust script build, rebuild, and selection
 [group("fast"), group("general")]
-[metadata("id=editor.project-play", "timeout=3600", "host=unix-desktop", "resource=project-play-build", "kind=libtest")]
+[metadata("id=editor.project-play", "timeout=3600", "host=unix-desktop", "resource=project-play-build,acacia-play-child-bin", "kind=libtest")]
 editor-project-play:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test project_play multiple_scripts_rebuild_and_project_switch_run_the_selected_code -- --ignored --exact --test-threads=1
 

@@ -1,0 +1,285 @@
+//! The guard on a small workspace: one package, `fixture`, with a library,
+//! the bin `tool`, and the integration tests a case gives as text.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use super::effects::Reader;
+use super::program::Crate;
+use super::reach::Analysis;
+use super::source::unit_of;
+use super::workspace::{Member, Workspace};
+use super::*;
+
+struct Fixture {
+    analysis: Analysis,
+    inventory: CargoInventory,
+}
+
+/// The library is `lib`, `tool` runs `main` and `tests` are (name, text).
+fn fixture(lib: &str, main: &str, tests: &[(&str, &str)]) -> Fixture {
+    let unit = |text: &str| unit_of(text).unwrap();
+    let krate = |target: &str, kind: &str, text: &str, library: bool| Crate {
+        package: "fixture".to_owned(),
+        target: target.to_owned(),
+        kind: kind.to_owned(),
+        unit: unit(text),
+        deps: if library {
+            BTreeMap::new()
+        } else {
+            BTreeMap::from([("fixture".to_owned(), 0)])
+        },
+        normal: if library {
+            BTreeSet::new()
+        } else {
+            BTreeSet::from([0])
+        },
+    };
+    let mut crates = vec![
+        krate("fixture", "lib", lib, true),
+        krate("tool", "bin", main, false),
+    ];
+    let mut targets = vec![
+        fixture_target("fixture", "lib", InventoryKind::Library),
+        fixture_target("tool", "bin", InventoryKind::Binary),
+    ];
+    for (name, text) in tests {
+        crates.push(krate(name, "test", text, false));
+        targets.push(fixture_target(name, "test", InventoryKind::IntegrationTest));
+    }
+    let members = BTreeMap::from([(
+        "fixture".to_owned(),
+        Member {
+            manifest: "fixture/Cargo.toml".to_owned(),
+            bins: vec!["tool".to_owned()],
+            default_run: None,
+        },
+    )]);
+    Fixture {
+        analysis: Analysis::new(Workspace::new(crates, members)),
+        inventory: fixture_inventory(targets),
+    }
+}
+
+/// A step that runs `command` on `host`, or on both hosts.
+fn step(id: &str, host: Option<&str>, command: &[&str]) -> CatalogStep {
+    let mut step = catalog_step(id, None, command);
+    step.host = host.map(str::to_owned);
+    step
+}
+
+impl Fixture {
+    fn effects(&self, steps: &[CatalogStep]) -> Vec<Effects> {
+        let reader = Reader {
+            root: Path::new("/nonexistent"),
+            inventory: &self.inventory,
+            dump: None,
+            analysis: &self.analysis,
+        };
+        let effects = steps
+            .iter()
+            .map(|step| reader.step(step))
+            .collect::<Vec<_>>();
+        for effects in &effects {
+            assert!(effects.errors.is_empty(), "{:?}", effects.errors);
+        }
+        effects
+    }
+
+    fn findings(&self, steps: &[CatalogStep]) -> Vec<String> {
+        findings(steps, &self.effects(steps))
+    }
+}
+
+const LINUX: Option<&str> = Some("linux-x86_64");
+
+/// A test that starts `tool` by a path under the target folder, and one
+/// that starts it beside the test's own executable.
+const BY_PATH: &str = r#"
+#[test]
+fn starts_the_tool() {
+    std::process::Command::new("target/debug/tool").status().unwrap();
+}
+"#;
+const BESIDE: &str = r#"
+#[test]
+fn starts_the_tool_beside_deps() {
+    let test = std::env::current_exe().unwrap();
+    let deps = test.parent().unwrap();
+    assert!(deps.ends_with("deps"));
+    std::process::Command::new(deps.parent().unwrap().join("tool")).status().unwrap();
+}
+"#;
+
+#[test]
+fn a_test_that_starts_a_bin_by_any_path_runs_it() {
+    let fixture = fixture(
+        "",
+        "fn main() {}",
+        &[("by_path", BY_PATH), ("beside", BESIDE)],
+    );
+    let steps = [
+        step(
+            "path",
+            LINUX,
+            &["cargo", "test", "-p", "fixture", "--test", "by_path"],
+        ),
+        step(
+            "beside",
+            LINUX,
+            &["cargo", "test", "-p", "fixture", "--test", "beside"],
+        ),
+        step(
+            "build",
+            LINUX,
+            &["cargo", "build", "-p", "fixture", "--features", "gated"],
+        ),
+    ];
+    assert_eq!(
+        fixture.findings(&steps),
+        [
+            "beside and build: target/debug/tool",
+            "path and build: target/debug/tool",
+        ]
+    );
+}
+
+#[test]
+fn a_path_runs_a_bin_where_a_process_starts_or_a_variable_names_it() {
+    let lib = r#"
+pub const TOOL: &str = "target/debug/tool";
+pub fn tool() -> &'static str {
+    TOOL
+}
+pub struct Runner;
+impl Runner {
+    pub fn go(&self) {
+        std::process::Command::new("runner").status().unwrap();
+    }
+}
+pub struct Plan;
+impl Plan {
+    pub fn go(&self) {}
+}
+"#;
+    let tests = [
+        (
+            "data",
+            "#[test]\nfn data() { assert!(fixture::TOOL.ends_with(\"tool\")); }\n",
+        ),
+        (
+            "planned",
+            "#[test]\nfn planned() { fixture::Plan.go(); assert!(!fixture::TOOL.is_empty()); }\n",
+        ),
+        (
+            "starts",
+            "#[test]\nfn starts() { std::process::Command::new(fixture::tool()).status().unwrap(); }\n",
+        ),
+    ];
+    let fixture = fixture(lib, "fn main() {}", &tests);
+    let test = |id, test, variable: Option<&'static str>| {
+        let mut command = variable.map_or_else(Vec::new, |variable| vec!["env", variable]);
+        command.extend(["cargo", "test", "-p", "fixture", "--test", test]);
+        step(id, LINUX, &command)
+    };
+    let steps = [
+        test("data", "data", None),
+        test("planned", "planned", None),
+        test("starts", "starts", None),
+        test("variable", "data", Some("TOOL=target/debug/tool")),
+        step(
+            "build",
+            LINUX,
+            &["cargo", "build", "-p", "fixture", "--features", "gated"],
+        ),
+    ];
+    assert_eq!(
+        fixture.findings(&steps),
+        [
+            "starts and build: target/debug/tool",
+            "variable and build: target/debug/tool",
+        ]
+    );
+}
+
+#[test]
+fn a_method_call_reaches_only_the_types_the_run_makes() {
+    let lib = r#"
+pub struct Starter;
+impl Starter {
+    pub fn go(&self) {
+        std::process::Command::new("target/debug/tool").status().unwrap();
+    }
+}
+pub struct Idle;
+impl Idle {
+    pub fn go(&self) {}
+}
+pub fn idle() -> Idle {
+    Idle
+}
+pub fn starter() -> Starter {
+    Starter
+}
+"#;
+    let tests = [
+        ("idle", "#[test]\nfn idle() { fixture::idle().go(); }\n"),
+        (
+            "starts",
+            "#[test]\nfn starts() { fixture::starter().go(); }\n",
+        ),
+    ];
+    let fixture = fixture(lib, "fn main() {}", &tests);
+    let test = |id| step(id, LINUX, &["cargo", "test", "-p", "fixture", "--test", id]);
+    let steps = [
+        test("idle"),
+        test("starts"),
+        step(
+            "build",
+            LINUX,
+            &["cargo", "build", "-p", "fixture", "--features", "gated"],
+        ),
+    ];
+    assert_eq!(
+        fixture.findings(&steps),
+        ["starts and build: target/debug/tool"]
+    );
+}
+
+#[test]
+fn a_script_runs_the_commands_its_shell_would() {
+    let run = |text: &str, args: &[&str]| {
+        let args = args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
+        super::shell::commands(text, &args, &BTreeMap::new())
+            .unwrap()
+            .into_iter()
+            .map(|command| command.words.join(" "))
+            .collect::<Vec<_>>()
+    };
+    // A pipe ends the command before it.
+    assert_eq!(run("one x | two y\n", &[]), ["one x", "two y"]);
+    // An `exec` that always runs ends the script; one that may not does not.
+    let dispatch = "case $1 in a) exec one ;; esac\ntwo\n";
+    assert_eq!(run(dispatch, &["a"]), ["one"]);
+    assert_eq!(run(dispatch, &["b"]), ["two"]);
+    assert_eq!(
+        run(
+            "test -x one && exec one\nif x; then exec two; fi\nthree\n",
+            &[]
+        ),
+        ["test -x one", "one", "x", "two", "three"]
+    );
+    // A substitution's commands run, and its value is not known.
+    assert_eq!(
+        run("case $(uname -s) in Darwin) one ;; *) two ;; esac\n", &[]),
+        ["uname -s", "one", "two"]
+    );
+    // A function's body runs at each call, with the call's arguments.
+    assert_eq!(
+        run(
+            "build() {\n    local package=$1\n    cargo build -p \"$package\"\n}\nbuild a\nbuild b\n",
+            &[]
+        ),
+        ["cargo build -p a", "cargo build -p b"]
+    );
+}

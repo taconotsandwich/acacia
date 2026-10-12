@@ -134,37 +134,16 @@ impl CargoInventory {
         Ok(roots)
     }
 
-    /// Each workspace target's root source file, as (package, target,
-    /// `target_kind` as the inventory spells it, file), from Cargo metadata.
+    /// The workspace's member packages, as Cargo metadata describes them.
     #[cfg(test)]
-    pub(crate) fn workspace_target_sources(
-        root: &Path,
-    ) -> Result<Vec<(String, String, String, PathBuf)>, String> {
+    pub(crate) fn workspace_members(root: &Path) -> Result<Vec<Package>, String> {
         let metadata = workspace_metadata(root)?;
-        let mut sources = Vec::new();
-        for package in metadata
+        let members = metadata.workspace_members;
+        Ok(metadata
             .packages
-            .iter()
-            .filter(|package| metadata.workspace_members.contains(&package.id))
-        {
-            for target in &package.targets {
-                let mut kinds = target
-                    .kind
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>();
-                kinds.sort();
-                kinds.dedup();
-                sources.push((
-                    package.name.to_string(),
-                    target.name.clone(),
-                    kinds.join("+"),
-                    target.src_path.clone().into_std_path_buf(),
-                ));
-            }
-        }
-        sources.sort();
-        Ok(sources)
+            .into_iter()
+            .filter(|package| members.contains(&package.id))
+            .collect())
     }
 
     fn insert_package(
