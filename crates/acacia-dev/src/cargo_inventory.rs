@@ -12,9 +12,7 @@ use crate::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
 mod feature_gate;
 #[path = "cargo_inventory/module_files.rs"]
 mod module_files;
-#[cfg(test)]
-pub(crate) use feature_gate::ModuleTest;
-pub(crate) use feature_gate::{FeaturePredicate, GatedModule};
+pub(crate) use feature_gate::{FeaturePredicate, GatedModule, ModuleTest};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum InventoryKind {
@@ -42,6 +40,9 @@ pub(crate) struct InventoryTarget {
     /// The feature-gated top-level modules of a libtest integration test,
     /// with their tests, by module name; empty for every other kind.
     pub(crate) module_feature_gates: BTreeMap<String, GatedModule>,
+    /// The tests of a libtest integration test outside its feature-gated
+    /// top-level modules; empty for every other kind.
+    pub(crate) ungated_tests: Vec<ModuleTest>,
     pub(crate) tested_by_default: bool,
     pub(crate) benched_by_default: bool,
     pub(crate) uses_libtest_harness: bool,
@@ -468,10 +469,10 @@ fn inventory_target(
     let benched_by_default = settings.benched_by_default(&kind, &target.name);
     let uses_libtest_harness = settings.uses_libtest_harness(&kind, &target.name);
     let source_gate = FeaturePredicate::load(target.src_path.as_std_path(), package_features)?;
-    let module_feature_gates = if kind == InventoryKind::IntegrationTest {
-        FeaturePredicate::load_module_gates(target.src_path.as_std_path(), package_features)?.0
+    let (module_feature_gates, ungated_tests) = if kind == InventoryKind::IntegrationTest {
+        FeaturePredicate::load_module_gates(target.src_path.as_std_path(), package_features)?
     } else {
-        BTreeMap::new()
+        (BTreeMap::new(), Vec::new())
     };
     Ok(InventoryTarget {
         name: target.name.clone(),
@@ -481,6 +482,7 @@ fn inventory_target(
         source_feature_gate: source_gate.predicate,
         modules: source_gate.modules,
         module_feature_gates,
+        ungated_tests,
         tested_by_default: target.test,
         benched_by_default,
         uses_libtest_harness,

@@ -30,7 +30,7 @@ fn runs(custom: bool, targets: &[ExecutingTarget]) -> Option<Result<CargoTest, V
         package: "fixture".to_owned(),
         custom,
         targets: targets.iter().cloned().collect(),
-        modules: BTreeSet::new(),
+        test_groups: BTreeSet::new(),
     }))
 }
 
@@ -273,7 +273,11 @@ fn a_filter_cannot_select_a_module_the_enabled_features_compile_out() {
             package: "fixture".to_owned(),
             custom: false,
             targets: BTreeSet::from([ExecutingTarget::IntegrationTest("suite".to_owned())]),
-            modules: BTreeSet::from([("suite".to_owned(), "gated_module".to_owned())]),
+            test_groups: BTreeSet::from([(
+                "suite".to_owned(),
+                Some("gated_module".to_owned()),
+                None
+            )]),
         }))
     );
 }

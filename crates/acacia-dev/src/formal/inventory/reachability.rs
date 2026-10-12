@@ -2,10 +2,11 @@ use std::collections::BTreeSet;
 
 use acacia_validation::{ConfigurationIdentity, ConfigurationReachability};
 
-use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget};
+use crate::cargo_inventory::{CargoInventory, FeaturePredicate, InventoryKind, InventoryTarget};
 use crate::cargo_selection::{
-    cargo_command_selection, custom_harness_command_selection, enabled_features, reaches_module,
-    selects_custom_harness, target_selected_by, CargoSelectionCommand, CommandSelection,
+    cargo_command_selection, custom_harness_command_selection, enabled_features,
+    selects_custom_harness, target_selected_by, test_groups, CargoSelectionCommand,
+    CommandSelection,
 };
 use crate::step_catalog::CatalogStep;
 
@@ -49,26 +50,34 @@ pub(super) fn feature_configurations(
                     reachable,
                 )?);
             }
-            for (name, module) in &target.module_feature_gates {
-                // A module without tests has nothing to run.
-                if module.tests.is_empty()
-                    || module
-                        .predicate
-                        .is_implied_by_required_features(&target.required_features)
+            let implied = |predicate: &FeaturePredicate| {
+                predicate.is_implied_by_required_features(&target.required_features)
+            };
+            for group in test_groups(target) {
+                // The required features build a group whose gates they
+                // imply whenever they build the target.
+                if group
+                    .module
+                    .is_none_or(|(_, module)| implied(&module.predicate))
+                    && group.gate.is_none_or(implied)
                 {
                     continue;
                 }
                 let reachable = reaches.iter().any(|reach| {
                     reach.runs_tests()
                         && reach.reaches(package_name, target)
-                        && reaches_module(&reach.selection, &reach.enabled, module)
+                        && group.runs(&reach.selection, &reach.enabled)
                 });
-                configurations.push(configuration(
-                    package_name,
-                    target,
-                    format!("module={name};source={}", module.predicate.canonical()),
-                    reachable,
-                )?);
+                let feature_set = group
+                    .module
+                    .map(|(name, module)| {
+                        format!("module={name};source={}", module.predicate.canonical())
+                    })
+                    .into_iter()
+                    .chain(group.gate.map(|gate| format!("test={}", gate.canonical())))
+                    .collect::<Vec<_>>()
+                    .join(";");
+                configurations.push(configuration(package_name, target, feature_set, reachable)?);
             }
         }
     }

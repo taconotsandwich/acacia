@@ -52,6 +52,7 @@ fn target(
         source_feature_gate: None,
         modules: BTreeMap::new(),
         module_feature_gates: BTreeMap::new(),
+        ungated_tests: Vec::new(),
         tested_by_default: true,
         benched_by_default: false,
         uses_libtest_harness: true,

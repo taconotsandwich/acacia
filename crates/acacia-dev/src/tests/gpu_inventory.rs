@@ -260,7 +260,12 @@ fn every_discovered_gpu_source_has_one_required_step() {
                                     .iter()
                                     .any(|filter| filter.starts_with(&prefix))
                         },
-                        |gated| crate::cargo_selection::reaches_module(&selection, &enabled, gated),
+                        |gated| {
+                            gated.predicate.matches(&enabled)
+                                && gated.tests.iter().any(|test| {
+                                    crate::cargo_selection::runs_test(&selection, &enabled, test)
+                                })
+                        },
                     )
                 }
             };

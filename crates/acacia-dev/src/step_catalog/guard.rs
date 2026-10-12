@@ -1,12 +1,12 @@
 //! The Cargo test target guard: every cargo test step runs what the workspace
 //! has, every target no step runs is in the deferred-target ledger, every
-//! feature-gated module of a target a step runs is run by some step, and the
-//! breadth rows and the named steps split the packages between them.
+//! test group of a target a step runs is run by some step, and the breadth
+//! rows and the named steps split the packages between them.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::cargo_inventory::CargoInventory;
-use crate::cargo_selection::command_selection;
+use crate::cargo_selection::{command_selection, test_groups};
 use crate::rows::{coverage_partition, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES};
 
 use super::{
@@ -22,7 +22,7 @@ pub(crate) fn validate(inventory: &CargoInventory, steps: &[CatalogStep]) -> Res
                 validate_deferred_target_ledger(inventory, &covered_targets(inventory, &tests));
             if errors.is_empty() {
                 [
-                    module_coverage(inventory, &tests),
+                    group_coverage(inventory, &tests),
                     package_coverage(inventory, steps, &tests),
                 ]
                 .into_iter()
@@ -44,21 +44,23 @@ pub(crate) fn validate(inventory: &CargoInventory, steps: &[CatalogStep]) -> Res
     }
 }
 
-/// Every gated module with tests of every integration target a
-/// test-bearing step executes is run by one of them; the error lists the
-/// others as sorted `package test:target module m (predicate)` labels. It
-/// is checked once the ledger check passes, when the targets no step
-/// executes are exactly the deferred ones, so a deferred target is exempt.
-fn module_coverage(
+/// Every test group of every integration target a test-bearing step
+/// executes is run by one of them; the error lists the others as sorted
+/// `package test:target module m (predicate)` labels, followed by
+/// ` tests (gate)` for tests with a gate of their own, or `package
+/// test:target tests (gate)` for those outside the gated modules. It is
+/// checked once the ledger check passes, when the targets no step executes
+/// are exactly the deferred ones, so a deferred target is exempt.
+fn group_coverage(
     inventory: &CargoInventory,
     tests: &BTreeMap<&str, CargoTest>,
 ) -> Result<(), String> {
     let reached = tests
         .values()
         .flat_map(|test| {
-            test.modules
+            test.test_groups
                 .iter()
-                .map(move |(target, module)| (&test.package, target, module))
+                .map(move |(target, module, gate)| (&test.package, target, module, gate))
         })
         .collect::<BTreeSet<_>>();
     let mut unreached = BTreeSet::new();
@@ -71,17 +73,24 @@ fn module_coverage(
             {
                 continue;
             }
-            for (name, module) in &target.module_feature_gates {
-                if !module.tests.is_empty()
-                    && !reached.contains(&(&test.package, &target.name, name))
-                {
-                    unreached.insert(format!(
-                        "{} test:{} module {name} ({})",
-                        test.package,
-                        target.name,
-                        module.predicate.canonical()
-                    ));
+            for group in test_groups(target) {
+                let (module, gate) = group.key();
+                if reached.contains(&(&test.package, &target.name, &module, &gate)) {
+                    continue;
                 }
+                let module = group
+                    .module
+                    .map(|(name, module)| {
+                        format!(" module {name} ({})", module.predicate.canonical())
+                    })
+                    .unwrap_or_default();
+                let gate = gate
+                    .map(|gate| format!(" tests ({gate})"))
+                    .unwrap_or_default();
+                unreached.insert(format!(
+                    "{} test:{}{module}{gate}",
+                    test.package, target.name
+                ));
             }
         }
     }
@@ -89,7 +98,7 @@ fn module_coverage(
         Ok(())
     } else {
         Err(format!(
-            "feature-gated test modules that no test-bearing cargo test step reaches: {:?}",
+            "feature-gated tests that no test-bearing cargo test step reaches: {:?}",
             unreached.into_iter().collect::<Vec<_>>()
         ))
     }

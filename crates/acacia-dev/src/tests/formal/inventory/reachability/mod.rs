@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
-use crate::cargo_inventory::{FeaturePredicate, InventoryPackage};
+use crate::cargo_inventory::{FeaturePredicate, InventoryPackage, ModuleTest};
 use crate::step_catalog::tests::{catalog_step, gated_module};
 
 fn target(kind: InventoryKind) -> InventoryTarget {
@@ -26,6 +26,7 @@ fn target(kind: InventoryKind) -> InventoryTarget {
         source_feature_gate: None,
         modules: BTreeMap::new(),
         module_feature_gates: BTreeMap::new(),
+        ungated_tests: Vec::new(),
         tested_by_default: true,
         benched_by_default: false,
         uses_libtest_harness,
@@ -422,6 +423,74 @@ fn module_gates_are_reachable_through_their_features_and_filters() {
             "{command:?}"
         );
     }
+}
+
+#[test]
+fn each_gate_of_a_suites_tests_is_a_configuration() {
+    let gated_test = |name: &str, feature: &str| ModuleTest {
+        name: name.to_owned(),
+        gate: Some(FeaturePredicate::Feature(feature.to_owned())),
+        ignored: false,
+    };
+    let mut suite = target(InventoryKind::IntegrationTest);
+    let mut module = gated_module(
+        "gated_module",
+        FeaturePredicate::Feature("gated".to_owned()),
+    );
+    module
+        .tests
+        .push(gated_test("gated_module::with_dep", "optional-dep"));
+    suite.module_feature_gates = BTreeMap::from([("gated_module".to_owned(), module)]);
+    suite.ungated_tests = vec![
+        gated_test("root_gated", "gated"),
+        gated_test("root_dep", "optional-dep"),
+    ];
+    let groups = |suite: &InventoryTarget, args: &[&str]| {
+        let inventory = workspace(package(suite.clone()));
+        let command = [&["cargo", "test", "-p", "fixture"][..], args].concat();
+        feature_configurations(&[catalog_step("fixture.step", None, &command)], &inventory)
+            .unwrap()
+            .into_iter()
+            .filter(|configuration| {
+                let identity = configuration.identity().configuration();
+                identity.starts_with("module=") || identity.starts_with("test=")
+            })
+            .map(|configuration| {
+                (
+                    configuration.identity().configuration().to_owned(),
+                    configuration.is_reachable(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let module = "module=gated_module;source=+gated";
+    let module_dep = "module=gated_module;source=+gated;test=+optional-dep";
+    let reach = |reached: &[(&str, bool)]| {
+        reached
+            .iter()
+            .map(|(identity, reachable)| ((*identity).to_owned(), *reachable))
+            .collect::<Vec<_>>()
+    };
+    // The suite requires `gated`, which leaves the tests with a gate of
+    // their own other than it.
+    assert_eq!(
+        groups(&suite, &[]),
+        reach(&[(module_dep, false), ("test=+optional-dep", false)])
+    );
+    assert_eq!(
+        groups(&suite, &["--features", "optional-dep"]),
+        reach(&[(module_dep, true), ("test=+optional-dep", true)])
+    );
+    suite.required_features.clear();
+    assert_eq!(
+        groups(&suite, &["--", "--exact", "gated_module::case"]),
+        reach(&[
+            (module, true),
+            (module_dep, false),
+            ("test=+gated", false),
+            ("test=+optional-dep", false)
+        ])
+    );
 }
 
 #[test]
