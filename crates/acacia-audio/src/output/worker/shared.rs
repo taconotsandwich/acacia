@@ -2,10 +2,7 @@ use super::RenderProducer;
 use cpal::traits::{DeviceTrait, StreamTrait};
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::{
-    atomic::{AtomicBool, Ordering},
-    Arc,
-};
+use std::sync::atomic::Ordering;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -24,6 +21,8 @@ extern "C" {
     fn ready(this: &AudioProducer) -> js_sys::Promise;
     #[wasm_bindgen(method, getter)]
     fn done(this: &AudioProducer) -> js_sys::Promise;
+    #[wasm_bindgen(method)]
+    fn stop(this: &AudioProducer);
 
     #[wasm_bindgen(catch)]
     fn run_audio_producer(
@@ -35,14 +34,8 @@ extern "C" {
     ) -> Result<AudioProducer, JsValue>;
 }
 
-struct ProducerState {
-    producer: RenderProducer,
-    stopped: Arc<AtomicBool>,
-}
-
 pub(crate) struct RenderWorker {
-    stopped: Arc<AtomicBool>,
-    ready: js_sys::Promise,
+    producer: AudioProducer,
 }
 
 impl RenderWorker {
@@ -50,12 +43,7 @@ impl RenderWorker {
         fn require_send<T: Send>(_: &T) {}
         require_send(&producer);
         producer.pump();
-        let stopped = Arc::new(AtomicBool::new(false));
-        let state = Box::new(ProducerState {
-            producer,
-            stopped: Arc::clone(&stopped),
-        });
-        let address = Box::into_raw(state) as usize;
+        let address = Box::into_raw(Box::new(producer)) as usize;
         let worker = match run_audio_producer(
             &IMPORT_META.with(ImportMeta::url),
             wasm_bindgen::module(),
@@ -66,7 +54,7 @@ impl RenderWorker {
             Ok(worker) => worker,
             Err(error) => {
                 // SAFETY: a synchronous exception means no worker was started.
-                drop(unsafe { Box::from_raw(address as *mut ProducerState) });
+                drop(unsafe { Box::from_raw(address as *mut RenderProducer) });
                 return Err(cpal::Error::with_message(
                     cpal::ErrorKind::Other,
                     format!("audio producer: {error:?}"),
@@ -75,21 +63,18 @@ impl RenderWorker {
         };
         let done = worker.done();
         wasm_bindgen_futures::spawn_local(async move {
-            // JS settles this promise only after terminating the worker. Keep
-            // the allocation alive until it can no longer borrow the producer.
+            // JS settles this promise only once the worker can no longer enter
+            // WASM. Keep the allocation alive until then.
             let result = wasm_bindgen_futures::JsFuture::from(done).await;
-            // SAFETY: the bridge has terminated the sole borrower. Reclaim the
+            // SAFETY: the bridge has stopped the sole borrower. Reclaim the
             // allocation exactly once, including startup failure and shutdown.
-            drop(unsafe { Box::from_raw(address as *mut ProducerState) });
+            drop(unsafe { Box::from_raw(address as *mut RenderProducer) });
             if let Err(error) = result {
                 crate::output::AUDIO_ERROR_FLAG.store(true, Ordering::Release);
                 web_sys::console::error_1(&format!("audio producer stopped: {error:?}").into());
             }
         });
-        Ok(Self {
-            stopped,
-            ready: worker.ready(),
-        })
+        Ok(Self { producer: worker })
     }
 
     /// Build the device stream once the worker's thread start has finished.
@@ -107,7 +92,7 @@ impl RenderWorker {
     {
         let deferred = Rc::new(RefCell::new(Deferred::default()));
         let pending = Rc::clone(&deferred);
-        let ready = self.ready.clone();
+        let ready = self.producer.ready();
         let device = device.clone();
         wasm_bindgen_futures::spawn_local(async move {
             if wasm_bindgen_futures::JsFuture::from(ready).await.is_err()
@@ -140,7 +125,7 @@ impl RenderWorker {
     }
 
     pub(in crate::output) fn shutdown(&mut self) {
-        self.stopped.store(true, Ordering::Release);
+        self.producer.stop();
     }
 }
 
@@ -204,13 +189,8 @@ impl Drop for DeferredStream {
 /// `address` must be the live allocation passed to `run_audio_producer`, used
 /// exclusively by that worker until its completion promise settles.
 #[wasm_bindgen]
-pub unsafe fn pump_audio_producer(address: usize) -> bool {
+pub unsafe fn pump_audio_producer(address: usize) {
     // SAFETY: the JS bridge calls serially; the owner retains this allocation
-    // until the worker has terminated and never accesses it in the meantime.
-    let state = unsafe { &mut *(address as *mut ProducerState) };
-    if state.stopped.load(Ordering::Acquire) {
-        return false;
-    }
-    state.producer.pump();
-    true
+    // until the worker has stopped and never accesses it in the meantime.
+    unsafe { &mut *(address as *mut RenderProducer) }.pump();
 }
