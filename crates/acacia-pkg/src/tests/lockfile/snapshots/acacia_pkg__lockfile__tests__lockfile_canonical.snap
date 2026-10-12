@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-pkg/src/lockfile.rs
+source: crates/acacia-pkg/src/tests/lockfile/mod.rs
 expression: toml_str
 ---
 version = 1

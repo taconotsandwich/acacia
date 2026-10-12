@@ -1,6 +1,5 @@
 ---
 source: crates/acacia-node/tests/integration/phase_gate/formats.rs
-assertion_line: 187
 expression: toml_str
 ---
 [node_file]

@@ -1,6 +1,5 @@
 ---
 source: crates/acacia-audio/src/tests/integration/part1.rs
-assertion_line: 517
 expression: cmd
 ---
 PlayVoice {

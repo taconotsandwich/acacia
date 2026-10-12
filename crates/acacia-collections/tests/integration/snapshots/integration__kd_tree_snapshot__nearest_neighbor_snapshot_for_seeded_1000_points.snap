@@ -1,6 +1,5 @@
 ---
 source: crates/acacia-collections/tests/integration/kd_tree_snapshot.rs
-assertion_line: 31
 expression: indices
 ---
 [

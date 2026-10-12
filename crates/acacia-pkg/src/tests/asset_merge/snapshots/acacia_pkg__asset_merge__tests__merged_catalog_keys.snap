@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-pkg/src/asset_merge.rs
+source: crates/acacia-pkg/src/tests/asset_merge/mod.rs
 expression: keys
 ---
 [

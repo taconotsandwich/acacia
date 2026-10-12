@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-profiler/src/snapshot.rs
+source: crates/acacia-profiler/src/tests/snapshot/mod.rs
 expression: snapshot
 ---
 {

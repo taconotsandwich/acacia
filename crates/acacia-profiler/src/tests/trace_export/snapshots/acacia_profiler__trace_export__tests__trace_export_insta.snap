@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-profiler/src/trace_export.rs
+source: crates/acacia-profiler/src/tests/trace_export/mod.rs
 expression: parsed
 ---
 [

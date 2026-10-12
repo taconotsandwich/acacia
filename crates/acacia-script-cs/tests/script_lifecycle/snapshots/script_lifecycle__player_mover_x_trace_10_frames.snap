@@ -1,6 +1,5 @@
 ---
 source: crates/acacia-script-cs/tests/script_lifecycle/reload.rs
-assertion_line: 159
 expression: x_positions
 ---
 [
