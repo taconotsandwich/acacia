@@ -324,7 +324,19 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
 
     let before_delay = state(&mut browser, READ);
     browser.click("#overrun");
-    wait(250);
+    browser.wait_for(
+        &format!("{READ}.producerDelays > {}", before_delay["producerDelays"]),
+        WAIT,
+    );
+    if worklet {
+        browser.wait_for(
+            &format!(
+                "{READ}.outputUnderrunFrames > {}",
+                before_delay["outputUnderrunFrames"]
+            ),
+            WAIT,
+        );
+    }
     let after_delay = state(&mut browser, READ);
     assert_eq!(
         number(&after_delay["producerDelays"]) - number(&before_delay["producerDelays"]),

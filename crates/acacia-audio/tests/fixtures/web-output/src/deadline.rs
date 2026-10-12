@@ -9,6 +9,11 @@ pub static DROPS: AtomicUsize = AtomicUsize::new(0);
 // without putting conversion or fault injection in the device callback.
 pub struct DeadlineProbe(pub bool);
 
+// The producer buffers two blocks, about 21 ms at the default 48 kHz and 512
+// frames. The stall outlasts them many times over, so the worklet still
+// underruns when a loaded host's audio clock runs behind wall time.
+const STALL_MS: f64 = 300.0;
+
 impl Drop for DeadlineProbe {
     fn drop(&mut self) {
         DROPS.fetch_add(1, Ordering::Relaxed);
@@ -24,7 +29,7 @@ impl DspEffect for DeadlineProbe {
     fn process(&mut self, _: &mut [f32], _: usize, _: usize, _: u32) {
         if std::mem::take(&mut self.0) {
             let start = acceptance_now();
-            while acceptance_now() - start < 30.0 {
+            while acceptance_now() - start < STALL_MS {
                 std::hint::spin_loop();
             }
             DELAYS.fetch_add(1, Ordering::Relaxed);
