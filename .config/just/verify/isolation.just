@@ -316,6 +316,12 @@ isolation-audio-3d-lint:
 isolation-audio-ffi-lint:
     cargo clippy --no-deps -p acacia-audio --all-targets --features ffi -- -D warnings
 
+# audio wasm32 lint with the webaudio host's features
+[group("feature-isolation"), group("general")]
+[metadata("id=isolation.audio-wasm-lint", "timeout=600")]
+isolation-audio-wasm-lint:
+    cargo clippy --no-deps -p acacia-audio --target wasm32-unknown-unknown -- -D warnings
+
 # editor host lint with the editor CLI's features
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.editor-host-cli-lint", "timeout=600", "host=unix-desktop")]
