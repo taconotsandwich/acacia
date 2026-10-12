@@ -55,7 +55,7 @@ fast-dev-tests:
 
 # CLI help, version, and failure output contracts
 [group("fast"), group("general")]
-[metadata("id=fast.cli-command-output", "timeout=1200", "kind=nextest")]
+[metadata("id=fast.cli-command-output", "timeout=1200", "kind=nextest", "resource=acacia-cli-bin")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-cli-command-output:
@@ -375,7 +375,7 @@ fast-test-framework-cli:
 
 # project test CLI process cancellation and typed failure responses
 [group("fast"), group("test-framework"), group("general")]
-[metadata("id=fast.test-framework-cli-process", "timeout=1200", "host=unix-desktop", "kind=nextest")]
+[metadata("id=fast.test-framework-cli-process", "timeout=1200", "host=unix-desktop", "kind=nextest", "resource=acacia-cli-bin")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-test-framework-cli-process:

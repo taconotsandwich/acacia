@@ -63,6 +63,7 @@ pub(crate) enum EnvValue {
 const HOSTS: &[&str] = &["unix-desktop", "macos-aarch64", "linux-x86_64"];
 const KINDS: &[&str] = &["libtest", "nextest", "dotnet"];
 pub(crate) const RESOURCES: &[&str] = &[
+    "acacia-cli-bin",
     "dotnet-output",
     "feature-coverage",
     "gpu",

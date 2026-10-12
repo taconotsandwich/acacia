@@ -23,6 +23,10 @@ pub(crate) use self::{
 
 const USAGE: &str = "usage: acacia-dev rows <breadth|feature-coverage>";
 
+/// Packages whose binary other steps' tests run, with the resource every
+/// step that rebuilds the binary holds: cargo replaces it in place.
+const BIN_LANES: &[(&str, &str)] = &[("acacia-cli", "acacia-cli-bin")];
+
 /// One generated verifier step, which `acacia-dev rows` prints as the line the
 /// step runner expands.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -138,11 +142,23 @@ impl Row {
     }
 
     /// Steps that share a resource never run at once. Feature checks share
-    /// their checkout's one source snapshot.
-    pub(crate) fn resources(&self) -> &'static [&'static str] {
+    /// their checkout's one source snapshot, and a row that tests a package
+    /// in `BIN_LANES` rebuilds the binary another step's tests run.
+    pub(crate) fn resources(&self) -> Vec<&'static str> {
         match &self.kind {
-            RowKind::Libtest(libtest) => libtest.capability.resources(),
-            RowKind::FeatureCheck => &["feature-coverage"],
+            RowKind::Libtest(libtest) => {
+                let mut resources = libtest.capability.resources().to_vec();
+                resources.extend(
+                    BIN_LANES
+                        .iter()
+                        .filter(|(package, _)| {
+                            libtest.suites.iter().any(|suite| suite.package == *package)
+                        })
+                        .map(|&(_, lane)| lane),
+                );
+                resources
+            }
+            RowKind::FeatureCheck => vec!["feature-coverage"],
         }
     }
 
@@ -178,7 +194,7 @@ struct RowLine<'a> {
     unset: &'a [&'static str],
     host: Vec<&'a str>,
     probe: Vec<&'a str>,
-    resource: &'a [&'static str],
+    resource: Vec<&'static str>,
     kind: Option<&'a str>,
     optional: bool,
     exclusive: bool,
