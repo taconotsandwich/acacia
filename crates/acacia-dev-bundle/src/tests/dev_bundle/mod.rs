@@ -145,26 +145,37 @@ fn package_artifact_plan_is_split_from_command_runner() {
 #[test]
 fn filtered_managed_build_removes_split_network_sources_as_one_package() {
     let root = workspace_root().unwrap();
-    let project =
-        std::fs::read_to_string(root.join("dotnet/Acacia/Engine/Acacia.Engine.csproj")).unwrap();
+    let sources = std::fs::read_to_string(
+        root.join("dotnet/Acacia/Engine/Acacia.Engine.PackageSources.props"),
+    )
+    .unwrap();
 
-    for source in [
-        "Networking/AcaciaNet*.cs",
-        "Networking/ManagedNetWire.cs",
-        "Networking/ManagedWebSocket*.cs",
-        "NativeMethodsNet.cs",
-        "Networking/NativeNetBackend.cs",
-        "Networking/NetBackend.cs",
-        "Networking/NetSession*.cs",
-        "Networking/NetworkAuthentication*.cs",
-        "NetworkingAttributes.cs",
-        "Networking/QuicTls.cs",
-    ] {
-        assert!(
-            project.contains(&format!("<Compile Remove=\"{source}\" />")),
-            "network package filter must remove {source}"
-        );
+    let mut network_sources = 0;
+    for group in sources.split("<ItemGroup").skip(1) {
+        let networking = group
+            .lines()
+            .next()
+            .is_some_and(|condition| condition.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING"));
+        for source in group
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("<Compile Include=\""))
+            .filter_map(|line| line.strip_suffix("\" />"))
+            .filter(|source| {
+                source.starts_with("Networking/")
+                    || matches!(*source, "NativeMethodsNet.cs" | "NetworkingAttributes.cs")
+            })
+        {
+            assert!(
+                networking,
+                "{source} must compile only with the networking package"
+            );
+            network_sources += 1;
+        }
     }
+    assert!(
+        network_sources > 0,
+        "the networking package must own its sources"
+    );
 }
 
 #[test]
