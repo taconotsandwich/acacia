@@ -53,7 +53,14 @@ fn web_output_survives_ten_millisecond_device_bursts() {
     for rate in [44_100, 48_000, 96_000] {
         for requested_frames in [128, 256, 512, 1024] {
             for quantum in [128, 256] {
-                let runtime = playing_output(OutputPlatform::Web, requested_frames, rate, quantum);
+                let runtime = playing_output(
+                    OutputPlatform::Web {
+                        device_rate: Some(rate),
+                    },
+                    requested_frames,
+                    rate,
+                    quantum,
+                );
                 let mut output = vec![0.0; quantum];
                 let mut browser_queued = 0;
                 let device_frames = rate as usize / 100;
@@ -98,9 +105,22 @@ fn web_output_survives_ten_millisecond_device_bursts() {
 fn output_setup_preserves_native_and_larger_requested_buffers() {
     for (platform, requested, prepared_frames) in [
         (OutputPlatform::Native, 128, 256),
-        (OutputPlatform::Web, 128, 1024),
+        (
+            OutputPlatform::Web {
+                device_rate: Some(48_000),
+            },
+            128,
+            1024,
+        ),
+        (OutputPlatform::Web { device_rate: None }, 128, 2048),
         (OutputPlatform::Native, 2048, 4096),
-        (OutputPlatform::Web, 2048, 4096),
+        (
+            OutputPlatform::Web {
+                device_rate: Some(48_000),
+            },
+            2048,
+            4096,
+        ),
     ] {
         let runtime = playing_output(platform, requested, 48_000, 128);
         let mut output = [0.0; 128];
@@ -144,7 +164,14 @@ fn web_bursts_survive_device_resampling_with_an_inherited_mixer_clock() {
                     f64::from(mix_rate),
                     device_rate,
                 );
-                let runtime = playing_output(OutputPlatform::Web, 128, mix_rate, source_frames);
+                let runtime = playing_output(
+                    OutputPlatform::Web {
+                        device_rate: Some(device_rate),
+                    },
+                    128,
+                    mix_rate,
+                    source_frames,
+                );
                 let consumer = &runtime.access.consumer;
                 consumer.activate(601, runtime.access.clock.session.device_epoch());
                 let mut adapter = convert::FormatAdapter::new(
@@ -160,10 +187,14 @@ fn web_bursts_survive_device_resampling_with_an_inherited_mixer_clock() {
                 let mut output = vec![0.0; quantum];
                 let mut queued = 0;
                 let device_frames = device_rate as usize / 100;
-                for _ in 0..100 {
+                for burst in 0..100 {
                     while queued < device_frames {
                         let operations = measure_memory_operations(|| {
-                            assert_eq!(consumer.render(601, &mut adapter, &mut output), 0);
+                            assert_eq!(
+                                consumer.render(601, &mut adapter, &mut output),
+                                0,
+                                "mix {mix_rate}, device {device_rate}, quantum {quantum}, burst {burst}, queued {queued}"
+                            );
                         });
                         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
                         assert!(output.iter().all(|&sample| (sample - 0.25).abs() < 1e-5));

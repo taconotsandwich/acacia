@@ -33,7 +33,7 @@ fn consumed_blocks_wake_producer_without_waiting_for_its_timer() {
             }
             observed = producer.wake.snapshot();
             producer.pump();
-            pumped.send(()).unwrap();
+            pumped.send(observed).unwrap();
         }
     });
     registered.recv_timeout(Duration::from_secs(2)).unwrap();
@@ -60,8 +60,23 @@ fn consumed_blocks_wake_producer_without_waiting_for_its_timer() {
             // The first notification precedes park: it must remain pending.
             release.send(()).unwrap();
         }
-        if completed.recv_timeout(Duration::from_millis(500)).is_err() {
-            woke = false;
+        let expected = wake.snapshot();
+        let deadline = std::time::Instant::now() + Duration::from_millis(500);
+        // A spurious wake or retained unpark token may produce an earlier
+        // acknowledgment. Wait for the pump after this burst's notification.
+        loop {
+            match completed
+                .recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))
+            {
+                Ok(sequence) if sequence == expected => break,
+                Ok(_) => continue,
+                Err(_) => {
+                    woke = false;
+                    break;
+                }
+            }
+        }
+        if !woke {
             break;
         }
     }

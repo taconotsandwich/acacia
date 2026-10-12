@@ -2,15 +2,17 @@ use super::*;
 
 pub(super) enum OutputPlatform {
     Native,
-    Web,
+    Web { device_rate: Option<u32> },
 }
 
 impl OutputPlatform {
-    pub(super) const CURRENT: Self = if cfg!(target_arch = "wasm32") {
-        Self::Web
-    } else {
-        Self::Native
-    };
+    pub(super) fn current(device_rate: Option<u32>) -> Self {
+        if cfg!(target_arch = "wasm32") {
+            Self::Web { device_rate }
+        } else {
+            Self::Native
+        }
+    }
 }
 
 pub(super) struct PreparedRuntime {
@@ -45,11 +47,22 @@ pub(super) fn prepare(
     }
     let block_frames = match platform {
         OutputPlatform::Native => config.buffer_size as usize,
-        OutputPlatform::Web => {
+        OutputPlatform::Web { device_rate } => {
             // Both queued blocks cover a 10 ms browser callback burst. The
             // transport uses mixer frames, including when the device resamples.
             let burst_frames = (config.sample_rate as usize).div_ceil(100);
-            (config.buffer_size as usize).max(burst_frames.next_power_of_two())
+            let lookahead = match device_rate {
+                Some(rate) => {
+                    crate::resample::filter_lookahead(f64::from(config.sample_rate), rate, 0.0)
+                }
+                // A manual output may later open a device at another rate.
+                None => crate::resample::filter_lookahead(
+                    f64::from(config.sample_rate),
+                    config.sample_rate,
+                    1.0,
+                ),
+            };
+            (config.buffer_size as usize).max((burst_frames + lookahead).next_power_of_two())
         }
     };
     let (producer, consumer, clock) = prepared::RenderProducer::new(
