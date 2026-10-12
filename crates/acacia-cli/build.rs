@@ -1,6 +1,6 @@
-// Export the `acacia` binary's `acacia_*` extern "C" symbols in the dynamic
-// symbol table on Linux. The `acacia editor` headless play backend boots the
-// managed (CoreCLR) scripting runtime in-process; managed C# resolves
+// Export the `acacia` binary's `acacia_*` extern "C" symbols, and only those, in
+// the dynamic symbol table on Linux. The `acacia editor` headless play backend
+// boots the managed (CoreCLR) scripting runtime in-process; managed C# resolves
 // `[DllImport("acacia_ffi")]` via `NativeLibrary.GetMainProgramHandle()`, which
 // only sees symbols visible to `dlsym(RTLD_DEFAULT, ...)`. Without this, Linux
 // binaries do not export their symbols and managed P/Invoke fails with
@@ -15,6 +15,6 @@
 fn main() {
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
-        println!("cargo:rustc-link-arg-bin=acacia=-Wl,--export-dynamic");
+        println!("cargo:rustc-link-arg-bin=acacia=-Wl,--export-dynamic-symbol=acacia_*");
     }
 }

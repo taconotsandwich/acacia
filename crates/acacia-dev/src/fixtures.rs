@@ -18,11 +18,6 @@ pub(crate) const FIXTURE_TARGET: &str = "target/acacia-dev/fixtures";
 // Fixture executables are captured under the acceptance size cap, which measures
 // a shipped-shaped binary; the dev profile's debuginfo is not part of that shape.
 pub(crate) const FIXTURE_DEBUGINFO_ENV: &str = "CARGO_PROFILE_DEV_DEBUG";
-// Linux fixtures link with --export-dynamic, so every v0-mangled symbol name is
-// stored twice: in the symbol table and in the dynamic one. That pushes the test
-// worker over the cap. Stripping drops only the static table; the dynamic one
-// keeps the exported marker and still names frames in backtraces.
-const FIXTURE_STRIP_ENV: &str = "CARGO_PROFILE_DEV_STRIP";
 const FIXTURE_COMMAND: &str = "fixture";
 
 #[cfg(windows)]
@@ -161,9 +156,6 @@ impl Fixture {
             .env(FIXTURE_DEBUGINFO_ENV, "0")
             .args(self.build_args())
             .arg("--message-format=json-render-diagnostics");
-        if cfg!(target_os = "linux") {
-            command.env(FIXTURE_STRIP_ENV, "symbols");
-        }
         let artifacts = capture_cargo_artifacts(label, &self.executable, &mut command)?;
         let [artifact] = <[PathBuf; 1]>::try_from(artifacts.into_iter().collect::<Vec<_>>())
             .map_err(|artifacts| {

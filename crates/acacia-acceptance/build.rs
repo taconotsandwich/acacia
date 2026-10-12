@@ -35,9 +35,11 @@ fn main() {
     let target_environment = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
     match (target_os.as_str(), target_environment.as_str()) {
         // `-tests` only reaches integration tests, not the `--lib` test binary the dev
-        // runner builds as the acceptance worker, so these stay unqualified.
+        // runner builds as the acceptance worker, so these stay unqualified. Linux
+        // exports only the `acacia_*` FFI: the main-program marker and the managed
+        // P/Invoke surface are the only names looked up in this executable.
         ("linux", _) => {
-            println!("cargo:rustc-link-arg=-Wl,--export-dynamic");
+            println!("cargo:rustc-link-arg=-Wl,--export-dynamic-symbol=acacia_*");
         }
         ("windows", "gnu") => {
             println!("cargo:rustc-link-arg=-Wl,--export-all-symbols");

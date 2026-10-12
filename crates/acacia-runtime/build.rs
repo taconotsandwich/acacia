@@ -1,5 +1,5 @@
-// Ensure the runtime binary exports its `acacia_*` extern "C" symbols in the
-// dynamic symbol table on Linux. The managed runtime resolves
+// Ensure the runtime binary exports its `acacia_*` extern "C" symbols, and only
+// those, in the dynamic symbol table on Linux. The managed runtime resolves
 // `[DllImport("acacia_ffi")]` via `NativeLibrary.GetMainProgramHandle()`, which
 // only sees symbols visible to `dlsym(RTLD_DEFAULT, ...)`. By default Linux
 // binaries do not export their symbols; managed P/Invoke then fails with
@@ -19,8 +19,10 @@ fn main() {
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
     match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
         Ok("linux") => {
-            println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic");
-            println!("cargo:rustc-link-arg=-Wl,--export-dynamic");
+            println!(
+                "cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic-symbol=acacia_*"
+            );
+            println!("cargo:rustc-link-arg=-Wl,--export-dynamic-symbol=acacia_*");
         }
         Ok("windows") => {
             println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-all-symbols");
