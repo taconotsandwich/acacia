@@ -15,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
     process::{self, Command},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use acacia_browser_test_support::{chrome_for_testing, serve_isolated, Browser, Launch};
@@ -31,6 +31,10 @@ const AUTOPLAY_POLICY: &str = "--autoplay-policy=document-user-activation-requir
 const READ: &str = "globalThis.audioAcceptance.read()";
 const RESUMED: &str = "globalThis.audioAcceptance.read().resumed";
 const WAIT: Duration = Duration::from_secs(30);
+/// How often [`read_until`] reads the page's state again.
+const POLL: Duration = Duration::from_millis(50);
+/// How long a suspended context must keep its clock still.
+const FROZEN: Duration = Duration::from_millis(350);
 /// The measurement runs for about 19 s.
 const MEASURE: Duration = Duration::from_secs(60);
 
@@ -235,8 +239,9 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
 
     browser.click("#enable");
     browser.wait_for(RESUMED, WAIT);
-    wait(250);
-    let playing = state(&mut browser, READ);
+    let playing = read_until(&mut browser, "the output plays", |state| {
+        number(&state["peak"]) > 0.01 && number(&state["devicePeak"]) > 0.01
+    });
     let host_workers = u64::from(worklet);
     assert_eq!(context_state(&playing), "running");
     assert!(number(&playing["samples"]) > 0.0);
@@ -251,11 +256,12 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
         .any(|line| line.contains(&host_line)));
 
     browser.click("#suspend");
-    wait(350);
-    let suspended = state(&mut browser, READ);
+    let suspended = read_until(&mut browser, "the context suspends", |state| {
+        newest_context(state) == "suspended" && state["resumed"] == false
+    });
     assert_eq!(context_state(&suspended), "suspended");
     assert_eq!(suspended["resumed"], false);
-    wait(350);
+    thread::sleep(FROZEN);
     let frozen = state(&mut browser, READ);
     assert_eq!(frozen["samples"], suspended["samples"]);
 
@@ -309,8 +315,9 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
     }
 
     browser.click("#end");
-    wait(250);
-    let ended = state(&mut browser, READ);
+    let ended = read_until(&mut browser, "the session drops its producer", |state| {
+        session_ended(state) && state["producerDrops"] != 0
+    });
     assert_eq!(ended["alive"], false);
     assert_eq!(
         ended["producerDrops"], 1,
@@ -322,8 +329,9 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
     assert!(number(&ended["devicePeak"]) < 0.000001);
     browser.click("#restart");
     browser.click("#enable");
-    wait(350);
-    let restarted = state(&mut browser, READ);
+    let restarted = read_until(&mut browser, "the restarted output plays", |state| {
+        newest_context(state) == "running" && number(&state["devicePeak"]) > 0.01
+    });
     assert_eq!(restarted["alive"], true);
     let contexts = restarted["contexts"].as_array();
     assert_eq!(contexts.map(Vec::len), Some(2));
@@ -375,8 +383,7 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
         );
     }
     browser.click("#end");
-    wait(250);
-    let ended_again = state(&mut browser, READ);
+    let ended_again = read_until(&mut browser, "the restarted session ends", session_ended);
     assert_eq!(context_state(&ended_again), "closed");
     assert_eq!(ended_again["worklets"], 0);
     assert_eq!(ended_again["renderWorkers"], 0);
@@ -398,11 +405,43 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
     );
 }
 
+/// The page's state once `settled` holds for it, read again every POLL for
+/// up to WAIT.
+fn read_until(browser: &mut Browser, what: &str, settled: impl Fn(&Value) -> bool) -> Value {
+    let deadline = Instant::now() + WAIT;
+    loop {
+        let state = state(browser, READ);
+        if settled(&state) {
+            return state;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "timed out after {WAIT:?} waiting until {what}; last: {state}"
+        );
+        thread::sleep(POLL);
+    }
+}
+
+/// Whether the engine has closed the session's context and terminated its
+/// render worker.
+fn session_ended(state: &Value) -> bool {
+    newest_context(state) == "closed" && state["renderWorkers"] == 0
+}
+
 /// The object `expression` evaluates to.
 fn state(browser: &mut Browser, expression: &str) -> Value {
     let value = browser.evaluate(expression);
     record(&value);
     value
+}
+
+/// The newest AudioContext's state, if the page has one.
+fn newest_context(state: &Value) -> &str {
+    state["contexts"]
+        .as_array()
+        .and_then(|contexts| contexts.last())
+        .and_then(|context| context["state"].as_str())
+        .unwrap_or_default()
 }
 
 /// The newest AudioContext's state; every older context must be closed.
@@ -428,8 +467,4 @@ fn number(value: &Value) -> f64 {
     value
         .as_f64()
         .unwrap_or_else(|| panic!("{value} is not a number"))
-}
-
-fn wait(milliseconds: u64) {
-    thread::sleep(Duration::from_millis(milliseconds));
 }
