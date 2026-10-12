@@ -21,6 +21,7 @@ fn catalog_pins_the_formatter_linter_and_source_inventory_gates() {
                     args.iter().find(|arg| !arg.starts_with(['-', '+'])).copied(),
                     Some("fmt" | "clippy")
                 ),
+                ".config/just/android-ndk" => matches!(args.as_slice(), ["cargo", "clippy", ..]),
                 _ => false,
             }
         })
@@ -36,6 +37,14 @@ fn catalog_pins_the_formatter_linter_and_source_inventory_gates() {
             "isolation.video-featureless-lint",
             "isolation.video-ui-only-lint",
             "isolation.video-audio-only-lint",
+            "isolation.audio-default-lint",
+            "isolation.audio-2d-lint",
+            "isolation.audio-3d-lint",
+            "isolation.audio-ffi-lint",
+            "isolation.editor-host-cli-lint",
+            "isolation.scripting-core-default-lint",
+            "isolation.loader-no-default-lint",
+            "isolation.runtime-android-lint",
             "quality.warnings-runtime-clean",
             "quality.warnings-editor",
         ])

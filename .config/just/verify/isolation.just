@@ -291,3 +291,51 @@ isolation-video-ui-only-lint:
 [metadata("id=isolation.video-audio-only-lint", "timeout=600")]
 isolation-video-audio-only-lint:
     cargo clippy --no-deps -p acacia-video --all-targets --no-default-features --features audio -- -D warnings
+
+# audio default-feature lint
+[group("feature-isolation"), group("general")]
+[metadata("id=isolation.audio-default-lint", "timeout=600")]
+isolation-audio-default-lint:
+    cargo clippy --no-deps -p acacia-audio --all-targets -- -D warnings
+
+# audio 2D-only lint
+[group("feature-isolation"), group("general")]
+[metadata("id=isolation.audio-2d-lint", "timeout=600")]
+isolation-audio-2d-lint:
+    cargo clippy --no-deps -p acacia-audio --all-targets --features dimension-2d -- -D warnings
+
+# audio 3D-only lint
+[group("feature-isolation"), group("general")]
+[metadata("id=isolation.audio-3d-lint", "timeout=600")]
+isolation-audio-3d-lint:
+    cargo clippy --no-deps -p acacia-audio --all-targets --features dimension-3d -- -D warnings
+
+# audio FFI-only lint
+[group("feature-isolation"), group("general")]
+[metadata("id=isolation.audio-ffi-lint", "timeout=600")]
+isolation-audio-ffi-lint:
+    cargo clippy --no-deps -p acacia-audio --all-targets --features ffi -- -D warnings
+
+# editor host lint with the editor CLI's features
+[group("feature-isolation"), group("general")]
+[metadata("id=isolation.editor-host-cli-lint", "timeout=600", "host=unix-desktop")]
+isolation-editor-host-cli-lint:
+    cargo clippy --no-deps -p acacia-editor-host --all-targets --no-default-features --features editor-package-acacia-editor -- -D warnings
+
+# scripting core default-feature lint
+[group("feature-isolation"), group("general")]
+[metadata("id=isolation.scripting-core-default-lint", "timeout=600")]
+isolation-scripting-core-default-lint:
+    cargo clippy --no-deps -p acacia-scripting-core --all-targets -- -D warnings
+
+# loader no-default-features lint
+[group("feature-isolation"), group("general")]
+[metadata("id=isolation.loader-no-default-lint", "timeout=600")]
+isolation-loader-no-default-lint:
+    cargo clippy --no-deps -p acacia-loader --no-default-features --all-targets -- -D warnings
+
+# runtime Android target lint
+[group("feature-isolation"), group("linux")]
+[metadata("id=isolation.runtime-android-lint", "timeout=600", "host=linux-x86_64")]
+isolation-runtime-android-lint:
+    .config/just/android-ndk cargo clippy -p acacia-runtime --target aarch64-linux-android --features internal-window -- -D warnings
