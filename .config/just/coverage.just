@@ -12,6 +12,11 @@ coverage-rust package="":
     export CARGO_TARGET_DIR="$PWD/target/coverage"
     # One test thread, as the packages' own rows run them.
     export RUST_TEST_THREADS=1
+    # Coverage reads no debuginfo. Without it, and on Linux without the static
+    # symbol table, the acceptance tests that capture their own binary fit the
+    # executable cap, as the fixtures do.
+    export CARGO_PROFILE_DEV_DEBUG=0
+    case "$(uname -s)" in Linux) export CARGO_PROFILE_DEV_STRIP=symbols ;; esac
     mkdir -p coverage/rust
     cargo llvm-cov clean --workspace
     if [ -n "$1" ]; then
