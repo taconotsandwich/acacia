@@ -45,6 +45,7 @@ fn catalog_pins_the_formatter_linter_and_source_inventory_gates() {
             "isolation.scripting-core-default-lint",
             "isolation.loader-no-default-lint",
             "isolation.runtime-android-lint",
+            "isolation.runtime-script-ui-lint",
             "quality.warnings-runtime-clean",
             "quality.warnings-editor",
         ])
