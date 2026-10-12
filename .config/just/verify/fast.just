@@ -93,6 +93,13 @@ fast-script-rs-doc-tests:
 fast-import-format-contracts:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-import-cli --no-default-features
 
+# import CLI model imports through the fixture worker
+[group("fast"), group("general")]
+[metadata("id=fast.import-cli-worker-imports", "timeout=900", "host=unix-desktop", "kind=libtest")]
+[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+fast-import-cli-worker-imports: import-fixture-worker
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-import-cli --features import-worker-fixtures --test integration
+
 # sprite atlas option rejection contract
 [group("fast"), group("general")]
 [metadata("id=fast.sprite-atlas-option-rejection", "timeout=900", "kind=nextest")]
