@@ -9,7 +9,8 @@
 #
 # A probe runs once per run: its exit status and last line are kept in
 # $tmp/probes, and a later step with the same probe reuses them. A probe that
-# timed out or was interrupted is not kept.
+# timed out or was interrupted is not kept. A ready probe's last line, such as
+# the GPU adapter it found, ends the reason of a step that fails or times out.
 
 host_os=$(uname -s)
 host_arch=$(uname -m)
@@ -189,7 +190,7 @@ finish() {
 }
 
 run_step() {
-    local gate producer kind offset message cache entry ran=0 unpassed=0
+    local gate producer kind offset message cache entry ran=0 unpassed=0 notes=
     for gate in ${hosts[$1]}; do
         gate_holds "$gate" || {
             finish unavailable "host gate \`$gate\` does not hold on $host_os $host_arch"
@@ -220,7 +221,10 @@ run_step() {
             fi
         fi
         case "$ended:$status" in
-        exited:0) continue ;;
+        exited:0)
+            notes="$notes${message:+; $message}"
+            continue
+            ;;
         exited:77) finish unavailable "probe \`$kind\`: ${message:-exit 77}" ;;
         exited:*) finish failed "probe \`$kind\` failed with exit $status${message:+: $message}" ;;
         timed-out:*) finish timed-out "probe \`$kind\` outlived the ${timeouts[$1]}s timeout" ;;
@@ -236,9 +240,9 @@ run_step() {
             read -r ran unpassed < <(test_counts "${kinds[$1]}" "$offset")
         fi
         if [ -n "${kinds[$1]}" ] && [ "$ran" = 0 ]; then
-            finish failed "ran 0 tests"
+            finish failed "ran 0 tests$notes"
         elif [ "$unpassed" != 0 ]; then
-            finish failed "$unpassed of $ran tests did not pass"
+            finish failed "$unpassed of $ran tests did not pass$notes"
         else
             finish passed ""
         fi
@@ -247,8 +251,8 @@ run_step() {
         message=$(last_line "$offset")
         finish unavailable "${message:-exit 77}"
         ;;
-    exited:*) finish failed "exit $status" ;;
-    timed-out:*) finish timed-out "outlived the ${timeouts[$1]}s timeout" ;;
+    exited:*) finish failed "exit $status$notes" ;;
+    timed-out:*) finish timed-out "outlived the ${timeouts[$1]}s timeout$notes" ;;
     *) finish failed interrupted ;;
     esac
 }

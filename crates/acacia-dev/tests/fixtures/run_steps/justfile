@@ -304,3 +304,26 @@ lock-worker:
     until [ -e "$RUN_STEPS_STATE/released" ]; do sleep 0.1; done
     echo "   Compiling worker v0.1.0"
     sleep 60
+
+# Fails on the fake GPU adapter
+[group("adapter")]
+[metadata("id=adapter.fail", "timeout=30", "probe=adapter")]
+adapter-fail:
+    @exit 3
+
+# Runs no test on the fake GPU adapter
+[group("adapter")]
+[metadata("id=adapter.empty", "timeout=30", "probe=adapter", "kind=libtest")]
+adapter-empty:
+    @echo "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s"
+
+# Outlives its timeout on the fake GPU adapter
+[group("adapter")]
+[metadata("id=adapter.slow", "timeout=1", "probe=adapter")]
+adapter-slow:
+    @sleep 30
+
+# Passes on the fake GPU adapter
+[group("adapter")]
+[metadata("id=adapter.pass", "timeout=30", "probe=adapter")]
+adapter-pass:
