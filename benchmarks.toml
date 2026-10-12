@@ -210,6 +210,7 @@ owner = "scripting-rs"
 runner = "cargo-criterion"
 package = "acacia-scripting-core"
 bench = "script_command_queue"
+features = ["managed", "dimension-2d", "dimension-3d"]
 samples = ["sample-core"]
 cases = [
   "scripting-rs.command-queue.transform-1024",
@@ -281,7 +282,7 @@ owner = "terrain"
 runner = "cargo-criterion"
 package = "acacia-terrain"
 bench = "terrain_hot_paths"
-features = ["runtime"]
+features = ["authoring"]
 samples = ["sample-3d-minimal"]
 cases = [
   "terrain.sample-height-bilinear.1025",

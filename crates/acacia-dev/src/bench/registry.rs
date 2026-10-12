@@ -7,9 +7,11 @@ use std::{
 use serde::Deserialize;
 
 mod managed_discovery;
+mod required_features;
 mod rust_discovery;
 
 use managed_discovery::{validate_managed_discovery, ManagedTargetContract};
+use required_features::validate_required_features;
 use rust_discovery::{validate_rust_discovery, validate_rust_source};
 
 use super::bundle_size;
@@ -273,6 +275,13 @@ impl BenchmarkRegistry {
                             manifest_path.display()
                         ));
                     }
+                    validate_required_features(
+                        &target.id,
+                        &manifest_path,
+                        &manifest,
+                        bench,
+                        &target.features,
+                    )?;
                     let source_path = crate_root.join("benches").join(format!("{bench}.rs"));
                     validate_rust_source(&source_path, &target.cases, &target.samples)?;
                     registered_rust.insert(source_path);
