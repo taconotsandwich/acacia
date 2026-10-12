@@ -7,6 +7,10 @@ const contexts = [];
 const worklets = [];
 /** @type {Set<Worker>} */
 const renderWorkers = new Set();
+/** The newest render worker; it messages once its wasm thread has started. */
+let newestRenderWorker = { started: false };
+/** AudioContexts created before the newest render worker started. */
+let contextsBeforeWorkerStart = 0;
 const NativeWorker = globalThis.Worker;
 const nativeConnect = AudioNode.prototype.connect;
 const muteGains = new WeakMap();
@@ -28,7 +32,11 @@ globalThis.Worker = class extends NativeWorker {
   /** @param {string | URL} url @param {WorkerOptions} [options] */
   constructor(url, options) {
     super(url, options);
-    if (options?.name === 'acacia-audio-render') renderWorkers.add(this);
+    if (options?.name !== 'acacia-audio-render') return;
+    renderWorkers.add(this);
+    const worker = { started: false };
+    newestRenderWorker = worker;
+    this.addEventListener('message', () => { worker.started = true; }, { once: true });
   }
   terminate() { super.terminate(); renderWorkers.delete(this); }
 };
@@ -73,6 +81,7 @@ globalThis.AudioContext = class extends NativeAudioContext {
   constructor(options) {
     super(options);
     contexts.push(this);
+    if (!newestRenderWorker.started) contextsBeforeWorkerStart += 1;
     this.audioWorklet.addModule('./signal-meter.js').then(() => {
       if (this.state === 'closed') return;
       const node = new NativeAudioWorkletNode(this, 'acacia-signal-meter');
@@ -116,6 +125,7 @@ const read = () => ({
   contexts: contexts.map(context => ({ state: context.state, time: context.currentTime })),
   worklets: worklets.filter(node => node.context.state !== 'closed').length,
   renderWorkers: renderWorkers.size,
+  contextsBeforeWorkerStart,
   devicePeak: devicePeak(),
   visibility: document.visibilityState,
   focused: document.hasFocus(),

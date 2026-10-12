@@ -7,7 +7,7 @@ use std::time::Instant;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 mod prepared;
 mod worker;
-use worker::RenderWorker;
+use worker::{OutputStream, RenderWorker};
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod web;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
@@ -50,7 +50,7 @@ pub fn audio_has_error() -> bool {
 /// `cpal::Stream` is intentionally not `Send + Sync`, so this type cannot
 /// implement `Resource`. `OutputLifetime` owns it on its creation thread.
 pub struct AudioOutputStream {
-    _stream: cpal::Stream,
+    _stream: OutputStream,
     renderer: RenderWorker,
     web_autoplay_resumed: std::sync::Arc<AtomicBool>,
 }
@@ -148,6 +148,11 @@ fn warm_callback_frames(
     }
 }
 
+fn stream_error(err: cpal::Error) {
+    eprintln!("audio stream error: {err}");
+    AUDIO_ERROR_FLAG.store(true, Ordering::Release);
+}
+
 fn should_retry_with_default(err: &cpal::Error) -> bool {
     err.kind() == cpal::ErrorKind::UnsupportedConfig
 }
@@ -160,7 +165,7 @@ fn build_output_attempt(
     max_callback_frames: usize,
     diagnostics: AudioDiagnostics,
     runtime_control: AudioRuntimeControl,
-) -> Result<(cpal::Stream, OutputResources, RenderWorker), cpal::Error> {
+) -> Result<(OutputStream, OutputResources, RenderWorker), cpal::Error> {
     let (command_tx, command_rx) = runtime_channel(config.command_queue_capacity);
     let (reclaim_tx, reclaim_rx) = reclaim_channel(config.physical_voices as usize);
     let sample_rate = stream_config.sample_rate;
@@ -181,7 +186,11 @@ fn build_output_attempt(
         channels,
     );
 
-    let stream = device.build_output_stream(
+    // Start rendering first: on the web worklet host the device stream may only
+    // start its own wasm thread once the worker's thread start has finished.
+    let renderer = RenderWorker::start(producer)?;
+    let stream = renderer.build_stream(
+        device,
         stream_config,
         move |data: &mut [f32], _info: &cpal::OutputCallbackInfo| {
             #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
@@ -201,14 +210,7 @@ fn build_output_attempt(
             }
             diagnostics.record_output_underrun(missing as u64);
         },
-        |err| {
-            eprintln!("audio stream error: {err}");
-            AUDIO_ERROR_FLAG.store(true, Ordering::Release);
-        },
-        None,
     )?;
-
-    let renderer = RenderWorker::start(producer)?;
     Ok((
         stream,
         OutputResources {

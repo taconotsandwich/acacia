@@ -69,7 +69,7 @@ mod shared;
     feature = "web-worklet",
     target_feature = "atomics"
 ))]
-pub(super) use shared::RenderWorker;
+pub(super) use shared::{DeferredStream as OutputStream, RenderWorker};
 
 #[cfg(all(
     target_arch = "wasm32",
@@ -119,6 +119,34 @@ impl RenderWorker {
     pub(super) fn shutdown(&mut self) {
         self.window.clear_interval_with_handle(self.timer);
         self.pump.take();
+    }
+}
+
+#[cfg(not(all(
+    target_arch = "wasm32",
+    feature = "web-worklet",
+    target_feature = "atomics"
+)))]
+pub(super) type OutputStream = cpal::Stream;
+
+#[cfg(not(all(
+    target_arch = "wasm32",
+    feature = "web-worklet",
+    target_feature = "atomics"
+)))]
+impl RenderWorker {
+    /// The device callback only copies prepared PCM, so it may start at once.
+    pub(super) fn build_stream<D>(
+        &self,
+        device: &cpal::Device,
+        config: cpal::StreamConfig,
+        data: D,
+    ) -> Result<cpal::Stream, cpal::Error>
+    where
+        D: FnMut(&mut [f32], &cpal::OutputCallbackInfo) + Send + 'static,
+    {
+        use cpal::traits::DeviceTrait;
+        device.build_output_stream(config, data, super::stream_error, None)
     }
 }
 

@@ -227,11 +227,18 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
     );
     browser.navigate(&format!("{url}{}", host.query()));
     browser.wait_for("Boolean(globalThis.audioAcceptance)", WAIT);
+    browser.wait_for(&format!("{READ}.contexts.length === 1"), WAIT);
     let initial = state(&mut browser, READ);
     assert_eq!(initial["isolated"], true);
     assert_eq!(initial["resumed"], false);
     assert_eq!(initial["samples"], 0);
     assert_eq!(context_state(&initial), "suspended");
+    if worklet {
+        assert_eq!(
+            initial["contextsBeforeWorkerStart"], 0,
+            "the worklet must start only after the render worker's wasm thread started"
+        );
+    }
 
     browser.click("#enable");
     browser.wait_for(RESUMED, WAIT);
@@ -322,12 +329,16 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
     assert!(number(&ended["devicePeak"]) < 0.000001);
     browser.click("#restart");
     browser.click("#enable");
-    wait(350);
+    browser.wait_for(&format!("{READ}.contexts.length === 2 && {RESUMED}"), WAIT);
+    wait(250);
     let restarted = state(&mut browser, READ);
     assert_eq!(restarted["alive"], true);
     let contexts = restarted["contexts"].as_array();
     assert_eq!(contexts.map(Vec::len), Some(2));
     assert_eq!(context_state(&restarted), "running");
+    if worklet {
+        assert_eq!(restarted["contextsBeforeWorkerStart"], 0);
+    }
     assert_eq!(restarted["worklets"], playing["worklets"]);
     assert_eq!(restarted["renderWorkers"], playing["renderWorkers"]);
     assert!(number(&restarted["devicePeak"]) > 0.01);
