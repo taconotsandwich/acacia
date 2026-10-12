@@ -26,6 +26,7 @@ use chromiumoxide::{
     cdp::{
         browser_protocol::{
             input::{DispatchMouseEventParams, DispatchMouseEventType, MouseButton},
+            network,
             page::{CaptureScreenshotFormat, NavigateParams},
         },
         js_protocol::runtime::{
@@ -338,6 +339,11 @@ impl Session {
         let handler = tokio::spawn(drive(handler, Arc::clone(protocol)));
         let product = chrome.version().await?.product;
         let page = chrome.new_page("about:blank").await?;
+        // chromiumoxide enables the Network domain on every page, and this
+        // facade reads none of its events. Some of them no longer parse: the
+        // pinned browser's ClientSecurityState has localNetworkAccessRequestPolicy
+        // where chromiumoxide 0.9.1 requires privateNetworkRequestPolicy.
+        page.execute(network::DisableParams::default()).await?;
         if let Some(script) = init_script {
             page.evaluate_on_new_document(script).await?;
         }
