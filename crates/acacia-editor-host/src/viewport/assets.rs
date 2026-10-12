@@ -90,7 +90,7 @@ pub(super) fn viewport_asset_status(world: &World) -> ViewportAssetStatus {
 #[cfg(feature = "editor-package-acacia-ui")]
 fn collect_ui_document_refs(world: &World) -> HashSet<AssetId> {
     let mut documents = HashSet::new();
-    world.for_each_instance::<acacia_ui::UICanvas>(|_, canvas| {
+    world.for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_, canvas| {
         push_asset_id(&mut documents, canvas.document.id());
     });
     documents
