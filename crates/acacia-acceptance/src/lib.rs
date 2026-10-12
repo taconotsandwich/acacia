@@ -3,12 +3,14 @@
 
 mod bounded_file;
 mod bounded_wasm;
+mod catalog_check;
 mod contract;
 mod dotnet_tooling;
 mod evidence;
 mod executable_artifact;
 mod feature_identity;
 mod fixture;
+mod partition_check;
 mod qualification;
 mod scenario;
 
@@ -22,6 +24,7 @@ pub use acacia_validation::{
     GherkinScenarioId, OracleClass, OracleIndependence, RequirementCriticality, RequirementId,
     ValidationOutcome,
 };
+pub use catalog_check::check_catalog_evidence;
 pub use contract::{
     checked_in_scenario_catalog, collect_host_capability_probes, load_features,
     plan_runner_capability_environment, preflight_runner_capability_environment,
@@ -74,6 +77,7 @@ pub use fixture::{
     resolve_fixture_source, resolve_scenario_fixtures, FixtureFileIdentity, FixtureIdentity,
     FixtureIsolationError, FixtureSourceKind, FixtureWorkspace,
 };
+pub use partition_check::check_partition_evidence;
 pub use qualification::{
     acceptance_catalog, acceptance_catalog_digest, qualify_acceptance_report,
     qualify_acceptance_reports, qualify_complete_acceptance_catalog, qualify_manual_evidence,
@@ -166,4 +170,23 @@ pub fn default_shared_samples_path() -> PathBuf {
         .and_then(Path::parent)
         .expect("acceptance crate lives at <repo>/crates/acacia-acceptance")
         .join("samples")
+}
+
+/// Return the workspace root: the nearest ancestor of the current directory
+/// whose `Cargo.toml` declares `[workspace]`.
+fn workspace_root() -> Result<PathBuf, String> {
+    let mut dir = std::env::current_dir().map_err(|err| err.to_string())?;
+    loop {
+        let manifest = dir.join("Cargo.toml");
+        if manifest.exists() {
+            let text = std::fs::read_to_string(&manifest)
+                .map_err(|err| format!("read {}: {err}", manifest.display()))?;
+            if text.contains("[workspace]") {
+                return Ok(dir);
+            }
+        }
+        if !dir.pop() {
+            return Err("could not find workspace Cargo.toml".to_string());
+        }
+    }
 }

@@ -48,7 +48,7 @@ acceptance-feature-contract:
 acceptance-automated-headless-scenarios: import-fixture-worker acceptance-fixture-acacia-cli acceptance-fixture-test-worker
     rm -f target/acacia-dev/evidence/acceptance-headless.ndjson
     env -u CARGO_BUILD_TARGET -u ACACIA_ACCEPTANCE_TARGET cargo test -p acacia-acceptance --test acceptance
-    cargo run --quiet -p acacia-dev -- acceptance-partition automated/headless target/acacia-dev/evidence/acceptance-headless.ndjson
+    cargo run --quiet -p acacia-acceptance -- partition automated/headless target/acacia-dev/evidence/acceptance-headless.ndjson
 
 # automated network acceptance scenarios
 [group("acceptance"), group("general")]
@@ -59,7 +59,7 @@ acceptance-automated-headless-scenarios: import-fixture-worker acceptance-fixtur
 acceptance-automated-network-scenarios:
     rm -f target/acacia-dev/evidence/acceptance-network.ndjson
     env -u CARGO_BUILD_TARGET -u ACACIA_ACCEPTANCE_TARGET cargo test -p acacia-acceptance --test acceptance
-    cargo run --quiet -p acacia-dev -- acceptance-partition automated/network target/acacia-dev/evidence/acceptance-network.ndjson
+    cargo run --quiet -p acacia-acceptance -- partition automated/network target/acacia-dev/evidence/acceptance-network.ndjson
 
 # automated Unix editor acceptance scenarios
 [group("acceptance"), group("general")]
@@ -75,7 +75,7 @@ acceptance-automated-network-scenarios:
 acceptance-automated-editor-scenarios: import-fixture-worker acceptance-fixture-acacia-cli acceptance-fixture-editor-ui-driver
     rm -f target/acacia-dev/evidence/acceptance-editor.ndjson
     env -u CARGO_BUILD_TARGET -u ACACIA_ACCEPTANCE_TARGET cargo test -p acacia-acceptance --test acceptance
-    cargo run --quiet -p acacia-dev -- acceptance-partition automated/editor target/acacia-dev/evidence/acceptance-editor.ndjson
+    cargo run --quiet -p acacia-acceptance -- partition automated/editor target/acacia-dev/evidence/acceptance-editor.ndjson
 
 # automated GPU acceptance scenarios
 [group("acceptance"), group("general")]
@@ -89,7 +89,7 @@ acceptance-automated-editor-scenarios: import-fixture-worker acceptance-fixture-
 acceptance-automated-gpu-scenarios: acceptance-fixture-test-worker
     rm -f target/acacia-dev/evidence/acceptance-gpu.ndjson
     env -u CARGO_BUILD_TARGET -u ACACIA_ACCEPTANCE_TARGET cargo test -p acacia-acceptance --test acceptance
-    cargo run --quiet -p acacia-dev -- acceptance-partition automated/gpu target/acacia-dev/evidence/acceptance-gpu.ndjson
+    cargo run --quiet -p acacia-acceptance -- partition automated/gpu target/acacia-dev/evidence/acceptance-gpu.ndjson
 
 # automated managed acceptance scenarios
 [group("acceptance"), group("general")]
@@ -104,7 +104,7 @@ acceptance-automated-gpu-scenarios: acceptance-fixture-test-worker
 acceptance-automated-managed-scenarios: acceptance-fixture-test-worker
     rm -f target/acacia-dev/evidence/acceptance-managed.ndjson
     env -u CARGO_BUILD_TARGET -u ACACIA_ACCEPTANCE_TARGET cargo test -p acacia-acceptance --test acceptance
-    cargo run --quiet -p acacia-dev -- acceptance-partition automated/managed target/acacia-dev/evidence/acceptance-managed.ndjson
+    cargo run --quiet -p acacia-acceptance -- partition automated/managed target/acacia-dev/evidence/acceptance-managed.ndjson
 
 # automated Android arm64 build acceptance scenarios
 [group("acceptance"), group("general")]
@@ -120,7 +120,7 @@ acceptance-automated-managed-scenarios: acceptance-fixture-test-worker
 acceptance-automated-platform-android-arm64-scenarios: import-fixture-worker acceptance-fixture-test-worker
     rm -f target/acacia-dev/evidence/acceptance-platform-android-arm64.ndjson
     env -u CARGO_BUILD_TARGET cargo test -p acacia-acceptance --test acceptance
-    cargo run --quiet -p acacia-dev -- acceptance-partition automated/platform/android-arm64 target/acacia-dev/evidence/acceptance-platform-android-arm64.ndjson
+    cargo run --quiet -p acacia-acceptance -- partition automated/platform/android-arm64 target/acacia-dev/evidence/acceptance-platform-android-arm64.ndjson
 
 # automated Web build acceptance scenarios
 [group("acceptance"), group("general")]
@@ -137,7 +137,7 @@ acceptance-automated-platform-android-arm64-scenarios: import-fixture-worker acc
 acceptance-automated-platform-web-wasm32-scenarios: import-fixture-worker acceptance-fixture-test-worker acceptance-fixture-wasm-bindgen
     rm -f target/acacia-dev/evidence/acceptance-platform-web-wasm32.ndjson
     env -u CARGO_BUILD_TARGET cargo test -p acacia-acceptance --test acceptance
-    cargo run --quiet -p acacia-dev -- acceptance-partition automated/platform/web-wasm32 target/acacia-dev/evidence/acceptance-platform-web-wasm32.ndjson
+    cargo run --quiet -p acacia-acceptance -- partition automated/platform/web-wasm32 target/acacia-dev/evidence/acceptance-platform-web-wasm32.ndjson
 
 # acceptance target-device runner fixture
 [group("acceptance"), group("general")]
@@ -172,7 +172,7 @@ acceptance-fixture-target-runtime-android: import-fixture-worker acceptance-fixt
 acceptance-automated-platform-windows-scenarios:
     rm -f target/acacia-dev/evidence/acceptance-platform-windows.ndjson
     env -u CARGO_BUILD_TARGET cargo test -p acacia-acceptance --test acceptance
-    cargo run --quiet -p acacia-dev -- acceptance-partition automated/platform/windows target/acacia-dev/evidence/acceptance-platform-windows.ndjson
+    cargo run --quiet -p acacia-acceptance -- partition automated/platform/windows target/acacia-dev/evidence/acceptance-platform-windows.ndjson
 
 # automated iOS runtime acceptance scenarios
 [group("acceptance"), group("mac")]
@@ -189,7 +189,7 @@ acceptance-automated-platform-windows-scenarios:
 acceptance-automated-platform-ios-scenarios: acceptance-fixture-target-device-runner acceptance-fixture-target-runtime-ios
     rm -f target/acacia-dev/evidence/acceptance-platform-ios.ndjson
     env -u CARGO_BUILD_TARGET cargo test -p acacia-acceptance --test acceptance
-    cargo run --quiet -p acacia-dev -- acceptance-partition automated/platform/ios target/acacia-dev/evidence/acceptance-platform-ios.ndjson
+    cargo run --quiet -p acacia-acceptance -- partition automated/platform/ios target/acacia-dev/evidence/acceptance-platform-ios.ndjson
 
 # automated Android runtime acceptance scenarios
 [group("acceptance"), group("general")]
@@ -206,10 +206,10 @@ acceptance-automated-platform-ios-scenarios: acceptance-fixture-target-device-ru
 acceptance-automated-platform-android-scenarios: acceptance-fixture-target-device-runner acceptance-fixture-target-runtime-android
     rm -f target/acacia-dev/evidence/acceptance-platform-android.ndjson
     env -u CARGO_BUILD_TARGET cargo test -p acacia-acceptance --test acceptance
-    cargo run --quiet -p acacia-dev -- acceptance-partition automated/platform/android target/acacia-dev/evidence/acceptance-platform-android.ndjson
+    cargo run --quiet -p acacia-acceptance -- partition automated/platform/android target/acacia-dev/evidence/acceptance-platform-android.ndjson
 
 # acceptance catalog qualification from one host's scenario rows
 [group("acceptance"), group("general")]
 [metadata("id=acceptance.host-catalog", "timeout=600", "host=unix-desktop")]
 acceptance-host-catalog: acceptance-automated-headless-scenarios acceptance-automated-network-scenarios acceptance-automated-editor-scenarios acceptance-automated-gpu-scenarios acceptance-automated-managed-scenarios acceptance-automated-platform-android-arm64-scenarios acceptance-automated-platform-web-wasm32-scenarios
-    cargo run -p acacia-dev -- acceptance-catalog target/acacia-dev/evidence/acceptance-headless.ndjson target/acacia-dev/evidence/acceptance-network.ndjson target/acacia-dev/evidence/acceptance-editor.ndjson target/acacia-dev/evidence/acceptance-gpu.ndjson target/acacia-dev/evidence/acceptance-managed.ndjson target/acacia-dev/evidence/acceptance-platform-android-arm64.ndjson target/acacia-dev/evidence/acceptance-platform-web-wasm32.ndjson
+    cargo run -p acacia-acceptance -- catalog target/acacia-dev/evidence/acceptance-headless.ndjson target/acacia-dev/evidence/acceptance-network.ndjson target/acacia-dev/evidence/acceptance-editor.ndjson target/acacia-dev/evidence/acceptance-gpu.ndjson target/acacia-dev/evidence/acceptance-managed.ndjson target/acacia-dev/evidence/acceptance-platform-android-arm64.ndjson target/acacia-dev/evidence/acceptance-platform-web-wasm32.ndjson

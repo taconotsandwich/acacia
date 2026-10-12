@@ -105,7 +105,8 @@ impl CatalogStep {
                 .iter()
                 .take_while(|arg| **arg != "--")
                 .any(|arg| *arg == "--no-run"),
-            ("cargo", ["run", "-p", "acacia-dev", "--", "kani" | "acceptance-catalog", ..]) => true,
+            ("cargo", ["run", "-p", "acacia-dev", "--", "kani", ..])
+            | ("cargo", ["run", "-p", "acacia-acceptance", "--", "catalog", ..]) => true,
             _ => false,
         }
     }

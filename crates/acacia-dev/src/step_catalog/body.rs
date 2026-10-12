@@ -14,9 +14,9 @@ const CHECKS: &[&[&str]] = &[
         "run",
         "--quiet",
         "-p",
-        "acacia-dev",
+        "acacia-acceptance",
         "--",
-        "acceptance-partition",
+        "partition",
     ],
     &[".config/just/require-produced"],
 ];

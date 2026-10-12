@@ -3,15 +3,11 @@ use std::collections::BTreeSet;
 use super::*;
 
 const PATH: &str = "target/acacia-dev/evidence/acceptance.ndjson";
-const PASSED: &[u8] = include_bytes!(
-    "../../../../acacia-acceptance/tests/fixtures/evidence/automated-headless-passed.ndjson"
-);
-const FAILED: &[u8] = include_bytes!(
-    "../../../../acacia-acceptance/tests/fixtures/evidence/automated-headless-failed.ndjson"
-);
-const GPU: &[u8] = include_bytes!(
-    "../../../../acacia-acceptance/tests/fixtures/evidence/automated-gpu-passed.ndjson"
-);
+const PASSED: &[u8] =
+    include_bytes!("../../../tests/fixtures/evidence/automated-headless-passed.ndjson");
+const FAILED: &[u8] =
+    include_bytes!("../../../tests/fixtures/evidence/automated-headless-failed.ndjson");
+const GPU: &[u8] = include_bytes!("../../../tests/fixtures/evidence/automated-gpu-passed.ndjson");
 
 fn target(selector: &str) -> ExecutionTarget {
     automated_target(selector).unwrap()
@@ -53,12 +49,12 @@ fn checks_the_named_document_for_the_named_target() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("acceptance.ndjson");
     let args = |target: &str| vec![target.to_owned(), path.to_str().unwrap().to_owned()];
-    let error = qualify(args("automated/headless")).unwrap_err();
+    let error = check_partition_evidence(&args("automated/headless")).unwrap_err();
     assert!(error.starts_with("read acceptance evidence"), "{error}");
     std::fs::write(&path, "not NDJSON").unwrap();
-    let error = qualify(args("automated/headless")).unwrap_err();
+    let error = check_partition_evidence(&args("automated/headless")).unwrap_err();
     assert!(error.contains("is invalid"), "{error}");
-    let error = qualify(args("automated/nowhere")).unwrap_err();
+    let error = check_partition_evidence(&args("automated/nowhere")).unwrap_err();
     assert!(
         error.contains("unknown acceptance partition target"),
         "{error}"
@@ -74,7 +70,7 @@ fn takes_a_target_and_one_document() {
             .map(str::to_owned)
             .to_vec(),
     ] {
-        assert_eq!(qualify(args).unwrap_err(), USAGE);
+        assert_eq!(check_partition_evidence(&args).unwrap_err(), USAGE);
     }
 }
 

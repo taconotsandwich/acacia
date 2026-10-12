@@ -1,11 +1,11 @@
 use std::path::Path;
 
-use acacia_acceptance::{
+use crate::{
     qualify_published_acceptance_report, AcceptanceEnvironment, AutomatedEvidenceEnvelope,
     AutomationMode, ExecutionTarget, PlatformTarget,
 };
 
-const USAGE: &str = "usage: acacia-dev acceptance-partition <target> <evidence.ndjson>";
+const USAGE: &str = "usage: acacia-acceptance partition <target> <evidence.ndjson>";
 const AUTOMATED: AutomationMode = AutomationMode::Automated;
 /// The targets of the verifier's acceptance partitions, one each.
 const TARGETS: [ExecutionTarget; 10] = [
@@ -23,9 +23,9 @@ const TARGETS: [ExecutionTarget; 10] = [
 
 /// Checks the evidence document a partition's passing `cargo test` run wrote:
 /// it must target that partition, report success and qualify against the
-/// live repository.
-pub(crate) fn qualify(args: Vec<String>) -> Result<(), String> {
-    let [target, path] = args.as_slice() else {
+/// live repository. Returns the line naming the document's binding digest.
+pub fn check_partition_evidence(args: &[String]) -> Result<String, String> {
+    let [target, path] = args else {
         return Err(USAGE.to_owned());
     };
     let expected = automated_target(target)?;
@@ -34,18 +34,17 @@ pub(crate) fn qualify(args: Vec<String>) -> Result<(), String> {
     let bytes = std::fs::read(&file)
         .map_err(|error| format!("read acceptance evidence {}: {error}", file.display()))?;
     let envelope = parse_document(path, &bytes, expected)?;
-    println!("{}", qualify_outcome(&root, path, &envelope, true)?);
-    Ok(())
+    qualify_outcome(&root, path, &envelope, true)
 }
 
-pub(crate) fn automated_target(selector: &str) -> Result<ExecutionTarget, String> {
+fn automated_target(selector: &str) -> Result<ExecutionTarget, String> {
     TARGETS
         .into_iter()
         .find(|target| target.to_string() == selector)
         .ok_or_else(|| format!("unknown acceptance partition target `{selector}`"))
 }
 
-pub(crate) fn parse_document(
+fn parse_document(
     path: &str,
     bytes: &[u8],
     expected: ExecutionTarget,
@@ -61,7 +60,7 @@ pub(crate) fn parse_document(
     Ok(envelope)
 }
 
-pub(crate) fn qualify_outcome(
+fn qualify_outcome(
     repository_root: &Path,
     path: &str,
     envelope: &AutomatedEvidenceEnvelope,
@@ -96,5 +95,5 @@ fn require_matching_outcomes(process_success: bool, document_success: bool) -> R
 }
 
 #[cfg(test)]
-#[path = "tests/acceptance_partition/mod.rs"]
+#[path = "tests/partition_check/mod.rs"]
 mod tests;

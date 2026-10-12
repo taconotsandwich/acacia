@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use acacia_acceptance::{
+use crate::{
     qualify_published_acceptance_catalog, CompleteAcceptanceCatalogQualification,
     PublishedAcceptanceCatalogArtifact,
 };
@@ -17,12 +17,13 @@ const ACCEPTANCE_CATALOG_PATHS: [&str; 7] = [
 
 const MAX_EVIDENCE_BYTES: u64 = 16 * 1024 * 1024;
 
-pub(crate) fn qualify(args: Vec<String>) -> Result<(), String> {
+/// Qualifies the complete acceptance catalog from one host's partition
+/// evidence, given as the exact ordered paths. Returns the catalog marker.
+pub fn check_catalog_evidence(args: &[String]) -> Result<String, String> {
     let arguments = args.iter().map(String::as_str).collect::<Vec<_>>();
     require_exact_paths(&arguments)?;
     let qualification = qualify_paths(&crate::workspace_root()?, &arguments)?;
-    println!("{}", qualification.marker());
-    Ok(())
+    Ok(qualification.marker())
 }
 
 fn qualify_paths(
@@ -65,11 +66,11 @@ fn require_exact_paths(paths: &[&str]) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!(
-            "acceptance-catalog requires the exact ordered evidence paths {ACCEPTANCE_CATALOG_PATHS:?}; found {paths:?}"
+            "catalog requires the exact ordered evidence paths {ACCEPTANCE_CATALOG_PATHS:?}; found {paths:?}"
         ))
     }
 }
 
 #[cfg(test)]
-#[path = "tests/acceptance_catalog/mod.rs"]
+#[path = "tests/catalog_check/mod.rs"]
 mod tests;

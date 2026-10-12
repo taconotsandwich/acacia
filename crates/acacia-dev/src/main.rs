@@ -12,8 +12,9 @@ use std::{
 };
 
 mod acceptance_artifacts;
+#[cfg(test)]
+#[path = "tests/acceptance_catalog/mod.rs"]
 mod acceptance_catalog;
-mod acceptance_partition;
 mod actions;
 mod bench;
 mod cargo_hack;
@@ -107,8 +108,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             target_device_artifacts::stage_target_runtime_probe(args)
         }
         "acceptance-wasm-bindgen" => acceptance_artifacts::stage_wasm_bindgen(args),
-        "acceptance-catalog" => acceptance_catalog::qualify(args),
-        "acceptance-partition" => acceptance_partition::qualify(args),
         "build-import-fixture" => import_artifacts::provision_build_import_fixture(args),
         "bench" => tasks::bench(args),
         "check" => tasks::check(args),

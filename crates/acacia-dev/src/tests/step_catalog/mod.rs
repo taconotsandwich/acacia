@@ -414,14 +414,7 @@ fn a_step_bears_tests_when_it_runs_them() {
             "--harness",
             "x",
         ],
-        &[
-            "cargo",
-            "run",
-            "-p",
-            "acacia-dev",
-            "--",
-            "acceptance-catalog",
-        ],
+        &["cargo", "run", "-p", "acacia-acceptance", "--", "catalog"],
     ] {
         let step = catalog_step("fixture.step", None, command);
         assert!(step.is_test_bearing(), "{command:?}");

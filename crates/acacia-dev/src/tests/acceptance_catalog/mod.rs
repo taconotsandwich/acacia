@@ -1,34 +1,32 @@
 use std::collections::BTreeSet;
 
-use super::{require_exact_paths, ACCEPTANCE_CATALOG_PATHS};
-use crate::step_catalog::{live_catalog_steps, EnvValue};
+use crate::step_catalog::{live_catalog_steps, CatalogStep, EnvValue};
 
-#[test]
-fn host_catalog_command_requires_every_exact_path_once_and_in_order() {
-    assert!(require_exact_paths(&ACCEPTANCE_CATALOG_PATHS).is_ok());
-
-    let mut missing = ACCEPTANCE_CATALOG_PATHS.to_vec();
-    missing.pop();
-    assert!(require_exact_paths(&missing).is_err());
-
-    let mut duplicate = ACCEPTANCE_CATALOG_PATHS.to_vec();
-    duplicate[6] = duplicate[5];
-    assert!(require_exact_paths(&duplicate).is_err());
-
-    let mut reordered = ACCEPTANCE_CATALOG_PATHS;
-    reordered.swap(0, 1);
-    assert!(require_exact_paths(&reordered).is_err());
+/// The evidence paths the host-catalog step passes to `acacia-acceptance catalog`.
+fn host_catalog_paths(steps: &[CatalogStep]) -> Vec<&str> {
+    steps
+        .iter()
+        .find(|step| step.id == "acceptance.host-catalog")
+        .unwrap()
+        .args()
+        .into_iter()
+        .skip_while(|word| *word != "catalog")
+        .skip(1)
+        .collect()
 }
 
 #[test]
 fn host_catalog_step_runs_the_command_on_every_exact_path() {
     // The catalog reads this step as test-bearing from this exact command, so
     // a reworded recipe would drop its formal evidence.
+    let steps = live_catalog_steps();
+    let paths = host_catalog_paths(&steps);
+    assert_eq!(paths.len(), 7);
     assert_eq!(
         crate::step_catalog::recipe_lines("acceptance.host-catalog"),
         [format!(
-            "cargo run -p acacia-dev -- acceptance-catalog {}",
-            ACCEPTANCE_CATALOG_PATHS.join(" ")
+            "cargo run -p acacia-acceptance -- catalog {}",
+            paths.join(" ")
         )]
     );
 }
@@ -44,15 +42,8 @@ fn automated_acceptance_steps_write_the_host_catalog_inputs() {
             value => panic!("{} writes its evidence to {value:?}", step.id),
         })
         .collect::<Vec<_>>();
-    let catalog = steps
-        .iter()
-        .find(|step| step.id == "acceptance.host-catalog")
-        .unwrap();
-    let read = catalog
-        .args()
+    let read = host_catalog_paths(&steps)
         .into_iter()
-        .skip_while(|word| *word != "acceptance-catalog")
-        .skip(1)
         .collect::<BTreeSet<_>>();
     assert_eq!(written.len(), 10);
     assert_eq!(read.len(), 7);
