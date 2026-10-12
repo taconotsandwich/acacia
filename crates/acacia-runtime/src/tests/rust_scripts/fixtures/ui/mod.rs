@@ -64,7 +64,7 @@ impl Update for Reader {
         SNAPSHOT_RESULTS.store(results.len(), Ordering::SeqCst);
         match results.first() {
             Some(result) => {
-                RESULT_COMMAND.store(result.command.get() as u64, Ordering::SeqCst);
+                RESULT_COMMAND.store(result.command.get(), Ordering::SeqCst);
                 RESULT_ERROR.store(
                     result.error.get().map_or(NONE, |error| error.to_u32()),
                     Ordering::SeqCst,
@@ -99,7 +99,7 @@ impl Update for Driver {
         let target = UiElementId::new(TARGET_SLOT, TARGET_GENERATION);
         commands.declare_access(target);
         let command = commands.set_text(target, "from the plugin");
-        FIRST_COMMAND.store(command.get() as u64, Ordering::SeqCst);
+        FIRST_COMMAND.store(command.get(), Ordering::SeqCst);
         QUEUED.store(commands.commands().len(), Ordering::SeqCst);
         DECLARED.store(commands.declared_access().len(), Ordering::SeqCst);
         self.wrote = true;
