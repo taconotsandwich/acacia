@@ -209,12 +209,13 @@ impl Reader<'_> {
     }
 
     /// How a command builds `packages`' bins: the features it enables in
-    /// each, and what in its environment and configuration changes the
-    /// build.
+    /// each, whether it unifies development dependencies' features as tests
+    /// do, and what in its environment and configuration changes the build.
     fn identity(
         &self,
         cargo: &CargoCommandSelection<'_>,
         packages: &[String],
+        test: bool,
         call: &Call<'_>,
     ) -> Build {
         let requested = cargo
@@ -268,7 +269,11 @@ impl Reader<'_> {
                     .map(|config| format!("--config {config}")),
             )
             .collect();
-        Build::Cargo { packages, env }
+        Build::Cargo {
+            packages,
+            test,
+            env,
+        }
     }
 
     /// `cargo build`: every bin of each package it selects for the default,
@@ -284,27 +289,29 @@ impl Reader<'_> {
         let packages = self.packages(cargo)?;
         let mut every = cargo.targets.is_empty();
         let mut named = BTreeSet::new();
+        let mut test = false;
         for target in &cargo.targets {
             match target {
                 CargoTargetSelector::Bin(bin) => {
                     named.insert(*bin);
                 }
-                CargoTargetSelector::Bins
-                | CargoTargetSelector::AllTargets
+                CargoTargetSelector::Bins => every = true,
+                CargoTargetSelector::AllTargets
                 | CargoTargetSelector::Tests
                 | CargoTargetSelector::IntegrationTest(_)
                 | CargoTargetSelector::Benches
-                | CargoTargetSelector::Bench(_) => every = true,
-                CargoTargetSelector::Examples
-                | CargoTargetSelector::Example(_)
-                | CargoTargetSelector::Lib
-                | CargoTargetSelector::Doc => {}
+                | CargoTargetSelector::Bench(_) => {
+                    every = true;
+                    test = true;
+                }
+                CargoTargetSelector::Examples | CargoTargetSelector::Example(_) => test = true,
+                CargoTargetSelector::Lib | CargoTargetSelector::Doc => {}
             }
         }
         let Some(folder) = folder(cargo, call.env) else {
             return Ok(());
         };
-        let build = self.identity(cargo, &packages, call);
+        let build = self.identity(cargo, &packages, test, call);
         for package in &packages {
             for bin in &self.analysis.workspace.members[package].bins {
                 if every || named.contains(bin.as_str()) {
@@ -362,7 +369,7 @@ impl Reader<'_> {
             )
         });
         if needs_bins {
-            let build = self.identity(cargo, std::slice::from_ref(&test.package), call);
+            let build = self.identity(cargo, std::slice::from_ref(&test.package), true, call);
             for bin in &self.analysis.workspace.members[&test.package].bins {
                 let slot = Slot {
                     folder: folder.clone(),
@@ -464,7 +471,7 @@ impl Reader<'_> {
         };
         effects
             .writes
-            .insert((slot.clone(), self.identity(cargo, &packages, call)));
+            .insert((slot.clone(), self.identity(cargo, &packages, false, call)));
         effects.uses.insert(slot.clone());
         let words = line
             .get(split + 1..)

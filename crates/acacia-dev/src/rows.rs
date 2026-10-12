@@ -26,9 +26,10 @@ const USAGE: &str = "usage: acacia-dev rows <breadth|feature-coverage>";
 /// Packages whose binary other steps' tests run, with the resource every
 /// step that rebuilds the binary holds: cargo replaces it in place.
 const BIN_LANES: &[(&str, &str)] = &[
+    ("acacia-acceptance", "acacia-acceptance-bin"),
+    ("acacia-bindgen", "acacia-bindgen-bin"),
     ("acacia-cli", "acacia-cli-bin"),
     ("acacia-import", "acacia-cli-bin"),
-    ("acacia-play-child", "acacia-play-child-bin"),
     ("acacia-video-fixtures", "acacia-video-fixtures-bin"),
 ];
 

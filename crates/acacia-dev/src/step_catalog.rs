@@ -66,9 +66,10 @@ pub(crate) enum EnvValue {
 const HOSTS: &[&str] = &["unix-desktop", "macos-aarch64", "linux-x86_64"];
 const KINDS: &[&str] = &["libtest", "nextest", "dotnet"];
 pub(crate) const RESOURCES: &[&str] = &[
+    "acacia-acceptance-bin",
+    "acacia-bindgen-bin",
     "acacia-cli-bin",
     "acacia-dev-test-bin",
-    "acacia-play-child-bin",
     "acacia-video-fixtures-bin",
     "dotnet-output",
     "feature-coverage",

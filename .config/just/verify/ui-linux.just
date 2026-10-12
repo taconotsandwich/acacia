@@ -2,7 +2,7 @@
 [group("ui-linux"), group("linux")]
 [metadata("id=ui-linux.preflight", "timeout=60", "host=linux-x86_64", "probe=linux-kde-gui", "resource=ui-session", "kind=libtest")]
 ui-linux-preflight:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev tests::linux_ui_preflight -- --ignored --exact
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev --bin acacia-dev tests::linux_ui_preflight -- --ignored --exact
 
 # Linux KDE viewport render readback
 [group("ui-linux"), group("linux")]

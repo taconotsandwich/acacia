@@ -7,7 +7,7 @@ editor-play-child-fixture:
 
 # Project Rust script build, rebuild, and selection
 [group("fast"), group("general")]
-[metadata("id=editor.project-play", "timeout=3600", "host=unix-desktop", "resource=project-play-build,acacia-play-child-bin", "kind=libtest")]
+[metadata("id=editor.project-play", "timeout=3600", "host=unix-desktop", "resource=project-play-build", "kind=libtest")]
 editor-project-play:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test project_play multiple_scripts_rebuild_and_project_switch_run_the_selected_code -- --ignored --exact --test-threads=1
 

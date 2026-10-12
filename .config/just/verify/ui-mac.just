@@ -2,7 +2,7 @@
 [group("ui-mac"), group("mac")]
 [metadata("id=ui-mac.preflight", "timeout=300", "host=macos-aarch64", "probe=macos-gui", "resource=ui-session", "kind=libtest")]
 ui-mac-preflight:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev tests::mac_ui_preflight -- --ignored --exact
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev --bin acacia-dev tests::mac_ui_preflight -- --ignored --exact
 
 # macOS native editor window automation
 [group("ui-mac"), group("mac")]
@@ -10,7 +10,7 @@ ui-mac-preflight:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("RUST_TEST_THREADS", "1")]
 ui-mac-native-editor-smoke:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev tests::mac_ui_native_editor_smoke -- --ignored --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev --bin acacia-dev tests::mac_ui_native_editor_smoke -- --ignored --exact --test-threads=1
 
 # macOS viewport render readback
 [group("ui-mac"), group("mac")]

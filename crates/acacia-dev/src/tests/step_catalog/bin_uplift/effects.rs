@@ -87,9 +87,11 @@ impl Place {
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) enum Build {
     /// A Cargo command the guard reads: each package it selects with the
-    /// features it enables, and what in its environment changes the build.
+    /// features it enables, whether it unifies development dependencies'
+    /// features as tests do, and what in its environment changes the build.
     Cargo {
         packages: Vec<(String, BTreeSet<String>)>,
+        test: bool,
         env: Vec<String>,
     },
     /// A write the guard cannot read, which never matches another.

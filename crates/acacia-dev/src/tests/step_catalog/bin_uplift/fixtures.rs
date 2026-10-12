@@ -429,6 +429,24 @@ fn a_step_that_builds_a_bin_two_ways_may_run_either() {
 }
 
 #[test]
+fn cargo_test_builds_bins_with_its_dev_dependencies_features() {
+    let fixture = fixture(
+        "",
+        "fn main() {}",
+        &[("idle", "#[test]\nfn idle() {}\n")],
+        None,
+    );
+    let steps = [
+        step("run", LINUX, &["cargo", "run", "-p", "fixture"]),
+        step("test", LINUX, &["cargo", "test", "-p", "fixture"]),
+    ];
+    assert_eq!(
+        fixture.findings(&steps),
+        ["run and test: target/debug/tool"]
+    );
+}
+
+#[test]
 fn a_script_runs_the_commands_its_shell_would() {
     let run = |text: &str, args: &[&str]| {
         let args = args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
