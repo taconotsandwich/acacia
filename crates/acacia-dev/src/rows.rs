@@ -29,6 +29,7 @@ const BIN_LANES: &[(&str, &str)] = &[
     ("acacia-cli", "acacia-cli-bin"),
     ("acacia-import", "acacia-cli-bin"),
     ("acacia-play-child", "acacia-play-child-bin"),
+    ("acacia-video-fixtures", "acacia-video-fixtures-bin"),
 ];
 
 /// One generated verifier step, which `acacia-dev rows` prints as the line the

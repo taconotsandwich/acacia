@@ -9,7 +9,7 @@ use super::just;
 use super::msbuild;
 use super::reach::Analysis;
 use super::shell::{self, Command};
-use super::sites::Site;
+use super::sites::{Site, SiteFolder};
 use crate::cargo_inventory::CargoInventory;
 use crate::step_catalog::dump::Dump;
 use crate::step_catalog::{CatalogStep, EnvValue};
@@ -21,33 +21,48 @@ pub(super) type Env = BTreeMap<String, Option<String>>;
 /// How deep commands may start commands: deeper is a cycle.
 const DEPTH: usize = 12;
 
-/// Where Cargo leaves a bin: the folder, relative to the root, and its name.
+/// Where Cargo leaves a bin: the folder, relative to the root, or any folder
+/// under it.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) struct Slot {
     pub(super) folder: String,
     pub(super) bin: String,
+    pub(super) under: bool,
+}
+
+fn within(folder: &str, parent: &str) -> bool {
+    folder == parent
+        || folder
+            .strip_prefix(parent)
+            .is_some_and(|rest| rest.starts_with('/'))
 }
 
 impl Slot {
-    /// Whether removing `folder` with everything in it removes it.
+    /// Whether the two can be the same file.
+    pub(super) fn meets(&self, other: &Slot) -> bool {
+        self.bin == other.bin
+            && (self.folder == other.folder
+                || (self.under && within(&other.folder, &self.folder))
+                || (other.under && within(&self.folder, &other.folder)))
+    }
+
+    /// Whether removing `folder` with everything in it can remove it.
     pub(super) fn cleared_by(&self, folder: &str) -> bool {
-        self.folder == folder
-            || self
-                .folder
-                .strip_prefix(folder)
-                .is_some_and(|rest| rest.starts_with('/'))
+        within(&self.folder, folder) || (self.under && within(folder, &self.folder))
     }
 
     fn place(&self) -> Place {
         Place {
             folder: self.folder.clone(),
+            under: self.under,
         }
     }
 }
 
 impl std::fmt::Display for Slot {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{}/{}", self.folder, self.bin)
+        let under = if self.under { "/**" } else { "" };
+        write!(formatter, "{}{under}/{}", self.folder, self.bin)
     }
 }
 
@@ -55,6 +70,7 @@ impl std::fmt::Display for Slot {
 #[derive(Clone, Debug)]
 pub(super) struct Place {
     pub(super) folder: String,
+    pub(super) under: bool,
 }
 
 impl Place {
@@ -62,6 +78,7 @@ impl Place {
         Slot {
             folder: self.folder.clone(),
             bin: bin.to_owned(),
+            under: self.under,
         }
     }
 }
@@ -110,11 +127,12 @@ pub(super) fn slot_path(word: &str, analysis: &Analysis) -> Option<Slot> {
     analysis.workspace.bins.contains_key(bin).then(|| Slot {
         folder: folder.to_owned(),
         bin: bin.to_owned(),
+        under: false,
     })
 }
 
 impl Reader<'_> {
-    /// Everything the step's lines do.
+    /// Everything the step's lines, and the probes it runs first, do.
     pub(super) fn step(&self, step: &CatalogStep) -> Effects {
         let mut env = Env::new();
         for (name, value) in &step.env {
@@ -124,12 +142,17 @@ impl Reader<'_> {
         for name in &step.unset {
             env.insert(name.clone(), None);
         }
+        let mut lines = step.lines.clone();
+        // The step runner runs a step's probes in the step's own slot.
+        for kind in step.probe.iter().flat_map(|probe| probe.split(',')) {
+            lines.push(vec!["just".to_owned(), format!("probe::{kind}")]);
+        }
         let mut effects = Effects::default();
-        for words in &step.lines {
+        for words in lines {
             self.command(
                 &Command {
                     env: env.clone(),
-                    words: words.clone(),
+                    words,
                 },
                 &mut effects,
                 0,
@@ -206,9 +229,12 @@ impl Reader<'_> {
             }
             "dotnet" if matches!(args.first().map(String::as_str), Some("test" | "build")) => {
                 match msbuild::project(self.root, &args[1..]) {
-                    Ok(values) => {
+                    Ok(project) => {
+                        for line in project.commands {
+                            nested(line, &env, effects);
+                        }
                         // A bin a project names, its tests may start.
-                        for value in values {
+                        for value in project.values {
                             if let Some(slot) = slot_path(&value, self.analysis) {
                                 effects.uses.insert(slot);
                             }
@@ -331,8 +357,42 @@ impl Reader<'_> {
                 let slot = Slot {
                     folder: folder.clone(),
                     bin: bin.clone(),
+                    under: false,
                 };
                 run(slot, effects);
+            }
+            Site::Cargo(cargo) => {
+                let places = match &cargo.folder {
+                    SiteFolder::Inherited => {
+                        let profile = if cargo.release { "release" } else { "debug" };
+                        self.inherited_folder(env, profile)
+                            .map(|folder| Place {
+                                folder,
+                                under: false,
+                            })
+                            .into_iter()
+                            .collect()
+                    }
+                    SiteFolder::Under(folders) => folders
+                        .iter()
+                        .map(|folder| Place {
+                            folder: folder.clone(),
+                            under: true,
+                        })
+                        .collect(),
+                    SiteFolder::Private => Vec::new(),
+                };
+                for place in places {
+                    for bin in &cargo.bins {
+                        let slot = place.slot(bin);
+                        effects
+                            .writes
+                            .insert((slot.clone(), Build::Opaque(cargo.label.clone())));
+                        if cargo.run {
+                            run(slot, effects);
+                        }
+                    }
+                }
             }
         }
     }

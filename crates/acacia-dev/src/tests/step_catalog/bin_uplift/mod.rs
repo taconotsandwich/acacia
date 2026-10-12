@@ -115,14 +115,14 @@ fn unsafe_slots<'a>(
         effects
             .writes
             .iter()
-            .filter(|(written, _)| written == slot)
+            .filter(|(written, _)| written.meets(slot))
             .map(|(_, build)| build.clone())
             .collect::<BTreeSet<_>>()
     };
     used.uses
         .iter()
         .filter(|slot| {
-            let removes = done.removes.contains(*slot)
+            let removes = done.removes.iter().any(|removed| removed.meets(slot))
                 || done.clears.iter().any(|folder| slot.cleared_by(folder));
             let own = builds(used, slot);
             let writes = builds(done, slot);

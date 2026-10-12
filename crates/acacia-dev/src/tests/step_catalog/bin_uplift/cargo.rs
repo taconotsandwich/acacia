@@ -131,6 +131,12 @@ fn changes_build(name: &str) -> bool {
 }
 
 impl Reader<'_> {
+    /// The folder a Cargo call a bin or test makes uses, from the
+    /// environment it inherits.
+    pub(super) fn inherited_folder(&self, env: &Env, profile: &str) -> Option<String> {
+        profile_folder(None, None, profile, env)
+    }
+
     pub(super) fn cargo(&self, args: &[String], env: &Env, effects: &mut Effects, depth: usize) {
         let mut env = env.clone();
         let mut configs = Vec::new();
@@ -329,6 +335,7 @@ impl Reader<'_> {
                     let slot = Slot {
                         folder: folder.clone(),
                         bin: bin.clone(),
+                        under: false,
                     };
                     effects.writes.insert((slot, build.clone()));
                 }
@@ -384,6 +391,7 @@ impl Reader<'_> {
                 let slot = Slot {
                     folder: folder.clone(),
                     bin: bin.clone(),
+                    under: false,
                 };
                 effects.writes.insert((slot, build.clone()));
             }
@@ -397,7 +405,10 @@ impl Reader<'_> {
             .skip(1)
             .map(|word| (*word).to_owned())
             .collect::<Vec<_>>();
-        let place = Place { folder };
+        let place = Place {
+            folder,
+            under: false,
+        };
         let analysis = self.analysis;
         for target in &test.targets {
             let sites = match target {
@@ -470,7 +481,11 @@ impl Reader<'_> {
         let Some(folder) = folder(cargo, call.env) else {
             return Ok(());
         };
-        let slot = Slot { folder, bin };
+        let slot = Slot {
+            folder,
+            bin,
+            under: false,
+        };
         effects
             .writes
             .insert((slot.clone(), self.identity(cargo, &packages, call)));
@@ -522,6 +537,7 @@ impl Reader<'_> {
         }
         let place = Place {
             folder: format!("{folder}/debug"),
+            under: false,
         };
         for package in &packages {
             let member = members

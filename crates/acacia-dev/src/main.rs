@@ -82,17 +82,17 @@ use wait_timeout::ChildExt;
 fn main() -> ExitCode {
     acacia_dev_bundle::drop_cargo_run_environment();
     let args = env::args().skip(1).collect::<Vec<_>>();
-    // A probe reports unavailable apart from failed, which needs its own exit
-    // status rather than the one failure every other command shares.
-    if args.first().is_some_and(|command| command == "probe") {
-        return probe::probe(&args[1..]);
-    }
-    match run(args) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(message) => {
-            eprintln!("just task: {message}");
-            ExitCode::FAILURE
-        }
+    match args.first().map(String::as_str) {
+        // A probe reports unavailable apart from failed, which needs its own
+        // exit status rather than the one failure every other command shares.
+        Some("probe") => probe::probe(&args[1..]),
+        _ => match run(args) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(message) => {
+                eprintln!("just task: {message}");
+                ExitCode::FAILURE
+            }
+        },
     }
 }
 

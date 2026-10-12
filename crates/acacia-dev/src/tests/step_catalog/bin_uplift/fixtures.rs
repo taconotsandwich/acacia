@@ -290,6 +290,86 @@ fn cargo_run_runs_the_bin_it_builds() {
 }
 
 #[test]
+fn a_cargo_call_inside_a_test_or_a_bin_rebuilds_bins() {
+    let lib = r#"
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn builds_the_tool() {
+        std::process::Command::new(env!("CARGO"))
+            .args(["build", "-p", "fixture"])
+            .status()
+            .unwrap();
+    }
+}
+"#;
+    let main = r#"
+fn main() {
+    std::process::Command::new("cargo")
+        .args(["build", "-p", "fixture", "--release"])
+        .status()
+        .unwrap();
+}
+"#;
+    let fixture = fixture(lib, main, &[]);
+    let steps = [
+        step("unit", LINUX, &["cargo", "test", "-p", "fixture", "--lib"]),
+        step("debug", LINUX, &["target/debug/tool"]),
+        step("release", LINUX, &["target/release/tool"]),
+    ];
+    assert_eq!(
+        fixture.findings(&steps),
+        [
+            "debug and unit: target/debug/tool",
+            "release and debug: target/release/tool",
+        ]
+    );
+}
+
+#[test]
+fn a_cargo_call_that_names_another_manifest_builds_none_of_ours() {
+    let lib = r#"
+pub fn build_other(root: &std::path::Path) -> std::process::Command {
+    let mut command = std::process::Command::new(env!("CARGO"));
+    command.args(["build", "--manifest-path"]).arg(root.join("other/Cargo.toml"));
+    command
+}
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn builds_the_other_project() {
+        let (manifest, dependency) = ("Cargo.toml", "fixture");
+        assert!(manifest.len() > dependency.len());
+        super::build_other(std::path::Path::new(".")).status().unwrap();
+    }
+}
+"#;
+    let ours = r#"
+#[test]
+fn builds_ours() {
+    std::process::Command::new(env!("CARGO"))
+        .args(["build", "-p", "fixture"])
+        .status()
+        .unwrap();
+}
+"#;
+    let fixture = fixture(lib, "fn main() {}", &[("ours", ours)]);
+    let steps = [
+        step("run", LINUX, &["cargo", "run", "-p", "fixture"]),
+        step("unit", LINUX, &["cargo", "test", "-p", "fixture", "--lib"]),
+        step(
+            "ours",
+            LINUX,
+            &["cargo", "test", "-p", "fixture", "--test", "ours"],
+        ),
+    ];
+    assert_eq!(
+        fixture.findings(&steps),
+        ["run and ours: target/debug/tool"]
+    );
+}
+
+#[test]
 fn a_step_that_builds_a_bin_two_ways_may_run_either() {
     let fixture = fixture("", "fn main() {}", &[("idle", "#[test]\nfn idle() {}\n")]);
     let gated = ["cargo", "test", "-p", "fixture", "--features", "gated"];

@@ -1,14 +1,23 @@
-//! What a `dotnet build` or `dotnet test` of a project names: the values of
-//! the properties of the project and every project it references, with
-//! `$(Property)` read from the command's `-p:` options, then from the
-//! projects' unconditional or defaulting definitions in file order.
+//! What a `dotnet build` or `dotnet test` of a project runs and names: the
+//! `Exec` tasks that start Cargo in the project and every project it
+//! references, and the values of their properties, with `$(Property)` read
+//! from the command's `-p:` options, then from the projects' unconditional
+//! or defaulting definitions in file order.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-/// Every property's value of what `dotnet <words>` builds, such as a path
-/// its tests read.
-pub(super) fn project(root: &Path, words: &[String]) -> Result<Vec<String>, String> {
+#[derive(Debug, Default)]
+pub(super) struct Project {
+    /// The command lines of every `Exec` that starts Cargo, one word per
+    /// entry.
+    pub(super) commands: Vec<Vec<String>>,
+    /// Every property's value, such as a path its tests read.
+    pub(super) values: Vec<String>,
+}
+
+/// What `dotnet <words>` builds.
+pub(super) fn project(root: &Path, words: &[String]) -> Result<Project, String> {
     let mut properties = BTreeMap::new();
     let mut project = None;
     for word in words {
@@ -23,7 +32,7 @@ pub(super) fn project(root: &Path, words: &[String]) -> Result<Vec<String>, Stri
             project = Some(word.clone());
         }
     }
-    let mut found = Vec::new();
+    let mut found = Project::default();
     let Some(project) = project else {
         return Ok(found);
     };
@@ -43,7 +52,7 @@ fn visit(
     project: &str,
     given: &BTreeMap<String, String>,
     seen: &mut BTreeSet<String>,
-    found: &mut Vec<String>,
+    found: &mut Project,
 ) -> Result<(), String> {
     if !seen.insert(project.to_owned()) {
         return Ok(());
@@ -71,8 +80,17 @@ fn visit(
                     continue;
                 }
                 let value = expand(node.text().unwrap_or_default(), &properties);
-                found.push(value.clone());
+                found.values.push(value.clone());
                 properties.insert(name, value);
+            }
+        } else if node.tag_name().name() == "Exec" {
+            let command = expand(node.attribute("Command").unwrap_or_default(), &properties);
+            let words = command
+                .split_whitespace()
+                .map(|word| word.trim_matches('"').to_owned())
+                .collect::<Vec<_>>();
+            if words.first().map(String::as_str) == Some("cargo") {
+                found.commands.push(words);
             }
         } else if node.tag_name().name() == "ProjectReference" {
             if let Some(include) = node.attribute("Include") {
