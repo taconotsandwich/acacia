@@ -144,8 +144,9 @@ impl Browser {
         }
     }
 
-    /// The value of `expression`, awaited if it is a promise, evaluated as if
-    /// the user had acted. An exception panics with its text.
+    /// The value of `expression`, awaited if it is a promise. It grants the
+    /// page no user activation; only [`Browser::click`] does. An exception
+    /// panics with its text.
     pub fn evaluate(&mut self, expression: &str) -> Value {
         self.try_evaluate(expression)
             .unwrap_or_else(|error| panic!("evaluating {expression}: {error}"))
@@ -232,7 +233,6 @@ impl Browser {
             .expression(expression)
             .await_promise(true)
             .return_by_value(true)
-            .user_gesture(true)
             .build()
             .expect("Runtime.evaluate parameters");
         let evaluated = self

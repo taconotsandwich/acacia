@@ -98,8 +98,15 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
         "{errors:?}"
     );
 
-    let at_load = browser.evaluate("globalThis.smokeActivationAtLoad");
-    let before_click = browser.evaluate("navigator.userActivation.hasBeenActive");
+    assert_eq!(
+        browser.evaluate("globalThis.smokeActivationAtLoad"),
+        json!(false)
+    );
+    assert_eq!(
+        browser.evaluate("navigator.userActivation.hasBeenActive"),
+        json!(false),
+        "evaluating gave the page a user activation"
+    );
     browser.click("#target");
     browser.wait_for("globalThis.smokeClick !== undefined", WAIT);
     assert_eq!(
@@ -110,7 +117,6 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
         browser.evaluate("navigator.userActivation.hasBeenActive"),
         json!(true)
     );
-    println!("browser smoke: user activation at load {at_load}, before the click {before_click}");
 
     let screenshot = evidence.join("smoke.png");
     browser.screenshot(&screenshot);
