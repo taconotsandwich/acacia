@@ -245,14 +245,24 @@ func checkReferenceVoiceProcessing() -> (voice: Bool, gain: Bool) {
     }
 }
 
-@main final class ProbeApp: UIResponder, UIApplicationDelegate {
+@main final class ProbeApp: UIResponder, UIApplicationDelegate {}
+
+@objc(ProbeScene) final class ProbeScene: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        window = UIWindow(frame: UIScreen.main.bounds)
+    private var started = false
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let windowScene = scene as? UIWindowScene else { return }
+        window = UIWindow(windowScene: windowScene)
         let controller = UIViewController()
         controller.view.backgroundColor = .white
         window?.rootViewController = controller
         window?.makeKeyAndVisible()
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        guard !started else { return }
+        started = true
         let start: (Bool) -> Void = { granted in
             DispatchQueue.global().async {
                 let code: Int32
@@ -272,6 +282,5 @@ func checkReferenceVoiceProcessing() -> (voice: Bool, gain: Bool) {
         } else {
             AVAudioSession.sharedInstance().requestRecordPermission(start)
         }
-        return true
     }
 }

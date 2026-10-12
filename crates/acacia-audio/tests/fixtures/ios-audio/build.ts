@@ -49,6 +49,14 @@ await Bun.write(join(app, "Info.plist"), `<?xml version="1.0" encoding="UTF-8"?>
 <key>MinimumOSVersion</key><string>15.0</string>
 <key>NSMicrophoneUsageDescription</key><string>Validate audio capture across interruptions.</string>
 <key>UILaunchScreen</key><dict/>
+<key>UIApplicationSceneManifest</key><dict>
+<key>UIApplicationSupportsMultipleScenes</key><false/>
+<key>UISceneConfigurations</key><dict>
+<key>UIWindowSceneSessionRoleApplication</key><array><dict>
+<key>UISceneConfigurationName</key><string>AudioChecks</string>
+<key>UISceneClassName</key><string>UIWindowScene</string>
+<key>UISceneDelegateClassName</key><string>ProbeScene</string>
+</dict></array></dict></dict>
 </dict></plist>`);
 const signing = ["codesign", "--force", "--sign", values.identity ?? "-"];
 if (values.profile) {
