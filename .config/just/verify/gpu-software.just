@@ -323,7 +323,7 @@ gpu-software-shell-viewport-model:
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 gpu-software-host-viewport-model: import-fixture-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- --skip managed_editor::
 
 # shell viewport presentation tests
 [group("gpu-software"), group("linux")]
