@@ -213,6 +213,14 @@ gpu-ui-pixels:
 gpu-ui-layer-graph:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --features shader-authoring --test integration -- layer_graph::
 
+# UI view slot upload cache contract
+[group("gpu"), group("mac")]
+[metadata("id=gpu.ui-view-slots", "timeout=300", "probe=gpu-adapter-hardware", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-ui-view-slots:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --lib gpu_buffers::tests:: --
+
 # window frame capture GPU readback contracts
 [group("gpu"), group("general")]
 [metadata("id=gpu.window-frame-capture", "timeout=300", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

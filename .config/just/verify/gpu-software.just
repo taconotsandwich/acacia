@@ -34,3 +34,13 @@ gpu-software-downlevel-storage-buffer-contract:
 gpu-software-material-texture-lifetime:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib draw::material_bind_groups::tests::texture_lifetime::material_slots_keep_distinct_instances_of_the_same_texture_alive -- --exact
 
+
+# UI view slot upload cache contract
+[group("gpu-software"), group("linux")]
+[metadata("id=gpu-software.ui-view-slots", "timeout=300", "probe=gpu-adapter-software", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "software")]
+[env("LP_NUM_THREADS", "0")]
+gpu-software-ui-view-slots:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --lib gpu_buffers::tests:: --
+
