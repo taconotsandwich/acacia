@@ -255,7 +255,10 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
         .iter()
         .any(|line| line.contains(&host_line)));
 
-    browser.click("#suspend");
+    // Suspend the context from outside the engine. A pointer click would also
+    // reach the engine's activation listener, whose queued resume can run
+    // after this suspend and undo it.
+    browser.evaluate("document.querySelector('#suspend').click()");
     let suspended = read_until(&mut browser, "the context suspends", |state| {
         newest_context(state) == "suspended" && state["resumed"] == false
     });
