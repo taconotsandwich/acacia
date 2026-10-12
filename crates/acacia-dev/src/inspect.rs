@@ -37,6 +37,7 @@ pub(super) fn inspect(
     let presets = bundled_template_presets().map_err(|err| err.to_string())?;
     let ids = select_ids(&options.selection, &presets)?;
     let executable = std::env::current_exe().map_err(|err| err.to_string())?;
+    let play_child = crate::fixtures::PLAY_CHILD.build(&crate::workspace_root()?)?;
     let mut failures = Vec::new();
 
     for id in &ids {
@@ -44,6 +45,7 @@ pub(super) fn inspect(
             &executable,
             id,
             software_adapter_policy,
+            &play_child,
             import_fixture_worker,
         ) {
             Ok(()) => println!("PASS {id}"),
@@ -77,10 +79,11 @@ fn inspect_sample(
     executable: &Path,
     id: &str,
     software_adapter_policy: GraphicsSoftwareAdapterPolicy,
+    play_child: &Path,
     import_fixture_worker: Option<&Path>,
 ) -> Result<(), String> {
     let (_staging, project) = stage_inspection_project(id, software_adapter_policy)?;
-    inspect_child(executable, id, &project, import_fixture_worker)
+    inspect_child(executable, id, &project, play_child, import_fixture_worker)
 }
 
 pub(super) fn inspect_one(args: Vec<String>) -> Result<(), String> {
@@ -111,6 +114,7 @@ fn inspect_child(
     executable: &Path,
     id: &str,
     project: &Path,
+    play_child: &Path,
     import_fixture_worker: Option<&Path>,
 ) -> Result<(), String> {
     let signals = InspectionSignalScope::install()?;
@@ -118,6 +122,7 @@ fn inspect_child(
     command
         .arg("_inspect-one")
         .arg(project)
+        .env("ACACIA_PLAY_CHILD_PATH", play_child)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     if let Some(worker) = import_fixture_worker {
