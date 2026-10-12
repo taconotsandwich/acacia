@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use super::*;
 use crate::cargo_inventory::{InventoryKind, InventoryPackage, InventoryTarget};
 
-#[path = "bin_uplift.rs"]
+#[path = "bin_uplift/mod.rs"]
 mod bin_uplift;
 #[path = "resources.rs"]
 mod resources;

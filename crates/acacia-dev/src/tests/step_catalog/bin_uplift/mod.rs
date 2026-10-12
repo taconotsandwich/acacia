@@ -3,7 +3,7 @@
 //! never replaces the executable under a running test.
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::*;
 use crate::cargo_selection::{
@@ -11,6 +11,9 @@ use crate::cargo_selection::{
     CargoCommandSelection, CargoSelectionCommand, CargoTargetSelector, ExecutingTarget,
 };
 use crate::step_catalog::{cargo_tests, CargoTest};
+
+#[path = "source.rs"]
+mod source;
 
 /// Where a cargo call leaves a package's binaries: Cargo copies or links each
 /// bin to `<target folder>/<target?>/<profile>/<bin>` on every call, so a call
@@ -291,78 +294,60 @@ fn unshared_bin_builds(
 
 /// The integration tests and benchmarks whose sources run one of their
 /// package's binaries through `CARGO_BIN_EXE_<bin>`, as (package, target)
-/// pairs. A file directly in `tests/` or `benches/` is the target of its name;
-/// a file in a folder belongs to that folder's target when the folder has a
-/// `main.rs`, and is otherwise a shared module that any target of the package
-/// may include.
-fn targets_running_own_bin(root: &Path, inventory: &CargoInventory) -> BTreeSet<(String, String)> {
-    fn sources(folder: &Path, found: &mut Vec<PathBuf>) {
-        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                sources(&path, found);
-            } else if path.extension().is_some_and(|extension| extension == "rs") {
-                found.push(path);
-            }
-        }
-    }
+/// pairs. A target's sources are the module tree Cargo metadata roots it at,
+/// so a `[[test]]` at any path, and a file several targets include, count for
+/// each target that compiles them.
+fn targets_running_own_bin(
+    root: &Path,
+    inventory: &CargoInventory,
+) -> Result<BTreeSet<(String, String)>, String> {
     let mut found = BTreeSet::new();
-    for entry in std::fs::read_dir(root.join("crates")).unwrap().flatten() {
-        for (folder, bench) in [("tests", false), ("benches", true)] {
-            let folder = entry.path().join(folder);
-            let mut files = Vec::new();
-            sources(&folder, &mut files);
-            for file in files {
-                let relative = file.strip_prefix(&folder).unwrap();
-                let first = relative.components().next().unwrap().as_os_str();
-                let named = if relative.components().count() == 1 {
-                    relative.file_stem()
-                } else if folder.join(first).join("main.rs").is_file() {
-                    Some(first)
-                } else {
-                    None
-                };
-                let text = std::fs::read_to_string(&file).unwrap();
-                for (at, prefix) in text.match_indices("CARGO_BIN_EXE_") {
-                    let bin = text[at + prefix.len()..]
-                        .split(|character: char| {
-                            !(character.is_alphanumeric() || "-_".contains(character))
-                        })
-                        .next()
-                        .unwrap_or_default();
-                    let owner = inventory.packages.iter().find(|(_, package)| {
-                        package.targets.iter().any(|target| {
-                            target.kind == InventoryKind::Binary && target.name == bin
-                        })
-                    });
-                    let Some((package, manifest)) = owner else {
-                        continue;
-                    };
-                    for target in &manifest.targets {
-                        let kind = if bench {
-                            target.kind == InventoryKind::Bench
-                        } else {
-                            matches!(
-                                target.kind,
-                                InventoryKind::IntegrationTest | InventoryKind::CustomHarness
-                            )
-                        };
-                        if kind && named.is_none_or(|name| target.name.as_str() == name) {
-                            found.insert((package.clone(), target.name.clone()));
-                        }
-                    }
-                }
+    for (package, name, target_kind, file) in CargoInventory::workspace_target_sources(root)? {
+        let Some(manifest) = inventory.packages.get(&package) else {
+            continue;
+        };
+        let runs_tests = manifest.targets.iter().any(|target| {
+            target.name == name
+                && target.target_kind == target_kind
+                && matches!(
+                    target.kind,
+                    InventoryKind::IntegrationTest
+                        | InventoryKind::CustomHarness
+                        | InventoryKind::Bench
+                )
+        });
+        if !runs_tests {
+            continue;
+        }
+        for file in source::module_files(&file)? {
+            let text = std::fs::read_to_string(&file)
+                .map_err(|error| format!("read {}: {error}", file.display()))?;
+            let runs_bin = text.match_indices("CARGO_BIN_EXE_").any(|(at, prefix)| {
+                let bin = text[at + prefix.len()..]
+                    .split(|character: char| {
+                        !(character.is_alphanumeric() || "-_".contains(character))
+                    })
+                    .next()
+                    .unwrap_or_default();
+                manifest
+                    .targets
+                    .iter()
+                    .any(|target| target.kind == InventoryKind::Binary && target.name == bin)
+            });
+            if runs_bin {
+                found.insert((package.clone(), name.clone()));
+                break;
             }
         }
     }
-    found
+    Ok(found)
 }
 
 #[test]
 fn every_bin_a_running_test_executes_is_built_in_its_lane() {
     let root = crate::workspace_root().unwrap();
     let inventory = CargoInventory::workspace(&root).unwrap();
-    let runs_own_bin = targets_running_own_bin(&root, &inventory);
+    let runs_own_bin = targets_running_own_bin(&root, &inventory).unwrap();
     assert!(
         runs_own_bin.contains(&("acacia-cli".to_owned(), "integration".to_owned())),
         "the CARGO_BIN_EXE_ scan found {runs_own_bin:?}"
