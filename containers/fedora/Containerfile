@@ -443,13 +443,10 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # The tools are read-only under /opt at run time. HOME and CARGO_HOME are the
 # run's own: containers/fedora/run mounts a fresh volume at /root, filled from
 # the image's /root, which holds the crates cargo install built and their
-# record. Every rustc goes through sccache, which caches compiled crates in
-# /root/.cache/sccache, a volume containers/fedora/run mounts; incremental
-# workspace crates pass through uncached. containers/fedora/session starts its
-# server before the command, and an idle timeout of 0 keeps it up, so it never
-# starts inside a step or inherits a step's environment. LANG names the English
-# locale glibc-langpack-en installs below. The image runs as root, so every
-# Chrome for Testing launch passes --no-sandbox.
+# record. sccache is installed, but only containers/fedora/run, which mounts
+# its cache, routes rustc through it. LANG names the English locale
+# glibc-langpack-en installs below. The image runs as root, so every Chrome
+# for Testing launch passes --no-sandbox.
 ENV LANG=en_US.UTF-8 \
     HOME=/root \
     RUSTUP_HOME=/opt/rustup \
@@ -458,9 +455,6 @@ ENV LANG=en_US.UTF-8 \
     DOTNET_ROOT=/opt/dotnet \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1 \
-    RUSTC_WRAPPER=sccache \
-    SCCACHE_DIR=/root/.cache/sccache \
-    SCCACHE_IDLE_TIMEOUT=0 \
     JAVA_HOME=/opt/jdk \
     ANDROID_HOME=/opt/android-sdk \
     ACACIA_CHROME_FOR_TESTING_PATH=/opt/chrome-for-testing/chrome-linux64/chrome \
