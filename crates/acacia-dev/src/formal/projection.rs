@@ -18,14 +18,14 @@ use super::{
     bindings::{
         action_binding_records, catalog_evidence_records, formal_evidence_id, ActionBindingRecord,
     },
-    catalog::live_catalog_at_root,
+    catalog::catalog_from_records,
 };
 
 pub(crate) fn live_projection() -> Result<CatalogProjection, String> {
     let root = crate::workspace_root()?;
     let steps = catalog_steps(&root)?;
     build_projection(
-        &live_catalog_at_root(&root, catalog_evidence_records(&steps)?)?,
+        &catalog_from_records(catalog_evidence_records(&steps)?)?,
         &steps,
         action_binding_records()?,
     )

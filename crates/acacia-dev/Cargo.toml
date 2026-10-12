@@ -29,7 +29,6 @@ tempfile.workspace = true
 wait-timeout = "=0.2.1"
 
 [target.'cfg(unix)'.dependencies]
-acacia-acceptance = { path = "../acacia-acceptance" }
 libc = "=0.2.189"
 
 [dev-dependencies]

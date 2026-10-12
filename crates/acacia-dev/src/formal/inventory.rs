@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 
 use acacia_validation::{
-    CatalogProjection, CompletenessInventory, EvidenceDigest, WorkspaceSubject,
+    acceptance_summary::AcceptanceSummary, CatalogProjection, CompletenessInventory,
+    EvidenceDigest, WorkspaceSubject,
 };
 
 use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget};
@@ -9,7 +10,7 @@ use crate::step_catalog::{cargo_tests, catalog_steps, validate_cargo_test_target
 
 use super::{
     bindings::{action_binding_records, catalog_evidence_records},
-    catalog::live_catalog_at_root,
+    catalog::live_catalog_with_summary,
     projection::build_projection,
 };
 
@@ -25,15 +26,16 @@ mod reachability;
 #[cfg(test)]
 pub(crate) fn live_completeness_inventory() -> Result<CompletenessInventory, String> {
     let root = crate::workspace_root()?;
-    live_completeness_inventory_at_root(&root)
+    live_completeness_inventory_at_root(&root, &super::catalog::test_acceptance_summary())
 }
 
 pub(super) fn live_completeness_inventory_at_root(
     root: &std::path::Path,
+    acceptance: &AcceptanceSummary,
 ) -> Result<CompletenessInventory, String> {
     let inventory = CargoInventory::workspace(root)?;
     let steps = catalog_steps(root)?;
-    let catalog = live_catalog_at_root(root, catalog_evidence_records(&steps)?)?;
+    let catalog = live_catalog_with_summary(catalog_evidence_records(&steps)?, acceptance)?;
     let catalog_digest = catalog
         .digest()
         .map_err(|error| format!("digest live formal catalog: {error}"))?;

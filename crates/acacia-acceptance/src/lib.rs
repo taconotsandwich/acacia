@@ -13,6 +13,7 @@ mod fixture;
 mod partition_check;
 mod qualification;
 mod scenario;
+mod summary;
 
 use std::path::{Path, PathBuf};
 
@@ -119,6 +120,7 @@ pub use scenario::{
 };
 #[cfg(unix)]
 pub use scenario::{EditorNdjsonProcessAdapter, EditorSessionAdapter};
+pub use summary::{acceptance_summary, write_acceptance_summary};
 
 /// State threaded through the steps of one scenario.
 #[derive(Debug, Default, World)]

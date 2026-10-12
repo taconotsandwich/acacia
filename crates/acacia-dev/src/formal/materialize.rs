@@ -3,14 +3,18 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_validation::acceptance_summary::AcceptanceSummary;
+
 use crate::{
+    step_catalog::catalog_steps,
     workspace_artifacts::{require_produced, resolve_workspace_path, ArtifactKind},
     workspace_root,
 };
 
 use super::{
-    artifacts::{FORMAL_CATALOG_ARTIFACT, FORMAL_INVENTORY_ARTIFACT},
-    catalog::live_catalog,
+    artifacts::{ACCEPTANCE_SUMMARY_ARTIFACT, FORMAL_CATALOG_ARTIFACT, FORMAL_INVENTORY_ARTIFACT},
+    bindings::catalog_evidence_records,
+    catalog::live_catalog_with_summary,
     inventory::live_completeness_inventory_at_root,
 };
 
@@ -25,7 +29,8 @@ pub(crate) fn materialize(args: Vec<String>) -> Result<(), String> {
 }
 
 fn materialize_at_root(root: &Path) -> Result<(), String> {
-    let (catalog, inventory) = encode_live_artifacts(root)?;
+    let acceptance = read_acceptance_summary(root)?;
+    let (catalog, inventory) = encode_live_artifacts(root, &acceptance)?;
     persist_artifacts(root, catalog.as_bytes(), inventory.as_bytes())?;
     for artifact in [FORMAL_CATALOG_ARTIFACT, FORMAL_INVENTORY_ARTIFACT] {
         require_produced(root, artifact, ArtifactKind::File)?;
@@ -33,13 +38,40 @@ fn materialize_at_root(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn encode_live_artifacts(root: &Path) -> Result<(String, String), String> {
-    let catalog = live_catalog()?
-        .encode_json()
-        .map_err(|error| format!("encode live formal catalog: {error}"))?;
-    let inventory = live_completeness_inventory_at_root(root)?
+/// The summary of the reviewed acceptance corpus that
+/// `just verify::formal-acceptance-summary` exported under `root`.
+fn read_acceptance_summary(root: &Path) -> Result<AcceptanceSummary, String> {
+    let path = resolve_workspace_path(root, ACCEPTANCE_SUMMARY_ARTIFACT)?;
+    let bytes = match std::fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(format!(
+                "acceptance summary {} is missing; run `just verify::formal-acceptance-summary`",
+                path.display()
+            ));
+        }
+        Err(error) => {
+            return Err(format!(
+                "read acceptance summary {}: {error}",
+                path.display()
+            ));
+        }
+    };
+    serde_json::from_slice(&bytes)
+        .map_err(|error| format!("parse acceptance summary {}: {error}", path.display()))
+}
+
+fn encode_live_artifacts(
+    root: &Path,
+    acceptance: &AcceptanceSummary,
+) -> Result<(String, String), String> {
+    let inventory = live_completeness_inventory_at_root(root, acceptance)?
         .encode_json()
         .map_err(|error| format!("encode live completeness inventory: {error}"))?;
+    let records = catalog_evidence_records(&catalog_steps(root)?)?;
+    let catalog = live_catalog_with_summary(records, acceptance)?
+        .encode_json()
+        .map_err(|error| format!("encode live formal catalog: {error}"))?;
     Ok((catalog, inventory))
 }
 

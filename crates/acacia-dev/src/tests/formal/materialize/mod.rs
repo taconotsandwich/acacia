@@ -3,8 +3,11 @@ use super::*;
 #[test]
 fn fixed_artifacts_are_canonical_and_byte_deterministic() {
     let source_root = workspace_root().unwrap();
-    let (first_catalog, first_inventory) = encode_live_artifacts(&source_root).unwrap();
-    let (second_catalog, second_inventory) = encode_live_artifacts(&source_root).unwrap();
+    let acceptance = super::super::catalog::test_acceptance_summary();
+    let (first_catalog, first_inventory) =
+        encode_live_artifacts(&source_root, &acceptance).unwrap();
+    let (second_catalog, second_inventory) =
+        encode_live_artifacts(&source_root, &acceptance).unwrap();
     assert_eq!(first_catalog, second_catalog);
     assert_eq!(first_inventory, second_inventory);
 
@@ -48,6 +51,19 @@ fn fixed_artifacts_are_canonical_and_byte_deterministic() {
 #[test]
 fn materialization_uses_one_workspace_for_metadata_and_output() {
     let root_without_manifest = tempfile::tempdir().unwrap();
+    let error = materialize_at_root(root_without_manifest.path()).unwrap_err();
+    assert!(
+        error.contains(&root_without_manifest.path().display().to_string())
+            && error.contains("just verify::formal-acceptance-summary"),
+        "{error}"
+    );
+
+    let summary = root_without_manifest
+        .path()
+        .join(ACCEPTANCE_SUMMARY_ARTIFACT);
+    std::fs::create_dir_all(summary.parent().unwrap()).unwrap();
+    let acceptance = super::super::catalog::test_acceptance_summary();
+    std::fs::write(&summary, serde_json::to_vec(&acceptance).unwrap()).unwrap();
     let error = materialize_at_root(root_without_manifest.path()).unwrap_err();
     assert!(error.contains("read Cargo workspace metadata"), "{error}");
 }

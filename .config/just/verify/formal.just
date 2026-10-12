@@ -82,10 +82,18 @@ formal-reachability-boot-linkcheck-qemu:
 formal-reachability-boot-linkcheck-desktop:
     cargo check -p acacia-boot-linkcheck --bin acacia-runtime-desktop-probe --features desktop
 
+# export the reviewed acceptance corpus summary for the formal catalog
+[group("quality"), group("general")]
+[metadata("id=formal.acceptance-summary", "timeout=740", "host=unix-desktop")]
+formal-acceptance-summary:
+    rm -f target/acacia-dev/formal/acceptance-summary.json
+    cargo run -p acacia-acceptance -- summary target/acacia-dev/formal/acceptance-summary.json
+    .config/just/require-produced target/acacia-dev/formal/acceptance-summary.json
+
 # materialize live formal catalog and completeness inventory
 [group("quality"), group("general")]
 [metadata("id=formal.materialize-structure", "timeout=740", "host=unix-desktop")]
-formal-materialize-structure:
+formal-materialize-structure: formal-acceptance-summary
     rm -f target/acacia-dev/formal/validation-catalog.json target/acacia-dev/formal/completeness-inventory.json
     cargo run -p acacia-dev -- formal-materialize
 

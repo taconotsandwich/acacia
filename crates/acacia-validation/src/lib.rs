@@ -1,3 +1,4 @@
+pub mod acceptance_summary;
 mod assessment;
 mod catalog;
 mod catalog_digest;

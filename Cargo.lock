@@ -569,7 +569,6 @@ dependencies = [
 name = "acacia-dev"
 version = "0.1.0"
 dependencies = [
- "acacia-acceptance",
  "acacia-asset",
  "acacia-audio",
  "acacia-browser-test-support",
