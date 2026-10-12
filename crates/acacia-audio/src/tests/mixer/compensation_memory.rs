@@ -7,6 +7,7 @@ fn preparation() -> CompensationPreparation {
     CompensationPreparation {
         frames: 16,
         channels: 2,
+        max_frames: 64,
         spatial_rendered: true,
         sample_rate: 48000,
         voices: 2,
@@ -16,11 +17,7 @@ fn preparation() -> CompensationPreparation {
 }
 
 fn bytes(preparation: CompensationPreparation) -> u64 {
-    let count = preparation.voices * VOICE_ROUTES + preparation.buses + preparation.send_slots;
-    (count * preparation.frames as usize * preparation.channels * size_of::<f32>()
-        + count * size_of::<DelayLine>()
-        + size_of::<LatencyCompensation>()
-        + arc_storage_bytes::<CompensationMeter>()) as u64
+    preparation.storage_bytes()
 }
 
 #[test]

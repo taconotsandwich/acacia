@@ -146,6 +146,7 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
         let compensation = crate::mixer::compensation::LatencyCompensation::new(
             frames,
             &format,
+            64,
             48000,
             4,
             &layout,

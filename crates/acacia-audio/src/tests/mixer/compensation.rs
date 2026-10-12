@@ -2,6 +2,57 @@ use crate::mixer::RenderLimits;
 use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::*;
 
+#[test]
+fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {
+    let installed = AudioConfig {
+        sample_rate: 1_000,
+        buffer_size: 16,
+        physical_voices: 4,
+        virtual_voices: 8,
+        mix_layout: Some(SpeakerLayout::mono()),
+        ..Default::default()
+    };
+    let requested = AudioConfig {
+        physical_voices: 2,
+        ..installed.clone()
+    };
+    let mut engine = MixerEngine::new_from_config(&installed);
+    let control = crate::state::AudioRuntimeControl::new(Default::default());
+    control.set_render_resources(engine.render_resources().unwrap());
+    let generation = control.begin_generation();
+    let (sender, mut receiver) = crate::transport::runtime_channel(32);
+    let (_reclaims, reclaim_rx) =
+        crate::mixer::reclaim::reclaim_channel(4, &control.memory).unwrap();
+    let mut audio = AudioState::from_runtime(
+        sender,
+        engine.clock_handle(),
+        crate::mixer::diagnostics::AudioDiagnostics::default(),
+        reclaim_rx,
+        control,
+        generation,
+        true,
+        &requested,
+    )
+    .unwrap();
+    let mut mixer = AudioMixer::new(&audio, &requested).unwrap();
+    mixer.set_latency_compensation(8).unwrap();
+    let clip = AudioClip::buffered(std::sync::Arc::from([0.25; 32]), 1_000, 1, 32, 0.032);
+    for _ in 0..3 {
+        audio.play(&clip, &PlayOptions::default()).unwrap();
+    }
+    while let Ok(command) = receiver.pop() {
+        engine.apply_command(command.command).unwrap();
+    }
+    let mut output = [0.0; 16];
+    engine.render(&mut output, 16, 1, 1_000);
+    assert_eq!(
+        mixer.latency_compensation().state,
+        LatencyCompensationState::Active
+    );
+    assert_eq!(output[..8], [0.0; 8]);
+    assert_eq!(output[8..], [0.75; 8]);
+}
+
 struct Harness {
     audio: AudioState,
     mixer: AudioMixer,

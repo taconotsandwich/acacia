@@ -166,6 +166,7 @@ fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
         let compensation = crate::mixer::compensation::LatencyCompensation::new(
             32,
             &speakers,
+            64,
             rate,
             4,
             &layout,

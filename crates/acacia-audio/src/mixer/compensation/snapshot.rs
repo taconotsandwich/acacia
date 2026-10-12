@@ -4,9 +4,10 @@ use crate::dsp::snapshot::{Reader, Sequence};
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 
 #[derive(Serialize, Deserialize)]
-struct State<L, P> {
+struct State<L, P, H> {
     preparation: CompensationPreparation,
     lines: L,
+    histories: H,
     downstream: P,
     path: P,
     active: bool,
@@ -14,6 +15,8 @@ struct State<L, P> {
     processed: bool,
     meter: u64,
 }
+
+type BorrowedState<'a> = State<&'a [u8], Sequence<'a, usize>, &'a [u8]>;
 
 #[derive(Serialize, Deserialize)]
 struct Line<M> {
@@ -41,10 +44,11 @@ impl Serialize for Lines<'_> {
 }
 
 impl LatencyCompensation {
-    fn snapshot(&self) -> State<Lines<'_>, &[usize]> {
+    fn snapshot(&self) -> State<Lines<'_>, &[usize], super::detector_snapshot::Histories<'_>> {
         State {
             preparation: self.preparation(),
             lines: Lines(self),
+            histories: super::detector_snapshot::Histories(self),
             downstream: &self.downstream,
             path: &self.path,
             active: self.active,
@@ -87,6 +91,9 @@ impl LatencyCompensation {
                 };
             }
         }
+        restored
+            .restore_histories(saved.histories)
+            .map_err(|_| invalid())?;
         saved.downstream.copy_to(&mut restored.downstream);
         saved.path.copy_to(&mut restored.path);
         restored.active = saved.active;
@@ -97,13 +104,13 @@ impl LatencyCompensation {
     }
 }
 
-fn read_snapshot(bytes: &[u8]) -> Result<State<&[u8], Sequence<'_, usize>>, DspSnapshotError> {
+fn read_snapshot(bytes: &[u8]) -> Result<BorrowedState<'_>, DspSnapshotError> {
     let mut reader = Reader::with_header(*b"LCMP", bytes)?;
     let preparation: CompensationPreparation = reader.read()?;
     preparation
         .validate()
         .map_err(|_| DspSnapshotError::InvalidState)?;
-    let count = preparation.voices * VOICE_ROUTES + preparation.buses + preparation.send_slots;
+    let count = preparation.line_count();
     if reader.read::<usize>()? != count {
         return Err(DspSnapshotError::InvalidState);
     }
@@ -115,6 +122,7 @@ fn read_snapshot(bytes: &[u8]) -> Result<State<&[u8], Sequence<'_, usize>>, DspS
     let saved = State {
         preparation,
         lines,
+        histories: super::detector_snapshot::validate(&mut reader, preparation)?,
         downstream: reader.sequence(MAX_BUSES, |_, _: usize| true)?,
         path: reader.sequence(MAX_BUSES, |_, _: usize| true)?,
         active: reader.read()?,
@@ -153,6 +161,13 @@ fn read_line<'a>(
     if line.key.target as usize >= preparation.buses
         || line.key.tap > 2
         || (index >= preparation.voices * VOICE_ROUTES
+            && (index
+                < preparation.voices * VOICE_ROUTES + preparation.buses + preparation.send_slots
+                || index
+                    >= preparation.voices * VOICE_ROUTES
+                        + preparation.buses
+                        + preparation.send_slots
+                        + preparation.voices * crate::dsp::chain::MAX_EFFECTS)
             && line.key.owner as usize >= preparation.buses)
         || !line.samples.len().is_multiple_of(preparation.channels)
         || !line.cursor.is_multiple_of(preparation.channels)

@@ -20,6 +20,33 @@ impl DelayLine {
         self.key = None;
     }
 
+    pub fn process(
+        &mut self,
+        memory: &mut [f32],
+        key: RouteKey,
+        delay: usize,
+        samples: &mut [f32],
+    ) {
+        if self.key != Some(key) || self.delay != delay {
+            memory[..delay].fill(0.0);
+            self.key = Some(key);
+            self.delay = delay;
+            self.cursor = 0;
+        }
+        if delay != 0 {
+            for sample in samples {
+                std::mem::swap(sample, &mut memory[self.cursor]);
+                if !memory[self.cursor].is_finite() {
+                    memory[self.cursor] = 0.0;
+                }
+                self.cursor += 1;
+                if self.cursor == delay {
+                    self.cursor = 0;
+                }
+            }
+        }
+    }
+
     pub fn mix(
         &mut self,
         memory: &mut [f32],

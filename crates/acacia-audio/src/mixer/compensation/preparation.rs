@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 pub struct CompensationPreparation {
     pub frames: u32,
     pub channels: usize,
+    pub max_frames: usize,
     pub spatial_rendered: bool,
     pub sample_rate: u32,
     pub voices: usize,
@@ -16,6 +17,7 @@ impl CompensationPreparation {
     pub(crate) fn validate(self) -> Result<(), AudioError> {
         if !(1..=crate::MAX_AUDIO_CHANNELS).contains(&self.channels)
             || self.sample_rate == 0
+            || self.max_frames == 0
             || !(1..=MAX_PHYSICAL_VOICES).contains(&self.voices)
             || !(1..=MAX_BUSES).contains(&self.buses)
             || !(super::super::topology::MAX_DYNAMIC_SENDS
@@ -25,15 +27,36 @@ impl CompensationPreparation {
         {
             return Err(invalid());
         }
-        let count = self.voices * VOICE_ROUTES + self.buses + self.send_slots;
-        let samples = (self.frames as usize)
-            .checked_mul(self.channels)
-            .and_then(|stride| stride.checked_mul(count))
-            .ok_or_else(invalid)?;
-        if samples > MAX_MEMORY_BYTES / size_of::<f32>() {
+        if self
+            .samples()
+            .is_none_or(|samples| samples > MAX_MEMORY_BYTES / size_of::<f32>())
+        {
             return Err(invalid());
         }
         Ok(())
+    }
+
+    pub(super) fn line_count(self) -> usize {
+        self.voices * VOICE_ROUTES
+            + self.buses
+            + self.send_slots
+            + (self.voices + self.buses) * crate::dsp::chain::MAX_EFFECTS
+    }
+
+    pub(super) fn samples(self) -> Option<usize> {
+        let routes = (self.frames as usize).checked_mul(self.line_count())?;
+        let history = (self.frames as usize)
+            .checked_add(self.max_frames.checked_mul(2)?)?
+            .checked_mul(self.buses)?;
+        routes.checked_add(history)?.checked_mul(self.channels)
+    }
+
+    pub(super) fn storage_bytes(self) -> u64 {
+        self.samples().expect("validated preparation") as u64 * size_of::<f32>() as u64
+            + self.line_count() as u64 * size_of::<DelayLine>() as u64
+            + (self.voices + self.buses) as u64 * size_of::<ChainTiming>() as u64
+            + size_of::<LatencyCompensation>() as u64
+            + crate::memory::arc_storage_bytes::<CompensationMeter>() as u64
     }
 
     pub(crate) fn build(
@@ -41,14 +64,11 @@ impl CompensationPreparation {
         memory: &crate::AudioMemory,
     ) -> Result<Box<LatencyCompensation>, AudioError> {
         self.validate()?;
-        let count = self.voices * VOICE_ROUTES + self.buses + self.send_slots;
+        let count = self.line_count();
         let stride = self.frames as usize * self.channels;
-        let samples = stride * count;
+        let samples = self.samples().expect("validated preparation");
         let meter_bytes = crate::memory::arc_storage_bytes::<CompensationMeter>() as u64;
-        let bytes = samples as u64 * size_of::<f32>() as u64
-            + count as u64 * size_of::<DelayLine>() as u64
-            + size_of::<LatencyCompensation>() as u64
-            + meter_bytes;
+        let bytes = self.storage_bytes();
         let mut storage = memory.reserve(crate::AudioMemoryCategory::Dsp, bytes)?;
         let meter_storage = storage.split(meter_bytes);
         let mut memory = Vec::new();
@@ -63,6 +83,9 @@ impl CompensationPreparation {
             memory: memory.into_boxed_slice(),
             lines: (0..count).map(|_| DelayLine::default()).collect(),
             channels: self.channels,
+            max_frames: self.max_frames,
+            timings: vec![ChainTiming::default(); self.voices + self.buses].into_boxed_slice(),
+            key_history: std::array::from_fn(|_| KeyHistory::default()),
             spatial_rendered: self.spatial_rendered,
             sample_rate: self.sample_rate,
             stride,
@@ -88,6 +111,7 @@ impl LatencyCompensation {
         CompensationPreparation {
             frames: self.meter.budget,
             channels: self.channels,
+            max_frames: self.max_frames,
             spatial_rendered: self.spatial_rendered,
             sample_rate: self.sample_rate,
             voices: self.voice_count,

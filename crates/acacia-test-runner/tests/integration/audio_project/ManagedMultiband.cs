@@ -25,7 +25,8 @@ internal static class ManagedMultiband
                 for (int i = 480; i < delayed.Length; i++)
                     Expect.Near(reference[i - 480], delayed[i], 0.00001);
             }
-            foreach (bool bus in new[] { false, true }) ExternalDetector(test, bus);
+            foreach (bool compensated in new[] { false, true })
+                foreach (bool bus in new[] { false, true }) ExternalDetector(test, bus, compensated);
             test.Observe("multiband_lookahead", new Dictionary<string, object?> {
                 ["latency_frames"] = 240,
                 ["voice_and_bus_match_delayed_program"] = true,
@@ -34,7 +35,7 @@ internal static class ManagedMultiband
         finally { if (background.IsValid) background.Resume(); }
     }
 
-    private static void ExternalDetector(TestContext test, bool onBus)
+    private static void ExternalDetector(TestContext test, bool onBus, bool compensated)
     {
         var signal = new float[8192];
         for (int frame = 0; frame < signal.Length / 2; frame++) {
@@ -53,7 +54,9 @@ internal static class ManagedMultiband
         AudioEffect? installed = null;
         int blockFrames = PreparedFrames(program, onBus ? programBus : null);
         ulong latency = (ulong)blockFrames + 48;
+        uint previousBudget = AudioMixer.LatencyCompensation.BudgetFrames;
         try {
+            AudioMixer.SetLatencyCompensation(compensated ? checked((uint)latency + 512u) : 0);
             List<AudioEffectParameter> parameters = [new((int)AudioMultibandDynamicsParam.LookaheadMs, 1f)];
             for (int band = 0; band < 3; band++) {
                 parameters.Add(new(2 + band * 7, -24f));
@@ -70,6 +73,8 @@ internal static class ManagedMultiband
             Expect.Equal<AudioBusId?>(AudioBusId.Sfx, effect.Sidechain);
             Audio.Render(4096);
             Expect.Equal(latency, effect.LatencyFrames);
+            Expect.Equal(compensated ? AudioLatencyCompensationState.Active : AudioLatencyCompensationState.Disabled,
+                AudioMixer.LatencyCompensation.State);
             double compressed = ProgramEnergy(programBus.Id);
             key.Volume = 0f;
             Audio.Render(4096);
@@ -93,12 +98,13 @@ internal static class ManagedMultiband
             Expect.True(rejected);
             Expect.Equal<AudioBusId?>(AudioBusId.Sfx, effect.Sidechain);
             test.Observe("multiband_external_detector", new Dictionary<string, object?> {
-                ["bus_effect"] = onBus, ["compressed_energy"] = compressed,
+                ["bus_effect"] = onBus, ["compensated"] = compensated, ["compressed_energy"] = compressed,
                 ["silent_key_energy"] = silentKey, ["latency_frames"] = latency, ["prepared_block_frames"] = blockFrames,
                 ["preset_route"] = true, ["live_route"] = true, ["inspection_route"] = true,
             });
         }
         finally {
+            AudioMixer.SetLatencyCompensation(previousBudget);
             if (onBus || program.IsValid) installed?.Remove();
             if (program.IsValid) program.Stop();
             if (key.IsValid) key.Stop();

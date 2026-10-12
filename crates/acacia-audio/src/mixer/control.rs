@@ -14,6 +14,7 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub(crate) struct RenderResources {
     pub meters: Arc<super::prepared_meters::PreparedMeters>,
+    pub physical_voices: usize,
     pub limits: RenderLimits,
     pub sample_rate: u32,
     pub mix_layout: Arc<crate::mixer::prepared_layout::PreparedLayout>,
@@ -96,7 +97,6 @@ pub struct AudioMixer {
     #[cfg(feature = "convolution")]
     pending_impulses: std::collections::BTreeMap<(u32, usize), impulse_response::PendingImpulse>,
     snapshots: super::snapshots::Snapshots,
-    physical_voices: usize,
     compensation: Option<Arc<super::compensation::CompensationMeter>>,
     clock: Arc<crate::DspClock>,
     buses: DspBuffer<BusInfo>,
@@ -138,6 +138,7 @@ impl AudioMixer {
                 let mix_layout =
                     super::prepared_layout::PreparedLayout::from_config(config, &state.memory())?;
                 RenderResources {
+                    physical_voices: config.physical_voices.clamp(1, 256) as usize,
                     meters: super::prepared_meters::PreparedMeters::new(
                         (0..layout.routes.len()).map(|_| BusMeter::new(&state.memory())),
                         &state.memory(),
@@ -224,7 +225,6 @@ impl AudioMixer {
             #[cfg(feature = "convolution")]
             pending_impulses: Default::default(),
             snapshots: super::snapshots::Snapshots::new(state.memory()),
-            physical_voices: config.physical_voices as usize,
             compensation: None,
             clock: state.clock_handle(),
             buses,

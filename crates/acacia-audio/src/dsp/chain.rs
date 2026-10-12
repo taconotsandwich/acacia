@@ -76,6 +76,7 @@ impl EffectChain {
         meters: Option<&[EffectMeter; MAX_EFFECTS]>,
         modulation: Option<&crate::voice::modulation::block::ModulationBlock>,
         sidechains: impl Fn(crate::BusId) -> Option<super::DspSidechain<'a>>,
+        mut compensation: Option<crate::mixer::compensation::ChainCompensation<'_>>,
     ) {
         for &index in self.order.slots() {
             let bypass = self.bypass[index];
@@ -83,11 +84,22 @@ impl EffectChain {
                 let window = meters.map_or(0, |meters| meters[index].cost.window());
                 let stopwatch = Stopwatch::start();
                 if !bypass {
+                    if let Some(compensation) = &mut compensation {
+                        let samples = block
+                            .frames
+                            .saturating_mul(block.channels)
+                            .min(buffer.len());
+                        compensation.delay(index, &mut buffer[..samples]);
+                    }
+                    let sidechain = compensation
+                        .as_ref()
+                        .and_then(|value| value.input(index))
+                        .or_else(|| effect.processor.sidechain().and_then(&sidechains));
                     effect.process(
                         buffer,
                         block,
                         modulation.map(|modulation| (index, modulation)),
-                        effect.processor.sidechain().and_then(&sidechains),
+                        sidechain,
                     );
                 }
                 if let Some(meters) = meters {

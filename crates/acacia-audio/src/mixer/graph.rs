@@ -184,6 +184,13 @@ impl BusGraph {
             if paused {
                 self.buses[index].mix_buffer[..samples].fill(0.0);
                 self.buses[index].observe(samples, channels, rate, start_sample);
+                if let Some(compensation) = compensation.as_deref_mut() {
+                    compensation.record_key(
+                        index,
+                        &self.buses[index].mix_buffer[..samples],
+                        start_sample,
+                    );
+                }
                 self.profile.bus(index, stopwatch.elapsed());
                 continue;
             }
@@ -245,6 +252,9 @@ impl BusGraph {
                                 .map(|bus| bus.sidechain_levels.input(start_sample))
                         }
                     },
+                    compensation
+                        .as_deref_mut()
+                        .and_then(|value| value.bus_chain(index, start_sample)),
                 );
             }
             self.route_sends(
@@ -292,6 +302,9 @@ impl BusGraph {
                     }
                 }
                 bus.observe(samples, channels, rate, start_sample);
+                if let Some(compensation) = compensation.as_deref_mut() {
+                    compensation.record_key(index, &bus.mix_buffer[..samples], start_sample);
+                }
             }
             self.route_sends(
                 index,

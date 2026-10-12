@@ -36,10 +36,10 @@ fn source_frame_limit(voice: &ActiveVoice, frames: usize) -> usize {
     stop.into_iter().chain(transition).fold(frames, usize::min)
 }
 
-#[derive(Clone, Copy)]
 struct VoiceRenderContext<'a> {
     listener: &'a ListenerSet,
     buses: &'a [crate::mixer::bus::Bus],
+    compensation: Option<crate::mixer::compensation::ChainCompensation<'a>>,
 }
 
 #[derive(Clone, Copy)]
@@ -263,6 +263,14 @@ impl MixerEngine {
                     VoiceRenderContext {
                         listener: &listener,
                         buses,
+                        compensation: voice.physical_slot.and_then(|slot| {
+                            self.compensation.as_deref_mut()?.chain(
+                                slot,
+                                voice.id.0,
+                                voice.routing_epoch,
+                                dispatch_sample,
+                            )
+                        }),
                     },
                     speed_of_sound,
                     scratch,
@@ -544,6 +552,7 @@ fn process_voice(
                     .find(|bus| bus.id == key)
                     .map(|bus| bus.sidechain_levels.input(shape.dsp_sample))
             },
+            context.compensation,
         );
     }
     scratch.processed.resize(shape.sample_count, 0.0);

@@ -329,6 +329,7 @@ impl MixerEngine {
         &self,
     ) -> Result<crate::mixer::control::RenderResources, crate::AudioError> {
         Ok(crate::mixer::control::RenderResources {
+            physical_voices: self.spatial_voices.len(),
             meters: super::prepared_meters::PreparedMeters::new(
                 self.graph
                     .buses

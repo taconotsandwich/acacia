@@ -10,6 +10,7 @@ pub struct DspSidechain<'a> {
     end: u64,
     start: u64,
     delay: usize,
+    origin_delay: usize,
 }
 
 impl<'a> DspSidechain<'a> {
@@ -28,6 +29,7 @@ impl<'a> DspSidechain<'a> {
             end: (samples.len() / channels) as u64,
             start: 0,
             delay: 0,
+            origin_delay: 0,
         })
     }
 
@@ -45,6 +47,7 @@ impl<'a> DspSidechain<'a> {
             .start
             .checked_add(index as u64)?
             .checked_sub(self.delay as u64)?;
+        let sample = sample.checked_sub(self.origin_delay as u64)?;
         if sample < self.first || sample >= self.end || self.channels == 0 {
             return None;
         }
@@ -63,6 +66,13 @@ impl<'a> DspSidechain<'a> {
         }
     }
 
+    pub(crate) fn delayed_origin(self, frames: usize) -> Self {
+        Self {
+            origin_delay: frames,
+            ..self
+        }
+    }
+
     pub(crate) fn history(
         samples: &'a [f32],
         channels: usize,
@@ -77,6 +87,7 @@ impl<'a> DspSidechain<'a> {
             end: range.end,
             start,
             delay,
+            origin_delay: 0,
         }
     }
 }

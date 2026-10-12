@@ -5,6 +5,7 @@ fn compensation_snapshot_rejects_invalid_delay_dimensions_and_cursors() {
     let mut value = CompensationPreparation {
         frames: 8,
         channels: 2,
+        max_frames: 64,
         spatial_rendered: true,
         sample_rate: 48000,
         voices: 1,
@@ -37,7 +38,11 @@ fn compensation_snapshot_rejects_invalid_delay_dimensions_and_cursors() {
     assert_eq!(restored.memory, value.memory);
     assert_eq!(restored.lines[0].cursor, 6);
     assert_eq!(restored.meter.read(), value.meter.read());
-    type Saved = State<Vec<Option<Line<Vec<f32>>>>, Vec<usize>>;
+    type Saved = State<
+        Vec<Option<Line<Vec<f32>>>>,
+        Vec<usize>,
+        Vec<Option<super::super::detector_snapshot::TestHistory>>,
+    >;
     for mutation in 0..9 {
         let (magic, mut saved): ([u8; 4], Saved) = postcard::from_bytes(&bytes).unwrap();
         match mutation {

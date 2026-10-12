@@ -7,9 +7,15 @@ use crate::{AudioError, BusId, SendTap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+mod detector;
+mod detector_plan;
+mod detector_snapshot;
 #[cfg(test)]
 #[path = "../tests/mixer/compensation_memory.rs"]
 mod memory_tests;
+pub(crate) use detector::ChainCompensation;
+use detector::KeyHistory;
+use detector_plan::ChainTiming;
 mod preparation;
 mod snapshot;
 pub use preparation::CompensationPreparation;
@@ -96,6 +102,9 @@ pub struct LatencyCompensation {
     memory: Box<[f32]>,
     lines: Box<[DelayLine]>,
     channels: usize,
+    max_frames: usize,
+    timings: Box<[ChainTiming]>,
+    key_history: [KeyHistory; MAX_BUSES],
     spatial_rendered: bool,
     sample_rate: u32,
     stride: usize,
@@ -114,6 +123,7 @@ impl LatencyCompensation {
     pub(crate) fn new(
         frames: u32,
         speakers: &crate::SpeakerLayout,
+        max_frames: usize,
         sample_rate: u32,
         voices: usize,
         layout: &GraphLayout,
@@ -122,6 +132,7 @@ impl LatencyCompensation {
         CompensationPreparation {
             frames,
             channels: speakers.channels(),
+            max_frames,
             spatial_rendered: speakers.speakers().is_some(),
             sample_rate,
             voices: voices.clamp(1, MAX_PHYSICAL_VOICES),
@@ -139,6 +150,9 @@ impl LatencyCompensation {
     }
 
     pub(crate) fn reset(&mut self) {
+        for history in &mut self.key_history {
+            history.range = 0..0;
+        }
         for line in &mut self.lines {
             line.reset();
         }
@@ -169,6 +183,7 @@ impl LatencyCompensation {
         }
         if self.channels != channels
             || self.sample_rate != rate
+            || self.max_frames != graph.limits.max_frames
             || self.bus_count != graph.buses.len()
             || self.send_count != graph.layout.sends.len()
             || voices.slots().iter().flatten().any(|voice| {
@@ -200,19 +215,8 @@ impl LatencyCompensation {
                 self.lines[self.voice_count * VOICE_ROUTES + self.bus_count + slot].reset();
             }
         }
-        for &index in graph.layout.order[..self.bus_count].iter().rev() {
-            let index = index as usize;
-            let route = graph.layout.routes[index];
-            let mut downstream = route.parent.map_or(0, |parent| self.path[parent as usize]);
-            for send in graph.layout.sends.iter().flatten() {
-                if send.source as usize == index && send.level > 0.0 {
-                    downstream = downstream.max(self.path[send.target as usize]);
-                }
-            }
-            self.downstream[index] = downstream;
-            self.path[index] =
-                downstream.saturating_add(graph.buses[index].effects.latency_frames());
-        }
+        self.plan_detectors(graph, voices);
+        self.plan_paths(graph, voices);
         let mut required = self.path[..self.bus_count]
             .iter()
             .copied()
@@ -224,7 +228,7 @@ impl LatencyCompensation {
             .flatten()
             .filter(|voice| voice.physical_slot.is_some())
         {
-            let latency = self.voice_latency(voice);
+            let latency = self.compensated_voice_latency(voice);
             let bus = graph.layout.index(voice.bus).unwrap_or(0);
             required = required.max(latency.saturating_add(self.path[bus]));
             for send in voice.all_sends() {
@@ -265,7 +269,7 @@ impl LatencyCompensation {
         if !self.active {
             return 0;
         }
-        let latency = self.voice_latency(voice);
+        let latency = self.compensated_voice_latency(voice);
         let delay = |bus: BusId| {
             let index = layout.index(bus).unwrap_or(0);
             (self.meter.budget as usize).saturating_sub(latency.saturating_add(self.path[index]))
@@ -274,6 +278,7 @@ impl LatencyCompensation {
             .all_sends()
             .map(|send| delay(send.bus))
             .fold(delay(voice.bus), usize::max)
+            .saturating_add(latency.saturating_sub(self.voice_latency(voice)))
     }
 
     pub(crate) fn mix_voice(
@@ -284,8 +289,10 @@ impl LatencyCompensation {
         bus: usize,
         buffers: MixBuffers<'_>,
     ) {
-        let delay = (self.meter.budget as usize)
-            .saturating_sub(self.voice_latency(voice).saturating_add(self.path[bus]));
+        let delay = (self.meter.budget as usize).saturating_sub(
+            self.compensated_voice_latency(voice)
+                .saturating_add(self.path[bus]),
+        );
         let tap = voice
             .route_send(route.wrapping_sub(1))
             .map_or(0, |send| if send.tap == SendTap::PreFader { 1 } else { 2 });
