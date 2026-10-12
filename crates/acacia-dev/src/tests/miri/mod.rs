@@ -55,3 +55,13 @@ fn miri_runs_without_a_compiler_wrapper() {
     let envs = command.get_envs().collect::<Vec<_>>();
     assert!(envs.contains(&(OsStr::new("RUSTC_WRAPPER"), None)));
 }
+
+#[test]
+fn miri_builds_without_the_dev_opt_level() {
+    let command = cargo_command(Path::new("/workspace"), &test_args());
+    let envs = command.get_envs().collect::<Vec<_>>();
+    assert!(envs.contains(&(
+        OsStr::new("CARGO_PROFILE_DEV_OPT_LEVEL"),
+        Some(OsStr::new("0"))
+    )));
+}

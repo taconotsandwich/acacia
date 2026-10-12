@@ -143,7 +143,10 @@ fn cargo_command(root: &Path, args: &[String]) -> Command {
         .env_remove("RUSTUP_TOOLCHAIN")
         // Miri cannot run under a compiler wrapper such as the image's
         // sccache; it ignores one with a warning.
-        .env_remove("RUSTC_WRAPPER");
+        .env_remove("RUSTC_WRAPPER")
+        // Miri ignores the dev profile's opt-level with a warning; native
+        // builds keep it.
+        .env("CARGO_PROFILE_DEV_OPT_LEVEL", "0");
     command
 }
 
