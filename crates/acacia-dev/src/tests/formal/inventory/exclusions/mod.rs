@@ -17,6 +17,7 @@ fn target() -> InventoryTarget {
         kind: InventoryKind::CustomBuild,
         required_features: BTreeSet::new(),
         source_feature_gate: None,
+        modules: BTreeMap::new(),
         module_feature_gates: BTreeMap::new(),
         tested_by_default: false,
         benched_by_default: false,

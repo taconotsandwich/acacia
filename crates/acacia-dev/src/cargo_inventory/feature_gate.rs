@@ -27,6 +27,9 @@ pub(crate) enum FeaturePredicate {
 
 pub(super) struct ParsedSourceFeatureGate {
     pub(super) predicate: Option<FeaturePredicate>,
+    /// The root's top-level `mod` items whose outer `cfg`s project, by
+    /// name, with their feature predicates.
+    pub(super) modules: BTreeMap<String, Option<FeaturePredicate>>,
     #[cfg(test)]
     pub(super) has_crate_cfg: bool,
 }
@@ -37,27 +40,37 @@ impl FeaturePredicate {
         available_features: &BTreeSet<String>,
     ) -> Result<ParsedSourceFeatureGate, String> {
         let file = parse_source(path)?;
+        let modules = file
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Mod(module) => {
+                    let outer = module.attrs.iter().filter(|attribute| !is_inner(attribute));
+                    // What cannot be projected is left out, as never built.
+                    let gate = attribute_gate(outer, path, "module").ok()?;
+                    Some((module.ident.unraw().to_string(), gate))
+                }
+                _ => None,
+            })
+            .collect();
         let inner = file.attrs.iter().filter(|attribute| is_inner(attribute));
         #[cfg(test)]
         let has_crate_cfg = inner
             .clone()
             .any(|attribute| attribute.path().is_ident("cfg"));
-        let Some(predicate) = attribute_gate(inner, path, "crate-level")? else {
-            return Ok(ParsedSourceFeatureGate {
-                predicate: None,
-                #[cfg(test)]
-                has_crate_cfg,
-            });
-        };
-        let unknown = undeclared_features(&predicate, available_features);
-        if !unknown.is_empty() {
-            return Err(format!(
-                "Cargo target source {} references undeclared package features {unknown:?}",
-                path.display()
-            ));
+        let predicate = attribute_gate(inner, path, "crate-level")?;
+        if let Some(predicate) = &predicate {
+            let unknown = undeclared_features(predicate, available_features);
+            if !unknown.is_empty() {
+                return Err(format!(
+                    "Cargo target source {} references undeclared package features {unknown:?}",
+                    path.display()
+                ));
+            }
         }
         Ok(ParsedSourceFeatureGate {
-            predicate: Some(predicate),
+            predicate,
+            modules,
             #[cfg(test)]
             has_crate_cfg,
         })

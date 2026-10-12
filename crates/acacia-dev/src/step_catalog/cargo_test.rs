@@ -156,26 +156,39 @@ fn classify(
 }
 
 /// The gated modules of the integration targets a step executes that it
-/// runs, as (target, module). A filter that selects a module the enabled
-/// features compile out is an error.
+/// runs, as (target, module). A filter that names a module by its path,
+/// `m::...`, is an error when the enabled features compile out a target's
+/// module `m` and no other executed target builds one.
 fn reached_modules(
     package: &InventoryPackage,
     targets: &BTreeSet<ExecutingTarget>,
     selection: &CommandSelection<'_>,
     enabled: &BTreeSet<String>,
 ) -> Result<BTreeSet<(String, String)>, Vec<String>> {
-    let executed = package.targets.iter().filter(|metadata| {
-        targets
-            .iter()
-            .any(|target| target_matches(target, metadata))
-    });
+    let executed = package
+        .targets
+        .iter()
+        .filter(|metadata| {
+            targets
+                .iter()
+                .any(|target| target_matches(target, metadata))
+        })
+        .collect::<Vec<_>>();
+    let built = |name: &str| {
+        executed.iter().any(|target| {
+            target
+                .modules
+                .get(name)
+                .is_some_and(|gate| gate.as_ref().is_none_or(|gate| gate.matches(enabled)))
+        })
+    };
     let mut modules = BTreeSet::new();
     let mut errors = Vec::new();
-    for target in executed {
+    for target in &executed {
         for (name, module) in &target.module_feature_gates {
             if reaches_module(selection, enabled, module) {
                 modules.insert((target.name.clone(), name.clone()));
-            } else if !module.predicate.matches(enabled) {
+            } else if !module.predicate.matches(enabled) && !built(name) {
                 let prefix = format!("{name}::");
                 for filter in selection
                     .filters

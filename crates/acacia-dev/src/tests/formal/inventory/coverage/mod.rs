@@ -23,6 +23,7 @@ fn target(kind: InventoryKind, doctest: bool) -> InventoryTarget {
         kind,
         required_features: BTreeSet::new(),
         source_feature_gate: None,
+        modules: BTreeMap::new(),
         module_feature_gates: BTreeMap::new(),
         tested_by_default: true,
         benched_by_default: false,

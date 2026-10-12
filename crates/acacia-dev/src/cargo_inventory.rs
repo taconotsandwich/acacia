@@ -35,6 +35,10 @@ pub(crate) struct InventoryTarget {
     pub(crate) kind: InventoryKind,
     pub(crate) required_features: BTreeSet<String>,
     pub(crate) source_feature_gate: Option<FeaturePredicate>,
+    /// The top-level modules its crate root declares, by name, with the
+    /// feature predicate of their outer `cfg`s; a module whose `cfg`s cannot
+    /// be projected is absent.
+    pub(crate) modules: BTreeMap<String, Option<FeaturePredicate>>,
     /// The feature-gated top-level modules of a libtest integration test,
     /// with their tests, by module name; empty for every other kind.
     pub(crate) module_feature_gates: BTreeMap<String, GatedModule>,
@@ -475,6 +479,7 @@ fn inventory_target(
         kind,
         required_features: target.required_features.iter().cloned().collect(),
         source_feature_gate: source_gate.predicate,
+        modules: source_gate.modules,
         module_feature_gates,
         tested_by_default: target.test,
         benched_by_default,

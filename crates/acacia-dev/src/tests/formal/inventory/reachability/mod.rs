@@ -24,6 +24,7 @@ fn target(kind: InventoryKind) -> InventoryTarget {
         kind,
         required_features: BTreeSet::from(["gated".to_owned()]),
         source_feature_gate: None,
+        modules: BTreeMap::new(),
         module_feature_gates: BTreeMap::new(),
         tested_by_default: true,
         benched_by_default: false,
