@@ -1,4 +1,6 @@
-coverage-ignore := '(bindings/output/|crates/acacia-bindgen/|-derive/|/tests?/)'
+# llvm-cov matches absolute paths, so the pattern starts at this checkout; a
+# checkout under a test/ directory would otherwise ignore every file.
+coverage-ignore := '^' + replace_regex(justfile_directory(), '[\\.+*?()|\[\]{}^$]', '\$0') + '(/.*)?(bindings/output/|crates/acacia-bindgen/|-derive/|/tests?/)'
 
 # Collect the default Rust and C# reports.
 coverage: coverage-rust coverage-dotnet
@@ -54,4 +56,4 @@ coverage-dotnet:
 
 [private]
 _coverage-report *args:
-    @CARGO_TARGET_DIR="$PWD/target/coverage" cargo llvm-cov report --failure-mode all --ignore-filename-regex '{{coverage-ignore}}' "$@"
+    @CARGO_TARGET_DIR="$PWD/target/coverage" cargo llvm-cov report --failure-mode all --ignore-filename-regex {{ quote(coverage-ignore) }} "$@"
