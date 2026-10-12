@@ -327,7 +327,6 @@ pub fn thumbnail_camera_node(parent: AssetId, min: [f32; 3], max: [f32; 3]) -> N
         acacia_binary::Value::Float(framing.far as f64),
     );
     camera.insert("Priority".to_string(), acacia_binary::Value::Integer(100));
-    camera.insert("Enabled".to_string(), acacia_binary::Value::Boolean(true));
     camera.insert(
         "ClearMode".to_string(),
         acacia_binary::Value::String("SolidColor".to_string()),
@@ -385,7 +384,6 @@ pub fn thumbnail_light_node(parent: AssetId) -> NodeData {
         "intensity".to_string(),
         acacia_binary::Value::Float(140000.0),
     );
-    light.insert("enabled".to_string(), acacia_binary::Value::Boolean(true));
     let mut components = acacia_binary::Table::new();
     components.insert(
         "DirectionalLight3D".to_string(),
