@@ -29,6 +29,8 @@ use acacia_tween::registry::TweenRegistry;
 use acacia_tween::system::tween_system_tick;
 use glam::Vec3;
 
+mod create;
+
 const EPS: f32 = 1e-4;
 
 struct WorldGuard;
