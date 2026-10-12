@@ -264,38 +264,12 @@ impl Graph {
                 .claim_focus(event.source(), event.window(), owner?.clone(), session)?;
             return Some(Ok(()));
         }
-        if event.kind() == UiActionKind::Command {
-            let zoom = match id {
-                "graph-zoom-in" => panel.zoom * 1.2,
-                "graph-zoom-out" => panel.zoom / 1.2,
-                "graph-zoom-reset" => 1.0,
-                "graph-frame" => return Some(self.frame_selection(session)),
-                _ => return None,
-            };
-            return Some(self.zoom(session, zoom, [self.bounds[2] / 2.0, self.bounds[3] / 2.0]));
-        }
-        if event.kind() == UiActionKind::ValueChanged {
-            let UiActionPayloadData::Value(value) = event.payload()? else {
-                return None;
-            };
-            let acacia_ui_api::UiValueData::Boolean(checked) = value.data().ok()? else {
-                return None;
-            };
-            let checked = checked.get();
-            match id {
-                "graph-snap" => {
-                    session.with_services(move |services| {
-                        services.graph_surface().set_snap_enabled(checked)
-                    })?;
-                }
-                "graph-map" => {
-                    session.with_services(move |services| {
-                        services.graph_surface().set_minimap_visible(checked)
-                    })?;
-                }
-                _ => return None,
-            }
-            return Some(Ok(()));
+        if matches!(
+            event.kind(),
+            UiActionKind::Command | UiActionKind::ValueChanged
+        ) {
+            let zoom = panel.zoom;
+            return self.toolbar(event, zoom, session);
         }
         let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
             return None;
@@ -549,6 +523,46 @@ impl Graph {
             }
             _ => None,
         }
+    }
+
+    fn toolbar(
+        &mut self,
+        event: &UiActionEvent,
+        zoom: f32,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        let id = event.authored_id();
+        if event.kind() == UiActionKind::Command {
+            let zoom = match id {
+                "graph-zoom-in" => zoom * 1.2,
+                "graph-zoom-out" => zoom / 1.2,
+                "graph-zoom-reset" => 1.0,
+                "graph-frame" => return Some(self.frame_selection(session)),
+                _ => return None,
+            };
+            return Some(self.zoom(session, zoom, [self.bounds[2] / 2.0, self.bounds[3] / 2.0]));
+        }
+        let UiActionPayloadData::Value(value) = event.payload()? else {
+            return None;
+        };
+        let acacia_ui_api::UiValueData::Boolean(checked) = value.data().ok()? else {
+            return None;
+        };
+        let checked = checked.get();
+        match id {
+            "graph-snap" => {
+                session.with_services(move |services| {
+                    services.graph_surface().set_snap_enabled(checked)
+                })?;
+            }
+            "graph-map" => {
+                session.with_services(move |services| {
+                    services.graph_surface().set_minimap_visible(checked)
+                })?;
+            }
+            _ => return None,
+        }
+        Some(Ok(()))
     }
 
     fn frame_selection(&mut self, session: &SessionHandle) -> Result<(), String> {
