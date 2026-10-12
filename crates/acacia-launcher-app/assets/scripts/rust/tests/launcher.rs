@@ -123,6 +123,21 @@ impl Fixture {
         }
     }
 
+    fn reload_document(&mut self) {
+        let handle = self
+            .app
+            .world
+            .get_component::<UICanvas>(self.canvas)
+            .unwrap()
+            .document
+            .clone();
+        assert!(handle.reload_with(document()));
+        self.app
+            .world
+            .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
+        self.settle();
+    }
+
     fn element(&self, id: &str) -> acacia_ui_api::UiElementId {
         self.app
             .world
@@ -319,19 +334,7 @@ fn folder_picker_result_updates_the_authored_form_and_survives_document_reload()
         .resource_mut::<LauncherState>()
         .folder_result(FolderTarget::External, Some(external.clone()));
     fixture.settle();
-    let handle = fixture
-        .app
-        .world
-        .get_component::<UICanvas>(fixture.canvas)
-        .unwrap()
-        .document
-        .clone();
-    assert!(handle.reload_with(document()));
-    fixture
-        .app
-        .world
-        .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
-    fixture.settle();
+    fixture.reload_document();
     let store = fixture.app.world.resource::<UiDocumentStore>();
     assert_eq!(
         acacia_ui::presentation_text(

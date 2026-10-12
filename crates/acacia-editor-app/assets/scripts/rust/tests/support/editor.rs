@@ -36,6 +36,15 @@ pub fn load_document(markup: &str) -> acacia_ui::CompiledUiDocument {
         .unwrap()
 }
 
+/// The editor document with one visible text changed, so a reload replaces the
+/// mounted document instead of repeating it.
+pub fn edited_document() -> acacia_ui::CompiledUiDocument {
+    load_document(
+        &include_str!("../../../../ui/editor.html")
+            .replace("Drop panels here", "Drop panels there"),
+    )
+}
+
 pub fn fixture() -> (App, SessionThread, acacia_core::Entity) {
     let thread = SessionThread::spawn(|| {
         let (_, mut session) = empty_editor().unwrap();
