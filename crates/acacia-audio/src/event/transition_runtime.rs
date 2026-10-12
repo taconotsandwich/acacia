@@ -55,13 +55,27 @@ impl PendingTransition {
         }
     }
 
-    pub fn source_voices_mut(&mut self) -> Vec<&mut EventVoice> {
-        let mut voices: Vec<_> = self.old.iter_mut().collect();
-        voices.extend(self.instrument_voice.iter_mut());
-        if let Some(previous) = &mut self.previous {
-            voices.extend(previous.source_voices_mut());
-        }
-        voices
+    pub fn source_voices_mut(&mut self) -> impl Iterator<Item = &mut EventVoice> {
+        let mut pending = Some(self);
+        let mut voices = None;
+        std::iter::from_fn(move || {
+            loop {
+                if let Some(voice) = voices.as_mut().and_then(Iterator::next) {
+                    return Some(voice);
+                }
+                let request = pending.take()?;
+                voices = Some(
+                    request
+                        .old
+                        .iter_mut()
+                        .chain(request.instrument_voice.iter_mut()),
+                );
+                pending = request
+                    .previous
+                    .as_deref_mut()
+                    .map(|previous| &mut **previous);
+            }
+        })
     }
 
     fn retained_voice_count(&self) -> usize {
@@ -368,7 +382,11 @@ impl AudioEvents {
                 }
                 Ok((clip.as_ref(), voice_options))
             })?;
-        let old: Vec<_> = instance.voices.iter().map(|voice| voice.id).collect();
+        let old = crate::memory::buffer::DspBuffer::try_from_fn(
+            instance.voices.len(),
+            &self.memory,
+            |index| Ok(instance.voices[index].id),
+        )?;
         let sample = beat.clock_sample();
         let ducking = instance
             .ducking_envelope(sample)

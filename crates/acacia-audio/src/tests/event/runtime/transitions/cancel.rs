@@ -35,7 +35,8 @@ fn cancelling_before_preparation_or_before_install_keeps_original_voices_and_slo
             h.tick();
         }
         assert!(h.events.cancel_transition(id).unwrap());
-        h.tick();
+        let operations = crate::test_allocation::measure_memory_operations(|| h.tick());
+        assert_eq!(operations.allocations, 0);
         assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
         assert_eq!(
             h.events

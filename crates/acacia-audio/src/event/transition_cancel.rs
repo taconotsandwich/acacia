@@ -85,14 +85,13 @@ impl AudioEvents {
             if progress.read().0 == TransitionPhase::Preparing && superseding {
                 return true;
             }
-            let old: Vec<_> = prepared.old.iter().map(|voice| voice.id).collect();
-            let replacements: Vec<_> = instance
+            let old = prepared.old.iter().map(|voice| voice.id);
+            let replacements = instance
                 .voices
                 .iter()
                 .chain(prepared.instrument_voice.iter())
-                .map(|voice| voice.id)
-                .collect();
-            match audio.cancel_event_group(&old, &replacements, progress) {
+                .map(|voice| voice.id);
+            match audio.cancel_event_group(old, replacements, progress) {
                 Ok(true) => {}
                 Ok(false) => {
                     request.cancel_requested = false;
@@ -135,14 +134,13 @@ pub(super) fn cancel_predecessor(
         return Ok(false);
     }
     let progress = previous.progress.as_ref().expect("prepared predecessor");
-    let old: Vec<_> = previous.old.iter().map(|voice| voice.id).collect();
-    let replacements: Vec<_> = instance
+    let old = previous.old.iter().map(|voice| voice.id);
+    let replacements = instance
         .voices
         .iter()
         .chain(previous.instrument_voice.iter())
-        .map(|voice| voice.id)
-        .collect();
-    if !audio.cancel_event_group(&old, &replacements, progress)? {
+        .map(|voice| voice.id);
+    if !audio.cancel_event_group(old, replacements, progress)? {
         return Ok(false);
     }
     instance.voices = std::mem::take(&mut previous.old);

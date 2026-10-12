@@ -4,8 +4,8 @@ use std::sync::Arc;
 impl AudioState {
     pub(crate) fn cancel_event_group(
         &mut self,
-        old: &[VoiceId],
-        replacements: &[VoiceId],
+        old: impl Iterator<Item = VoiceId> + Clone,
+        replacements: impl Iterator<Item = VoiceId> + Clone,
         progress: &crate::event::transition_status::TransitionProgress,
     ) -> Result<bool, AudioError> {
         if !matches!(
@@ -17,18 +17,18 @@ impl AudioState {
             return Ok(false);
         }
         let mut restoring = 0;
-        for id in old {
+        for id in old.clone() {
             if self
                 .voice_pool
                 .virtual_voices
                 .iter()
-                .any(|voice| voice.id == *id && voice.state != VoiceState::Inactive)
+                .any(|voice| voice.id == id && voice.state != VoiceState::Inactive)
             {
                 continue;
             }
             let Some(tracked) = self
                 .tracked_voices
-                .get(id)
+                .get(&id)
                 .filter(|tracked| !tracked.monitor.read().state.is_terminal())
             else {
                 continue;
@@ -42,7 +42,9 @@ impl AudioState {
             .voice_pool
             .virtual_voices
             .iter()
-            .filter(|voice| replacements.contains(&voice.id) && voice.state != VoiceState::Inactive)
+            .filter(|voice| {
+                replacements.clone().any(|id| id == voice.id) && voice.state != VoiceState::Inactive
+            })
             .count();
         if self.voice_pool.virtual_count().saturating_sub(releasing) + restoring
             > self.voice_pool.max_virtual_voices
@@ -57,20 +59,20 @@ impl AudioState {
             return Ok(false);
         }
         for id in replacements {
-            self.voice_pool.free(*id);
+            self.voice_pool.free(id);
         }
         for id in old {
             if self
                 .voice_pool
                 .virtual_voices
                 .iter()
-                .any(|voice| voice.id == *id && voice.state != VoiceState::Inactive)
+                .any(|voice| voice.id == id && voice.state != VoiceState::Inactive)
             {
                 continue;
             }
             if let Some(tracked) = self
                 .tracked_voices
-                .get_mut(id)
+                .get_mut(&id)
                 .filter(|tracked| !tracked.monitor.read().state.is_terminal())
                 && let Some(source) = tracked
                     .transition_source
