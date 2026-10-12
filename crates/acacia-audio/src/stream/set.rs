@@ -173,7 +173,7 @@ impl StreamSet {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "wav"))]
     pub(crate) fn is_empty(&self) -> bool {
         self.slots.iter().all(Option::is_none)
     }

@@ -224,11 +224,6 @@ impl MixerEngine {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn render_limits(&self) -> RenderLimits {
-        self.render_limits
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
     pub fn diagnostics(&self) -> crate::AudioDiagnosticsSnapshot {
         self.diagnostics.snapshot()
     }

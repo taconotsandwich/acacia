@@ -101,7 +101,7 @@ impl VoiceTable {
         self.len = 0;
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(any(all(test, feature = "dimension-3d"), feature = "test-support"))]
     pub fn iter(&self) -> impl Iterator<Item = &ActiveVoice> {
         self.slots.iter().filter_map(Option::as_ref)
     }

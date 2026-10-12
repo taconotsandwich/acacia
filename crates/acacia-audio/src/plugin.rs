@@ -27,7 +27,7 @@ use crate::node_descriptors::{
     register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
 };
 use crate::output::OutputLifetime;
-#[cfg(test)]
+#[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::state::RuntimeAudioCommand;
 use crate::state::{AudioClock, AudioRuntimeControl, AudioState};
 #[cfg(feature = "opus")]

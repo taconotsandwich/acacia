@@ -1,18 +1,20 @@
 use crate::*;
-use std::sync::{
-    atomic::{AtomicUsize, Ordering},
-    Arc,
-};
+#[cfg(feature = "dimension-3d")]
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
+#[cfg(feature = "dimension-3d")]
 struct Echo {
     delay: f32,
     drops: Arc<AtomicUsize>,
 }
+#[cfg(feature = "dimension-3d")]
 impl Drop for Echo {
     fn drop(&mut self) {
         self.drops.fetch_add(1, Ordering::Relaxed);
     }
 }
+#[cfg(feature = "dimension-3d")]
 impl HrtfSpatializer for Echo {
     fn set_direction(&mut self, _: f32, _: f32) {}
     fn process(&mut self, input: [f32; 2]) -> [f32; 2] {
