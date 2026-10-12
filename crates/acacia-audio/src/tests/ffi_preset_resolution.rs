@@ -210,6 +210,8 @@ fn empty_effect() -> FfiAudioEffectPreset {
         impulse_length: 0,
         kind: 0,
         bypass: 0,
+        has_sidechain: 0,
+        sidechain: 0,
     }
 }
 

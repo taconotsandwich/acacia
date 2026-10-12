@@ -153,23 +153,25 @@ fn replay_sidechain_history_is_admitted_and_retains_its_memory_owner() {
     let memory = AudioMemory::default();
     let recorded = RecordedSidechainHistory {
         levels: vec![0.25; 16],
+        pcm: vec![0.25; 32],
+        channels: 2,
         delay_frames: 8,
         range: 8..24,
     };
-    memory.set_limit(None, 63).unwrap();
+    memory.set_limit(None, 191).unwrap();
     assert!(matches!(
         recorded.clone().prepare(&memory),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    memory.set_limit(None, 64).unwrap();
+    memory.set_limit(None, 192).unwrap();
     let restored = recorded.prepare(&memory).unwrap();
-    assert_eq!(memory.usage(None).reserved_bytes, 64);
+    assert_eq!(memory.usage(None).reserved_bytes, 192);
     assert_eq!(restored.delayed(16), 0.25);
     assert_eq!(restored.delayed(8), 0.0);
     let observer = memory.clone();
     drop(memory);
-    assert_eq!(observer.usage(None).reserved_bytes, 64);
+    assert_eq!(observer.usage(None).reserved_bytes, 192);
     drop(restored);
     assert_eq!(observer.usage(None).reserved_bytes, 0);
 }

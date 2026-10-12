@@ -16,11 +16,15 @@ impl AudioState {
         let (limits, rate) = self.effect_format();
         PreparedPreset::new(
             preset,
-            |slot, effect| match parameters {
-                Some(parameters) => {
-                    effect.prepare_resolved(&parameters[slot], limits, rate, &self.memory())
-                }
-                None => effect.prepare(self.processors()?, limits, rate, &self.memory()),
+            |slot, effect| {
+                let effect = match parameters {
+                    Some(parameters) => {
+                        effect.prepare_resolved(&parameters[slot], limits, rate, &self.memory())
+                    }
+                    None => effect.prepare(self.processors()?, limits, rate, &self.memory()),
+                }?;
+                self.validate_effect_sidechain_key(effect.effect().sidechain())?;
+                Ok(effect)
             },
             &self.memory(),
             |modulator| modulator.validate(),

@@ -68,7 +68,7 @@ fn processor_snapshots_preserve_history_and_cached_coefficients() {
                 original.set_param(index, (min * 0.6 + max * 0.4).into());
             }
             for frames in [41, 2089, 17] {
-                original.process(&mut signal(frames, channels), frames, channels, 2200);
+                original.process(&mut signal(frames, channels), frames, channels, 2200, None);
             }
             let bytes = save(original.as_ref());
             let mut restored = config
@@ -79,8 +79,8 @@ fn processor_snapshots_preserve_history_and_cached_coefficients() {
             for (frames, rate) in [(79, 2200), (37, 1100), (1999, 1100)] {
                 let mut expected = signal(frames, channels);
                 let mut actual = expected.clone();
-                original.process(&mut expected, frames, channels, rate);
-                restored.process(&mut actual, frames, channels, rate);
+                original.process(&mut expected, frames, channels, rate, None);
+                restored.process(&mut actual, frames, channels, rate, None);
                 assert_eq!(actual, expected, "{kind:?}, {channels}, {rate}");
                 assert_eq!(restored.tail_samples(), original.tail_samples());
                 assert_eq!(restored.latency_frames(), original.latency_frames());
@@ -104,8 +104,8 @@ fn processor_snapshots_handle_pan_endpoints_and_delay_zero_without_recomputing()
         restored.restore_snapshot(&save(&pan)).unwrap();
         let mut expected = [0.75; 2];
         let mut actual = expected;
-        pan.process(&mut expected, 1, 2, 48000);
-        restored.process(&mut actual, 1, 2, 48000);
+        pan.process(&mut expected, 1, 2, 48000, None);
+        restored.process(&mut actual, 1, 2, 48000, None);
         assert_eq!(actual, expected);
     }
     let mut delay = Delay::new(2, 0, &crate::AudioMemory::default()).unwrap();
@@ -122,7 +122,7 @@ fn processor_snapshot_failures_preserve_the_destination_and_do_not_allocate_when
             .unwrap()
             .build(64, 2, 1000, &crate::AudioMemory::default())
             .unwrap();
-        effect.process(&mut signal(317, 2), 317, 2, 1000);
+        effect.process(&mut signal(317, 2), 317, 2, 1000, None);
         let bytes = save(effect.as_ref());
         let mut short = vec![0; bytes.len() - 1];
         let operations = measure_memory_operations(|| {
@@ -150,7 +150,7 @@ fn processor_snapshot_failures_preserve_the_destination_and_do_not_allocate_when
 #[test]
 fn processor_snapshot_restore_rejects_invalid_buffers_cursors_and_non_finite_state() {
     let mut delay = Delay::new(2, 1000, &crate::AudioMemory::default()).unwrap();
-    delay.process(&mut signal(301, 2), 301, 2, 1000);
+    delay.process(&mut signal(301, 2), 301, 2, 1000, None);
     let original = save(&delay);
     for fault in 0..7 {
         let mut values = [250.0f32, 0.4, 0.5];

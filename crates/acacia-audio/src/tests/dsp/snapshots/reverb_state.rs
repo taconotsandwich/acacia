@@ -9,7 +9,7 @@ fn save(effect: &Reverb) -> Vec<u8> {
 #[test]
 fn reverb_snapshot_rejects_invalid_history_without_partially_restoring() {
     let mut effect = Reverb::new(2, 1000, &crate::AudioMemory::default()).unwrap();
-    effect.process(&mut [0.5; 262], 131, 2, 1000);
+    effect.process(&mut [0.5; 262], 131, 2, 1000, None);
     let before = save(&effect);
     for fault in 0..19 {
         let (kind, mut state): (u8, ReverbState<Vec<f32>>) = postcard::from_bytes(&before).unwrap();

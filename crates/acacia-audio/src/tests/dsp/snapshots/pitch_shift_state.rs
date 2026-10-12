@@ -29,7 +29,7 @@ fn pitch_snapshots_keep_dry_delay_phase_history_and_unity_transition() {
             original.set_param(PitchShift::SEMITONES, semitones.into());
             original.set_param(PitchShift::MIX, 0.4.into());
             let frames = original.latency_frames() + 377;
-            original.process(&mut signal(frames, channels), frames, channels, 48000);
+            original.process(&mut signal(frames, channels), frames, channels, 48000, None);
             let bytes = save(&original);
             let mut restored =
                 PitchShift::new(channels, 48000, &crate::AudioMemory::default()).unwrap();
@@ -39,6 +39,7 @@ fn pitch_snapshots_keep_dry_delay_phase_history_and_unity_transition() {
                 frames + 173,
                 channels,
                 48000,
+                None,
             );
             restore(&mut restored, &bytes).unwrap();
             for (frames, shift) in [(37, 0.0f32), (2091, -13.7), (67, 24.0)] {
@@ -47,8 +48,8 @@ fn pitch_snapshots_keep_dry_delay_phase_history_and_unity_transition() {
                 let mut expected = signal(frames, channels);
                 let mut actual = expected.clone();
                 let operations = measure_memory_operations(|| {
-                    original.process(&mut expected, frames, channels, 48000);
-                    restored.process(&mut actual, frames, channels, 48000);
+                    original.process(&mut expected, frames, channels, 48000, None);
+                    restored.process(&mut actual, frames, channels, 48000, None);
                 });
                 assert_eq!(operations.allocations, 0);
                 assert_eq!(operations.deallocations, 0);
@@ -63,7 +64,7 @@ fn pitch_snapshots_keep_dry_delay_phase_history_and_unity_transition() {
 fn pitch_snapshot_rejects_corrupt_delay_and_parameters_without_changing_history() {
     let mut effect = PitchShift::new(2, 48000, &crate::AudioMemory::default()).unwrap();
     effect.set_param(PitchShift::SEMITONES, 3.7.into());
-    effect.process(&mut signal(3719, 2), 3719, 2, 48000);
+    effect.process(&mut signal(3719, 2), 3719, 2, 48000, None);
     let original = save(&effect);
     for fault in 0..7 {
         let mut state: PitchShiftState = snapshot::read(effect.kind(), &original).unwrap();

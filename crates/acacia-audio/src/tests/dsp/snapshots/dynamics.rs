@@ -22,17 +22,17 @@ fn processor_snapshots_preserve_dynamics_and_phase_instead_of_restarting_them() 
             .unwrap()
             .build(64, 2, 1000, &crate::AudioMemory::default())
             .unwrap();
-        original.process(&mut vec![0.7; 374], 187, 2, 1000);
-        original.process(&mut [0.0; 6], 3, 2, 1000);
+        original.process(&mut vec![0.7; 374], 187, 2, 1000, None);
+        original.process(&mut [0.0; 6], 3, 2, 1000, None);
         let mut restored = round_trip(original.as_ref());
         let mut restarted = round_trip(original.as_ref());
         restarted.reset();
         let mut expected = [0.005; 82];
         let mut actual = expected;
         let mut reset = expected;
-        original.process(&mut expected, 41, 2, 1000);
-        restored.process(&mut actual, 41, 2, 1000);
-        restarted.process(&mut reset, 41, 2, 1000);
+        original.process(&mut expected, 41, 2, 1000, None);
+        restored.process(&mut actual, 41, 2, 1000, None);
+        restarted.process(&mut reset, 41, 2, 1000, None);
         assert_eq!(actual, expected, "{kind:?}");
         assert_ne!(actual, reset, "{kind:?} did not exercise retained state");
     }
@@ -42,14 +42,14 @@ fn processor_snapshots_preserve_dynamics_and_phase_instead_of_restarting_them() 
 fn processor_snapshots_keep_a_bitcrusher_hold_after_a_downsample_parameter_change() {
     let mut original = Bitcrusher::new();
     original.set_param(Bitcrusher::DOWNSAMPLE, 64.0.into());
-    original.process(&mut [0.5, -0.5], 1, 2, 1000);
+    original.process(&mut [0.5, -0.5], 1, 2, 1000, None);
     original.set_param(Bitcrusher::DOWNSAMPLE, 1.0.into());
     original.set_param(Bitcrusher::BITS, 2.0.into());
     let mut restored = round_trip(&original);
     let mut actual = [0.25; 140];
     let mut expected = actual;
-    original.process(&mut expected, 70, 2, 1000);
-    restored.process(&mut actual, 70, 2, 1000);
+    original.process(&mut expected, 70, 2, 1000, None);
+    restored.process(&mut actual, 70, 2, 1000, None);
     assert_eq!(actual, expected);
     assert!(
         actual[..126]

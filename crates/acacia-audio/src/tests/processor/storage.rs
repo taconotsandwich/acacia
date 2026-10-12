@@ -84,7 +84,7 @@ fn processor_instance_uses_its_runtime_budget_before_foreign_creation() {
     runtime.set_limit(None, reserved).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(effect.set_param(3, DspValue::from(&[2; 8][..])));
-        effect.process(&mut [1.0; 32], 16, 2, 48_000);
+        effect.process(&mut [1.0; 32], 16, 2, 48_000, None);
         effect.reset();
     });
     assert_eq!(operations, MemoryOperations::default());

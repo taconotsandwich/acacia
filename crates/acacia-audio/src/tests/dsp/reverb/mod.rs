@@ -20,7 +20,7 @@ fn one_second_rt60_reaches_minus_sixty_db_in_the_target_window() {
     output[0] = 1.0;
     for block in output.chunks_mut(257) {
         let frames = block.len();
-        effect.process(block, frames, 1, SAMPLE_RATE);
+        effect.process(block, frames, 1, SAMPLE_RATE, None);
     }
 
     let peak = output.iter().copied().map(f32::abs).fold(0.0, f32::max);
@@ -56,7 +56,7 @@ fn ten_seconds_of_white_noise_remain_finite() {
             state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             *sample = (state as f32 / u32::MAX as f32) * 2.0 - 1.0;
         }
-        effect.process(&mut buffer, frames, 2, SAMPLE_RATE);
+        effect.process(&mut buffer, frames, 2, SAMPLE_RATE, None);
         assert!(buffer[..frames * 2].iter().all(|sample| sample.is_finite()));
         remaining -= frames;
     }
@@ -67,7 +67,7 @@ fn process_does_not_allocate() {
     let mut effect = Reverb::new(2, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap();
     let mut buffer = [0.25; 512];
     let operations = measure_memory_operations(|| {
-        effect.process(&mut buffer, 256, 2, SAMPLE_RATE);
+        effect.process(&mut buffer, 256, 2, SAMPLE_RATE, None);
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
@@ -80,11 +80,11 @@ fn reset_clears_the_feedback_network() {
     set(&mut effect, Reverb::MIX, 1.0);
     let mut input = vec![0.0; 10_000];
     input[0] = 1.0;
-    effect.process(&mut input, 5_000, 2, SAMPLE_RATE);
+    effect.process(&mut input, 5_000, 2, SAMPLE_RATE, None);
     effect.reset();
 
     let mut silence = [0.0; 512];
-    effect.process(&mut silence, 256, 2, SAMPLE_RATE);
+    effect.process(&mut silence, 256, 2, SAMPLE_RATE, None);
     assert_eq!(silence, [0.0; 512]);
 }
 
@@ -93,10 +93,10 @@ fn reset_clears_queued_predelay_input() {
     let mut effect = Reverb::new(1, SAMPLE_RATE, &crate::AudioMemory::default()).unwrap();
     set(&mut effect, Reverb::MIX, 1.0);
     let mut impulse = [1.0];
-    effect.process(&mut impulse, 1, 1, SAMPLE_RATE);
+    effect.process(&mut impulse, 1, 1, SAMPLE_RATE, None);
     effect.reset();
 
     let mut silence = vec![0.0; 6_000];
-    effect.process(&mut silence, 6_000, 1, SAMPLE_RATE);
+    effect.process(&mut silence, 6_000, 1, SAMPLE_RATE, None);
     assert!(silence.iter().all(|sample| *sample == 0.0));
 }

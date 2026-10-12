@@ -1,7 +1,7 @@
 use acacia_audio::ffi::*;
 use acacia_audio::{
     AudioClip, AudioConfig, AudioMixer, AudioState, BusId, DspEffect, DspEffectKind, DspParam,
-    DspValue, PlayOptions,
+    DspSidechain, DspValue, PlayOptions,
 };
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

@@ -20,6 +20,9 @@ macro_rules! with_effect {
     };
 }
 
+mod sidechain;
+pub use sidechain::*;
+
 mod parameters;
 pub(crate) use parameters::encode_parameter;
 pub use parameters::*;

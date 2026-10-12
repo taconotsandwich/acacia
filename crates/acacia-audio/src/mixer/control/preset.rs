@@ -24,12 +24,16 @@ impl AudioMixer {
         let prepared = PreparedPreset::new(
             preset,
             |_, effect| {
-                effect.prepare(
+                let effect = effect.prepare(
                     self.processors(),
                     self.resources.limits,
                     self.resources.sample_rate,
                     &self.memory,
-                )
+                )?;
+                if let Some(key) = effect.effect().sidechain() {
+                    self.bus_index(key)?;
+                }
+                Ok(effect)
             },
             &self.memory,
             |modulator| {

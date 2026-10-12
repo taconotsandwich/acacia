@@ -38,6 +38,7 @@ fn processed(config: &DspEffectConfig) -> PreparedEffect {
             dsp_sample: 19,
         },
         None,
+        None,
     );
     assert!(effect.processed);
     effect
@@ -157,6 +158,7 @@ fn command_capture_keeps_a_delay_tail_when_a_processed_effect_is_installed() {
             sample_rate: 48000,
             dsp_sample: 0,
         },
+        None,
         None,
     );
     let mut run = Run::new();
@@ -299,6 +301,7 @@ fn command_capture_keeps_pitch_shift_history_after_priming_and_transposition_cha
                 dsp_sample: 0,
             },
             None,
+            None,
         );
     }
     let mut run = Run::new();
@@ -372,6 +375,7 @@ fn command_capture_keeps_loaded_convolution_history_and_partial_partitions() {
             sample_rate: 48000,
             dsp_sample: 0,
         },
+        None,
         None,
     );
     let mut run = Run::new();

@@ -132,7 +132,14 @@ fn virtual_clip_markers_loop_pause_and_stop_follow_the_render_clock() {
 
 struct CountBlocks(Arc<AtomicUsize>);
 impl DspEffect for CountBlocks {
-    fn process(&mut self, _: &mut [f32], _: usize, _: usize, _: u32) {
+    fn process(
+        &mut self,
+        _: &mut [f32],
+        _: usize,
+        _: usize,
+        _: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         self.0.fetch_add(1, Ordering::Relaxed);
     }
     fn reset(&mut self) {}

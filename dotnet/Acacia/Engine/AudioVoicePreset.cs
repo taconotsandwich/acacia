@@ -12,6 +12,7 @@ public readonly record struct AudioEffectPreset(AudioEffectType Type)
     public string? Processor { get; init; }
     public IReadOnlyList<AudioEffectParameter>? Parameters { get; init; }
     public bool Bypass { get; init; }
+    public AudioBusId? Sidechain { get; init; }
     public string? ImpulseResponse { get; init; }
 
     internal void Validate()
@@ -27,6 +28,8 @@ public readonly record struct AudioEffectPreset(AudioEffectType Type)
         if (ImpulseResponse is { Length: > 0 } impulse &&
             (Type != AudioEffectType.ConvolutionReverb || System.Text.Encoding.UTF8.GetByteCount(impulse) > 4096))
             throw new ArgumentException("Only convolution presets accept an impulse key, up to 4096 UTF-8 bytes.", nameof(ImpulseResponse));
+        if (Sidechain.HasValue && Type != AudioEffectType.MultibandDynamics)
+            throw new ArgumentException("External detectors require multiband dynamics.", nameof(Sidechain));
         if (Parameters is null)
             return;
         if (Parameters.Count > 64)

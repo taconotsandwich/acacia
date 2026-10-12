@@ -108,6 +108,7 @@ pub struct AudioEffectInspection {
     pub latency_frames: usize,
     pub cost: CpuCost,
     pub parameters: Vec<AudioEffectParameterInspection>,
+    pub sidechain: Option<BusId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -304,6 +305,7 @@ pub(crate) fn effect_snapshot(
         handle,
         kind: effect.kind,
         bypass: effect.bypass,
+        sidechain: effect.sidechain,
         load_state: effect.load_state.clone(),
         latency_frames,
         cost,

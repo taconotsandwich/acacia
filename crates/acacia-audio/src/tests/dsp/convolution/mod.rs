@@ -53,7 +53,13 @@ fn process_in_chunks(
             chunk_pattern[chunk_index % chunk_pattern.len()].min(total_frames - frame_offset);
         let first = frame_offset * channels;
         let last = (frame_offset + frames) * channels;
-        effect.process(&mut samples[first..last], frames, channels, SAMPLE_RATE);
+        effect.process(
+            &mut samples[first..last],
+            frames,
+            channels,
+            SAMPLE_RATE,
+            None,
+        );
         frame_offset += frames;
         chunk_index += 1;
     }
@@ -167,7 +173,7 @@ fn empty_effect_is_pass_through_and_valid_ir_tail_is_its_frame_length() {
     let mut effect = ConvolutionReverb::new(64, 2, &crate::AudioMemory::default()).unwrap();
     wet(&mut effect);
     let mut samples = [0.25, -0.5, 0.75, -1.0];
-    effect.process(&mut samples, 2, 2, SAMPLE_RATE);
+    effect.process(&mut samples, 2, 2, SAMPLE_RATE, None);
     assert_eq!(samples, [0.25, -0.5, 0.75, -1.0]);
     assert_eq!(effect.tail_samples(), 0);
 
@@ -180,7 +186,7 @@ fn loaded_effect_flushes_non_finite_input_and_reports_its_kind() {
     let mut effect = ConvolutionReverb::new(64, 2, &crate::AudioMemory::default()).unwrap();
     effect.set_impulse_response(&[1.0], 1).unwrap();
     let mut samples = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.5];
-    effect.process(&mut samples, 2, 2, SAMPLE_RATE);
+    effect.process(&mut samples, 2, 2, SAMPLE_RATE, None);
     assert!(samples.iter().all(|sample| sample.is_finite()));
     assert_eq!(effect.kind(), DspEffectKind::ConvolutionReverb);
     assert_eq!(effect.name(), effect.kind().name());

@@ -55,6 +55,7 @@ pub struct EffectControl {
     pub load_state: EffectLoadState,
     pub kind: DspEffectKind,
     pub bypass: bool,
+    pub sidechain: Option<crate::BusId>,
     pub parameters: Arc<EffectParameters>,
     pub values: Vec<PreparedDspValue>,
     pub(super) snapshot_values: Box<[Option<f32>]>,
@@ -63,6 +64,16 @@ pub struct EffectControl {
 }
 
 impl EffectControl {
+    pub(crate) fn update_sidechain(&mut self, key: Option<crate::BusId>, delay: usize) {
+        let old_delay = if self.sidechain.is_some() { delay } else { 0 };
+        let new_delay = if key.is_some() { delay } else { 0 };
+        self.latency_frames = self
+            .latency_frames
+            .saturating_sub(old_delay)
+            .saturating_add(new_delay);
+        self.sidechain = key;
+    }
+
     pub(crate) fn from_effect(
         effect: &dyn DspEffect,
         memory: &AudioMemory,
@@ -96,6 +107,7 @@ impl EffectControl {
             load_state: EffectLoadState::Ready,
             kind: effect.kind(),
             bypass: false,
+            sidechain: effect.sidechain(),
             parameters,
             values,
             snapshot_values: vec![None; descriptors.len()].into_boxed_slice(),

@@ -84,7 +84,8 @@ impl RecordedBusGraph {
             bus.fade.validate()?;
             bus.effects.validate()?;
             bus.snapshot.validate()?;
-            bus.sidechain_levels.validate(self.limits.max_frames)?;
+            bus.sidechain_levels
+                .validate(self.limits.max_frames, self.limits.out_channels)?;
             for modulator in bus.modulators.iter().flatten() {
                 modulator.validate()?;
                 modulator.definition.validate_bus()?;

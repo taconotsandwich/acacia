@@ -26,7 +26,14 @@ extern "C" {
 }
 
 impl DspEffect for DeadlineProbe {
-    fn process(&mut self, _: &mut [f32], _: usize, _: usize, _: u32) {
+    fn process(
+        &mut self,
+        _: &mut [f32],
+        _: usize,
+        _: usize,
+        _: u32,
+        _sidechain: Option<acacia_audio::DspSidechain<'_>>,
+    ) {
         if std::mem::take(&mut self.0) {
             let start = acceptance_now();
             while acceptance_now() - start < STALL_MS {

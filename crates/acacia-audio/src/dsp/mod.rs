@@ -20,7 +20,9 @@ mod owned;
 pub mod phaser;
 pub mod pitch_shift;
 pub mod reverb;
+mod sidechain;
 pub(crate) mod snapshot;
+pub use sidechain::DspSidechain;
 mod tail;
 pub mod tremolo;
 pub use tail::DspParamRange;
@@ -204,7 +206,25 @@ impl TryFrom<u8> for DspEffectKind {
 /// allocates, locks or does IO, and flushes NaN and infinite samples to zero
 /// at its output.
 pub trait DspEffect: Send + 'static {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32);
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        sidechain: Option<DspSidechain<'_>>,
+    );
+    /// Optional bus used as the external detector. The mixer supplies its
+    /// delayed PCM to `process`; processors must reserve the program delay
+    /// during preparation and include it in `latency_frames`.
+    fn sidechain(&self) -> Option<crate::BusId> {
+        None
+    }
+    /// Configure a prepared external detector without allocation. Unsupported
+    /// processors reject the route and leave their state unchanged.
+    fn set_sidechain(&mut self, _key: Option<crate::BusId>) -> bool {
+        false
+    }
     fn reset(&mut self);
     /// Size of the current processor snapshot, without allocating or changing state.
     fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {

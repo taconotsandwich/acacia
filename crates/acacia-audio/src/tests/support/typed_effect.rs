@@ -1,4 +1,4 @@
-use super::{DspEffect, DspEffectKind, DspParam, DspValue};
+use super::{DspEffect, DspEffectKind, DspParam, DspSidechain, DspValue};
 
 pub struct TypedEffect {
     pub parameters: Vec<DspParam>,
@@ -27,7 +27,14 @@ impl TypedEffect {
 }
 
 impl DspEffect for TypedEffect {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _: u32) {
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        _: u32,
+        _sidechain: Option<DspSidechain<'_>>,
+    ) {
         let DspValue::Integer(steps) = self.values[1] else {
             unreachable!()
         };

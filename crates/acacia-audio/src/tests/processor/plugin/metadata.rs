@@ -130,7 +130,7 @@ fn plugin_library_charge_survives_registry_drop_until_the_last_instance_is_destr
         "foreign code remains loaded through its instance"
     );
     let mut samples = [1.0; 8];
-    instance.process(&mut samples, 4, 2, 48_000);
+    instance.process(&mut samples, 4, 2, 48_000, None);
     assert_eq!(samples, [2.0; 8]);
     drop(instance);
     assert_eq!(fixture.counts(), [[1, 1, 2, 2]]);

@@ -14,7 +14,15 @@ impl Drop for DropNotice {
 }
 
 impl DspEffect for DropNotice {
-    fn process(&mut self, _: &mut [f32], _: usize, _: usize, _: u32) {}
+    fn process(
+        &mut self,
+        _: &mut [f32],
+        _: usize,
+        _: usize,
+        _: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
+    }
     fn reset(&mut self) {}
     fn tail_samples(&self) -> usize {
         0

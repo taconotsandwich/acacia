@@ -17,7 +17,7 @@ fn processor_snapshots_keep_compound_filter_and_modulated_delay_tails() {
             original.set_param(Eq::LOW_GAIN_DB, 9.0.into());
             original.set_param(Eq::HIGH_GAIN_DB, (-7.0).into());
         }
-        original.process(&mut signal(171, 2), 171, 2, 1000);
+        original.process(&mut signal(171, 2), 171, 2, 1000, None);
         let bytes = save(original.as_ref());
         let mut restored = config
             .build(64, 2, 1000, &crate::AudioMemory::default())
@@ -31,9 +31,9 @@ fn processor_snapshots_keep_compound_filter_and_modulated_delay_tails() {
         let mut expected = [0.0; 82];
         let mut actual = expected;
         let mut reset = expected;
-        original.process(&mut expected, 41, 2, 1000);
-        restored.process(&mut actual, 41, 2, 1000);
-        restarted.process(&mut reset, 41, 2, 1000);
+        original.process(&mut expected, 41, 2, 1000, None);
+        restored.process(&mut actual, 41, 2, 1000, None);
+        restarted.process(&mut reset, 41, 2, 1000, None);
         assert_eq!(actual, expected, "{kind:?}");
         assert_ne!(actual, reset, "{kind:?} did not exercise retained state");
     }
@@ -50,7 +50,7 @@ fn processor_snapshots_reject_corrupt_final_filter_before_replacing_any_bands() 
             .build(64, 2, 1000, &crate::AudioMemory::default())
             .unwrap();
         effect.set_param(0, 113.0.into());
-        effect.process(&mut signal(131, 2), 131, 2, 1000);
+        effect.process(&mut signal(131, 2), 131, 2, 1000, None);
         let before = save(effect.as_ref());
         let mut invalid = before.clone();
         // The final filter's last history sample precedes the multiband

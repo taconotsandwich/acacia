@@ -88,7 +88,7 @@ impl BusGraph {
         let buses = DspBuffer::try_from_fn(self.buses.len(), memory, |index| {
             let mix = DspBuffer::filled(limits.sample_capacity(), 0.0, memory)?;
             let mut history = crate::mixer::sidechain::SidechainHistory::default();
-            history.prepare(limits.max_frames, memory)?;
+            history.prepare(limits.max_frames, limits.out_channels, memory)?;
             let config = if index == 0 {
                 &self.preparation.master.effects
             } else {

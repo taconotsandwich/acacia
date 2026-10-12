@@ -180,7 +180,7 @@ fn bank_impulse_is_retained_before_its_deferred_preparation() {
         panic!("prepared impulse");
     };
     let mut signal = [1.0, 1.0, 0.0, 0.0];
-    effect.processor.process(&mut signal, 2, 2, 48_000);
+    effect.processor.process(&mut signal, 2, 2, 48_000, None);
     for (actual, expected) in signal.into_iter().zip([0.5, 0.5, 0.25, 0.25]) {
         assert!((actual - expected).abs() < 1e-5);
     }
@@ -211,7 +211,7 @@ fn configured_impulse_waits_for_loading_then_installs_audible_convolution() {
         panic!("prepared effect command")
     };
     let mut signal = [1.0, 1.0, 0.0, 0.0];
-    effect.processor.process(&mut signal, 2, 2, 48_000);
+    effect.processor.process(&mut signal, 2, 2, 48_000, None);
     for (actual, expected) in signal.into_iter().zip([0.5, 0.5, 0.25, 0.25]) {
         assert!((actual - expected).abs() < 1e-5);
     }
@@ -230,7 +230,7 @@ fn impulse_is_resampled_to_the_output_rate_before_preparation() {
         panic!("prepared effect")
     };
     let mut signal = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-    effect.processor.process(&mut signal, 5, 2, 48_000);
+    effect.processor.process(&mut signal, 5, 2, 48_000, None);
     for (actual, expected) in signal
         .into_iter()
         .zip([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.0, 0.0])
@@ -332,7 +332,7 @@ fn direct_impulse_assignment_respects_backpressure_and_cancels_pending_asset_loa
     };
     let mut signal = [1.0, 1.0, 0.0, 0.0];
     let operations = crate::test_allocation::measure_memory_operations(|| {
-        effect.processor.process(&mut signal, 2, 2, 48_000)
+        effect.processor.process(&mut signal, 2, 2, 48_000, None)
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     for (actual, expected) in signal.into_iter().zip([0.5, 0.5, 0.25, 0.25]) {
@@ -405,7 +405,7 @@ fn impulse_conversion_admits_pcm_before_resampling_and_releases_preparation() {
         .unwrap();
     let mut effect = prepare().unwrap();
     let mut signal = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-    effect.processor.process(&mut signal, 4, 2, 48_000);
+    effect.processor.process(&mut signal, 4, 2, 48_000, None);
     assert!(signal.into_iter().all(|sample| (sample - 0.5).abs() < 1e-5));
     assert!(memory.usage(None).reserved_bytes > 0);
     drop(effect);
@@ -485,7 +485,7 @@ fn impulse_conversion_refusal_preserves_the_installed_effect_and_allows_retry() 
     assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
     assert_eq!(memory.usage(None).reserved_bytes, before);
     let mut signal = [1.0, 1.0];
-    original.processor.process(&mut signal, 1, 2, 48_000);
+    original.processor.process(&mut signal, 1, 2, 48_000, None);
     assert!(
         signal
             .into_iter()
@@ -503,7 +503,7 @@ fn impulse_conversion_refusal_preserves_the_installed_effect_and_allows_retry() 
         panic!("replacement impulse");
     };
     let mut signal = [1.0, 1.0];
-    effect.processor.process(&mut signal, 1, 2, 48_000);
+    effect.processor.process(&mut signal, 1, 2, 48_000, None);
     assert!(signal.into_iter().all(|sample| (sample - 0.5).abs() < 1e-5));
     drop((original, effect, mixer, receiver));
     assert_eq!(memory.usage(None).reserved_bytes, 0);

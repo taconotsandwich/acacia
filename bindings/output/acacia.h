@@ -662,6 +662,8 @@ struct acacia_audio_effect_preset {
     uint32_t impulse_length;
     uint8_t kind;
     uint8_t bypass;
+    uint8_t has_sidechain;
+    uint32_t sidechain;
 };
 
 struct acacia_audio_voice_send {
@@ -3147,6 +3149,8 @@ acacia_status_code acacia_audio_event_set_effect_param_bool(uint32_t event, uint
 acacia_status_code acacia_audio_event_get_effect_param_bool(uint32_t event, uint32_t slot, uint32_t index, uint8_t* out);
 acacia_status_code acacia_audio_event_set_effect_param_data(uint32_t event, uint32_t slot, uint32_t index, const uint8_t* data, int32_t len);
 int32_t acacia_audio_event_get_effect_param_data(uint32_t event, uint32_t slot, uint32_t index, uint8_t default_value, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_effect_set_sidechain(acacia_audio_effect_handle effect, uint8_t enabled, uint32_t bus);
+int32_t acacia_audio_effect_get_sidechain(acacia_audio_effect_handle effect, uint32_t* out);
 acacia_status_code acacia_audio_command_capture_start(const acacia_audio_command_capture_options* options, uint64_t* out);
 acacia_status_code acacia_audio_command_capture_stop(uint64_t handle);
 acacia_status_code acacia_audio_command_capture_snapshot(uint64_t handle, uint64_t* out);

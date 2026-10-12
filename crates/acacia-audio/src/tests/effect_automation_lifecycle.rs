@@ -120,7 +120,14 @@ impl Custom {
 }
 
 impl DspEffect for Custom {
-    fn process(&mut self, buffer: &mut [f32], _: usize, _: usize, _: u32) {
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        _: usize,
+        _: usize,
+        _: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         for value in buffer {
             *value *= self.values[11];
         }

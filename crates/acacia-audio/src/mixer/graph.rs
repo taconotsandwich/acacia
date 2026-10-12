@@ -74,7 +74,8 @@ impl BusGraph {
                 memory,
             )?;
             bus.volume = db_to_linear(volume_db);
-            bus.sidechain_levels.prepare(limits.max_frames, memory)?;
+            bus.sidechain_levels
+                .prepare(limits.max_frames, limits.out_channels, memory)?;
             bus.fade = FadeState::new_instant(bus.volume);
             bus.effects = EffectChain::from_config(effects, limits, config.sample_rate, memory)?;
             let mut children = layout
@@ -219,7 +220,10 @@ impl BusGraph {
                 self.scratch.duck_gains[..frames].fill(1.0);
             }
             {
-                let bus = &mut self.buses[index];
+                let (before, rest) = self.buses.split_at_mut(index);
+                let (bus, after) = rest.split_first_mut().expect("validated bus index");
+                let current_id = bus.id;
+                let current_history = &bus.sidechain_levels;
                 bus.effects.process(
                     &mut bus.mix_buffer[..samples],
                     crate::dsp::chain::ProcessBlock {
@@ -230,6 +234,17 @@ impl BusGraph {
                     },
                     Some(&bus.meter.effects),
                     Some(&self.scratch.modulation),
+                    |key| {
+                        if key == current_id {
+                            Some(current_history.input(start_sample))
+                        } else {
+                            before
+                                .iter()
+                                .chain(after.iter())
+                                .find(|bus| bus.id == key)
+                                .map(|bus| bus.sidechain_levels.input(start_sample))
+                        }
+                    },
                 );
             }
             self.route_sends(

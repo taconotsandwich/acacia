@@ -30,6 +30,8 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
         impulse_length: 0,
         kind: DspEffectKind::Gain as u8,
         bypass: 1,
+        has_sidechain: 0,
+        sidechain: 0,
     };
     let send = FfiAudioVoiceSend {
         bus: 0,
@@ -220,6 +222,8 @@ fn ffi_preset_loading_reports_failure_without_replacing_the_active_chain() {
             impulse_length: 0,
             kind: DspEffectKind::Gain as u8,
             bypass: 0,
+            has_sidechain: 0,
+            sidechain: 0,
         };
         let mut preset = FfiAudioPreset {
             modulators: std::ptr::null(),

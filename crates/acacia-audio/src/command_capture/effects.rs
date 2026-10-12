@@ -18,6 +18,7 @@ pub struct RecordedEffect {
     pub parameters: Vec<f32>,
     pub controls: Vec<RecordedEffectParameter>,
     pub reload: bool,
+    pub sidechain: Option<crate::BusId>,
     pub snapshot: Option<Vec<u8>>,
 }
 
@@ -27,6 +28,7 @@ pub(super) struct BorrowedEffect<'a> {
     parameters: Parameters<'a>,
     controls: Controls<'a>,
     reload: bool,
+    sidechain: Option<crate::BusId>,
     snapshot: Option<snapshot::BorrowedSnapshot<'a>>,
 }
 
@@ -49,6 +51,7 @@ impl<'a> BorrowedEffect<'a> {
             parameters: Parameters(effect),
             controls: Controls(effect),
             reload: effect.reload,
+            sidechain: effect.effect().sidechain(),
             snapshot,
         })
     }
@@ -94,7 +97,9 @@ impl RecordedEffect {
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         self.preparation.validate()?;
         let params = self.preparation.config.kind().params();
-        if self.parameters.len() != params.len()
+        if (self.sidechain.is_some()
+            && self.preparation.config.kind() != crate::DspEffectKind::MultibandDynamics)
+            || self.parameters.len() != params.len()
             || self.controls.len() != params.len()
             || self.parameters.iter().any(|value| !value.is_finite())
             || (self.reload
@@ -117,6 +122,13 @@ impl RecordedEffect {
     pub(super) fn prepare(self, memory: &crate::AudioMemory) -> Result<PreparedEffect, AudioError> {
         self.validate()?;
         let mut effect = self.preparation.build(memory)?;
+        if effect.processor.kind() == crate::DspEffectKind::MultibandDynamics
+            && !effect.processor.set_sidechain(self.sidechain)
+        {
+            return Err(super::replay::invalid(
+                "effect rejected its recorded sidechain",
+            ));
+        }
         for (index, value) in self.parameters.iter().copied().enumerate() {
             if !effect.set_param(index, value.into()) {
                 return Err(super::replay::invalid(
@@ -144,6 +156,11 @@ impl RecordedEffect {
                 ));
             }
             effect.processed = true;
+        }
+        if effect.effect().sidechain() != self.sidechain {
+            return Err(super::replay::invalid(
+                "processor snapshot sidechain disagrees",
+            ));
         }
         effect.reload = self.reload;
         Ok(effect)

@@ -154,6 +154,7 @@ impl PreparedEffect {
         buffer: &mut [f32],
         block: ProcessBlock,
         modulation: Option<(usize, &ModulationBlock)>,
+        sidechain: Option<super::super::DspSidechain<'_>>,
     ) {
         self.processed = true;
         let ProcessBlock {
@@ -167,7 +168,8 @@ impl PreparedEffect {
             .iter()
             .any(|p| p.curve.bounds().is_some() || (modulation.is_some() && p.modulated))
         {
-            self.processor.process(buffer, frames, channels, rate);
+            self.processor
+                .process(buffer, frames, channels, rate, sidechain);
             return;
         }
         for (frame, samples) in buffer[..frames * channels]
@@ -197,7 +199,13 @@ impl PreparedEffect {
                     self.processor.set_param(index, value.into());
                 }
             }
-            self.processor.process(samples, 1, channels, rate);
+            self.processor.process(
+                samples,
+                1,
+                channels,
+                rate,
+                sidechain.map(|input| input.at(frame)),
+            );
         }
     }
 

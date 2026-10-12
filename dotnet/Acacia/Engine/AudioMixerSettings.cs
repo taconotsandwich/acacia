@@ -204,7 +204,14 @@ public static class AudioSettingsDataValues
                 ? key
                 : throw new FormatException("Convolution reverb requires an impulse-response asset.");
         }
-        return new(kind) { Parameters = parameters, ImpulseResponse = impulse };
+        AudioBusId? sidechain = null;
+        if (fields.TryGetValue("sidechain", out var detector))
+        {
+            if (kind != AudioEffectType.MultibandDynamics || detector is not long bus || bus < 0 || bus > uint.MaxValue)
+                throw new FormatException("External detector requires a multiband effect and an unsigned bus identifier.");
+            sidechain = new AudioBusId((uint)bus);
+        }
+        return new(kind) { Parameters = parameters, ImpulseResponse = impulse, Sidechain = sidechain };
     }
 
     public static object WriteEffect(AudioEffectPreset effect)
@@ -236,6 +243,8 @@ public static class AudioSettingsDataValues
             fields["bands"] = bands.ToList<object>();
         if (effect.ImpulseResponse != null)
             fields["ir"] = effect.ImpulseResponse;
+        if (effect.Sidechain is { } sidechain)
+            fields["sidechain"] = TreeWriter.Of((long)sidechain.Value);
         return fields;
     }
 

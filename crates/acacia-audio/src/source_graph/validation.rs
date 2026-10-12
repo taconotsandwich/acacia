@@ -314,6 +314,13 @@ fn validate_kind(id: u32, kind: &SourceGraphNodeKind) -> Result<(), GraphError> 
             .validate()
             .map_err(|error| GraphError::new(Some(id), Some("options"), error.to_string()))?,
         Kind::Effect { effect, .. } => {
+            if matches!(&effect.effect, crate::EffectDefinition::BuiltIn(config) if config.sidechain().is_some())
+            {
+                return Err(fail(
+                    "effect.sidechain",
+                    "bus detector input requires a voice or bus effect chain",
+                ));
+            }
             effect
                 .validate()
                 .map_err(|error| GraphError::new(Some(id), Some("effect"), error.to_string()))?;

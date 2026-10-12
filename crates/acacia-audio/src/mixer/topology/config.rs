@@ -147,6 +147,18 @@ impl GraphLayout {
         if !layout.reorder() {
             return Err(invalid("bus routing contains a cycle"));
         }
+        for effect in config
+            .master
+            .effects
+            .iter()
+            .chain(config.buses.iter().flat_map(|bus| &bus.effects))
+        {
+            if let Some(key) = effect.sidechain()
+                && layout.index(key).is_none()
+            {
+                return Err(invalid("effect sidechain refers to an unknown bus"));
+            }
+        }
         inspect(layout)
     }
 }

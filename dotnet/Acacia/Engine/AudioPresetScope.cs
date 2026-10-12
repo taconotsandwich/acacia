@@ -92,6 +92,8 @@ internal sealed unsafe class AudioPresetScope : IDisposable
             ProcessorLength = (uint)name.Length,
             Kind = (byte)effect.Type,
             Bypass = effect.Bypass ? (byte)1 : (byte)0,
+            HasSidechain = effect.Sidechain.HasValue ? (byte)1 : (byte)0,
+            Sidechain = effect.Sidechain?.Value ?? 0,
             Parameters = (IntPtr)parameterBuffer,
             ParameterCount = (uint)parameters.Length,
             Impulse = (IntPtr)impulse,

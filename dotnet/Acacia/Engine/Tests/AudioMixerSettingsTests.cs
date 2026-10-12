@@ -196,6 +196,7 @@ public sealed class AudioMixerSettingsTests : IDisposable
             low_crossover_hz = 200.0
             high_crossover_hz = 2500.0
             lookahead_ms = 5.0
+            sidechain = 0
             [[master.effects.bands]]
             upper_threshold_db = -12.0
             [[master.effects.bands]]
@@ -205,6 +206,7 @@ public sealed class AudioMixerSettingsTests : IDisposable
             """);
         var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettings>().master.effects);
         Assert.Equal(AudioEffectType.MultibandDynamics, effect.Type);
+        Assert.Equal(AudioBusId.Master, effect.Sidechain);
         Assert.Equal(new[] {
             new AudioEffectParameter((int)AudioMultibandDynamicsParam.LowCrossoverHz, 200f),
             new AudioEffectParameter((int)AudioMultibandDynamicsParam.HighCrossoverHz, 2500f),
@@ -220,6 +222,10 @@ public sealed class AudioMixerSettingsTests : IDisposable
     [InlineData("type = \"Custom\"")]
     [InlineData("type = \"Gain\"\ngain_db = \"loud\"")]
     [InlineData("type = \"Gain\"\ngain_db = 1.0e40")]
+    [InlineData("type = \"Gain\"\nsidechain = 0")]
+    [InlineData("type = \"MultibandDynamics\"\nsidechain = -1")]
+    [InlineData("type = \"MultibandDynamics\"\nsidechain = 4294967296")]
+    [InlineData("type = \"MultibandDynamics\"\nsidechain = 0.5")]
     [InlineData("type = \"MultibandDynamics\"\n[[master.effects.bands]]\ngain_db = 0.0")]
     public void InvalidEffectReloadPreservesTheOriginalGraph(string effectFields)
     {

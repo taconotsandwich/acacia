@@ -90,6 +90,23 @@ public readonly partial record struct AudioEffect
         return value;
     }
 
+    public unsafe AudioBusId? Sidechain
+    {
+        get
+        {
+            uint bus;
+            int result = NativeMethods.acacia_audio_effect_get_sidechain(RequireHandle(), (IntPtr)(&bus));
+            return result switch
+            {
+                0 => null,
+                1 => new AudioBusId(bus),
+                _ => throw new InvalidOperationException(NativeErrors.Describe("Audio effect sidechain read failed")),
+            };
+        }
+        set => AudioInterop.Check(NativeMethods.acacia_audio_effect_set_sidechain(RequireHandle(),
+            value.HasValue ? (byte)1 : (byte)0, value?.Value ?? 0), "Audio effect sidechain change failed");
+    }
+
     public bool Bypass
     {
         get

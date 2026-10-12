@@ -67,7 +67,7 @@ fn convolution_impulse_admission_preserves_history_when_overlap_is_refused() {
     let memory = AudioMemory::default();
     let mut effect = ConvolutionReverb::new(8, 2, &memory).unwrap();
     effect.set_impulse_response(&[0.25; 38], 2).unwrap();
-    effect.process(&mut [0.5; 42], 21, 2, 48000);
+    effect.process(&mut [0.5; 42], 21, 2, 48000, None);
     let before = snapshot(&effect);
     let retained = memory.usage(None).reserved_bytes;
     let replacement = [0.125; 80];
@@ -106,7 +106,7 @@ fn convolution_snapshot_restore_reuses_admitted_history_without_allocating() {
     let memory = AudioMemory::default();
     let mut original = ConvolutionReverb::new(8, 2, &memory).unwrap();
     original.set_impulse_response(&[0.25; 38], 2).unwrap();
-    original.process(&mut [0.5; 42], 21, 2, 48000);
+    original.process(&mut [0.5; 42], 21, 2, 48000, None);
     let saved = snapshot(&original);
     let mut restored = ConvolutionReverb::new(8, 2, &memory).unwrap();
     restored.set_impulse_response(&[0.0; 38], 2).unwrap();
@@ -126,8 +126,8 @@ fn convolution_snapshot_restore_reuses_admitted_history_without_allocating() {
     assert_eq!(snapshot(&restored), saved);
     let mut expected = [0.0; 70];
     let mut actual = expected;
-    original.process(&mut expected, 35, 2, 48000);
-    restored.process(&mut actual, 35, 2, 48000);
+    original.process(&mut expected, 35, 2, 48000, None);
+    restored.process(&mut actual, 35, 2, 48000, None);
     assert_eq!(actual, expected);
     assert_eq!(memory.usage(None).reserved_bytes, retained);
 }

@@ -8,6 +8,7 @@ impl DspEffectConfig {
                 high_crossover_hz,
                 bands,
                 lookahead_ms,
+                ..
             } => {
                 let mut values = [0.0; 24];
                 values[23] = *lookahead_ms;

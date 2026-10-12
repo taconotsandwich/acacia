@@ -1,8 +1,9 @@
 use super::*;
 
 fn settled() -> MultibandDynamics {
-    let mut effect = MultibandDynamics::new(1, 48_000, &crate::AudioMemory::default()).unwrap();
-    effect.process(&mut vec![0.1; 48_000], 48_000, 1, 48_000);
+    let mut effect =
+        MultibandDynamics::new(512, 1, 48_000, &crate::AudioMemory::default()).unwrap();
+    effect.process(&mut vec![0.1; 48_000], 48_000, 1, 48_000, None);
     effect
 }
 
@@ -19,7 +20,7 @@ fn live_makeup_gain_moves_smoothly_to_the_reported_target() {
     );
     let mut output = [0.1; 512];
     let operations = crate::test_allocation::measure_memory_operations(|| {
-        effect.process(&mut output, 512, 1, 48_000);
+        effect.process(&mut output, 512, 1, 48_000, None);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     let mut previous = 0.1;
@@ -38,16 +39,16 @@ fn parameter_ramps_survive_snapshots_and_callback_partitioning() {
     let mut original = settled();
     original.set_param(MultibandDynamics::LOW_GAIN_DB, (-12.0).into());
     original.set_param(MultibandDynamics::LOW_CROSSOVER_HZ, 1500.0.into());
-    original.process(&mut [0.1; 73], 73, 1, 48_000);
+    original.process(&mut [0.1; 73], 73, 1, 48_000, None);
     let mut state = Vec::new();
     original.write_snapshot(&mut state).unwrap();
     let mut restored = settled();
     restored.restore_snapshot(&state).unwrap();
     let mut expected = [0.1; 512];
     let mut actual = expected;
-    original.process(&mut expected, 512, 1, 48_000);
+    original.process(&mut expected, 512, 1, 48_000, None);
     for part in actual.chunks_mut(19) {
-        restored.process(part, part.len(), 1, 48_000);
+        restored.process(part, part.len(), 1, 48_000, None);
     }
     assert_eq!(actual, expected);
     assert!(
@@ -64,10 +65,10 @@ fn repeating_a_target_does_not_extend_the_gain_transition() {
     once.set_param(MultibandDynamics::LOW_GAIN_DB, (-24.0).into());
     let mut expected = [0.1; 512];
     let mut actual = expected;
-    once.process(&mut expected, 512, 1, 48_000);
+    once.process(&mut expected, 512, 1, 48_000, None);
     for frame in &mut actual {
         repeated.set_param(MultibandDynamics::LOW_GAIN_DB, (-24.0).into());
-        repeated.process(std::slice::from_mut(frame), 1, 1, 48_000);
+        repeated.process(std::slice::from_mut(frame), 1, 1, 48_000, None);
     }
     assert_eq!(actual, expected);
 }
@@ -83,7 +84,7 @@ fn multiband_transition_cost() {
         let mut times = [0.0f64; 5];
         for time in &mut times {
             let mut effect =
-                MultibandDynamics::new(2, 48_000, &crate::AudioMemory::default()).unwrap();
+                MultibandDynamics::new(512, 2, 48_000, &crate::AudioMemory::default()).unwrap();
             let input: Vec<_> = (0..512)
                 .flat_map(|frame| {
                     let sample =
@@ -105,7 +106,7 @@ fn multiband_transition_cost() {
                     effect.set_param(index, value.into());
                 }
                 buffer.copy_from_slice(&input);
-                effect.process(std::hint::black_box(&mut buffer), 512, 2, 48_000);
+                effect.process(std::hint::black_box(&mut buffer), 512, 2, 48_000, None);
                 std::hint::black_box(&buffer);
             }
             *time = start.elapsed().as_secs_f64() * 100.0;
@@ -121,12 +122,14 @@ fn multiband_transition_cost() {
 #[test]
 fn live_crossovers_and_band_gains_stay_bounded_at_parameter_extremes() {
     for rate in [44_100, 48_000, 192_000] {
-        let mut effect = MultibandDynamics::new(2, rate, &crate::AudioMemory::default()).unwrap();
+        let mut effect =
+            MultibandDynamics::new(512, 2, rate, &crate::AudioMemory::default()).unwrap();
         effect.process(
             &mut [0.1, -0.1].repeat(rate as usize),
             rate as usize,
             2,
             rate,
+            None,
         );
         let mut frame = 0usize;
         let mut buffer = [0.0; 1024];
@@ -146,7 +149,7 @@ fn live_crossovers_and_band_gains_stay_bounded_at_parameter_extremes() {
                 pair.copy_from_slice(&[input, -input]);
                 frame += 1;
             }
-            effect.process(&mut buffer, 512, 2, rate);
+            effect.process(&mut buffer, 512, 2, rate, None);
             let peak = buffer
                 .iter()
                 .fold(0.0f32, |peak, sample| peak.max(sample.abs()));

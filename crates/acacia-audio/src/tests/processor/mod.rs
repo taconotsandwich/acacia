@@ -30,7 +30,7 @@ fn native_parameters_are_copied_typed_and_realtime_bounded() {
         assert!(effect.set_param(1, 99.into()));
         assert!(effect.set_param(3, data.as_slice().into()));
         data.fill(0);
-        effect.process(&mut samples, 8, 2, 48_000);
+        effect.process(&mut samples, 8, 2, 48_000, None);
         effect.reset();
     });
     assert_eq!(operations.allocations, 0);
@@ -39,7 +39,7 @@ fn native_parameters_are_copied_typed_and_realtime_bounded() {
     assert_eq!(effect.param(1), Some(DspValue::Integer(4)));
     assert_eq!(effect.param(3), Some((&[3, 4][..]).into()));
     samples.fill(1.0);
-    effect.process(&mut samples, 8, 2, 48_000);
+    effect.process(&mut samples, 8, 2, 48_000, None);
     assert_eq!(samples, [6.0; 16]);
     for value in [1.0.into(), true.into(), (&[0; 9][..]).into()] {
         assert!(!effect.set_param(3, value));
@@ -65,34 +65,34 @@ fn callback_errors_silence_until_reset_and_leave_parameter_mirrors_unchanged() {
     assert!(!effect.set_param(0, 2.0.into()));
     assert_eq!(effect.param(0), Some(1.0.into()));
     let mut samples = [1.0; 4];
-    effect.process(&mut samples, 4, 1, 1_000);
+    effect.process(&mut samples, 4, 1, 1_000, None);
     assert_eq!(samples, [0.0; 4]);
     assert_eq!(effect.tail_samples(), 0);
     assert_eq!(factory.fault_count(), 1);
     counts.setter_fails.store(false, Ordering::Relaxed);
     effect.reset();
     samples.fill(1.0);
-    effect.process(&mut samples, 4, 1, 1_000);
+    effect.process(&mut samples, 4, 1, 1_000, None);
     assert_eq!(samples, [1.0; 4]);
     counts.process_fails.store(true, Ordering::Relaxed);
-    effect.process(&mut samples, 4, 1, 1_000);
+    effect.process(&mut samples, 4, 1, 1_000, None);
     assert_eq!(samples, [0.0; 4]);
     assert_eq!(factory.fault_count(), 2);
     counts.process_fails.store(false, Ordering::Relaxed);
     counts.reset_fails.store(true, Ordering::Relaxed);
     effect.reset();
     samples.fill(1.0);
-    effect.process(&mut samples, 4, 1, 1_000);
+    effect.process(&mut samples, 4, 1, 1_000, None);
     assert_eq!(samples, [0.0; 4]);
     counts.reset_fails.store(false, Ordering::Relaxed);
     effect.reset();
-    effect.process(&mut samples, 5, 1, 1_000);
+    effect.process(&mut samples, 5, 1, 1_000, None);
     assert_eq!(factory.fault_count(), 3);
     effect.reset();
     counts.query_fails.store(true, Ordering::Relaxed);
     assert_eq!(effect.tail_samples(), 0);
     samples.fill(1.0);
-    effect.process(&mut samples, 4, 1, 1_000);
+    effect.process(&mut samples, 4, 1, 1_000, None);
     assert_eq!(samples, [0.0; 4]);
     assert_eq!(factory.fault_count(), 4);
 }
@@ -171,7 +171,7 @@ fn a_factory_can_create_independent_instances_on_different_threads() {
                     .create(4, 1, 1_000, &crate::AudioMemory::default())
                     .unwrap();
                 let mut samples = [1.0; 4];
-                effect.process(&mut samples, 4, 1, 1_000);
+                effect.process(&mut samples, 4, 1, 1_000, None);
                 assert_eq!(samples, [1.0; 4]);
             })
         })

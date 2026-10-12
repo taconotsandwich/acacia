@@ -113,12 +113,14 @@ internal static class AudioInspectionReader
             TargetKind = isBus ? (byte)0 : (byte)1, TargetId = id.GetUInt32(),
             Slot = handle.GetProperty("slot").GetUInt32(), Generation = handle.GetProperty("generation").GetUInt64(),
         });
+        var key = value.GetProperty("sidechain");
         var state = value.GetProperty("load_state");
         string? error = state.ValueKind == JsonValueKind.Object ? Text(state, "Failed") : null;
         return new(effect, Read<AudioEffectType>(value.GetProperty("kind")), Bool(value, "bypass"),
             error is not null ? AudioEffectLoadState.Failed : Read<AudioEffectLoadState>(state), error,
             value.GetProperty("latency_frames").GetUInt64(), Read<AudioCpuCost>(value.GetProperty("cost")),
-            List(value, "parameters", EffectParameter));
+            List(value, "parameters", EffectParameter),
+            key.ValueKind == JsonValueKind.Null ? null : new AudioBusId(key.GetUInt32()));
     }
 
     private static AudioEffectParameterInfo Descriptor(JsonElement descriptor)

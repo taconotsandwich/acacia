@@ -4,14 +4,14 @@ use crate::AudioError;
 impl DspEffectConfig {
     pub fn build(
         &self,
-        _max_frames: usize,
+        max_frames: usize,
         channels: usize,
         sample_rate: u32,
         memory: &crate::AudioMemory,
     ) -> Result<Box<dyn DspEffect>, AudioError> {
         let mut effect: Box<dyn DspEffect> = match self {
             Self::MultibandDynamics { .. } => crate::dsp::owned::build(memory, || {
-                MultibandDynamics::new(channels, sample_rate, memory)
+                MultibandDynamics::new(max_frames, channels, sample_rate, memory)
             })?,
             Self::PitchShift { .. } => {
                 crate::dsp::owned::build(memory, || PitchShift::new(channels, sample_rate, memory))?
@@ -68,7 +68,7 @@ impl DspEffectConfig {
             }
             #[cfg(feature = "convolution")]
             Self::ConvolutionReverb { .. } => crate::dsp::owned::build(memory, || {
-                ConvolutionReverb::new(_max_frames, channels, memory)
+                ConvolutionReverb::new(max_frames, channels, memory)
             })?,
         };
         self.with_parameters(|values| {
@@ -77,6 +77,10 @@ impl DspEffectConfig {
                 debug_assert!(configured);
             }
         });
+        if let Self::MultibandDynamics { sidechain, .. } = self {
+            let configured = effect.set_sidechain(*sidechain);
+            debug_assert!(configured);
+        }
         Ok(effect)
     }
 

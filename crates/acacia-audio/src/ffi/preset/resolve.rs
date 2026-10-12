@@ -63,6 +63,11 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
         return Err(invalid("bypass must be 0 or 1"));
     }
     let kind = DspEffectKind::try_from(effect.kind)?;
+    if effect.has_sidechain > 1
+        || (effect.has_sidechain != 0 && kind != DspEffectKind::MultibandDynamics)
+    {
+        return Err(invalid("invalid preset external detector"));
+    }
     // SAFETY: the caller's contract covers the processor name.
     let name = unsafe { text(effect.processor, effect.processor_length, 256)? };
     if kind == DspEffectKind::Custom {
@@ -208,6 +213,9 @@ unsafe fn copy_effect(effect: &FfiAudioEffectPreset) -> Result<EffectPreset, Aud
         }
     } else {
         let mut config = DspEffectConfig::for_kind(kind)?;
+        if let DspEffectConfig::MultibandDynamics { sidechain, .. } = &mut config {
+            *sidechain = (effect.has_sidechain != 0).then_some(crate::BusId(effect.sidechain));
+        }
         #[cfg(feature = "convolution")]
         if let DspEffectConfig::ConvolutionReverb { ir, .. } = &mut config {
             // SAFETY: the caller's contract covers the impulse key.

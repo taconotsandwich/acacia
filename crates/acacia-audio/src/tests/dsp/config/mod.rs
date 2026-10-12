@@ -81,7 +81,7 @@ gain_db = -3.0
         .unwrap();
     assert!(error.unwrap().to_string().contains("audio/rooms/hall.wav"));
     let mut input = [0.25, -0.5];
-    missing.process(&mut input, 1, 2, 48_000);
+    missing.process(&mut input, 1, 2, 48_000, None);
     assert_eq!(input, [0.25, -0.5]);
 
     let (loaded, error) = config

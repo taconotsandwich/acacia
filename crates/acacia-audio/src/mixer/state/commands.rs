@@ -215,6 +215,7 @@ impl MixerEngine {
             | AudioCommand::SetVoiceEffectParam { .. }
             | AudioCommand::SetVoiceEffectBypass { .. }
             | AudioCommand::MoveEffect { .. }
+            | AudioCommand::SetEffectSidechain { .. }
             | AudioCommand::SetVoicePreset { .. }
             | AudioCommand::SetBusPreset { .. }) => self.apply_effect_command(command),
             AudioCommand::SetBusAnalyzer {

@@ -1,5 +1,45 @@
 use super::*;
 
+#[test]
+fn graph_rejects_bus_detector_routes_without_a_mixer_history_input() {
+    let effect: DspEffectConfig =
+        toml::from_str("type = \"MultibandDynamics\"\nsidechain = 0").unwrap();
+    let mut definition = SourceGraphDefinition::default();
+    definition
+        .node(
+            1,
+            SourceGraphNodeKind::Clip {
+                clip: "source".into(),
+                channels: 1,
+                looping: false,
+                autoplay: true,
+            },
+        )
+        .node(
+            2,
+            SourceGraphNodeKind::Effect {
+                effect: effect.into(),
+                channels: 1,
+            },
+        )
+        .connect(pin(1, "audio"), pin(2, "audio"))
+        .output("audio", pin(2, "audio"));
+    let error = definition.validate_structure().unwrap_err();
+    assert_eq!(error.node, Some(2));
+    assert_eq!(error.pin.as_deref(), Some("effect.sidechain"));
+    assert!(
+        definition
+            .prepare(
+                &crate::AudioMemory::default(),
+                None,
+                48_000,
+                options(16),
+                |_| Some(clip(&[0.2; 32], 1)),
+            )
+            .is_err()
+    );
+}
+
 #[cfg(feature = "convolution")]
 #[test]
 fn graph_impulse_validation_rejects_empty_streaming_and_mismatched_pcm() {

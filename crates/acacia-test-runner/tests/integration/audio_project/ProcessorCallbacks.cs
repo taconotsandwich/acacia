@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 internal sealed class ProcessorCounts
 {
     internal int MinimumDspFrames = 256;
+    internal int LastDspFrames;
     internal int Created;
     internal int Disposed;
     internal int InvalidFormat;
@@ -19,6 +20,7 @@ internal sealed class ProcessorFactory(ProcessorCounts counts)
 {
     internal IAudioDsp CreateDsp(AudioProcessorFormat format)
     {
+        counts.LastDspFrames = format.MaxFrames;
         if (format.Channels != 2 || format.SampleRate != 48_000 || format.MaxFrames < counts.MinimumDspFrames)
             counts.InvalidFormat++;
         var instance = new GainProcessor(counts, format);

@@ -403,6 +403,11 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         level: f32,
     },
+    SetEffectSidechain {
+        target: crate::EffectTarget,
+        slot: usize,
+        key: Option<BusId>,
+    },
     MoveEffect {
         target: crate::EffectTarget,
         slot: usize,

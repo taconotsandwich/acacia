@@ -25,12 +25,113 @@ internal static class ManagedMultiband
                 for (int i = 480; i < delayed.Length; i++)
                     Expect.Near(reference[i - 480], delayed[i], 0.00001);
             }
+            foreach (bool bus in new[] { false, true }) ExternalDetector(test, bus);
             test.Observe("multiband_lookahead", new Dictionary<string, object?> {
                 ["latency_frames"] = 240,
                 ["voice_and_bus_match_delayed_program"] = true,
             });
         }
         finally { if (background.IsValid) background.Resume(); }
+    }
+
+    private static void ExternalDetector(TestContext test, bool onBus)
+    {
+        var signal = new float[8192];
+        for (int frame = 0; frame < signal.Length / 2; frame++) {
+            float value = MathF.Sin(frame * 0.17f);
+            signal[frame * 2] = value;
+            signal[frame * 2 + 1] = -value;
+        }
+        using var clip = AudioClipAsset.Buffered(signal, channels: 2);
+        AudioBus programBus = AudioMixer.MusicBus;
+        AudioVoice Play(AudioBusId bus, float volume) => Audio.Play(clip.Asset, new AudioPlayOptions {
+            Bus = bus, Volume = volume, Loop = true,
+            MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
+        });
+        var program = Play(programBus.Id, 0.4f);
+        var key = Play(AudioBusId.Sfx, 0.8f);
+        AudioEffect? installed = null;
+        int blockFrames = PreparedFrames(program, onBus ? programBus : null);
+        ulong latency = (ulong)blockFrames + 48;
+        try {
+            List<AudioEffectParameter> parameters = [new((int)AudioMultibandDynamicsParam.LookaheadMs, 1f)];
+            for (int band = 0; band < 3; band++) {
+                parameters.Add(new(2 + band * 7, -24f));
+                parameters.Add(new(3 + band * 7, 10f));
+                parameters.Add(new(6 + band * 7, 0f));
+                parameters.Add(new(7 + band * 7, 10f));
+            }
+            var preset = new AudioPreset { Effects = [new AudioEffectPreset(AudioEffectType.MultibandDynamics) {
+                Sidechain = AudioBusId.Sfx, Parameters = parameters,
+            }] };
+            if (onBus) programBus.ApplyPreset(preset); else program.ApplyPreset(preset);
+            var effect = onBus ? programBus.GetEffect(0) : program.GetEffect(0);
+            installed = effect;
+            Expect.Equal<AudioBusId?>(AudioBusId.Sfx, effect.Sidechain);
+            Audio.Render(4096);
+            Expect.Equal(latency, effect.LatencyFrames);
+            double compressed = ProgramEnergy(programBus.Id);
+            key.Volume = 0f;
+            Audio.Render(4096);
+            double silentKey = ProgramEnergy(programBus.Id);
+            Expect.True(silentKey > 0.01 && compressed < silentKey * 0.1);
+            var inspection = AudioInspection.Capture();
+            var inspected = inspection.Buses.SelectMany(bus => bus.Effects)
+                .Concat(inspection.Voices.SelectMany(voice => voice.Effects))
+                .Single(value => value.Handle == effect);
+            Expect.Equal<AudioBusId?>(AudioBusId.Sfx, inspected.Sidechain);
+            effect.Sidechain = null;
+            Expect.True(effect.Sidechain is null);
+            Audio.Render(256);
+            Expect.Equal(48ul, effect.LatencyFrames);
+            effect.Sidechain = AudioBusId.Sfx;
+            Audio.Render(256);
+            Expect.Equal(latency, effect.LatencyFrames);
+            bool rejected = false;
+            try { effect.Sidechain = new AudioBusId(uint.MaxValue); }
+            catch (InvalidOperationException) { rejected = true; }
+            Expect.True(rejected);
+            Expect.Equal<AudioBusId?>(AudioBusId.Sfx, effect.Sidechain);
+            test.Observe("multiband_external_detector", new Dictionary<string, object?> {
+                ["bus_effect"] = onBus, ["compressed_energy"] = compressed,
+                ["silent_key_energy"] = silentKey, ["latency_frames"] = latency, ["prepared_block_frames"] = blockFrames,
+                ["preset_route"] = true, ["live_route"] = true, ["inspection_route"] = true,
+            });
+        }
+        finally {
+            if (onBus || program.IsValid) installed?.Remove();
+            if (program.IsValid) program.Stop();
+            if (key.IsValid) key.Stop();
+            Audio.Render(256);
+        }
+    }
+
+    private static int PreparedFrames(AudioVoice voice, AudioBus? bus)
+    {
+        var counts = new ProcessorCounts();
+        var (processor, _) = ProcessorFactory.Register("acceptance.sidechain.format", counts);
+        try {
+            AudioEffect probe = bus is { } target ? target.AddEffect(processor) : voice.AddEffect(processor);
+            probe.Remove();
+            Expect.True(counts.LastDspFrames > 0);
+            Expect.Equal(0, counts.InvalidFormat);
+            return counts.LastDspFrames;
+        }
+        finally { processor.Unregister(); }
+    }
+
+    private static double ProgramEnergy(AudioBusId bus)
+    {
+        using var pcm = AudioMixer.SubscribePcm(bus, new AudioPcmOptions { CapacityFrames = 1024 });
+        Audio.Render(512);
+        var samples = new float[1024];
+        int frames = 0;
+        while (frames < 512) {
+            int count = pcm.Read(samples.AsSpan(frames * 2)).Frames;
+            Expect.True(count > 0);
+            frames += count;
+        }
+        return samples.Sum(value => (double)value * value);
     }
 
     private static float[] Render(AudioClipAsset clip, bool bus, float milliseconds)

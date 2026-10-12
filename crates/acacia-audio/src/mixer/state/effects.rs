@@ -8,6 +8,22 @@ impl MixerEngine {
     pub(super) fn apply_effect_command(&mut self, command: AudioCommand) {
         match command {
             command @ AudioCommand::SetBusPreset { .. } => self.apply_bus_preset(command),
+            AudioCommand::SetEffectSidechain { target, slot, key } => {
+                let chain = match target {
+                    crate::EffectTarget::Voice(voice) => {
+                        self.voice_mut(&voice).map(|v| &mut v.effects)
+                    }
+                    crate::EffectTarget::Bus(bus) => {
+                        self.graph.find_bus_mut(bus).map(|b| &mut b.effects)
+                    }
+                };
+                if let Some(effect) = chain
+                    .and_then(|chain| chain.slots.get_mut(slot))
+                    .and_then(Option::as_mut)
+                {
+                    effect.processor.set_sidechain(key);
+                }
+            }
             AudioCommand::MoveEffect {
                 target,
                 slot,

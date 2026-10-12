@@ -112,7 +112,7 @@ public sealed record AudioMeterInspection(uint Channels, IReadOnlyList<float> Pe
 public sealed record AudioEffectInspection(
     AudioEffect Handle, AudioEffectType Kind, bool Bypass, AudioEffectLoadState LoadState,
     string? LoadError, ulong LatencyFrames, AudioCpuCost Cost,
-    IReadOnlyList<AudioEffectParameterInspection> Parameters);
+    IReadOnlyList<AudioEffectParameterInspection> Parameters, AudioBusId? Sidechain);
 public sealed record AudioEffectParameterInspection(AudioEffectParameterInfo Descriptor, AudioEffectValue Value);
 
 public abstract record AudioEffectValue

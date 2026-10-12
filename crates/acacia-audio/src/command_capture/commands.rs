@@ -160,6 +160,7 @@ value_commands! {
     SetBusVolume { bus: BusId, volume: f32, fade: Fade },
     SetVoiceSend { voice_id: VoiceId, send: crate::VoiceSend },
     SetVoiceReverbLevel { voice_id: VoiceId, level: f32 },
+    SetEffectSidechain { target: crate::EffectTarget, slot: usize, key: Option<BusId> },
     MoveEffect { target: crate::EffectTarget, slot: usize, position: usize },
     SetVoiceEffectBypass { voice_id: VoiceId, slot: usize, bypass: bool },
     SetBusEffectBypass { bus: BusId, slot: usize, bypass: bool },

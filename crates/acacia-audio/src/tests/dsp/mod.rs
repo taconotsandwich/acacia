@@ -194,7 +194,7 @@ fn every_effect_flushes_non_finite_samples() {
         buffer[0] = f32::NAN;
         buffer[1] = f32::INFINITY;
         buffer[2] = f32::NEG_INFINITY;
-        effect.process(&mut buffer, FRAMES, CHANNELS, SAMPLE_RATE);
+        effect.process(&mut buffer, FRAMES, CHANNELS, SAMPLE_RATE, None);
         assert!(
             buffer.iter().all(|sample| sample.is_finite()),
             "{} left a non-finite output",
@@ -209,7 +209,7 @@ fn every_effect_processes_without_allocating() {
         let mut buffer = [0.25; FRAMES * CHANNELS];
         effect.reset();
         let operations = measure_memory_operations(|| {
-            effect.process(&mut buffer, FRAMES, CHANNELS, SAMPLE_RATE);
+            effect.process(&mut buffer, FRAMES, CHANNELS, SAMPLE_RATE, None);
         });
         assert_eq!(operations.allocations, 0, "{} allocated", effect.name());
         assert_eq!(operations.deallocations, 0, "{} deallocated", effect.name());

@@ -4,6 +4,14 @@ namespace Acacia.Engine.Tests;
 
 public class AudioSourceGraphTests
 {
+    [Fact]
+    public void EffectNodesRejectBusDetectorRoutesInsteadOfDiscardingThem()
+    {
+        var preset = new AudioEffectPreset(AudioEffectType.MultibandDynamics) { Sidechain = AudioBusId.Master };
+        Assert.Throws<ArgumentException>(() => AudioSourceGraphNode.Effect(preset, 2));
+        Assert.NotNull(AudioSourceGraphNode.Effect(preset with { Sidechain = null }, 2));
+    }
+
     [Theory]
     [InlineData(3)]
     [InlineData(12)]

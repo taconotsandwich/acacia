@@ -9,8 +9,9 @@ struct MultibandState<S, B> {
     started: bool,
     sample_rate: u32,
     channels: usize,
+    sidechain: Option<crate::BusId>,
     lookahead: lookahead::State<B>,
-    crossovers: [CrossoverState<S>; 3],
+    crossovers: [CrossoverState<S>; 6],
     envelopes: [f32; 3],
     attack: [f32; 3],
     release: [f32; 3],
@@ -25,11 +26,15 @@ impl MultibandDynamics {
             started: self.started,
             sample_rate: self.sample_rate,
             channels: self.channels,
+            sidechain: self.sidechain,
             lookahead: self.lookahead.state(),
             crossovers: [
                 self.lower.snapshot_state(),
                 self.upper.snapshot_state(),
                 self.low_phase.snapshot_state(),
+                self.detector_lower.snapshot_state(),
+                self.detector_upper.snapshot_state(),
+                self.detector_low_phase.snapshot_state(),
             ],
             envelopes: self.envelopes,
             attack: self.attack,
@@ -45,9 +50,13 @@ impl MultibandDynamics {
         let started = reader.read()?;
         let sample_rate = reader.read()?;
         let channels = reader.read()?;
-        let lookahead =
-            self.lookahead
-                .read_state(&mut reader, values[Self::LOOKAHEAD_MS], sample_rate)?;
+        let sidechain: Option<crate::BusId> = reader.read()?;
+        let lookahead = self.lookahead.read_state(
+            &mut reader,
+            values[Self::LOOKAHEAD_MS],
+            sample_rate,
+            sidechain.is_some(),
+        )?;
         let saved = MultibandState::<Vec<[f32; 6]>, _> {
             values,
             effective,
@@ -55,6 +64,7 @@ impl MultibandDynamics {
             started,
             sample_rate,
             channels,
+            sidechain,
             lookahead,
             crossovers: reader.read()?,
             envelopes: reader.read()?,
@@ -80,10 +90,20 @@ impl MultibandDynamics {
         {
             return Err(DspSnapshotError::InvalidState);
         }
-        let [lower, upper, low_phase] = saved.crossovers;
+        let [
+            lower,
+            upper,
+            low_phase,
+            detector_lower,
+            detector_upper,
+            detector_low_phase,
+        ] = saved.crossovers;
         let lower = Crossover::from_snapshot_state(lower)?;
         let upper = Crossover::from_snapshot_state(upper)?;
         let low_phase = Crossover::from_snapshot_state(low_phase)?;
+        let detector_lower = Crossover::from_snapshot_state(detector_lower)?;
+        let detector_upper = Crossover::from_snapshot_state(detector_upper)?;
+        let detector_low_phase = Crossover::from_snapshot_state(detector_low_phase)?;
         self.lookahead.restore(saved.lookahead);
         self.values = saved.values;
         self.effective = saved.effective;
@@ -94,6 +114,10 @@ impl MultibandDynamics {
         self.lower = lower;
         self.upper = upper;
         self.low_phase = low_phase;
+        self.detector_lower = detector_lower;
+        self.detector_upper = detector_upper;
+        self.detector_low_phase = detector_low_phase;
+        self.sidechain = saved.sidechain;
         self.envelopes = saved.envelopes;
         self.attack = saved.attack;
         self.release = saved.release;

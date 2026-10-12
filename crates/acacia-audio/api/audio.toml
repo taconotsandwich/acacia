@@ -920,6 +920,8 @@ fields = [
     { name = "impulse_length", type = "u32" },
     { name = "kind", type = "u8" },
     { name = "bypass", type = "u8" },
+    { name = "has_sidechain", type = "u8" },
+    { name = "sidechain", type = "u32" },
 ]
 
 [[types]]
@@ -5327,4 +5329,23 @@ params = [
     { name = "default_value", type = "u8" },
     { name = "out", type = "*mut u8" },
     { name = "capacity", type = "i32" },
+]
+
+[[functions]]
+name = "acacia_audio_effect_set_sidechain"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+    { name = "enabled", type = "u8" },
+    { name = "bus", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_audio_effect_get_sidechain"
+package = "acacia-audio"
+returns = "i32"
+params = [
+    { name = "effect", type = "AudioEffectHandle" },
+    { name = "out", type = "*mut u32" },
 ]

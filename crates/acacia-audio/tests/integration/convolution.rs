@@ -95,7 +95,7 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
             assert!(receiver.is_empty());
             let mut signal = vec![0.0; channels * 3];
             signal[..channels].fill(1.0);
-            effect.process(&mut signal, 3, channels, 48_000);
+            effect.process(&mut signal, 3, channels, 48_000, None);
             for (channel, actual) in signal[..channels].iter().enumerate() {
                 let source_channel = source
                     .speakers()

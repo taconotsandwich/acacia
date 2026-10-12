@@ -10,8 +10,9 @@ fn upper_channels_feed_the_reverb_network_and_receive_its_wet_tail() {
         effect.set_param(Reverb::ROOM_SIZE, 0.0.into());
         let mut samples = vec![0.0; 4096 * channels];
         samples[channels - 1] = 1.0;
-        let memory =
-            measure_memory_operations(|| effect.process(&mut samples, 4096, channels, SAMPLE_RATE));
+        let memory = measure_memory_operations(|| {
+            effect.process(&mut samples, 4096, channels, SAMPLE_RATE, None)
+        });
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
         assert_eq!(&samples[..channels], vec![0.0; channels]);
         for channel in [0, channels - 1] {
@@ -23,7 +24,7 @@ fn upper_channels_feed_the_reverb_network_and_receive_its_wet_tail() {
         }
         effect.reset();
         samples.fill(0.0);
-        effect.process(&mut samples, 4096, channels, SAMPLE_RATE);
+        effect.process(&mut samples, 4096, channels, SAMPLE_RATE, None);
         assert!(samples.iter().all(|sample| *sample == 0.0));
     }
 }
@@ -68,9 +69,9 @@ fn effects_process_all_wide_channels_without_allocations_or_callback_partition_c
             let mut expected = input.clone();
             let mut actual = input;
             let memory = measure_memory_operations(|| {
-                whole.process(&mut expected, frames, channels, SAMPLE_RATE);
+                whole.process(&mut expected, frames, channels, SAMPLE_RATE, None);
                 for chunk in actual.chunks_mut(97 * channels) {
-                    chunked.process(chunk, chunk.len() / channels, channels, SAMPLE_RATE);
+                    chunked.process(chunk, chunk.len() / channels, channels, SAMPLE_RATE, None);
                 }
             });
             assert_eq!(
@@ -119,8 +120,8 @@ fn wide_biquads_and_delay_lines_keep_each_channel_independent() {
         for (frame, value) in actual.chunks_exact_mut(channels).zip(&expected) {
             frame[channels - 1] = *value;
         }
-        mono.process(&mut expected, 1024, 1, SAMPLE_RATE);
-        wide.process(&mut actual, 1024, channels, SAMPLE_RATE);
+        mono.process(&mut expected, 1024, 1, SAMPLE_RATE, None);
+        wide.process(&mut actual, 1024, channels, SAMPLE_RATE, None);
         for (frame, expected) in actual.chunks_exact(channels).zip(expected) {
             assert_eq!(frame[channels - 1], expected, "{tag}");
             assert!(

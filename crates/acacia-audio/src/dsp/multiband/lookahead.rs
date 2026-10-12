@@ -12,6 +12,8 @@ pub(super) struct Lookahead {
     capacity: usize,
     write: usize,
     frames: usize,
+    key_delay: usize,
+    max_key_delay: usize,
 }
 
 #[derive(serde::Serialize)]
@@ -22,10 +24,13 @@ pub(super) struct State<B> {
     peaks: B,
     write: usize,
     frames: usize,
+    key_delay: usize,
+    max_key_delay: usize,
 }
 
 impl Lookahead {
     pub(super) fn new(
+        max_key_delay: usize,
         channels: usize,
         rate: u32,
         memory: &AudioMemory,
@@ -36,7 +41,8 @@ impl Lookahead {
             reason: "capacity exceeds the addressable range",
         };
         let capacity = frames_for_ms(MAX_MS, rate)
-            .checked_add(1)
+            .checked_add(max_key_delay)
+            .and_then(|frames| frames.checked_add(1))
             .ok_or_else(invalid)?;
         let samples = capacity
             .checked_mul(channels)
@@ -49,6 +55,8 @@ impl Lookahead {
             capacity,
             write: 0,
             frames: 0,
+            key_delay: 0,
+            max_key_delay,
         })
     }
 
@@ -56,28 +64,40 @@ impl Lookahead {
         self.channels
     }
     pub(super) fn frames(&self) -> usize {
-        self.frames
+        self.frames + self.key_delay
     }
     pub(super) fn delay_frames(&self, milliseconds: f32, rate: u32) -> usize {
-        frames_for_ms(milliseconds, rate).min(self.capacity - 1)
+        frames_for_ms(milliseconds, rate).min(self.capacity - self.max_key_delay - 1)
     }
     pub(super) fn set_delay(&mut self, milliseconds: f32, rate: u32) {
         self.frames = self.delay_frames(milliseconds, rate);
     }
 
-    pub(super) fn record(&mut self, bands: [&[f32]; 3]) -> [f32; 3] {
-        let mut current = [0.0f32; 3];
+    pub(super) fn set_key_delay(&mut self, enabled: bool) {
+        self.key_delay = if enabled { self.max_key_delay } else { 0 };
+        self.peaks.fill(0.0);
+    }
+
+    pub(super) fn key_delay(&self) -> usize {
+        self.key_delay
+    }
+
+    pub(super) fn record(
+        &mut self,
+        bands: [&[f32]; 3],
+        current: [f32; 3],
+        detector_delay: usize,
+    ) -> [f32; 3] {
         for (band, samples) in bands.iter().enumerate() {
             for (channel, sample) in samples.iter().copied().enumerate() {
                 self.lines[(self.write * self.channels + channel) * 3 + band] = sample;
-                current[band] = current[band].max(sample.abs());
             }
         }
         self.peaks[self.write * 3..self.write * 3 + 3].copy_from_slice(&current);
         // Keep transients in the detector until their delayed program frame
         // leaves the window, even when the configured release is immediate.
-        let mut peaks = current;
-        for offset in 1..=self.frames {
+        let mut peaks = [0.0f32; 3];
+        for offset in detector_delay..=detector_delay + self.frames {
             let slot = (self.write + self.capacity - offset) % self.capacity;
             for (band, peak) in peaks.iter_mut().enumerate() {
                 *peak = peak.max(self.peaks[slot * 3 + band]);
@@ -87,7 +107,7 @@ impl Lookahead {
     }
 
     pub(super) fn mix(&mut self, gains: [f32; 3], output: &mut [f32]) {
-        let read = (self.write + self.capacity - self.frames) % self.capacity;
+        let read = (self.write + self.capacity - self.frames - self.key_delay) % self.capacity;
         for (channel, sample) in output.iter_mut().enumerate() {
             let read = (read * self.channels + channel) * 3;
             *sample = self.lines[read] * gains[0]
@@ -111,6 +131,8 @@ impl Lookahead {
             peaks: &self.peaks,
             write: self.write,
             frames: self.frames,
+            key_delay: self.key_delay,
+            max_key_delay: self.max_key_delay,
         }
     }
 
@@ -119,6 +141,7 @@ impl Lookahead {
         reader: &mut Reader<'a>,
         milliseconds: f32,
         rate: u32,
+        external: bool,
     ) -> Result<State<Sequence<'a, f32>>, DspSnapshotError> {
         let state = State {
             channels: reader.read()?,
@@ -129,9 +152,13 @@ impl Lookahead {
             })?,
             write: reader.read()?,
             frames: reader.read()?,
+            key_delay: reader.read()?,
+            max_key_delay: reader.read()?,
         };
         if state.channels != self.channels
             || state.capacity != self.capacity
+            || state.max_key_delay != self.max_key_delay
+            || state.key_delay != if external { self.max_key_delay } else { 0 }
             || state.write >= self.capacity
             || state.frames != self.delay_frames(milliseconds, rate)
         {
@@ -145,5 +172,6 @@ impl Lookahead {
         state.peaks.copy_to(&mut self.peaks);
         self.write = state.write;
         self.frames = state.frames;
+        self.key_delay = state.key_delay;
     }
 }

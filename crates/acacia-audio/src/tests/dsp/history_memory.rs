@@ -60,7 +60,7 @@ fn effect_history_restore_reuses_storage_and_validates_before_mutating() {
     for kind in KINDS {
         let memory = AudioMemory::default();
         let mut original = processor(kind, &memory).unwrap();
-        original.process(&mut [0.25; 1024], 512, 2, 48000);
+        original.process(&mut [0.25; 1024], 512, 2, 48000, None);
         let mut snapshot = Vec::new();
         original.write_snapshot(&mut snapshot).unwrap();
         let mut restored = processor(kind, &memory).unwrap();

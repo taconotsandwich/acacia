@@ -37,6 +37,12 @@ fn source_frame_limit(voice: &ActiveVoice, frames: usize) -> usize {
 }
 
 #[derive(Clone, Copy)]
+struct VoiceRenderContext<'a> {
+    listener: &'a ListenerSet,
+    buses: &'a [crate::mixer::bus::Bus],
+}
+
+#[derive(Clone, Copy)]
 struct RenderCallbackShape {
     render_samples: bool,
     frames: usize,
@@ -254,7 +260,10 @@ impl MixerEngine {
                         compensation_tail,
                         ..shape
                     },
-                    &listener,
+                    VoiceRenderContext {
+                        listener: &listener,
+                        buses,
+                    },
                     speed_of_sound,
                     scratch,
                     spatial_state,
@@ -357,11 +366,12 @@ impl MixerEngine {
 fn render_voice_to_scratch(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
-    listener: &ListenerSet,
+    context: VoiceRenderContext<'_>,
     speed_of_sound: f32,
     scratch: &mut RenderScratch,
     spatial_state: Option<&mut SpatialVoiceState>,
 ) -> VoiceRenderResult {
+    let listener = context.listener;
     if voice.state == VoiceState::Paused || voice.state == VoiceState::Inactive {
         return VoiceRenderResult::Skipped;
     }
@@ -376,19 +386,19 @@ fn render_voice_to_scratch(
 
     if voice.tail_remaining.is_some() {
         scratch.clear();
-        return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
+        return process_voice(voice, shape, context, scratch, spatial_state, true, 0);
     }
     let clip_channels = usize::from(voice.clip_channels);
     if clip_channels == 0 {
         scratch.clear();
-        return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
+        return process_voice(voice, shape, context, scratch, spatial_state, true, 0);
     }
     if matches!(
         &voice.sample_source,
         VoiceSampleSource::Buffer(clip_data) if clip_data.len() / clip_channels == 0
     ) {
         scratch.clear();
-        return process_voice(voice, shape, listener, scratch, spatial_state, true, 0);
+        return process_voice(voice, shape, context, scratch, spatial_state, true, 0);
     }
 
     let decode_paths = voice
@@ -450,7 +460,7 @@ fn render_voice_to_scratch(
     process_voice(
         voice,
         shape,
-        listener,
+        context,
         scratch,
         spatial_state,
         finished,
@@ -461,12 +471,13 @@ fn render_voice_to_scratch(
 fn process_voice(
     voice: &mut ActiveVoice,
     shape: RenderCallbackShape,
-    listener: &ListenerSet,
+    context: VoiceRenderContext<'_>,
     scratch: &mut RenderScratch,
     spatial_state: Option<&mut SpatialVoiceState>,
     source_finished: bool,
     underrun_frames: u64,
 ) -> VoiceRenderResult {
+    let listener = context.listener;
     scratch.effect_modulation.prepare_effects(
         &mut voice.modulators,
         shape.frames,
@@ -526,6 +537,13 @@ fn process_voice(
                 .as_ref()
                 .map(crate::VoiceMonitor::effect_meters),
             Some(&scratch.effect_modulation),
+            |key| {
+                context
+                    .buses
+                    .iter()
+                    .find(|bus| bus.id == key)
+                    .map(|bus| bus.sidechain_levels.input(shape.dsp_sample))
+            },
         );
     }
     scratch.processed.resize(shape.sample_count, 0.0);

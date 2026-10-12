@@ -91,7 +91,7 @@ fn pitch_shift_reports_its_priming_delay_through_the_effect_trait() {
     let mut samples = vec![0.0; latency + 2];
     samples[0] = 1.0;
     let frames = samples.len();
-    effect.process(&mut samples, frames, 1, 48_000);
+    effect.process(&mut samples, frames, 1, 48_000, None);
     assert!(samples[..latency].iter().all(|sample| *sample == 0.0));
     assert_eq!(samples[latency], 1.0);
 }

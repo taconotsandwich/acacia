@@ -6,14 +6,14 @@ fn processor_snapshots_keep_reverb_pre_delay_and_feedback_after_rate_changes() {
         let mut original = Reverb::new(channels, 1000, &crate::AudioMemory::default()).unwrap();
         original.set_param(Reverb::PRE_DELAY_MS, 3.0.into());
         original.set_param(Reverb::MIX, 1.0.into());
-        original.process(&mut signal(297, channels), 297, channels, 2000);
+        original.process(&mut signal(297, channels), 297, channels, 2000, None);
         let bytes = save(&original);
         let mut restored = Reverb::new(channels, 1000, &crate::AudioMemory::default()).unwrap();
         restored.restore_snapshot(&bytes).unwrap();
         let mut expected = vec![0.0; 171 * channels];
         let mut actual = expected.clone();
-        original.process(&mut expected, 171, channels, 2000);
-        restored.process(&mut actual, 171, channels, 2000);
+        original.process(&mut expected, 171, channels, 2000, None);
+        restored.process(&mut actual, 171, channels, 2000, None);
         assert!(actual.iter().any(|sample| sample.abs() > 0.001));
         assert_eq!(actual, expected);
         assert_eq!(save(&restored), save(&original));
@@ -39,7 +39,7 @@ fn processor_snapshots_keep_partial_convolution_partitions_and_impulse_coefficie
                     .unwrap();
                 original.set_param(ConvolutionReverb::MIX, 1.0.into());
                 for frames in [3, 11, 47] {
-                    original.process(&mut signal(frames, channels), frames, channels, 48000);
+                    original.process(&mut signal(frames, channels), frames, channels, 48000, None);
                 }
                 let bytes = save(&original);
                 let mut restored =
@@ -56,8 +56,8 @@ fn processor_snapshots_keep_partial_convolution_partitions_and_impulse_coefficie
                 for frames in [1, 7, 128] {
                     let mut expected = vec![0.0; frames * channels];
                     let mut actual = expected.clone();
-                    original.process(&mut expected, frames, channels, 48000);
-                    restored.process(&mut actual, frames, channels, 48000);
+                    original.process(&mut expected, frames, channels, 48000, None);
+                    restored.process(&mut actual, frames, channels, 48000, None);
                     audible |= actual.iter().any(|sample| sample.abs() > 0.001);
                     assert_eq!(actual, expected);
                 }

@@ -273,6 +273,8 @@ pub struct FfiAudioEffectPreset {
     pub impulse_length: u32,
     pub kind: u8,
     pub bypass: u8,
+    pub has_sidechain: u8,
+    pub sidechain: u32,
 }
 
 #[repr(C)]

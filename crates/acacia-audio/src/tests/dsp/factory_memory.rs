@@ -30,7 +30,8 @@ fn processor_reservation_survives_prepared_control_removal() {
     let mut processor = prepared.into_effect();
     assert_eq!(memory.usage(None).reserved_bytes, processor_bytes);
     let mut samples = [1.0; 8];
-    let operations = measure_memory_operations(|| processor.process(&mut samples, 4, 2, 48000));
+    let operations =
+        measure_memory_operations(|| processor.process(&mut samples, 4, 2, 48000, None));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert!(samples.iter().all(|sample| (*sample - 0.5).abs() < 0.00001));
     drop(processor);

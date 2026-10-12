@@ -181,7 +181,14 @@ impl DspEffect for Reverb {
         self.restore_state(input)
     }
 
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
         };

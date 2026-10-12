@@ -69,12 +69,13 @@ impl EffectChain {
 
     /// Run every effect that is not bypassed and time each occupied slot
     /// into `costs`, so a bypassed effect records the nothing it cost.
-    pub(crate) fn process(
+    pub(crate) fn process<'a>(
         &mut self,
         buffer: &mut [f32],
         block: ProcessBlock,
         meters: Option<&[EffectMeter; MAX_EFFECTS]>,
         modulation: Option<&crate::voice::modulation::block::ModulationBlock>,
+        sidechains: impl Fn(crate::BusId) -> Option<super::DspSidechain<'a>>,
     ) {
         for &index in self.order.slots() {
             let bypass = self.bypass[index];
@@ -86,6 +87,7 @@ impl EffectChain {
                         buffer,
                         block,
                         modulation.map(|modulation| (index, modulation)),
+                        effect.processor.sidechain().and_then(&sidechains),
                     );
                 }
                 if let Some(meters) = meters {

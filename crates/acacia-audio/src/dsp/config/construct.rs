@@ -8,6 +8,7 @@ impl DspEffectConfig {
                 high_crossover_hz: multiband_high_crossover_default(),
                 bands: [DynamicsBandConfig::default(); 3],
                 lookahead_ms: 0.0,
+                sidechain: None,
             },
             DspEffectKind::LowPass => Self::LowPass {
                 cutoff: low_pass_cutoff_default(),

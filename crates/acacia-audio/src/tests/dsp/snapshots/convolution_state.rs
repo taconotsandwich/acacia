@@ -10,7 +10,7 @@ fn save(effect: &ConvolutionReverb) -> Vec<u8> {
 fn convolution_snapshot_rejects_invalid_partitions_and_cursors_before_restoration() {
     let mut effect = ConvolutionReverb::new(7, 2, &crate::AudioMemory::default()).unwrap();
     effect.set_impulse_response(&[0.25; 38], 2).unwrap();
-    effect.process(&mut [0.5; 42], 21, 2, 48000);
+    effect.process(&mut [0.5; 42], 21, 2, 48000, None);
     let before = save(&effect);
     for fault in 0..19 {
         let (kind, mut state): (u8, ConvolutionState<Vec<f32>, Vec<[f32; 2]>>) =

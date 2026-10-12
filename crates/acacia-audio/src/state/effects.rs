@@ -261,6 +261,11 @@ impl AudioState {
         effect: Option<crate::dsp::chain::PreparedEffect>,
     ) -> Result<(), AudioError> {
         debug_assert!(slot < MAX_EFFECTS);
+        self.validate_effect_sidechain_key(
+            effect
+                .as_ref()
+                .and_then(|effect| effect.effect().sidechain()),
+        )?;
         let control = effect
             .as_ref()
             .map(|effect| EffectControl::from_effect(effect.effect(), &self.memory()))
@@ -322,6 +327,52 @@ impl AudioState {
             .as_mut()
             .expect("validated effect")
             .values[index] = value;
+        Ok(())
+    }
+
+    pub fn set_effect_sidechain(
+        &mut self,
+        handle: EffectHandle,
+        key: Option<crate::BusId>,
+    ) -> Result<(), AudioError> {
+        let voice = self.validate_effect(handle)?;
+        self.validate_effect_sidechain_key(key)?;
+        let effect = self.effect(handle).expect("validated effect");
+        if effect.kind != DspEffectKind::MultibandDynamics {
+            return Err(invalid(
+                "effect sidechain",
+                "external detector requires multiband dynamics",
+            ));
+        }
+        let (limits, _) = self.effect_format();
+        self.command_sink().send(AudioCommand::SetEffectSidechain {
+            target: handle.target,
+            slot: handle.slot,
+            key,
+        })?;
+        let effect = self
+            .tracked_voices
+            .get_mut(&voice)
+            .expect("validated voice")
+            .effects[handle.slot]
+            .as_mut()
+            .expect("validated effect");
+        effect.update_sidechain(key, limits.max_frames);
+        Ok(())
+    }
+
+    pub(super) fn validate_effect_sidechain_key(
+        &self,
+        key: Option<crate::BusId>,
+    ) -> Result<(), AudioError> {
+        if let Some(key) = key {
+            crate::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
+                if layout.index(key).is_none() {
+                    return Err(AudioError::InvalidBus(key.0.to_string()));
+                }
+                Ok(())
+            })?;
+        }
         Ok(())
     }
 

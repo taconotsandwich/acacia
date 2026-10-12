@@ -11,7 +11,7 @@ fn octave_shifts_keep_duration_and_change_frequency_without_callback_allocations
             .collect();
         let operations = measure_memory_operations(|| {
             for chunk in samples.chunks_mut(128) {
-                effect.process(chunk, chunk.len(), 1, 48_000);
+                effect.process(chunk, chunk.len(), 1, 48_000, None);
             }
         });
         assert_eq!(operations.allocations, 0);
@@ -37,7 +37,7 @@ fn unity_pitch_preserves_the_waveform_after_its_declared_latency() {
         .map(|frame| (frame as f32 * 0.13).sin())
         .collect();
     let mut actual = input.clone();
-    effect.process(&mut actual, 8_000, 1, 48_000);
+    effect.process(&mut actual, 8_000, 1, 48_000, None);
     let latency = effect.latency_frames();
     for (actual, expected) in actual[latency..].iter().zip(&input) {
         assert!((actual - expected).abs() < 1e-4);
@@ -53,7 +53,7 @@ fn dry_mix_stays_aligned_with_reported_latency_at_every_transposition() {
         let input: Vec<_> = (0..20_000).map(|i| (i as f32 * 0.157).sin()).collect();
         let mut actual = input.clone();
         for chunk in actual.chunks_mut(62) {
-            effect.process(chunk, chunk.len() / 2, 2, 44_100);
+            effect.process(chunk, chunk.len() / 2, 2, 44_100, None);
         }
         let latency = effect.latency_frames() * 2;
         assert!(actual[..latency].iter().all(|sample| *sample == 0.0));
@@ -65,14 +65,14 @@ fn dry_mix_stays_aligned_with_reported_latency_at_every_transposition() {
 fn reset_discards_prior_audio_and_restores_exact_unity_delay() {
     let mut effect = PitchShift::new(1, 48_000, &crate::AudioMemory::default()).unwrap();
     effect.set_param(PitchShift::SEMITONES, 12.0.into());
-    effect.process(&mut vec![0.3; 10_000], 10_000, 1, 48_000);
+    effect.process(&mut vec![0.3; 10_000], 10_000, 1, 48_000, None);
     let operations = measure_memory_operations(|| effect.reset());
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     effect.set_param(PitchShift::SEMITONES, 0.0.into());
     let mut output = vec![0.0; 12_000];
     output[0] = 0.5;
-    effect.process(&mut output, 12_000, 1, 48_000);
+    effect.process(&mut output, 12_000, 1, 48_000, None);
     assert_eq!(output[effect.latency_frames()], 0.5);
     output[effect.latency_frames()] = 0.0;
     assert!(output.iter().all(|sample| *sample == 0.0));
@@ -86,7 +86,7 @@ fn octave_up_filters_frequencies_above_the_output_nyquist_limit() {
         let mut samples: Vec<_> = (0..32_000)
             .map(|frame| (std::f32::consts::TAU * frequency * frame as f32 / 48_000.0).sin() * 0.5)
             .collect();
-        effect.process(&mut samples, 32_000, 1, 48_000);
+        effect.process(&mut samples, 32_000, 1, 48_000, None);
         let clean = &samples[8_000..];
         (clean.iter().map(|sample| sample * sample).sum::<f32>() / clean.len() as f32).sqrt()
     }
@@ -111,7 +111,7 @@ fn pitch_shift_render_cost() {
         let start = std::time::Instant::now();
         for _ in 0..blocks {
             buffer.copy_from_slice(&source);
-            effect.process(std::hint::black_box(&mut buffer), 512, 2, 48_000);
+            effect.process(std::hint::black_box(&mut buffer), 512, 2, 48_000, None);
             std::hint::black_box(&buffer);
         }
         eprintln!(

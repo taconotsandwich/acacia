@@ -184,7 +184,7 @@ fn plugin_unload_refuses_factory_leases_and_instances_and_reloads_without_leaks(
         let mut effect = dsp.create(4, 2, 48_000, &audio.memory()).unwrap();
         drop(dsp);
         let mut samples = [1.0; 8];
-        effect.process(&mut samples, 4, 2, 48_000);
+        effect.process(&mut samples, 4, 2, 48_000, None);
         assert_eq!(samples, [2.0; 8]);
         let spatial_id = registry.find("position").unwrap();
         let AudioProcessor::Spatializer(factory) = registry.get(spatial_id).unwrap() else {

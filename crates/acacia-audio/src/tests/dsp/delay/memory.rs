@@ -27,7 +27,7 @@ fn delay_snapshot_restore_needs_no_headroom_and_rejects_truncation_before_mutati
     let memory = AudioMemory::default();
     let mut original = Delay::new(1, 1000, &memory).unwrap();
     original.set_param(Delay::TIME_MS, 10.0.into());
-    original.process(&mut [0.5; 19], 19, 1, 1000);
+    original.process(&mut [0.5; 19], 19, 1, 1000, None);
     let mut encoded = Vec::new();
     original.write_snapshot(&mut encoded).unwrap();
     let mut restored = Delay::new(1, 1000, &memory).unwrap();

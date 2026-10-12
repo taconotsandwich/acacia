@@ -26,7 +26,7 @@ fn verify(effect: &mut dyn DspEffect, layout: &SpeakerLayout) {
     samples[..channels].fill(1.0);
     let operations = crate::test_allocation::measure_memory_operations(|| {
         for chunk in samples.chunks_mut(3 * channels) {
-            effect.process(chunk, chunk.len() / channels, channels, 48_000);
+            effect.process(chunk, chunk.len() / channels, channels, 48_000, None);
         }
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

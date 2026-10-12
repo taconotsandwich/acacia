@@ -20,7 +20,7 @@ function checkPreset(pointer) {
   const effects = view.getUint32(pointer, true);
   const sends = view.getUint32(pointer + 4, true);
   if (view.getUint32(pointer + 8, true) !== 2 || view.getUint32(pointer + 12, true) !== 1) throw new Error('preset counts');
-  allocation(effects, 56);
+  allocation(effects, 64);
   allocation(sends, 12);
   const modulators = view.getUint32(pointer + 16, true);
   if (view.getUint32(pointer + 20, true) !== 1) throw new Error('modulator count');
@@ -38,8 +38,10 @@ function checkPreset(pointer) {
   allocation(data, 3);
   if (view.getUint32(parameters + 4, true) !== 3 || view.getUint32(parameters + 24, true) !== 3 || native[data] !== 2 || native[data + 1] !== 7 || native[data + 2] !== 9) throw new Error('typed parameter payload');
   if (new TextDecoder().decode(native.subarray(impulse, impulse + 4)) !== 'hall') throw new Error('impulse key');
-  if (view.getUint32(effects + 28, true) !== 0 || view.getUint32(effects + 32, true) !== 0) throw new Error('empty arrays');
-  const processor = view.getUint32(effects + 36, true);
+  if (view.getUint8(effects + 26) !== 1 || view.getUint32(effects + 28, true) !== 9) throw new Error('effect sidechain');
+  if (view.getUint32(effects + 32, true) !== 0 || view.getUint32(effects + 36, true) !== 0) throw new Error('empty arrays');
+  if (view.getUint8(effects + 58) !== 0 || view.getUint32(effects + 60, true) !== 0) throw new Error('absent effect sidechain');
+  const processor = view.getUint32(effects + 40, true);
   allocation(processor, 10);
   if (new TextDecoder().decode(native.subarray(processor, processor + 10)) !== 'registered') throw new Error('processor name');
 }
@@ -95,9 +97,11 @@ dot.setUint32(324, 512, true);
 dot.setUint32(336, 2, true);
 dot.setUint32(340, 4, true);
 dot.setUint8(344, 17);
-dot.setUint32(356, 700, true);
-dot.setUint32(360, 10, true);
-dot.setUint8(372, 24);
+dot.setUint8(346, 1);
+dot.setUint32(348, 9, true);
+dot.setUint32(360, 700, true);
+dot.setUint32(364, 10, true);
+dot.setUint8(376, 24);
 dot.setUint32(384, 7, true);
 dot.setFloat32(388, 0.5, true);
 dot.setUint32(420, 3, true);

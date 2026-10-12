@@ -39,6 +39,8 @@ mod checkpoint_transitions;
 mod effect_snapshots;
 #[path = "effects.rs"]
 mod effects;
+#[path = "external_sidechain.rs"]
+mod external_sidechain;
 #[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
 #[path = "file_capture.rs"]
 mod file_capture;

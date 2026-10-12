@@ -52,7 +52,9 @@ public sealed class AudioInspectionTests
         Assert.Equal(new byte[] { 1 }, info.Default.ToArray());
         Assert.Equal(new byte[] { 3, 7 }, Assert.IsType<AudioEffectValue.Data>(effect.Parameters[3].Value).Value.ToArray());
         var master = Assert.Single(snapshot.Buses, bus => bus.Id == 0);
-        Assert.Equal(new[] { AudioEffectType.Pan, AudioEffectType.Gain }, master.Effects.Select(item => item.Kind));
+        Assert.Equal(new[] { AudioEffectType.Pan, AudioEffectType.Gain, AudioEffectType.MultibandDynamics }, master.Effects.Select(item => item.Kind));
+        Assert.Equal(AudioBusId.Master, master.Effects[2].Sidechain);
+        Assert.Null(master.Effects[0].Sidechain);
         Assert.Equal(AudioEffectTargetKind.Bus, master.Effects[0].Handle.TargetKind);
         Assert.Equal(64, master.Meter.Peak.Count);
         Assert.Null(master.Parent);

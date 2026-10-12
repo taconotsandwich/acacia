@@ -32,6 +32,8 @@ pub enum DspEffectConfig {
         bands: [DynamicsBandConfig; 3],
         #[serde(default)]
         lookahead_ms: f32,
+        #[serde(default)]
+        sidechain: Option<crate::BusId>,
     },
     LowPass {
         #[serde(default = "low_pass_cutoff_default")]
@@ -244,6 +246,13 @@ pub enum DspEffectConfig {
 }
 
 impl DspEffectConfig {
+    pub const fn sidechain(&self) -> Option<crate::BusId> {
+        match self {
+            Self::MultibandDynamics { sidechain, .. } => *sidechain,
+            _ => None,
+        }
+    }
+
     pub const fn kind(&self) -> DspEffectKind {
         match self {
             Self::MultibandDynamics { .. } => DspEffectKind::MultibandDynamics,

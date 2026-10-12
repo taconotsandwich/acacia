@@ -30,7 +30,14 @@ impl Scale {
 }
 
 impl DspEffect for Scale {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _rate: u32) {
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        _rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         for sample in &mut buffer[..frames * channels] {
             *sample *= self.gain;
         }
@@ -66,7 +73,14 @@ impl DspEffect for Scale {
 struct Sleep;
 
 impl DspEffect for Sleep {
-    fn process(&mut self, _buffer: &mut [f32], _frames: usize, _channels: usize, _rate: u32) {
+    fn process(
+        &mut self,
+        _buffer: &mut [f32],
+        _frames: usize,
+        _channels: usize,
+        _rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         std::thread::sleep(Duration::from_millis(2));
     }
     fn reset(&mut self) {}
@@ -107,7 +121,14 @@ impl Drop for NamedScale {
 }
 
 impl DspEffect for NamedScale {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _: u32) {
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        _: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         for sample in &mut buffer[..frames * channels] {
             *sample *= self.gain;
         }

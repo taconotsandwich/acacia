@@ -91,6 +91,8 @@ public sealed class AudioSourceGraphNode
     public static AudioSourceGraphNode Effect(AudioEffectPreset preset, ushort channels)
     {
         preset.Validate();
+        if (preset.Sidechain.HasValue)
+            throw new ArgumentException("Bus detector input requires a voice or bus effect chain.", nameof(preset));
         var effect = preset.Type == AudioEffectType.Custom
             ? Table(("processor", preset.Processor!))
             : Table(("type", preset.Type.ToString()));

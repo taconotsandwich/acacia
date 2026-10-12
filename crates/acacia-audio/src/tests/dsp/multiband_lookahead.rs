@@ -3,7 +3,7 @@ use crate::test_allocation::measure_memory_operations;
 use crate::{AudioError, AudioMemory, AudioMemoryCategory};
 
 fn effect(channels: usize, rate: u32, delay: f32) -> MultibandDynamics {
-    let mut effect = MultibandDynamics::new(channels, rate, &AudioMemory::default()).unwrap();
+    let mut effect = MultibandDynamics::new(512, channels, rate, &AudioMemory::default()).unwrap();
     assert!(effect.set_param(MultibandDynamics::LOOKAHEAD_MS, delay.into()));
     effect
 }
@@ -23,10 +23,10 @@ fn lookahead_delays_all_program_bands_by_the_reported_latency() {
             .map(|i| ((i / channels) as f32 * 0.17).sin() * (i % channels + 1) as f32 * 0.01)
             .collect();
         let mut expected = signal.clone();
-        immediate.process(&mut expected, 40, channels, 1000);
+        immediate.process(&mut expected, 40, channels, 1000, None);
         let mut actual = signal;
         for block in actual.chunks_mut(7 * channels) {
-            delayed.process(block, block.len() / channels, channels, 1000);
+            delayed.process(block, block.len() / channels, channels, 1000, None);
         }
         assert_eq!(delayed.latency_frames(), 5);
         assert!(actual[..5 * channels].iter().all(|sample| *sample == 0.0));
@@ -40,14 +40,14 @@ fn changing_lookahead_and_processing_reuses_admitted_history() {
     let memory = AudioMemory::default();
     memory.set_limit(Some(AudioMemoryCategory::Dsp), 0).unwrap();
     assert!(matches!(
-        MultibandDynamics::new(2, 48_000, &memory),
+        MultibandDynamics::new(512, 2, 48_000, &memory),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory
         .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
         .unwrap();
-    let mut effect = MultibandDynamics::new(2, 48_000, &memory).unwrap();
+    let mut effect = MultibandDynamics::new(512, 2, 48_000, &memory).unwrap();
     let bytes = memory.usage(None).reserved_bytes;
     assert!(bytes >= 481 * 2 * 3 * 4);
     memory
@@ -57,7 +57,7 @@ fn changing_lookahead_and_processing_reuses_admitted_history() {
     let operations = measure_memory_operations(|| {
         for delay in [0.0, 1.0, 5.0, 10.0, 0.0] {
             assert!(effect.set_param(MultibandDynamics::LOOKAHEAD_MS, delay.into()));
-            effect.process(&mut output, 32, 2, 48_000);
+            effect.process(&mut output, 32, 2, 48_000, None);
             assert_eq!(
                 effect.latency_frames(),
                 super::super::frames_for_ms(delay, 48_000)
@@ -74,15 +74,15 @@ fn changing_lookahead_and_processing_reuses_admitted_history() {
 #[test]
 fn lookahead_snapshot_restores_pending_audio_and_rejects_damage_atomically() {
     let mut original = effect(2, 1000, 10.0);
-    original.process(&mut [0.5; 14], 7, 2, 1000);
+    original.process(&mut [0.5; 14], 7, 2, 1000, None);
     let bytes = save(&original);
     let mut restored = effect(2, 1000, 0.0);
     restored.restore_snapshot(&bytes).unwrap();
     assert_eq!(restored.latency_frames(), 10);
     let mut expected = [0.0; 40];
     let mut actual = expected;
-    original.process(&mut expected, 20, 2, 1000);
-    restored.process(&mut actual, 20, 2, 1000);
+    original.process(&mut expected, 20, 2, 1000, None);
+    restored.process(&mut actual, 20, 2, 1000, None);
     assert_eq!(actual, expected);
     assert!(actual.iter().any(|value| value.abs() > 0.01));
     let before = save(&restored);
@@ -131,8 +131,8 @@ fn lookahead_reduces_the_attack_transient_before_the_program_reaches_the_output(
         .collect();
     let mut without_delay = signal.clone();
     let mut with_delay = signal;
-    immediate.process(&mut without_delay, 1440, 1, rate);
-    delayed.process(&mut with_delay, 1440, 1, rate);
+    immediate.process(&mut without_delay, 1440, 1, rate, None);
+    delayed.process(&mut with_delay, 1440, 1, rate, None);
     let peak = |samples: &[f32]| {
         samples
             .iter()
@@ -166,8 +166,8 @@ fn fast_release_does_not_let_a_delayed_impulse_escape_compression() {
     let mut input = [0.0; 1440];
     input[0] = 1.0;
     let mut output = input;
-    immediate.process(&mut input, 1440, 1, 48_000);
-    delayed.process(&mut output, 1440, 1, 48_000);
+    immediate.process(&mut input, 1440, 1, 48_000, None);
+    delayed.process(&mut output, 1440, 1, 48_000, None);
     let peak = |samples: &[f32]| {
         samples
             .iter()

@@ -50,8 +50,8 @@ fn parameter_tail_bounds_cover_extrema_without_mutating_audio_state_or_allocatin
             let mut first = [0.0; 64];
             first[0] = 0.5;
             let mut second = first;
-            measured.process(&mut first, 64, 1, rate);
-            reference.process(&mut second, 64, 1, rate);
+            measured.process(&mut first, 64, 1, rate, None);
+            reference.process(&mut second, 64, 1, rate, None);
             let before = measured.tail_samples();
             let mut bound = 0;
             let memory = crate::test_allocation::measure_memory_operations(|| {
@@ -69,8 +69,8 @@ fn parameter_tail_bounds_cover_extrema_without_mutating_audio_state_or_allocatin
             }
             first.fill(0.0);
             second.fill(0.0);
-            measured.process(&mut first, 64, 1, rate);
-            reference.process(&mut second, 64, 1, rate);
+            measured.process(&mut first, 64, 1, rate, None);
+            reference.process(&mut second, 64, 1, rate, None);
             assert_eq!(first, second);
             // There are at most five parameters in these effects. Probe each
             // combination of endpoint values to exercise negative feedback too.

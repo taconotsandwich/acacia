@@ -20,8 +20,24 @@ pub(super) fn build<T: DspEffect>(
 }
 
 impl<T: DspEffect> DspEffect for OwnedEffect<T> {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, rate: u32) {
-        self.processor.process(buffer, frames, channels, rate);
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        rate: u32,
+        sidechain: Option<super::DspSidechain<'_>>,
+    ) {
+        self.processor
+            .process(buffer, frames, channels, rate, sidechain);
+    }
+
+    fn sidechain(&self) -> Option<crate::BusId> {
+        self.processor.sidechain()
+    }
+
+    fn set_sidechain(&mut self, key: Option<crate::BusId>) -> bool {
+        self.processor.set_sidechain(key)
     }
 
     fn reset(&mut self) {

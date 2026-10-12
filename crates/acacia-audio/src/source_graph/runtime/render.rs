@@ -198,7 +198,7 @@ fn execute(
                 pin += 1;
             }
             if !*bypass {
-                effect.process(&mut value[..*channels], 1, *channels, rate);
+                effect.process(&mut value[..*channels], 1, *channels, rate, None);
             }
             for sample in &mut value[..*channels] {
                 *sample = finite(*sample);

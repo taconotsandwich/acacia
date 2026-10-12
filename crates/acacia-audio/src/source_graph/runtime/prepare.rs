@@ -332,6 +332,11 @@ fn node_state(
                     memory,
                 )?
                 .into_effect();
+            if processor.sidechain().is_some() {
+                return Err(fail(
+                    "bus detector input requires a voice or bus effect chain".into(),
+                ));
+            }
             #[cfg(feature = "convolution")]
             if let crate::EffectDefinition::BuiltIn(
                 config @ crate::DspEffectConfig::ConvolutionReverb { ir, .. },

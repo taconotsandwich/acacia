@@ -149,7 +149,8 @@ pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Resul
         {
             return Err(invalid("effect slot is out of range"));
         }
-        AudioCommand::SetVoiceEffectParam { slot, .. }
+        AudioCommand::SetEffectSidechain { slot, .. }
+        | AudioCommand::SetVoiceEffectParam { slot, .. }
         | AudioCommand::SetVoiceEffectBypass { slot, .. }
         | AudioCommand::SetBusEffectParam { slot, .. }
         | AudioCommand::SetBusEffectBypass { slot, .. }

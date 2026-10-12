@@ -14,6 +14,8 @@ use super::support::kept;
 
 #[path = "effect_order.rs"]
 mod order;
+#[path = "effects_sidechain.rs"]
+mod sidechain;
 
 /// What an effect output holds before an export writes it.
 const UNSET: FfiAudioEffectHandle = FfiAudioEffectHandle {
@@ -461,7 +463,14 @@ impl Scale {
 }
 
 impl DspEffect for Scale {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, _rate: u32) {
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        _rate: u32,
+        _sidechain: Option<acacia_audio::DspSidechain<'_>>,
+    ) {
         for sample in &mut buffer[..frames * channels] {
             *sample *= self.0;
         }

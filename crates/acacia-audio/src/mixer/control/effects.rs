@@ -37,6 +37,9 @@ impl AudioMixer {
         config: Option<&DspEffectConfig>,
     ) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
+        if let Some(key) = effect.as_ref().and_then(|effect| effect.sidechain()) {
+            self.bus_index(key)?;
+        }
         let mut mirror = effect
             .as_ref()
             .map(|effect| EffectControl::from_effect(effect.as_ref(), &self.memory))
@@ -134,6 +137,37 @@ impl AudioMixer {
         if effect.snapshot_values[index].is_some() {
             effect.snapshot_values[index] = snapshot_value;
         }
+        Ok(())
+    }
+
+    pub fn set_effect_sidechain(
+        &mut self,
+        handle: EffectHandle,
+        key: Option<BusId>,
+    ) -> Result<(), AudioError> {
+        let (bus, slot) = self.validate_effect_handle(handle)?;
+        if let Some(key) = key {
+            self.bus_index(key)?;
+        }
+        let index = self.bus_index(bus)?;
+        let effect = self.buses[index].effects[slot]
+            .as_ref()
+            .expect("validated effect");
+        if effect.kind != DspEffectKind::MultibandDynamics {
+            return Err(invalid(
+                "effect sidechain",
+                "external detector requires multiband dynamics",
+            ));
+        }
+        self.sender.send(AudioCommand::SetEffectSidechain {
+            target: handle.target,
+            slot,
+            key,
+        })?;
+        let effect = self.buses[index].effects[slot]
+            .as_mut()
+            .expect("validated effect");
+        effect.update_sidechain(key, self.resources.limits.max_frames);
         Ok(())
     }
 

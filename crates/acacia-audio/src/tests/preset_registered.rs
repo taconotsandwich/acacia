@@ -76,7 +76,7 @@ fn named_preset_copies_typed_values_and_renders_after_unregister() {
     let mut effect = prepared.into_effect();
     let mut samples = [0.25; 8];
     let operations = measure_memory_operations(|| {
-        effect.process(&mut samples, 4, 2, 48_000);
+        effect.process(&mut samples, 4, 2, 48_000, None);
     });
     assert_eq!(samples, [3.0; 8]);
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

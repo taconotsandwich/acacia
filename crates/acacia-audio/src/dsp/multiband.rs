@@ -34,6 +34,10 @@ pub struct MultibandDynamics {
     lower: Crossover,
     upper: Crossover,
     low_phase: Crossover,
+    detector_lower: Crossover,
+    detector_upper: Crossover,
+    detector_low_phase: Crossover,
+    sidechain: Option<crate::BusId>,
     envelopes: [f32; 3],
     attack: [f32; 3],
     release: [f32; 3],
@@ -92,6 +96,7 @@ impl MultibandDynamics {
     ];
 
     pub fn new(
+        max_frames: usize,
         channels: usize,
         sample_rate: u32,
         memory: &crate::AudioMemory,
@@ -101,12 +106,16 @@ impl MultibandDynamics {
             effective: defaults(Self::PARAMS),
             ramp_remaining: 0,
             started: false,
-            lookahead: lookahead::Lookahead::new(channels, sample_rate, memory)?,
+            lookahead: lookahead::Lookahead::new(max_frames, channels, sample_rate, memory)?,
             sample_rate,
             channels: 0,
             lower: Crossover::new(sample_rate),
             upper: Crossover::new(sample_rate),
             low_phase: Crossover::new(sample_rate),
+            detector_lower: Crossover::new(sample_rate),
+            detector_upper: Crossover::new(sample_rate),
+            detector_low_phase: Crossover::new(sample_rate),
+            sidechain: None,
             envelopes: [0.0; 3],
             attack: [0.0; 3],
             release: [0.0; 3],
@@ -123,6 +132,9 @@ impl MultibandDynamics {
         self.lower.set_cutoff(low);
         self.upper.set_cutoff(high);
         self.low_phase.set_cutoff(high);
+        self.detector_lower.set_cutoff(low);
+        self.detector_upper.set_cutoff(high);
+        self.detector_low_phase.set_cutoff(high);
         for band in 0..3 {
             let base = 2 + band * 7;
             self.attack[band] = smoothing_coefficient(self.effective[base + 4], self.sample_rate);
@@ -181,7 +193,14 @@ impl DspEffect for MultibandDynamics {
         self.restore_state(input)
     }
 
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        sidechain: Option<super::DspSidechain<'_>>,
+    ) {
         let Some(samples) = input_samples(buffer, frames, channels) else {
             return;
         };
@@ -192,19 +211,54 @@ impl DspEffect for MultibandDynamics {
             self.recompute();
         }
         let count = channels.min(self.lookahead.channels());
+        let detector_delay = if self.sidechain.is_some() {
+            self.lookahead.key_delay().saturating_sub(sidechain.map_or(
+                self.lookahead.key_delay(),
+                super::DspSidechain::delay_frames,
+            ))
+        } else {
+            0
+        };
         self.started = true;
-        for frame in samples.chunks_exact_mut(channels) {
+        for (index, frame) in samples.chunks_exact_mut(channels).enumerate() {
             self.advance_parameters();
-            let (low, rest) = self.lower.split(&frame[..count], sample_rate);
-            let (mid, high) = self.upper.split(&rest[..count], sample_rate);
-            let (low_low, low_high) = self.low_phase.split(&low[..count], sample_rate);
-            let mut low = [0.0; MAX_CHANNELS];
-            for ch in 0..count {
-                low[ch] = low_low[ch] + low_high[ch];
-            }
-            let peaks = self
-                .lookahead
-                .record([&low[..count], &mid[..count], &high[..count]]);
+            let bands = split_bands(
+                &mut self.lower,
+                &mut self.upper,
+                &mut self.low_phase,
+                &frame[..count],
+                sample_rate,
+            );
+            let detector = if self.sidechain.is_some() {
+                let silence = [0.0; MAX_CHANNELS];
+                let input = sidechain
+                    .and_then(|input| input.frame(index))
+                    .unwrap_or(&silence[..count]);
+                let input = &input[..input.len().min(MAX_CHANNELS)];
+                let bands = split_bands(
+                    &mut self.detector_lower,
+                    &mut self.detector_upper,
+                    &mut self.detector_low_phase,
+                    input,
+                    sample_rate,
+                );
+                bands.map(|band| {
+                    band[..input.len()]
+                        .iter()
+                        .fold(0.0f32, |peak, sample| peak.max(sample.abs()))
+                })
+            } else {
+                bands.map(|band| {
+                    band[..count]
+                        .iter()
+                        .fold(0.0f32, |peak, sample| peak.max(sample.abs()))
+                })
+            };
+            let peaks = self.lookahead.record(
+                [&bands[0][..count], &bands[1][..count], &bands[2][..count]],
+                detector,
+                detector_delay,
+            );
             let gains = [
                 self.band_gain(0, &[peaks[0]]),
                 self.band_gain(1, &[peaks[1]]),
@@ -219,12 +273,31 @@ impl DspEffect for MultibandDynamics {
         self.lower.reset();
         self.upper.reset();
         self.low_phase.reset();
+        self.detector_lower.reset();
+        self.detector_upper.reset();
+        self.detector_low_phase.reset();
         self.envelopes = [0.0; 3];
         self.lookahead.reset();
         self.effective = self.values;
         self.ramp_remaining = 0;
         self.started = false;
         self.recompute();
+    }
+
+    fn sidechain(&self) -> Option<crate::BusId> {
+        self.sidechain
+    }
+
+    fn set_sidechain(&mut self, key: Option<crate::BusId>) -> bool {
+        if self.sidechain != key {
+            self.sidechain = key;
+            self.lookahead.set_key_delay(key.is_some());
+            self.detector_lower.reset();
+            self.detector_upper.reset();
+            self.detector_low_phase.reset();
+            self.envelopes = [0.0; 3];
+        }
+        true
     }
 
     fn latency_frames(&self) -> usize {
@@ -252,6 +325,7 @@ impl DspEffect for MultibandDynamics {
         .1;
         ((20.0 * self.sample_rate.max(1) as f32 / cutoff).ceil() as usize)
             .saturating_add(self.lookahead.delay_frames(delay, self.sample_rate))
+            .saturating_add(self.lookahead.key_delay())
     }
 
     fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
@@ -288,6 +362,21 @@ impl DspEffect for MultibandDynamics {
     }
 }
 
+fn split_bands(
+    lower: &mut Crossover,
+    upper: &mut Crossover,
+    low_phase: &mut Crossover,
+    input: &[f32],
+    rate: u32,
+) -> [[f32; MAX_CHANNELS]; 3] {
+    let count = input.len();
+    let (low, rest) = lower.split(input, rate);
+    let (mid, high) = upper.split(&rest[..count], rate);
+    let (low_low, low_high) = low_phase.split(&low[..count], rate);
+    let low = std::array::from_fn(|channel| low_low[channel] + low_high[channel]);
+    [low, mid, high]
+}
+
 #[cfg(test)]
 #[path = "../tests/dsp/multiband.rs"]
 mod tests;
@@ -299,3 +388,7 @@ mod lookahead_tests;
 #[cfg(test)]
 #[path = "../tests/dsp/multiband_transitions.rs"]
 mod transition_tests;
+
+#[cfg(test)]
+#[path = "../tests/dsp/multiband_sidechain.rs"]
+mod sidechain_tests;

@@ -141,7 +141,14 @@ struct NativeDsp {
 }
 
 impl DspEffect for NativeDsp {
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         self.instance.process(buffer, frames, channels, sample_rate);
     }
     fn reset(&mut self) {

@@ -20,7 +20,7 @@ fn compressor_step_reaches_the_ratio_curve_and_releases() {
     let mut buffer = [0.01; QUIET_FRAMES + ATTACK_FRAMES + RELEASE_FRAMES];
     buffer[QUIET_FRAMES..QUIET_FRAMES + ATTACK_FRAMES].fill(1.0);
     let frames = buffer.len();
-    compressor.process(&mut buffer, frames, 1, SAMPLE_RATE);
+    compressor.process(&mut buffer, frames, 1, SAMPLE_RATE, None);
 
     let attacked_db = amplitude_to_db(buffer[QUIET_FRAMES + ATTACK_FRAMES - 1]);
     assert!(
@@ -44,7 +44,7 @@ fn limiter_never_exceeds_its_ceiling_on_a_plus_six_db_square_wave() {
         *sample = if index.is_multiple_of(2) { 2.0 } else { -2.0 };
     }
     let frames = buffer.len() / 2;
-    limiter.process(&mut buffer, frames, 2, SAMPLE_RATE);
+    limiter.process(&mut buffer, frames, 2, SAMPLE_RATE, None);
 
     let ceiling = 10f32.powf(-1.0 / 20.0);
     assert!(buffer.iter().all(|sample| sample.abs() <= ceiling + 1e-6));
@@ -60,7 +60,7 @@ fn limiter_delays_by_lookahead_and_attenuates_before_a_transient() {
     assert!(limiter.set_param(Limiter::LOOKAHEAD_MS, (LOOKAHEAD as f32).into()));
     let mut buffer = [0.25; 12];
     buffer[5] = 2.0;
-    limiter.process(&mut buffer, 12, 1, SAMPLE_RATE);
+    limiter.process(&mut buffer, 12, 1, SAMPLE_RATE, None);
 
     let ceiling = 10f32.powf(-6.0 / 20.0);
     assert!(buffer[..LOOKAHEAD].iter().all(|sample| sample.abs() < 1e-6));
@@ -75,7 +75,7 @@ fn limiter_passes_channels_beyond_its_preallocated_state() {
     let mut limiter = Limiter::new(2, 1000, &crate::AudioMemory::default()).unwrap();
     assert!(limiter.set_param(Limiter::LOOKAHEAD_MS, (2.0).into()));
     let mut buffer = [2.0, -2.0, 0.75, 2.0, -2.0, -0.75];
-    limiter.process(&mut buffer, 2, 3, 1000);
+    limiter.process(&mut buffer, 2, 3, 1000, None);
     assert_eq!(buffer[2], 0.75);
     assert_eq!(buffer[5], -0.75);
 }
@@ -96,7 +96,7 @@ fn gate_opens_holds_and_closes_on_schedule() {
     let mut buffer = [0.01; QUIET_FRAMES + ATTACK_FRAMES + HOLD_FRAMES + RELEASE_FRAMES];
     buffer[QUIET_FRAMES..QUIET_FRAMES + ATTACK_FRAMES].fill(1.0);
     let frames = buffer.len();
-    gate.process(&mut buffer, frames, 1, SAMPLE_RATE);
+    gate.process(&mut buffer, frames, 1, SAMPLE_RATE, None);
 
     assert!(
         buffer[..QUIET_FRAMES]

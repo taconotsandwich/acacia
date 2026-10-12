@@ -250,6 +250,8 @@ internal struct FfiAudioEffectPreset
     public uint ImpulseLength;
     public byte Kind;
     public byte Bypass;
+    public byte HasSidechain;
+    public uint Sidechain;
 }
 
 [StructLayout(LayoutKind.Sequential)]

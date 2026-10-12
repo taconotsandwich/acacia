@@ -69,9 +69,16 @@ impl DspEffect for Eq {
         Ok(())
     }
 
-    fn process(&mut self, buffer: &mut [f32], frames: usize, channels: usize, sample_rate: u32) {
+    fn process(
+        &mut self,
+        buffer: &mut [f32],
+        frames: usize,
+        channels: usize,
+        sample_rate: u32,
+        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+    ) {
         for band in &mut self.bands {
-            band.process(buffer, frames, channels, sample_rate);
+            band.process(buffer, frames, channels, sample_rate, None);
         }
     }
     fn reset(&mut self) {

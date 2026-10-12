@@ -97,6 +97,7 @@ public sealed class AudioPresetTests
     {
         using var scope = new AudioPresetScope(new AudioPreset {
             Effects = new[] { new AudioEffectPreset(AudioEffectType.MultibandDynamics) {
+                Sidechain = AudioBusId.Master,
                 Parameters = new[] {
                     new AudioEffectParameter((int)AudioMultibandDynamicsParam.HighUpperRatio, 4f),
                     new AudioEffectParameter((int)AudioMultibandDynamicsParam.HighGainDb, -6f),
@@ -106,6 +107,8 @@ public sealed class AudioPresetTests
         var preset = Marshal.PtrToStructure<FfiAudioPreset>(scope.Pointer);
         var effect = Marshal.PtrToStructure<FfiAudioEffectPreset>(preset.Effects);
         Assert.Equal(25, effect.Kind);
+        Assert.Equal(1, effect.HasSidechain);
+        Assert.Equal(0u, effect.Sidechain);
         Assert.Equal(2u, effect.ParameterCount);
         var ratio = Marshal.PtrToStructure<FfiAudioEffectParameter>(effect.Parameters);
         var gain = Marshal.PtrToStructure<FfiAudioEffectParameter>(effect.Parameters + Marshal.SizeOf<FfiAudioEffectParameter>());
@@ -113,6 +116,20 @@ public sealed class AudioPresetTests
         Assert.Equal(4f, ratio.Value.FloatValue);
         Assert.Equal(22u, gain.Index);
         Assert.Equal(-6f, gain.Value.FloatValue);
+    }
+
+    [Fact]
+    public void PresetsDistinguishInternalDetectorsAndRejectUnsupportedExternalDetectors()
+    {
+        using var scope = new AudioPresetScope(new AudioPreset {
+            Effects = [new AudioEffectPreset(AudioEffectType.MultibandDynamics)],
+        });
+        var preset = Marshal.PtrToStructure<FfiAudioPreset>(scope.Pointer);
+        var effect = Marshal.PtrToStructure<FfiAudioEffectPreset>(preset.Effects);
+        Assert.Equal(0, effect.HasSidechain);
+        Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset {
+            Effects = [new AudioEffectPreset(AudioEffectType.Gain) { Sidechain = AudioBusId.Master }],
+        }));
     }
 
     [Fact]

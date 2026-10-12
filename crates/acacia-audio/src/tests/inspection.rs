@@ -23,6 +23,15 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
         .add_effect(BusId(0), &DspEffectConfig::Pan { pan: 0.0 })
         .unwrap();
     mixer.move_effect(second, 0).unwrap();
+    let detector = mixer
+        .add_effect(
+            BusId(0),
+            &DspEffectConfig::for_kind(DspEffectKind::MultibandDynamics).unwrap(),
+        )
+        .unwrap();
+    mixer
+        .set_effect_sidechain(detector, Some(BusId(0)))
+        .unwrap();
     let bank = audio.banks().create("owned").unwrap();
     let clip_id = "01234567-89ab-cdef-0123-456789abcdef".parse().unwrap();
     let graph_id = "fedcba98-7654-3210-fedc-ba9876543210".parse().unwrap();
@@ -64,8 +73,9 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
             .iter()
             .map(|effect| effect.handle)
             .collect::<Vec<_>>(),
-        [second, first]
+        [second, first, detector]
     );
+    assert_eq!(snapshot.buses[0].effects[2].sidechain, Some(BusId(0)));
     let parameters = &snapshot.voices[0].effects[0].parameters;
     assert_eq!(parameters[3].value, DspValue::Data(vec![3, 7].into()));
     assert!(matches!(
