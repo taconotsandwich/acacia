@@ -160,6 +160,8 @@ fi
 check xvfb-run "" command -v xvfb-run
 check Xvfb "" command -v Xvfb
 check ffmpeg-dev "" pkg-config --exists libavcodec
+# The program acacia-video-fixtures runs to author its media fixtures.
+check ffmpeg "ffmpeg version" ffmpeg -version
 # The desktop session: what containers/fedora/session starts, the six helpers
 # linux_ui_preflight requires on PATH, and PipeWire's ALSA plugin, which routes
 # ALSA's default device to the session's null sink.
