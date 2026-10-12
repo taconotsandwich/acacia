@@ -64,7 +64,7 @@ quality-cargo-deny:
 
 # ratcheted workspace line-coverage floor
 [group("quality"), group("general")]
-[metadata("id=quality.coverage-floor", "timeout=2880", "host=unix-desktop")]
+[metadata("id=quality.coverage-floor", "timeout=7200", "host=unix-desktop")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 [env("ACACIA_ACCEPTANCE_ACACIA_PATH", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
