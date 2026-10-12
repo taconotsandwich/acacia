@@ -31,18 +31,18 @@ pub(super) fn process_lifetime_audio_runtime(config: &AudioConfig) -> AudioRunti
     let generation = runtime_control.begin_generation();
     let diagnostics = AudioDiagnostics::default();
     let mut effective_config = config.clone();
-    let opened = OutputLifetime::open(config, diagnostics.clone(), runtime_control.clone())
-        .and_then(|(stream, resources)| {
-            #[cfg(not(target_arch = "wasm32"))]
-            runtime_control
-                .stream_driver(
-                    config.max_stream_voices as usize,
-                    diagnostics.clone(),
-                    resources.reclaims.clone(),
-                )
-                .map_err(|error| error.to_string())?;
-            Ok((stream, resources))
-        });
+    let opened = OutputLifetime::open(config, diagnostics.clone(), runtime_control.clone());
+    #[cfg(not(target_arch = "wasm32"))]
+    let opened = opened.and_then(|(stream, resources)| {
+        runtime_control
+            .stream_driver(
+                config.max_stream_voices as usize,
+                diagnostics.clone(),
+                resources.reclaims.clone(),
+            )
+            .map_err(|error| error.to_string())?;
+        Ok((stream, resources))
+    });
     match opened {
         Ok((stream, resources)) => {
             effective_config.sample_rate = resources.clock.sample_rate();
