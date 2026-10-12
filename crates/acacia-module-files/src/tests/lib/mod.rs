@@ -57,6 +57,7 @@ fn a_mod_item_loads_the_file_rustc_loads() {
         // own directory.
         (&a, "#[path = \"x/y.rs\"] mod b;", "file c/src/x/y.rs"),
         (&a, "#[path = \"../z.rs\"] mod b;", "file c/z.rs"),
+        (&a, "#[r#path = \"x/y.rs\"] mod b;", "file c/src/x/y.rs"),
         (&a, "mod m {}", "inline c/src/a/m"),
         (&root, "#[path = \"d\"] mod m {}", "inline c/src/d"),
         (
@@ -115,6 +116,12 @@ fn a_mod_item_rustc_cannot_place_is_an_error() {
         ),
         (
             &root,
+            "#[r#cfg_attr(test, r#path = \"x.rs\")] mod a;",
+            &["c/src/a.rs"],
+            "`mod a` takes its path from cfg_attr, which cannot be resolved",
+        ),
+        (
+            &root,
             "#[path = concat!(\"x\", \".rs\")] mod a;",
             &["c/src/a.rs"],
             "`mod a`: `path` must be a string literal",
@@ -166,6 +173,11 @@ fn module_wiring_inside_a_macro_is_found() {
         (
             "wrapped! { fn f() { include!(\"x.rs\"); } }",
             Some("an include!"),
+        ),
+        ("wrapped! { r#include!(\"x.rs\"); }", Some("an include!")),
+        (
+            "wrapped! { #[r#path = \"y.rs\"] mod y; }",
+            Some("a #[path] attribute"),
         ),
         ("wrapped! { mod inline {} fn include() {} }", None),
     ] {

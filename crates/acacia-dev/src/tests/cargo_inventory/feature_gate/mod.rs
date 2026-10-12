@@ -204,6 +204,8 @@ mod platform_and_feature {}
 mod platform_only {}
 #[cfg(all())]
 mod always {}
+#[r#cfg(r#all(r#feature = "obj", r#not(r#feature = "fbx")))]
+mod raw {}
 "#,
         &[
             ("ungated.rs", ""),
@@ -221,6 +223,7 @@ mod always {}
             ),
             ("gated".to_owned(), "+mesh".to_owned()),
             ("platform_and_feature".to_owned(), "+obj".to_owned()),
+            ("raw".to_owned(), "all(+obj,-fbx)".to_owned()),
             ("stacked".to_owned(), "all(+mesh,-animation)".to_owned()),
         ])
     );
@@ -322,6 +325,10 @@ mod gated {
     }
     #[tokio::test]
     async fn runtime() {}
+    #[r#cfg(r#feature = "obj")]
+    #[r#test]
+    #[r#ignore]
+    fn raw() {}
     #[cfg(feature = "fbx")]
     mod inner {
         #[cfg(not(feature = "obj"))]
@@ -355,6 +362,7 @@ mod gated {
         ("gated::ignored", None, true),
         ("gated::nested_gate", Some("+obj"), false),
         ("gated::runtime", None, false),
+        ("gated::raw", Some("+obj"), true),
         ("gated::inner::deep", Some("all(+fbx,-obj)"), false),
         ("gated::file::in_file", Some("+obj"), false),
         ("gated::generated", None, true),

@@ -3,7 +3,7 @@ use std::{
     path::Path,
 };
 
-use acacia_module_files::{included_file, DeclaredModule};
+use acacia_module_files::{included_file, is_ident, DeclaredModule};
 use syn::{
     ext::IdentExt, punctuated::Punctuated, AttrStyle, Attribute, Expr, Item, Lit, Meta, MetaList,
     MetaNameValue, Token,
@@ -53,7 +53,7 @@ impl FeaturePredicate {
         #[cfg(test)]
         let has_crate_cfg = inner
             .clone()
-            .any(|attribute| attribute.path().is_ident("cfg"));
+            .any(|attribute| is_ident(attribute.path(), "cfg"));
         let predicate = attribute_gate(inner, path, "crate-level")?;
         if let Some(predicate) = &predicate {
             let unknown = undeclared_features(predicate, available_features);
@@ -268,11 +268,11 @@ fn attribute_gate<'a>(
 ) -> Result<Option<FeaturePredicate>, String> {
     let mut predicates = Vec::new();
     for attribute in attributes {
-        if attribute.path().is_ident("cfg_attr") {
+        if is_ident(attribute.path(), "cfg_attr") {
             reject_cfg_attr_cfg(attribute, path, scope)?;
             continue;
         }
-        if !attribute.path().is_ident("cfg") {
+        if !is_ident(attribute.path(), "cfg") {
             continue;
         }
         let Meta::List(list) = &attribute.meta else {
@@ -328,13 +328,13 @@ fn reject_cfg_attr_cfg(attribute: &Attribute, path: &Path, scope: &str) -> Resul
 fn reject_inner_gates(attributes: &[Attribute], path: &Path, name: &str) -> Result<(), String> {
     let scope = format!("module `{name}` inner");
     for attribute in attributes.iter().filter(|attribute| is_inner(attribute)) {
-        if attribute.path().is_ident("cfg") {
+        if is_ident(attribute.path(), "cfg") {
             return Err(format!(
                 "parse Cargo target source {}: {scope} `cfg` is not modeled; gate the `mod` item instead",
                 path.display()
             ));
         }
-        if attribute.path().is_ident("cfg_attr") {
+        if is_ident(attribute.path(), "cfg_attr") {
             reject_cfg_attr_cfg(attribute, path, &scope)?;
         }
     }
@@ -403,16 +403,16 @@ fn project_list(list: &MetaList) -> Result<FeatureProjection, String> {
 fn project_meta(meta: &Meta) -> Result<FeatureProjection, String> {
     match meta {
         Meta::Path(path) => {
-            if path.is_ident("feature") {
+            if is_ident(path, "feature") {
                 return Err("`feature` must use `feature = \"name\"`".to_owned());
             }
             Ok(non_feature_projection())
         }
-        Meta::NameValue(value) if value.path.is_ident("feature") => project_feature(value),
+        Meta::NameValue(value) if is_ident(&value.path, "feature") => project_feature(value),
         Meta::NameValue(_) => Ok(non_feature_projection()),
-        Meta::List(list) if list.path.is_ident("all") => project_all(list),
-        Meta::List(list) if list.path.is_ident("any") => project_any(list),
-        Meta::List(list) if list.path.is_ident("not") => project_not(list),
+        Meta::List(list) if is_ident(&list.path, "all") => project_all(list),
+        Meta::List(list) if is_ident(&list.path, "any") => project_any(list),
+        Meta::List(list) if is_ident(&list.path, "not") => project_not(list),
         Meta::List(list) => Err(format!(
             "unmodeled cfg operator `{}`",
             path_name(&list.path)
@@ -531,11 +531,11 @@ fn cfg_attr_affects_cfg(list: &MetaList) -> Result<bool, String> {
         ));
     }
     for attribute in &items[1..] {
-        if attribute.path().is_ident("cfg") {
+        if is_ident(attribute.path(), "cfg") {
             return Ok(true);
         }
         if let Meta::List(nested) = attribute {
-            if nested.path.is_ident("cfg_attr") && cfg_attr_affects_cfg(nested)? {
+            if is_ident(&nested.path, "cfg_attr") && cfg_attr_affects_cfg(nested)? {
                 return Ok(true);
             }
         }

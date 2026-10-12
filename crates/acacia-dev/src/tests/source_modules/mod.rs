@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use acacia_module_files::{hidden_wiring, included_file, DeclaredModule, ModuleContext};
+use acacia_module_files::{hidden_wiring, included_file, is_ident, DeclaredModule, ModuleContext};
 use syn::ext::IdentExt;
 
 // One `include!` literal (spliced) or `#[path]` literal, resolved in the
@@ -319,7 +319,7 @@ pub(super) fn is_test_attribute(attribute: &syn::Attribute) -> bool {
 
 // Whether a `cfg` attribute holds only under `cfg(test)`.
 pub(super) fn requires_test(attribute: &syn::Attribute) -> bool {
-    attribute.path().is_ident("cfg")
+    is_ident(attribute.path(), "cfg")
         && attribute
             .parse_args::<syn::Meta>()
             .is_ok_and(|meta| predicate_requires_test(&meta))
@@ -327,16 +327,16 @@ pub(super) fn requires_test(attribute: &syn::Attribute) -> bool {
 
 fn predicate_requires_test(meta: &syn::Meta) -> bool {
     match meta {
-        syn::Meta::Path(path) => path.is_ident("test"),
+        syn::Meta::Path(path) => is_ident(path, "test"),
         syn::Meta::List(list) => {
             let Ok(nested) = list.parse_args_with(
                 syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated,
             ) else {
                 return false;
             };
-            if list.path.is_ident("all") {
+            if is_ident(&list.path, "all") {
                 nested.iter().any(predicate_requires_test)
-            } else if list.path.is_ident("any") {
+            } else if is_ident(&list.path, "any") {
                 !nested.is_empty() && nested.iter().all(predicate_requires_test)
             } else {
                 false
@@ -477,6 +477,7 @@ fn unit_tests_are_recorded_outside_test_only_modules_only() {
              mod plain { #[test] fn bare() {} #[cfg(all(test, unix))] mod unix_tests; } \
              #[cfg(any(test, feature = \"x\"))] mod maybe { #[test] fn m() {} } \
              #[cfg(test)] #[path = \"tests/mod.rs\"] mod wired; \
+             #[r#cfg(r#all(r#test, unix))] mod raw_tests { #[r#test] fn r() {} } \
              #[cfg(test)] mod flat;",
         ),
         ("c/src/plain/unix_tests.rs", "#[test] fn hidden() {}"),
@@ -500,6 +501,7 @@ fn unit_tests_are_recorded_outside_test_only_modules_only() {
             "c/src/lib.rs maybe::m Function",
             "c/src/lib.rs plain::bare Function",
             "c/src/lib.rs plain::unix_tests FileModule(\"c/src/plain/unix_tests.rs\")",
+            "c/src/lib.rs raw_tests InlineModule",
             "c/src/lib.rs tests InlineModule",
             "c/src/lib.rs wired FileModule(\"c/src/tests/mod.rs\")",
         ]

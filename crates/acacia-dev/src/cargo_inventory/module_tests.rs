@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_module_files::{hidden_wiring, included_file, DeclaredModule, ModuleContext};
+use acacia_module_files::{hidden_wiring, included_file, is_ident, DeclaredModule, ModuleContext};
 use syn::{
     ext::IdentExt,
     parse::{ParseStream, Parser},
@@ -180,7 +180,7 @@ impl TestWalk {
             gate: normalize_all(gates.iter().cloned().chain(gate).collect()),
             ignored: attributes
                 .iter()
-                .any(|attribute| attribute.path().is_ident("ignore")),
+                .any(|attribute| is_ident(attribute.path(), "ignore")),
             name,
         });
         Ok(())
@@ -276,7 +276,7 @@ fn conditional_test_attribute(meta: &Meta) -> Option<&'static str> {
     let Meta::List(list) = meta else {
         return None;
     };
-    if !list.path.is_ident("cfg_attr") {
+    if !is_ident(&list.path, "cfg_attr") {
         return None;
     }
     let nested = list
@@ -284,12 +284,12 @@ fn conditional_test_attribute(meta: &Meta) -> Option<&'static str> {
         .ok()?;
     nested.iter().skip(1).find_map(|meta| {
         let path = meta.path();
-        if path.is_ident("ignore") {
+        if is_ident(path, "ignore") {
             Some("ignore")
         } else if path
             .segments
             .last()
-            .is_some_and(|segment| segment.ident == "test")
+            .is_some_and(|segment| segment.ident.unraw() == "test")
         {
             Some("test")
         } else {
@@ -305,7 +305,7 @@ fn is_test_attribute(attribute: &Attribute) -> bool {
         .path()
         .segments
         .last()
-        .is_some_and(|segment| segment.ident == "test")
+        .is_some_and(|segment| segment.ident.unraw() == "test")
 }
 
 /// An attribute other than a test attribute whose name says it makes

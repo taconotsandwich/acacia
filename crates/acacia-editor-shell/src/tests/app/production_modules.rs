@@ -378,7 +378,7 @@ fn source_graph_follows_reachable_non_test_modules_regardless_of_filename() {
                 #[cfg(any(test, feature = "x"))] mod possible;
                 #[cfg_attr(path, allow(dead_code))] mod predicate_named_path;
                 #[cfg(test)] #[cfg_attr(test, path = "fixture.rs")] mod test_only_path;
-                #[r#path = "raw_path.rs"] mod raw_path;
+                #[r#path = "raw_named.rs"] mod raw_path;
                 mod r#type;
                 mod inner_test;
                 mod inline {
@@ -403,7 +403,7 @@ fn source_graph_follows_reachable_non_test_modules_regardless_of_filename() {
         ("impossible.rs", "compile_error!(\"test only\");"),
         ("possible.rs", "pub fn production() {}"),
         ("predicate_named_path.rs", "pub fn production() {}"),
-        ("raw_path.rs", "pub fn production() {}"),
+        ("raw_named.rs", "pub fn production() {}"),
         ("type.rs", "pub fn production() {}"),
         (
             "inner_test.rs",
@@ -436,7 +436,7 @@ fn source_graph_follows_reachable_non_test_modules_regardless_of_filename() {
             "odd_tests.rs",
             "possible.rs",
             "predicate_named_path.rs",
-            "raw_path.rs",
+            "raw_named.rs",
             "spliced/deeper.rs",
             "spliced/items.rs",
             "table.rs",

@@ -178,7 +178,7 @@ fn hidden_wiring_in(mut cursor: Cursor<'_>) -> Option<&'static str> {
             }
         }
         if let Some((ident, after)) = cursor.ident() {
-            if ident == "include" && is_punct(after, '!') {
+            if ident.unraw() == "include" && is_punct(after, '!') {
                 return Some("an include!");
             }
             // `mod name;`, or `mod $name;` in a macro_rules body.
@@ -192,7 +192,10 @@ fn hidden_wiring_in(mut cursor: Cursor<'_>) -> Option<&'static str> {
         }
         if is_punct(cursor, '#') {
             if let Some((inside, ..)) = cursor.punct().and_then(|(_, after)| after.any_group()) {
-                if inside.ident().is_some_and(|(ident, _)| ident == "path") {
+                if inside
+                    .ident()
+                    .is_some_and(|(ident, _)| ident.unraw() == "path")
+                {
                     return Some("a #[path] attribute");
                 }
             }
@@ -202,11 +205,17 @@ fn hidden_wiring_in(mut cursor: Cursor<'_>) -> Option<&'static str> {
     None
 }
 
+/// Whether `path` is the identifier `name`, raw or not: rustc reads `r#path`
+/// as `path` wherever it names an attribute or a cfg.
+pub fn is_ident(path: &syn::Path, name: &str) -> bool {
+    path.get_ident().is_some_and(|ident| ident.unraw() == name)
+}
+
 /// The first `#[path = "..."]` value, which is the one rustc takes.
 fn path_literal(attributes: &[Attribute]) -> Result<Option<String>, String> {
     let Some(attribute) = attributes
         .iter()
-        .find(|attribute| attribute.path().is_ident("path"))
+        .find(|attribute| is_ident(attribute.path(), "path"))
     else {
         return Ok(None);
     };
@@ -225,13 +234,13 @@ fn path_literal(attributes: &[Attribute]) -> Result<Option<String>, String> {
 
 /// Whether a `cfg_attr` attribute sets `path`, at any nesting depth.
 fn sets_path_conditionally(attribute: &Attribute) -> bool {
-    attribute.path().is_ident("cfg_attr") && names_path(&attribute.meta)
+    is_ident(attribute.path(), "cfg_attr") && names_path(&attribute.meta)
 }
 
 fn names_path(meta: &Meta) -> bool {
     match meta {
-        Meta::NameValue(value) => value.path.is_ident("path"),
-        Meta::List(list) if list.path.is_ident("cfg_attr") => list
+        Meta::NameValue(value) => is_ident(&value.path, "path"),
+        Meta::List(list) if is_ident(&list.path, "cfg_attr") => list
             .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
             .is_ok_and(|nested| nested.iter().skip(1).any(names_path)),
         Meta::Path(_) | Meta::List(_) => false,
