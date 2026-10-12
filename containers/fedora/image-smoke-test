@@ -130,6 +130,8 @@ check cmake "" cmake --version
 check pkg-config "" pkg-config --version
 check git "" git --version
 check rsync "" rsync --version
+check diff "" diff --version
+check cmp "" cmp --version
 check flock "" flock --version
 check ip /usr/sbin/ip command -v ip
 check tc /usr/sbin/tc command -v tc

@@ -11,6 +11,7 @@ cmake
 dbus-daemon
 dbus-devel
 dbus-x11
+diffutils
 ffmpeg-free-devel
 fontconfig-devel
 freetype-devel
