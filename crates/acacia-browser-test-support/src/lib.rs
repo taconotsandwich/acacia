@@ -139,8 +139,9 @@ impl Browser {
         &self.product
     }
 
-    /// Starts loading `url` without waiting for any load event; callers wait
-    /// for a condition of their own.
+    /// Loads `url` and returns once its document has fired the load event:
+    /// chromiumoxide holds back Page.navigate's reply until then, and fails
+    /// it after 30 s.
     pub fn navigate(&mut self, url: &str) {
         let navigated = self.run("Page.navigate", self.page.execute(NavigateParams::new(url)));
         if let Some(error) = navigated.result.error_text {

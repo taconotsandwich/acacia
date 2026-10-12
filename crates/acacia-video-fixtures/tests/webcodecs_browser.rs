@@ -40,8 +40,6 @@ const SPECIFIC_ACCELERATIONS: [&str; 2] = ["prefer-hardware", "prefer-software"]
 /// A browser refusing the union and then accepting a member of it is the only
 /// claim it can make incoherently, and therefore the only one worth asserting.
 const ANY_ACCELERATION: &str = "no-preference";
-/// How long the probe page may take to load.
-const READY: Duration = Duration::from_secs(30);
 
 #[test]
 fn the_browser_states_whether_it_decodes_the_guaranteed_profile_and_the_statement_is_coherent() {
@@ -59,7 +57,6 @@ fn the_browser_states_whether_it_decodes_the_guaranteed_profile_and_the_statemen
     let report = {
         let mut browser = Browser::launch(&chrome, Launch::default());
         browser.navigate(&page.url());
-        browser.wait_for("document.title === \"webcodecs probe\"", READY);
         browser.evaluate(&probe_script())
     };
 
