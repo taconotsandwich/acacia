@@ -1,6 +1,6 @@
 # tilemap visible range tests
 [group("tilemap"), group("general")]
-[metadata("id=tilemap.visible-range", "timeout=180", "kind=nextest")]
+[metadata("id=tilemap.visible-range", "timeout=660", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-visible-range:

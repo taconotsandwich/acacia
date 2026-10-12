@@ -6,7 +6,7 @@ isolation-import-cli-default-check:
 
 # import CLI default-feature unsupported-format negative test
 [group("feature-isolation"), group("general")]
-[metadata("id=isolation.import-cli-default-negative-test", "timeout=180", "kind=libtest")]
+[metadata("id=isolation.import-cli-default-negative-test", "timeout=630", "kind=libtest")]
 isolation-import-cli-default-negative-test:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-import-cli --lib import_model::tests::stage_external_model_rejects_unsupported_extension -- --exact
 

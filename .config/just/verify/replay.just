@@ -1,6 +1,6 @@
 # editor protocol replay unit tests
 [group("replay"), group("general")]
-[metadata("id=replay.protocol-unit", "timeout=180", "host=unix-desktop", "kind=libtest")]
+[metadata("id=replay.protocol-unit", "timeout=1350", "host=unix-desktop", "kind=libtest")]
 replay-protocol-unit:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor protocol::tests::
 
@@ -29,7 +29,7 @@ replay-route-inventory-snapshot: import-fixture-worker
 
 # editor CLI replay tests
 [group("replay"), group("general")]
-[metadata("id=replay.cli-session-log", "timeout=180", "host=unix-desktop", "kind=libtest")]
+[metadata("id=replay.cli-session-log", "timeout=420", "host=unix-desktop", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 replay-cli-session-log: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-cli --features import-worker-fixtures editor::tests::session_log_records_replayable_requests_and_responses

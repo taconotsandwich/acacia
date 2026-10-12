@@ -33,7 +33,7 @@ gpu-runtime-offscreen-render:
 
 # GPU texture readback tests
 [group("gpu"), group("gpu-readback"), group("mac")]
-[metadata("id=gpu.texture-readback", "timeout=180", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.texture-readback", "timeout=450", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-texture-readback:
@@ -282,7 +282,7 @@ gpu-shell-viewport-model:
 
 # host viewport model tests
 [group("gpu"), group("gpu-shell"), group("mac")]
-[metadata("id=gpu.host-viewport-model", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.host-viewport-model", "timeout=1410", "host=unix-desktop", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]

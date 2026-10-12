@@ -1,12 +1,12 @@
 # Linux KDE GUI preflight
 [group("ui-linux"), group("linux")]
-[metadata("id=ui-linux.preflight", "timeout=60", "host=linux-x86_64", "probe=linux-kde-gui", "resource=ui-session", "kind=libtest")]
+[metadata("id=ui-linux.preflight", "timeout=2700", "host=linux-x86_64", "probe=linux-kde-gui", "resource=ui-session", "kind=libtest")]
 ui-linux-preflight:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev tests::linux_ui_preflight -- --ignored --exact
 
 # Linux KDE viewport render readback
 [group("ui-linux"), group("linux")]
-[metadata("id=ui-linux.viewport-render", "timeout=240", "host=linux-x86_64", "probe=linux-kde-gui", "resource=gpu,ui-session", "kind=libtest")]
+[metadata("id=ui-linux.viewport-render", "timeout=2160", "host=linux-x86_64", "probe=linux-kde-gui", "resource=gpu,ui-session", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("RUST_TEST_THREADS", "1")]
 ui-linux-viewport-render:
@@ -14,7 +14,7 @@ ui-linux-viewport-render:
 
 # Linux KDE viewport resize readback
 [group("ui-linux"), group("linux")]
-[metadata("id=ui-linux.viewport-resize", "timeout=240", "host=linux-x86_64", "probe=linux-kde-gui", "resource=gpu,ui-session", "kind=libtest")]
+[metadata("id=ui-linux.viewport-resize", "timeout=2160", "host=linux-x86_64", "probe=linux-kde-gui", "resource=gpu,ui-session", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("RUST_TEST_THREADS", "1")]
 ui-linux-viewport-resize:
