@@ -9,6 +9,9 @@
 // The pinned browser's location and version, so a test needs only this crate.
 pub use acacia_chrome_for_testing::*;
 
+mod serve;
+pub use serve::{serve_isolated, IsolatedServer};
+
 use std::{
     cell::RefCell,
     fs,

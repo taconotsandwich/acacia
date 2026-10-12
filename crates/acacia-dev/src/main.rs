@@ -41,7 +41,6 @@ mod probe;
 mod process;
 mod process_helpers;
 mod rows;
-mod serve_web;
 #[cfg(test)]
 #[path = "tests/source_text_ratchet/mod.rs"]
 mod source_text_ratchet;
@@ -129,7 +128,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "mutants" => mutants::mutants(args),
         "nostd-host-probe" => nostd_host_probe::nostd_host_probe(args),
         "rows" => rows::rows(args),
-        "serve-web" => serve_web::serve_web(args),
         "help" | "-h" | "--help" => {
             print_help();
             Ok(())

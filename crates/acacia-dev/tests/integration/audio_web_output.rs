@@ -3,22 +3,22 @@
 //!
 //! The test builds `crates/acacia-audio/tests/fixtures/web-output` once per
 //! host, stages its page and both wasm-bindgen packages under
-//! `target/acacia-dev/audio-web-output`, and serves them with `acacia-dev
-//! serve-web`, whose COOP and COEP headers make the page cross-origin
-//! isolated. Each host then gets a fresh browser that presses the fixture's
-//! buttons in order and checks what the page reads back. The page mutes its
-//! output; the checks measure the PCM its audio graph produces.
+//! `target/acacia-dev/audio-web-output`, and serves them with
+//! `acacia_browser_test_support::serve_isolated`, whose COOP and COEP headers
+//! make the page cross-origin isolated. Each host then gets a fresh browser
+//! that presses the fixture's buttons in order and checks what the page reads
+//! back. The page mutes its output; the checks measure the PCM its audio graph
+//! produces.
 
 use std::{
     env, fs,
-    io::{BufRead, BufReader},
     path::{Path, PathBuf},
-    process::{self, Child, Command, Stdio},
+    process::{self, Command},
     thread,
     time::Duration,
 };
 
-use acacia_browser_test_support::{chrome_for_testing, Browser, Launch};
+use acacia_browser_test_support::{chrome_for_testing, serve_isolated, Browser, Launch};
 use serde_json::{json, Value};
 
 const FIXTURE: &str = "crates/acacia-audio/tests/fixtures/web-output";
@@ -104,11 +104,11 @@ fn web_audio_output_passes_acceptance_under_both_hosts() {
             .unwrap_or_else(|error| panic!("copying {}: {error}", source.display()));
     }
 
-    let server = Server::start(&site);
+    let server = serve_isolated(&site);
     for host in [Host::AudioWorklet, Host::WebAudio] {
         accept(
             &chrome,
-            &server.url,
+            server.url(),
             host,
             &site.join("evidence").join(host.name()),
         );
@@ -211,46 +211,6 @@ fn run(command: &mut Command, what: &str) {
         .status()
         .unwrap_or_else(|error| panic!("starting {what}: {error}"));
     assert!(status.success(), "{what} failed with {status}");
-}
-
-/// `acacia-dev serve-web` on a free loopback port, stopped when dropped.
-struct Server {
-    child: Child,
-    url: String,
-}
-
-impl Server {
-    fn start(site: &Path) -> Self {
-        let child = Command::new(env!("CARGO_BIN_EXE_acacia-dev"))
-            .args(["serve-web", "--port", "0"])
-            .arg(site)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .spawn()
-            .expect("start acacia-dev serve-web");
-        let mut server = Self {
-            child,
-            url: String::new(),
-        };
-        let stdout = server.child.stdout.take().expect("serve-web stdout");
-        BufReader::new(stdout)
-            .read_line(&mut server.url)
-            .expect("read the serve-web URL");
-        server.url.truncate(server.url.trim_end().len());
-        assert!(
-            server.url.starts_with("http://127.0.0.1:"),
-            "serve-web printed {:?} rather than its URL",
-            server.url
-        );
-        server
-    }
-}
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
 }
 
 /// Presses the fixture's buttons in order under `host` and checks each state

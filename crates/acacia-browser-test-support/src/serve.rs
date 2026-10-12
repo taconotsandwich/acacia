@@ -1,9 +1,21 @@
+//! A static file server for browser fixtures that need cross-origin isolation.
+//!
+//! [`serve_isolated`] serves one directory on a free loopback port. Every
+//! response carries the COOP and COEP headers that make a page cross-origin
+//! isolated, and is never cached. Only GET and HEAD of files inside the
+//! directory are answered, and a directory serves its `index.html`. Dropping
+//! the [`IsolatedServer`] stops it.
+
 use std::{
     fs,
     io::{self, Read, Write},
-    net::{Ipv4Addr, TcpListener, TcpStream},
+    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
     path::{Component, Path, PathBuf},
-    thread,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    thread::{self, JoinHandle},
     time::Duration,
 };
 
@@ -32,60 +44,58 @@ const MIME_TYPES: [(&str, &str); 16] = [
     ("webm", "video/webm"),
 ];
 
-#[derive(Debug, clap::Parser)]
-#[command(
-    disable_help_flag = true,
-    disable_version_flag = true,
-    args_override_self = true,
-    color = clap::ColorChoice::Never
-)]
-struct ServeWebOptions {
-    #[arg(value_name = "DIR")]
-    directory: Option<PathBuf>,
-    #[arg(long, value_name = "N")]
-    port: Option<u16>,
-    #[arg(short, long)]
-    help: bool,
+/// A server [`serve_isolated`] started, stopped when dropped.
+pub struct IsolatedServer {
+    url: String,
+    address: SocketAddr,
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
 }
 
-impl ServeWebOptions {
-    fn parse(mut args: Vec<String>) -> Result<Self, String> {
-        if args.len() == 1 && args[0] == "help" {
-            args[0] = "--help".to_string();
+impl IsolatedServer {
+    /// The served directory's URL, `http://127.0.0.1:<port>/`.
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+}
+
+impl Drop for IsolatedServer {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        // The accept loop sees the flag only once `accept` returns, so one
+        // connection wakes it. A refused one means the loop already ended.
+        let _ = TcpStream::connect(self.address);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
         }
-        acacia_dev_bundle::parse_clap("serve-web", &args)
     }
 }
 
-pub(super) fn serve_web(args: Vec<String>) -> Result<(), String> {
-    let options = ServeWebOptions::parse(args)?;
-    if options.help {
-        print_help();
-        return Ok(());
-    }
-
-    let directory = options
-        .directory
-        .ok_or_else(|| "serve-web: missing required argument <DIR>".to_string())?;
-    let port = options
-        .port
-        .ok_or_else(|| "serve-web: missing required option --port <N>".to_string())?;
-    let root = canonical_root(&directory)?;
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
-        .map_err(|error| format!("bind serve-web to 127.0.0.1:{port}: {error}"))?;
+/// Serves `root` on a free loopback port until the returned server is dropped.
+///
+/// Panics naming what failed when the root is not a directory or the server
+/// cannot start.
+pub fn serve_isolated(root: &Path) -> IsolatedServer {
+    let root = canonical_root(root).unwrap_or_else(|error| panic!("{error}"));
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .unwrap_or_else(|error| panic!("bind the isolated server to 127.0.0.1: {error}"));
     let address = listener
         .local_addr()
-        .map_err(|error| format!("read serve-web address: {error}"))?;
-    println!("http://127.0.0.1:{}/", address.port());
-    io::stdout()
-        .flush()
-        .map_err(|error| format!("print serve-web URL: {error}"))?;
-
-    serve(listener, root)
-}
-
-fn print_help() {
-    println!("cargo run -p acacia-dev -- serve-web <dir> --port <n>");
+        .unwrap_or_else(|error| panic!("read the isolated server's address: {error}"));
+    let stop = Arc::new(AtomicBool::new(false));
+    let thread = thread::Builder::new()
+        .name("acacia-serve-isolated".to_string())
+        .spawn({
+            let stop = Arc::clone(&stop);
+            move || serve(&listener, &root, &stop)
+        })
+        .unwrap_or_else(|error| panic!("spawn the isolated server thread: {error}"));
+    IsolatedServer {
+        url: format!("http://127.0.0.1:{}/", address.port()),
+        address,
+        stop,
+        thread: Some(thread),
+    }
 }
 
 fn canonical_root(directory: &Path) -> Result<PathBuf, String> {
@@ -101,27 +111,31 @@ fn canonical_root(directory: &Path) -> Result<PathBuf, String> {
     Ok(root)
 }
 
-fn serve(listener: TcpListener, root: PathBuf) -> Result<(), String> {
+fn serve(listener: &TcpListener, root: &Path, stop: &AtomicBool) {
     loop {
-        let (stream, _) = match listener.accept() {
-            Ok(connection) => connection,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(format!("accept serve-web connection: {error}")),
-        };
-        spawn_connection(stream, root.clone())?;
+        let accepted = listener.accept();
+        if stop.load(Ordering::SeqCst) {
+            return;
+        }
+        match accepted {
+            Ok((stream, _)) => spawn_connection(stream, root.to_path_buf()),
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) => panic!("accept an isolated server connection: {error}"),
+        }
     }
 }
 
-fn spawn_connection(stream: TcpStream, root: PathBuf) -> Result<(), String> {
+// Each connection gets its own thread, so a connection the browser opens
+// speculatively and leaves idle blocks nothing.
+fn spawn_connection(stream: TcpStream, root: PathBuf) {
     thread::Builder::new()
-        .name("acacia-serve-web".to_string())
+        .name("acacia-serve-isolated-connection".to_string())
         .spawn(move || {
             if let Err(error) = serve_connection(stream, &root) {
-                eprintln!("serve-web request failed: {error}");
+                eprintln!("isolated server request failed: {error}");
             }
         })
-        .map(|_| ())
-        .map_err(|error| format!("spawn serve-web connection thread: {error}"))
+        .unwrap_or_else(|error| panic!("spawn an isolated server connection thread: {error}"));
 }
 
 fn serve_connection(mut stream: TcpStream, root: &Path) -> io::Result<()> {
@@ -378,5 +392,5 @@ fn write_response(
 }
 
 #[cfg(test)]
-#[path = "tests/serve_web/mod.rs"]
+#[path = "tests/serve.rs"]
 mod tests;

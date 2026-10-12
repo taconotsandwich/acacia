@@ -101,6 +101,30 @@ fn resolves_nested_indexes_and_rejects_encoded_traversal() {
     }
 }
 
+#[test]
+fn serve_isolated_answers_on_its_url_until_dropped() {
+    let temp = tempfile::tempdir().unwrap();
+    fs::write(temp.path().join("index.html"), b"home").unwrap();
+    let server = serve_isolated(temp.path());
+    let address = server.address;
+    assert_eq!(
+        server.url(),
+        format!("http://127.0.0.1:{}/", address.port())
+    );
+
+    let response = parse_response(send_request(
+        address,
+        b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n",
+    ));
+    assert_response(&response, 200, "text/html; charset=utf-8", Some(b"home"));
+
+    drop(server);
+    assert!(
+        TcpStream::connect(address).is_err(),
+        "the server still accepted a connection after it was dropped"
+    );
+}
+
 #[derive(Debug)]
 struct Response {
     status: u16,

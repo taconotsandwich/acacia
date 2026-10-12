@@ -3,8 +3,6 @@
 
 use std::{
     fs,
-    io::{BufRead, BufReader, Write},
-    net::{TcpListener, TcpStream},
     panic::{self, AssertUnwindSafe},
     path::Path,
     process::{self, Command, Stdio},
@@ -12,7 +10,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_browser_test_support::{chrome_for_testing, version, Browser, Launch, Missing};
+use acacia_browser_test_support::{
+    chrome_for_testing, serve_isolated, version, Browser, Launch, Missing,
+};
 use serde_json::json;
 
 const INIT_SCRIPT: &str = "globalThis.smokeOrder = ['init'];";
@@ -49,7 +49,6 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
         }
         Err(missing) => panic!("{missing}"),
     };
-    let url = serve(PAGE);
     let evidence = Path::new(env!("CARGO_TARGET_TMPDIR")).join("browser-smoke");
     let passing = evidence.join("passing");
     let failing = evidence.join("failing");
@@ -58,7 +57,10 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
             fs::remove_dir_all(folder).unwrap();
         }
     }
-    fs::create_dir_all(&evidence).unwrap();
+    let site = evidence.join("site");
+    fs::create_dir_all(&site).unwrap();
+    fs::write(site.join("index.html"), PAGE).unwrap();
+    let server = serve_isolated(&site);
 
     let mut browser = Browser::launch(
         &chrome,
@@ -79,7 +81,7 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
         "the browser is not a child of the test"
     );
 
-    browser.navigate(&url);
+    browser.navigate(server.url());
     browser.wait_for("globalThis.smokeThrown === true", WAIT);
     assert_eq!(
         browser.evaluate("globalThis.smokeOrder"),
@@ -136,7 +138,7 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
             },
         );
         processes = descendants();
-        browser.navigate(&url);
+        browser.navigate(server.url());
         browser.wait_for("globalThis.smokeThrown === true", WAIT);
         panic!("browser smoke: a deliberate failure, to leave evidence");
     }));
@@ -149,42 +151,6 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
     assert!(fs::read(failing.join("failed.png"))
         .unwrap()
         .starts_with(PNG_SIGNATURE));
-}
-
-// Serves `page` at / until the test process ends. Each connection gets its own
-// thread, so a connection the browser opens speculatively blocks nothing.
-fn serve(page: &'static str) -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("bind a loopback port");
-    let address = listener.local_addr().unwrap();
-    thread::spawn(move || {
-        for stream in listener.incoming().flatten() {
-            thread::spawn(move || respond(stream, page));
-        }
-    });
-    format!("http://{address}/")
-}
-
-fn respond(mut stream: TcpStream, page: &str) {
-    let mut reader = BufReader::new(&stream);
-    let mut request = String::new();
-    if reader.read_line(&mut request).is_err() {
-        return;
-    }
-    let mut header = String::new();
-    while matches!(reader.read_line(&mut header), Ok(read) if read > 2) {
-        header.clear();
-    }
-    let (status, body) = if request.starts_with("GET / ") {
-        ("200 OK", page)
-    } else {
-        ("404 Not Found", "")
-    };
-    let _ = write!(
-        stream,
-        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\n\
-         Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
-        body.len()
-    );
 }
 
 #[derive(Clone)]
