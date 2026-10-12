@@ -273,6 +273,10 @@ fn format_command_failure(description: &str, output: &Output) -> String {
 }
 
 #[test]
+#[cfg_attr(
+    coverage,
+    ignore = "the bare no_std target has no profiler runtime for coverage instrumentation"
+)]
 fn qemu_runs_the_behavior_sequence_and_returns_its_exit_code() {
     let Some(output) = run_fixture(&fixture_image()) else {
         return;
@@ -291,6 +295,10 @@ fn qemu_runs_the_behavior_sequence_and_returns_its_exit_code() {
 }
 
 #[test]
+#[cfg_attr(
+    coverage,
+    ignore = "the bare no_std target has no profiler runtime for coverage instrumentation"
+)]
 fn qemu_reports_bad_image_magic() {
     let mut image = fixture_image();
     image[0] ^= 0xff;

@@ -43,3 +43,6 @@ roxmltree = "=0.21.1"
 [[bin]]
 name = "acacia-dev"
 path = "src/main.rs"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)'] }

@@ -1,6 +1,10 @@
 use super::*;
 
 #[test]
+#[cfg_attr(
+    coverage,
+    ignore = "the bare no_std target has no profiler runtime for coverage instrumentation"
+)]
 fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()

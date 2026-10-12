@@ -81,6 +81,10 @@ fn depth_two_really_checks_the_combined_dimensions() {
 }
 
 #[test]
+#[cfg_attr(
+    coverage,
+    ignore = "the bare no_std target has no profiler runtime for coverage instrumentation"
+)]
 fn bare_matrix_compiles_without_default_or_std_but_includes_plugin_and_both_dimensions() {
     let (root, features) = matrix_fixture(
         "acacia-script-rs",
