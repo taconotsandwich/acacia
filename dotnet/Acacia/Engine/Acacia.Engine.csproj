@@ -36,7 +36,9 @@
                       PrivateAssets="all"
                       ExcludeAssets="all" />
     <Reference Include="Tomlyn">
-      <HintPath>$(NuGetPackageRoot)tomlyn/$(TomlynVersion)/lib/net8.0/Tomlyn.dll</HintPath>
+      <!-- NuGet writes NuGetPackageRoot exactly as NUGET_PACKAGES spells it,
+           so it has no trailing slash when that variable has none. -->
+      <HintPath>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))tomlyn/$(TomlynVersion)/lib/net8.0/Tomlyn.dll</HintPath>
       <Private>true</Private>
     </Reference>
   </ItemGroup>
