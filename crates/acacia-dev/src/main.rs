@@ -1,11 +1,12 @@
 use std::{
     env,
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::{Command, ExitCode},
 };
 #[cfg(test)]
 use std::{
     ffi::OsStr,
+    path::Path,
     process::Stdio,
     time::{Duration, Instant},
 };
@@ -222,163 +223,6 @@ fn print_help() {
     println!("Use Just from the workspace root:");
     println!();
     println!("  just --list");
-}
-
-fn check_bindgen() -> Result<(), String> {
-    let root = workspace_root()?;
-    let generated_root = root
-        .join("target")
-        .join("acacia-dev")
-        .join(format!("bindgen-check-{}", std::process::id()));
-    let rust_out = generated_root.join("bindings/output");
-    let csharp_out = generated_root.join("dotnet/Acacia/Engine");
-    let timeline_out = csharp_out.join("Timeline/Generated");
-    let editor_routes_out = generated_root.join("dotnet/Acacia/Editor/EditorRoutes.g.cs");
-    let header_out = rust_out.join("acacia.h");
-    let _ = std::fs::remove_dir_all(&generated_root);
-    std::fs::create_dir_all(&rust_out)
-        .map_err(|err| format!("create {}: {err}", rust_out.display()))?;
-    std::fs::create_dir_all(&csharp_out)
-        .map_err(|err| format!("create {}: {err}", csharp_out.display()))?;
-
-    let status = Command::new("cargo")
-        .current_dir(&root)
-        .arg("run")
-        .arg("-p")
-        .arg("acacia-bindgen")
-        .arg("--")
-        .arg("--api-root")
-        .arg(".")
-        .arg("--rust-out")
-        .arg(&rust_out)
-        .arg("--csharp-out")
-        .arg(&csharp_out)
-        .arg("--header-out")
-        .arg(&header_out)
-        .arg("--editor-routes-out")
-        .arg(&editor_routes_out)
-        .arg("--timeline-input")
-        .arg("crates/acacia-bindgen/api/timeline/timeline.toml")
-        .arg("--timeline-out")
-        .arg(&timeline_out)
-        .status()
-        .map_err(|err| format!("run acacia-bindgen: {err}"))?;
-    if !status.success() {
-        let _ = std::fs::remove_dir_all(&generated_root);
-        return Err(format!("acacia-bindgen failed with {status}"));
-    }
-
-    let mut drift = Vec::new();
-    for name in [
-        "layout_assertions.rs",
-        "ffi_types.rs",
-        "layout_hashes.rs",
-        "managed_component_kinds.rs",
-        "ffi_retain.rs",
-        "acacia.h",
-    ] {
-        compare_generated_file(
-            &root.join("bindings/output").join(name),
-            &rust_out.join(name),
-            &mut drift,
-        )?;
-    }
-    let committed_csharp = root.join("dotnet/Acacia/Engine");
-    drift.extend(generated_csharp_drift(&committed_csharp, &csharp_out)?);
-    compare_generated_file(
-        &root.join("dotnet/Acacia/Editor/EditorRoutes.g.cs"),
-        &editor_routes_out,
-        &mut drift,
-    )?;
-    let _ = std::fs::remove_dir_all(&generated_root);
-
-    if drift.is_empty() {
-        println!("generated bindings are current");
-        Ok(())
-    } else {
-        Err(format!(
-            "generated binding drift detected: {}",
-            drift.join(", ")
-        ))
-    }
-}
-
-fn generated_csharp_drift(
-    committed_dir: &Path,
-    generated_dir: &Path,
-) -> Result<Vec<String>, String> {
-    let mut drift = Vec::new();
-    let generated_names = generated_csharp_files(generated_dir)?;
-    for name in &generated_names {
-        compare_generated_file(
-            &committed_dir.join(name),
-            &generated_dir.join(name),
-            &mut drift,
-        )?;
-    }
-    for name in generated_csharp_files(committed_dir)? {
-        if !generated_names.contains(&name) {
-            drift.push(format!(
-                "{} (not emitted by acacia-bindgen)",
-                committed_dir.join(name).display()
-            ));
-        }
-    }
-    Ok(drift)
-}
-
-fn generated_csharp_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
-    let mut files = Vec::new();
-    collect_generated_csharp_files(dir, Path::new(""), &mut files)?;
-    files.sort();
-    Ok(files)
-}
-
-fn collect_generated_csharp_files(
-    dir: &Path,
-    prefix: &Path,
-    files: &mut Vec<PathBuf>,
-) -> Result<(), String> {
-    let entries =
-        std::fs::read_dir(dir).map_err(|err| format!("read dir {}: {err}", dir.display()))?;
-    for entry in entries {
-        let entry = entry.map_err(|err| format!("read dir {}: {err}", dir.display()))?;
-        let name = entry.file_name();
-        let Some(name) = name.to_str() else {
-            continue;
-        };
-        let path = entry.path();
-        if entry
-            .file_type()
-            .map_err(|err| format!("read dir {}: {err}", dir.display()))?
-            .is_dir()
-        {
-            if name == "bin" || name == "obj" {
-                continue;
-            }
-            collect_generated_csharp_files(&path, &prefix.join(name), files)?;
-        } else if name.ends_with(".g.cs") {
-            files.push(prefix.join(name));
-        }
-    }
-    Ok(())
-}
-
-fn compare_generated_file(
-    committed: &Path,
-    generated: &Path,
-    drift: &mut Vec<String>,
-) -> Result<(), String> {
-    let generated_text = std::fs::read_to_string(generated)
-        .map_err(|err| format!("read {}: {err}", generated.display()))?;
-    let Ok(committed_text) = std::fs::read_to_string(committed) else {
-        drift.push(format!("{} (missing)", committed.display()));
-        return Ok(());
-    };
-    if committed_text != generated_text {
-        drift.push(format!("{} (content differs)", committed.display()));
-    }
-    Ok(())
 }
 
 fn actions(args: Vec<String>) -> Result<(), String> {

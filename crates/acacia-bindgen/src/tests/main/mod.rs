@@ -18,3 +18,53 @@ fn csharp_cleaner_preserves_timeline_generated_files() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A committed tree holding `Engine/A.g.cs` with `committed`, checked against
+/// one expected output for that path with `emitted`.
+fn drift_of(committed: Option<&str>, emitted: &str, extra: &[&str]) -> Vec<String> {
+    let root = tempfile::tempdir().unwrap();
+    let engine = root.path().join("Engine");
+    std::fs::create_dir_all(&engine).unwrap();
+    if let Some(committed) = committed {
+        std::fs::write(engine.join("A.g.cs"), committed).unwrap();
+    }
+    for path in extra {
+        let path = root.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "// generated\n").unwrap();
+    }
+    let expected = [(PathBuf::from("Engine/A.g.cs"), emitted.to_string())];
+    binding_drift(root.path(), &expected, Path::new("Engine")).unwrap()
+}
+
+#[test]
+fn binding_drift_is_empty_when_every_output_matches() {
+    assert!(drift_of(Some("a"), "a", &[]).is_empty());
+}
+
+#[test]
+fn binding_drift_reports_a_missing_committed_file() {
+    assert_eq!(drift_of(None, "a", &[]), ["Engine/A.g.cs (missing)"]);
+}
+
+#[test]
+fn binding_drift_reports_content_that_differs() {
+    assert_eq!(
+        drift_of(Some("b"), "a", &[]),
+        ["Engine/A.g.cs (content differs)"]
+    );
+}
+
+#[test]
+fn binding_drift_reports_a_generated_file_no_output_names_and_skips_build_output() {
+    let extra = [
+        "Engine/Sub/Stale.g.cs",
+        "Engine/bin/B.g.cs",
+        "Engine/obj/O.g.cs",
+        "Engine/Hand.cs",
+    ];
+    assert_eq!(
+        drift_of(Some("a"), "a", &extra),
+        ["Engine/Sub/Stale.g.cs (not emitted by acacia-bindgen)"]
+    );
+}

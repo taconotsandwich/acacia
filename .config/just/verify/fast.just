@@ -258,7 +258,7 @@ fast-dotnet-weaver-tests: fast-dotnet-tool-restore
 [group("fast"), group("general")]
 [metadata("id=fast.bindgen-consistency", "timeout=1200", "host=unix-desktop")]
 fast-bindgen-consistency:
-    cargo run -p acacia-dev -- check bindgen
+    cargo run -p acacia-bindgen -- --check
 
 # engine package catalog consistency
 [group("fast"), group("general")]

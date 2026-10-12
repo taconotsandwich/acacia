@@ -2,21 +2,13 @@ use crate::bench;
 
 /// The tasks `check` runs. The justfile sends tiers, `check tiers` and a bare
 /// `check` to the step runner.
-const CHECK_TASKS: &str = "actions|bindgen|complexity|toolchain";
+const CHECK_TASKS: &str = "actions|complexity|toolchain";
 
 pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
     trim_separator(&mut args);
     let command = args.first().cloned().unwrap_or_default();
     let run: fn(Vec<String>) -> Result<(), String> = match command.as_str() {
         "actions" => crate::actions,
-        "bindgen" => |args| {
-            simple(
-                "check bindgen",
-                "Check generated bindings for drift.",
-                args,
-                crate::check_bindgen,
-            )
-        },
         "complexity" => crate::complexity::complexity,
         "toolchain" => crate::toolchain::check,
         _ => {
