@@ -1,7 +1,7 @@
-//! The tests of a gated top-level module of a libtest integration test, read
-//! from the files rustc loads for it.
+//! The tests of a libtest integration test and its top-level modules, read
+//! from the files rustc loads for them.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use syn::{
     ext::IdentExt,
@@ -21,28 +21,58 @@ pub(crate) struct GatedModule {
     pub(crate) tests: Vec<ModuleTest>,
 }
 
-/// A test function of a gated module, by the name libtest gives it.
+/// A test function, by the name libtest gives it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ModuleTest {
     pub(crate) name: String,
     /// The feature predicate of the `cfg`s on the test and on the modules
-    /// between it and the gated module; `None` when it has none.
+    /// and `include!`s between it and its top-level module, or the crate
+    /// root when it is in none; `None` when it has none.
     pub(crate) gate: Option<FeaturePredicate>,
     pub(crate) ignored: bool,
 }
 
-/// The tests of the top-level module `item` of the crate root `root`. What
-/// the walk cannot name fails closed: an item macro other than `include!`,
-/// `macro_rules!` and `proptest!`, an attribute macro that may generate
+/// A top-level `mod` item of a crate root, with the file and the context
+/// that declare it and the gates of the `include!`s that splice it into
+/// the root.
+pub(super) struct TopModule {
+    pub(super) file: PathBuf,
+    pub(super) context: ModuleContext,
+    pub(super) item: ItemMod,
+    pub(super) gates: Vec<FeaturePredicate>,
+}
+
+/// The tests the crate root `root`, whose items are `items`, holds outside
+/// its top-level modules, and those modules. What the walk cannot name
+/// fails closed: an item macro other than `include!`, `macro_rules!`,
+/// `prop_compose!` and `proptest!`, an attribute macro that may generate
 /// tests, and a `cfg_attr` that makes an item a test, ignored, or gated.
-pub(super) fn module_tests(root: &Path, item: &ItemMod) -> Result<Vec<ModuleTest>, String> {
-    let mut walk = TestWalk { tests: Vec::new() };
-    walk.module(root, &ModuleContext::mod_rs(root), item, "", &[])?;
+pub(super) fn root_tests(
+    root: &Path,
+    items: &[Item],
+) -> Result<(Vec<ModuleTest>, Vec<TopModule>), String> {
+    let mut walk = TestWalk {
+        tests: Vec::new(),
+        top: Some(Vec::new()),
+    };
+    walk.items(root, &ModuleContext::mod_rs(root), items, "", &[])?;
+    Ok((walk.tests, walk.top.unwrap_or_default()))
+}
+
+/// The tests of the top-level module `module`, as [`root_tests`] reads them.
+pub(super) fn module_tests(module: &TopModule) -> Result<Vec<ModuleTest>, String> {
+    let mut walk = TestWalk {
+        tests: Vec::new(),
+        top: None,
+    };
+    walk.module(&module.file, &module.context, &module.item, "", &[])?;
     Ok(walk.tests)
 }
 
 struct TestWalk {
     tests: Vec<ModuleTest>,
+    /// The top-level modules, collected instead of walked.
+    top: Option<Vec<TopModule>>,
 }
 
 impl TestWalk {
@@ -97,7 +127,15 @@ impl TestWalk {
     ) -> Result<(), String> {
         for item in items {
             match item {
-                Item::Mod(module) => self.module(file, context, module, path, gates)?,
+                Item::Mod(module) => match self.top.as_mut().filter(|_| path.is_empty()) {
+                    Some(top) => top.push(TopModule {
+                        file: file.to_path_buf(),
+                        context: context.clone(),
+                        item: module.clone(),
+                        gates: gates.to_vec(),
+                    }),
+                    None => self.module(file, context, module, path, gates)?,
+                },
                 Item::Fn(function) => {
                     let name = function.sig.ident.unraw().to_string();
                     self.function(file, &function.attrs, &name, path, gates)?;
@@ -119,7 +157,11 @@ impl TestWalk {
         path: &str,
         gates: &[FeaturePredicate],
     ) -> Result<(), String> {
-        let name = format!("{path}::{name}");
+        let name = if path.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{path}::{name}")
+        };
         let scope = format!("function `{name}`");
         reject_conditional_test(attributes, file, &scope)?;
         if let Some(generator) = attributes.iter().find_map(test_generator) {
@@ -158,7 +200,11 @@ impl TestWalk {
             .last()
             .map(|segment| segment.ident.unraw().to_string())
             .unwrap_or_default();
-        let scope = format!("macro `{macro_name}!` in module `{path}`");
+        let scope = if path.is_empty() {
+            format!("macro `{macro_name}!` in the crate root")
+        } else {
+            format!("macro `{macro_name}!` in module `{path}`")
+        };
         let gated = |gates: &[FeaturePredicate]| -> Result<Vec<FeaturePredicate>, String> {
             let mut gates = gates.to_vec();
             gates.extend(item_gate(&item.attrs, file, &scope)?);
@@ -177,8 +223,9 @@ impl TestWalk {
             ));
         }
         match macro_name.as_str() {
-            // A definition expands to nothing where it stands.
-            "macro_rules" => Ok(()),
+            // A definition expands to nothing where it stands, and a
+            // proptest strategy to a function that returns it.
+            "macro_rules" | "prop_compose" => Ok(()),
             "proptest" => {
                 let gates = gated(gates)?;
                 let functions = proptest_functions(mac)

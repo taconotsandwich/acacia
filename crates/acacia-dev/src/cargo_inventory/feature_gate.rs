@@ -8,11 +8,9 @@ use syn::{
     MetaNameValue, Token,
 };
 
-use super::module_files::{DeclaredModule, ModuleContext};
-use module_tests::module_tests;
-pub(crate) use module_tests::GatedModule;
-#[cfg(test)]
-pub(crate) use module_tests::ModuleTest;
+use super::module_files::{included_file, DeclaredModule};
+use module_tests::{module_tests, root_tests};
+pub(crate) use module_tests::{GatedModule, ModuleTest};
 
 #[path = "module_tests.rs"]
 mod module_tests;
@@ -27,8 +25,8 @@ pub(crate) enum FeaturePredicate {
 
 pub(super) struct ParsedSourceFeatureGate {
     pub(super) predicate: Option<FeaturePredicate>,
-    /// The root's top-level `mod` items whose outer `cfg`s project, by
-    /// name, with their feature predicates.
+    /// The root's top-level `mod` items, including those its `include!`s
+    /// splice, whose `cfg`s project, by name, with their feature predicates.
     pub(super) modules: BTreeMap<String, Option<FeaturePredicate>>,
     #[cfg(test)]
     pub(super) has_crate_cfg: bool,
@@ -40,17 +38,15 @@ impl FeaturePredicate {
         available_features: &BTreeSet<String>,
     ) -> Result<ParsedSourceFeatureGate, String> {
         let file = parse_source(path)?;
-        let modules = file
-            .items
-            .iter()
-            .filter_map(|item| match item {
-                Item::Mod(module) => {
-                    let outer = module.attrs.iter().filter(|attribute| !is_inner(attribute));
-                    // What cannot be projected is left out, as never built.
-                    let gate = attribute_gate(outer, path, "module").ok()?;
-                    Some((module.ident.unraw().to_string(), gate))
-                }
-                _ => None,
+        let mut spliced = Vec::new();
+        spliced_modules(path, &file.items, &[], &mut spliced)?;
+        let modules = spliced
+            .into_iter()
+            .filter_map(|(name, attributes)| {
+                let outer = attributes.iter().filter(|attribute| !is_inner(attribute));
+                // What cannot be projected is left out, as never built.
+                let gate = attribute_gate(outer, path, "module").ok()?;
+                Some((name, gate))
             })
             .collect();
         let inner = file.attrs.iter().filter(|attribute| is_inner(attribute));
@@ -77,23 +73,23 @@ impl FeaturePredicate {
     }
 
     /// The feature-gated top-level `mod` items of the crate root at `path`,
-    /// by module name: each item's outer `cfg`s, projected and checked as
-    /// the root's own gate is, and the tests it holds. A module whose `cfg`s
-    /// project to no feature predicate is absent. A `cfg` in the module's own
-    /// file or block, or one a `cfg_attr` introduces, is rejected: the gate
-    /// belongs on the `mod` item.
+    /// by module name, and the tests outside them. A module's gate is the
+    /// conjunction of its outer `cfg`s and those of the `include!`s that
+    /// splice it into the root, projected and checked as the root's own gate
+    /// is; a module whose gate projects to no feature predicate holds
+    /// ungated tests. A `cfg` in the module's own file or block, or one a
+    /// `cfg_attr` introduces, is rejected: the gate belongs on the `mod`
+    /// item.
     pub(super) fn load_module_gates(
         path: &Path,
         available_features: &BTreeSet<String>,
-    ) -> Result<BTreeMap<String, GatedModule>, String> {
+    ) -> Result<(BTreeMap<String, GatedModule>, Vec<ModuleTest>), String> {
         let file = parse_source(path)?;
-        let context = ModuleContext::mod_rs(path);
-        let mut gates = BTreeMap::new();
+        let (mut ungated, modules) = root_tests(path, &file.items)?;
+        let mut gated = BTreeMap::new();
         let mut names = BTreeSet::new();
-        for item in &file.items {
-            let Item::Mod(module) = item else {
-                continue;
-            };
+        for top in modules {
+            let module = &top.item;
             let name = module.ident.unraw().to_string();
             if !names.insert(name.clone()) {
                 return Err(format!(
@@ -101,36 +97,48 @@ impl FeaturePredicate {
                     path.display()
                 ));
             }
-            let declaration = context.declare(module, Path::is_file).map_err(|error| {
-                format!("parse Cargo target source {}: {error}", path.display())
-            })?;
+            let declaration = top
+                .context
+                .declare(module, Path::is_file)
+                .map_err(|error| {
+                    format!("parse Cargo target source {}: {error}", top.file.display())
+                })?;
             match declaration.module {
-                DeclaredModule::Inline(_) => reject_inner_gates(&module.attrs, path, &name)?,
+                DeclaredModule::Inline(_) => reject_inner_gates(&module.attrs, &top.file, &name)?,
                 DeclaredModule::File(module_path, _) => {
                     reject_inner_gates(&parse_source(&module_path)?.attrs, &module_path, &name)?
                 }
             }
             let outer = module.attrs.iter().filter(|attribute| !is_inner(attribute));
-            let Some(predicate) = attribute_gate(outer, path, &format!("module `{name}`"))? else {
-                continue;
-            };
-            let tests = module_tests(path, module)?;
-            for gate in [Some(&predicate)]
-                .into_iter()
-                .chain(tests.iter().map(|test| test.gate.as_ref()))
-                .flatten()
-            {
-                let unknown = undeclared_features(gate, available_features);
-                if !unknown.is_empty() {
-                    return Err(format!(
-                        "Cargo target source {} module `{name}` references undeclared package features {unknown:?}",
-                        path.display()
-                    ));
+            let gate = attribute_gate(outer, &top.file, &format!("module `{name}`"))?;
+            let tests = module_tests(&top)?;
+            match normalize_all(top.gates.iter().cloned().chain(gate).collect()) {
+                Some(predicate) => {
+                    check_features(
+                        &predicate,
+                        available_features,
+                        path,
+                        &format!("module `{name}`"),
+                    )?;
+                    gated.insert(name, GatedModule { predicate, tests });
                 }
+                None => ungated.extend(tests),
             }
-            gates.insert(name, GatedModule { predicate, tests });
         }
-        Ok(gates)
+        for (test, gate) in gated
+            .values()
+            .flat_map(|module| &module.tests)
+            .chain(&ungated)
+            .filter_map(|test| Some((test, test.gate.as_ref()?)))
+        {
+            check_features(
+                gate,
+                available_features,
+                path,
+                &format!("test `{}`", test.name),
+            )?;
+        }
+        Ok((gated, ungated))
     }
 
     pub(crate) fn matches(&self, enabled: &BTreeSet<String>) -> bool {
@@ -210,6 +218,34 @@ impl FeaturePredicate {
             ),
         }
     }
+}
+
+/// The top-level `mod` items among `items` of `file`, including those the
+/// `include!`s among them splice, by name, each with the attributes of the
+/// `include!`s around it, `outer`, before its own.
+fn spliced_modules(
+    file: &Path,
+    items: &[Item],
+    outer: &[Attribute],
+    modules: &mut Vec<(String, Vec<Attribute>)>,
+) -> Result<(), String> {
+    for item in items {
+        match item {
+            Item::Mod(module) => modules.push((
+                module.ident.unraw().to_string(),
+                outer.iter().chain(&module.attrs).cloned().collect(),
+            )),
+            Item::Macro(item) => {
+                if let Some((_, included)) = included_file(file, &item.mac) {
+                    let outer = outer.iter().chain(&item.attrs).cloned().collect::<Vec<_>>();
+                    let items = parse_source(&included)?.items;
+                    spliced_modules(&included, &items, &outer, modules)?;
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 fn parse_source(path: &Path) -> Result<syn::File, String> {
@@ -303,6 +339,24 @@ fn reject_inner_gates(attributes: &[Attribute], path: &Path, name: &str) -> Resu
         }
     }
     Ok(())
+}
+
+/// Rejects a gate of `scope` in the crate root at `path` that names a
+/// feature the package does not declare.
+fn check_features(
+    predicate: &FeaturePredicate,
+    available_features: &BTreeSet<String>,
+    path: &Path,
+    scope: &str,
+) -> Result<(), String> {
+    let unknown = undeclared_features(predicate, available_features);
+    if unknown.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "Cargo target source {} {scope} references undeclared package features {unknown:?}",
+        path.display()
+    ))
 }
 
 fn undeclared_features(

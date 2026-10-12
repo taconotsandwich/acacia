@@ -14,13 +14,13 @@ fn parse(source: &str, features: &[&str]) -> Result<Option<FeaturePredicate>, St
     .map(|gate| gate.predicate)
 }
 
-/// The gated modules of the root `source`, written beside `files`; an error
-/// names the temporary directory `<dir>`.
-fn gated_modules(
+/// The gated modules of the root `source`, written beside `files`, and the
+/// tests outside them; an error names the root's directory `<dir>`.
+fn load_modules(
     source: &str,
     files: &[(&str, &str)],
     features: &[&str],
-) -> Result<BTreeMap<String, GatedModule>, String> {
+) -> Result<(BTreeMap<String, GatedModule>, Vec<ModuleTest>), String> {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("target.rs");
     std::fs::write(&path, source).unwrap();
@@ -37,6 +37,21 @@ fn gated_modules(
             .collect(),
     )
     .map_err(|error| error.replace(&directory.path().display().to_string(), "<dir>"))
+}
+
+/// The gated modules of [`load_modules`].
+fn gated_modules(
+    source: &str,
+    files: &[(&str, &str)],
+    features: &[&str],
+) -> Result<BTreeMap<String, GatedModule>, String> {
+    load_modules(source, files, features).map(|(gated, _)| gated)
+}
+
+/// A test as its name, canonical nested gate and whether it is ignored.
+fn described(test: ModuleTest) -> (String, Option<String>, bool) {
+    let gate = test.gate.map(|gate| gate.canonical());
+    (test.name, gate, test.ignored)
 }
 
 /// The canonical gates of [`gated_modules`].
@@ -65,10 +80,7 @@ fn gated_tests(
         .expect("module `gated`")
         .tests
         .into_iter()
-        .map(|test| {
-            let gate = test.gate.map(|gate| gate.canonical());
-            (test.name, gate, test.ignored)
-        })
+        .map(described)
         .collect())
 }
 
@@ -389,10 +401,151 @@ fn module_tests_reject_what_the_walk_cannot_name() {
         ),
         (
             "#[cfg(feature = \"missing\")]\n#[test]\nfn undeclared() {}",
-            "Cargo target source <dir>/target.rs module `gated` references undeclared package features [\"missing\"]",
+            "Cargo target source <dir>/target.rs test `gated::undeclared` references undeclared package features [\"missing\"]",
         ),
     ] {
         let source = format!("#[cfg(feature = \"mesh\")]\nmod gated {{\n{body}\n}}\n");
         assert_eq!(gated_tests(&source, &[]).unwrap_err(), expected, "{body}");
     }
+}
+
+#[test]
+fn root_items_and_include_splices_are_walked_as_rustc_expands_them() {
+    let (gated, ungated) = load_modules(
+        r#"
+#[test]
+fn at_root() {}
+#[cfg(feature = "obj")]
+#[test]
+fn gated_at_root() {}
+mod plain {
+    #[cfg(feature = "fbx")]
+    #[test]
+    fn nested() {}
+}
+#[cfg(feature = "mesh")]
+include!("parts/items.rs");
+include!("parts/more.rs");
+"#,
+        &[
+            (
+                "parts/items.rs",
+                "#[test]\nfn spliced() {}\nmod sub;\n#[cfg(feature = \"obj\")]\nmod both {}\n",
+            ),
+            ("parts/sub.rs", "#[test]\nfn in_sub() {}\n"),
+            (
+                "parts/more.rs",
+                "mod open {\n    #[test]\n    fn case() {}\n}\n",
+            ),
+        ],
+        &["fbx", "mesh", "obj"],
+    )
+    .unwrap();
+    let gates = gated
+        .iter()
+        .map(|(name, module)| (name.as_str(), module.predicate.canonical()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        gates,
+        [
+            ("both", "all(+mesh,+obj)".to_owned()),
+            ("sub", "+mesh".to_owned())
+        ]
+    );
+    assert_eq!(
+        gated["sub"]
+            .tests
+            .iter()
+            .map(|test| test.name.as_str())
+            .collect::<Vec<_>>(),
+        ["sub::in_sub"]
+    );
+    let expected = [
+        ("at_root", None, false),
+        ("gated_at_root", Some("+obj"), false),
+        ("spliced", Some("+mesh"), false),
+        ("plain::nested", Some("+fbx"), false),
+        ("open::case", None, false),
+    ]
+    .map(|(name, gate, ignored)| (name.to_owned(), gate.map(str::to_owned), ignored));
+    assert_eq!(
+        ungated.into_iter().map(described).collect::<Vec<_>>(),
+        expected
+    );
+}
+
+#[test]
+fn root_items_reject_what_the_walk_cannot_name() {
+    for (source, files, expected) in [
+        (
+            "thread_local! { static VALUE: u8 = 0; }",
+            &[][..],
+            "parse Cargo target source <dir>/target.rs: macro `thread_local!` in the crate root may expand to tests or modules, which cannot be modeled",
+        ),
+        (
+            "include!(\"parts.rs\");",
+            &[("parts.rs", "wrapped! { mod hidden; }")],
+            "parse Cargo target source <dir>/parts.rs: macro `wrapped!` in the crate root wraps an out-of-line module, which cannot be resolved",
+        ),
+        (
+            "mod plain {\n    thread_local! { static VALUE: u8 = 0; }\n}",
+            &[],
+            "parse Cargo target source <dir>/target.rs: macro `thread_local!` in module `plain` may expand to tests or modules, which cannot be modeled",
+        ),
+        (
+            "#[cfg_attr(feature = \"obj\", path = \"other.rs\")]\nmod moved;",
+            &[("moved.rs", ""), ("other.rs", "")],
+            "parse Cargo target source <dir>/target.rs: `mod moved` takes its path from cfg_attr, which cannot be resolved",
+        ),
+        (
+            "#[cfg_attr(feature = \"obj\", ignore)]\n#[test]\nfn maybe_ignored() {}",
+            &[],
+            "parse Cargo target source <dir>/target.rs: function `maybe_ignored` `cfg_attr` that sets `ignore` is not modeled",
+        ),
+        (
+            "#[cfg(feature = \"missing\")]\n#[test]\nfn undeclared() {}",
+            &[],
+            "Cargo target source <dir>/target.rs test `undeclared` references undeclared package features [\"missing\"]",
+        ),
+        (
+            "#[cfg(feature = \"missing\")]\ninclude!(\"parts.rs\");",
+            &[("parts.rs", "mod spliced {}")],
+            "Cargo target source <dir>/target.rs module `spliced` references undeclared package features [\"missing\"]",
+        ),
+    ] {
+        assert_eq!(
+            load_modules(source, files, &["obj"]).unwrap_err(),
+            expected,
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn source_modules_include_the_modules_an_include_splices() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("target.rs");
+    std::fs::write(
+        &path,
+        "mod plain;\n#[cfg(feature = \"mesh\")]\ninclude!(\"parts.rs\");\n",
+    )
+    .unwrap();
+    std::fs::write(
+        directory.path().join("parts.rs"),
+        "#[cfg(feature = \"obj\")]\nmod spliced;\n#[cfg(any(unix, feature = \"obj\"))]\nmod unprojectable;\n",
+    )
+    .unwrap();
+    let features = BTreeSet::from(["mesh".to_owned(), "obj".to_owned()]);
+    let modules = FeaturePredicate::load(&path, &features).unwrap().modules;
+    let modules = modules
+        .into_iter()
+        .map(|(name, gate)| (name, gate.map(|gate| gate.canonical())))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        modules,
+        [
+            ("plain".to_owned(), None),
+            ("spliced".to_owned(), Some("all(+mesh,+obj)".to_owned()))
+        ]
+    );
 }

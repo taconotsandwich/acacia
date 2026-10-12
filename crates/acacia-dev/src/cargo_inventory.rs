@@ -469,7 +469,7 @@ fn inventory_target(
     let uses_libtest_harness = settings.uses_libtest_harness(&kind, &target.name);
     let source_gate = FeaturePredicate::load(target.src_path.as_std_path(), package_features)?;
     let module_feature_gates = if kind == InventoryKind::IntegrationTest {
-        FeaturePredicate::load_module_gates(target.src_path.as_std_path(), package_features)?
+        FeaturePredicate::load_module_gates(target.src_path.as_std_path(), package_features)?.0
     } else {
         BTreeMap::new()
     };
