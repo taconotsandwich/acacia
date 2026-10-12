@@ -1,7 +1,7 @@
 use acacia_rhi::{
     AdapterInfo, AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities,
-    GraphicsFeatures, MemoryHeapInfo, MemoryPropertyFlags, PowerClass, QueueCapabilities,
-    QueueInfo,
+    GraphicsFeatures, MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId, PowerClass,
+    QueueCapabilities, QueueInfo,
 };
 use ash::vk;
 
@@ -123,14 +123,16 @@ impl VulkanInstance {
         let api_version = self.effective_api_version(properties.api_version);
         let supports_vulkan12 = api_version >= vk::API_VERSION_1_2;
 
+        let mut id_properties = vk::PhysicalDeviceIDProperties::default();
         let mut multiview_properties = vk::PhysicalDeviceMultiviewProperties::default();
         let mut vulkan12_properties =
             supports_vulkan12.then(vk::PhysicalDeviceVulkan12Properties::default);
         let mut driver_properties =
             supports_vulkan12.then(vk::PhysicalDeviceDriverProperties::default);
         {
-            let mut query =
-                vk::PhysicalDeviceProperties2::default().push_next(&mut multiview_properties);
+            let mut query = vk::PhysicalDeviceProperties2::default()
+                .push_next(&mut id_properties)
+                .push_next(&mut multiview_properties);
             if let Some(properties) = vulkan12_properties.as_mut() {
                 query = query.push_next(properties);
             }
@@ -249,6 +251,7 @@ impl VulkanInstance {
                 properties.api_version,
                 driver_properties.as_ref(),
             )),
+            physical_device_id: Some(PhysicalDeviceId::Uuid(id_properties.device_uuid)),
             device_class: device_class(properties.device_type),
             address_space: Fact::inferred(address_space(&memory_properties)),
             power_class: Fact::inferred(power_class(device_class(properties.device_type))),

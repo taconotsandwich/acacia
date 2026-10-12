@@ -1,7 +1,7 @@
 use acacia_rhi::{
     AdapterInfo, AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities,
-    GraphicsFeatures, GraphicsLimits, MemoryHeapInfo, MemoryPropertyFlags, PowerClass,
-    QueueCapabilities, QueueInfo,
+    GraphicsFeatures, GraphicsLimits, MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId,
+    PowerClass, QueueCapabilities, QueueInfo,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{MTLDevice, MTLDeviceLocation, MTLGPUFamily};
@@ -23,6 +23,7 @@ pub(crate) fn adapter_info(index: u32, device: &ProtocolObject<dyn MTLDevice>) -
         vendor_id: None,
         device_id: None,
         driver: Some(format!("Metal registry {:#x}", device.registryID())),
+        physical_device_id: Some(PhysicalDeviceId::Registry(device.registryID())),
         device_class: class,
         address_space: Fact::exact(if unified {
             AddressSpace::Unified

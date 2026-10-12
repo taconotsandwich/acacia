@@ -378,6 +378,17 @@ pub struct GraphicsCapabilities {
     pub timestamp_period_picoseconds: Fact<u64>,
 }
 
+/// Names one physical device the same way in every process, unlike the
+/// backend adapter index: the Vulkan device UUID, the Metal registry ID or the
+/// PCI bus address.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PhysicalDeviceId {
+    Uuid([u8; 16]),
+    Registry(u64),
+    Pci(String),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AdapterInfo {
     pub backend: BackendId,
@@ -386,6 +397,7 @@ pub struct AdapterInfo {
     pub vendor_id: Option<u32>,
     pub device_id: Option<u32>,
     pub driver: Option<String>,
+    pub physical_device_id: Option<PhysicalDeviceId>,
     pub device_class: DeviceClass,
     pub address_space: Fact<AddressSpace>,
     pub power_class: Fact<PowerClass>,

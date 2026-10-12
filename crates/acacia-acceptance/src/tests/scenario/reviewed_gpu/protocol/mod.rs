@@ -32,21 +32,36 @@ fn decoder_rejects_noncanonical_and_wrong_case_results() {
 
 #[test]
 fn identity_leaves_out_the_adapter_enumeration_index() {
-    assert_eq!(identity(0), identity(1));
+    assert_eq!(identity(0, device(1)), identity(1, device(1)));
 }
 
-fn identity(adapter_backend_index: u32) -> super::super::GpuIdentityArtifact {
-    super::super::GpuIdentityArtifact::from_facts(&crate::CapabilityProbeFacts::Gpu {
-        backend_id: 1,
-        backend_name: "fixture-backend".to_owned(),
-        adapter_backend_index,
-        adapter_name: "fixture-adapter".to_owned(),
-        device_class: acacia_gpu::DeviceClass::Integrated,
-        vendor_id: None,
-        device_id: None,
-        driver: None,
-        selection_attempt_count: 1,
-    })
+#[test]
+fn identity_tells_apart_physical_devices_of_the_same_model() {
+    assert_ne!(identity(0, device(1)), identity(0, device(2)));
+}
+
+fn device(seed: u8) -> Option<acacia_gpu::PhysicalDeviceId> {
+    Some(acacia_gpu::PhysicalDeviceId::Uuid([seed; 16]))
+}
+
+fn identity(
+    adapter_backend_index: u32,
+    physical_device_id: Option<acacia_gpu::PhysicalDeviceId>,
+) -> super::super::GpuIdentityArtifact {
+    super::super::GpuIdentityArtifact::from_facts(
+        &crate::CapabilityProbeFacts::Gpu {
+            backend_id: 1,
+            backend_name: "fixture-backend".to_owned(),
+            adapter_backend_index,
+            adapter_name: "fixture-adapter".to_owned(),
+            device_class: acacia_gpu::DeviceClass::Integrated,
+            vendor_id: None,
+            device_id: None,
+            driver: None,
+            selection_attempt_count: 1,
+        },
+        physical_device_id,
+    )
     .unwrap()
 }
 
@@ -54,7 +69,7 @@ fn fixture_artifact() -> GpuWorkerArtifact {
     GpuWorkerArtifact::new(
         GpuWorkerCase::QuadrantReadback,
         "gpu-device".to_owned(),
-        identity(0),
+        identity(0, device(1)),
         super::super::GpuWorkerResult::QuadrantReadback {
             observation: crate::QuadrantReadbackObservation {
                 tight: projection(),

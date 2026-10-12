@@ -12,6 +12,7 @@ fn adapter() -> AdapterInfo {
         vendor_id: Some(0x1234),
         device_id: Some(0x5678),
         driver: Some("driver".to_string()),
+        physical_device_id: None,
         device_class: DeviceClass::External,
         address_space: Fact::exact(AddressSpace::Unified),
         power_class: Fact::inferred(PowerClass::Variable),

@@ -311,6 +311,7 @@ fn subset_device_projection_keeps_only_enabled_feature_backed_capabilities() {
         vendor_id: Some(1),
         device_id: Some(2),
         driver: Some("driver".to_owned()),
+        physical_device_id: None,
         device_class: DeviceClass::Discrete,
         address_space: Fact::inferred(AddressSpace::Separate),
         power_class: Fact::inferred(PowerClass::Performance),
@@ -366,4 +367,16 @@ fn subset_device_projection_keeps_only_enabled_feature_backed_capabilities() {
         projected.capabilities.timestamp_period_picoseconds,
         Fact::exact(1_000)
     );
+}
+
+#[test]
+fn a_live_adapter_names_its_physical_device_by_device_uuid() {
+    let Some(live) = crate::vulkan::live_device::live_adapter() else {
+        return;
+    };
+    let Some(PhysicalDeviceId::Uuid(uuid)) = live.adapter.physical_device_id else {
+        panic!("a Vulkan adapter must carry its device UUID");
+    };
+    // The UUID stays zeroed when the ID properties are left out of the query.
+    assert_ne!(uuid, [0; 16]);
 }

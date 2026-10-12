@@ -1,4 +1,4 @@
-use acacia_gpu::DeviceClass;
+use acacia_gpu::{DeviceClass, PhysicalDeviceId};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -48,11 +48,15 @@ pub(in crate::scenario) struct GpuIdentityArtifact {
     vendor_id: Option<u32>,
     device_id: Option<u32>,
     driver: Option<String>,
+    physical_device_id: Option<PhysicalDeviceId>,
     selection_attempt_count: usize,
 }
 
 impl GpuIdentityArtifact {
-    pub(in crate::scenario) fn from_facts(facts: &CapabilityProbeFacts) -> Result<Self, String> {
+    pub(in crate::scenario) fn from_facts(
+        facts: &CapabilityProbeFacts,
+        physical_device_id: Option<PhysicalDeviceId>,
+    ) -> Result<Self, String> {
         let CapabilityProbeFacts::Gpu {
             backend_id,
             backend_name,
@@ -78,6 +82,7 @@ impl GpuIdentityArtifact {
             vendor_id: *vendor_id,
             device_id: *device_id,
             driver: driver.clone(),
+            physical_device_id,
             selection_attempt_count: *selection_attempt_count,
         };
         identity.validate()?;
@@ -85,10 +90,13 @@ impl GpuIdentityArtifact {
     }
 
     pub(in crate::scenario) fn from_lease(lease: &CapabilityProbeLease) -> Result<Self, String> {
-        lease
+        let device = lease
             .gpu_device()
             .map_err(|error| format!("validate retained GPU lease: {error}"))?;
-        Self::from_facts(lease.facts())
+        Self::from_facts(
+            lease.facts(),
+            device.adapter_info().physical_device_id.clone(),
+        )
     }
 
     fn validate(&self) -> Result<(), String> {
