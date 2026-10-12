@@ -14,7 +14,7 @@ acceptance-fixture-editor-ui-driver:
 
 # acceptance libtest worker fixture
 [group("acceptance"), group("general")]
-[metadata("id=acceptance.fixture-test-worker", "timeout=600", "host=unix-desktop")]
+[metadata("id=acceptance.fixture-test-worker", "timeout=600", "host=unix-desktop", "resource=acacia-dev-test-bin")]
 acceptance-fixture-test-worker:
     rm -f target/acacia-dev/acceptance-test-worker/acacia-acceptance-test
     cargo run -p acacia-dev -- fixture test-worker

@@ -272,6 +272,37 @@ fn a_filter_that_skips_every_test_starting_a_bin_runs_none() {
 }
 
 #[test]
+fn cargo_run_runs_the_bin_it_builds() {
+    let fixture = fixture("", "fn main() {}", &[]);
+    let steps = [
+        step("run", LINUX, &["cargo", "run", "-p", "fixture"]),
+        step("same", LINUX, &["cargo", "build", "-p", "fixture"]),
+        step(
+            "other",
+            LINUX,
+            &["cargo", "build", "-p", "fixture", "--features", "gated"],
+        ),
+    ];
+    assert_eq!(
+        fixture.findings(&steps),
+        ["run and other: target/debug/tool"]
+    );
+}
+
+#[test]
+fn a_step_that_builds_a_bin_two_ways_may_run_either() {
+    let fixture = fixture("", "fn main() {}", &[("idle", "#[test]\nfn idle() {}\n")]);
+    let gated = ["cargo", "test", "-p", "fixture", "--features", "gated"];
+    let mut both = step("both", LINUX, &gated);
+    both.lines.push(owned(&["cargo", "run", "-p", "fixture"]));
+    let steps = [both, step("test", LINUX, &gated)];
+    assert_eq!(
+        fixture.findings(&steps),
+        ["both and test: target/debug/tool"]
+    );
+}
+
+#[test]
 fn a_script_runs_the_commands_its_shell_would() {
     let run = |text: &str, args: &[&str]| {
         let args = args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();

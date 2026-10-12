@@ -438,7 +438,8 @@ impl Reader<'_> {
         Ok(())
     }
 
-    /// `cargo run`: the one bin it builds.
+    /// `cargo run`: the one bin it builds, which it starts as soon as Cargo
+    /// leaves it, with the words after `--`.
     fn run(&self, line: &[&str], call: &Call<'_>, effects: &mut Effects) -> Result<(), String> {
         let split = line
             .iter()
@@ -469,9 +470,18 @@ impl Reader<'_> {
         let Some(folder) = folder(cargo, call.env) else {
             return Ok(());
         };
+        let slot = Slot { folder, bin };
         effects
             .writes
-            .insert((Slot { folder, bin }, self.identity(cargo, &packages, call)));
+            .insert((slot.clone(), self.identity(cargo, &packages, call)));
+        effects.uses.insert(slot.clone());
+        let words = line
+            .get(split + 1..)
+            .unwrap_or_default()
+            .iter()
+            .map(|word| (*word).to_owned())
+            .collect::<Vec<_>>();
+        self.follow(&slot, &words, call.env, effects, call.depth);
         Ok(())
     }
 

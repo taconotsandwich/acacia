@@ -92,7 +92,7 @@ formal-acceptance-summary:
 
 # materialize live formal catalog and completeness inventory
 [group("quality"), group("general")]
-[metadata("id=formal.materialize-structure", "timeout=740", "host=unix-desktop")]
+[metadata("id=formal.materialize-structure", "timeout=740", "host=unix-desktop", "resource=acacia-cli-bin")]
 formal-materialize-structure: formal-acceptance-summary
     rm -f target/acacia-dev/formal/validation-catalog.json target/acacia-dev/formal/completeness-inventory.json
     cargo run -p acacia-dev -- formal-materialize
