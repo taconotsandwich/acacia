@@ -142,7 +142,7 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
                 0 => state.play(&clip, &layers[0].1).map(|voice| vec![voice]),
                 1 => state
                     .play_event_group(&layers, false, Default::default())
-                    .map(|(voices, _)| voices),
+                    .map(|(voices, _)| voices.into_iter().collect()),
                 _ => state
                     .transition_event_group(
                         &[],
@@ -155,7 +155,7 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
                         false,
                         Some(64),
                     )
-                    .map(|(voices, _)| voices),
+                    .map(|(voices, _)| voices.into_iter().collect()),
             }
         };
         let memory = state.memory();

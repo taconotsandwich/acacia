@@ -251,6 +251,12 @@ impl<T> Iterator for IntoIter<T> {
 
 impl<T> ExactSizeIterator for IntoIter<T> {}
 
+impl<T> DoubleEndedIterator for IntoIter<T> {
+    fn next_back(&mut self) -> Option<T> {
+        self.values.next_back()
+    }
+}
+
 impl<'a, T> IntoIterator for &'a DspVec<T> {
     type Item = &'a T;
     type IntoIter = std::slice::Iter<'a, T>;

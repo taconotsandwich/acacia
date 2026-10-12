@@ -6,7 +6,10 @@ fn replace(
     old: &[VoiceId],
     at: u64,
     fade: Fade,
-) -> (Vec<VoiceId>, Arc<crate::voice::group::GroupStart>) {
+) -> (
+    crate::memory::vector::DspVec<VoiceId>,
+    Arc<crate::voice::group::GroupStart>,
+) {
     let clip = AudioClip::buffered(vec![0.25; 4800].into(), 48_000, 1, 4800, 0.1);
     let options = PlayOptions {
         start_at: Some((at).into()),

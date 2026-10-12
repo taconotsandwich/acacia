@@ -1,4 +1,5 @@
 use super::*;
+use crate::memory::vector::DspVec;
 use std::sync::Arc;
 
 impl AudioState {
@@ -9,7 +10,7 @@ impl AudioState {
         layers: &[(&AudioClip, impl crate::preset::PlayPresetOptions)],
         key_off: bool,
         ducking: crate::command::DuckingRamp,
-    ) -> Result<(Vec<VoiceId>, Arc<crate::voice::group::GroupStart>), AudioError> {
+    ) -> Result<(DspVec<VoiceId>, Arc<crate::voice::group::GroupStart>), AudioError> {
         if layers.is_empty() || layers.len() > crate::command::MAX_GROUP_VOICES {
             return Err(AudioError::InvalidEvent(
                 "a group needs one to sixteen voices".into(),
@@ -27,12 +28,17 @@ impl AudioState {
         )?;
         let commands_storage = crate::command::VoiceGroup::reserve(layers.len(), &self.memory())?;
         let start = crate::voice::group::GroupStart::new(std::iter::empty(), &self.memory())?;
-        let mut prepared = Vec::with_capacity(layers.len());
+        let mut prepared = DspVec::default();
+        let preparation = prepared.prepare_growth(layers.len(), &self.memory())?;
+        let mut voices = DspVec::default();
+        let results = voices.prepare_growth(layers.len(), &self.memory())?;
+        prepared.commit_growth(preparation);
+        voices.commit_growth(results);
         for (clip, options) in layers {
             match self.prepare_source(StartSource::Clip(clip), options, key_off) {
                 Ok(mut voice) => {
                     voice.set_ducking(ducking);
-                    prepared.push(voice);
+                    prepared.push_reserved(voice);
                 }
                 Err(error) => {
                     for voice in prepared.into_iter().rev() {
@@ -69,10 +75,7 @@ impl AudioState {
         }
         self.tracked_voices.commit_growth(storage);
         self.tracked_audio_sources.commit(sources);
-        let voices = prepared
-            .into_iter()
-            .map(|voice| self.accept_voice(voice))
-            .collect();
+        voices.extend_reserved(prepared.into_iter().map(|voice| self.accept_voice(voice)));
         Ok((voices, start))
     }
 }

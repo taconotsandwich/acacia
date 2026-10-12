@@ -1,4 +1,5 @@
 use super::*;
+use crate::memory::vector::DspVec;
 use std::sync::Arc;
 
 impl AudioState {
@@ -99,7 +100,7 @@ impl AudioState {
         bridge_frames: Option<u64>,
     ) -> Result<
         (
-            Vec<VoiceId>,
+            DspVec<VoiceId>,
             Arc<crate::event::transition_status::TransitionProgress>,
         ),
         AudioError,
@@ -169,7 +170,7 @@ impl AudioState {
         bridge_frames: Option<u64>,
     ) -> Result<
         (
-            Vec<VoiceId>,
+            DspVec<VoiceId>,
             Arc<crate::event::transition_status::TransitionProgress>,
         ),
         AudioError,
@@ -186,12 +187,17 @@ impl AudioState {
         let source_count = old.len() + usize::from(bridge_frames.is_some());
         let command_storage =
             crate::command::VoiceTransition::reserve(layers.len(), source_count, &self.memory())?;
-        let mut prepared = Vec::with_capacity(layers.len());
+        let mut prepared = DspVec::default();
+        let preparation = prepared.prepare_growth(layers.len(), &self.memory())?;
+        let mut ids = DspVec::default();
+        let results = ids.prepare_growth(layers.len(), &self.memory())?;
+        prepared.commit_growth(preparation);
+        ids.commit_growth(results);
         for (clip, options) in layers {
             let mut voice =
                 self.prepare_source_mode(StartSource::Clip(clip), options, key_off, !overlap)?;
             voice.set_ducking(ducking);
-            prepared.push(voice);
+            prepared.push_reserved(voice);
         }
         let signals = prepared.iter().filter_map(|voice| match &voice.command {
             Some(AudioCommand::PlayStream { stream, .. }) => Some(stream.priming_signal()),
@@ -284,10 +290,7 @@ impl AudioState {
             .map_err(|_| AudioError::CommandQueueFull)?;
         self.tracked_voices.commit_growth(storage);
         self.tracked_audio_sources.commit(source_storage);
-        let ids = prepared
-            .into_iter()
-            .map(|voice| self.accept_voice(voice))
-            .collect();
+        ids.extend_reserved(prepared.into_iter().map(|voice| self.accept_voice(voice)));
         Ok((ids, progress))
     }
 }

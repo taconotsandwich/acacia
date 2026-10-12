@@ -30,8 +30,8 @@ impl AudioEvents {
                 .pending_layers
                 .push_reserved(resolve(&layers[instance.pending_layers.len()].clip)?);
         }
-        let mut clips = Vec::with_capacity(layers.len());
-        for handle in &instance.pending_layers {
+        let mut clips = [const { None }; crate::command::MAX_GROUP_VOICES];
+        for (slot, handle) in clips.iter_mut().zip(&instance.pending_layers) {
             if matches!(handle.state(), HandleState::Missing | HandleState::Failed) {
                 return Err(AudioError::InvalidEvent(handle.error().map_or_else(
                     || "layer clip is missing".into(),
@@ -41,7 +41,7 @@ impl AudioEvents {
             let Some(clip) = handle.get() else {
                 return Ok(());
             };
-            clips.push(clip);
+            *slot = Some(clip);
         }
         let bus = mixer
             .find_bus(instance.bus())
@@ -58,8 +58,8 @@ impl AudioEvents {
             fade: instance.definition.fade_in,
         };
         let prepared =
-            crate::memory::buffer::DspBuffer::try_from_fn(clips.len(), &self.memory, |index| {
-                let clip = &clips[index];
+            crate::memory::buffer::DspBuffer::try_from_fn(layers.len(), &self.memory, |index| {
+                let clip = clips[index].as_ref().expect("every layer is loaded");
                 Ok((
                     clip.as_ref(),
                     options.build(

@@ -18,6 +18,52 @@ fn setup() -> (
     (state, rx, clip)
 }
 
+#[test]
+fn group_receipts_keep_their_admitted_storage_after_playback_owners_drop() {
+    for transition in [false, true] {
+        let (mut state, receiver, clip) = setup();
+        let memory = state.memory();
+        let options = PlayOptions::default();
+        let layers = [(&clip, options.clone()), (&clip, options)];
+        let ids = if transition {
+            let (ids, progress) = state
+                .transition_event_group(
+                    &[],
+                    &layers,
+                    false,
+                    false,
+                    Fade::NONE,
+                    Default::default(),
+                    crate::TransitionLatePolicy::WaitForReady,
+                    false,
+                    None,
+                )
+                .unwrap();
+            drop(progress);
+            ids
+        } else {
+            let (ids, gate) = state
+                .play_event_group(&layers, false, Default::default())
+                .unwrap();
+            drop(gate);
+            ids
+        };
+        assert_eq!(ids.len(), 2);
+        let bytes = (ids.capacity() * size_of::<VoiceId>()) as u64;
+        drop((state, receiver, clip));
+        assert_eq!(memory.usage(None).reserved_bytes, bytes);
+        assert_eq!(memory.samples().pcm_bytes, 0);
+        let mut receipt = ids.into_iter();
+        let first = receipt.next().unwrap();
+        let second = receipt.next_back().unwrap();
+        assert_ne!(first, second);
+        assert!(receipt.next().is_none());
+        assert_eq!(memory.usage(None).reserved_bytes, bytes);
+        drop(receipt);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+}
+
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn source_pose_budget_refusal_preserves_updates_and_releases_removed_storage() {
@@ -291,7 +337,7 @@ fn grouped_command_budget_refusal_rolls_back_and_retry_releases_queued_storage()
         .unwrap();
     assert_eq!(voices.len(), 2);
     let command = rx.try_recv().unwrap();
-    drop((state, clip, gate, rx));
+    drop((state, clip, gate, rx, voices));
     assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes >= bytes);
     drop(command);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
@@ -356,7 +402,7 @@ fn transition_payload_budget_failure_restores_sources_and_retry_keeps_storage_un
         let (ids, progress) = transition(&mut state).unwrap();
         assert_eq!(ids.len(), 2);
         let command = rx.try_recv().unwrap();
-        drop((state, clip, progress, rx));
+        drop((state, clip, progress, rx, old, ids));
         assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes >= bytes);
         drop(command);
         assert_eq!(memory.usage(None).reserved_bytes, 0);
