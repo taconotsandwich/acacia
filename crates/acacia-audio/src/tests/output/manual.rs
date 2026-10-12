@@ -185,3 +185,134 @@ fn manual_drain_resets_generation_and_reclaims_stale_commands() {
     assert!(renderer.producer.mixer.active_voices.is_empty());
     assert_eq!(Arc::strong_count(&clip_data), 1);
 }
+
+#[test]
+fn refused_delivery_storage_preserves_pcm_and_manual_clock_until_retry() {
+    let (mut producer, mut consumer, sender, control) = bridge(64);
+    let monitor = VoiceMonitor::default();
+    play(
+        &sender,
+        &control,
+        vec![0.5; 512],
+        48_000,
+        VoiceStart {
+            monitor: Some(monitor.clone()),
+            ..Default::default()
+        },
+    );
+    producer.drain_manual_commands();
+    let retained = control.memory.usage(None).reserved_bytes;
+    control.memory.set_limit(None, retained).unwrap();
+    let mut output = [1.0; 64];
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        assert!(matches!(
+            producer.render_manual(&mut consumer, &mut output),
+            Err(crate::AudioError::MemoryBudget { .. })
+        ));
+    });
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
+    assert_eq!(output, [0.0; 64]);
+    assert_eq!(consumer.clock.current_samples(), 0);
+    assert_eq!(producer.mixer.clock.current_samples(), 0);
+    assert_eq!(
+        producer
+            .mixer
+            .active_voices
+            .get(&VoiceId(1))
+            .unwrap()
+            .playback_position,
+        0
+    );
+    assert_eq!(monitor.position_seconds(), 0.0);
+    assert_eq!(control.memory.usage(None).reserved_bytes, retained);
+    control.memory.set_limit(None, u64::MAX).unwrap();
+    producer.render_manual(&mut consumer, &mut output).unwrap();
+    assert_eq!(output, [0.5; 64]);
+    assert_eq!(consumer.clock.current_samples(), 64);
+    assert_eq!(monitor.position_seconds(), 64.0 / 48_000.0);
+}
+
+#[test]
+fn delivery_admission_covers_maximum_rate_stretched_loop_boundaries() {
+    let (mut producer, mut consumer, sender, control) = bridge(37);
+    let monitor = VoiceMonitor::default();
+    let stretch = crate::voice::time_stretch::PreparedTimeStretch::new(
+        crate::TimeStretchOptions {
+            tempo: 4.0,
+            transpose_semitones: 24.0,
+            quality: crate::TimeStretchQuality::LowLatency,
+        },
+        1,
+        192_000,
+        &control.memory,
+    )
+    .unwrap();
+    play(
+        &sender,
+        &control,
+        vec![0.5; 3],
+        192_000,
+        VoiceStart {
+            time_stretch: Some(stretch),
+            monitor: Some(monitor.clone()),
+            looping: true,
+            loop_region: Some(0..3),
+            playback_rate: 4.0,
+            ..Default::default()
+        },
+    );
+    let mut output = [0.0; 37];
+    for _ in 0..8 {
+        producer.render_manual(&mut consumer, &mut output).unwrap();
+        assert!(output.iter().all(|sample| sample.is_finite()));
+    }
+    let retained = control.memory.usage(None).reserved_bytes;
+    control.memory.set_limit(None, retained).unwrap();
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        for _ in 0..8 {
+            producer.render_manual(&mut consumer, &mut output).unwrap();
+        }
+    });
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
+    assert_eq!(consumer.clock.current_samples(), 16 * 37);
+    assert!(monitor.position_seconds() * 192_000.0 < 3.0);
+    assert_eq!(control.memory.usage(None).reserved_bytes, retained);
+}
+
+#[test]
+fn stop_reuses_consumed_delivery_storage_without_budget_headroom() {
+    let (mut producer, mut consumer, sender, control) = bridge(8);
+    let monitor = VoiceMonitor::default();
+    play(
+        &sender,
+        &control,
+        vec![0.5; 512],
+        48_000,
+        VoiceStart {
+            monitor: Some(monitor.clone()),
+            ..Default::default()
+        },
+    );
+    producer.pump();
+    consumer.render(&mut [0.0; 16]);
+    let retained = control.memory.usage(None).reserved_bytes;
+    control.memory.set_limit(None, retained).unwrap();
+    sender
+        .try_send(RuntimeAudioCommand {
+            generation: control.current_generation(),
+            command: AudioCommand::StopVoice {
+                voice_id: VoiceId(1),
+                fade: crate::Fade::NONE,
+            },
+        })
+        .unwrap();
+    let operations = crate::test_allocation::measure_memory_operations(|| producer.pump());
+    assert_eq!(operations.allocations, 0);
+    assert!(producer.pending_command.is_none());
+    assert!(producer.mixer.active_voices.is_empty());
+    consumer.render(&mut [0.0; 1]);
+    assert_eq!(monitor.read().state, PlaybackState::Stopped);
+    assert!(control.memory.usage(None).reserved_bytes <= retained);
+}

@@ -156,29 +156,27 @@ impl RenderProducer {
         }
         self.delivery.set_consumed(consumed);
         drain_reclaims(&self.reclaims);
-        let applied = super::drain_runtime_commands(
+        // Recover admitted publication capacity before dispatch. A stop or pause
+        // must be able to reuse a consumed block's storage under a tight budget.
+        while let Ok(mut block) = self.recycled.pop() {
+            self.delivery.recycle(&mut block.playback);
+            self.free.push(block);
+        }
+        super::drain_runtime_commands(
             &mut self.mixer,
             &mut self.commands,
             &self.control,
             &mut self.generation,
             &mut self.pending_command,
-        );
-        while let Ok(block) = self.recycled.pop() {
-            let mut block = block;
-            block.playback.finish();
-            self.free.push(block);
-        }
-        applied
+        )
     }
 
-    fn render_block(&mut self, frames: usize) -> bool {
-        let Some(mut block) = self.free.pop() else {
-            return false;
-        };
-        if self.ready.is_full() {
-            self.free.push(block);
-            return false;
+    fn render_block(&mut self, frames: usize) -> Result<bool, crate::AudioError> {
+        if self.free.is_empty() || self.ready.is_full() {
+            return Ok(false);
         }
+        self.mixer.prepare_delivery_render(frames)?;
+        let mut block = self.free.pop().expect("checked free block");
         // An underrun advances device time without moving the source playhead.
         let now = self.clock.current_samples();
         let rendered = self.mixer.clock.current_samples();
@@ -198,9 +196,9 @@ impl RenderProducer {
         self.delivery.take(&mut block.playback);
         if let Err(rtrb::PushError::Full(block)) = self.ready.push(block) {
             self.free.push(block);
-            return false;
+            return Ok(false);
         }
-        true
+        Ok(true)
     }
 
     pub(super) fn pump(&mut self) {
@@ -228,7 +226,7 @@ impl RenderProducer {
                 .requested_frames
                 .load(Ordering::Relaxed)
                 .clamp(1, self.max_frames);
-            if !self.render_block(frames) {
+            if !matches!(self.render_block(frames), Ok(true)) {
                 break;
             }
         }
@@ -326,11 +324,11 @@ impl RenderProducer {
 
 impl Drop for RenderProducer {
     fn drop(&mut self) {
+        self.delivery.retire(self.clock.current_samples());
         if self.activated {
             self.clock.set_output_latency_frames(0);
             self.mixer.reset_runtime_generation();
         }
-        self.delivery.retire(self.clock.current_samples());
         drain_reclaims(&self.reclaims);
     }
 }

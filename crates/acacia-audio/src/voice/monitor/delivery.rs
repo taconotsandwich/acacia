@@ -1,4 +1,5 @@
 use super::{MarkerWriter, PlaybackState, RenderProgress, VoiceMonitor};
+use crate::memory::vector::DspVec;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering},
@@ -10,9 +11,11 @@ use std::sync::{
 pub(crate) struct DeliveryQueue(Arc<DeliveryData>);
 
 struct DeliveryData {
-    publications: Mutex<Vec<Publication>>,
-    streams: Mutex<Vec<crate::voice::stream::playback::StreamPlayback>>,
+    publications: Mutex<DspVec<Publication>>,
+    streams: Mutex<DspVec<crate::voice::stream::playback::StreamPlayback>>,
     consumed: AtomicU64,
+    generation: AtomicU64,
+    memory: crate::AudioMemory,
     _storage: crate::memory::MemoryReservation,
 }
 
@@ -21,6 +24,7 @@ pub(super) struct DeliveryRoute {
     writer: Arc<MarkerDelivery>,
     state: AtomicU8,
     rendered: AtomicBool,
+    generation: u64,
     _storage: Arc<crate::memory::MemoryReservation>,
 }
 
@@ -70,11 +74,32 @@ impl DeliveryQueue {
             crate::memory::arc_storage_bytes::<DeliveryData>() as u64,
         )?;
         Ok(Self(Arc::new(DeliveryData {
-            publications: Default::default(),
-            streams: Default::default(),
+            publications: Mutex::new(DspVec::retaining_capacity()),
+            streams: Mutex::new(DspVec::retaining_capacity()),
             consumed: AtomicU64::new(0),
+            generation: AtomicU64::new(0),
+            memory: memory.clone(),
             _storage: storage,
         })))
+    }
+
+    /// Admit both payload arrays before commands or source reads can publish.
+    pub(crate) fn prepare(
+        &self,
+        publications: usize,
+        streams: usize,
+    ) -> Result<(), crate::AudioError> {
+        let mut pending = self
+            .0
+            .publications
+            .lock()
+            .expect("audio publication admission");
+        let mut playback = self.0.streams.lock().expect("stream playback admission");
+        let pending_growth = pending.prepare_growth(publications, &self.0.memory)?;
+        let playback_growth = playback.prepare_growth(streams, &self.0.memory)?;
+        pending.commit_growth(pending_growth);
+        playback.commit_growth(playback_growth);
+        Ok(())
     }
 
     pub(crate) fn stage_stream(&self, progress: crate::voice::stream::playback::StreamPlayback) {
@@ -82,7 +107,7 @@ impl DeliveryQueue {
             .streams
             .lock()
             .expect("stream playback staging")
-            .push(progress);
+            .push_reserved(progress);
     }
 
     pub(crate) fn set_consumed(&self, sample: u64) {
@@ -90,12 +115,18 @@ impl DeliveryQueue {
     }
 
     pub(crate) fn retire(&self, sample: u64) {
+        self.0.generation.fetch_add(1, Ordering::Relaxed);
+        self.0
+            .streams
+            .lock()
+            .expect("stream playback retirement")
+            .clear();
         for publication in self
             .0
             .publications
             .lock()
             .expect("audio publication retirement")
-            .drain(..)
+            .drain()
         {
             let monitor = match publication {
                 Publication::State { monitor, .. } | Publication::Progress { monitor, .. } => {
@@ -117,6 +148,7 @@ impl VoiceMonitor {
     pub(crate) fn route_delivery(&mut self, queue: DeliveryQueue) {
         if self.1.is_none() {
             self.1 = Some(Arc::new(DeliveryRoute {
+                generation: queue.0.generation.load(Ordering::Relaxed),
                 queue,
                 writer: Arc::new(MarkerDelivery {
                     writer: Mutex::new(self.0.timeline.take_marker_writer()),
@@ -126,6 +158,16 @@ impl VoiceMonitor {
                 rendered: AtomicBool::new(false),
                 _storage: Arc::clone(&self.0.delivery_storage),
             }));
+            // Apple initializes its pthread mutex on first lock. Do that while
+            // preparing the route, before its first consumed block is recycled.
+            drop(
+                self.1
+                    .as_ref()
+                    .expect("prepared route")
+                    .writer
+                    .lock()
+                    .expect("new marker delivery"),
+            );
         }
     }
 
@@ -133,6 +175,10 @@ impl VoiceMonitor {
         let Some(route) = &self.1 else {
             return false;
         };
+        if route.generation != route.queue.0.generation.load(Ordering::Relaxed) {
+            Self(Arc::clone(&self.0), None).update(PlaybackState::Stopped, sample);
+            return true;
+        }
         let previous = route.state.load(Ordering::Relaxed);
         // Each prepared block carries its current state. If an earlier block
         // misses its deadline, the next copied block still publishes playback.
@@ -171,7 +217,7 @@ impl VoiceMonitor {
             if let Some(Publication::State { state: queued, .. }) = pending {
                 *queued = state;
             } else {
-                publications.push(Publication::State {
+                publications.push_reserved(Publication::State {
                     monitor: Self(Arc::clone(&self.0), None),
                     state,
                     sample,
@@ -191,7 +237,7 @@ impl VoiceMonitor {
             .publications
             .lock()
             .expect("audio timeline staging")
-            .push(Publication::Progress {
+            .push_reserved(Publication::Progress {
                 monitor: Self(Arc::clone(&self.0), None),
                 progress,
                 writer: Arc::clone(&route.writer),

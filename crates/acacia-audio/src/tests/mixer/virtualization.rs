@@ -43,6 +43,7 @@ impl Harness {
 
     fn render(&mut self, frames: usize) -> Vec<f32> {
         self.commands();
+        self.mixer.prepare_delivery_render(frames).unwrap();
         let mut output = vec![0.0; frames * 2];
         self.mixer.render(&mut output, frames, 2, 48_000);
         self.mixer.advance_clock(frames as u64);

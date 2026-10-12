@@ -59,6 +59,8 @@ fn queued_playback_retains_delivery_capacity_after_route_and_queue_release() {
     let memory = AudioMemory::default();
     let delivery = DeliveryQueue::new(&memory).unwrap();
     let queue_bytes = memory.usage(None).reserved_bytes;
+    delivery.prepare(1, 0).unwrap();
+    let payload_bytes = memory.usage(None).reserved_bytes - queue_bytes;
     let mut monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &memory).unwrap();
     let bytes = memory.usage(None).reserved_bytes;
     memory
@@ -85,5 +87,39 @@ fn queued_playback_retains_delivery_capacity_after_route_and_queue_release() {
     assert_eq!(memory.usage(None).reserved_bytes, bytes - queue_bytes);
     batch.consume(0, 1);
     batch.finish();
+    assert_eq!(memory.usage(None).reserved_bytes, payload_bytes);
+    drop(batch);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
+#[test]
+fn delivery_payload_admission_rolls_back_both_arrays_and_transfer_does_not_allocate() {
+    let memory = AudioMemory::default();
+    let delivery = DeliveryQueue::new(&memory).unwrap();
+    let baseline = memory.usage(None).reserved_bytes;
+    let publications = 4 * size_of::<super::super::Publication>() as u64;
+    memory.set_limit(None, baseline + publications).unwrap();
+    assert!(matches!(
+        delivery.prepare(4, 4),
+        Err(AudioError::MemoryBudget { .. })
+    ));
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+    assert!(delivery.0.publications.lock().unwrap().is_empty());
+    assert!(delivery.0.streams.lock().unwrap().is_empty());
+    memory.set_limit(None, u64::MAX).unwrap();
+    delivery.prepare(4, 4).unwrap();
+    let retained = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, retained).unwrap();
+    let mut batch = PlaybackBatch::default();
+    let operations = crate::test_allocation::measure_memory_operations(|| {
+        delivery.take(&mut batch);
+        batch.consume(0, 1);
+        batch.finish();
+        delivery.take(&mut batch);
+    });
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(operations.deallocations, 0);
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    drop((delivery, batch));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

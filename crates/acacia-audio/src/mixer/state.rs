@@ -17,6 +17,7 @@ use crate::voice::source::VoiceState;
 use crate::voice::stream::StreamingVoiceSource;
 use crate::{BusId, VoiceId};
 pub(crate) mod checkpoint;
+mod delivery;
 mod groups;
 mod transitions;
 mod virtualization;
@@ -376,7 +377,7 @@ impl MixerEngine {
         &mut self,
         mut command: crate::AudioCommand,
     ) -> Result<(), crate::AudioCommand> {
-        if !self.can_accept_command() {
+        if !self.can_accept_command() || self.prepare_delivery_command(&command).is_err() {
             return Err(command);
         }
         if let Some(queue) = &self.delivery {

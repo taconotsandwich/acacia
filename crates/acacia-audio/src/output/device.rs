@@ -156,7 +156,7 @@ impl DeviceConsumer {
             .map_err(|_| "audio output consumer is busy or failed".to_owned())?;
         let Playback { consumer, cursor } = &mut *playback;
         let start = self.clock.current_samples();
-        producer.render_manual(consumer, output);
+        let result = producer.render_manual(consumer, output);
         let frames = self.clock.current_samples().saturating_sub(start) as usize;
         cursor.advance_manual(
             output,
@@ -164,7 +164,7 @@ impl DeviceConsumer {
             usize::from(self.format.channels),
             consumer.generation(),
         );
-        Ok(())
+        result.map_err(|error| error.to_string())
     }
 
     #[cfg(not(target_arch = "wasm32"))]

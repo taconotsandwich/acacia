@@ -21,6 +21,9 @@ const MIN_PLAYBACK_RATE: f32 = 1.0 / 16.0;
 impl MixerEngine {
     #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
     pub fn apply_command(&mut self, mut command: AudioCommand) -> Result<(), AudioCommand> {
+        if self.prepare_delivery_command(&command).is_err() {
+            return Err(command);
+        }
         if let AudioCommand::Captured(captured) = command {
             return self.apply_captured_command(captured);
         }

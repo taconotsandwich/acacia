@@ -37,6 +37,10 @@ impl<T> Default for DspVec<T> {
 }
 
 impl<T> DspVec<T> {
+    pub(crate) fn capacity(&self) -> usize {
+        self.values.capacity()
+    }
+
     pub(crate) fn retaining_capacity() -> Self {
         Self {
             retain_empty_capacity: true,
@@ -140,6 +144,10 @@ impl<T> DspVec<T> {
     pub(crate) fn clear(&mut self) {
         self.values.clear();
         self.release_empty();
+    }
+
+    pub(crate) fn drain(&mut self) -> std::vec::Drain<'_, T> {
+        self.values.drain(..)
     }
 
     pub(crate) fn try_insert_with(

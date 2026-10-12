@@ -15,7 +15,9 @@ impl ManualRenderer {
     }
 
     pub(crate) fn render_into(&mut self, output: &mut [f32]) {
-        self.producer.render_manual(&mut self.consumer, output);
+        self.producer
+            .render_manual(&mut self.consumer, output)
+            .unwrap();
     }
 }
 
@@ -31,14 +33,14 @@ impl RenderProducer {
         &mut self,
         consumer: &mut PreparedConsumer,
         output: &mut [f32],
-    ) {
+    ) -> Result<(), crate::AudioError> {
         assert!(output.len().is_multiple_of(self.channels));
         output.fill(0.0);
         self.drain_manual_commands();
         consumer.set_host_delay(std::time::Duration::ZERO);
         self.clock.set_output_latency_frames(0);
         if self.clock.is_paused() {
-            return;
+            return Ok(());
         }
         let mut remaining = output;
         while !remaining.is_empty() {
@@ -52,7 +54,7 @@ impl RenderProducer {
                 self.drain_manual_commands();
                 if !consumer.select_block(sample) {
                     let frames = (remaining.len() / self.channels).min(self.max_frames);
-                    assert!(self.render_block(frames), "manual transport has room");
+                    assert!(self.render_block(frames)?, "manual transport has room");
                     assert!(consumer.select_block(sample));
                 }
             }
@@ -68,6 +70,7 @@ impl RenderProducer {
             self.drain_manual_commands();
             remaining = rest;
         }
+        Ok(())
     }
 }
 

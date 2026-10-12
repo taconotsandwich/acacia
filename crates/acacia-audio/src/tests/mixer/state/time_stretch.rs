@@ -267,6 +267,7 @@ fn device_delivery_publishes_only_consumed_processed_audio() {
             start: start(options(1.25, 12.0), &monitor),
         })
         .unwrap();
+    engine.prepare_delivery_render(128).unwrap();
     render_mono(&mut engine, 128);
     assert_eq!(feed.cursor().unwrap().consumed_frames, 0);
     assert_eq!(monitor.position_seconds(), 0.0);

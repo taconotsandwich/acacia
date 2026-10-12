@@ -342,7 +342,7 @@ fn manual_frames_preserve_fractional_device_phase_and_advance_filter_history() {
     assert!(phase > 0.01 && phase < 0.99);
     let mut manual = [0.0; 79];
     let before = clock.current_samples();
-    producer.render_manual(&mut consumer, &mut manual);
+    producer.render_manual(&mut consumer, &mut manual).unwrap();
     cursor.advance_manual(&manual, manual.len(), 1, consumer.generation());
     assert_eq!(clock.current_samples(), before + 79);
     assert_eq!(cursor.phase, phase);

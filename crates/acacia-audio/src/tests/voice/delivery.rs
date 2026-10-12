@@ -36,6 +36,7 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
             },
         })
         .unwrap();
+    mixer.prepare_delivery_render(16).unwrap();
     mixer.render(&mut [0.0; 32], 16, 2, 48_000);
     mixer.advance_clock(16);
     mixer.drain_reclaims();
@@ -71,6 +72,7 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
         VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &crate::AudioMemory::default()).unwrap();
     let public = monitor.clone();
     let delivery = DeliveryQueue::default();
+    delivery.prepare(3, 0).unwrap();
     monitor.route_delivery(delivery.clone());
     monitor.update(PlaybackState::Playing, 128);
     monitor.record_progress(
@@ -102,6 +104,7 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
 #[test]
 fn cancellation_before_rendering_retires_without_waiting_for_a_paused_device() {
     let delivery = DeliveryQueue::default();
+    delivery.prepare(1, 0).unwrap();
     delivery.set_consumed(32);
     for _ in 0..1024 {
         let mut monitor = VoiceMonitor::default();
