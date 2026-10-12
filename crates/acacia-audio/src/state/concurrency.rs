@@ -1,5 +1,5 @@
 use super::AudioState;
-use crate::event::concurrency::{ConcurrencyPlayback, Member, MemberSource, PlannedStop};
+use crate::event::concurrency::{ConcurrencyPlayback, Member, MemberSource, PlanError, Victims};
 use crate::event::ducking::DuckingState;
 use crate::{AudioCommand, AudioError, ConcurrencyOptions, ConcurrencySettings, VoiceId};
 
@@ -141,7 +141,8 @@ impl AudioState {
         };
         let position = start.spatial.as_ref().map(|spatial| spatial.position);
         let incoming = Member {
-            source: MemberSource::Voice(options.clone()),
+            ducking: [None; 8],
+            source: MemberSource::voice(options, &self.memory())?,
             owner: options.owner,
             protected: options.protected,
             order: 0,
@@ -159,27 +160,30 @@ impl AudioState {
         };
         let sample = self.clock.current_samples();
         let rate = self.clock.sample_rate();
-        let mut victims = std::collections::BTreeMap::new();
+        let mut victims = Victims::default();
         if let Some(retiring) = retiring {
-            victims.insert(
+            concurrency.plan_stop(
+                &mut victims,
                 ConcurrencyPlayback::Voice(retiring),
-                PlannedStop {
-                    fade: crate::Fade::NONE,
-                    cause: None,
-                },
-            );
+                crate::Fade::NONE,
+                None,
+            )?;
         }
         let id = ConcurrencyPlayback::Voice(voice);
         let victims = match concurrency.plan(&incoming, sample, rate, victims) {
             Ok(victims) => victims,
-            Err(rejection) => {
+            Err(PlanError::Admission(error)) => return Err(error),
+            Err(PlanError::Rejected(rejection)) => {
                 self.diagnostics.reject_voice();
                 return Err(concurrency.reject(id, incoming.owner, rejection));
             }
         };
-        let undo = concurrency.admit(id, incoming, &victims, sample, rate);
+        let undo = concurrency.admit(id, incoming, &victims, sample, rate)?;
         let mut ducking = DuckingState::default();
-        let groups = concurrency.ducking_gains().remove(&id).unwrap_or_default();
+        let groups = concurrency
+            .ducking_gains()
+            .find_map(|(playback, gains)| (playback == id).then_some(gains))
+            .unwrap_or_default();
         ducking.update(groups, sample, rate);
         start.ducking = ducking.envelope.snapshot(sample, rate);
         if self.try_send(command).is_err() {
@@ -187,27 +191,30 @@ impl AudioState {
             return Err(AudioError::CommandQueueFull);
         }
         concurrency.commit(undo, &victims);
-        concurrency.forced_stops.extend(
-            victims
-                .into_iter()
-                .filter(|(id, _)| Some(*id) != retiring.map(ConcurrencyPlayback::Voice))
-                .map(|(id, stop)| (id, stop.fade)),
-        );
+        for (id, stop) in victims.iter() {
+            if Some(*id) != retiring.map(ConcurrencyPlayback::Voice) {
+                concurrency
+                    .forced_stops
+                    .replace_or_insert_reserved(*id, stop.fade);
+            }
+        }
         Ok(ducking)
     }
 
     pub(super) fn refresh_voice_concurrency(&mut self) {
-        let stops: Vec<_> = self
-            .concurrency
-            .lock()
-            .forced_stops
-            .iter()
-            .filter_map(|(id, fade)| match id {
-                ConcurrencyPlayback::Voice(id) => Some((*id, *fade)),
-                ConcurrencyPlayback::Event(_) => None,
-            })
-            .collect();
-        for (id, fade) in stops {
+        loop {
+            let next =
+                self.concurrency
+                    .lock()
+                    .forced_stops
+                    .iter()
+                    .find_map(|(id, fade)| match id {
+                        ConcurrencyPlayback::Voice(id) => Some((*id, *fade)),
+                        ConcurrencyPlayback::Event(_) => None,
+                    });
+            let Some((id, fade)) = next else {
+                break;
+            };
             if self
                 .tracked_voices
                 .get(&id)

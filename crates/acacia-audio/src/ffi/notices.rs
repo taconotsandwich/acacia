@@ -42,7 +42,7 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
         events.begin_device_change_poll();
         let mut count = 0;
         while count < out.len() {
-            let Some(notice) = events.poll_managed_notice() else {
+            let Some(stored) = events.poll_managed_entry() else {
                 break;
             };
             let mut value = FfiAudioNotice {
@@ -56,7 +56,7 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                 sample_rate,
                 position: 0.0,
             };
-            match notice {
+            match stored.notice {
                 AudioNotice::ConcurrencyDecision(decision) => {
                     value.kind = 12;
                     value.dsp_sample = decision.dsp_sample;
@@ -64,7 +64,8 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                     let Some(shared) = concurrency.as_ref() else {
                         continue;
                     };
-                    value.index = super::concurrency_notices::retain(shared, decision);
+                    value.index =
+                        super::concurrency_notices::retain(shared, decision, stored._storage);
                 }
                 AudioNotice::Marker {
                     event,

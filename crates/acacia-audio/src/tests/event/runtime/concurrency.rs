@@ -6,6 +6,8 @@ mod lifecycle;
 mod notices;
 #[path = "concurrency_shared.rs"]
 mod shared;
+#[path = "concurrency_storage.rs"]
+mod storage;
 #[path = "concurrency_voices.rs"]
 mod voices;
 

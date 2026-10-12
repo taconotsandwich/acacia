@@ -91,10 +91,13 @@ fn failed_submission_preserves_the_victim_and_does_not_consume_cooldown() {
     h.render(1);
     h.engine.advance_clock(47_999);
     h.audio.set_master_volume(1.0).unwrap();
+    let memory = h.audio.memory();
+    let retained = memory.usage(None).reserved_bytes;
     assert!(matches!(
         play(&mut h, options()),
         Err(AudioError::CommandQueueFull)
     ));
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
     assert!(h.audio.remove_concurrency("shared").is_err());
     assert_eq!(h.audio.voice_pool.virtual_count(), 1);
     h.render(1);

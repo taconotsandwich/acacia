@@ -366,9 +366,12 @@ impl AudioEvents {
         self.notices.push_managed(notice);
     }
     pub fn poll_managed_notice(&mut self) -> Option<AudioNotice> {
+        self.poll_managed_entry().map(|stored| stored.notice)
+    }
+    pub(crate) fn poll_managed_entry(&mut self) -> Option<super::notices::StoredNotice> {
         self.notices
-            .poll_managed()
-            .or_else(|| self.concurrency.lock().decisions.poll_managed())
+            .poll_managed_entry()
+            .or_else(|| self.concurrency.lock().decisions.poll_managed_entry())
     }
     pub fn dropped_notices(&self) -> u64 {
         self.notices

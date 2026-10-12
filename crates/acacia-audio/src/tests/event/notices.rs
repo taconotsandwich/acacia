@@ -1,6 +1,66 @@
 use super::*;
 use crate::{AudioError, AudioMemory};
 
+fn decision() -> crate::ConcurrencyDecision {
+    crate::ConcurrencyDecision {
+        kind: crate::ConcurrencyDecisionKind::Rejected,
+        playback: crate::ConcurrencyPlayback::Voice(crate::VoiceId(1)),
+        replacement: None,
+        owner: 0,
+        scope: crate::ConcurrencyScope::Group,
+        name: String::new(),
+        reason: crate::ConcurrencyReason::CountLimit,
+        rule: None,
+        dsp_sample: 0,
+        sample_rate: 48_000,
+    }
+}
+
+#[test]
+fn notice_names_are_admitted_before_copying_and_follow_each_engine_owner() {
+    let memory = AudioMemory::default();
+    let mut notices = Notices::new(&memory).unwrap();
+    let baseline = memory.usage(None).reserved_bytes;
+    let name = "rejected-聲".repeat(32);
+    for available in [0, name.len() as u64, 2 * name.len() as u64 - 1] {
+        memory.set_limit(None, baseline + available).unwrap();
+        let measured = crate::test_allocation::measure_memory_operations(|| {
+            notices.push_concurrency(decision(), &name);
+        });
+        assert_eq!(measured.allocations, 0);
+        assert_eq!(measured.deallocations, 0);
+        assert_eq!(memory.usage(None).reserved_bytes, baseline);
+        assert!(notices.drain_rust().next().is_none());
+        assert!(notices.poll_managed_entry().is_none());
+    }
+    assert_eq!(notices.dropped(), 6);
+    memory
+        .set_limit(None, baseline + 2 * name.len() as u64)
+        .unwrap();
+    notices.push_concurrency(decision(), &name);
+    assert_eq!(
+        memory.usage(None).reserved_bytes,
+        baseline + 2 * name.len() as u64
+    );
+    let managed = notices.poll_managed_entry().unwrap();
+    assert_eq!(
+        memory.usage(None).reserved_bytes,
+        baseline + 2 * name.len() as u64
+    );
+    let rust = notices.drain_rust().next().unwrap();
+    assert!(
+        matches!(rust, AudioNotice::ConcurrencyDecision(ref decision) if decision.name == name)
+    );
+    assert_eq!(
+        memory.usage(None).reserved_bytes,
+        baseline + name.len() as u64
+    );
+    drop(notices);
+    assert_eq!(memory.usage(None).reserved_bytes, name.len() as u64);
+    drop(managed);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
 #[test]
 fn notice_storage_is_admitted_before_construction_and_released_with_its_owner() {
     let memory = AudioMemory::default();
@@ -48,13 +108,18 @@ fn bounded_notice_delivery_and_overflow_allocate_nothing_after_admission() {
         }
         for index in 5..MAX_PENDING_NOTICES + 5 {
             assert!(
-                matches!(notices.poll_managed(), Some(AudioNotice::Marker { marker, .. }) if marker as usize == index)
+                matches!(notices.poll_managed_entry().map(|stored| stored.notice), Some(AudioNotice::Marker { marker, .. }) if marker as usize == index)
             );
         }
-        assert!(notices.poll_managed().is_none());
+        assert!(
+            notices
+                .poll_managed_entry()
+                .map(|stored| stored.notice)
+                .is_none()
+        );
         notices.push_managed(AudioNotice::OutputDeviceChanged);
         assert_eq!(
-            notices.poll_managed(),
+            notices.poll_managed_entry().map(|stored| stored.notice),
             Some(AudioNotice::OutputDeviceChanged)
         );
     });

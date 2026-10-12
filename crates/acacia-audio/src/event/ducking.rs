@@ -2,7 +2,16 @@ use super::concurrency::{Concurrency, ConcurrencyPlayback};
 use super::{AudioEvents, EventInstance};
 use crate::{AudioError, Fade};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+
+pub(crate) type DuckGains = [Option<(u64, f32, ConcurrencyDucking)>; 8];
+
+pub(crate) struct DuckCandidate {
+    id: ConcurrencyPlayback,
+    owner: u64,
+    order: u64,
+    distance: f32,
+    priority: u8,
+}
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -115,7 +124,7 @@ impl DuckEnvelope {
 
 #[derive(Default)]
 pub(crate) struct DuckingState {
-    groups: HashMap<String, f32>,
+    groups: [Option<(u64, f32)>; 8],
     pub envelope: DuckEnvelope,
 }
 
@@ -130,7 +139,7 @@ impl EventInstance {
 impl AudioEvents {
     pub(super) fn refresh_ducking(&mut self, sample: u64, rate: u32) {
         self.refresh_concurrency_members();
-        let concurrency = self.concurrency.lock();
+        let mut concurrency = self.concurrency.lock();
         let gains = concurrency.ducking_gains();
         for (id, groups) in gains {
             let ConcurrencyPlayback::Event(id) = id else {
@@ -145,69 +154,94 @@ impl AudioEvents {
 }
 
 impl Concurrency {
-    pub fn ducking_gains(
-        &self,
-    ) -> BTreeMap<ConcurrencyPlayback, Vec<(&str, f32, ConcurrencyDucking)>> {
-        let mut gains: BTreeMap<ConcurrencyPlayback, Vec<(&str, f32, ConcurrencyDucking)>> =
-            BTreeMap::new();
-        for (name, settings) in &self.settings {
-            let mut owners: BTreeMap<u64, Vec<_>> = BTreeMap::new();
-            for (id, member) in &self.members {
+    pub fn ducking_gains(&mut self) -> impl Iterator<Item = (ConcurrencyPlayback, DuckGains)> + '_ {
+        for member in self.members.values_mut() {
+            member.ducking = [None; 8];
+        }
+        for (name, group) in self.settings.iter() {
+            let settings = &group.value;
+            self.ducking_scratch.clear();
+            for (id, member) in self.members.iter() {
                 if member.groups().contains(name) {
-                    owners
-                        .entry(if settings.limit_to_owner {
+                    self.ducking_scratch.push_reserved(DuckCandidate {
+                        id: *id,
+                        owner: if settings.limit_to_owner {
                             member.owner
                         } else {
                             0
-                        })
-                        .or_default()
-                        .push((*id, member));
+                        },
+                        order: member.order,
+                        distance: member.distance,
+                        priority: member.priority,
+                    });
                 }
             }
-            for members in owners.values_mut() {
-                members.sort_by(|(a_id, a), (b_id, b)| {
-                    let rank = match settings.ducking.mode {
-                        DuckingMode::Age => std::cmp::Ordering::Equal,
-                        DuckingMode::Distance => a.distance.total_cmp(&b.distance),
-                        DuckingMode::Priority => b.priority.cmp(&a.priority),
-                    };
-                    rank.then_with(|| b.order.cmp(&a.order))
-                        .then_with(|| a_id.cmp(b_id))
-                });
-                for (rank, (id, _)) in members.iter().enumerate() {
-                    gains.entry(*id).or_default().push((
-                        name,
-                        settings.ducking.volume_scale.powi(rank as i32),
-                        settings.ducking,
-                    ));
+            self.ducking_scratch.sort_unstable_by(|a, b| {
+                let rank = match settings.ducking.mode {
+                    DuckingMode::Age => std::cmp::Ordering::Equal,
+                    DuckingMode::Distance => a.distance.total_cmp(&b.distance),
+                    DuckingMode::Priority => b.priority.cmp(&a.priority),
+                };
+                a.owner
+                    .cmp(&b.owner)
+                    .then(rank)
+                    .then_with(|| b.order.cmp(&a.order))
+                    .then_with(|| a.id.cmp(&b.id))
+            });
+            let mut owner = None;
+            let mut rank = 0;
+            for candidate in &self.ducking_scratch {
+                if owner != Some(candidate.owner) {
+                    owner = Some(candidate.owner);
+                    rank = 0;
                 }
+                let gains = &mut self.members[&candidate.id].ducking;
+                *gains
+                    .iter_mut()
+                    .find(|gain| gain.is_none())
+                    .expect("validated group count") = Some((
+                    group.id,
+                    settings.ducking.volume_scale.powi(rank),
+                    settings.ducking,
+                ));
+                rank += 1;
             }
         }
-        gains
+        self.ducking_scratch.clear();
+        self.members
+            .iter()
+            .map(|(id, member)| (*id, member.ducking))
     }
 }
 
 impl DuckingState {
-    pub fn update(&mut self, groups: Vec<(&str, f32, ConcurrencyDucking)>, sample: u64, rate: u32) {
+    pub fn update(&mut self, groups: DuckGains, sample: u64, rate: u32) {
         let mut target = 1.0;
         let mut seconds = 0.0_f32;
-        for (name, gain, settings) in groups {
-            let previous = self.groups.entry(name.into()).or_insert(1.0);
+        let mut next = [None; 8];
+        for (index, (id, gain, settings)) in groups.into_iter().flatten().enumerate() {
+            let previous = self
+                .groups
+                .iter()
+                .flatten()
+                .find_map(|(group, gain)| (*group == id).then_some(*gain))
+                .unwrap_or(1.0);
             let gain = if settings.can_recover {
                 gain
             } else {
-                gain.min(*previous)
+                gain.min(previous)
             };
-            if gain != *previous {
-                seconds = seconds.max(if gain < *previous {
+            if gain != previous {
+                seconds = seconds.max(if gain < previous {
                     settings.attack_seconds
                 } else {
                     settings.recovery_seconds
                 });
             }
-            *previous = gain;
+            next[index] = Some((id, gain));
             target *= gain;
         }
+        self.groups = next;
         self.envelope.set(target, seconds, sample, rate);
     }
 }

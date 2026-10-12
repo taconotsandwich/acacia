@@ -33,7 +33,6 @@ fn full_managed_notice_batches_reuse_admitted_storage_and_retain_payloads() {
     world.insert_resource(audio);
     world.insert_resource(events);
     let baseline = memory.usage(None).reserved_bytes;
-    memory.set_limit(None, baseline).unwrap();
     let sentinel = FfiAudioNotice {
         kind: 255,
         input_session: 0,
@@ -53,17 +52,27 @@ fn full_managed_notice_batches_reuse_admitted_storage_and_retain_payloads() {
         let polled = unsafe { crate::ffi::acacia_audio_poll_notices(output.as_mut_ptr(), 1) };
         assert_eq!(polled, 0);
         for _ in 0..2 {
+            memory.set_limit(None, u64::MAX).unwrap();
+            let mut name_bytes = 0_u64;
             for index in 0..MAX_POLLED_DECISIONS {
+                let notice = notice(index);
+                let AudioNotice::ConcurrencyDecision(decision) = &notice else {
+                    unreachable!()
+                };
+                name_bytes += decision.name.capacity() as u64;
                 if index < MAX_POLLED_DECISIONS / 2 {
                     scope.with_mut(|world| {
                         world
                             .resource_mut::<AudioEvents>()
-                            .push_managed_notice(notice(index));
+                            .push_managed_notice(notice);
                     });
                 } else {
-                    shared.lock().decisions.push_managed(notice(index));
+                    shared.lock().decisions.push_managed(notice);
                 }
             }
+            memory
+                .set_limit(None, memory.usage(None).reserved_bytes)
+                .unwrap();
             let capacity = output.len() as i32;
             let measured = crate::test_allocation::measure_memory_operations(|| {
                 // SAFETY: `output` holds `capacity` writable notices.
@@ -106,7 +115,7 @@ fn full_managed_notice_batches_reuse_admitted_storage_and_retain_payloads() {
                     format!("voice-{index}-聲").as_bytes()
                 );
             }
-            assert_eq!(memory.usage(None).reserved_bytes, baseline);
+            assert_eq!(memory.usage(None).reserved_bytes, baseline + name_bytes);
         }
         // SAFETY: `output` holds at least one writable notice.
         let polled = unsafe { crate::ffi::acacia_audio_poll_notices(output.as_mut_ptr(), 1) };

@@ -16,10 +16,16 @@ pub(super) fn begin_poll() -> Option<SharedConcurrency> {
     .flatten()
 }
 
-pub(super) fn retain(shared: &SharedConcurrency, decision: ConcurrencyDecision) -> u32 {
+pub(super) fn retain(
+    shared: &SharedConcurrency,
+    decision: ConcurrencyDecision,
+    storage: Option<crate::memory::MemoryReservation>,
+) -> u32 {
     let mut concurrency = shared.lock();
     let index = concurrency.polled_decisions.len() as u32;
-    concurrency.polled_decisions.push_reserved(decision);
+    concurrency
+        .polled_decisions
+        .push_reserved((decision, storage));
     index
 }
 
@@ -30,8 +36,10 @@ pub(super) fn append(out: &mut [MaybeUninit<FfiAudioNotice>], count: usize) -> u
         let mut concurrency = audio.concurrency.lock();
         let mut count = count;
         while count < out.len() {
-            let Some(AudioNotice::ConcurrencyDecision(decision)) =
-                concurrency.decisions.poll_managed()
+            let Some(crate::event::notices::StoredNotice {
+                notice: AudioNotice::ConcurrencyDecision(decision),
+                _storage: storage,
+            }) = concurrency.decisions.poll_managed_entry()
             else {
                 break;
             };
@@ -46,7 +54,9 @@ pub(super) fn append(out: &mut [MaybeUninit<FfiAudioNotice>], count: usize) -> u
                 beat: 0.0,
                 position: 0.0,
             });
-            concurrency.polled_decisions.push_reserved(decision);
+            concurrency
+                .polled_decisions
+                .push_reserved((decision, storage));
             count += 1;
         }
         count
@@ -62,7 +72,7 @@ fn decision<T>(index: u32, read: impl FnOnce(&ConcurrencyDecision) -> T) -> Resu
             .lock()
             .polled_decisions
             .get(index as usize)
-            .map(read)
+            .map(|(decision, _)| read(decision))
     })?
     .ok_or_else(|| value::invalid("concurrency decision is outside the last notice batch"))
 }

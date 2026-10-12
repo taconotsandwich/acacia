@@ -1,18 +1,19 @@
 mod decisions;
+mod storage;
 use super::{AudioEventDefinition, AudioEventId};
+use crate::memory::table::Table;
 use crate::{AudioError, Fade, VoiceId, VoiceMonitor};
 pub use decisions::{
     ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyReason,
     ConcurrencyScope,
 };
-pub(crate) use decisions::{DecisionCause, PlannedStop, Rejection};
+pub(crate) use decisions::{DecisionCause, PlanError, Rejection, Victims};
+pub(crate) use storage::AdmissionUndo;
+use storage::GroupSettings;
 #[cfg(feature = "ffi")]
 pub(crate) const MAX_POLLED_DECISIONS: usize = 2 * super::notices::MAX_PENDING_NOTICES;
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::{BTreeMap, HashMap},
-    sync::{Arc, Mutex, MutexGuard},
-};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -99,10 +100,14 @@ pub enum ConcurrencyPlayback {
 
 pub(crate) enum MemberSource {
     Event(Arc<AudioEventDefinition>),
-    Voice(ConcurrencyOptions),
+    Voice {
+        options: ConcurrencyOptions,
+        _storage: crate::memory::MemoryReservation,
+    },
 }
 
 pub(crate) struct Member {
+    pub ducking: super::ducking::DuckGains,
     pub source: MemberSource,
     pub owner: u64,
     pub order: u64,
@@ -119,14 +124,14 @@ impl Member {
     pub fn groups(&self) -> &[String] {
         match &self.source {
             MemberSource::Event(definition) => &definition.concurrency,
-            MemberSource::Voice(options) => &options.groups,
+            MemberSource::Voice { options, .. } => &options.groups,
         }
     }
 
     pub fn event_name(&self) -> Option<&str> {
         match &self.source {
             MemberSource::Event(definition) => Some(&definition.name),
-            MemberSource::Voice(_) => None,
+            MemberSource::Voice { .. } => None,
         }
     }
 }
@@ -139,6 +144,10 @@ impl SharedConcurrency {
         clock: Arc<crate::DspClock>,
         memory: &crate::AudioMemory,
     ) -> Result<Self, AudioError> {
+        let storage = memory.reserve(
+            crate::AudioMemoryCategory::Dsp,
+            crate::memory::arc_storage_bytes::<Mutex<Concurrency>>() as u64,
+        )?;
         let decisions = super::notices::Notices::new(memory)?;
         #[cfg(feature = "ffi")]
         let polled_decisions = {
@@ -149,10 +158,14 @@ impl SharedConcurrency {
         };
         Ok(Self(Arc::new(Mutex::new(Concurrency {
             clock,
-            settings: HashMap::new(),
-            members: BTreeMap::new(),
-            forced_stops: BTreeMap::new(),
-            history: HashMap::new(),
+            settings: Table::default(),
+            members: Table::retaining_capacity(),
+            forced_stops: Table::retaining_capacity(),
+            history: Table::retaining_capacity(),
+            ducking_scratch: crate::memory::vector::DspVec::retaining_capacity(),
+            next_group: 0,
+            memory: memory.clone(),
+            _storage: storage,
             next_order: 0,
             next_event: 1,
             decisions,
@@ -178,22 +191,22 @@ pub(crate) struct Concurrency {
     pub rejected: u64,
     pub stolen: u64,
     #[cfg(feature = "ffi")]
-    pub polled_decisions: crate::memory::vector::DspVec<ConcurrencyDecision>,
+    pub polled_decisions: crate::memory::vector::DspVec<(
+        ConcurrencyDecision,
+        Option<crate::memory::MemoryReservation>,
+    )>,
     pub clock: Arc<crate::DspClock>,
     pub listeners: crate::ListenerSet,
-    pub settings: HashMap<String, ConcurrencySettings>,
-    pub members: BTreeMap<ConcurrencyPlayback, Member>,
-    pub forced_stops: BTreeMap<ConcurrencyPlayback, Fade>,
-    history: HashMap<(String, u64), u64>,
+    pub(super) settings: Table<String, GroupSettings>,
+    pub members: Table<ConcurrencyPlayback, Member>,
+    pub forced_stops: Table<ConcurrencyPlayback, Fade>,
+    pub(super) ducking_scratch: crate::memory::vector::DspVec<super::ducking::DuckCandidate>,
+    history: Table<(u64, u64), u64>,
+    next_group: u64,
+    memory: crate::AudioMemory,
+    _storage: crate::memory::MemoryReservation,
     next_order: u64,
     next_event: u32,
-}
-
-pub(crate) struct AdmissionUndo {
-    id: ConcurrencyPlayback,
-    order: u64,
-    victims: Vec<(ConcurrencyPlayback, Member)>,
-    history: Vec<((String, u64), Option<u64>)>,
 }
 
 impl Concurrency {
@@ -253,7 +266,7 @@ impl Concurrency {
         validate_name(name)?;
         settings.validate()?;
         self.prune_finished();
-        if self.settings.get(name) == Some(&settings) {
+        if self.settings.get(name).map(|group| group.value) == Some(settings) {
             return Ok(());
         }
         if self
@@ -268,13 +281,34 @@ impl Concurrency {
         if !self.settings.contains_key(name) && self.settings.len() >= 64 {
             return Err(invalid("at most 64 concurrency groups are supported"));
         }
-        self.settings.insert(name.into(), settings);
-        self.history.retain(|(group, _), _| group != name);
+        let id = if let Some(group) = self.settings.get_mut(name) {
+            group.value = settings;
+            group.id
+        } else {
+            let next = self
+                .next_group
+                .checked_add(1)
+                .ok_or_else(|| invalid("concurrency group IDs exhausted"))?;
+            let storage = self
+                .memory
+                .reserve(crate::AudioMemoryCategory::Dsp, name.len() as u64)?;
+            let insertion = self.settings.prepare_insert(name, &self.memory)?;
+            let group = GroupSettings {
+                id: self.next_group,
+                value: settings,
+                _name: storage,
+            };
+            insertion.commit(std::iter::once((name.to_owned(), group)));
+            let id = self.next_group;
+            self.next_group = next;
+            id
+        };
+        self.history.retain(|(group, _), _| *group != id);
         Ok(())
     }
 
     pub fn settings(&self, name: &str) -> Option<ConcurrencySettings> {
-        self.settings.get(name).copied()
+        self.settings.get(name).map(|group| group.value)
     }
 
     pub fn remove(&mut self, name: &str) -> Result<(), AudioError> {
@@ -286,20 +320,21 @@ impl Concurrency {
         {
             return Err(invalid("cannot remove an active concurrency group"));
         }
-        self.settings
+        let removed = self
+            .settings
             .remove(name)
             .ok_or_else(|| invalid("unknown concurrency group"))?;
-        self.history.retain(|(group, _), _| group != name);
+        self.history.retain(|(group, _), _| *group != removed.id);
         Ok(())
     }
 
-    pub fn plan(
+    pub fn plan<'a>(
         &self,
-        incoming: &Member,
+        incoming: &'a Member,
         now: u64,
         rate: u32,
-        mut victims: BTreeMap<ConcurrencyPlayback, PlannedStop>,
-    ) -> Result<BTreeMap<ConcurrencyPlayback, PlannedStop>, Rejection> {
+        mut victims: Victims,
+    ) -> Result<Victims, PlanError<'a>> {
         let retained_history = self
             .history
             .values()
@@ -307,7 +342,7 @@ impl Concurrency {
             .count();
         let mut added_history = 0;
         for name in incoming.groups() {
-            let settings = self.settings.get(name).ok_or_else(|| {
+            let group = self.settings.get(name).ok_or_else(|| {
                 Rejection::group(
                     name,
                     None,
@@ -315,6 +350,7 @@ impl Concurrency {
                     "unknown concurrency group",
                 )
             })?;
+            let settings = &group.value;
             let reject =
                 |reason, message| Rejection::group(name, Some(settings.rule), reason, message);
             let owner = if settings.limit_to_owner {
@@ -325,31 +361,30 @@ impl Concurrency {
             let wait = retrigger_frames(*settings, rate);
             if self
                 .history
-                .get(&(name.clone(), owner))
+                .get(&(group.id, owner))
                 .is_some_and(|deadline| now < *deadline)
             {
                 return Err(reject(
                     ConcurrencyReason::RetriggerDelay,
                     "concurrency retrigger delay has not elapsed",
-                ));
+                )
+                .into());
             }
             added_history += usize::from(wait > 0);
-            let candidates: Vec<_> = self
-                .members
-                .iter()
-                .filter(|(id, member)| {
+            let candidates = || {
+                self.members.iter().filter(|(id, member)| {
                     !victims.contains_key(id)
                         && (!settings.limit_to_owner || member.owner == incoming.owner)
                         && member.groups().contains(name)
                 })
-                .collect();
-            if candidates.len() < settings.max_count as usize {
+            };
+            if candidates().count() < settings.max_count as usize {
                 continue;
             }
-            let Some((id, _)) = select(&candidates, incoming, settings.rule) else {
+            let Some((id, _)) = select(candidates(), incoming, settings.rule) else {
                 let reason = if settings.rule == ConcurrencyRule::PreventNew {
                     ConcurrencyReason::CountLimit
-                } else if candidates.iter().all(|(_, member)| member.protected) {
+                } else if candidates().all(|(_, member)| member.protected) {
                     ConcurrencyReason::ProtectedMembers
                 } else if matches!(
                     settings.rule,
@@ -360,92 +395,35 @@ impl Concurrency {
                 } else {
                     ConcurrencyReason::Distance
                 };
-                return Err(reject(
-                    reason,
-                    "concurrency group rejected the new playback",
-                ));
+                return Err(reject(reason, "concurrency group rejected the new playback").into());
             };
-            victims.insert(
+            self.plan_stop(
+                &mut victims,
                 *id,
-                PlannedStop {
-                    fade: settings.steal_fade,
-                    cause: Some(DecisionCause {
-                        scope: ConcurrencyScope::Group,
-                        name: name.clone(),
-                        reason: ConcurrencyReason::CountLimit,
-                        rule: Some(settings.rule),
-                    }),
-                },
-            );
+                settings.steal_fade,
+                Some(DecisionCause {
+                    scope: ConcurrencyScope::Group,
+                    name: name.as_str(),
+                    reason: ConcurrencyReason::CountLimit,
+                    rule: Some(settings.rule),
+                }),
+            )?;
         }
         if self.next_order == u64::MAX {
             return Err(Rejection::engine(
                 ConcurrencyReason::AdmissionCapacity,
                 "concurrency admission order exhausted",
-            ));
+            )
+            .into());
         }
         if retained_history + added_history > 4096 {
             return Err(Rejection::engine(
                 ConcurrencyReason::HistoryCapacity,
                 "concurrency retrigger history is full",
-            ));
+            )
+            .into());
         }
         Ok(victims)
-    }
-
-    pub fn admit(
-        &mut self,
-        id: ConcurrencyPlayback,
-        mut member: Member,
-        victims: &BTreeMap<ConcurrencyPlayback, PlannedStop>,
-        now: u64,
-        rate: u32,
-    ) -> AdmissionUndo {
-        let mut undo = AdmissionUndo {
-            id,
-            order: self.next_order,
-            victims: victims
-                .keys()
-                .filter_map(|id| self.members.remove(id).map(|member| (*id, member)))
-                .collect(),
-            history: Vec::new(),
-        };
-        self.history.retain(|_, deadline| now < *deadline);
-        for name in member.groups() {
-            let settings = self.settings[name];
-            if settings.retrigger_seconds > 0.0 {
-                let key = (
-                    name.clone(),
-                    if settings.limit_to_owner {
-                        member.owner
-                    } else {
-                        0
-                    },
-                );
-                let previous = self.history.insert(
-                    key.clone(),
-                    now.saturating_add(retrigger_frames(settings, rate)),
-                );
-                undo.history.push((key, previous));
-            }
-        }
-        member.order = self.next_order;
-        self.next_order += 1;
-        self.members.insert(id, member);
-        undo
-    }
-
-    pub fn rollback(&mut self, undo: AdmissionUndo) {
-        self.members.remove(&undo.id);
-        self.members.extend(undo.victims);
-        self.next_order = undo.order;
-        for (key, previous) in undo.history {
-            if let Some(previous) = previous {
-                self.history.insert(key, previous);
-            } else {
-                self.history.remove(&key);
-            }
-        }
     }
 }
 
@@ -454,37 +432,31 @@ fn retrigger_frames(settings: ConcurrencySettings, rate: u32) -> u64 {
 }
 
 fn select<'a>(
-    candidates: &[(&'a ConcurrencyPlayback, &'a Member)],
+    candidates: impl Iterator<Item = (&'a ConcurrencyPlayback, &'a Member)>,
     incoming: &Member,
     rule: ConcurrencyRule,
 ) -> Option<(&'a ConcurrencyPlayback, &'a Member)> {
     let oldest = |a: &(&ConcurrencyPlayback, &Member), b: &(&ConcurrencyPlayback, &Member)| {
         a.1.order.cmp(&b.1.order).then_with(|| a.0.cmp(b.0))
     };
-    let candidates: Vec<_> = candidates
-        .iter()
-        .copied()
-        .filter(|(_, member)| !member.protected)
-        .collect();
-    let selected =
-        match rule {
-            ConcurrencyRule::PreventNew => return None,
-            ConcurrencyRule::StopOldest => candidates.iter().min_by(|a, b| oldest(a, b)),
-            ConcurrencyRule::StopQuietest => candidates
-                .iter()
-                .min_by(|a, b| a.1.volume.total_cmp(&b.1.volume).then_with(|| oldest(a, b))),
-            ConcurrencyRule::StopLowestPriority
-            | ConcurrencyRule::StopLowestPriorityThenPreventNew => candidates
-                .iter()
-                .min_by(|a, b| a.1.priority.cmp(&b.1.priority).then_with(|| oldest(a, b))),
-            ConcurrencyRule::StopFarthestThenOldest
-            | ConcurrencyRule::StopFarthestThenPreventNew => candidates.iter().min_by(|a, b| {
+    let candidates = candidates.filter(|(_, member)| !member.protected);
+    let selected = match rule {
+        ConcurrencyRule::PreventNew => return None,
+        ConcurrencyRule::StopOldest => candidates.min_by(oldest),
+        ConcurrencyRule::StopQuietest => {
+            candidates.min_by(|a, b| a.1.volume.total_cmp(&b.1.volume).then_with(|| oldest(a, b)))
+        }
+        ConcurrencyRule::StopLowestPriority | ConcurrencyRule::StopLowestPriorityThenPreventNew => {
+            candidates.min_by(|a, b| a.1.priority.cmp(&b.1.priority).then_with(|| oldest(a, b)))
+        }
+        ConcurrencyRule::StopFarthestThenOldest | ConcurrencyRule::StopFarthestThenPreventNew => {
+            candidates.min_by(|a, b| {
                 b.1.distance
                     .total_cmp(&a.1.distance)
                     .then_with(|| oldest(a, b))
-            }),
+            })
         }
-        .copied()?;
+    }?;
     let reject = match rule {
         ConcurrencyRule::StopLowestPriority => selected.1.priority > incoming.priority,
         ConcurrencyRule::StopLowestPriorityThenPreventNew => {

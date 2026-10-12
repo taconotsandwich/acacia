@@ -1,6 +1,6 @@
 use super::{AdmissionUndo, Concurrency, ConcurrencyPlayback, ConcurrencyRule};
+use crate::memory::{MemoryReservation, table::Table};
 use crate::{AudioError, AudioNotice, Fade};
-use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -54,9 +54,9 @@ pub struct ConcurrencyDiagnostics {
     pub dropped_notices: u64,
 }
 
-pub(crate) struct DecisionCause {
+pub(crate) struct DecisionCause<N = String> {
     pub scope: ConcurrencyScope,
-    pub name: String,
+    pub name: N,
     pub reason: ConcurrencyReason,
     pub rule: Option<ConcurrencyRule>,
 }
@@ -64,16 +64,69 @@ pub(crate) struct DecisionCause {
 pub(crate) struct PlannedStop {
     pub fade: Fade,
     pub cause: Option<DecisionCause>,
+    _name: Option<MemoryReservation>,
 }
 
-pub(crate) struct Rejection {
-    pub cause: DecisionCause,
+pub(crate) type Victims = Table<ConcurrencyPlayback, PlannedStop>;
+
+pub(crate) enum PlanError<'a> {
+    Rejected(Rejection<'a>),
+    Admission(AudioError),
+}
+
+impl<'a> From<Rejection<'a>> for PlanError<'a> {
+    fn from(error: Rejection<'a>) -> Self {
+        Self::Rejected(error)
+    }
+}
+impl From<AudioError> for PlanError<'_> {
+    fn from(error: AudioError) -> Self {
+        Self::Admission(error)
+    }
+}
+
+impl Concurrency {
+    pub(crate) fn plan_stop(
+        &self,
+        victims: &mut Victims,
+        id: ConcurrencyPlayback,
+        fade: Fade,
+        cause: Option<DecisionCause<&str>>,
+    ) -> Result<(), AudioError> {
+        let storage = cause
+            .as_ref()
+            .map(|cause| {
+                self.memory
+                    .reserve(crate::AudioMemoryCategory::Dsp, cause.name.len() as u64)
+            })
+            .transpose()?;
+        let insertion = victims.prepare_insert(&id, &self.memory)?;
+        let cause = cause.map(|cause| DecisionCause {
+            scope: cause.scope,
+            name: cause.name.to_owned(),
+            reason: cause.reason,
+            rule: cause.rule,
+        });
+        insertion.commit(std::iter::once((
+            id,
+            PlannedStop {
+                fade,
+                cause,
+                _name: storage,
+            },
+        )));
+        Ok(())
+    }
+}
+
+pub(crate) struct Rejection<'a> {
+    pub cause: DecisionCause<&'a str>,
     pub message: &'static str,
 }
 
-impl Rejection {
+impl<'a> Rejection<'a> {
     pub fn group(
-        name: &str,
+        name: &'a str,
         rule: Option<ConcurrencyRule>,
         reason: ConcurrencyReason,
         message: &'static str,
@@ -81,7 +134,7 @@ impl Rejection {
         Self {
             cause: DecisionCause {
                 scope: ConcurrencyScope::Group,
-                name: name.into(),
+                name,
                 reason,
                 rule,
             },
@@ -93,7 +146,7 @@ impl Rejection {
         Self {
             cause: DecisionCause {
                 scope: ConcurrencyScope::Engine,
-                name: String::new(),
+                name: "",
                 reason,
                 rule: None,
             },
@@ -115,48 +168,48 @@ impl Concurrency {
         &mut self,
         id: ConcurrencyPlayback,
         owner: u64,
-        rejection: Rejection,
+        rejection: Rejection<'_>,
     ) -> AudioError {
         self.rejected = self.rejected.saturating_add(1);
-        self.decisions
-            .push(AudioNotice::ConcurrencyDecision(ConcurrencyDecision {
+        self.decisions.push_concurrency(
+            ConcurrencyDecision {
                 kind: ConcurrencyDecisionKind::Rejected,
                 playback: id,
                 replacement: None,
                 owner,
                 scope: rejection.cause.scope,
-                name: rejection.cause.name,
+                name: String::new(),
                 reason: rejection.cause.reason,
                 rule: rejection.cause.rule,
                 dsp_sample: self.clock.current_samples(),
                 sample_rate: self.clock.sample_rate(),
-            }));
+            },
+            rejection.cause.name,
+        );
         AudioError::InvalidEvent(rejection.message.into())
     }
 
-    pub fn commit(
-        &mut self,
-        undo: AdmissionUndo,
-        victims: &BTreeMap<ConcurrencyPlayback, PlannedStop>,
-    ) {
+    pub fn commit(&mut self, undo: AdmissionUndo, victims: &Victims) {
         for (id, member) in undo.victims {
             let Some(cause) = victims.get(&id).and_then(|stop| stop.cause.as_ref()) else {
                 continue;
             };
             self.stolen = self.stolen.saturating_add(1);
-            self.decisions
-                .push(AudioNotice::ConcurrencyDecision(ConcurrencyDecision {
+            self.decisions.push_concurrency(
+                ConcurrencyDecision {
                     kind: ConcurrencyDecisionKind::Stolen,
                     playback: id,
                     replacement: Some(undo.id),
                     owner: member.owner,
                     scope: cause.scope,
-                    name: cause.name.clone(),
+                    name: String::new(),
                     reason: cause.reason,
                     rule: cause.rule,
                     dsp_sample: self.clock.current_samples(),
                     sample_rate: self.clock.sample_rate(),
-                }));
+                },
+                &cause.name,
+            );
         }
     }
 }

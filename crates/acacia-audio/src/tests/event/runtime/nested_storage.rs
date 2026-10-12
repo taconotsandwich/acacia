@@ -189,13 +189,24 @@ fn full_marker_backlogs_retain_only_referenced_children_without_update_allocatio
         assert_eq!(h.events.marker(children[0], 0).unwrap().name, "retained");
         assert_eq!(h.events.marker(children[2], 0).unwrap().name, "retained");
     }
-    h.events.drain_notices().for_each(drop);
+    let mut released_names = h
+        .events
+        .drain_notices()
+        .map(|notice| match notice {
+            AudioNotice::ConcurrencyDecision(decision) => decision.name.capacity() as u64,
+            _ => 0,
+        })
+        .sum::<u64>();
     h.tick();
     assert_eq!(h.events.retired_definitions.len(), 2);
-    while h.events.poll_managed_notice().is_some() {}
+    while let Some(notice) = h.events.poll_managed_notice() {
+        if let AudioNotice::ConcurrencyDecision(decision) = notice {
+            released_names += decision.name.capacity() as u64;
+        }
+    }
     h.tick();
     assert!(h.events.retired_definitions.is_empty());
-    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    assert_eq!(memory.usage(None).reserved_bytes, retained - released_names);
     drop(h);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

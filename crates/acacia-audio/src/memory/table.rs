@@ -79,6 +79,26 @@ impl<K, V> Table<K, V> {
         self.0.commit_growth(growth);
     }
 
+    pub(crate) fn install_growth(&mut self, growth: Growth<(K, V)>) -> Option<Self> {
+        self.0.install_growth(growth).map(Self)
+    }
+
+    pub(crate) fn rollback_growth(&mut self, previous: Self) {
+        self.0.rollback_growth(previous.0);
+    }
+
+    pub(crate) fn replace_or_insert_reserved(&mut self, key: K, value: V) -> Option<V>
+    where
+        K: Ord,
+    {
+        if let Some(previous) = self.get_mut(&key) {
+            Some(std::mem::replace(previous, value))
+        } else {
+            self.insert_reserved(key, value);
+            None
+        }
+    }
+
     pub(crate) fn insert_reserved(&mut self, key: K, value: V)
     where
         K: Ord,

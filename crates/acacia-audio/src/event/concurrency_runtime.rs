@@ -1,10 +1,10 @@
 use super::concurrency::{
     ConcurrencyPlayback, ConcurrencyReason, ConcurrencyScope, DecisionCause, Member, MemberSource,
-    PlannedStop, Rejection,
+    PlanError, Rejection, Victims,
 };
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, StealingMode};
 use crate::{AudioError, Fade};
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 impl AudioEvents {
     /// Owner zero represents unowned playback. Ownership can be set before
@@ -65,22 +65,19 @@ impl AudioEvents {
             .get(&id)
             .ok_or_else(|| invalid("unknown event"))?;
         let mut concurrency = self.concurrency.lock();
-        let mut playing: Vec<_> = concurrency
-            .members
-            .iter()
-            .filter(|(_, candidate)| {
+        let playing = || {
+            concurrency.members.iter().filter(|(_, candidate)| {
                 candidate.event_name() == Some(incoming.definition.name.as_str())
             })
-            .map(|(id, candidate)| (*id, candidate.order, candidate.volume))
-            .collect();
-        let mut victims = BTreeMap::new();
-        if playing.len() >= usize::from(incoming.definition.max_instances) {
-            match incoming.definition.stealing {
+        };
+        let mut victims = Victims::default();
+        if playing().count() >= usize::from(incoming.definition.max_instances) {
+            let victim = match incoming.definition.stealing {
                 StealingMode::None => {
                     let rejection = Rejection {
                         cause: DecisionCause {
                             scope: ConcurrencyScope::Event,
-                            name: incoming.definition.name.clone(),
+                            name: incoming.definition.name.as_str(),
                             reason: ConcurrencyReason::EventLimit,
                             rule: None,
                         },
@@ -92,34 +89,34 @@ impl AudioEvents {
                         rejection,
                     ));
                 }
-                StealingMode::Oldest => playing.sort_by_key(|(id, sample, _)| (*sample, *id)),
-                StealingMode::Quietest => {
-                    playing.sort_by(|a, b| a.2.total_cmp(&b.2).then_with(|| a.0.cmp(&b.0)))
-                }
+                StealingMode::Oldest => playing().min_by_key(|(id, member)| (member.order, *id)),
+                StealingMode::Quietest => playing()
+                    .min_by(|a, b| a.1.volume.total_cmp(&b.1.volume).then_with(|| a.0.cmp(b.0))),
             }
-            victims.insert(
-                playing[0].0,
-                PlannedStop {
-                    fade: incoming.definition.fade_out,
-                    cause: Some(DecisionCause {
-                        scope: ConcurrencyScope::Event,
-                        name: incoming.definition.name.clone(),
-                        reason: ConcurrencyReason::EventLimit,
-                        rule: Some(if incoming.definition.stealing == StealingMode::Oldest {
-                            crate::ConcurrencyRule::StopOldest
-                        } else {
-                            crate::ConcurrencyRule::StopQuietest
-                        }),
+            .expect("nonempty event candidates");
+            concurrency.plan_stop(
+                &mut victims,
+                *victim.0,
+                incoming.definition.fade_out,
+                Some(DecisionCause {
+                    scope: ConcurrencyScope::Event,
+                    name: incoming.definition.name.as_str(),
+                    reason: ConcurrencyReason::EventLimit,
+                    rule: Some(if incoming.definition.stealing == StealingMode::Oldest {
+                        crate::ConcurrencyRule::StopOldest
+                    } else {
+                        crate::ConcurrencyRule::StopQuietest
                     }),
-                },
-            );
+                }),
+            )?;
         }
         let incoming = member(incoming, &concurrency.listeners);
         let now = concurrency.clock.current_samples();
         let rate = concurrency.clock.sample_rate();
         let victims = match concurrency.plan(&incoming, now, rate, victims) {
             Ok(victims) => victims,
-            Err(rejection) => {
+            Err(PlanError::Admission(error)) => return Err(error),
+            Err(PlanError::Rejected(rejection)) => {
                 return Err(concurrency.reject(
                     ConcurrencyPlayback::Event(id),
                     incoming.owner,
@@ -133,17 +130,19 @@ impl AudioEvents {
             &victims,
             now,
             rate,
-        );
+        )?;
         concurrency.commit(undo, &victims);
-        for (id, stop) in victims {
+        for (id, stop) in victims.iter() {
             let fade = stop.fade;
             if let ConcurrencyPlayback::Event(event) = id
-                && let Some(victim) = self.instances.get_mut(&event)
+                && let Some(victim) = self.instances.get_mut(event)
             {
                 mark_stopping(victim, fade);
                 continue;
             }
-            concurrency.forced_stops.insert(id, fade);
+            concurrency
+                .forced_stops
+                .replace_or_insert_reserved(*id, fade);
         }
         Ok(())
     }
@@ -175,6 +174,7 @@ fn member(instance: &EventInstance, listeners: &crate::ListenerSet) -> Member {
     let position = instance.spatial_position();
     let selection = instance.effective_listeners();
     Member {
+        ducking: [None; 8],
         source: MemberSource::Event(Arc::clone(&instance.definition)),
         priority: instance.definition.priority,
         protected: false,
