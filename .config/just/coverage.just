@@ -10,6 +10,8 @@ coverage-rust package="":
     #!/bin/sh
     set -eu
     export CARGO_TARGET_DIR="$PWD/target/coverage"
+    # One test thread, as the packages' own rows run them.
+    export RUST_TEST_THREADS=1
     mkdir -p coverage/rust
     cargo llvm-cov clean --workspace
     if [ -n "$1" ]; then
