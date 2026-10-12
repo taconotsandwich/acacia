@@ -1,9 +1,10 @@
 //! How a frontend that draws only when something changes learns that the
 //! session did.
 //!
-//! The session thread keeps two things for it in a [`SessionFeed`]: a revision
-//! raised whenever something the panels show changed, and the latest
-//! [`SessionFrame`] it has not taken yet. On its own side, the thread's
+//! The session thread keeps three things for it in a [`SessionFeed`]: a
+//! revision raised whenever something the panels show changed, the latest
+//! [`SessionFrame`] it has not taken yet, and the results of the commands it
+//! submitted without waiting. On its own side, the thread's
 //! [`Pump`] decides when a tick is due and whether a tick or a served message
 //! changed anything the frontend shows -- the snapshot, the dock, or what a
 //! tick made -- and wakes the frontend when one did. A tick that only made
@@ -12,11 +13,12 @@
 //! nothing wakes nobody, so an idle editor stays idle.
 
 use std::fmt;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Waker;
 use std::time::{Duration, Instant};
 
+use acacia_editor::session::EditorCommandResult;
 use acacia_editor::state::{EditorPanelSnapshot, SnapshotHandle};
 
 use super::frame::{DockView, FrameFacts, SessionFrame, Tick};
@@ -26,9 +28,39 @@ use super::frame::{DockView, FrameFacts, SessionFrame, Tick};
 pub(super) struct SessionFeed {
     revision: AtomicU64,
     parked: Mutex<Option<SessionFrame>>,
+    /// Results of submitted commands the frontend has not taken yet.
+    submitted: Mutex<Vec<EditorCommandResult>>,
+    /// Submitted commands that have not run yet.
+    pending: AtomicUsize,
 }
 
 impl SessionFeed {
+    /// Count a submitted command until [`Self::submit`] gives its result.
+    pub(super) fn queue(&self) {
+        self.pending.fetch_add(1, Ordering::AcqRel);
+    }
+
+    pub(super) fn submit(&self, result: EditorCommandResult) {
+        self.submitted
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(result);
+        self.pending.fetch_sub(1, Ordering::AcqRel);
+    }
+
+    pub(super) fn pending(&self) -> bool {
+        self.pending.load(Ordering::Acquire) > 0
+    }
+
+    pub(super) fn take_submitted(&self) -> Vec<EditorCommandResult> {
+        std::mem::take(
+            &mut *self
+                .submitted
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        )
+    }
+
     pub(super) fn revision(&self) -> u64 {
         self.revision.load(Ordering::Acquire)
     }
@@ -143,6 +175,17 @@ impl Pump {
     pub(super) fn served(&mut self, dock: Option<DockView>) {
         if self.shown_changed(dock) {
             self.announce();
+        }
+    }
+
+    /// Take in what a submitted job changed, and wake the frontend even when
+    /// it changed nothing shown: nobody waited for the job, so the frontend
+    /// learns that it ran only by looking.
+    pub(super) fn submitted(&mut self, dock: Option<DockView>) {
+        if self.shown_changed(dock) {
+            self.announce();
+        } else {
+            self.wake();
         }
     }
 

@@ -106,9 +106,6 @@ impl EditorShell {
             .keyboard(&frames, windows, &snapshot, session, escape_used);
         let mut results = vec![self.asset_preview.input(&frames, windows, session)];
         if !shortcut && !scope_took && !menu_open {
-            if !blocked {
-                results.push(self.tree_input.keyboard(&frames, &snapshot, session));
-            }
             results.push(self.graph.keyboard(&frames, windows, &snapshot, session));
         }
         for result in results.into_iter().flatten() {

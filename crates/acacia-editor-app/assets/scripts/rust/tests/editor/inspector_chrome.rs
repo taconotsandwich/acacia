@@ -417,3 +417,39 @@ fn the_inspector_keeps_its_scroll_offset_when_the_target_changes() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// Slint renames an asset in the Inspector header alone: the field keeps what
+/// is typed into it, and Enter renames the asset to that.
+#[test]
+fn the_inspector_name_keeps_what_is_typed_and_enter_renames_the_asset() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    thread
+        .handle()
+        .command(|session| session.select_asset_structure_row(""))
+        .unwrap();
+    settle(&mut app);
+    let target = fields::panel(&thread).target;
+    assert_eq!(target.target_type, "asset");
+    let renamed = format!("New{}", target.name);
+    let name = named(&app, entity, "inspector-name");
+    let point = hierarchy::center(&app, entity, name);
+    click_at(&mut app, point);
+    assert_eq!(focused(&app), Some(name));
+    viewport::keys(&mut app, &[("Home", true), ("Home", false)]);
+    hierarchy_rows::type_text(&mut app, "New");
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let text = acacia_ui::presentation_text(store.get(entity).unwrap(), name).unwrap();
+        assert_eq!(text, renamed);
+    }
+    viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
+    let snapshot = thread.handle().read().snapshot;
+    let asset = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.selected_asset_id)
+        .unwrap();
+    assert_eq!(asset.name, renamed);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

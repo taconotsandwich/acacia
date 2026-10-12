@@ -96,7 +96,7 @@ pub fn publish(
 
 /// What hovering a row says, as Slint's hierarchy row does: its issues, then
 /// how many scripts it runs, or nothing at all.
-fn row_tooltip(row: &hierarchy::HierarchyRow) -> String {
+pub(crate) fn row_tooltip(row: &hierarchy::HierarchyRow) -> String {
     let scripts = match row.script_count {
         ..=0 => String::new(),
         1 => "1 script".to_owned(),

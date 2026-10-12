@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, sync::Arc};
 
-use acacia_app::App;
+use acacia_app::{App, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::thumbnails::{EditorThumbnails, ThumbnailTarget};
@@ -17,10 +17,19 @@ struct ThumbnailFrame {
     revision: u64,
 }
 
+/// The thumbnails asked of the session, per project, and the session
+/// revision they were asked at.
+type Asked = (u64, BTreeMap<String, Vec<String>>);
+
 #[derive(Default)]
 struct ThumbnailFrames {
     revision: u64,
     active: Vec<ThumbnailFrame>,
+    /// What the session was last asked and what it answered. The session is
+    /// asked again only when the tiles or what it shows changed, so a frame
+    /// drawn while it runs a long command does not wait for it.
+    asked: Option<Asked>,
+    images: BTreeMap<(String, String), Arc<image::RgbaImage>>,
 }
 impl Resource for ThumbnailFrames {}
 
@@ -59,24 +68,35 @@ fn tick(world: &mut World) {
         }
     }
     let session = world.resource::<SessionHandle>().clone();
-    let images: BTreeMap<_, _> = requests
-        .into_iter()
-        .flat_map(|(project, assets)| {
-            session
-                .thumbnails(project.clone(), assets)
-                .into_iter()
-                .map(move |image| ((project.clone(), image.asset), image.image))
-        })
-        .collect();
     let mut frames = world.remove_resource::<ThumbnailFrames>().unwrap();
+    let asked = (session.revision(), requests);
+    // A submitted command holds the session thread; the tiles keep the
+    // images they have until it ran.
+    if frames.asked.as_ref() != Some(&asked) && !session.submitting() {
+        frames.images = asked
+            .1
+            .iter()
+            .flat_map(|(project, assets)| {
+                session
+                    .thumbnails(project.clone(), assets.clone())
+                    .into_iter()
+                    .map(move |image| ((project.clone(), image.asset), image.image))
+            })
+            .collect();
+        frames.asked = Some(asked);
+    }
     let old = std::mem::take(&mut frames.active);
     for (target, source) in targets {
-        let Some(image) = images.get(&(target.project.clone(), target.asset.clone())) else {
+        let Some(image) = frames
+            .images
+            .get(&(target.project.clone(), target.asset.clone()))
+            .cloned()
+        else {
             continue;
         };
         let revision = old
             .iter()
-            .find(|frame| frame.source == source && Arc::ptr_eq(&frame.image, image))
+            .find(|frame| frame.source == source && Arc::ptr_eq(&frame.image, &image))
             .map(|frame| frame.revision)
             .unwrap_or_else(|| {
                 frames.revision += 1;
@@ -85,9 +105,21 @@ fn tick(world: &mut World) {
         frames.active.push(ThumbnailFrame {
             target,
             source,
-            image: image.clone(),
+            image,
             revision,
         });
+    }
+    // A thumbnail shows on the frame after the one that attached it, and
+    // nothing else asks for that frame.
+    let shown = |frame: &ThumbnailFrame, others: &[ThumbnailFrame]| {
+        others
+            .iter()
+            .any(|other| other.source == frame.source && other.revision == frame.revision)
+    };
+    if frames.active.iter().any(|frame| !shown(frame, &old))
+        || old.iter().any(|frame| !shown(frame, &frames.active))
+    {
+        world.resource::<FrameDemand>().request_frame();
     }
     for frame in &old {
         if !frames.active.iter().any(|live| live.source == frame.source) {

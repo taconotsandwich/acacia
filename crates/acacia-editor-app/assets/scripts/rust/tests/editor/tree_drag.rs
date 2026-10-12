@@ -18,13 +18,6 @@ fn point(app: &App, entity: acacia_core::Entity, tree: &str, key: &str, local: &
     ]
 }
 
-fn cue(app: &App, entity: acacia_core::Entity) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
-    let document = store.get(entity).unwrap();
-    acacia_ui::presentation_visible(document, document.element_handle("tree-drop").unwrap())
-        .unwrap()
-}
-
 /// Start a world holding two root nodes, returning their ids.
 fn two_roots(thread: &SessionThread) -> (String, String) {
     thread
@@ -55,13 +48,24 @@ fn parent_of(thread: &SessionThread, id: &str) -> Option<String> {
 
 /// Whether the hierarchy lights row `key` as the drop target.
 fn lit(app: &App, entity: acacia_core::Entity, key: &str) -> bool {
+    lit_in(app, entity, "hierarchy", "hierarchy-row", key)
+}
+
+/// Whether `tree` fills row `key` white, as the row a drag drops into.
+pub(super) fn lit_in(
+    app: &App,
+    entity: acacia_core::Entity,
+    tree: &str,
+    local: &str,
+    key: &str,
+) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let row = document
         .collection_item_handle(
-            document.element_handle("hierarchy").unwrap(),
+            document.element_handle(tree).unwrap(),
             &acacia_ui::UiSelectionKey::Text(key.into()),
-            "hierarchy-row",
+            local,
         )
         .unwrap();
     document
@@ -97,11 +101,24 @@ fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     settle(&mut app);
-    assert!(cue(&app, entity));
+    // Slint fills the row a drag drops into with the accent.
+    assert!(lit_in(
+        &app,
+        entity,
+        "asset-structure",
+        "structure-row",
+        &target
+    ));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
     pointer_frame(&mut app, end, false);
     settle(&mut app);
-    assert!(!cue(&app, entity));
+    assert!(!lit_in(
+        &app,
+        entity,
+        "asset-structure",
+        "structure-row",
+        &target
+    ));
     let after = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);
     let source_depth = after
         .rows
@@ -127,8 +144,31 @@ fn outline_drag_reparents_once_and_escape_cancels_the_next_drag() {
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     pointer_frame(&mut app, end, false);
     settle(&mut app);
-    assert!(!cue(&app, entity));
+    assert!(!lit_in(
+        &app,
+        entity,
+        "asset-structure",
+        "structure-row",
+        &target
+    ));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    // A press in a window without focus still drags the structure, as it
+    // does the world hierarchy.
+    window_focus(&mut app, false);
+    settle(&mut app);
+    pointer_frame(&mut app, start, true);
+    pointer_frame(&mut app, end, true);
+    settle(&mut app);
+    assert!(lit_in(
+        &app,
+        entity,
+        "asset-structure",
+        "structure-row",
+        &target
+    ));
+    pointer_frame(&mut app, end, false);
+    settle(&mut app);
+    assert_ne!(std::fs::read_to_string(&file).unwrap(), before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -247,6 +287,40 @@ fn a_hierarchy_drag_reparents_while_play_runs() {
     pointer_frame(&mut app, end, false);
     settle(&mut app);
     assert_eq!(parent_of(&thread, &first).as_deref(), Some(second.as_str()));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// An element without an id cannot move. Slint still drags its row and lights
+/// a drop on one, then logs "UI element '' does not exist"
+/// (`asset_structure.slint:274, 283` pass the empty `row.id`); here such a row
+/// neither drags nor takes a drop.
+#[test]
+fn rows_without_ids_neither_drag_nor_take_a_drop() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let snapshot = thread.handle().read().snapshot;
+    let asset = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.selected_asset_id)
+        .unwrap();
+    let source = std::path::Path::new(&snapshot.project_path).join(&asset.path);
+    let markup = "<html><body><div><label>Loose</label></div><div data-acacia-id=\"kept\"><label data-acacia-id=\"moved\">Moved</label></div></body></html>";
+    std::fs::write(&source, markup).unwrap();
+    thread.handle().with_session(|_| ()).unwrap();
+    asset_preview::show(&mut app, "world-hierarchy", "asset-structure");
+    for (from, onto) in [("unidentified:1", "kept"), ("moved", "unidentified:0")] {
+        let start = point(&app, entity, "asset-structure", from, "structure-row");
+        let end = point(&app, entity, "asset-structure", onto, "structure-row");
+        pointer_frame(&mut app, start, true);
+        pointer_frame(&mut app, end, true);
+        settle(&mut app);
+        let lit = lit_in(&app, entity, "asset-structure", "structure-row", onto);
+        assert!(!lit, "{from} lights {onto}");
+        pointer_frame(&mut app, end, false);
+        settle(&mut app);
+        assert_eq!(std::fs::read_to_string(&source).unwrap(), markup);
+    }
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

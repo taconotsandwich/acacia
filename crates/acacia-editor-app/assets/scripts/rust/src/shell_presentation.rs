@@ -38,7 +38,6 @@ impl EditorShell {
             return;
         };
         if self.document != Some((document, generation)) {
-            self.tree_input = tree_input::TreeInput::default();
             changed |= self.graph.cancel(session);
             changed |= self.assets.cancel(session);
             changed |= self.animation.cancel(session);
@@ -72,7 +71,11 @@ impl EditorShell {
         {
             return;
         }
-        self.graph.refresh(session);
+        // The graph is read from the session thread, which a submitted
+        // command holds; the window keeps drawing the last one meanwhile.
+        if !session.submitting() {
+            self.graph.refresh(session);
+        }
         let snapshot = session.read();
         let mut menu_model = menus::model::build(
             &snapshot.snapshot,
@@ -81,8 +84,6 @@ impl EditorShell {
             &self.authoring,
         );
         self.graph.configure_menu(&mut menu_model, session);
-        self.tree_input
-            .configure_menu(&mut menu_model, &snapshot.snapshot);
         menus::model::prune(&mut menu_model);
         let native_menus = cx
             .resource::<acacia_window::WindowMenus>()
@@ -174,7 +175,7 @@ impl EditorShell {
             &mut commands,
             document,
             &snapshot.snapshot,
-            &self.elements,
+            self.tree_drag.structure_press(),
             &mut self.collections,
         );
         self.assets.publish(
@@ -188,8 +189,6 @@ impl EditorShell {
         self.asset_drag.publish(&mut commands);
         self.rename
             .publish(&mut commands, &snapshot.snapshot, &self.elements);
-        self.tree_drag
-            .publish(&mut commands, document, &self.elements);
         self.asset_preview
             .publish(&mut commands, document, &snapshot.snapshot, &self.elements);
         self.animation.publish(
@@ -215,6 +214,8 @@ impl EditorShell {
             &self.elements,
             &mut self.collections,
         );
+        self.inspector
+            .park(&snapshot.snapshot, window, text_focused);
         self.inspector.publish(
             &mut commands,
             document,

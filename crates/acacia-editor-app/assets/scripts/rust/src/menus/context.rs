@@ -73,6 +73,12 @@ impl Menus {
         else {
             return false;
         };
+        // A context menu built disabled does not open, as a Slint
+        // `ContextMenuArea` that its area does not show.
+        if super::lookup(&self.model, &self.context, root).is_some_and(|menu| !menu.enabled) {
+            commands.close_popup(opened.popup);
+            return true;
+        }
         if self.levels.first().is_some_and(|open| open.group == root) {
             self.close_from(1, elements, commands);
             self.levels[0] = Level::new(root, self.now);

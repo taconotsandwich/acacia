@@ -27,7 +27,6 @@ impl Capture {
     fn matches(&self, snapshot: &EditorPanelSnapshot) -> bool {
         self.project == snapshot.project_path
             && self.world == snapshot.world_document_path
-            && !snapshot.play_session_state.is_active()
             && snapshot
                 .assets
                 .iter()
@@ -118,10 +117,8 @@ impl AssetDrag {
         {
             self.cancel();
             let asset = event.item_text_key()?.strip_prefix("asset:")?;
+            // Slint's tiles drag while Play runs too.
             let model = session.read().snapshot;
-            if model.play_session_state.is_active() {
-                return Some(Ok(()));
-            }
             let entry = model.assets.iter().find(|entry| entry.id == asset)?;
             self.capture = Some(Capture {
                 project: model.project_path.clone(),
@@ -146,8 +143,13 @@ impl AssetDrag {
             return Some(Ok(()));
         }
         match event.kind() {
+            // A hierarchy row and an asset field light up under the drag;
+            // Slint's viewport takes the drop without a highlight.
             UiActionKind::DragEnter => {
-                self.hover(capture.accepts(event).then_some(event.source()));
+                self.hover(
+                    (capture.accepts(event) && event.authored_id() != "world-input")
+                        .then_some(event.source()),
+                );
                 Some(Ok(()))
             }
             UiActionKind::DragLeave => {

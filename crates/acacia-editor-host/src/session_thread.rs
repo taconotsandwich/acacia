@@ -57,12 +57,13 @@ use state::SessionState;
 mod feed;
 use feed::{Pump, SessionFeed};
 mod frame;
-pub use frame::SessionFrame;
+pub use frame::{AssetPreviewPicture, SessionFrame};
 #[cfg(feature = "editor-package-acacia-graph")]
 mod graph;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub use graph::{GraphFrame, GraphNodePreview};
 mod control;
+mod submit;
 mod thumbnails;
 pub use thumbnails::AssetThumbnail;
 
@@ -111,6 +112,9 @@ enum SessionMessage {
         Box<dyn FnOnce(&mut SessionState) -> EditorHostResponse + Send>,
         Sender<SessionReply>,
     ),
+    /// A job nobody waits for. What it leaves is in the feed, and the
+    /// frontend is woken once it ran.
+    Submit(Box<dyn FnOnce(&mut SessionState) + Send>),
     Frames(Duration, Waker),
     Stop,
 }
@@ -465,6 +469,13 @@ fn serve<F>(
                 // keeps the effect either way, exactly as an in-thread dispatch
                 // would.
                 let _ = reply.send(SessionReply::new(response));
+            }
+            Some(SessionMessage::Submit(job)) => {
+                {
+                    let _managed_host = session.managed_scope();
+                    job(&mut session);
+                }
+                pump.submitted(session.dock_view());
             }
             Some(SessionMessage::Frames(interval, waker)) => pump.run_frames(interval, waker),
             Some(SessionMessage::Stop) | None => break,

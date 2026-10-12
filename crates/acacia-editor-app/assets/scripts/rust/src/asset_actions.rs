@@ -108,12 +108,13 @@ impl AssetActions {
             .target
             .as_ref()
             .is_some_and(|target| target.matches(snapshot));
-        let editing = valid && !snapshot.play_session_state.is_active();
         if self
             .target
             .as_ref()
             .is_some_and(|target| target.asset.is_some())
         {
+            // Slint gates only Instantiate, on the asset kind; the session
+            // refuses what Play or a missing world does not allow.
             let node_asset =
                 selected_asset(snapshot).is_some_and(|asset| asset.kind == "acacia.node.nodeasset");
             return WindowMenu::new(
@@ -122,14 +123,10 @@ impl AssetActions {
                 vec![
                     item("asset-open", "Open", valid),
                     item("asset-reveal", "Reveal in File Manager", valid),
-                    item(
-                        "asset-instantiate",
-                        "Instantiate",
-                        editing && node_asset && snapshot.can_save_world,
-                    ),
-                    item("asset-reimport", "Reimport", editing),
-                    item("asset-move", "Move", editing),
-                    item("asset-delete", "Delete", editing),
+                    item("asset-instantiate", "Instantiate", valid && node_asset),
+                    item("asset-reimport", "Reimport", valid),
+                    item("asset-move", "Move", valid),
+                    item("asset-delete", "Delete", valid),
                 ],
             );
         }
@@ -139,7 +136,9 @@ impl AssetActions {
             );
         let mut root = menus::assets::menu(snapshot, capabilities);
         root.id = "asset-context".into();
-        scope(&mut root, valid);
+        // The root stays enabled: the menu opens before the press that
+        // raises it names its target, and its entries follow that target.
+        scope(&mut root.entries, valid);
         root.entries.push(Entry::Separator);
         root.entries.push(Entry::Menu(WindowMenu::new(
             "asset-context-view",
@@ -165,17 +164,19 @@ fn item(id: &str, label: &str, enabled: bool) -> Entry {
     Entry::Item(WindowMenuItem::new(id, label, enabled))
 }
 
-fn scope(menu: &mut WindowMenu, enabled: bool) {
-    menu.enabled &= enabled;
-    if menu.id == "menu-asset-create" {
-        menu.id = "asset-context-create".into();
-    }
-    if menu.id == "menu-data-assets" {
-        menu.id = "asset-context-data".into();
-    }
-    for entry in &mut menu.entries {
+fn scope(entries: &mut [Entry], enabled: bool) {
+    for entry in entries {
         match entry {
-            Entry::Menu(menu) => scope(menu, enabled),
+            Entry::Menu(menu) => {
+                menu.enabled &= enabled;
+                if menu.id == "menu-asset-create" {
+                    menu.id = "asset-context-create".into();
+                }
+                if menu.id == "menu-data-assets" {
+                    menu.id = "asset-context-data".into();
+                }
+                scope(&mut menu.entries, enabled);
+            }
             Entry::Item(item) => item.enabled &= enabled,
             _ => {}
         }

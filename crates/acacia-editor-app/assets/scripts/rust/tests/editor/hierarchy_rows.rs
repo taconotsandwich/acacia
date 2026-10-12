@@ -170,7 +170,7 @@ fn release(app: &mut App, point: [f32; 2]) {
     settle(app);
 }
 
-fn type_text(app: &mut App, text: &str) {
+pub(super) fn type_text(app: &mut App, text: &str) {
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {

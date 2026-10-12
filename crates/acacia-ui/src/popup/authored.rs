@@ -105,6 +105,15 @@ impl UiPopupTag {
             Self::ContextMenu | Self::Dialog => (UiPopupSide::Bottom, UiPopupAlignment::Start),
         }
     }
+
+    /// Whether this kind of popup may open on the other side when its own
+    /// has no room, before the attributes have their say. A menu may not: it
+    /// stays on its side and is pushed back inside the window, so a menu
+    /// opened near the bottom edge lifts over the point it was opened at and
+    /// a submenu at the right edge overlaps the menu it came from.
+    fn flips(self) -> bool {
+        self != Self::ContextMenu
+    }
 }
 
 /// What `node` is written as, or `None` for an element that is no popup.
@@ -184,10 +193,10 @@ pub(crate) fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnch
 }
 
 /// Whether `node` may open on the side opposite the one it prefers when it
-/// does not fit there. It may unless it says otherwise; one that may not stays
-/// on its side and is only shifted to stay inside the viewport.
+/// does not fit there: its tag's answer unless it says otherwise. One that may
+/// not stays on its side and is only shifted to stay inside the viewport.
 pub(crate) fn flips(view: MountedDom<'_>, node: u32) -> bool {
-    boolean(view, node, FLIP).unwrap_or(true)
+    boolean(view, node, FLIP).unwrap_or_else(|| tag(view, node).is_none_or(UiPopupTag::flips))
 }
 
 /// Whether `node` keeps a secondary press for itself, so a press on it opens

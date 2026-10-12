@@ -35,8 +35,13 @@ pub fn install(app: &mut App) {
 }
 
 fn sync(world: &mut World) {
-    let mut state = std::mem::take(world.resource_mut::<DockWindows>());
     let handle = world.resource::<SessionHandle>().clone();
+    // A submitted command holds the session thread, an import for seconds;
+    // the dock syncs once it ran, and the window keeps drawing meanwhile.
+    if handle.submitting() {
+        return;
+    }
+    let mut state = std::mem::take(world.resource_mut::<DockWindows>());
     let requests = std::mem::take(&mut world.resource_mut::<EditorDock>().requests);
     let bounds = world.resource::<EditorDock>().bounds.clone();
     let windows = world.resource::<Windows>().states.clone();

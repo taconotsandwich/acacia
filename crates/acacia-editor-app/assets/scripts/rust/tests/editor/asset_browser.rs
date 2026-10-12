@@ -33,22 +33,34 @@ fn click_item(app: &mut App, entity: acacia_core::Entity, key: &str) {
     );
 }
 
+fn click_folder(app: &mut App, entity: acacia_core::Entity, key: &str) {
+    let rect = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let element = document
+            .collection_item_handle(
+                document.element_handle("folders").unwrap(),
+                &acacia_ui::UiSelectionKey::Text(key.into()),
+                "folder-row",
+            )
+            .unwrap();
+        acacia_ui::presentation_element_rect(&app.world, document, element).unwrap()
+    };
+    let point = [
+        rect.x + rect.width.get() / 2.0,
+        rect.y + rect.height.get() / 2.0,
+    ];
+    click_at(app, point);
+}
+
 #[test]
 fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
-    {
-        let store = app.world.resource::<UiDocumentStore>();
-        let document = store.get(entity).unwrap();
-        assert!(
-            acacia_ui::presentation_tree_expanded(
-                document,
-                document.element_handle("folders").unwrap(),
-                &acacia_ui::UiSelectionKey::Text(String::new()),
-            )
-            .unwrap(),
-            "the folder tree must expose its children on first mount"
-        );
-    }
+    // Slint lists every folder flat, indented by depth, under "Assets".
+    assert_eq!(
+        menu_items::row_text(&app, entity, "folders", "", "name"),
+        "Assets"
+    );
     let snapshot = thread.handle().read().snapshot;
     let asset = snapshot
         .assets
@@ -62,6 +74,19 @@ fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
     settle(&mut app);
     let folder = acacia_editor::asset_tree::asset_parent_folder(&asset.path);
     let first = folder.split('/').next().unwrap();
+    assert_eq!(
+        menu_items::row_text(&app, entity, "folders", first, "indent"),
+        "depth-1"
+    );
+    // One click on a folder row opens it, as Slint's folder pane does.
+    click_folder(&mut app, entity, &folder);
+    assert_eq!(thread.handle().read().snapshot.asset_browser_folder, folder);
+    assert_eq!(
+        menu_items::row_text(&app, entity, "folders", &folder, "fill"),
+        "selected"
+    );
+    click_folder(&mut app, entity, "");
+    assert_eq!(thread.handle().read().snapshot.asset_browser_folder, "");
     click_item(&mut app, entity, &format!("folder:{first}"));
     assert_eq!(thread.handle().read().snapshot.asset_browser_folder, first);
     click_item(&mut app, entity, &format!("asset:{}", asset.id));
@@ -99,6 +124,10 @@ fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
         .iter()
         .any(|row| row.key == acacia_ui::UiSelectionKey::Text(format!("asset:{}", asset.id))));
     }
+    // A filtered browser lists matching assets alone, never folder tiles.
+    assert!(!super::activity::rows(&app, entity, "assets").iter().any(
+        |row| matches!(&row.key, acacia_ui::UiSelectionKey::Text(key) if key.starts_with("folder:"))
+    ));
     type_field(&mut app, entity, &input, "");
     settle(&mut app);
     assert!(
@@ -143,7 +172,7 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
         .is_list());
     assert_eq!(
         rect(&app, entity, "asset-entry", Some(&key)).height.get(),
-        acacia_editor_theme::ROW_HEIGHT
+        acacia_editor_theme::ASSET_GRID_ROW_HEIGHT
     );
     pointer_frame(&mut app, [slider.x + 10.0, y], true);
     pointer_frame(&mut app, [slider.x + slider.width.get() + 10.0, y], true);
@@ -176,6 +205,18 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
     pointer_frame(&mut app, [folders.x + 10.0, point[1]], false);
     settle(&mut app);
     assert_eq!(rect(&app, entity, "folders", None).width.get(), 120.0);
+    let point = [folders.x + 120.0, folders.y + 30.0];
+    pointer_frame(&mut app, point, true);
+    pointer_frame(&mut app, [folders.x + 500.0, point[1]], true);
+    pointer_frame(&mut app, [folders.x + 500.0, point[1]], false);
+    settle(&mut app);
+    assert_eq!(rect(&app, entity, "folders", None).width.get(), 400.0);
+    let splitter = rect(&app, entity, "asset-splitter", None);
+    assert_eq!(
+        splitter.x + splitter.width.get() / 2.0,
+        folders.x + 400.0,
+        "the splitter's hairline follows the folder pane"
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -389,6 +430,69 @@ fn hiding_or_reloading_the_asset_panel_discards_its_inline_draft() {
         Some(acacia_ui::UiBindingValue::Boolean(false)),
     );
     drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+fn entry(app: &App, entity: acacia_core::Entity, key: &str) -> acacia_ui_api::UiElementId {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    document
+        .collection_item_handle(
+            document.element_handle("assets").unwrap(),
+            &acacia_ui::UiSelectionKey::Text(key.into()),
+            "asset-entry",
+        )
+        .unwrap()
+}
+
+/// Slint's tile names its asset with the kind and state, a list row names
+/// it alone, and a folder tile counts its assets.
+#[test]
+fn asset_tiles_and_rows_say_what_they_hold() {
+    use acacia_editor::presentation::assets::asset_state_label;
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let snapshot = thread.handle().read().snapshot;
+    let asset = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.selected_asset_id)
+        .unwrap()
+        .clone();
+    let key = format!("asset:{}", asset.id);
+    let tile = entry(&app, entity, &key);
+    assert_eq!(
+        tooltips::hint(&mut app, entity, tile),
+        Some(format!(
+            "{} ({} / {})",
+            asset.name,
+            asset.kind,
+            asset_state_label(&asset.lifecycle_state)
+        ))
+    );
+    thread
+        .handle()
+        .with_session(|session| session.presentation_mut().assets.set_list(true))
+        .unwrap();
+    settle(&mut app);
+    let row = entry(&app, entity, &key);
+    assert_eq!(tooltips::hint(&mut app, entity, row), Some(asset.name));
+    thread
+        .handle()
+        .with_session(|session| {
+            session.presentation_mut().assets.set_list(false);
+            session.set_asset_browser_folder("")
+        })
+        .unwrap();
+    settle(&mut app);
+    let folder = acacia_editor::asset_tree::asset_parent_folder(&asset.path);
+    let first = folder.split('/').next().unwrap();
+    let tile = entry(&app, entity, &format!("folder:{first}"));
+    let words = tooltips::hint(&mut app, entity, tile).unwrap();
+    assert!(
+        words.ends_with(" asset") || words.ends_with(" assets") || words == "Folder",
+        "{words}"
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

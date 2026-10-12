@@ -94,8 +94,7 @@ impl EditorShell {
                 return Some(result);
             }
         }
-        self.tree_input
-            .command(action, session)
+        tree_input::command(action, session)
             .or_else(|| self.graph.command(action, session))
             .or_else(|| actions::execute(action, session))
     }

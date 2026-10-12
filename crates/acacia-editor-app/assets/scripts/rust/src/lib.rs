@@ -100,7 +100,6 @@ pub struct EditorShell {
     asset_preview: asset_preview::AssetPreview,
     structure_authoring: asset_structure::authoring::Authoring,
     tree_drag: tree_drag::TreeDrag,
-    tree_input: tree_input::TreeInput,
     rename: rename::Rename,
     hierarchy: hierarchy::Hierarchy,
     assets: asset_browser::AssetBrowser,
@@ -231,6 +230,11 @@ impl Update for EditorShell {
             Vec::new()
         };
         changed |= self.notifications.update(cx.elapsed(), incoming);
+        for result in session.take_submitted() {
+            self.notifications
+                .report(cx.elapsed(), actions::result(result));
+            changed = true;
+        }
         changed |= cx
             .resource::<EditorPlatform>()
             .is_some_and(|platform| self.projects.observe(&platform));
@@ -336,7 +340,6 @@ impl Update for EditorShell {
                         self.menus
                             .observe(event, &self.elements, &mut commands, now)
                     });
-            changed |= self.tree_input.observe_event(event, &session);
             if native {
                 changed = true;
                 continue;
@@ -481,9 +484,12 @@ impl Update for EditorShell {
             if let Some(result) = self
                 .rename
                 .handle(event, &session)
-                .or_else(|| tree_input::TreeInput::blank_click(event, &session))
+                .or_else(|| tree_input::blank_click(event, &session))
                 .or_else(|| browser::handle(event, &session))
-                .or_else(|| self.assets.handle(event, &session, cx.elapsed()))
+                .or_else(|| {
+                    self.assets
+                        .handle(event, &session, &self.elements, cx.elapsed())
+                })
                 .or_else(|| asset_structure::handle(event, &session))
                 .or_else(|| self.asset_preview.handle(event, &session))
             {

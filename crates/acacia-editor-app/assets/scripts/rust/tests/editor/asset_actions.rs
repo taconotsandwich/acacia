@@ -143,6 +143,8 @@ fn background_context_reuses_creation_commands_and_density_state() {
         "asset-context-create",
         "asset:ui-document",
     );
+    // Messages are served in order: once this answers, the creation ran.
+    thread.handle().with_session(|_| ()).unwrap();
     assert!(thread.handle().read().snapshot.assets.len() > count);
     context(&mut app, entity, None);
     command(
@@ -171,6 +173,120 @@ fn background_context_reuses_creation_commands_and_density_state() {
         thread.handle().read().snapshot.presentation.assets.zoom(),
         1.0
     );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn creating_an_asset_keeps_the_window_drawing_while_the_session_imports_it() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let handle = thread.handle();
+    context(&mut app, entity, None);
+    command(
+        &mut app,
+        entity,
+        "asset-context",
+        "submenu:asset-context-create",
+    );
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let (entered, busy) = std::sync::mpsc::channel();
+    let released = std::sync::Arc::new(AtomicBool::new(false));
+    // A long submitted command, such as an import, holds the session thread.
+    handle.submit(move |_| {
+        entered.send(()).unwrap();
+        let _ = held.recv();
+        acacia_editor::session::EditorCommandResult::no_op("Held.", "assets", Vec::new())
+    });
+    busy.recv().unwrap();
+    // A frame that waited for the session would wait for this release.
+    let (stop, stopped) = std::sync::mpsc::channel::<()>();
+    let watchdog = {
+        let released = released.clone();
+        std::thread::spawn(move || {
+            if stopped
+                .recv_timeout(std::time::Duration::from_secs(20))
+                .is_err()
+            {
+                released.store(true, Ordering::SeqCst);
+            }
+            let _ = release.send(());
+        })
+    };
+    command(&mut app, entity, "asset-context-create", "asset:material");
+    settle(&mut app);
+    let waited = released.load(Ordering::SeqCst);
+    let _ = stop.send(());
+    watchdog.join().unwrap();
+    assert!(
+        !waited,
+        "the window drew its frames while the session was busy"
+    );
+    handle.with_session(|_| ()).unwrap();
+    settle(&mut app);
+    let snapshot = handle.read().snapshot;
+    let selected = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.selected_asset_id)
+        .unwrap();
+    assert!(
+        selected.path.starts_with("assets/materials/Material")
+            && selected.path.ends_with(".acaciadata"),
+        "{}",
+        selected.path
+    );
+    assert_eq!(snapshot.asset_browser_folder, "materials");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// A created asset is no undo step of its own; selecting it is. Undoing
+/// that selection clears the tile's fill and leaves the selection to Redo.
+/// Slint kept the fill (a stale highlight) after the undo.
+#[test]
+fn undoing_a_created_assets_selection_clears_its_tile_and_offers_redo() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let handle = thread.handle();
+    let before = handle.read().snapshot.selected_asset_id.clone();
+    context(&mut app, entity, None);
+    command(
+        &mut app,
+        entity,
+        "asset-context",
+        "submenu:asset-context-create",
+    );
+    command(&mut app, entity, "asset-context-create", "asset:material");
+    handle.with_session(|_| ()).unwrap();
+    settle(&mut app);
+    let snapshot = handle.read().snapshot;
+    let created = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.selected_asset_id)
+        .unwrap()
+        .clone();
+    let key = format!("asset:{}", created.id);
+    assert_eq!(
+        snapshot.undo_label,
+        format!("Select asset {}", created.name)
+    );
+    assert_eq!(
+        menu_items::row_text(&app, entity, "assets", &key, "class"),
+        "selected"
+    );
+    handle.command(|session| session.undo()).unwrap();
+    settle(&mut app);
+    let snapshot = handle.read().snapshot;
+    assert_eq!(snapshot.selected_asset_id, before);
+    assert_eq!(
+        menu_items::row_text(&app, entity, "assets", &key, "class"),
+        ""
+    );
+    assert!(snapshot.can_redo, "the undone selection is there to redo");
+    handle.command(|session| session.redo()).unwrap();
+    settle(&mut app);
+    assert_eq!(handle.read().snapshot.selected_asset_id, created.id);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -244,6 +360,45 @@ fn asset_file_requests_capture_the_source_and_a_stale_menu_cannot_delete_another
         .assets
         .iter()
         .any(|entry| entry.id == asset.id));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// An item of a menu chooses as it is clicked while a submenu of that menu
+/// is still open beside it: Slint hands the press to the menu under the
+/// pointer and closes the submenu, so New Material creates the material.
+#[test]
+fn an_item_clicked_while_a_sibling_submenu_is_open_runs() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let handle = thread.handle();
+    let count = handle.read().snapshot.assets.len();
+    context(&mut app, entity, None);
+    command(
+        &mut app,
+        entity,
+        "asset-context",
+        "submenu:asset-context-create",
+    );
+    command(
+        &mut app,
+        entity,
+        "asset-context-create",
+        "submenu:asset-context-data",
+    );
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let data = document.element_handle("asset-context-data").unwrap();
+        assert!(document
+            .view()
+            .is_open_popup(document.resolve(data).unwrap()));
+    }
+    command(&mut app, entity, "asset-context-create", "asset:material");
+    handle.with_session(|_| ()).unwrap();
+    settle(&mut app);
+    let snapshot = handle.read().snapshot;
+    assert_eq!(snapshot.assets.len(), count + 1);
+    assert_eq!(snapshot.asset_browser_folder, "materials");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

@@ -136,3 +136,58 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// Each element without an id folds on its own. Slint's rows share one
+/// expansion key (`asset_structure.slint:300` toggles `row.id`), so one
+/// chevron there folds every element without an id.
+#[test]
+fn elements_without_ids_fold_one_at_a_time() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let snapshot = thread.handle().read().snapshot;
+    let asset = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.selected_asset_id)
+        .unwrap();
+    let source = std::path::Path::new(&snapshot.project_path).join(&asset.path);
+    let markup = "<html><body><div><div><label>A</label></div><div><label>B</label></div></div></body></html>";
+    std::fs::write(&source, markup).unwrap();
+    thread.handle().with_session(|_| ()).unwrap();
+    asset_preview::show(&mut app, "world-hierarchy", "asset-structure");
+    let shown = |app: &App| -> Vec<String> {
+        super::activity::rows(app, entity, "structure-rows")
+            .into_iter()
+            .filter_map(|row| match row.key {
+                acacia_ui::UiSelectionKey::Text(key) => Some(key),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(shown(&app).len(), 5);
+    let chevron = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        document
+            .collection_item_handle(
+                document.element_handle("asset-structure").unwrap(),
+                &acacia_ui::UiSelectionKey::Text("unidentified:1".into()),
+                "structure-disclosure",
+            )
+            .unwrap()
+    };
+    let point = hierarchy::center(&app, entity, chevron);
+    click_at(&mut app, point);
+    assert_eq!(
+        shown(&app),
+        [
+            "unidentified:0",
+            "unidentified:1",
+            "unidentified:3",
+            "unidentified:4"
+        ]
+    );
+    click_at(&mut app, point);
+    assert_eq!(shown(&app).len(), 5);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

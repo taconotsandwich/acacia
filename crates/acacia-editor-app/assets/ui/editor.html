@@ -49,19 +49,28 @@
     </div>
   </ui-template>
   <ui-template name="folder-row">
-    <div class="node-row" data-item-key="$key"><label class="asset-name" data-bind-text="$item.name"></label><label class="folder-count" data-bind-text="$item.count"></label></div>
+    <div id="folder-row" class="folder-row" focusable="false" data-bind-class="$item.fill" data-item-key="$key"><label class="folder-name" data-bind-class="$item.indent" data-bind-text="$item.name"></label><label class="folder-count" data-bind-text="$item.count"></label></div>
   </ui-template>
   <ui-template name="structure-row">
-    <div id="structure-row" class="node-row" data-bind-class="$item.class" data-item-key="$key">
-      <label data-bind-visible="$item.label-visible" data-bind-text="$item.name"></label>
-      <input id="structure-rename-input" class="structure-rename" placeholder="id" data-bind-visible="$item.renaming" data-bind-value="$item.rename-text">
-      <label class="row-issue" data-bind-text="$item.issues"></label>
+    <div id="structure-row" class="hierarchy-row" focusable="false" data-bind-class="$item.fill" data-item-key="$key">
+      <div class="hierarchy-disclosure-cell" data-bind-class="$item.indent"><div id="structure-disclosure" class="hierarchy-disclosure" context-menu="none" data-bind-visible="$item.has-children" data-bind-class="$item.chevron"><ui-use component="bound-tooltip" text="$item.chevron-tooltip" offset="3"></ui-use></div></div>
+      <ui-use component="bound-tooltip" text="$item.tooltip" align="start" offset="3" variant="row-tip"></ui-use>
+      <label class="hierarchy-label" data-bind-class="$item.tone" data-bind-visible="$item.label-visible" data-bind-text="$item.name"></label>
+      <input id="structure-rename-input" class="hierarchy-rename" placeholder="id" data-bind-visible="$item.renaming" data-bind-value="$item.rename-text">
+      <div class="hierarchy-badge warn" data-bind-visible="$item.warn"></div>
+      <div class="hierarchy-drop before" data-bind-visible="$item.drop-before"></div>
+      <div class="hierarchy-drop after" data-bind-visible="$item.drop-after"></div>
     </div>
   </ui-template>
   <ui-template name="asset-row">
-    <button id="asset-entry" class="asset-entry" data-bind-class="$item.class" data-item-key="$key" data-action="select-asset-entry" data-drag="asset">
+    <button id="asset-entry" class="asset-entry" focusable="false" data-bind-class="$item.class" data-item-key="$key" data-action="select-asset-entry" data-drag="asset">
       <div id="asset-thumbnail" class="asset-thumbnail"><div class="asset-icon" data-bind-class="$item.icon"></div><img id="asset-thumbnail-image" class="asset-thumbnail-image"></div>
       <label class="asset-name" data-bind-text="$item.name"></label>
+      <label class="asset-kind" data-bind-text="$item.kind"></label>
+      <label class="asset-state" data-bind-text="$item.state"></label>
+      <label class="asset-path" data-bind-text="$item.path"></label>
+      <ui-use component="bound-tooltip" text="$item.tooltip" offset="3"></ui-use>
+      <ui-use component="bound-tooltip" text="$item.list-tooltip" align="start" offset="3" variant="inset-tip"></ui-use>
     </button>
   </ui-template>
   <ui-template name="inspector-row">
@@ -302,46 +311,41 @@
           <div id="game-input" class="viewport" tab-index="0" accessibility-label="Game View"><img id="game-surface"><ui-use component="transport-pill" id="game-transport"></ui-use></div>
         </div>
         <div id="assets-panel" class="panel">
-          <label class="panel-title">Assets</label>
-          <div class="asset-toolbar">
-            <input id="asset-filter" type="search" placeholder="Search assets" data-bind-value="asset-filter">
-          </div>
-          <split-view id="asset-split" class="asset-browser" data-bind-value="asset-split">
-            <tree-view id="folders" data-items="folders" data-item-template="folder-row" selection-mode="single" item-height="20" overscan="3"></tree-view>
+          <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="asset-filter" placeholder="Search" data-bind-value="asset-filter"></div>
+          <div id="asset-body">
+            <list-view id="folders" data-items="folders" data-item-template="folder-row" item-height="20" overscan="3"></list-view>
             <div id="asset-content">
               <div id="asset-scroll"><div id="assets" data-items="assets" data-item-template="asset-row"></div></div>
               <div class="asset-footer"><label data-bind-text="asset-path"></label><ui-use component="flat-slider" id="asset-zoom" minimum="0.7" maximum="2" binding="asset-zoom" sliding="asset-zoom-sliding" editing="asset-zoom-editing" draft="asset-zoom-draft" label="Asset thumbnail size"></ui-use></div>
             </div>
-          </split-view>
+            <div id="asset-splitter" focusable="false"><div class="asset-splitter-bar"></div></div>
+          </div>
         </div>
       <div id="structure-panel" class="panel">
-        <div class="panel-scope"><label>Asset Structure</label><label data-bind-text="structure-kind"></label></div>
-        <label class="asset-caption" data-bind-text="structure-name"></label>
-        <input id="structure-filter" type="search" placeholder="Search structure" data-bind-value="structure-filter">
-        <tree-view id="asset-structure" data-items="structure-rows" data-item-template="structure-row" selection-mode="single" item-height="20" overscan="3"></tree-view>
-        <label class="asset-caption" data-bind-text="structure-status"></label>
+        <div class="panel-scope hierarchy-scope"><label>Asset Structure</label><label data-bind-text="structure-detail"></label></div>
+        <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="structure-filter" placeholder="Filter Asset Structure" data-bind-value="structure-filter"></div>
+        <list-view id="asset-structure" data-items="structure-rows" data-item-template="structure-row" item-height="20" overscan="3" data-bind-class="structure-drag"></list-view>
       </div>
       <div id="preview-panel" class="panel">
-        <div class="panel-scope"><label>Asset Preview</label><label data-bind-text="preview-label"></label></div>
-        <div class="viewport-toolbar" data-bind-visible="preview-ui">
-          <label>UI mode</label>
-          <select id="asset-preview-mode" data-bind-selected-key="preview-mode">
-            <option value="document">Document</option><option value="overlay">Overlay</option><option value="camera2d">Camera</option><option value="world2d">World</option>
-          </select>
+        <div class="panel-scope preview-scope"><label>Asset Preview</label><label data-bind-text="preview-label"></label></div>
+        <div class="preview-modes" data-bind-visible="preview-ui">
+          <button id="preview-mode-document" class="flat-button" data-action="preview-mode-document" data-bind-class="preview-mode-document" focusable="false"><img src="project://assets/ui/icons/rectangle-group.png"><ui-use component="tooltip" text="Document — preview the UI document in isolation"></ui-use></button>
+          <button id="preview-mode-overlay" class="flat-button" data-action="preview-mode-overlay" data-bind-class="preview-mode-overlay" focusable="false"><img src="project://assets/ui/icons/square-2-stack.png"><ui-use component="tooltip" text="Overlay — preview as a screen-space overlay"></ui-use></button>
+          <button id="preview-mode-camera2d" class="flat-button" data-action="preview-mode-camera2d" data-bind-class="preview-mode-camera2d" focusable="false"><img src="project://assets/ui/icons/camera.png"><ui-use component="tooltip" text="Camera — preview with a synthetic Camera2D target"></ui-use></button>
+          <button id="preview-mode-world2d" class="flat-button" data-action="preview-mode-world2d" data-bind-class="preview-mode-world2d" focusable="false"><img src="project://assets/ui/icons/globe-alt.png"><ui-use component="tooltip" text="World — preview with a synthetic 2D world placement"></ui-use></button>
         </div>
-        <label class="asset-caption" data-bind-text="preview-detail"></label>
-        <label class="asset-caption preview-message" data-bind-text="preview-message"></label>
+        <div class="preview-info" data-bind-visible="preview-info"><label data-bind-text="preview-detail"></label><label class="preview-message" data-bind-text="preview-message"></label></div>
         <div id="asset-preview-input" class="viewport asset-preview" focusable="false" accessibility-label="Asset Preview" data-bind-visible="preview-image">
           <img id="asset-preview-surface">
           <img id="asset-preview-overlay">
           <div class="preview-controls">
-            <button id="preview-zoom-out" data-action="preview-zoom-out" data-bind-enabled="preview-zoom-out" title="Zoom out">−</button>
-            <button id="preview-reset" data-action="preview-reset" data-bind-text="preview-scale" title="Reset zoom"></button>
-            <button id="preview-zoom-in" data-action="preview-zoom-in" data-bind-enabled="preview-zoom-in" title="Zoom in">+</button>
+            <button id="preview-zoom-out" class="flat-button" data-action="preview-zoom-out" data-bind-enabled="preview-zoom-out" focusable="false"><img src="project://assets/ui/icons/minus.png"><ui-use component="tooltip" text="Zoom Out"></ui-use></button>
+            <button id="preview-reset" class="flat-button" data-action="preview-reset" focusable="false"><label id="preview-scale" data-bind-text="preview-scale"></label><ui-use component="tooltip" text="Reset Zoom"></ui-use></button>
+            <button id="preview-zoom-in" class="flat-button" data-action="preview-zoom-in" focusable="false"><img src="project://assets/ui/icons/plus.png"><ui-use component="tooltip" text="Zoom In"></ui-use></button>
           </div>
         </div>
         <textarea id="preview-source" readonly data-bind-value="preview-source" data-bind-visible="preview-source-visible" accessibility-label="Stylesheet source"></textarea>
-        <label class="empty-state" data-bind-visible="preview-empty">No preview available</label>
+        <div class="preview-empty" data-bind-visible="preview-empty"><label class="empty-state" data-bind-text="preview-empty-message"></label></div>
       </div>
       <ui-use component="graph-panel"></ui-use>
       <ui-use component="build-panel"></ui-use>
@@ -560,6 +564,5 @@
   <context-menu id="asset-context-create" class="editor-menu" popup-placement="right" popup-offset="5px" data-items="asset-context-create" data-item-template="menu-row"></context-menu>
   <context-menu id="asset-context-data" class="editor-menu" popup-placement="right" popup-offset="5px" data-items="asset-context-data" data-item-template="menu-row"></context-menu>
   <context-menu id="asset-context-view" class="editor-menu" popup-placement="right" popup-offset="5px" data-items="asset-context-view" data-item-template="menu-row"></context-menu>
-  <div id="tree-drop" data-bind-visible="tree-drop-visible"></div>
 </body>
 </html>

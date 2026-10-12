@@ -3,7 +3,7 @@ use acacia_ecs::{Phase, Resource, World};
 use acacia_editor_host::{
     game_view_metrics::RenderBufferMetrics,
     render_coordinator::{readback::ViewportReadbackFrame, tick::EditorSurfaceMetrics},
-    session_thread::SessionHandle,
+    session_thread::{AssetPreviewPicture, SessionHandle},
 };
 use acacia_editor_ui::surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
 use acacia_ui::{UICanvas, UiDocumentStore};
@@ -65,11 +65,17 @@ fn receive(world: &mut World) {
         Some(SurfaceKind::WorldOverlay),
         frame.world_frame,
     );
-    frames.receive(
-        SurfaceKind::AssetPreview,
-        Some(SurfaceKind::AssetOverlay),
-        frame.asset_preview_frame,
-    );
+    match frame.asset_preview {
+        Some(AssetPreviewPicture::Rendered(picture)) => frames.receive(
+            SurfaceKind::AssetPreview,
+            Some(SurfaceKind::AssetOverlay),
+            Some(picture),
+        ),
+        Some(AssetPreviewPicture::Image(image)) => {
+            frames.still(SurfaceKind::AssetPreview, SurfaceKind::AssetOverlay, &image)
+        }
+        None => {}
+    }
     frames.receive(SurfaceKind::GameView, None, frame.game_view_frame);
 }
 
@@ -175,6 +181,14 @@ impl SurfaceFrames {
         if let Some(kind) = overlay {
             self.replace(kind, width, height, frame.overlay);
         }
+    }
+
+    /// Show an image as it is, with nothing drawn over it.
+    fn still(&mut self, kind: SurfaceKind, overlay: SurfaceKind, image: &image::RgbaImage) {
+        self.revision += 1;
+        let (width, height) = image.dimensions();
+        self.replace(kind, width, height, Some(image.as_raw().clone()));
+        self.replace(overlay, width, height, None);
     }
 
     fn replace(&mut self, kind: SurfaceKind, width: u32, height: u32, pixels: Option<Vec<u8>>) {

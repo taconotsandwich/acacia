@@ -19,6 +19,7 @@ use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
 
 mod fields;
 mod menus;
+mod park;
 mod picker;
 mod rows;
 
@@ -85,6 +86,8 @@ pub struct Inspector {
     replacements: Vec<(UiElementId, String)>,
     reset_picker: bool,
     clear_focus: Option<u64>,
+    /// The target last shown, as `(id, type)`.
+    target: Option<(String, String)>,
 }
 
 impl Inspector {
@@ -183,15 +186,22 @@ impl Inspector {
                     || options::component_picker_needs_build(snapshot)),
         };
         let state = format!("State: {}", target.asset_state);
+        // A published binding rewrites its field: an edited one keeps what was typed.
+        let (mut title, mut labels) = (target.name.as_str(), target.asset_labels.as_str());
+        match self
+            .draft
+            .as_ref()
+            .map(|(_, draft)| (&draft.edit, draft.value.as_str()))
+        {
+            Some((Edit::Name(_), typed)) => title = typed,
+            Some((Edit::Labels(_), typed)) => labels = typed,
+            _ => {}
+        }
         for (name, value) in [
             ("inspector-name", target.name.as_str()),
             (
                 "inspector-title",
-                if multi {
-                    "Multiple Nodes"
-                } else {
-                    target.name.as_str()
-                },
+                if multi { "Multiple Nodes" } else { title },
             ),
             (
                 "inspector-name-class",
@@ -240,7 +250,7 @@ impl Inspector {
                     "Show Debug Inspector"
                 },
             ),
-            ("inspector-labels", target.asset_labels.as_str()),
+            ("inspector-labels", labels),
             ("inspector-path", target.asset_path.as_str()),
             ("inspector-state-text", state.as_str()),
             (

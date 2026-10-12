@@ -1,7 +1,7 @@
 //! Where a press leaves keyboard focus. Slint's dock tabs, split handles,
-//! hierarchy rows, timeline playhead and asset preview take a press in a touch
-//! area of their own, so the press reaches no focus scope: focus stays where
-//! it was.
+//! hierarchy rows, timeline playhead, asset preview and asset tiles take a
+//! press in a touch area of their own, so the press reaches no focus scope:
+//! focus stays where it was.
 
 use super::*;
 use acacia_ui_api::UiElementId;
@@ -89,6 +89,25 @@ fn a_press_on_the_asset_preview_leaves_focus_where_it_was() {
     asset_preview::show(&mut app, "viewport", "asset-preview");
     let filter = focus_the_filter(&mut app, entity);
     let at = menus::point(&app, entity, "asset-preview-input", None);
+    click_at(&mut app, at);
+    assert_eq!(focused(&app), Some(filter));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn a_press_on_an_asset_tile_leaves_focus_where_it_was() {
+    let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
+    let filter = focus_the_filter(&mut app, entity);
+    let asset = thread.handle().read().snapshot.selected_asset_id.clone();
+    let tile = item(
+        &app,
+        entity,
+        "assets",
+        &format!("asset:{asset}"),
+        "asset-entry",
+    );
+    let at = hierarchy::center(&app, entity, tile);
     click_at(&mut app, at);
     assert_eq!(focused(&app), Some(filter));
     app.shutdown().unwrap();

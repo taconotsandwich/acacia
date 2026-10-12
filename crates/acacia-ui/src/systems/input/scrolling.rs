@@ -79,15 +79,13 @@ impl<'a> Scrolling<'a> {
         positions
             .iter()
             .map(|position| {
-                position
-                    .and_then(|position| {
-                        scroll::bar::hit(state.scroll_view(), state.root(), position)
-                    })
-                    .filter(|hit| {
-                        self.popups
-                            .reached(state.view(), self.canvas, Some(hit.node))
-                            .is_some()
-                    })
+                let position = (*position)?;
+                scroll::bar::hit(state.scroll_view(), state.root(), position).filter(|hit| {
+                    self.popups
+                        .reached(state.view(), self.canvas, Some(hit.node))
+                        .is_some()
+                        && !covered(state, position, hit.node)
+                })
             })
             .collect()
     }
@@ -306,6 +304,19 @@ fn wheel_axes(wheel: [f32; 2], modifiers: UiActionModifiers, macos: bool) -> [f3
     } else {
         wheel
     }
+}
+
+/// Whether an open popup stands over `position` in front of the box `node`
+/// whose bar is there. A popup is drawn over the document, so where it covers
+/// the bar of a box outside it, the pointer is on the popup, not on the bar.
+fn covered(state: &MountedUiInstance, position: [f32; 2], node: u32) -> bool {
+    let view = state.view();
+    super::hit_test::hit_test_canvas_at(state, position).is_some_and(|top| {
+        state.popups.iter().any(|popup| {
+            super::focus::contains(view, popup.node, top)
+                && !super::focus::contains(view, popup.node, node)
+        })
+    })
 }
 
 #[cfg(test)]

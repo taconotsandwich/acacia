@@ -1,25 +1,36 @@
-use acacia_editor::{asset_tree, presentation::assets, state::EditorPanelSnapshot};
+use acacia_editor::{
+    asset_tree,
+    presentation::assets::{self, FolderRow},
+    state::{AssetEntry, EditorPanelSnapshot},
+};
 use acacia_editor_host::session_thread::SessionHandle;
+use acacia_editor_theme as theme;
 use acacia_ui::script::{
-    arena_slice, arena_str, UiActionEvent, UiCollectionRow, UiCollectionRows,
-    UiPresentationCommands, UiPresentationSnapshot,
+    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
+    UiPresentationSnapshot,
 };
 use acacia_ui_api::{
-    UiActionKind, UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiElementId,
-    UiLengthPercentage, UiStyleValue, UiStyleValueData, UiValue, UiValueData,
+    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
+    UiPointerButton, UiStyleValue, UiStyleValueData,
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
 use acacia_window::WindowInputFrames;
 
 use crate::{collection_elements::CollectionElements, elements::Elements, presentation};
 
+/// The folder pane's width bounds, as Slint's splitter clamps them.
+const FOLDER_PANE: (f32, f32) = (120.0, 400.0);
+
 #[derive(Clone)]
 pub struct AssetBrowser {
     document: Option<(UiDocumentInstanceId, u32)>,
     items: CollectionElements,
-    folder_tree: Option<UiElementId>,
-    width: f32,
+    /// The browser body's left edge, which the folder pane starts at.
+    body: f32,
     folder_width: f32,
+    /// Whether a press on the splitter is resizing the folder pane.
+    splitting: bool,
+    clear_focus: Option<u64>,
     zoom: crate::slider::Slider,
 }
 
@@ -28,9 +39,10 @@ impl Default for AssetBrowser {
         Self {
             document: None,
             items: CollectionElements::default(),
-            folder_tree: None,
-            width: 0.0,
+            body: 0.0,
             folder_width: 150.0,
+            splitting: false,
+            clear_focus: None,
             zoom: crate::slider::Slider::new("asset-zoom"),
         }
     }
@@ -88,13 +100,13 @@ impl AssetBrowser {
         elements: &Elements,
         session: &SessionHandle,
     ) -> bool {
-        let width = elements
-            .get("asset-split")
+        let body = elements
+            .get("asset-body")
             .and_then(|element| snapshot.element(element))
             .and_then(|element| element.rect.get())
-            .map_or(0.0, |rect| rect.width.get());
-        let mut changed = self.width != width;
-        self.width = width;
+            .map_or(0.0, |rect| rect.x);
+        let mut changed = self.body != body;
+        self.body = body;
         if let Some(effect) = self.zoom.observe(
             &zoom_context(&session.read().snapshot),
             snapshot,
@@ -108,6 +120,7 @@ impl AssetBrowser {
     }
 
     pub fn cancel(&mut self, session: &SessionHandle) -> bool {
+        self.splitting = false;
         let Some(effect) = self.zoom.cancel(&zoom_context(&session.read().snapshot)) else {
             return false;
         };
@@ -119,6 +132,7 @@ impl AssetBrowser {
         &mut self,
         event: &UiActionEvent,
         session: &SessionHandle,
+        elements: &Elements,
         now: f64,
     ) -> Option<Result<(), String>> {
         if let Some(effect) = self
@@ -141,37 +155,51 @@ impl AssetBrowser {
                     }
                 })?));
             }
-            ("asset-filter", UiActionKind::TextChanged, _) => {
-                let text = event.text()?.to_owned();
-                session
-                    .with_session(move |session| session.presentation_mut().assets.filter = text)?;
-            }
-            ("asset-filter", UiActionKind::Cancel, _) => {
-                session.with_session(|session| session.presentation_mut().assets.filter.clear())?;
-            }
-            (
-                "asset-split",
-                UiActionKind::ValueChanged,
-                Some(UiActionPayloadData::Value(value)),
-            ) => {
-                let UiValueData::Number(value) = value.data().ok()? else {
-                    return None;
-                };
-                self.folder_width =
-                    ((self.width - 6.0).max(0.0) * value as f32).clamp(120.0, 400.0);
-            }
-            (
-                "folders",
-                UiActionKind::SelectionChanged,
-                Some(UiActionPayloadData::Selection(selection)),
-            ) => {
-                let keys = arena_slice(event.arena(), selection.selected_keys)?;
-                let folder = arena_str(event.arena(), keys.first()?.text)?.to_owned();
+            // One click anywhere on a folder row scopes the browser to it.
+            (_, UiActionKind::Click, Some(UiActionPayloadData::Pointer(pointer)))
+                if pointer.button == UiPointerButton::Primary
+                    && event
+                        .action
+                        .collection_view
+                        .get()
+                        .is_some_and(|view| Some(view) == elements.get("folders")) =>
+            {
+                let folder = event.item_text_key()?.to_owned();
                 if folder != session.read().snapshot.asset_browser_folder {
                     return Some(crate::actions::result(session.command(move |session| {
                         session.set_asset_browser_folder(&folder)
                     })?));
                 }
+            }
+            ("asset-filter", UiActionKind::TextChanged, _) => {
+                let text = event.text()?.to_owned();
+                session
+                    .with_session(move |session| session.presentation_mut().assets.filter = text)?;
+            }
+            // Escape empties the search and leaves it, as Slint's field does.
+            ("asset-filter", UiActionKind::Cancel, _) => {
+                session.with_session(|session| session.presentation_mut().assets.filter.clear())?;
+                self.clear_focus = Some(event.window());
+            }
+            // The splitter sets the folder pane's width from the pointer on
+            // press and through the drag, as Slint's does.
+            ("asset-splitter", kind, Some(UiActionPayloadData::Pointer(pointer))) => {
+                match kind {
+                    UiActionKind::PointerDown if pointer.button == UiPointerButton::Primary => {
+                        self.splitting = true
+                    }
+                    UiActionKind::PointerMove if self.splitting => {}
+                    UiActionKind::PointerUp | UiActionKind::PointerCancel => {
+                        self.splitting = false;
+                        return Some(Ok(()));
+                    }
+                    _ => return None,
+                }
+                self.folder_width =
+                    (pointer.window_x - self.body).clamp(FOLDER_PANE.0, FOLDER_PANE.1);
+            }
+            ("asset-splitter", UiActionKind::PointerCancel | UiActionKind::Unmounted, _) => {
+                self.splitting = false;
             }
             _ => return None,
         }
@@ -205,71 +233,65 @@ impl AssetBrowser {
         presentation::text(commands, document, "asset-path", &path);
         self.zoom
             .publish(commands, document, &zoom_context(snapshot), elements);
-        if self.width > 6.0 {
-            commands.set_binding(
-                document,
-                UiBindingId::from_name("asset-split"),
-                UiValue::number(f64::from(
-                    (self.folder_width / (self.width - 6.0)).clamp(0.0, 1.0),
-                )),
-            );
+        for (name, property, value) in [
+            ("folders", "width", self.folder_width),
+            (
+                "asset-splitter",
+                "left",
+                self.folder_width - theme::SPLITTER_HIT_SIZE / 2.0,
+            ),
+        ] {
+            if let Some(element) = elements.get(name) {
+                style(commands, element, property, UiLengthPercentage::px(value));
+            }
         }
-        let folders = asset_tree::folder_tree(&snapshot.assets);
-        let changed = collections.publish(
+        if let Some(window) = self.clear_focus.take() {
+            commands.clear_focus(window);
+        }
+        collections.publish(
             commands,
             document,
             "folders",
-            folders
+            asset_tree::folder_tree(&snapshot.assets)
                 .iter()
-                .map(|folder| {
-                    UiCollectionRow::new(&folder.path)
-                        .parent(
-                            (!folder.path.is_empty())
-                                .then(|| asset_tree::asset_parent_folder(&folder.path)),
-                        )
-                        .text(
-                            "name",
-                            if folder.path.is_empty() {
-                                "Assets"
-                            } else {
-                                &folder.name
-                            },
-                        )
-                        .text(
-                            "count",
-                            if folder.asset_count == 0 {
-                                String::new()
-                            } else {
-                                folder.asset_count.to_string()
-                            },
-                        )
+                .map(|node| {
+                    let row = assets::folder_row(node, &snapshot.asset_browser_folder);
+                    UiCollectionRow::new(&row.path)
+                        .text("name", &row.name)
+                        .text("indent", format!("depth-{}", row.depth.clamp(0, 16)))
+                        .text("fill", if row.selected { "selected" } else { "" })
+                        .text("count", count(&row))
                 })
                 .collect(),
         );
-        if let Some(tree) = elements.get("folders") {
-            if changed || self.folder_tree != Some(tree) {
-                for folder in folders.iter().filter(|folder| folder.has_children) {
-                    let key = commands.text_key(&folder.path);
-                    commands.try_set_tree_expanded(tree, key, true);
-                }
-                self.folder_tree = Some(tree);
-            }
-            let key = commands.text_key(&snapshot.asset_browser_folder);
-            commands.set_selected_key(tree, Some(key));
-        }
-        let mut keys = Vec::new();
-        let mut records =
+        let list = view.is_list();
+        // A search lists matching assets alone; otherwise the folder's own
+        // subfolders lead, as Slint's content pane shows them.
+        let folders = if view.filter.trim().is_empty() {
             assets::child_folder_nodes(&snapshot.assets, &snapshot.asset_browser_folder)
-                .into_iter()
-                .map(|folder| {
-                    let key = format!("folder:{}", folder.path);
-                    keys.push(key.clone());
-                    UiCollectionRow::new(key)
-                        .text("name", folder.name)
-                        .text("class", "folder")
-                        .text("icon", "folder")
-                })
-                .collect::<Vec<_>>();
+        } else {
+            Vec::new()
+        };
+        let mut keys = Vec::new();
+        let mut records = folders
+            .iter()
+            .map(|node| {
+                let row = assets::folder_row(node, "");
+                let key = format!("folder:{}", row.path);
+                keys.push(key.clone());
+                let count = count(&row);
+                let tooltip = if count.is_empty() { "Folder" } else { &count };
+                UiCollectionRow::new(key)
+                    .text("name", &row.name)
+                    .text("class", "folder")
+                    .text("icon", "folder")
+                    .text("kind", "Folder")
+                    .text("state", &count)
+                    .text("path", &row.path)
+                    .text("tooltip", if list { "" } else { tooltip })
+                    .text("list-tooltip", "")
+            })
+            .collect::<Vec<_>>();
         records.extend(
             assets::filtered_assets_in_folder(
                 &snapshot.assets,
@@ -280,22 +302,12 @@ impl AssetBrowser {
             .map(|asset| {
                 let key = format!("asset:{}", asset.id);
                 keys.push(key.clone());
-                UiCollectionRow::new(key)
-                    .text("name", &asset.name)
-                    .text(
-                        "class",
-                        if asset.id == snapshot.selected_asset_id {
-                            "selected"
-                        } else {
-                            ""
-                        },
-                    )
-                    .text("icon", assets::asset_icon(asset))
+                asset_record(key, asset, snapshot, list)
             }),
         );
         let changed = collections.publish(commands, document, "assets", records);
         if let Some(content) = elements.get("assets") {
-            commands.set_class(content, "asset-list", view.is_list());
+            commands.set_class(content, "asset-list", list);
             for key in &keys {
                 for (slot, local) in [
                     ("tile", "asset-entry"),
@@ -313,6 +325,7 @@ impl AssetBrowser {
                 }
             }
         }
+        let zoom = view.zoom();
         self.items.retain(commands, |slot, element, commands| {
             let Some((kind, key)) = slot.split_once(':') else {
                 return false;
@@ -320,36 +333,68 @@ impl AssetBrowser {
             if !keys.iter().any(|known| known == key) {
                 return false;
             }
-            if kind == "image" {
-                return true;
-            }
-            let preview = acacia_editor_theme::ASSET_TILE_PREVIEW * view.zoom();
-            let (width, height) = if kind == "tile" {
-                if view.is_list() {
-                    (
-                        UiLengthPercentage::percent(100.0),
-                        acacia_editor_theme::ROW_HEIGHT,
-                    )
-                } else {
-                    (
-                        UiLengthPercentage::px(acacia_editor_theme::ASSET_TILE_W * view.zoom()),
-                        preview
-                            + 2.0 * acacia_editor_theme::SPACING_TIGHT
-                            + acacia_editor_theme::ASSET_TILE_CAPTION_BLOCK,
-                    )
+            let preview = theme::ASSET_TILE_PREVIEW * zoom;
+            let (width, height) = match (kind, list) {
+                ("image", _) => return true,
+                ("tile", true) => (
+                    UiLengthPercentage::percent(100.0),
+                    theme::ASSET_GRID_ROW_HEIGHT,
+                ),
+                ("tile", false) => (
+                    UiLengthPercentage::px(theme::ASSET_TILE_W * zoom),
+                    preview + 2.0 * theme::SPACING_TIGHT + theme::ASSET_TILE_CAPTION_BLOCK,
+                ),
+                // A list row's folder glyph sits in an icon-sized box, an
+                // asset's in the list thumbnail's.
+                (_, true) => {
+                    let size = if key.starts_with("folder:") {
+                        theme::ICON_SIZE
+                    } else {
+                        theme::ASSET_LIST_THUMB_SIZE
+                    };
+                    (UiLengthPercentage::px(size), size)
                 }
-            } else if view.is_list() {
-                (
-                    UiLengthPercentage::px(acacia_editor_theme::ICON_SIZE),
-                    acacia_editor_theme::ICON_SIZE,
-                )
-            } else {
-                (UiLengthPercentage::percent(100.0), preview)
+                (_, false) => (UiLengthPercentage::percent(100.0), preview),
             };
             style(commands, element, "width", width);
             style(commands, element, "height", UiLengthPercentage::px(height));
             true
         });
+    }
+}
+
+fn asset_record(
+    key: String,
+    asset: &AssetEntry,
+    snapshot: &EditorPanelSnapshot,
+    list: bool,
+) -> UiCollectionRow {
+    let state = assets::asset_state_label(&asset.lifecycle_state);
+    let selected = !snapshot.selected_asset_id.is_empty() && asset.id == snapshot.selected_asset_id;
+    UiCollectionRow::new(key)
+        .text("name", &asset.name)
+        .text("class", if selected { "selected" } else { "" })
+        .text("icon", assets::asset_icon(asset))
+        .text("kind", &asset.kind)
+        .text("state", state)
+        .text("path", &asset.path)
+        .text(
+            "tooltip",
+            if list {
+                String::new()
+            } else {
+                format!("{} ({} / {state})", asset.name, asset.kind)
+            },
+        )
+        .text("list-tooltip", if list { asset.name.as_str() } else { "" })
+}
+
+/// A folder's own asset count, as Slint words it, or nothing for none.
+fn count(row: &FolderRow) -> String {
+    match row.asset_count {
+        count if count <= 0 => String::new(),
+        1 => "1 asset".into(),
+        count => format!("{count} assets"),
     }
 }
 

@@ -8,38 +8,40 @@ use acacia_editor_ui::{
 pub(super) fn project_fixture() -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("preview");
-    let thread = SessionThread::spawn(move || {
-        EditorSession::create_project(&root, None).unwrap();
-        let manifest_path = root.join("acacia.toml");
-        let mut manifest = std::fs::read_to_string(&manifest_path)
-            .unwrap()
-            .parse::<toml_edit::DocumentMut>()
-            .unwrap();
-        manifest["engine"]["packages"]["enabled"]
-            .as_array_mut()
-            .unwrap()
-            .push("acacia-ui");
-        std::fs::write(manifest_path, manifest.to_string()).unwrap();
-        let (_, mut session) = acacia_editor_host::project_init::open_project(&root).unwrap();
-        let (result, path) = session.create_ui_document("Panel");
-        assert!(result.is_success(), "{result:?}");
-        let path = path.unwrap();
-        let asset = session
-            .snapshot()
-            .assets
-            .iter()
-            .find(|asset| asset.path == path)
-            .unwrap()
-            .id
-            .clone();
-        assert!(session.select_asset(&asset).is_success());
-        let (result, _) = session.insert_ui_document_template(&asset, "", "panel");
-        assert!(result.is_success(), "{result:?}");
-        session
-    })
-    .unwrap();
+    let thread = SessionThread::spawn(move || project_session(&root)).unwrap();
     let (app, thread, entity) = fixture_from(thread);
     (temp, app, thread, entity)
+}
+
+/// A project with the UI package enabled and one UI document selected.
+pub(super) fn project_session(root: &std::path::Path) -> EditorSession {
+    EditorSession::create_project(root, None).unwrap();
+    let manifest_path = root.join("acacia.toml");
+    let mut manifest = std::fs::read_to_string(&manifest_path)
+        .unwrap()
+        .parse::<toml_edit::DocumentMut>()
+        .unwrap();
+    manifest["engine"]["packages"]["enabled"]
+        .as_array_mut()
+        .unwrap()
+        .push("acacia-ui");
+    std::fs::write(manifest_path, manifest.to_string()).unwrap();
+    let (_, mut session) = acacia_editor_host::project_init::open_project(root).unwrap();
+    let (result, path) = session.create_ui_document("Panel");
+    assert!(result.is_success(), "{result:?}");
+    let path = path.unwrap();
+    let asset = session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == path)
+        .unwrap()
+        .id
+        .clone();
+    assert!(session.select_asset(&asset).is_success());
+    let (result, _) = session.insert_ui_document_template(&asset, "", "panel");
+    assert!(result.is_success(), "{result:?}");
+    session
 }
 
 pub(super) fn show(app: &mut App, old: &str, panel: &str) {
@@ -68,7 +70,7 @@ fn structure_selection_drives_the_inspector_and_preview_modes_use_session_state(
     let row = panel
         .rows
         .iter()
-        .find(|row| row.id != panel.selected_id)
+        .find(|row| !row.id.is_empty() && row.id != panel.selected_id)
         .unwrap();
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
@@ -99,15 +101,28 @@ fn structure_selection_drives_the_inspector_and_preview_modes_use_session_state(
             .element_id,
         row.id
     );
-    let mode = menus::point(&app, entity, "asset-preview-mode", None);
+    // Slint's mode row is four buttons, one per preview mode.
+    let mode = menus::point(&app, entity, "preview-mode-overlay", None);
     click_at(&mut app, mode);
-    viewport::keys(&mut app, &[("Home", true), ("Home", false)]);
-    viewport::keys(&mut app, &[("ArrowDown", true), ("ArrowDown", false)]);
-    viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
     assert_eq!(
         thread.handle().read().snapshot.presentation.ui_preview_mode,
         acacia_editor::presentation::preview::UiDocumentPreviewMode::Overlay
     );
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        for (mode, class) in [("document", ""), ("overlay", "active")] {
+            assert_eq!(
+                acacia_ui::presentation_binding(
+                    document,
+                    acacia_ui_api::UiBindingId::from_name(&format!("preview-mode-{mode}")),
+                )
+                .unwrap(),
+                Some(acacia_ui::UiBindingValue::Text(class.into())),
+                "the active mode's button is marked"
+            );
+        }
+    }
     assert!(app
         .world
         .resource::<EditorSurfaces>()
@@ -134,7 +149,7 @@ fn preview_zoom_keeps_render_resolution_stable_and_resets_for_a_new_asset() {
     let (width, height) = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let reset = document.element_handle("preview-reset").unwrap();
+        let reset = document.element_handle("preview-scale").unwrap();
         assert_eq!(
             acacia_ui::presentation_text(document, reset).unwrap(),
             "112%"
@@ -175,7 +190,7 @@ fn preview_zoom_keeps_render_resolution_stable_and_resets_for_a_new_asset() {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     assert_eq!(
-        acacia_ui::presentation_text(document, document.element_handle("preview-reset").unwrap())
+        acacia_ui::presentation_text(document, document.element_handle("preview-scale").unwrap())
             .unwrap(),
         "100%"
     );
@@ -214,7 +229,7 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_window() {
     let scale = |app: &App| {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui::presentation_text(document, document.element_handle("preview-reset").unwrap())
+        acacia_ui::presentation_text(document, document.element_handle("preview-scale").unwrap())
             .unwrap()
     };
     wheel(&mut app, acacia_window::WindowId(9));

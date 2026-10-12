@@ -227,6 +227,68 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
         );
     }
 
+    /// A menu with no room on its side is pushed back inside the window over
+    /// what opened it, never flipped to the other side: one opened at the
+    /// bottom right corner lifts over the pointer, and one asked for on the
+    /// right of an anchor at the right edge overlaps that anchor. A dialog
+    /// still flips, and a menu that says it may flip does.
+    #[test]
+    fn a_menu_without_room_is_clamped_into_the_window_rather_than_flipped() {
+        let (mut world, canvas) = page();
+        let (menu, dialog) = (
+            node_index(&world, canvas, "#menu"),
+            node_index(&world, canvas, "#dialog"),
+        );
+        let side = |side| acacia_ui_api::UiPopupPlacement {
+            side,
+            alignment: acacia_ui_api::UiPopupAlignment::Start,
+            offset: acacia_ui_api::UiLengthPercentage::px(5.0),
+        };
+        let origin = |world: &mut World, node, point, placement, flip: Option<&str>| {
+            {
+                let store = world.resource_mut::<UiDocumentStore>();
+                let state = store.get_mut(canvas).unwrap();
+                state.close_popup(node);
+                if let Some(flip) = flip {
+                    state.set_value_at(node, "popup-flip", flip);
+                }
+                state.open_popup(
+                    node,
+                    crate::UiPopupAnchor::Point(point),
+                    placement,
+                    crate::UiPopupBehavior::menu(),
+                );
+            }
+            settle(world);
+            let store = world.resource::<UiDocumentStore>();
+            store.get(canvas).unwrap().popups.entry(node).unwrap().origin()
+        };
+        let (bottom, right) = (
+            side(acacia_ui_api::UiPopupSide::Bottom),
+            side(acacia_ui_api::UiPopupSide::Right),
+        );
+        assert_eq!(
+            origin(&mut world, menu, [190.0, 90.0], bottom, None),
+            Some([140.0, 70.0]),
+            "the 60x30 menu stays below and is pushed up and left into 200x100"
+        );
+        assert_eq!(
+            origin(&mut world, menu, [190.0, 10.0], right, None),
+            Some([140.0, 10.0]),
+            "a menu asked for on the right overlaps an anchor at the right edge"
+        );
+        assert_eq!(
+            origin(&mut world, dialog, [190.0, 90.0], bottom, None),
+            Some([140.0, 55.0]),
+            "a dialog with room above flips there"
+        );
+        assert_eq!(
+            origin(&mut world, menu, [190.0, 10.0], right, Some("true")),
+            Some([125.0, 10.0]),
+            "a menu that may flip opens on the left"
+        );
+    }
+
     /// An element that keeps its secondary press for itself raises no menu
     /// of the element around it, and the rest of that element still does.
     #[test]

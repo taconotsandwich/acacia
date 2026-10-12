@@ -8,9 +8,7 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{
-    arena_slice, arena_str, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot,
-};
+use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiLengthPercentage, UiPointerButton,
     UiStyleValue, UiStyleValueData,
@@ -26,7 +24,6 @@ pub struct AssetPreview {
     selectable: bool,
     has_image: bool,
     hovered: Option<u64>,
-    window: Option<u64>,
 }
 
 impl AssetPreview {
@@ -50,7 +47,6 @@ impl AssetPreview {
         self.control.last = None;
         self.control.dragged = false;
         self.hovered = None;
-        self.window = None;
     }
 
     pub fn input(
@@ -59,18 +55,12 @@ impl AssetPreview {
         windows: Option<&acacia_window::Windows>,
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
-        if self
-            .window
-            .and_then(|window| frames.get(acacia_window::WindowId(window)))
-            .is_some_and(|frame| frame.focus_lost())
-        {
-            self.cancel();
-            return Some(Ok(()));
-        }
+        // Slint's preview keeps a drag across a focus change and zooms on the
+        // wheel at any time, mid-drag too.
         let window = acacia_window::WindowId(self.hovered?);
         let frame = frames.get(window)?;
         let travel = crate::wheel::travel(frame, windows, window)[1];
-        if frame.focus_lost() || travel == 0.0 || self.control.last.is_some() {
+        if travel == 0.0 {
             return None;
         }
         // Every line up zooms in a step, the way Slint's preview takes a wheel,
@@ -87,32 +77,25 @@ impl AssetPreview {
         if event.authored_id() == "asset-preview-input" {
             if event.kind() == UiActionKind::PointerEnter {
                 self.hovered = Some(event.window());
-                self.window = Some(event.window());
             } else if event.kind() == UiActionKind::PointerExit {
                 self.hovered = None;
-            } else if event.kind() == UiActionKind::PointerDown {
-                self.window = Some(event.window());
             }
         }
-        if event.authored_id() == "asset-preview-mode"
-            && event.kind() == UiActionKind::SelectionChanged
-        {
-            let UiActionPayloadData::Selection(selection) = event.payload()? else {
-                return None;
+        if event.kind() == UiActionKind::Command {
+            let mode = match event.authored_id() {
+                "preview-mode-document" => Some(UiDocumentPreviewMode::Document),
+                "preview-mode-overlay" => Some(UiDocumentPreviewMode::Overlay),
+                "preview-mode-camera2d" => Some(UiDocumentPreviewMode::Camera2D),
+                "preview-mode-world2d" => Some(UiDocumentPreviewMode::World2D),
+                _ => None,
             };
-            let keys = arena_slice(event.arena(), selection.selected_keys)?;
-            let key = arena_str(event.arena(), keys.first()?.text)?;
-            let mode = match key {
-                "document" => UiDocumentPreviewMode::Document,
-                "overlay" => UiDocumentPreviewMode::Overlay,
-                "camera2d" => UiDocumentPreviewMode::Camera2D,
-                "world2d" => UiDocumentPreviewMode::World2D,
-                _ => return Some(Err("Unknown UI preview mode".into())),
-            };
-            session
-                .with_session(move |session| session.presentation_mut().ui_preview_mode = mode)?;
-            session.with_services(|services| services.render().request_asset_preview(3));
-            return Some(Ok(()));
+            if let Some(mode) = mode {
+                session.with_session(move |session| {
+                    session.presentation_mut().ui_preview_mode = mode
+                })?;
+                session.with_services(|services| services.render().request_asset_preview(3));
+                return Some(Ok(()));
+            }
         }
         let transition = if event.kind() == UiActionKind::Command {
             match event.authored_id() {
@@ -205,21 +188,50 @@ impl AssetPreview {
             },
         );
         for (key, value) in [
-            ("preview-label", label.as_str()),
+            // Slint's header names the asset only while it has a preview.
+            (
+                "preview-label",
+                if has_preview { label.as_str() } else { "" },
+            ),
             ("preview-detail", detail.as_str()),
             ("preview-message", message.as_str()),
+            (
+                "preview-empty-message",
+                if detail.is_empty() {
+                    "Select a structured asset to preview."
+                } else {
+                    detail.as_str()
+                },
+            ),
             ("preview-source", source.as_deref().unwrap_or_default()),
-            ("preview-mode", snapshot.presentation.ui_preview_mode.key()),
         ] {
             presentation::text(commands, document, key, value);
         }
+        for mode in [
+            UiDocumentPreviewMode::Document,
+            UiDocumentPreviewMode::Overlay,
+            UiDocumentPreviewMode::Camera2D,
+            UiDocumentPreviewMode::World2D,
+        ] {
+            presentation::text(
+                commands,
+                document,
+                &format!("preview-mode-{}", mode.key()),
+                if snapshot.presentation.ui_preview_mode == mode {
+                    "active"
+                } else {
+                    ""
+                },
+            );
+        }
         for (key, value) in [
             ("preview-ui", self.selectable),
+            ("preview-info", !detail.is_empty() || !message.is_empty()),
             ("preview-image", self.has_image),
             ("preview-source-visible", source.is_some()),
             ("preview-empty", !has_preview),
+            // Zoom In stays enabled, as in Slint; the control caps the scale.
             ("preview-zoom-out", self.control.scale > 1.0),
-            ("preview-zoom-in", self.control.scale < 8.0),
         ] {
             presentation::flag(commands, document, key, value);
         }

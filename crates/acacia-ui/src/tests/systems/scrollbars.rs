@@ -259,6 +259,65 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 }
 
 #[test]
+fn a_menu_open_over_a_bar_takes_the_pointer_from_it() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#viewport { position: absolute; left: 0; top: 0; width: 100px; height: 50px; overflow: scroll; }
+#content { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
+#anchor { position: absolute; left: 60px; top: 0; width: 20px; height: 10px; }
+#menu { position: absolute; left: 0; top: 0; width: 60px; height: 30px; }
+#item { width: 60px; height: 30px; }
+</style></head><body><div id="viewport"><div id="content"></div></div><div id="anchor"></div><div id="menu"><div id="item"></div></div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let menu = node_index(&world, entity, "#menu");
+    let item = node_index(&world, entity, "#item");
+    let anchor = node_index(&world, entity, "#anchor");
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .expect("the canvas is mounted")
+        .open_popup(
+            menu,
+            UiPopupAnchor::Element(anchor),
+            BELOW,
+            crate::popup::UiPopupBehavior::menu(),
+        );
+    settle_documents(&mut world);
+    ui_popup_placement_system(&mut world);
+
+    // The menu covers x 60..120 and y 10..40, over the thumb at x 88..100.
+    pointer_at(&mut world, [94.0, 20.0], &[]);
+    pointer_at(&mut world, [94.0, 20.0], &["LeftButton"]);
+    {
+        let state = canvas(&world, entity);
+        assert!(
+            state.scrollbar_grab.is_none(),
+            "a bar under an open menu is out of reach where the menu covers it"
+        );
+        assert_eq!(
+            state.hovered_node,
+            Some(item),
+            "the pointer is over the menu drawn on top of the bar"
+        );
+        assert!(
+            state.popups.is_open(menu),
+            "a press on the menu is no press away from it"
+        );
+    }
+    pointer_at(&mut world, [94.0, 20.0], &[]);
+    wheel_at(&mut world, [94.0, 20.0], [0.0, -10.0]);
+    assert_eq!(
+        offset_of(&world, entity, "#viewport"),
+        [0.0, 0.0],
+        "a wheel over the menu does not reach the bar beneath it"
+    );
+
+    // Beside the menu the bar is still there to be wheeled.
+    wheel_at(&mut world, [94.0, 45.0], [0.0, -10.0]);
+    assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 10.0]);
+}
+
+#[test]
 fn pressing_the_track_pages_toward_the_press() {
     let (mut world, entity) = bar_canvas("", HALF_ON_SCREEN);
     let viewport = node_index(&world, entity, "#viewport");

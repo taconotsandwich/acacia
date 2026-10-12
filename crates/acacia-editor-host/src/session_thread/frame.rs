@@ -1,7 +1,9 @@
+use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_editor::dock::{controller::WindowMenuEntry, solve::Layout};
 use acacia_editor::state::EditorPanelSnapshot;
+use image::RgbaImage;
 
 use crate::{
     managed_editor::presentation::EditorDeclarationSnapshot,
@@ -23,7 +25,7 @@ pub struct SessionFrame {
     pub viewport_view: (ViewportViewMode, bool),
     pub declarations: EditorDeclarationSnapshot,
     pub world_frame: Option<ViewportReadbackFrame>,
-    pub asset_preview_frame: Option<ViewportReadbackFrame>,
+    pub asset_preview: Option<AssetPreviewPicture>,
     pub game_view_frame: Option<ViewportReadbackFrame>,
     pub profiler: Option<ProfilerPanelUpdate>,
     pub is_building: bool,
@@ -46,9 +48,7 @@ impl SessionFrame {
     /// the frontend never took it. An image only has to be drawn: the panels
     /// around it show nothing new.
     pub(super) fn carries_images(&self) -> bool {
-        self.world_frame.is_some()
-            || self.asset_preview_frame.is_some()
-            || self.game_view_frame.is_some()
+        self.world_frame.is_some() || self.asset_preview.is_some() || self.game_view_frame.is_some()
     }
 
     /// Fold in a frame the frontend has not taken yet: this frame's state
@@ -56,13 +56,20 @@ impl SessionFrame {
     pub(super) fn absorb(self, older: Self) -> Self {
         Self {
             world_frame: self.world_frame.or(older.world_frame),
-            asset_preview_frame: self.asset_preview_frame.or(older.asset_preview_frame),
+            asset_preview: self.asset_preview.or(older.asset_preview),
             game_view_frame: self.game_view_frame.or(older.game_view_frame),
             profiler: self.profiler.or(older.profiler),
             rebuild_prompt: self.rebuild_prompt.or(older.rebuild_prompt),
             ..self
         }
     }
+}
+
+/// What the Asset Preview shows: a frame its renderer drew, or an image asset
+/// decoded from its file, which no renderer draws.
+pub enum AssetPreviewPicture {
+    Rendered(ViewportReadbackFrame),
+    Image(Arc<RgbaImage>),
 }
 
 /// One session tick: the frame it made, and whether background work changed
@@ -196,13 +203,20 @@ impl SessionState {
         }
         services.session().borrow_mut().publish_snapshot();
         let surfaces = render.surfaces;
+        let asset_preview = match (surfaces.asset_preview_frame, surfaces.asset_preview_image) {
+            (Some(frame), _) => Some(AssetPreviewPicture::Rendered(frame)),
+            (None, Some(asset)) => thumbnails
+                .image_preview_for(&asset, &published.project_path)
+                .map(AssetPreviewPicture::Image),
+            (None, None) => None,
+        };
         Some(Tick {
             refreshed: !background.refresh_hints.is_empty(),
             frame: SessionFrame {
                 viewport_view: services.render().viewport_view_state(),
                 declarations: EditorDeclarationSnapshot::from_services(services),
                 world_frame: surfaces.world_frame,
-                asset_preview_frame: surfaces.asset_preview_frame,
+                asset_preview,
                 game_view_frame: surfaces.game_view_frame,
                 profiler: render.profiler,
                 is_building: background.is_building,

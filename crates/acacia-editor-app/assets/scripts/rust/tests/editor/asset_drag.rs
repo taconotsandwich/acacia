@@ -255,3 +255,108 @@ fn dragging_an_asset_into_a_reference_field_preserves_the_inspected_node() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// Slint's tile drag lights the hierarchy row under it and nothing over the
+/// viewport, leaves the selection alone, and drops while Play runs.
+#[test]
+fn an_asset_drag_selects_nothing_lights_rows_and_drops_during_play() {
+    let (_temp, mut app, thread, entity, asset, parent) = node_asset_project();
+    thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.clear_selection().is_success());
+            session
+                .install_play_backend(super::transport::Backend::default())
+                .unwrap();
+            assert!(session.enter_play_mode().unwrap().is_success());
+        })
+        .unwrap();
+    settle(&mut app);
+    let before = thread.handle().read().snapshot;
+    assert!(before.play_session_state.is_active());
+    assert_ne!(before.selected_asset_id, asset);
+    let source = point(
+        &app,
+        entity,
+        "assets",
+        &format!("asset:{asset}"),
+        "asset-entry",
+    );
+    let viewport = menus::point(&app, entity, "world-input", None);
+    carry(&mut app, source, viewport);
+    let world = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let input = document.element_handle("world-input").unwrap();
+        document
+            .view()
+            .classes(document.resolve(input).unwrap())
+            .to_vec()
+    };
+    assert!(!world.iter().any(|class| class == "asset-drop-hover"));
+    let row = point(&app, entity, "hierarchy", &parent, "hierarchy-row");
+    pointer_frame(&mut app, row, true);
+    settle(&mut app);
+    assert!(super::tree_drag::lit_in(
+        &app,
+        entity,
+        "hierarchy",
+        "hierarchy-row",
+        &parent
+    ));
+    assert_ne!(thread.handle().read().snapshot.selected_asset_id, asset);
+    pointer_frame(&mut app, row, false);
+    settle(&mut app);
+    let after = thread.handle().read().snapshot;
+    assert_eq!(after.nodes.len(), before.nodes.len() + 1);
+    assert_ne!(after.selected_asset_id, asset);
+    assert!(!super::tree_drag::lit_in(
+        &app,
+        entity,
+        "hierarchy",
+        "hierarchy-row",
+        &parent
+    ));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// A drop the world refuses logs Slint's warning, from the "world" source.
+#[test]
+fn a_refused_asset_drop_logs_a_world_warning() {
+    // The viewport places a drop through the render services.
+    let temp = tempfile::tempdir().unwrap();
+    let session = asset_preview::project_session(&temp.path().join("preview"));
+    let (mut app, thread, entity) = service_fixture_with(session);
+    let snapshot = thread.handle().read().snapshot;
+    let asset = snapshot.selected_asset_id.clone();
+    let node = snapshot.nodes[0].id.clone();
+    for target in ["hierarchy", "viewport"] {
+        let source = point(
+            &app,
+            entity,
+            "assets",
+            &format!("asset:{asset}"),
+            "asset-entry",
+        );
+        let end = if target == "hierarchy" {
+            point(&app, entity, "hierarchy", &node, "hierarchy-row")
+        } else {
+            menus::point(&app, entity, "world-input", None)
+        };
+        carry(&mut app, source, end);
+        pointer_frame(&mut app, end, false);
+        settle(&mut app);
+        let after = thread.handle().read().snapshot;
+        let entry = after.console_entries.last().cloned().unwrap();
+        assert_eq!(entry.level, acacia_editor::state::ConsoleLevel::Warn);
+        assert_eq!(
+            entry.message,
+            format!("Only node or model assets can be dropped into the {target}.")
+        );
+        assert_eq!(entry.source, "world");
+        assert_eq!(after.nodes, snapshot.nodes);
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

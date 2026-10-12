@@ -292,6 +292,71 @@ fn inspector_draft_cannot_edit_a_new_selection() {
     thread.stop().unwrap();
 }
 
+/// Slint parks text focus once the inspector's target changes
+/// (`surface_sync.rs:19, 50, 86`): the focused field blurs and its unsaved
+/// edit is dropped, never committed to either target.
+#[test]
+fn a_new_inspector_target_blurs_the_field_and_drops_its_edit() {
+    let (mut app, thread, entity) = fixture();
+    thread
+        .handle()
+        .with_session(|session| {
+            session.new_world(None);
+            session.create_node();
+        })
+        .unwrap();
+    settle(&mut app);
+    let original = fields::panel(&thread).target;
+    let name = menus::point(&app, entity, "inspector-name", None);
+    click_at(&mut app, name);
+    let (field, source) = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let field = document.element_handle("inspector-name").unwrap();
+        let node = document.resolve(field).unwrap();
+        assert_eq!(
+            document.focused_node,
+            Some(node),
+            "a click focuses the name"
+        );
+        (field, acacia_ui::UiActionSource::new(document, node))
+    };
+    text_input(&mut app, true);
+    type_field(&mut app, entity, &source, "Parked");
+    thread
+        .handle()
+        .command(|session| session.create_node())
+        .unwrap();
+    settle(&mut app);
+    // The park clears focus through the engine, which publishes the blur.
+    text_input(&mut app, false);
+    settle(&mut app);
+    let target = fields::panel(&thread).target;
+    assert_ne!(target.id, original.id);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        assert_eq!(document.focused_node, None, "the field blurs");
+        assert_eq!(
+            acacia_ui::presentation_text(document, field).unwrap(),
+            target.name
+        );
+    }
+    let snapshot = thread.handle().read().snapshot;
+    assert!(
+        snapshot.nodes.iter().all(|node| node.name != "Parked"),
+        "the edit commits to neither node"
+    );
+    assert!(snapshot
+        .presentation
+        .inspector
+        .field_feedback
+        .message
+        .is_empty());
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 #[path = "editor/dock.rs"]
 mod dock;
 #[path = "editor/dock_gestures.rs"]

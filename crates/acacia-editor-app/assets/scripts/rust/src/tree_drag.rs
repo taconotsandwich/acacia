@@ -3,10 +3,9 @@ use acacia_editor::{
     state::{DropPosition, EditorPanelSnapshot},
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui::script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_ui_api::{
-    UiActionKind, UiActionModifiers, UiActionPayloadData, UiDocumentInstanceId, UiElementId,
-    UiLengthPercentage, UiPointerButton, UiStyleValue, UiStyleValueData,
+    UiActionKind, UiActionModifiers, UiActionPayloadData, UiElementId, UiPointerButton,
 };
 use acacia_ui_controls::{
     pointer::{Effect, Event, Phase, PointerGesture, Policy},
@@ -14,7 +13,7 @@ use acacia_ui_controls::{
 };
 use acacia_window::{WindowId, WindowInputFrames};
 
-use crate::{actions, elements::Elements, presentation};
+use crate::{actions, asset_structure, elements::Elements};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tree {
@@ -39,15 +38,13 @@ impl Tree {
 
     /// Whether rows of this tree may be dragged. Slint's trees drag while Play
     /// runs too: only a filter, or a structure the editor cannot author, stops
-    /// them.
+    /// them (`asset_structure.slint:277`).
     fn enabled(self, snapshot: &EditorPanelSnapshot) -> bool {
         match self {
             Self::Hierarchy => snapshot.presentation.hierarchy.filter.is_empty(),
             Self::Structure => {
-                let panel = AssetStructurePanel::from_snapshot(snapshot);
                 snapshot.presentation.asset_structure.filter.is_empty()
-                    && panel.authorable
-                    && panel.rows.iter().all(|row| !row.id.is_empty())
+                    && AssetStructurePanel::from_snapshot(snapshot).authorable
             }
         }
     }
@@ -55,7 +52,7 @@ impl Tree {
     fn count(self, snapshot: &EditorPanelSnapshot) -> usize {
         match self {
             Self::Hierarchy => hierarchy::world_hierarchy_rows(snapshot).len(),
-            Self::Structure => AssetStructurePanel::from_snapshot(snapshot).rows.len(),
+            Self::Structure => asset_structure::rows(snapshot).1.len(),
         }
     }
 }
@@ -74,7 +71,6 @@ pub struct TreeDrag {
     gesture: PointerGesture,
     capture: Option<Capture>,
     target: Option<TreeDropTarget>,
-    cue: Option<[f32; 4]>,
 }
 
 impl TreeDrag {
@@ -84,7 +80,6 @@ impl TreeDrag {
         };
         self.gesture = PointerGesture::default();
         self.target = None;
-        self.cue = None;
         session.with_session(move |session| match capture.tree {
             Tree::Hierarchy => session.cancel_hierarchy_drag(),
             Tree::Structure => session.cancel_ui_element_drag(),
@@ -124,10 +119,9 @@ impl TreeDrag {
                     .iter()
                     .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
         });
-        // A hierarchy press outlives a filter that forbids dragging, because
-        // its release still selects the row.
-        let disabled = !capture.tree.enabled(&model)
-            && (capture.tree == Tree::Structure || self.gesture.phase == Phase::Dragging);
+        // A press outlives a filter that forbids dragging, because its
+        // release still selects the row.
+        let disabled = !capture.tree.enabled(&model) && self.gesture.phase == Phase::Dragging;
         if hidden
             || cancelled
             || capture.project != model.project_path
@@ -166,7 +160,7 @@ impl TreeDrag {
         if event.kind() == UiActionKind::PointerDown && pointer.button == UiPointerButton::Primary {
             // The disclosure chevron and the inline rename field keep their
             // own presses, as they do in Slint.
-            if event.authored_id() == "hierarchy-disclosure"
+            if event.authored_id().ends_with("-disclosure")
                 || event.authored_id().ends_with("rename-input")
             {
                 return None;
@@ -181,7 +175,7 @@ impl TreeDrag {
                         .is_some_and(|view| Some(view) == elements.get(tree.element()))
                 })?;
             let key = event.item_text_key()?;
-            if key.is_empty() || (tree == Tree::Structure && !tree.enabled(&model)) {
+            if key.is_empty() {
                 return None;
             }
             self.cancel(session);
@@ -206,9 +200,12 @@ impl TreeDrag {
             _ => return None,
         };
         let key = self.gesture.target.clone();
+        // An element without an id cannot move, so its row never drags: Slint
+        // drags it into a failed move (`asset_structure.slint:274, 283`).
         let enabled = capture.tree.enabled(&model)
             && capture.project == model.project_path
-            && capture.document == capture.tree.document(&model);
+            && capture.document == capture.tree.document(&model)
+            && !(capture.tree == Tree::Structure && asset_structure::element(&key).is_empty());
         let effect = self
             .gesture
             .transition(transition, &key, point, enabled, Policy::TREE);
@@ -218,7 +215,9 @@ impl TreeDrag {
             let started = session
                 .with_session(move |session| match tree {
                     Tree::Hierarchy => session.begin_hierarchy_drag(&source),
-                    Tree::Structure => session.begin_ui_element_drag(&source),
+                    Tree::Structure => {
+                        session.begin_ui_element_drag(asset_structure::element(&source))
+                    }
                 })
                 .unwrap_or(false);
             if !started {
@@ -233,8 +232,19 @@ impl TreeDrag {
             let target = self.target;
             self.capture = None;
             self.target = None;
-            self.cue = None;
             let tree = capture.tree;
+            // The structure shows rows the session may not fold away, so a
+            // drop names the row by the session's count.
+            let target = target.and_then(|target| match tree {
+                Tree::Hierarchy => Some(target),
+                Tree::Structure => asset_structure::rows(&model)
+                    .1
+                    .get(target.index)
+                    .map(|shown| TreeDropTarget {
+                        index: shown.core,
+                        zone: target.zone,
+                    }),
+            });
             let Some(target) = target else {
                 self.capture = Some(capture);
                 self.cancel(session);
@@ -263,7 +273,14 @@ impl TreeDrag {
         if matches!(effect, Effect::Click | Effect::Cancel) {
             self.cancel(session);
         }
-        if effect == Effect::Click && capture.tree == Tree::Hierarchy {
+        if effect == Effect::Click && capture.tree == Tree::Structure {
+            // A structure row selects on release, an element without an id
+            // as nothing (`asset_structure.slint:286`).
+            return Some(actions::result(session.command(move |session| {
+                session.select_asset_structure_row(asset_structure::element(&key))
+            })?));
+        }
+        if effect == Effect::Click {
             // A hierarchy row selects on release with the modifiers held then:
             // Control (Command on macOS) toggles the row, Shift takes the range.
             let modifiers = event.modifiers();
@@ -289,7 +306,6 @@ impl TreeDrag {
         elements: &Elements,
     ) {
         self.target = None;
-        self.cue = None;
         let Some(element) = elements
             .get(tree.element())
             .and_then(|element| snapshot.element(element))
@@ -300,15 +316,7 @@ impl TreeDrag {
             return;
         };
         // Slint's row keeps the pointer captured and clamps it to the first or
-        // last row, so a hierarchy drag keeps a target anywhere in the window.
-        if tree == Tree::Structure
-            && (point[0] < rect.x
-                || point[0] > rect.x + rect.width.get()
-                || point[1] < rect.y
-                || point[1] > rect.y + rect.height.get())
-        {
-            return;
-        }
+        // last row, so a drag keeps a target anywhere in the window.
         let Some(target) = tree_drop_target(
             0,
             point[1] - rect.y + element.scroll_y,
@@ -317,46 +325,32 @@ impl TreeDrag {
         ) else {
             return;
         };
-        self.target = Some(target);
-        // Hierarchy rows draw their own drop marks.
-        if tree == Tree::Hierarchy {
+        // Nor does a drop land on one.
+        if tree == Tree::Structure
+            && asset_structure::rows(model)
+                .1
+                .get(target.index)
+                .is_none_or(|shown| shown.row.id.is_empty())
+        {
             return;
         }
-        let y = rect.y + target.index as f32 * 20.0 - element.scroll_y;
-        let (y, height) = match target.zone {
-            TreeDropZone::Before => (y, 2.0),
-            TreeDropZone::Inside => (y, 20.0),
-            TreeDropZone::After => (y + 18.0, 2.0),
-        };
-        self.cue = Some([rect.x, y, rect.width.get(), height]);
+        self.target = Some(target);
     }
 
     /// The hierarchy row a press holds and, once it drags, where it would land.
     pub fn hierarchy_press(&self) -> Option<(&str, Option<TreeDropTarget>)> {
-        self.capture
-            .as_ref()
-            .filter(|capture| capture.tree == Tree::Hierarchy)
-            .map(|_| (self.gesture.target.as_str(), self.target))
+        self.press(Tree::Hierarchy)
     }
 
-    pub fn publish(
-        &self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
-        elements: &Elements,
-    ) {
-        presentation::flag(commands, document, "tree-drop-visible", self.cue.is_some());
-        let (Some(rect), Some(element)) = (self.cue, elements.get("tree-drop")) else {
-            return;
-        };
-        for (property, value) in ["left", "top", "width", "height"].into_iter().zip(rect) {
-            commands.set_style(
-                element,
-                acacia_ui::longhand_id(property).unwrap(),
-                UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
-                    value,
-                ))),
-            );
-        }
+    /// The structure row a press holds and, once it drags, where it would land.
+    pub fn structure_press(&self) -> Option<(&str, Option<TreeDropTarget>)> {
+        self.press(Tree::Structure)
+    }
+
+    fn press(&self, tree: Tree) -> Option<(&str, Option<TreeDropTarget>)> {
+        self.capture
+            .as_ref()
+            .filter(|capture| capture.tree == tree)
+            .map(|_| (self.gesture.target.as_str(), self.target))
     }
 }

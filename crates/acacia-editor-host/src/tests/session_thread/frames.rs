@@ -113,7 +113,7 @@ fn frame() -> SessionFrame {
         viewport_view: (ViewportViewMode::D3, false),
         declarations: Default::default(),
         world_frame: None,
-        asset_preview_frame: None,
+        asset_preview: None,
         game_view_frame: None,
         profiler: None,
         is_building: false,

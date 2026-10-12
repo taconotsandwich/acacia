@@ -61,35 +61,31 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
         );
     }
     let key = action.strip_prefix("asset:")?.to_owned();
-    Some(
-        session
-            .command(move |session| {
-                let creation = match key.as_str() {
-                    "folder" => return session.create_and_select_asset_folder(),
-                    "refresh" => return session.refresh_assets(),
-                    "reimport-stale" => return session.reimport_stale_assets(),
-                    "material" => AssetCreation::Material,
-                    "shader-graph" => AssetCreation::ShaderGraph,
-                    "animation" => AssetCreation::AnimationClip,
-                    "timeline" => AssetCreation::Timeline,
-                    "ui-document" => AssetCreation::UiDocument,
-                    "script" => AssetCreation::Script,
-                    key if key.starts_with("data:") => AssetCreation::Data(&key[5..]),
-                    key if key.starts_with("primitive:") => {
-                        AssetCreation::PrimitiveMesh(&key[10..])
-                    }
-                    _ => {
-                        return acacia_editor::session::EditorCommandResult::failed(
-                            "Unknown asset creation command.",
-                            "assets",
-                            acacia_editor::session::EditorCommandErrorKind::Validation,
-                            Vec::new(),
-                        )
-                    }
-                };
-                session.create_and_select_asset(creation)
-            })
-            .map(crate::actions::result)
-            .unwrap_or_else(|| Err("The editor services are unavailable.".into())),
-    )
+    // Creating an asset imports it, which takes seconds; the window keeps
+    // drawing meanwhile, and the result is reported when it arrives.
+    session.submit(move |session| {
+        let creation = match key.as_str() {
+            "folder" => return session.create_and_select_asset_folder(),
+            "refresh" => return session.refresh_assets(),
+            "reimport-stale" => return session.reimport_stale_assets(),
+            "material" => AssetCreation::Material,
+            "shader-graph" => AssetCreation::ShaderGraph,
+            "animation" => AssetCreation::AnimationClip,
+            "timeline" => AssetCreation::Timeline,
+            "ui-document" => AssetCreation::UiDocument,
+            "script" => AssetCreation::Script,
+            key if key.starts_with("data:") => AssetCreation::Data(&key[5..]),
+            key if key.starts_with("primitive:") => AssetCreation::PrimitiveMesh(&key[10..]),
+            _ => {
+                return acacia_editor::session::EditorCommandResult::failed(
+                    "Unknown asset creation command.",
+                    "assets",
+                    acacia_editor::session::EditorCommandErrorKind::Validation,
+                    Vec::new(),
+                )
+            }
+        };
+        session.create_and_select_asset(creation)
+    });
+    Some(Ok(()))
 }

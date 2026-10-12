@@ -38,12 +38,19 @@ impl Authoring {
             && matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer)) if pointer.button == UiPointerButton::Secondary)
         {
             self.target = None;
-            let element = event.item_text_key().unwrap_or_default().to_owned();
             let snapshot = session.read().snapshot;
             let panel = AssetStructurePanel::from_snapshot(&snapshot);
-            if !panel.authorable || element.starts_with("unidentified:") {
+            if !panel.authorable {
                 return Some(Ok(()));
             }
+            // Slint selects the row's own id, which is empty for a row without
+            // one, as it is for the space below the rows: the menu then acts on
+            // the document's body.
+            let element = event
+                .item_text_key()
+                .filter(|key| !key.starts_with("unidentified:"))
+                .unwrap_or_default()
+                .to_owned();
             let result = session.command({
                 let element = element.clone();
                 move |session| session.select_asset_structure_row(&element)
@@ -115,6 +122,9 @@ impl Authoring {
         })?))
     }
 
+    /// The menu a press on the structure raises. It is disabled, so it does
+    /// not open, while the structure cannot be authored: Slint's rows and
+    /// background show no menu then.
     pub(crate) fn menu(&self, snapshot: &EditorPanelSnapshot) -> acacia_window::WindowMenu {
         use crate::menus::model::item;
         use acacia_window::{WindowMenu, WindowMenuEntry as Entry};
@@ -123,7 +133,6 @@ impl Authoring {
             target.project == snapshot.project_path
                 && target.asset == panel.asset_id
                 && panel.authorable
-                && !snapshot.play_session_state.is_active()
         });
         let editable = valid
             && self
@@ -156,7 +165,7 @@ impl Authoring {
             .collect(),
         );
         add.enabled = valid;
-        WindowMenu::new(
+        let mut menu = WindowMenu::new(
             "structure-menu",
             "Asset Structure",
             vec![
@@ -164,8 +173,11 @@ impl Authoring {
                 Entry::Separator,
                 item("structure-rename", "Rename", editable, None, true),
                 item("structure-duplicate", "Duplicate", editable, None, true),
+                Entry::Separator,
                 item("structure-delete", "Delete", editable, None, true),
             ],
-        )
+        );
+        menu.enabled = panel.authorable;
+        menu
     }
 }

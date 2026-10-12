@@ -173,66 +173,53 @@ fn hierarchy_rename_delete_and_clear_respect_text_focus_and_modals() {
     thread.stop().unwrap();
 }
 
+/// Slint's shortcut scope and Edit menu act on world nodes alone
+/// (`shortcut_scope.slint:87-97`): a structure row takes no key, and the Edit
+/// menu's node items stay off while only an asset element is selected.
 #[test]
-fn structure_edit_menu_keeps_its_target_and_keyboard_edits_use_document_history() {
+fn structure_rows_take_no_keys_and_the_edit_menu_keeps_to_world_nodes() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     asset_preview::show(&mut app, "world-hierarchy", "asset-structure");
     let panel = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);
-    let selected = panel.selected_id;
     let count = panel.rows.len();
-    let row = point(&app, entity, "asset-structure", &selected, false);
+    let target = panel
+        .rows
+        .iter()
+        .rev()
+        .find(|row| !row.id.is_empty())
+        .unwrap()
+        .id
+        .clone();
+    let row = point(&app, entity, "asset-structure", &target, false);
     click_at(&mut app, row);
-    key(&mut app, "F2");
-    assert_eq!(
+    let selection = |thread: &SessionThread| {
         thread
             .handle()
             .read()
             .snapshot
             .presentation
-            .rename
-            .as_ref()
-            .unwrap()
-            .target,
-        selected
-    );
-    key(&mut app, "Escape");
-    click_at(&mut app, row);
-    let menu = menus::point(&app, entity, "menu-edit-open", None);
-    click_at(&mut app, menu);
-    let duplicate = menus::point(&app, entity, "menu-edit", Some("duplicate"));
-    click_at(&mut app, duplicate);
-    let panel = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);
-    assert_eq!(panel.rows.len(), count + 1);
-    assert_ne!(panel.selected_id, selected);
-    let row = point(&app, entity, "asset-structure", &panel.selected_id, false);
-    click_at(&mut app, row);
-    key(&mut app, "Backspace");
+            .structure_selection
+            .element_id
+            .clone()
+    };
+    assert_eq!(selection(&thread), target, "a click selects the element");
+    for name in ["F2", "Delete", "Backspace", "Escape"] {
+        key(&mut app, name);
+    }
+    let snapshot = thread.handle().read().snapshot;
+    assert!(snapshot.presentation.rename.is_none(), "F2 renames nothing");
     assert_eq!(
-        AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot)
-            .rows
-            .len(),
+        AssetStructurePanel::from_snapshot(&snapshot).rows.len(),
         count
     );
-    thread.handle().command(|session| session.undo()).unwrap();
-    thread.handle().command(|session| session.undo()).unwrap();
-    settle(&mut app);
-    assert_eq!(
-        AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot)
-            .rows
-            .len(),
-        count
-    );
-    let row = point(&app, entity, "asset-structure", &selected, false);
-    click_at(&mut app, row);
-    key(&mut app, "Escape");
-    assert!(thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .structure_selection
-        .element_id
-        .is_empty());
+    assert_eq!(selection(&thread), target, "Escape keeps the selection");
+    assert!(snapshot.selected_node_ids.is_empty());
+    for id in ["rename", "duplicate", "delete"] {
+        assert!(
+            !super::menu_items::item(&app, id).unwrap().enabled,
+            "Edit > {id} needs a world node"
+        );
+    }
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
