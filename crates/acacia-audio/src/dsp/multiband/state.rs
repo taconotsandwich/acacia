@@ -1,39 +1,12 @@
+use super::crossover::CrossoverState;
 use super::*;
-use crate::dsp::biquad::FilterState;
-
-#[derive(serde::Serialize, serde::Deserialize)]
-struct CrossoverState<S> {
-    low: [FilterState<S>; 2],
-    high: [FilterState<S>; 2],
-}
-
-impl Crossover {
-    fn snapshot_state(&self) -> CrossoverState<&[[f32; 2]]> {
-        CrossoverState {
-            low: self.low.each_ref().map(LowPass::snapshot_state),
-            high: self.high.each_ref().map(HighPass::snapshot_state),
-        }
-    }
-
-    fn from_snapshot_state(saved: CrossoverState<Vec<[f32; 2]>>) -> Result<Self, DspSnapshotError> {
-        let [low_a, low_b] = saved.low;
-        let [high_a, high_b] = saved.high;
-        Ok(Self {
-            low: [
-                LowPass::from_snapshot_state(low_a)?,
-                LowPass::from_snapshot_state(low_b)?,
-            ],
-            high: [
-                HighPass::from_snapshot_state(high_a)?,
-                HighPass::from_snapshot_state(high_b)?,
-            ],
-        })
-    }
-}
 
 #[derive(serde::Serialize)]
 struct MultibandState<S, B> {
     values: [f32; 24],
+    effective: [f32; 24],
+    ramp_remaining: usize,
+    started: bool,
     sample_rate: u32,
     channels: usize,
     lookahead: lookahead::State<B>,
@@ -47,6 +20,9 @@ impl MultibandDynamics {
     pub(super) fn snapshot_state(&self) -> impl serde::Serialize + '_ {
         MultibandState {
             values: self.values,
+            effective: self.effective,
+            ramp_remaining: self.ramp_remaining,
+            started: self.started,
             sample_rate: self.sample_rate,
             channels: self.channels,
             lookahead: self.lookahead.state(),
@@ -64,13 +40,19 @@ impl MultibandDynamics {
     pub(super) fn restore_state(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
         let mut reader = snapshot::Reader::new(self.kind(), input)?;
         let values: [f32; 24] = reader.read()?;
+        let effective = reader.read()?;
+        let ramp_remaining = reader.read()?;
+        let started = reader.read()?;
         let sample_rate = reader.read()?;
         let channels = reader.read()?;
         let lookahead =
             self.lookahead
                 .read_state(&mut reader, values[Self::LOOKAHEAD_MS], sample_rate)?;
-        let saved = MultibandState::<Vec<[f32; 2]>, _> {
+        let saved = MultibandState::<Vec<[f32; 6]>, _> {
             values,
+            effective,
+            ramp_remaining,
+            started,
             sample_rate,
             channels,
             lookahead,
@@ -81,6 +63,11 @@ impl MultibandDynamics {
         };
         reader.finish()?;
         if !snapshot::parameters(&saved.values, Self::PARAMS)
+            || !snapshot::parameters(&saved.effective, Self::PARAMS)
+            || saved.ramp_remaining > super::super::frames_for_ms(5.0, saved.sample_rate).max(1)
+            || (saved.ramp_remaining > 0 && !saved.started)
+            || saved.effective[Self::LOOKAHEAD_MS] != saved.values[Self::LOOKAHEAD_MS]
+            || (saved.ramp_remaining == 0 && saved.effective != saved.values)
             || !saved
                 .envelopes
                 .iter()
@@ -99,6 +86,9 @@ impl MultibandDynamics {
         let low_phase = Crossover::from_snapshot_state(low_phase)?;
         self.lookahead.restore(saved.lookahead);
         self.values = saved.values;
+        self.effective = saved.effective;
+        self.ramp_remaining = saved.ramp_remaining;
+        self.started = saved.started;
         self.sample_rate = saved.sample_rate;
         self.channels = saved.channels;
         self.lower = lower;

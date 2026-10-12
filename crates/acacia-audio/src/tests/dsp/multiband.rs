@@ -176,6 +176,7 @@ fn requested_values_stay_queryable_when_crossovers_or_thresholds_cross() {
     effect.set_param(MultibandDynamics::LOW_LOWER_RATIO, (2.0).into());
     effect.set_param(MultibandDynamics::LOW_ATTACK_MS, (0.0).into());
     effect.set_param(MultibandDynamics::LOW_RELEASE_MS, (0.0).into());
+    effect.reset();
     assert!((gain_to_db(effect.band_gain(0, &[db_to_gain(-50.0)])) - 5.0).abs() < 0.001);
     assert_eq!(
         effect
