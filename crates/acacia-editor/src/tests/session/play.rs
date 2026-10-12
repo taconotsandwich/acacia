@@ -130,7 +130,7 @@ fn installing_a_backend_cannot_replace_the_running_backend() {
 fn settings_edits_report_next_play_only_when_changed_during_active_play() {
     let temp = tempfile::tempdir().unwrap();
     let (mut session, _) =
-        EditorSession::create_project(&temp.path().join("settings-project"), None).unwrap();
+        EditorSession::create_project(temp.path().join("settings-project"), None).unwrap();
     session.set_settings_categories(super::player_settings_categories());
     let notices = |session: &EditorSession| {
         session

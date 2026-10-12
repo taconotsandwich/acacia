@@ -95,12 +95,12 @@ fn ui_style_fact_section_row(facts: &UiStyleFacts) -> InspectorRow {
     let mut row = blank_inspector_row("ui-authoring-section");
     row.group = String::from("UI Style");
     row.name = String::from("Style Rules");
-    row.value = String::from(format!(
+    row.value = format!(
         "{} conditional, {} states, {} animations",
         facts.conditions.len(),
         facts.states.len(),
         facts.animations.len()
-    ));
+    );
     row
 }
 

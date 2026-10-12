@@ -411,31 +411,30 @@ impl Inspector {
             ));
             return Some(Ok(()));
         }
-        if matches!(event.kind(), UiActionKind::Blur | UiActionKind::Submit) {
-            if self
+        if matches!(event.kind(), UiActionKind::Blur | UiActionKind::Submit)
+            && self
                 .draft
                 .as_ref()
                 .is_some_and(|(source, _)| *source == event.source())
-            {
-                let (source, mut draft) = self.draft.take().unwrap();
-                let effect = draft.transition(if event.kind() == UiActionKind::Submit {
-                    FieldEvent::Accept
-                } else {
-                    FieldEvent::Blur
-                });
-                if let Some(value) = effect.replacement {
-                    self.replacements.push((source, value));
-                }
-                if effect.commit {
-                    let bound = draft.bound.clone();
-                    let result = commit(session, draft);
-                    if result.is_err() {
-                        self.replacements.push((source, bound));
-                    }
-                    return Some(result);
-                }
-                return Some(Ok(()));
+        {
+            let (source, mut draft) = self.draft.take().unwrap();
+            let effect = draft.transition(if event.kind() == UiActionKind::Submit {
+                FieldEvent::Accept
+            } else {
+                FieldEvent::Blur
+            });
+            if let Some(value) = effect.replacement {
+                self.replacements.push((source, value));
             }
+            if effect.commit {
+                let bound = draft.bound.clone();
+                let result = commit(session, draft);
+                if result.is_err() {
+                    self.replacements.push((source, bound));
+                }
+                return Some(result);
+            }
+            return Some(Ok(()));
         }
         // Escape restores an edited value and always leaves the field, as
         // Slint's FlatField cancels and then clears its focus.

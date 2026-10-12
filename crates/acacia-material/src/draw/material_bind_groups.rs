@@ -190,8 +190,8 @@ impl MaterialBindGroupStore {
                 Self::collect_live_pipeline_textures(material_store, authored_store);
             let stale_textures: Vec<MaterialTextureKey> = self
                 .textures
-                .iter()
-                .filter_map(|(key, _)| (!live_textures.contains(key)).then_some(*key))
+                .keys()
+                .filter_map(|key| (!live_textures.contains(key)).then_some(*key))
                 .collect();
             for key in stale_textures {
                 if let Some(entry) = self.textures.remove(&key) {

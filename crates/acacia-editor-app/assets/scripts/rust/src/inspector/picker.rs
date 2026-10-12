@@ -23,6 +23,7 @@ use crate::{
 };
 
 #[derive(Clone)]
+#[allow(clippy::large_enum_variant)]
 enum Target {
     Field(InspectorRow),
     Components,

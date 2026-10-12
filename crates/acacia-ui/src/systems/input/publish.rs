@@ -67,6 +67,7 @@ pub(super) fn keyboard_target(
     .then_some((target, press.modifiers))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn invoke_pointer(
     state: &mut MountedUiInstance,
     stream: Option<&mut UiActionStream>,

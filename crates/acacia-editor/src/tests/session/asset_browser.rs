@@ -5,7 +5,7 @@ use crate::session::AssetCreation;
 fn create_gesture_reveals_selects_and_preserves_the_previous_asset() {
     let temp = tempfile::tempdir().unwrap();
     let (mut session, _) =
-        EditorSession::create_project(&temp.path().join("project"), None).unwrap();
+        EditorSession::create_project(temp.path().join("project"), None).unwrap();
     enable_test_engine_package(&temp.path().join("project"), "acacia-script-cs");
     session.reload_package_refresh_state().unwrap();
     let first = session.create_and_select_asset(AssetCreation::Script);

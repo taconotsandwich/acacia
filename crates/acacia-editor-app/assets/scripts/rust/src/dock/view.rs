@@ -217,6 +217,7 @@ impl DockView {
         true
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
         commands: &mut UiPresentationCommands,

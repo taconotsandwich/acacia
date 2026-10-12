@@ -254,7 +254,7 @@ impl Graph {
                 UiCollectionRow::new("preview")
                     .text(
                         "path",
-                        &acacia_editor_host::graph_projection::graph_wire_segment(start, end),
+                        acacia_editor_host::graph_projection::graph_wire_segment(start, end),
                     )
                     .number("stroke", 2.0),
             );
@@ -282,7 +282,7 @@ impl Graph {
                 UiCollectionRow::new(index.to_string())
                     .text(
                         "path",
-                        &format!("M {} {} L {} {}", start[0], start[1], end[0], end[1]),
+                        format!("M {} {} L {} {}", start[0], start[1], end[0], end[1]),
                     )
                     .number("stroke", 1.0 / panel.zoom as f64),
             );

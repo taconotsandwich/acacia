@@ -28,21 +28,11 @@ impl Default for LogView {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct LogPanel {
     pub options: LogOptions,
     pub rows: Vec<LogRow>,
     pub selected: Option<LogRow>,
-}
-
-impl Default for LogPanel {
-    fn default() -> Self {
-        Self {
-            options: LogOptions::default(),
-            rows: Vec::new(),
-            selected: None,
-        }
-    }
 }
 
 impl LogView {

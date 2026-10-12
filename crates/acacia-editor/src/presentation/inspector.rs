@@ -181,22 +181,22 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
         }
         "asset" => {
             raw_value = String::from(field.value.as_str());
-            value = String::from(resolve_reference_label(
+            value = resolve_reference_label(
                 &field.value,
                 options
                     .assets
                     .iter()
                     .map(|asset| (asset.id.as_str(), asset)),
                 asset_object_label,
-            ));
+            );
         }
         "node" => {
             raw_value = String::from(field.value.as_str());
-            value = String::from(resolve_reference_label(
+            value = resolve_reference_label(
                 &field.value,
                 options.nodes.iter().map(|node| (node.id.as_str(), node)),
                 entity_label,
-            ));
+            );
         }
         "flags" => {
             // A layer-mask row carries the raw mask in `value` and its 32 layer
@@ -204,11 +204,8 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
             // the checklist popup can decode which bits are set) and show the
             // decoded summary in `value`.
             let mask = field.value.trim().parse::<u32>().unwrap_or(0);
-            raw_value = String::from(mask.to_string());
-            value = String::from(crate::state::format_layer_mask_summary(
-                mask,
-                &field.enum_variants,
-            ));
+            raw_value = mask.to_string();
+            value = crate::state::format_layer_mask_summary(mask, &field.enum_variants);
         }
         _ => {}
     }
@@ -224,7 +221,7 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
             .position(|asset| asset.id == field.value)
         {
             raw_value = String::from(field.value.as_str());
-            value = String::from(asset_object_label(&options.assets[index]));
+            value = asset_object_label(&options.assets[index]);
             editor_kind = "asset".to_string();
         }
     }
@@ -265,7 +262,7 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
         component: String::from(field.component.as_str()),
         editor_kind: String::from(editor_kind.as_str()),
         script: field.is_script,
-        variants: variants,
+        variants,
         option_values: field
             .option_values
             .iter()

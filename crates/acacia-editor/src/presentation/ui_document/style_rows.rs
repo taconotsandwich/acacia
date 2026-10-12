@@ -147,18 +147,16 @@ fn ui_style_property_row(
         | UiEditorControl::Text => "ui-style-text",
     });
     row.group = String::from(group);
-    row.name = String::from(field.label());
+    row.name = field.label();
     row.value = String::from(resolved.map(|style| style.value.as_str()).unwrap_or(""));
     row.editable = resolved.is_some() || add_selector.is_some();
     row.field_key = String::from(field.css_name());
     row.component = String::from(selected.id.as_str());
     row.raw_value = String::from(asset.id.as_str());
-    row.value_y = String::from(
-        resolved
-            .map(ui_style_source_label)
-            .or_else(|| add_selector.map(|selector| format!("New rule {selector}")))
-            .unwrap_or_else(|| "Needs id".to_string()),
-    );
+    row.value_y = resolved
+        .map(ui_style_source_label)
+        .or_else(|| add_selector.map(|selector| format!("New rule {selector}")))
+        .unwrap_or_else(|| "Needs id".to_string());
     match field.control() {
         UiEditorControl::Keyword => {
             let keywords = field.keywords();

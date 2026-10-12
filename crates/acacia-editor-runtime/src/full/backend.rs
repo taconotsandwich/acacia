@@ -173,7 +173,7 @@ impl RuntimePlayBackend {
             }
             Self::apply_project_engine_packages(&mut app, project_root)?;
             acacia_loader::development::mount_project_imports(
-                &mut app.world.resource_mut::<acacia_loader::AssetServer>(),
+                app.world.resource_mut::<acacia_loader::AssetServer>(),
                 std::sync::Arc::new(
                     acacia_asset::ProjectImportStore::open(project_root).map_err(|error| {
                         PlayError::backend(format!("failed to open Play imports: {error}"))

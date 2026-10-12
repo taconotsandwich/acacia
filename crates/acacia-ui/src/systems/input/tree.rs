@@ -7,9 +7,7 @@ pub(super) enum Navigation {
 }
 
 pub(super) fn disclosure(state: &MountedUiInstance, target: u32, point: [f32; 2]) -> Option<u32> {
-    let Some((view, item)) = state.tree_item(target) else {
-        return None;
-    };
+    let (view, item) = state.tree_item(target)?;
     let projection = state.collections.projection(view).expect("projected tree");
     let root = projection.items[item].root;
     if super::nearest_interactive_control(state.view(), target)

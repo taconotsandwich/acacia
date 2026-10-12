@@ -243,9 +243,9 @@ fn file_branch_row(owner: &str, depth: i32, expanded: bool) -> ReferenceOptionRo
 
 fn asset_leaf_row(asset: &AssetEntry, depth: i32) -> ReferenceOptionRow {
     ReferenceOptionRow {
-        label: String::from(asset_object_label(asset)),
+        label: asset_object_label(asset),
         value: String::from(asset.id.as_str()),
-        path: String::from(asset_tree::asset_parent_folder(&asset.path)),
+        path: asset_tree::asset_parent_folder(&asset.path),
         kind: String::from(asset.kind.as_str()),
         depth,
         is_folder: false,
@@ -256,7 +256,7 @@ fn asset_leaf_row(asset: &AssetEntry, depth: i32) -> ReferenceOptionRow {
 
 fn subasset_leaf_row(asset: &AssetEntry, owner: &str, depth: i32) -> ReferenceOptionRow {
     ReferenceOptionRow {
-        label: String::from(asset_object_label(asset)),
+        label: asset_object_label(asset),
         value: String::from(asset.id.as_str()),
         path: String::from(owner_file_name(owner)),
         kind: String::from(asset.kind.as_str()),
@@ -321,7 +321,7 @@ pub fn folder_row(node: &FolderNode, selected_folder: &str) -> FolderRow {
     };
     FolderRow {
         path: String::from(node.path.as_str()),
-        name: String::from(name),
+        name,
         depth: node.depth,
         asset_count: node.asset_count as i32,
         selected: node.path == selected_folder,

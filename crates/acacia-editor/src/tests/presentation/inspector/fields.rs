@@ -430,9 +430,9 @@ fn reference_type_row_keeps_display_names_and_type_ids_in_exact_parallel_models(
 
     assert_eq!(row.editor_kind.as_str(), "reference-type");
     assert_eq!(row.selected_index, 1);
-    assert_eq!(row.variants.get(0).unwrap().as_str(), "None");
+    assert_eq!(row.variants.first().unwrap().as_str(), "None");
     assert_eq!(row.variants.get(1).unwrap().as_str(), "Game.EnemyTarget");
-    assert_eq!(row.option_values.get(0).unwrap().as_str(), "0");
+    assert_eq!(row.option_values.first().unwrap().as_str(), "0");
     assert_eq!(
         row.option_values.get(1).unwrap().as_str(),
         "12751021375793990662"

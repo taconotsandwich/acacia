@@ -39,7 +39,7 @@ fn node_asset_project() -> (
     String,
 ) {
     let temp = tempfile::tempdir().unwrap();
-    let (mut session, _) = EditorSession::create_project(&temp.path().join("drag"), None).unwrap();
+    let (mut session, _) = EditorSession::create_project(temp.path().join("drag"), None).unwrap();
     assert!(session.create_node().is_success());
     let node = session.snapshot().selected_node_id;
     let (result, path) = session.create_node_asset(&node, "DropNode");

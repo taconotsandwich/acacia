@@ -246,7 +246,7 @@ impl Menus {
         };
         self.current = None;
         let key = key.to_owned();
-        Some(session.with_services(move |services| {
+        session.with_services(move |services| {
             let mut session = services.session().borrow_mut();
             let Some(snapshot) = session
                 .graph_snapshot()
@@ -277,7 +277,7 @@ impl Menus {
                 .render()
                 .refresh_editor(&mut session, &result.refresh_hints);
             crate::actions::result(result)
-        })?)
+        })
     }
 
     pub(super) fn choose(

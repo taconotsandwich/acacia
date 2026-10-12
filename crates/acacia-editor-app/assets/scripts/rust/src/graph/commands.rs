@@ -74,7 +74,7 @@ impl Graph {
             .into_iter()
             .find(|name| action == UiActionId::from_name(name))?;
         let center = [self.bounds[2] / 2.0, self.bounds[3] / 2.0];
-        Some(session.with_services(move |services| {
+        session.with_services(move |services| {
             let mut session = services.session().borrow_mut();
             let result = match name {
                 "copy" => session.copy_graph_selection(),
@@ -94,6 +94,6 @@ impl Graph {
                 .render()
                 .refresh_editor(&mut session, &result.refresh_hints);
             crate::actions::result(result)
-        })?)
+        })
     }
 }

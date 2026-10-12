@@ -137,7 +137,7 @@ fn component_sources_are_declared_inputs_and_reimported_into_the_document() {
     )
     .unwrap();
     let analysis = UIDocumentImporter.analyze(&request).unwrap();
-    assert_eq!(analysis.source_inputs(), [component.clone()]);
+    assert_eq!(analysis.source_inputs(), std::slice::from_ref(&component));
     analysis.validate_for(&request).unwrap();
     let context = make_ctx(&root.join("cache"), &source);
     let imported_text = || {

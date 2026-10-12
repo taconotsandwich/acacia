@@ -78,7 +78,7 @@ pub fn phase_rows(detail: &FrameDetail) -> Vec<PhaseRow> {
         .iter()
         .map(|(name, us)| PhaseRow {
             name: String::from(name),
-            ms_text: String::from(fmt_ms(us)),
+            ms_text: fmt_ms(us),
             frac: (us / max_us).clamp(0.0, 1.0) as f32,
         })
         .collect()
@@ -102,7 +102,7 @@ pub fn system_rows(detail: &FrameDetail) -> Vec<SystemRow> {
         .map(|s| SystemRow {
             name: String::from(s.name.as_str()),
             phase: String::from(s.phase.as_str()),
-            ms_text: String::from(fmt_ms(s.duration_us)),
+            ms_text: fmt_ms(s.duration_us),
             frac: (s.duration_us / max_us).clamp(0.0, 1.0) as f32,
         })
         .collect()
@@ -116,7 +116,7 @@ pub fn span_rows(detail: &FrameDetail) -> Vec<SpanRow> {
         .map(|s| SpanRow {
             name: String::from(s.name.as_str()),
             depth: s.depth as i32,
-            ms_text: String::from(fmt_ms(s.duration_us)),
+            ms_text: fmt_ms(s.duration_us),
         })
         .collect()
 }
@@ -128,7 +128,7 @@ pub fn gpu_pass_rows(detail: &FrameDetail) -> Vec<GpuPassRow> {
         .iter()
         .map(|p| GpuPassRow {
             name: String::from(p.name.as_str()),
-            ms_text: String::from(fmt_ms(p.duration_us)),
+            ms_text: fmt_ms(p.duration_us),
         })
         .collect()
 }

@@ -90,6 +90,6 @@ fn every_style_row_carries_its_registry_control() {
             UiEditorControl::Keyword => field.keywords().len(),
             _ => 0,
         };
-        assert_eq!(row.variants.iter().count(), variants);
+        assert_eq!(row.variants.len(), variants);
     }
 }

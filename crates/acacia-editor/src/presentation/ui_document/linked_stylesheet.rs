@@ -69,7 +69,7 @@ pub(super) fn ui_stylesheet_header_row(
     let mut row = blank_inspector_row("none");
     row.group = String::from("Stylesheet");
     row.name = String::from(href);
-    row.value = String::from(format!("{rule_count} rules"));
+    row.value = format!("{rule_count} rules");
     row.raw_value = String::from(asset.id.as_str());
     row.component = String::from(href);
     row
@@ -83,7 +83,7 @@ pub(super) fn ui_stylesheet_field_row(
     value: &str,
 ) -> InspectorRow {
     let mut row = blank_inspector_row("ui-stylesheet-field");
-    row.group = String::from(format!("Stylesheet: {href}"));
+    row.group = format!("Stylesheet: {href}");
     row.name = String::from(name);
     row.value = String::from(value);
     row.editable = true;
@@ -100,7 +100,7 @@ pub(super) fn ui_stylesheet_note_row(
     value: &str,
 ) -> InspectorRow {
     let mut row = blank_inspector_row("none");
-    row.group = String::from(format!("Stylesheet: {href}"));
+    row.group = format!("Stylesheet: {href}");
     row.name = String::from(name);
     row.value = String::from(value);
     row.raw_value = String::from(asset.id.as_str());

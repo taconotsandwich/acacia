@@ -49,6 +49,7 @@ impl Fields {
         changed
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
         commands: &mut UiPresentationCommands,

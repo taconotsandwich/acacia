@@ -97,7 +97,7 @@ pub fn reparent_mark_status(selected_name: &str) -> String {
 /// edits without a dedicated property.
 pub fn project_label(snapshot: &EditorPanelSnapshot) -> String {
     if snapshot.is_project_dirty {
-        String::from(format!("{} *", snapshot.project_name))
+        format!("{} *", snapshot.project_name)
     } else {
         String::from(snapshot.project_name.as_str())
     }

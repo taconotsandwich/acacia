@@ -150,6 +150,6 @@ fn authoring_guides_are_emitted_as_a_transparent_overlay() {
 
     let overlay = renderer.authoring_overlay_frame();
 
-    assert!(overlay.chunks_exact(4).any(|pixel| pixel[3] != 0));
-    assert!(overlay.chunks_exact(4).any(|pixel| pixel[3] == 0));
+    assert!(overlay.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0));
+    assert!(overlay.as_chunks::<4>().0.iter().any(|pixel| pixel[3] == 0));
 }

@@ -35,6 +35,7 @@ pub struct ScriptBuildStart {
     pub worker_started: bool,
 }
 
+#[allow(clippy::large_enum_variant)]
 enum BuildEvent {
     ScriptsBuilt {
         job_id: EditorJobId,

@@ -28,7 +28,7 @@ pub fn node_create_menu_entries(
                 entry.menu_title(),
                 NodeCreateMenuEntry {
                     id: String::from(entry.id.as_str()),
-                    title: String::from(entry.menu_title()),
+                    title: entry.menu_title(),
                     dimension: String::from(entry.dimension.as_str()),
                 },
             )

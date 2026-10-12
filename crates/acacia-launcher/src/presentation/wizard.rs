@@ -159,7 +159,7 @@ fn build_create_package_rows(state: &ProjectWizard) -> Vec<PackageChoiceRow> {
         }
         rows.push(PackageChoiceRow {
             id: String::new(),
-            name: package_group_header(group).into(),
+            name: package_group_header(group),
             description: String::new(),
             domain: String::new(),
             state: String::new(),
@@ -178,10 +178,10 @@ fn build_create_package_rows(state: &ProjectWizard) -> Vec<PackageChoiceRow> {
 
 pub fn package_row(package: &ProjectPackageInfo) -> PackageChoiceRow {
     PackageChoiceRow {
-        id: package.id.clone().into(),
-        name: package.display_name.clone().into(),
-        description: package.description.clone().into(),
-        domain: package.domain.clone().into(),
+        id: package.id.clone(),
+        name: package.display_name.clone(),
+        description: package.description.clone(),
+        domain: package.domain.clone(),
         state: package_state(package).into(),
         action: package_action(package).into(),
         requested: package.requested,

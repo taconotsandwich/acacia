@@ -4,6 +4,7 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 use crate::editor_services::EditorServices;
 use crate::render_coordinator::tick::EditorSurfaceMetrics;
 
+#[allow(clippy::large_enum_variant)]
 pub(super) enum SessionState {
     Session(EditorSession),
     Live {

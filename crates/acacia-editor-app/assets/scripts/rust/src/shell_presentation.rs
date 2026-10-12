@@ -40,7 +40,7 @@ impl EditorShell {
         if self.document != Some((document, generation)) {
             self.tree_input = tree_input::TreeInput::default();
             changed |= self.graph.cancel(session);
-            changed |= self.assets.cancel(&session);
+            changed |= self.assets.cancel(session);
             changed |= self.animation.cancel(session);
             self.notifications
                 .report(cx.elapsed(), self.timeline.cancel(session));

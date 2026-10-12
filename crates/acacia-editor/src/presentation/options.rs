@@ -66,7 +66,7 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
             // caption, so re-printing it here (plus the raw internal
             // DescriptorKey, e.g. "acacia.render3d.PointLight3D") was pure
             // redundant noise (dogfood finding E13).
-            path: String::from(component_category_label(&descriptor.category)),
+            path: component_category_label(&descriptor.category),
             kind: String::from("Component"),
             value: String::from(descriptor.name.as_str()),
         })
@@ -321,7 +321,7 @@ fn node_matches_component_type(node: &Node, filter: &NodeComponentFilter<'_>) ->
 /// A single selectable node leaf row in the node picker.
 fn node_leaf_row(node: &Node, depth: i32) -> ReferenceOptionRow {
     ReferenceOptionRow {
-        label: String::from(entity_label(node)),
+        label: entity_label(node),
         value: String::from(node.id.as_str()),
         path: String::new(),
         kind: String::new(),
