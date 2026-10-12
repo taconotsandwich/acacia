@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
-use acacia_module_files::{hidden_wiring, included_file, DeclaredModule, ModuleContext};
+use acacia_module_files::{
+    aliases_include, hidden_wiring, included_file, is_include, DeclaredModule, ModuleContext,
+};
 use syn::ext::IdentExt;
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
@@ -161,13 +163,6 @@ fn collect_cfg_constraints(meta: &Meta, activation: CfgExpr, constraints: &mut V
     }
 }
 
-fn is_include(mac: &syn::Macro) -> bool {
-    mac.path
-        .segments
-        .last()
-        .is_some_and(|segment| segment.ident.unraw() == "include")
-}
-
 /// Item macros whose expansion loads no source file: the generated Slint
 /// modules, and `macro_rules` definitions, whose bodies `hidden_wiring`
 /// checks.
@@ -176,15 +171,6 @@ fn allowed_item_macro(mac: &syn::Macro) -> bool {
         path_key(&mac.path).as_str(),
         "slint::include_modules" | "macro_rules"
     )
-}
-
-fn use_tree_aliases_include(tree: &syn::UseTree) -> bool {
-    match tree {
-        syn::UseTree::Path(path) => use_tree_aliases_include(&path.tree),
-        syn::UseTree::Rename(rename) => rename.ident.unraw() == "include",
-        syn::UseTree::Group(group) => group.items.iter().any(use_tree_aliases_include),
-        syn::UseTree::Name(_) | syn::UseTree::Glob(_) => false,
-    }
 }
 
 fn item_attributes(item: &Item) -> &[Attribute] {
@@ -234,7 +220,7 @@ impl<'ast> Visit<'ast> for FileWalk<'_> {
         }
         if let Item::Use(item) = item {
             assert!(
-                !use_tree_aliases_include(&item.tree),
+                !aliases_include(&item.tree),
                 "{} aliases include!, which production source discovery cannot follow",
                 self.source.display()
             );

@@ -1,7 +1,10 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use acacia_module_files::{hidden_wiring, included_file, is_ident, DeclaredModule, ModuleContext};
+use acacia_module_files::{
+    aliases_include, hidden_wiring, included_file, is_ident, is_include, macro_attributes,
+    DeclaredModule, ModuleContext,
+};
 use syn::ext::IdentExt;
 
 // One `include!` literal (spliced) or `#[path]` literal, resolved in the
@@ -30,6 +33,9 @@ pub(super) enum TestKind {
     // The file a test-only `mod name;` loads.
     FileModule(PathBuf),
     Function,
+    // A macro whose tokens carry a test attribute or a test-only cfg, which
+    // only its expansion places.
+    Macro,
 }
 
 // Where a crate root places a file: its module path from that root.
@@ -191,7 +197,7 @@ impl FileWalk<'_> {
     }
 
     // Records the test `name` unless a test-only module already holds it.
-    fn record_test(&mut self, name: &syn::Ident, kind: TestKind) {
+    fn record_test(&mut self, name: String, kind: TestKind) {
         if self.test_only {
             return;
         }
@@ -199,7 +205,7 @@ impl FileWalk<'_> {
             .modules
             .iter()
             .cloned()
-            .chain([name.unraw().to_string()])
+            .chain([name])
             .collect::<Vec<_>>()
             .join("::");
         self.tree.tests.insert(TestSite {
@@ -251,7 +257,7 @@ impl<'ast> syn::visit::Visit<'ast> for FileWalk<'_> {
         match declaration.module {
             DeclaredModule::Inline(context) => {
                 if test_only {
-                    self.record_test(&item.ident, TestKind::InlineModule);
+                    self.record_test(item.ident.unraw().to_string(), TestKind::InlineModule);
                 }
                 let outer = self.test_only;
                 self.test_only |= test_only;
@@ -266,7 +272,10 @@ impl<'ast> syn::visit::Visit<'ast> for FileWalk<'_> {
             }
             DeclaredModule::File(file, context) => {
                 if test_only {
-                    self.record_test(&item.ident, TestKind::FileModule(file.clone()));
+                    self.record_test(
+                        item.ident.unraw().to_string(),
+                        TestKind::FileModule(file.clone()),
+                    );
                 }
                 self.load(
                     file,
@@ -280,9 +289,15 @@ impl<'ast> syn::visit::Visit<'ast> for FileWalk<'_> {
 
     fn visit_item_fn(&mut self, item: &'ast syn::ItemFn) {
         if item.attrs.iter().any(is_test_attribute) {
-            self.record_test(&item.sig.ident, TestKind::Function);
+            self.record_test(item.sig.ident.unraw().to_string(), TestKind::Function);
         }
         syn::visit::visit_item_fn(self, item);
+    }
+
+    fn visit_item_use(&mut self, item: &'ast syn::ItemUse) {
+        if aliases_include(&item.tree) {
+            self.error("renames include!, whose uses cannot be resolved".to_owned());
+        }
     }
 
     fn visit_block(&mut self, block: &'ast syn::Block) {
@@ -297,21 +312,36 @@ impl<'ast> syn::visit::Visit<'ast> for FileWalk<'_> {
             self.record(true, literal, resolved.clone());
             let context = ModuleContext::mod_rs(&resolved);
             self.load(resolved, context, None, self.test_only);
+        } else if is_include(mac) {
+            self.error("include! of a computed path cannot be resolved".to_owned());
         } else if let Some(hidden) = hidden_wiring(mac) {
-            let name = mac.path.segments.last().map(|segment| &segment.ident);
             self.error(format!(
                 "macro `{}!` wraps {hidden}, which cannot be resolved",
-                name.map_or(String::new(), ToString::to_string)
+                macro_name(mac)
             ));
+        }
+        if carries_test(mac) {
+            self.record_test(format!("{}!", macro_name(mac)), TestKind::Macro);
         }
         syn::visit::visit_macro(self, mac);
     }
 }
 
+fn macro_name(mac: &syn::Macro) -> String {
+    mac.path
+        .segments
+        .last()
+        .map_or(String::new(), |segment| segment.ident.unraw().to_string())
+}
+
 // `#[test]`, a test attribute such as `#[tokio::test]`, or one named like
 // `#[wasm_bindgen_test]`.
 pub(super) fn is_test_attribute(attribute: &syn::Attribute) -> bool {
-    attribute.path().segments.last().is_some_and(|segment| {
+    names_test(attribute.path())
+}
+
+fn names_test(path: &syn::Path) -> bool {
+    path.segments.last().is_some_and(|segment| {
         let name = segment.ident.unraw().to_string();
         name == "test" || name.ends_with("_test")
     })
@@ -319,10 +349,20 @@ pub(super) fn is_test_attribute(attribute: &syn::Attribute) -> bool {
 
 // Whether a `cfg` attribute holds only under `cfg(test)`.
 pub(super) fn requires_test(attribute: &syn::Attribute) -> bool {
-    is_ident(attribute.path(), "cfg")
-        && attribute
-            .parse_args::<syn::Meta>()
-            .is_ok_and(|meta| predicate_requires_test(&meta))
+    cfg_requires_test(&attribute.meta)
+}
+
+fn cfg_requires_test(meta: &syn::Meta) -> bool {
+    matches!(meta, syn::Meta::List(list) if is_ident(&list.path, "cfg")
+        && list.parse_args::<syn::Meta>().is_ok_and(|meta| predicate_requires_test(&meta)))
+}
+
+// Whether a macro's tokens carry a test attribute or a cfg only test builds
+// take.
+pub(super) fn carries_test(mac: &syn::Macro) -> bool {
+    macro_attributes(mac)
+        .iter()
+        .any(|meta| names_test(meta.path()) || cfg_requires_test(meta))
 }
 
 fn predicate_requires_test(meta: &syn::Meta) -> bool {
@@ -449,7 +489,8 @@ fn wiring_the_walk_cannot_place_fails_closed() {
         "c/src/lib.rs",
         "#[cfg_attr(test, path = \"x.rs\")] mod a; fn f() { mod b; } mod missing; \
          macro_rules! declare { ($name:ident) => { mod $name; }; } \
-         wrapped! { #[path = \"y.rs\"] mod y; } #[path = \"lib.rs\"] mod again;",
+         wrapped! { #[path = \"y.rs\"] mod y; } #[path = \"lib.rs\"] mod again; \
+         use std::{include as inject, vec}; include!(concat!(\"a\", \".rs\"));",
     )]);
     let errors = tree.errors.iter().cloned().collect::<Vec<_>>().join("\n");
     for expected in [
@@ -459,13 +500,15 @@ fn wiring_the_walk_cannot_place_fails_closed() {
         "macro `macro_rules!` wraps an out-of-line module",
         "macro `wrapped!` wraps a #[path] attribute",
         "c/src/lib.rs loads itself: c/src/lib.rs -> c/src/lib.rs",
+        "c/src/lib.rs: renames include!, whose uses cannot be resolved",
+        "c/src/lib.rs: include! of a computed path cannot be resolved",
     ] {
         assert!(
             errors.contains(expected),
             "{expected} missing from:\n{errors}"
         );
     }
-    assert_eq!(tree.errors.len(), 6, "{errors}");
+    assert_eq!(tree.errors.len(), 8, "{errors}");
 }
 
 #[test]
@@ -478,7 +521,11 @@ fn unit_tests_are_recorded_outside_test_only_modules_only() {
              #[cfg(any(test, feature = \"x\"))] mod maybe { #[test] fn m() {} } \
              #[cfg(test)] #[path = \"tests/mod.rs\"] mod wired; \
              #[r#cfg(r#all(r#test, unix))] mod raw_tests { #[r#test] fn r() {} } \
-             #[cfg(test)] mod flat;",
+             #[cfg(test)] mod flat; \
+             cases! { #[test] fn generated() {} } \
+             macro_rules! make { () => { #[cfg(all(test, unix))] mod made {} }; } \
+             quote! { #[cfg(any(feature = \"authoring\", test))] fn f() {} } \
+             #[cfg(test)] mod hidden { cases! { #[test] fn h() {} } }",
         ),
         ("c/src/plain/unix_tests.rs", "#[test] fn hidden() {}"),
         (
@@ -497,7 +544,10 @@ fn unit_tests_are_recorded_outside_test_only_modules_only() {
     assert_eq!(
         sites,
         [
+            "c/src/lib.rs cases! Macro",
             "c/src/lib.rs flat FileModule(\"c/src/flat.rs\")",
+            "c/src/lib.rs hidden InlineModule",
+            "c/src/lib.rs macro_rules! Macro",
             "c/src/lib.rs maybe::m Function",
             "c/src/lib.rs plain::bare Function",
             "c/src/lib.rs plain::unix_tests FileModule(\"c/src/plain/unix_tests.rs\")",

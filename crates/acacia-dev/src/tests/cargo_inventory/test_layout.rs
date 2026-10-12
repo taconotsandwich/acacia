@@ -164,6 +164,10 @@ fn unit_tests_are_modules_under_src_tests() {
                 "{relative}: test function `{path}` is outside src/tests; move it under \
                  src/tests as part of a #[cfg(test)] #[path] module"
             )),
+            TestKind::Macro => violations.push(format!(
+                "{relative}: macro `{path}` carries a test attribute or a test-only cfg \
+                 outside src/tests, which only its expansion places; move it under src/tests"
+            )),
         }
     }
     // Wiring in a source no target's module tree loads goes unchecked.
@@ -205,7 +209,7 @@ fn nests_tests_folder(inside: &str) -> bool {
 }
 
 // Whether a spliced file defines a test function or a module compiled only
-// under `cfg(test)`.
+// under `cfg(test)`, or holds a macro that carries either.
 fn holds_tests(path: &Path) -> bool {
     let Ok(source) = std::fs::read_to_string(path) else {
         return false;
@@ -234,5 +238,9 @@ impl<'ast> syn::visit::Visit<'ast> for TestItems {
         self.found |=
             item.content.is_some() && item.attrs.iter().any(source_modules::requires_test);
         syn::visit::visit_item_mod(self, item);
+    }
+
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        self.found |= source_modules::carries_test(mac);
     }
 }

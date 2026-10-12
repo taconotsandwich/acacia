@@ -8,7 +8,7 @@ use syn::{
     buffer::{Cursor, TokenBuffer},
     ext::IdentExt,
     punctuated::Punctuated,
-    Attribute, Expr, ExprLit, ItemMod, Lit, Macro, Meta, MetaNameValue, Token,
+    Attribute, Expr, ExprLit, ItemMod, Lit, Macro, Meta, MetaNameValue, Token, UseTree,
 };
 
 /// The directory the items of a module, or of a block inside one, resolve
@@ -145,18 +145,34 @@ impl ModuleContext {
 /// resolves against `file`'s own directory. `None` for any other macro and
 /// for an include! of a computed path, which splices build output.
 pub fn included_file(file: &Path, mac: &Macro) -> Option<(String, PathBuf)> {
+    if !is_include(mac) {
+        return None;
+    }
+    let literal = mac.parse_body::<syn::LitStr>().ok()?.value();
+    let resolved = normalize(&file.parent().unwrap_or(Path::new("")).join(&literal));
+    Some((literal, resolved))
+}
+
+/// Whether `mac` is the built-in `include!`, by any path that names it.
+pub fn is_include(mac: &Macro) -> bool {
     let names = mac
         .path
         .segments
         .iter()
         .map(|segment| segment.ident.unraw().to_string())
         .collect::<Vec<_>>();
-    if names != ["include"] && names != ["std", "include"] && names != ["core", "include"] {
-        return None;
+    names == ["include"] || names == ["std", "include"] || names == ["core", "include"]
+}
+
+/// Whether a `use` tree renames `include`, whose uses then name no
+/// `include!` a walk can see.
+pub fn aliases_include(tree: &UseTree) -> bool {
+    match tree {
+        UseTree::Path(path) => aliases_include(&path.tree),
+        UseTree::Rename(rename) => rename.ident.unraw() == "include",
+        UseTree::Group(group) => group.items.iter().any(aliases_include),
+        UseTree::Name(_) | UseTree::Glob(_) => false,
     }
-    let literal = mac.parse_body::<syn::LitStr>().ok()?.value();
-    let resolved = normalize(&file.parent().unwrap_or(Path::new("")).join(&literal));
-    Some((literal, resolved))
 }
 
 /// Module wiring inside a macro's tokens, which only its expansion places:
@@ -203,6 +219,35 @@ fn hidden_wiring_in(mut cursor: Cursor<'_>) -> Option<&'static str> {
         cursor = next;
     }
     None
+}
+
+/// The attributes inside a macro's tokens, `#[...]` or `#![...]` at any
+/// depth, which only its expansion applies. A `#` before any other group
+/// that parses as an attribute counts too, which errs toward reporting.
+pub fn macro_attributes(mac: &Macro) -> Vec<Meta> {
+    let mut found = Vec::new();
+    attributes_in(TokenBuffer::new2(mac.tokens.clone()).begin(), &mut found);
+    found
+}
+
+fn attributes_in(mut cursor: Cursor<'_>, found: &mut Vec<Meta>) {
+    while let Some((_, next)) = cursor.token_tree() {
+        if let Some((inside, ..)) = cursor.any_group() {
+            attributes_in(inside, found);
+        }
+        if let Some((_, after)) = cursor.punct().filter(|(punct, _)| punct.as_char() == '#') {
+            let after = after
+                .punct()
+                .filter(|(punct, _)| punct.as_char() == '!')
+                .map_or(after, |(_, after)| after);
+            if let Some((inside, ..)) = after.any_group() {
+                if let Ok(meta) = syn::parse2::<Meta>(inside.token_stream()) {
+                    found.push(meta);
+                }
+            }
+        }
+        cursor = next;
+    }
 }
 
 /// Whether `path` is the identifier `name`, raw or not: rustc reads `r#path`

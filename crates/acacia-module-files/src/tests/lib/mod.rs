@@ -184,3 +184,53 @@ fn module_wiring_inside_a_macro_is_found() {
         assert_eq!(hidden_wiring(&mac(source)), expected, "{source}");
     }
 }
+
+#[test]
+fn include_is_named_by_its_built_in_paths_only() {
+    for (source, expected) in [
+        ("include!(concat!(\"a\", \".rs\"));", true),
+        ("::std::include!(\"a.rs\");", true),
+        ("r#include!(\"a.rs\");", true),
+        ("crate::include!(\"a.rs\");", false),
+        ("include_str!(\"a.rs\");", false),
+    ] {
+        assert_eq!(is_include(&mac(source)), expected, "{source}");
+    }
+    for (source, expected) in [
+        ("use std::include as inject;", true),
+        ("use std::{include as inject, vec};", true),
+        ("use std::include;", false),
+        ("use crate::include::*;", false),
+    ] {
+        let item = syn::parse_str::<syn::ItemUse>(source).expect("a use item");
+        assert_eq!(aliases_include(&item.tree), expected, "{source}");
+    }
+}
+
+#[test]
+fn attributes_inside_a_macro_are_found_at_any_depth() {
+    let attributes = macro_attributes(&mac(
+        "wrapped! { #[cfg(test)] mod tests { #![allow(unused)] #[r#test] fn t() {} } \
+         #(#quoted)* #[path = $file] mod m {} }",
+    ))
+    .iter()
+    .map(meta_text)
+    .collect::<Vec<_>>();
+    assert_eq!(attributes, ["cfg(test)", "allow(unused)", "r#test"]);
+}
+
+fn meta_text(meta: &Meta) -> String {
+    match meta {
+        Meta::Path(path) => path_text(path),
+        Meta::List(list) => format!("{}({})", path_text(&list.path), list.tokens),
+        Meta::NameValue(value) => format!("{} = ..", path_text(&value.path)),
+    }
+}
+
+fn path_text(path: &syn::Path) -> String {
+    path.segments
+        .iter()
+        .map(|segment| segment.ident.to_string())
+        .collect::<Vec<_>>()
+        .join("::")
+}
