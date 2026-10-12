@@ -32,7 +32,9 @@ const HTTP_SETUP_TIMEOUT: Duration = Duration::from_secs(10);
 const HTTP_IDLE_TIMEOUT: Duration = Duration::from_secs(10);
 // The idle-timeout connector keeps only deadlines within the idle timeout, so
 // a longer setup budget would be cut short and reported as a body timeout.
-const _: () = assert!(HTTP_SETUP_TIMEOUT.as_nanos() <= HTTP_IDLE_TIMEOUT.as_nanos());
+const _: () = {
+    assert!(HTTP_SETUP_TIMEOUT.as_nanos() <= HTTP_IDLE_TIMEOUT.as_nanos());
+};
 const IO_CHUNK_BYTES: usize = 64 * 1024;
 
 static NEXT_TEMP_FILE: AtomicU64 = AtomicU64::new(1);

@@ -32,12 +32,14 @@ use response::{claim_storage_epoch, invoke};
 const MIN_REVERSE_CAPACITY: usize = PACKET_HEADER_BYTES + MAX_TEXT_BYTES;
 pub const MAX_RETIREMENT_ENTRIES_PER_PACKET: usize = MAX_PHASE_ENTRIES;
 const MAX_DEFERRED_CONTROL_CALLS: usize = 1_024;
-const _: () = assert!(
-    PACKET_HEADER_BYTES
-        + crate::script_packet::DispatchControlRecord::SIZE
-        + MAX_RETIREMENT_ENTRIES_PER_PACKET * RetirementIdentity::SIZE
-        <= MAX_PACKET_BYTES
-);
+const _: () = {
+    assert!(
+        PACKET_HEADER_BYTES
+            + crate::script_packet::DispatchControlRecord::SIZE
+            + MAX_RETIREMENT_ENTRIES_PER_PACKET * RetirementIdentity::SIZE
+            <= MAX_PACKET_BYTES
+    );
+};
 static REVERSE_DISPATCH_GATE: Mutex<()> = Mutex::new(());
 
 thread_local! {
