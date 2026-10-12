@@ -20,9 +20,9 @@ coverage-rust package="":
     mkdir -p coverage/rust
     cargo llvm-cov clean --workspace
     if [ -n "$1" ]; then
-        cargo llvm-cov --no-report --ignore-run-fail --package "$1"
+        cargo llvm-cov --no-report --package "$1"
     else
-        cargo llvm-cov --no-report --ignore-run-fail --workspace
+        cargo llvm-cov --no-report --workspace
     fi
     just _coverage-report --lcov --output-path coverage/rust/lcov.info
     just _coverage-report --summary-only > coverage/rust/summary.txt
