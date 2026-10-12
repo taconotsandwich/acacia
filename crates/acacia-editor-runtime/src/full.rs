@@ -40,6 +40,7 @@ use acacia_paths::AcaciaPaths;
 mod app_stack;
 mod backend;
 mod clock;
+#[cfg(feature = "editor-package-acacia-rendering")]
 mod imported_assets;
 mod input;
 mod logs;

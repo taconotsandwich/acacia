@@ -10,9 +10,11 @@ use acacia_paths::AcaciaPaths;
 #[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_project::bundle_staging::{host_platform_token, stage_editor_play_native_payload};
-use acacia_project::manifest::{load_persistence_settings, ManifestError, ProjectManifest};
+#[cfg(feature = "editor-package-acacia-persistence")]
+use acacia_project::manifest::load_persistence_settings;
 #[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_project::manifest::{GraphicsDevicePreference, GraphicsSoftwareAdapterPolicy};
+use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_project::native_plugins::ResolvedNativePlugin;
 use acacia_scripting_ffi::ffi::application::editor_play_native_payload_dir;
 

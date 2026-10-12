@@ -124,6 +124,12 @@ isolation-editor-runtime-3d-check:
 isolation-editor-runtime-render-check:
     cargo check -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering
 
+# editor-runtime editor-only lint
+[group("feature-isolation"), group("general")]
+[metadata("id=isolation.editor-runtime-editor-only-lint", "timeout=600", "host=unix-desktop")]
+isolation-editor-runtime-editor-only-lint:
+    cargo clippy --no-deps -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor -- -D warnings
+
 # editor-shell render-only check
 [group("feature-isolation"), group("general")]
 [metadata("id=isolation.editor-shell-render-check", "timeout=900", "host=unix-desktop")]

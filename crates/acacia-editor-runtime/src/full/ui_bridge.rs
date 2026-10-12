@@ -1,6 +1,8 @@
 use std::path::Path;
 
-use acacia_ecs::{IncludeInactive, World};
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_ecs::IncludeInactive;
+use acacia_ecs::World;
 use acacia_editor_play::{PlayError, PlayUiCanvasSnapshot};
 
 use super::session::PlaySession;
