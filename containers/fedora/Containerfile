@@ -4,8 +4,9 @@
 # SDK global.json pins, and every tool .config/nextest.toml and
 # .config/dev-tools.toml pin: the cargo tools, sccache, just, kani with its
 # bundle, the miri nightly, the Android build SDK (JDK, cmdline-tools,
-# platform-tools, the platform, build-tools and the NDK), and Chrome for
-# Testing, the browser the browser tests drive. The tools live under /opt,
+# platform-tools, the platform, build-tools and the NDK), the Gradle the
+# Android projects' wrapper names, and Chrome for Testing, the browser the
+# browser tests drive. The tools live under /opt,
 # which containers/fedora/run mounts read-only with the rest of the image; only
 # the crates cargo install builds live in /root/.cargo, because `cargo install
 # --list` locks its record there. It also holds its own desktop
@@ -51,7 +52,8 @@ FROM docker.io/library/fedora:44 AS pins
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN if [ "$(uname -m)" != x86_64 ]; then echo "this image is x86_64 only, not $(uname -m)" >&2; exit 1; fi
 COPY .config/dev-tools.toml .config/nextest.toml containers/fedora/packages.txt \
-    rust-toolchain.toml global.json crates/acacia-scripting-build/dotnet-sdk.toml /pins/
+    rust-toolchain.toml global.json crates/acacia-scripting-build/dotnet-sdk.toml \
+    crates/acacia-build/src/bundle/android/gradle-wrapper/gradle-wrapper.properties /pins/
 RUN set -eu \
     && cd /pins \
     && sed -E 's/#.*//; s/[[:space:]]+//g; /^$/d' packages.txt >packages.list \
@@ -84,6 +86,16 @@ RUN set -eu \
            pin ndk_zip android-ndk-linux-zip dev-tools.toml; \
            pin ndk_sha256 android-ndk-linux-sha256 dev-tools.toml; \
        } >android.env \
+    && wrapper() { \
+           local found; \
+           found="$(sed -nE "s/^$2=(.*)/\1/p" gradle-wrapper.properties | sed 's/\\:/:/g' | head -n 1)"; \
+           if [ -z "$found" ]; then echo "no $2 in gradle-wrapper.properties" >&2; exit 1; fi; \
+           printf "%s='%s'\n" "$1" "$found"; \
+       } \
+    && { \
+           wrapper gradle_url distributionUrl; \
+           wrapper gradle_sha256 distributionSha256Sum; \
+       } >gradle.env \
     && { \
            pin chrome chrome-for-testing dev-tools.toml; \
            pin chrome_sha256 chrome-for-testing-linux64-sha256 dev-tools.toml; \
@@ -128,7 +140,9 @@ RUN set -eu \
        } >rustup.env \
     && rust="$(value channel rust-toolchain.toml)" \
     && if [ -z "$rust" ]; then echo "no channel in rust-toolchain.toml" >&2; exit 1; fi \
-    && for env in jdk android browser dotnet prebuilt crates miri llvmpipe rustup; do . "./$env.env"; done \
+    && for env in jdk android gradle browser dotnet prebuilt crates miri llvmpipe rustup; do . "./$env.env"; done \
+    && gradle="${gradle_url##*/gradle-}" \
+    && gradle="${gradle%-*}" \
     && printf '%s\n' \
         "ACACIA_IMAGE_RUSTUP=$rustup" \
         "ACACIA_IMAGE_RUST=$rust" \
@@ -149,6 +163,7 @@ RUN set -eu \
         "ACACIA_IMAGE_ANDROID_PLATFORM=$platform" \
         "ACACIA_IMAGE_ANDROID_BUILD_TOOLS=$build_tools" \
         "ACACIA_IMAGE_ANDROID_NDK=$ndk" \
+        "ACACIA_IMAGE_GRADLE=$gradle" \
         "ACACIA_IMAGE_CHROME_FOR_TESTING=$chrome" \
         "ACACIA_IMAGE_LLVMPIPE_MESA=$llvmpipe_mesa" \
         "ACACIA_IMAGE_LLVMPIPE_LLVM=$llvmpipe_llvm" \
@@ -190,9 +205,8 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
 # package.xml sdkmanager would write, through which sdkmanager and the Android
 # Gradle plugin find what is installed. `sdkmanager --licenses` needs the
 # network, so the license file it writes for the Android SDK License, which
-# the three packages name, is written here. Gradle is not here: each generated
-# Android project carries the Gradle wrapper. The emulator and its system
-# image are in containers/android.
+# the three packages name, is written here. The emulator and its system image
+# are in containers/android.
 FROM fetcher AS android
 ENV ANDROID_HOME=/opt/android-sdk
 COPY --from=pins /pins/android.env /tmp/acacia/android.env
@@ -246,6 +260,30 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
         '<type-details xsi:type="ns5:genericDetailsType"/>' \
     && mkdir -p "$ANDROID_HOME/licenses" \
     && printf '\n%s' 24333f8a63b6825ea9c5514f83c2829b004d1fee >"$ANDROID_HOME/licenses/android-sdk-license" \
+    && rm -rf /tmp/acacia
+
+# The Gradle distribution the generated Android projects' wrapper names
+# (crates/acacia-build/src/bundle/android/gradle-wrapper), checked against the
+# wrapper's distributionSha256Sum and unpacked under /opt/gradle the way the
+# wrapper unpacks it into GRADLE_USER_HOME: in wrapper/dists/<zip name>/<the
+# base-36 MD5 of its URL, which jshell computes as the wrapper does>, beside the
+# marker the wrapper writes once it is done. containers/fedora/session copies
+# it into the Gradle home, so the wrapper never downloads it.
+FROM fetcher AS gradle
+COPY --from=jdk /opt/jdk /opt/jdk
+COPY --from=pins /pins/gradle.env /tmp/acacia/gradle.env
+RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
+    set -eu \
+    && . /tmp/acacia/gradle.env \
+    && archive="$(acacia-fetch "$gradle_url" sha256 "$gradle_sha256")" \
+    && name="$(basename "$gradle_url" .zip)" \
+    && hash="$(printf 'System.out.println(new java.math.BigInteger(1, java.security.MessageDigest.getInstance("MD5").digest("%s".getBytes("UTF-8"))).toString(36));\n' "$gradle_url" \
+           | /opt/jdk/bin/jshell --feedback silent -)" \
+    && if [ -z "$hash" ]; then echo "jshell computed no hash for $gradle_url" >&2; exit 1; fi \
+    && dir="/opt/gradle/wrapper/dists/$name/$hash" \
+    && mkdir -p "$dir" \
+    && unzip -q "$archive" -d "$dir" \
+    && touch "$dir/$name.zip.ok" \
     && rm -rf /tmp/acacia
 
 # Chrome for Testing, unpacked into /opt/chrome-for-testing. Its runtime
@@ -477,6 +515,7 @@ RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
 # join the Rust toolchain's rustup home.
 COPY --from=android /opt/android-sdk /opt/android-sdk
 COPY --from=jdk /opt/jdk /opt/jdk
+COPY --from=gradle /opt/gradle /opt/gradle
 COPY --from=dotnet /opt/dotnet /opt/dotnet
 COPY --from=rust /opt/rustup /opt/rustup
 COPY --from=rust /opt/cargo /opt/cargo

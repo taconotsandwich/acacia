@@ -27,7 +27,7 @@ fi
 : "${ACACIA_IMAGE_JDK:=}"
 : "${ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS:=}" "${ACACIA_IMAGE_ANDROID_PLATFORM_TOOLS:=}"
 : "${ACACIA_IMAGE_ANDROID_PLATFORM:=}" "${ACACIA_IMAGE_ANDROID_BUILD_TOOLS:=}"
-: "${ACACIA_IMAGE_ANDROID_NDK:=}"
+: "${ACACIA_IMAGE_ANDROID_NDK:=}" "${ACACIA_IMAGE_GRADLE:=}"
 : "${ACACIA_IMAGE_CHROME_FOR_TESTING:=}"
 : "${ACACIA_IMAGE_LLVMPIPE_MESA:=}" "${ACACIA_IMAGE_LLVMPIPE_LLVM:=}"
 
@@ -95,6 +95,21 @@ llvmpipe_versions() {
 sdk_package() {
     awk -v path="$1" '$1 == path { print; found = 1 }
         END { if (!found) print path " is not installed"; exit !found }' <<<"$sdk_installed"
+}
+
+# gradle_dist <gradle home>: the Gradle distribution the image holds, under
+# that home where the wrapper unpacks it, with the marker the wrapper writes
+# once it is done.
+gradle_dist() {
+    local marker
+    for marker in "$1"/wrapper/dists/gradle-"$ACACIA_IMAGE_GRADLE"-*/*/gradle-"$ACACIA_IMAGE_GRADLE"-*.zip.ok; do
+        if [[ -x "${marker%/*}/gradle-$ACACIA_IMAGE_GRADLE/bin/gradle" ]]; then
+            printf '%s\n' "${marker%/*}"
+            return 0
+        fi
+    done
+    printf 'no unpacked gradle-%s under %s\n' "$ACACIA_IMAGE_GRADLE" "$1/wrapper/dists"
+    return 1
 }
 
 printf 'acacia image smoke test (%s)\n' "$(uname -m)"
@@ -186,6 +201,12 @@ check platform "" sdk_package "platforms;$ACACIA_IMAGE_ANDROID_PLATFORM"
 check build-tools "" sdk_package "build-tools;$ACACIA_IMAGE_ANDROID_BUILD_TOOLS"
 check ndk "" sdk_package "ndk;$ACACIA_IMAGE_ANDROID_NDK"
 check adb "Version $ACACIA_IMAGE_ANDROID_PLATFORM_TOOLS-" adb version
+# The Gradle the Android projects' wrapper names, and its copy in the Gradle
+# home, which containers/fedora/session makes.
+check gradle "" gradle_dist /opt/gradle
+if [[ "${ACACIA_IMAGE_BUILD:-0}" != 1 ]]; then
+    check gradle-home "" gradle_dist "${GRADLE_USER_HOME:-$HOME/.gradle}"
+fi
 # The browser the browser tests drive.
 check chrome "Google Chrome for Testing $ACACIA_IMAGE_CHROME_FOR_TESTING" "$ACACIA_CHROME_FOR_TESTING_PATH" --version
 # The loader opens every ICD manifest it finds, so one for hardware this image

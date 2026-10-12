@@ -6,6 +6,7 @@
 !.config/dev-tools.toml
 !.config/nextest.toml
 !crates/acacia-scripting-build/dotnet-sdk.toml
+!crates/acacia-build/src/bundle/android/gradle-wrapper/gradle-wrapper.properties
 !containers/fedora/fetch
 !containers/fedora/packages.txt
 !containers/fedora/image-smoke-test

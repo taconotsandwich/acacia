@@ -15,6 +15,7 @@ set -euo pipefail
 # - the sccache server, when RUSTC_WRAPPER is sccache. It starts here, before
 #   the command, so it never inherits the environment of a step the command
 #   runs.
+# It also copies the Gradle distribution the image holds into the Gradle home.
 # The command gets XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS, WAYLAND_DISPLAY,
 # DISPLAY, XDG_CURRENT_DESKTOP=KDE and XDG_SESSION_TYPE=wayland. Each service
 # logs to $XDG_RUNTIME_DIR/acacia-session/<service>.log. A service that does
@@ -82,6 +83,24 @@ export WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=waylan
 if [[ "${RUSTC_WRAPPER:-}" == sccache ]]; then
     sccache --start-server >"$logs/sccache.log" 2>&1 || fail sccache "the sccache server did not start"
 fi
+
+# The Gradle distribution the Android projects' wrapper names lies under
+# /opt/gradle the way the wrapper unpacks it (see the Containerfile). The
+# wrapper locks a file beside it, which the read-only /opt cannot hold, so it is
+# copied into the Gradle home when that lacks it, and the wrapper never
+# downloads it. The copy is renamed into place whole, so a run stopped halfway
+# leaves no partial distribution, and of two runs that start at once only the
+# first rename lands.
+gradle_dists="${GRADLE_USER_HOME:-$HOME/.gradle}/wrapper/dists"
+for dist in /opt/gradle/wrapper/dists/*/*; do
+    target="$gradle_dists/${dist#/opt/gradle/wrapper/dists/}"
+    if [[ ! -e "$target" ]]; then
+        mkdir -p "${target%/*}"
+        copy="$(mktemp -d "$target.XXXXXX")"
+        cp -a "$dist/." "$copy"
+        mv -T "$copy" "$target" 2>/dev/null || rm -rf "$copy"
+    fi
+done
 
 if [[ $# -eq 0 ]]; then
     set -- bash
