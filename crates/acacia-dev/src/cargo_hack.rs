@@ -22,7 +22,7 @@ mod platforms;
 mod snapshot;
 pub(crate) use snapshot::SourceSnapshot;
 
-pub(crate) fn require_version(
+fn require_version(
     root: &Path,
     run: impl FnOnce(&mut Command) -> io::Result<Output>,
 ) -> Result<(), String> {

@@ -5,7 +5,7 @@ use acacia_acceptance::{
     PublishedAcceptanceCatalogArtifact,
 };
 
-pub(crate) const ACCEPTANCE_CATALOG_PATHS: [&str; 7] = [
+const ACCEPTANCE_CATALOG_PATHS: [&str; 7] = [
     "target/acacia-dev/evidence/acceptance-headless.ndjson",
     "target/acacia-dev/evidence/acceptance-network.ndjson",
     "target/acacia-dev/evidence/acceptance-editor.ndjson",
@@ -25,7 +25,7 @@ pub(crate) fn qualify(args: Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn qualify_paths(
+fn qualify_paths(
     repository_root: &Path,
     paths: &[&str],
 ) -> Result<CompleteAcceptanceCatalogQualification, String> {

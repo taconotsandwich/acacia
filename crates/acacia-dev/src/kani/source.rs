@@ -14,7 +14,7 @@ fn source_identity(root: &Path, pathspecs: &[String]) -> Result<String, String> 
         std::iter::once("--").chain(pathspecs.iter().map(String::as_str)),
         "list Git-visible source inputs",
         "Git-visible source path is not UTF-8",
-        |command| run_captured_command(command, None, VERIFIER_HELPER_TIMEOUT),
+        |command| run_captured_command(command, VERIFIER_HELPER_TIMEOUT),
         Some,
     )?;
 

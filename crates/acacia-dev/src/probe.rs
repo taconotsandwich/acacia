@@ -15,11 +15,10 @@ use crate::{
     ui_session::{linux_kde_session_unavailable, macos_gui_session_unavailable},
 };
 
-pub(crate) const GPU_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
-pub(crate) const ACCEPTANCE_TARGET_ENV: &str = "ACACIA_ACCEPTANCE_TARGET";
-pub(crate) const ANDROID_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID";
-pub(crate) const IOS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_IOS_DEVICE_ID";
-pub(crate) const WINDOWS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID";
+const GPU_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
+const ANDROID_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID";
+const IOS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_IOS_DEVICE_ID";
+const WINDOWS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID";
 
 // The step runner reads these statuses; 77 is the automake convention for a
 // test that could not run here.
@@ -35,14 +34,14 @@ static SOFTWARE_GPU_DEVICE_PREFLIGHT: OnceLock<Result<GpuDevice, GpuProbeFailure
 static LINUX_NETWORK_ISOLATION_PREFLIGHT: OnceLock<Result<(), String>> = OnceLock::new();
 
 #[derive(Debug, Eq, PartialEq)]
-pub(crate) enum CapabilityPreflight {
+enum CapabilityPreflight {
     Ready,
     Unavailable(String),
     Failed(String),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum ProbeKind {
+enum ProbeKind {
     GpuAdapter,
     Av1VideoDecodeQueue,
     AppleHardwareAv1Decoder,
@@ -73,7 +72,7 @@ impl ProbeKind {
         Self::ChromeForTesting,
     ];
 
-    pub(crate) const fn name(self) -> &'static str {
+    const fn name(self) -> &'static str {
         match self {
             Self::GpuAdapter => "gpu-adapter",
             Self::Av1VideoDecodeQueue => "av1-video-decode-queue",
@@ -123,9 +122,13 @@ impl ProbeKind {
                 classify_network_isolation(cached_network_isolation_probe())
             }
             Self::PackedPlayerHost => packed_player_host_preflight(),
-            Self::AndroidDevice => preflight_target_device(Some("android"), &mut std::env::var_os),
-            Self::IosDevice => preflight_target_device(Some("ios"), &mut std::env::var_os),
-            Self::WindowsDevice => preflight_target_device(Some("windows"), &mut std::env::var_os),
+            Self::AndroidDevice => {
+                preflight_target_device(TargetDevice::Android, &mut std::env::var_os)
+            }
+            Self::IosDevice => preflight_target_device(TargetDevice::Ios, &mut std::env::var_os),
+            Self::WindowsDevice => {
+                preflight_target_device(TargetDevice::Windows, &mut std::env::var_os)
+            }
             Self::LinuxKdeGui => ui_session_preflight(linux_kde_session_unavailable()),
             Self::MacOsGui => ui_session_preflight(macos_gui_session_unavailable()),
             Self::ChromeForTesting => {
@@ -169,33 +172,28 @@ fn ui_session_preflight(unavailable: Option<String>) -> CapabilityPreflight {
     unavailable.map_or(CapabilityPreflight::Ready, CapabilityPreflight::Unavailable)
 }
 
-pub(crate) fn preflight_target_device(
-    target: Option<&str>,
+#[derive(Clone, Copy, Debug)]
+enum TargetDevice {
+    Android,
+    Ios,
+    Windows,
+}
+
+fn preflight_target_device(
+    device: TargetDevice,
     environment: &mut impl FnMut(&'static str) -> Option<OsString>,
 ) -> CapabilityPreflight {
-    let (variable, setup) = match target {
-        Some("android") => (
+    let (variable, setup) = match device {
+        TargetDevice::Android => (
             ANDROID_DEVICE_ID_ENV,
             "; boot an Android emulator and export its adb serial (on Linux: \
              containers/android/run up, then run inside containers/fedora/run)",
         ),
-        Some("ios") => (
+        TargetDevice::Ios => (
             IOS_DEVICE_ID_ENV,
             "; boot an iOS simulator and export its UDID",
         ),
-        Some("windows") => (WINDOWS_DEVICE_ID_ENV, ""),
-        Some(other) => {
-            return CapabilityPreflight::Failed(format!(
-                "target-device capability preflight failed: {ACCEPTANCE_TARGET_ENV} `{other}` \
-                 names no target device"
-            ));
-        }
-        None => {
-            return CapabilityPreflight::Failed(format!(
-                "target-device capability preflight failed: the step sets no \
-                 {ACCEPTANCE_TARGET_ENV}"
-            ));
-        }
+        TargetDevice::Windows => (WINDOWS_DEVICE_ID_ENV, ""),
     };
     match environment(variable) {
         None => CapabilityPreflight::Unavailable(format!(
@@ -208,7 +206,7 @@ pub(crate) fn preflight_target_device(
     }
 }
 
-pub(crate) fn cached_gpu_device(adapter: Option<&str>) -> Result<GpuDevice, GpuProbeFailure> {
+fn cached_gpu_device(adapter: Option<&str>) -> Result<GpuDevice, GpuProbeFailure> {
     match adapter {
         Some("hardware") => HARDWARE_GPU_DEVICE_PREFLIGHT
             .get_or_init(|| probe_gpu_adapter("hardware"))
@@ -223,9 +221,7 @@ pub(crate) fn cached_gpu_device(adapter: Option<&str>) -> Result<GpuDevice, GpuP
     }
 }
 
-pub(crate) fn av1_video_decode_support(
-    adapter: Option<&str>,
-) -> Result<Option<bool>, GpuProbeFailure> {
+fn av1_video_decode_support(adapter: Option<&str>) -> Result<Option<bool>, GpuProbeFailure> {
     cached_gpu_device(adapter).and_then(|device| {
         device
             .video_decode_profile_support(VideoDecodeProfile::Av1Main8Bit420)
@@ -233,7 +229,7 @@ pub(crate) fn av1_video_decode_support(
     })
 }
 
-pub(crate) fn cached_network_isolation_probe() -> Result<(), String> {
+fn cached_network_isolation_probe() -> Result<(), String> {
     LINUX_NETWORK_ISOLATION_PREFLIGHT
         .get_or_init(probe_network_isolation)
         .clone()
@@ -296,7 +292,7 @@ fn run_network_isolation_probe_part(part: &str, arguments: &[&str]) -> Result<()
     ))
 }
 
-pub(crate) fn packed_player_host_preflight() -> CapabilityPreflight {
+fn packed_player_host_preflight() -> CapabilityPreflight {
     packed_player_host_preflight_for(current_host_triple())
 }
 
@@ -346,7 +342,7 @@ fn probe_gpu_adapter(adapter: &'static str) -> Result<GpuDevice, GpuProbeFailure
         .map_err(GpuProbeFailure::from)
 }
 
-pub(crate) fn classify_av1_video_decode_queue(
+fn classify_av1_video_decode_queue(
     result: Result<Option<bool>, GpuProbeFailure>,
 ) -> CapabilityPreflight {
     match result {
@@ -374,7 +370,7 @@ pub(crate) fn classify_av1_video_decode_queue(
     }
 }
 
-pub(crate) fn classify_apple_av1_hardware_decoder(supported: Option<bool>) -> CapabilityPreflight {
+fn classify_apple_av1_hardware_decoder(supported: Option<bool>) -> CapabilityPreflight {
     match supported {
         Some(true) => CapabilityPreflight::Ready,
         Some(false) => CapabilityPreflight::Unavailable(
@@ -391,7 +387,7 @@ pub(crate) fn classify_apple_av1_hardware_decoder(supported: Option<bool>) -> Ca
 }
 
 #[cfg(target_vendor = "apple")]
-pub(crate) fn probe_apple_av1_hardware_decoder() -> Option<bool> {
+fn probe_apple_av1_hardware_decoder() -> Option<bool> {
     const AV1_CODEC_TYPE: u32 = u32::from_be_bytes(*b"av01");
 
     #[link(name = "VideoToolbox", kind = "framework")]
@@ -406,7 +402,7 @@ pub(crate) fn probe_apple_av1_hardware_decoder() -> Option<bool> {
 }
 
 #[cfg(not(target_vendor = "apple"))]
-pub(crate) fn probe_apple_av1_hardware_decoder() -> Option<bool> {
+fn probe_apple_av1_hardware_decoder() -> Option<bool> {
     None
 }
 
@@ -417,7 +413,7 @@ fn gpu_adapter_line(backend: &str, name: &str, driver: Option<&str>, class: Devi
     format!("gpu adapter: '{name}' on {backend}, driver {driver}, class {class:?}")
 }
 
-pub(crate) fn classify_gpu_adapter(result: Result<(), GpuProbeFailure>) -> CapabilityPreflight {
+fn classify_gpu_adapter(result: Result<(), GpuProbeFailure>) -> CapabilityPreflight {
     match result {
         Ok(()) => CapabilityPreflight::Ready,
         Err(failure) if failure.class == GpuProbeFailureClass::AdapterUnavailable => {
@@ -433,7 +429,7 @@ pub(crate) fn classify_gpu_adapter(result: Result<(), GpuProbeFailure>) -> Capab
     }
 }
 
-pub(crate) fn classify_network_isolation(result: Result<(), String>) -> CapabilityPreflight {
+fn classify_network_isolation(result: Result<(), String>) -> CapabilityPreflight {
     match result {
         Ok(()) => CapabilityPreflight::Ready,
         Err(reason) => CapabilityPreflight::Unavailable(format!(
@@ -442,7 +438,7 @@ pub(crate) fn classify_network_isolation(result: Result<(), String>) -> Capabili
     }
 }
 
-pub(crate) fn classify_audio_output_device(result: Result<(), String>) -> CapabilityPreflight {
+fn classify_audio_output_device(result: Result<(), String>) -> CapabilityPreflight {
     match result {
         Ok(()) => CapabilityPreflight::Ready,
         Err(reason) => CapabilityPreflight::Unavailable(format!(
@@ -453,7 +449,7 @@ pub(crate) fn classify_audio_output_device(result: Result<(), String>) -> Capabi
 
 /// An unset browser variable leaves the host without the capability; one that
 /// names anything but the pinned browser is a broken setup.
-pub(crate) fn classify_chrome_for_testing(
+fn classify_chrome_for_testing(
     located: Result<PathBuf, acacia_chrome_for_testing::Missing>,
 ) -> CapabilityPreflight {
     match located {

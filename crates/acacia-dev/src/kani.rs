@@ -116,7 +116,6 @@ pub(crate) fn validate_version(output: &str, version: &str) -> Result<(), String
 pub(crate) fn require_setup(root: &Path, version: &str) -> Result<(), String> {
     let output = crate::process::run_captured_command(
         &mut cargo(root, &["install", "--list"]),
-        None,
         crate::process::VERIFIER_HELPER_TIMEOUT,
     )
     .map_err(|error| format!("cargo install --list: {error}"))?;
@@ -196,12 +195,9 @@ fn check_bundle(bundle: &Path) -> Result<(), String> {
 }
 
 fn command(root: &Path, args: &[&str], seconds: u64) -> Result<String, String> {
-    let output = crate::process::run_captured_command(
-        &mut cargo(root, args),
-        None,
-        Duration::from_secs(seconds),
-    )
-    .map_err(|error| format!("cargo {}: {error}", args.join(" ")))?;
+    let output =
+        crate::process::run_captured_command(&mut cargo(root, args), Duration::from_secs(seconds))
+            .map_err(|error| format!("cargo {}: {error}", args.join(" ")))?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     print!("{stdout}");

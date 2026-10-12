@@ -64,7 +64,7 @@ pub(super) fn read(root: &Path) -> Result<Dump, String> {
         .arg("--justfile")
         .arg(root.join("justfile"))
         .args(["--dump", "--dump-format", "json"]);
-    let output = run_captured_command(&mut command, None, VERIFIER_HELPER_TIMEOUT)
+    let output = run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT)
         .map_err(|error| format!("read the just verifier catalog: {error}"))?;
     if !output.status.success() {
         return Err(format!(

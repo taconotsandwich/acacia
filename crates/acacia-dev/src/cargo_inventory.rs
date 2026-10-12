@@ -187,7 +187,7 @@ fn workspace_metadata(root: &Path) -> Result<Metadata, String> {
     metadata_command.manifest_path(root.join("Cargo.toml"));
     metadata_command.no_deps();
     let mut command = metadata_command.cargo_command();
-    let output = run_captured_command(&mut command, None, VERIFIER_HELPER_TIMEOUT)
+    let output = run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT)
         .map_err(|error| format!("read Cargo workspace metadata: {error}"))?;
     if !output.status.success() {
         return Err(format!(

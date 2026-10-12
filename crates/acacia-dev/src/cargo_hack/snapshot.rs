@@ -13,7 +13,7 @@ use super::lockfile::Lockfile;
 // Feature coverage checks share this cache, one at a time per checkout under
 // the snapshot lock. Ordinary Cargo steps never use it; only the source copy
 // is disposable.
-pub(crate) const TARGET_DIR: &str = "target/acacia-dev/feature-coverage";
+const TARGET_DIR: &str = "target/acacia-dev/feature-coverage";
 const LOCK_FILE: &str = "target/acacia-dev/feature-coverage.lock";
 
 pub(crate) struct SourceSnapshot {

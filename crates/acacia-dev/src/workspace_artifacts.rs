@@ -1,7 +1,4 @@
-use std::{
-    fs::Metadata,
-    path::{Component, Path, PathBuf},
-};
+use std::path::{Component, Path, PathBuf};
 
 const USAGE: &str = "usage: acacia-dev produced-artifacts <path>...";
 
@@ -31,9 +28,31 @@ pub(crate) fn require_produced(
     relative_path: &str,
     kind: ArtifactKind,
 ) -> Result<(), String> {
-    validate_artifact_content(root, relative_path, kind, true)
-        .map(|_| ())
+    validate_produced(root, relative_path, kind)
         .map_err(|reason| format!("declared artifact was not produced: {reason}"))
+}
+
+fn validate_produced(root: &Path, relative_path: &str, kind: ArtifactKind) -> Result<(), String> {
+    let path = resolve_workspace_path(root, relative_path)?;
+    let metadata = path
+        .metadata()
+        .map_err(|error| format!("{}: {error}", path.display()))?;
+    if !metadata.is_file() {
+        return Err(format!("{} is not a file", path.display()));
+    }
+    if metadata.len() == 0 {
+        return Err(format!("{} is empty", path.display()));
+    }
+    if kind == ArtifactKind::Executable {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if metadata.permissions().mode() & 0o111 == 0 {
+                return Err(format!("{} is not executable", path.display()));
+            }
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn resolve_workspace_path(root: &Path, relative_path: &str) -> Result<PathBuf, String> {
@@ -45,7 +64,7 @@ pub(crate) fn resolve_workspace_path(root: &Path, relative_path: &str) -> Result
     Ok(resolved)
 }
 
-pub(crate) fn validate_workspace_relative_path(relative_path: &str) -> Result<(), String> {
+fn validate_workspace_relative_path(relative_path: &str) -> Result<(), String> {
     let relative = Path::new(relative_path);
     if relative.is_absolute()
         || relative.components().any(|component| {
@@ -139,44 +158,6 @@ fn ensure_existing_ancestor_within_root(root: &Path, path: &Path) -> Result<(), 
             path.display()
         ))
     }
-}
-
-pub(crate) fn validate_artifact_content(
-    root: &Path,
-    relative_path: &str,
-    kind: ArtifactKind,
-    output: bool,
-) -> Result<PathBuf, String> {
-    let path = resolve_workspace_path(root, relative_path)?;
-    let metadata = path
-        .metadata()
-        .map_err(|error| format!("{}: {error}", path.display()))?;
-    validate_artifact_metadata(&path, &metadata, kind, output)?;
-    Ok(path)
-}
-
-pub(crate) fn validate_artifact_metadata(
-    path: &Path,
-    metadata: &Metadata,
-    kind: ArtifactKind,
-    output: bool,
-) -> Result<(), String> {
-    if !metadata.is_file() {
-        return Err(format!("{} is not a file", path.display()));
-    }
-    if (output || kind == ArtifactKind::Executable) && metadata.len() == 0 {
-        return Err(format!("{} is empty", path.display()));
-    }
-    if kind == ArtifactKind::Executable {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            if metadata.permissions().mode() & 0o111 == 0 {
-                return Err(format!("{} is not executable", path.display()));
-            }
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

@@ -309,11 +309,7 @@ fn probe(root: &Path, mut command: Command) -> Result<String, String> {
     command.current_dir(root).env("RUSTUP_AUTO_INSTALL", "0");
     captured_stdout(
         &label,
-        crate::process::run_captured_command(
-            &mut command,
-            None,
-            crate::process::VERIFIER_HELPER_TIMEOUT,
-        ),
+        crate::process::run_captured_command(&mut command, crate::process::VERIFIER_HELPER_TIMEOUT),
     )
 }
 
