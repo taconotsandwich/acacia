@@ -27,7 +27,6 @@ const INSPECT_USAGE: &str =
 pub(super) fn inspect(
     args: Vec<String>,
     software_adapter_policy: GraphicsSoftwareAdapterPolicy,
-    import_fixture_worker: Option<&Path>,
 ) -> Result<(), String> {
     let options = crate::SelectionOptions::parse("inspect", &args)?;
     if options.help {
@@ -37,7 +36,9 @@ pub(super) fn inspect(
     let presets = bundled_template_presets().map_err(|err| err.to_string())?;
     let ids = select_ids(&options.selection, &presets)?;
     let executable = std::env::current_exe().map_err(|err| err.to_string())?;
-    let play_child = crate::fixtures::PLAY_CHILD.build(&crate::workspace_root()?)?;
+    let root = crate::workspace_root()?;
+    let play_child = crate::fixtures::PLAY_CHILD.build(&root)?;
+    let import_fixture_worker = crate::fixtures::IMPORT_WORKER.build(&root)?;
     let mut failures = Vec::new();
 
     for id in &ids {
@@ -46,7 +47,7 @@ pub(super) fn inspect(
             id,
             software_adapter_policy,
             &play_child,
-            import_fixture_worker,
+            &import_fixture_worker,
         ) {
             Ok(()) => println!("PASS {id}"),
             Err(err) => {
@@ -80,7 +81,7 @@ fn inspect_sample(
     id: &str,
     software_adapter_policy: GraphicsSoftwareAdapterPolicy,
     play_child: &Path,
-    import_fixture_worker: Option<&Path>,
+    import_fixture_worker: &Path,
 ) -> Result<(), String> {
     let (_staging, project) = stage_inspection_project(id, software_adapter_policy)?;
     inspect_child(executable, id, &project, play_child, import_fixture_worker)
@@ -115,7 +116,7 @@ fn inspect_child(
     id: &str,
     project: &Path,
     play_child: &Path,
-    import_fixture_worker: Option<&Path>,
+    import_fixture_worker: &Path,
 ) -> Result<(), String> {
     let signals = InspectionSignalScope::install()?;
     let mut command = Command::new(executable);
@@ -123,11 +124,9 @@ fn inspect_child(
         .arg("_inspect-one")
         .arg(project)
         .env("ACACIA_PLAY_CHILD_PATH", play_child)
+        .env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", import_fixture_worker)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if let Some(worker) = import_fixture_worker {
-        command.env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", worker);
-    }
     isolate_process_group(&mut command);
     let mut child = command
         .spawn()

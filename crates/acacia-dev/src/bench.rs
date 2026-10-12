@@ -31,18 +31,8 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
     } else {
         GraphicsSoftwareAdapterPolicy::Forbid
     };
-    let import_fixture_worker = if software_adapter_policy == GraphicsSoftwareAdapterPolicy::Require
-    {
-        Some(crate::fixtures::IMPORT_WORKER.build(&root)?)
-    } else {
-        None
-    };
     for sample in &selection.samples {
-        super::inspect::inspect(
-            vec![sample.clone()],
-            software_adapter_policy,
-            import_fixture_worker.as_deref(),
-        )?;
+        super::inspect::inspect(vec![sample.clone()], software_adapter_policy)?;
     }
     let mut measurements = baseline::Measurements::default();
     for _ in 0..options.repeat {

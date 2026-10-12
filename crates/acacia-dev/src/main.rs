@@ -146,7 +146,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "inspect" => inspect::inspect(
             args,
             acacia_project::manifest::GraphicsSoftwareAdapterPolicy::Forbid,
-            None,
         ),
         "_inspect-one" => inspect::inspect_one(args),
         "kani" => kani::run(args),
