@@ -120,7 +120,7 @@ fn finished(output: &Output, id: &str) -> String {
     stdout
         .lines()
         .find(|line| line.split_whitespace().nth(1) == Some(id))
-        .unwrap_or_else(|| panic!("{id} did not finish:\n{stdout}"))
+        .unwrap_or_else(|| panic!("{id} did not finish:\n{stdout}\n{}", stderr(output)))
         .to_string()
 }
 
