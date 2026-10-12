@@ -84,7 +84,7 @@ export function installAcaciaManagedBridge() {
     )
     .unwrap();
     std::fs::write(directory.path().join("verify.mjs"), VERIFY_BOOT).unwrap();
-    let mut command = std::process::Command::new("bun");
+    let mut command = std::process::Command::new(js_runtime());
     command
         .arg("verify.mjs")
         .arg(tests.to_string())
@@ -104,10 +104,21 @@ export function installAcaciaManagedBridge() {
     );
 }
 
+// Bun where it is installed and Node elsewhere, as in the Linux image. Node
+// exposes `navigator` through a getter, so the script defines its own.
+fn js_runtime() -> &'static str {
+    let bun = std::process::Command::new("bun").arg("--version").output();
+    if bun.is_ok_and(|output| output.status.success()) {
+        "bun"
+    } else {
+        "node"
+    }
+}
+
 const VERIFY_BOOT: &str = r#"import assert from 'node:assert/strict';
 const tests = process.argv[2] === 'true';
 const hasDispatch = process.argv[3] === 'true';
-globalThis.navigator = { gpu: { requestAdapter: async () => ({}) } };
+Object.defineProperty(globalThis, 'navigator', { value: { gpu: { requestAdapter: async () => ({}) } } });
 globalThis.fetch = async () => ({ status: 200, ok: true });
 globalThis.managedExports = hasDispatch ? {
   BrowserDispatchTests: request => JSON.stringify({ response: JSON.parse(request) })
