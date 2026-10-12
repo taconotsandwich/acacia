@@ -5,8 +5,8 @@ use super::*;
 const SEPARATE_BINARIES: &[(&str, &str)] = &[
     // Linux x86_64 only; net_impairment re-executes itself with `--exact`
     // inside a user and network namespace.
-    ("acacia-dev", "backend_conformance"),
-    ("acacia-dev", "net_impairment"),
+    ("acacia-cli", "backend_conformance"),
+    ("acacia-cli", "net_impairment"),
     // CoreCLR libtest hosts: each starts the runtime once per process.
     ("acacia-editor-runtime", "input_injection"),
     ("acacia-editor-runtime", "runtime_api_probe"),

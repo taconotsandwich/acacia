@@ -339,7 +339,7 @@ done
 if [[ "$failures" -ne 0 ]]; then
     finish
 fi
-fixture_dir="$workspace_root/crates/acacia-dev/tests/fixtures/backend-conformance"
+fixture_dir="$workspace_root/crates/acacia-cli/tests/fixtures/backend-conformance"
 kind_config="$workspace_root/containers/kubernetes/base/kind-cluster.yaml"
 deployment_manifest="$workspace_root/containers/kubernetes/base/deployment.yaml"
 service_manifest="$workspace_root/containers/kubernetes/base/service.yaml"
