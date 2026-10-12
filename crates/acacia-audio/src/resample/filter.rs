@@ -135,15 +135,20 @@ impl<'a> Filter<'a> {
 fn dot<const CHANNELS: usize>(samples: &[f32], kernels: [&[f32]; 2], blend: f32) -> [f32; 8] {
     // Independent lanes permit SIMD without reassociation/fast-math flags.
     let mut sums = [[0.0_f32; CHANNELS]; 8];
-    for ((input, lower), upper) in samples[..kernels[0].len() * CHANNELS]
-        .chunks_exact(8 * CHANNELS)
+    let frames = samples[..kernels[0].len() * CHANNELS]
+        .as_chunks::<CHANNELS>()
+        .0;
+    for ((input, lower), upper) in frames
+        .as_chunks::<8>()
+        .0
+        .iter()
         .zip(kernels[0].as_chunks::<8>().0)
         .zip(kernels[1].as_chunks::<8>().0)
     {
         for lane in 0..8 {
             let weight = lower[lane] + blend * (upper[lane] - lower[lane]);
             for channel in 0..CHANNELS {
-                sums[lane][channel] += input[lane * CHANNELS + channel] * weight;
+                sums[lane][channel] += input[lane][channel] * weight;
             }
         }
     }
