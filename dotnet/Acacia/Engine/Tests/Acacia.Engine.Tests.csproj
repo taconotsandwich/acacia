@@ -57,7 +57,14 @@
     AcaciaWorkspaceTargetDir names the directory the libraries are read from.
     The verifier step fast.managed-native-ffi dictates it; without it this
     project builds the libraries into the workspace target/debug itself.
+    That step also stages the native-plugin fixtures there, and the tests
+    import them from the directory this runtime option names instead of
+    building them.
   -->
+  <ItemGroup Condition="'$(AcaciaNativeStagingIsDictated)' == 'true'">
+    <RuntimeHostConfigurationOption Include="Acacia.Engine.Tests.NativePluginDirectory"
+                                    Value="$(AcaciaWorkspaceTargetDir)" />
+  </ItemGroup>
   <PropertyGroup>
     <AcaciaNativeStagingIsDictated Condition="'$(AcaciaWorkspaceTargetDir)' != ''">true</AcaciaNativeStagingIsDictated>
     <AcaciaWorkspaceTargetDir Condition="'$(AcaciaWorkspaceTargetDir)' == ''">$(MSBuildThisFileDirectory)../../../../target/debug</AcaciaWorkspaceTargetDir>
