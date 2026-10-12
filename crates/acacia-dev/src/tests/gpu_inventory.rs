@@ -223,52 +223,47 @@ fn every_discovered_gpu_source_has_one_required_step() {
         // tests, so the target alone does not pin the source: the step must
         // also run a test of the source's part of that binary.
         if let Some(part) = integration_test_part(source) {
-            let reached = match part {
-                // The root's tests are not modeled: no filter, or a filter
-                // without a module path, may select one.
-                BinaryPart::Root => {
-                    selection.filters.is_empty()
-                        || selection
-                            .filters
-                            .iter()
-                            .any(|filter| !filter.contains("::"))
-                }
-                BinaryPart::Module(module) => {
-                    let metadata = inventory
-                        .packages
-                        .get(package)
-                        .expect("a GPU step's package is in the Cargo inventory");
-                    let enabled = crate::cargo_selection::enabled_features(
-                        package,
-                        metadata,
-                        &selection.cargo,
-                    )
+            let metadata = inventory
+                .packages
+                .get(package)
+                .expect("a GPU step's package is in the Cargo inventory");
+            let enabled =
+                crate::cargo_selection::enabled_features(package, metadata, &selection.cargo)
                     .expect("a classified cargo test command's features resolve");
-                    let gated = metadata
-                        .targets
-                        .iter()
-                        .find(|target| target.name == "integration")
-                        .and_then(|target| target.module_feature_gates.get(module));
-                    let prefix = format!("{module}::");
-                    // The tests of an ungated module are not modeled: no
-                    // filter, or a filter that names the module, selects them.
-                    gated.map_or_else(
-                        || {
-                            selection.filters.is_empty()
-                                || selection
-                                    .filters
-                                    .iter()
-                                    .any(|filter| filter.starts_with(&prefix))
-                        },
-                        |gated| {
-                            gated.predicate.matches(&enabled)
-                                && gated.tests.iter().any(|test| {
-                                    crate::cargo_selection::runs_test(&selection, &enabled, test)
-                                })
-                        },
-                    )
-                }
-            };
+            let integration = metadata
+                .targets
+                .iter()
+                .find(|target| target.name == "integration")
+                .expect("a source under tests/integration has an integration target");
+            // Whether the step runs a test of the binary that the source
+            // part holds: one at the crate root for the root, one whose
+            // path starts with the module's name for a module.
+            let reached = integration
+                .ungated_tests
+                .iter()
+                .map(|test| (None, test))
+                .chain(
+                    integration
+                        .module_feature_gates
+                        .values()
+                        .flat_map(|module| {
+                            module
+                                .tests
+                                .iter()
+                                .map(|test| (Some(&module.predicate), test))
+                        }),
+                )
+                .any(|(gate, test)| {
+                    gate.is_none_or(|gate| gate.matches(&enabled))
+                        && crate::cargo_selection::runs_test(&selection, &enabled, test)
+                        && match part {
+                            BinaryPart::Root => !test.name.contains("::"),
+                            BinaryPart::Module(module) => test
+                                .name
+                                .strip_prefix(module)
+                                .is_some_and(|rest| rest.starts_with("::")),
+                        }
+                });
             assert!(
                 reached,
                 "{source} maps to {id}, which runs none of its tests"
