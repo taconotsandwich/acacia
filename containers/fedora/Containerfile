@@ -30,9 +30,9 @@
 # has: dnf's package cache; the download cache acacia-fetch keeps
 # (containers/fedora/fetch), where every pinned archive is checked against its
 # digest before it is used; crates.io's registry; and one install root per
-# stage for the Rust toolchain, the miri nightly, cargo install's tools with
-# kani's bundle and nightly, and sdkmanager's packages. Those stages install
-# into their mount, drop what no pin names, and copy the pinned install out.
+# stage for the Rust toolchain, the miri nightly, and cargo install's tools
+# with kani's bundle and nightly. Those stages install into their mount, drop
+# what no pin names, and copy the pinned install out.
 #
 # Network-impairment tests need unshare, which the default OCI seccomp profile
 # blocks: without --security-opt seccomp=unconfined, unshare fails with
@@ -75,8 +75,14 @@ RUN set -eu \
            pin platform_tools android-platform-tools dev-tools.toml; \
            pin platform_tools_sha256 android-platform-tools-linux-sha256 dev-tools.toml; \
            pin platform android-platform dev-tools.toml; \
+           pin platform_zip android-platform-zip dev-tools.toml; \
+           pin platform_sha256 android-platform-sha256 dev-tools.toml; \
            pin build_tools android-build-tools dev-tools.toml; \
+           pin build_tools_zip android-build-tools-linux-zip dev-tools.toml; \
+           pin build_tools_sha256 android-build-tools-linux-sha256 dev-tools.toml; \
            pin ndk android-ndk dev-tools.toml; \
+           pin ndk_zip android-ndk-linux-zip dev-tools.toml; \
+           pin ndk_sha256 android-ndk-linux-sha256 dev-tools.toml; \
        } >android.env \
     && { \
            pin chrome chrome-for-testing dev-tools.toml; \
@@ -174,48 +180,72 @@ RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sh
     && if [ "$release" != "${jdk%%+*}" ]; then echo "the JDK in /opt/jdk is ${release:-missing}, not ${jdk%%+*}" >&2; exit 1; fi \
     && rm -rf /tmp/acacia
 
-# The Android build SDK in ANDROID_HOME: the cmdline-tools and platform-tools
-# zips Google names by version, then the platform, build-tools and NDK through
-# sdkmanager, which verifies its own downloads. sdkmanager installs into a build
-# cache mount, and the pinned packages are copied out. Gradle is not here: each
-# generated Android project carries the Gradle wrapper. The emulator and its
-# system image are in containers/android.
+# The Android build SDK in ANDROID_HOME: the cmdline-tools, platform-tools,
+# platform, build-tools and NDK zips Google's repository manifest
+# (https://dl.google.com/android/repository/repository2-3.xml) names, each
+# fetched through acacia-fetch against its sha256 pin, unpacked where
+# sdkmanager would install it, and checked against its pins. sdkmanager is not
+# run here: its downloads have no read timeout, so a stalled one hung the
+# build. The zips carry only source.properties, so each package gets the
+# package.xml sdkmanager would write, through which sdkmanager and the Android
+# Gradle plugin find what is installed. `sdkmanager --licenses` needs the
+# network, so the license file it writes for the Android SDK License, which
+# the three packages name, is written here. Gradle is not here: each generated
+# Android project carries the Gradle wrapper. The emulator and its system
+# image are in containers/android.
 FROM fetcher AS android
-COPY --from=jdk /opt/jdk /opt/jdk
-ENV JAVA_HOME=/opt/jdk \
-    ANDROID_HOME=/opt/android-sdk
+ENV ANDROID_HOME=/opt/android-sdk
 COPY --from=pins /pins/android.env /tmp/acacia/android.env
 RUN --mount=type=cache,id=acacia-downloads,target=/var/cache/acacia-downloads,sharing=shared \
-    --mount=type=cache,id=acacia-android-sdk,target=/var/cache/acacia-android-sdk,sharing=locked \
     set -eu \
     && . /tmp/acacia/android.env \
     && expect() { \
            if [ "$2" != "$3" ]; then echo "$1 is ${2:-missing}, not $3" >&2; exit 1; fi; \
        } \
-    && revision() { \
-           sed -nE 's/^[[:space:]]*Pkg\.Revision[[:space:]]*=[[:space:]]*([^[:space:]]*)[[:space:]]*$/\1/p' "$1/source.properties"; \
+    && property() { \
+           sed -nE "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*([^[:space:]]*)[[:space:]]*\$/\1/p" "$1/source.properties"; \
        } \
-    && repository=https://dl.google.com/android/repository \
-    && archive="$(acacia-fetch "$repository/commandlinetools-linux-${cmdline_tools_build}_latest.zip" sha256 "$cmdline_tools_sha256")" \
-    && unzip -q "$archive" -d /tmp/acacia \
-    && mkdir -p "$ANDROID_HOME/cmdline-tools" \
-    && mv /tmp/acacia/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest" \
-    && expect "cmdline-tools $cmdline_tools_build" "$(revision "$ANDROID_HOME/cmdline-tools/latest")" "$cmdline_tools" \
-    && archive="$(acacia-fetch "$repository/platform-tools_r$platform_tools-linux.zip" sha256 "$platform_tools_sha256")" \
-    && unzip -q "$archive" -d "$ANDROID_HOME" \
-    && expect platform-tools "$(revision "$ANDROID_HOME/platform-tools")" "$platform_tools" \
-    && sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-    && sdk=/var/cache/acacia-android-sdk \
-    && { yes || true; } | "$sdkmanager" --sdk_root="$sdk" --licenses >/dev/null \
-    && "$sdkmanager" --sdk_root="$sdk" "platforms;$platform" "build-tools;$build_tools" "ndk;$ndk" \
-    && find "$sdk/platforms" -mindepth 1 -maxdepth 1 ! -name "$platform" -exec rm -rf {} + \
-    && find "$sdk/build-tools" -mindepth 1 -maxdepth 1 ! -name "$build_tools" -exec rm -rf {} + \
-    && find "$sdk/ndk" -mindepth 1 -maxdepth 1 ! -name "$ndk" -exec rm -rf {} + \
-    && mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" "$ANDROID_HOME/ndk" \
-    && cp -a "$sdk/licenses" "$ANDROID_HOME/" \
-    && cp -a "$sdk/platforms/$platform" "$ANDROID_HOME/platforms/" \
-    && cp -a "$sdk/build-tools/$build_tools" "$ANDROID_HOME/build-tools/" \
-    && cp -a "$sdk/ndk/$ndk" "$ANDROID_HOME/ndk/" \
+    && install_zip() { \
+           archive="$(acacia-fetch "https://dl.google.com/android/repository/$1" sha256 "$2")" \
+           && rm -rf /tmp/acacia/zip \
+           && unzip -q "$archive" -d /tmp/acacia/zip \
+           && top="$(find /tmp/acacia/zip -mindepth 1 -maxdepth 1)" \
+           && if [ "$(printf '%s\n' "$top" | wc -l)" -ne 1 ]; then echo "$1 holds more than one folder" >&2; exit 1; fi \
+           && mkdir -p "$(dirname "$3")" \
+           && mv "$top" "$3"; \
+       } \
+    && revision_xml() { \
+           printf '%s\n' "$1" | awk -F. '{ printf "<major>%s</major>", $1; if (NF > 1) printf "<minor>%s</minor>", $2; if (NF > 2) printf "<micro>%s</micro>", $3 }'; \
+       } \
+    && package_xml() { \
+           printf '%s\n' \
+               '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' \
+               '<ns2:repository xmlns:ns2="http://schemas.android.com/repository/android/common/02" xmlns:ns5="http://schemas.android.com/repository/android/generic/02" xmlns:ns8="http://schemas.android.com/sdk/android/repo/repository2/03" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' \
+               "<localPackage path=\"$2\" obsolete=\"false\">$4<revision>$(revision_xml "$(property "$1" 'Pkg\.Revision')")</revision><display-name>$3</display-name></localPackage>" \
+               '</ns2:repository>' >"$1/package.xml"; \
+       } \
+    && install_zip "commandlinetools-linux-${cmdline_tools_build}_latest.zip" "$cmdline_tools_sha256" "$ANDROID_HOME/cmdline-tools/latest" \
+    && expect "cmdline-tools $cmdline_tools_build" "$(property "$ANDROID_HOME/cmdline-tools/latest" 'Pkg\.Revision')" "$cmdline_tools" \
+    && install_zip "platform-tools_r$platform_tools-linux.zip" "$platform_tools_sha256" "$ANDROID_HOME/platform-tools" \
+    && expect platform-tools "$(property "$ANDROID_HOME/platform-tools" 'Pkg\.Revision')" "$platform_tools" \
+    && dir="$ANDROID_HOME/platforms/$platform" \
+    && install_zip "$platform_zip" "$platform_sha256" "$dir" \
+    && api="$(property "$dir" 'AndroidVersion\.ApiLevel')" \
+    && expect "$platform_zip API level" "$api" "${platform#android-}" \
+    && package_xml "$dir" "platforms;$platform" "Android SDK Platform $api" \
+        "<type-details xsi:type=\"ns8:platformDetailsType\"><api-level>$api</api-level><extension-level>$(property "$dir" 'AndroidVersion\.ExtensionLevel')</extension-level><base-extension>$(property "$dir" 'AndroidVersion\.IsBaseSdk')</base-extension><layoutlib api=\"$(property "$dir" 'Layoutlib\.Api')\"/></type-details>" \
+    && dir="$ANDROID_HOME/build-tools/$build_tools" \
+    && install_zip "$build_tools_zip" "$build_tools_sha256" "$dir" \
+    && expect "$build_tools_zip" "$(property "$dir" 'Pkg\.Revision')" "$build_tools" \
+    && package_xml "$dir" "build-tools;$build_tools" "Android SDK Build-Tools $build_tools" \
+        '<type-details xsi:type="ns5:genericDetailsType"/>' \
+    && dir="$ANDROID_HOME/ndk/$ndk" \
+    && install_zip "$ndk_zip" "$ndk_sha256" "$dir" \
+    && expect "$ndk_zip" "$(property "$dir" 'Pkg\.Revision')" "$ndk" \
+    && package_xml "$dir" "ndk;$ndk" "NDK (Side by side) $ndk" \
+        '<type-details xsi:type="ns5:genericDetailsType"/>' \
+    && mkdir -p "$ANDROID_HOME/licenses" \
+    && printf '\n%s' 24333f8a63b6825ea9c5514f83c2829b004d1fee >"$ANDROID_HOME/licenses/android-sdk-license" \
     && rm -rf /tmp/acacia
 
 # Chrome for Testing, unpacked into /opt/chrome-for-testing. Its runtime
