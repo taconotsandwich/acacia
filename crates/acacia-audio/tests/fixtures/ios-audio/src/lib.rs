@@ -12,6 +12,7 @@ pub struct Probe {
     voice: VoiceId,
     input: AudioInputSession,
     secondary: Option<AudioInputSession>,
+    read_source_frame: u64,
 }
 
 fn processing_status(input: &AudioInputSession) -> i32 {
@@ -113,7 +114,11 @@ pub unsafe extern "C" fn audio_probe_processing(probe: *mut Probe, mode: i32) ->
         &clock,
         &memory,
     ) {
-        Ok(input) => input.processing_status().unwrap().echo_cancellation as i32,
+        Ok(input) => {
+            let status = input.processing_status().unwrap().echo_cancellation as i32;
+            probe.secondary = Some(input);
+            status
+        }
         Err(error) => {
             eprintln!("processing request: {error}");
             -1
@@ -156,11 +161,13 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
             return std::ptr::null_mut();
         }
     };
+    eprintln!("Capture format: {:?}", input.format());
     Box::into_raw(Box::new(Probe {
         app,
         voice,
         input,
         secondary: None,
+        read_source_frame: 0,
     }))
 }
 
@@ -276,9 +283,13 @@ pub unsafe extern "C" fn audio_probe_resume(probe: *mut Probe) -> i32 {
 
 #[no_mangle]
 pub unsafe extern "C" fn audio_probe_read(probe: *mut Probe) -> i32 {
+    let probe = unsafe { &mut *probe };
     let mut samples = [0.0; 512];
-    match unsafe { &mut *probe }.input.read(&mut samples) {
-        Ok(read) => read.frames as i32 | if read.discontinuous { 1 << 24 } else { 0 },
+    match probe.input.read(&mut samples) {
+        Ok(read) => {
+            probe.read_source_frame = read.source_frame;
+            read.frames as i32 | if read.discontinuous { 1 << 24 } else { 0 }
+        }
         Err(error) => {
             eprintln!("capture read: {error}");
             -1
@@ -287,9 +298,24 @@ pub unsafe extern "C" fn audio_probe_read(probe: *mut Probe) -> i32 {
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn audio_probe_captured(probe: *mut Probe) -> u64 {
+    let input = &unsafe { &*probe }.input;
+    input.position().captured + input.diagnostics().overflow_frames
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn audio_probe_read_source_frame(probe: *mut Probe) -> u64 {
+    unsafe { &*probe }.read_source_frame
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn audio_probe_update(probe: *mut Probe) {
+    unsafe { &mut *probe }.app.update();
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn audio_probe_alive(probe: *mut Probe) -> i32 {
-    let probe = unsafe { &mut *probe };
-    probe.app.update();
+    let probe = unsafe { &*probe };
     i32::from(
         probe
             .app
