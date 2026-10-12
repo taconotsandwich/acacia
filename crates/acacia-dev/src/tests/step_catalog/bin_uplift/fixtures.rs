@@ -247,6 +247,31 @@ pub fn starter() -> Starter {
 }
 
 #[test]
+fn a_filter_that_skips_every_test_starting_a_bin_runs_none() {
+    let mixed = format!("{BY_PATH}\n#[test]\nfn other() {{}}\n");
+    let fixture = fixture("", "fn main() {}", &[("mixed", &mixed)]);
+    let test = |id, filter: &[&str]| {
+        let mut command = vec!["cargo", "test", "-p", "fixture", "--test", "mixed", "--"];
+        command.extend(filter);
+        step(id, LINUX, &command)
+    };
+    let steps = [
+        test("other", &["other"]),
+        test("skips", &["--skip", "starts"]),
+        test("exact", &["--exact", "starts_the_tool"]),
+        step(
+            "build",
+            LINUX,
+            &["cargo", "build", "-p", "fixture", "--features", "gated"],
+        ),
+    ];
+    assert_eq!(
+        fixture.findings(&steps),
+        ["exact and build: target/debug/tool"]
+    );
+}
+
+#[test]
 fn a_script_runs_the_commands_its_shell_would() {
     let run = |text: &str, args: &[&str]| {
         let args = args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();

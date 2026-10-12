@@ -15,6 +15,8 @@ use super::*;
 mod cargo;
 #[path = "effects.rs"]
 mod effects;
+#[path = "filters.rs"]
+mod filters;
 #[path = "fixtures.rs"]
 mod fixtures;
 #[path = "just.rs"]

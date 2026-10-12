@@ -4,7 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::effects::{Build, Effects, Env, Place, Reader, Slot};
-use super::reach::Target;
+use super::filters;
+use super::reach::{every_test, Target};
 use super::sites::Site;
 use crate::cargo_inventory::InventoryKind;
 use crate::cargo_selection::{
@@ -400,15 +401,27 @@ impl Reader<'_> {
         let analysis = self.analysis;
         for target in &test.targets {
             let sites = match target {
-                ExecutingTarget::Library => analysis
-                    .krate(&test.package, Target::Library)
-                    .map(|krate| analysis.tests(krate)),
+                ExecutingTarget::Library => {
+                    analysis.krate(&test.package, Target::Library).map(|krate| {
+                        analysis.tests(krate, |name, ignored| {
+                            filters::selects(&selection, name, ignored)
+                        })
+                    })
+                }
                 ExecutingTarget::Binary(name) => analysis
                     .krate(&test.package, Target::Binary(name))
-                    .map(|krate| analysis.tests(krate)),
+                    .map(|krate| {
+                        analysis.tests(krate, |name, ignored| {
+                            filters::selects(&selection, name, ignored)
+                        })
+                    }),
                 ExecutingTarget::IntegrationTest(name) | ExecutingTarget::Bench(name) => analysis
                     .krate(&test.package, Target::Test(name))
-                    .map(|krate| analysis.tests(krate)),
+                    .map(|krate| {
+                        analysis.tests(krate, |name, ignored| {
+                            filters::selects(&selection, name, ignored)
+                        })
+                    }),
                 ExecutingTarget::CustomHarness(name) => analysis
                     .krate(&test.package, Target::Test(name))
                     .map(|krate| analysis.main(krate, &harness)),
@@ -538,7 +551,7 @@ impl Reader<'_> {
             sites.extend(if custom {
                 analysis.main(krate, &[])
             } else {
-                analysis.tests(krate)
+                analysis.tests(krate, every_test)
             });
         }
         sites

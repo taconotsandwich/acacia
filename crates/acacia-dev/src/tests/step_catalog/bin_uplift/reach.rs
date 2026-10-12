@@ -4,9 +4,10 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::filters::test_name;
 use super::program::Id;
 use super::sites::{self, Site};
-use super::source::Kind;
+use super::source::{Ignored, Kind};
 use super::workspace::Workspace;
 
 /// A run: its crate, its entries and the words that choose arms.
@@ -85,14 +86,24 @@ impl Analysis {
         found
     }
 
-    /// The sites the tests of `krate` reach, with the item-level macro calls
-    /// that may declare tests.
-    pub(super) fn tests(&self, krate: usize) -> BTreeSet<Site> {
+    /// The sites the tests of `krate` that `selects` keeps reach, as libtest
+    /// names them, with the item-level macro calls that may declare tests
+    /// and the tests whose names only their attribute knows.
+    pub(super) fn tests(
+        &self,
+        krate: usize,
+        selects: impl Fn(&str, Ignored) -> bool,
+    ) -> BTreeSet<Site> {
         let items = &self.workspace.program.crates[krate].unit.items;
         let entries = items
             .iter()
             .enumerate()
-            .filter(|(_, item)| item.test || item.kind == Kind::Anonymous)
+            .filter(|(_, item)| match item.test {
+                Some(test) => {
+                    !test.named || selects(&test_name(&item.module, &item.name), test.ignored)
+                }
+                None => item.kind == Kind::Anonymous,
+            })
             .map(|(at, _)| (krate, at))
             .collect();
         self.reached(krate, entries, &[])
@@ -111,4 +122,10 @@ impl Analysis {
             .collect();
         self.reached(krate, entries, words)
     }
+}
+
+/// Whether libtest keeps every test: no filter or skip, and ignored tests
+/// left to their attribute.
+pub(super) fn every_test(_: &str, ignored: Ignored) -> bool {
+    ignored != Ignored::Always
 }

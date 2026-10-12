@@ -6,8 +6,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Expr, ImplItem, Item as SynItem, Lit, Meta, TraitItem};
+use syn::{Expr, ImplItem, Item as SynItem, Lit, Meta, Token, TraitItem};
 
 use super::names::{flatten, Names};
 
@@ -22,6 +23,26 @@ pub(super) enum Kind {
     Anonymous,
 }
 
+/// Whether a test carries `#[ignore]`: never, always, or under a
+/// `cfg_attr` the source alone cannot settle.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Ignored {
+    Never,
+    Always,
+    Sometimes,
+}
+
+/// How a function is a test.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct Test {
+    pub(super) ignored: Ignored,
+    /// Whether libtest names it after its module path and itself, as for
+    /// `#[test]` and any attribute spelled `test`, such as `#[tokio::test]`.
+    /// Another test attribute, such as `#[test_case]`, declares tests under
+    /// names only it knows.
+    pub(super) named: bool,
+}
+
 #[derive(Debug)]
 pub(super) struct Item {
     pub(super) module: Vec<String>,
@@ -29,8 +50,7 @@ pub(super) struct Item {
     /// The type, and the trait, an associated item belongs to.
     pub(super) owners: Vec<String>,
     pub(super) kind: Kind,
-    /// Whether a test attribute makes it a test.
-    pub(super) test: bool,
+    pub(super) test: Option<Test>,
     /// The type parameters in scope: a path through one names an
     /// associated item of whatever type it stands for.
     pub(super) generics: Vec<String>,
@@ -195,7 +215,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                         name.to_string(),
                         Vec::new(),
                         Kind::Macro,
-                        false,
+                        None,
                         Vec::new(),
                         false,
                         names,
@@ -204,7 +224,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                         String::new(),
                         Vec::new(),
                         Kind::Anonymous,
-                        false,
+                        None,
                         Vec::new(),
                         false,
                         names,
@@ -235,7 +255,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                         value.ident.to_string(),
                         Vec::new(),
                         Kind::Value,
-                        false,
+                        None,
                         Vec::new(),
                         false,
                         names,
@@ -250,7 +270,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                         value.ident.to_string(),
                         Vec::new(),
                         Kind::Value,
-                        false,
+                        None,
                         Vec::new(),
                         false,
                         names,
@@ -316,7 +336,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                         _ => continue,
                     };
                     unit.items.push(typed(
-                        item(name, owners.clone(), kind, false, generics, receiver, names),
+                        item(name, owners.clone(), kind, None, generics, receiver, names),
                         signature,
                     ));
                 }
@@ -352,7 +372,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
                         _ => continue,
                     };
                     unit.items.push(typed(
-                        item(name, owners.clone(), kind, false, generics, receiver, names),
+                        item(name, owners.clone(), kind, None, generics, receiver, names),
                         signature,
                     ));
                 }
@@ -388,16 +408,48 @@ fn type_name(ty: &syn::Type) -> Option<String> {
     }
 }
 
-/// Whether a function's attributes make it a test: one whose last segment
-/// holds `test`, such as `#[test]`, `#[tokio::test]` or `#[test_case]`.
-fn test_attribute(attributes: &[syn::Attribute]) -> bool {
-    attributes.iter().any(|attribute| {
+/// How a function's attributes make it a test: an attribute whose last
+/// segment is `test` names it as libtest does, and one that only contains
+/// `test`, such as `#[test_case]` or `#[acacia_test]`, declares tests of its
+/// own.
+fn test_attribute(attributes: &[syn::Attribute]) -> Option<Test> {
+    let last = |attribute: &syn::Attribute| {
         attribute
             .path()
             .segments
             .last()
-            .is_some_and(|last| last.ident.to_string().contains("test"))
-    })
+            .map(|last| last.ident.to_string())
+            .unwrap_or_default()
+    };
+    let named = attributes.iter().any(|attribute| last(attribute) == "test");
+    if !named
+        && !attributes
+            .iter()
+            .any(|attribute| last(attribute).contains("test"))
+    {
+        return None;
+    }
+    let ignored = if attributes
+        .iter()
+        .any(|attribute| attribute.path().is_ident("ignore"))
+    {
+        Ignored::Always
+    } else if attributes.iter().any(|attribute| {
+        attribute.path().is_ident("cfg_attr")
+            && attribute
+                .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
+                .is_ok_and(|metas| {
+                    metas
+                        .iter()
+                        .skip(1)
+                        .any(|meta| meta.path().is_ident("ignore"))
+                })
+    }) {
+        Ignored::Sometimes
+    } else {
+        Ignored::Never
+    };
+    Some(Test { ignored, named })
 }
 
 fn path_attribute(attributes: &[syn::Attribute]) -> Option<String> {

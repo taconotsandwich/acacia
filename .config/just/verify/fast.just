@@ -95,7 +95,7 @@ fast-import-format-contracts:
 
 # sprite atlas option rejection contract
 [group("fast"), group("general")]
-[metadata("id=fast.sprite-atlas-option-rejection", "timeout=900", "resource=acacia-cli-bin", "kind=nextest")]
+[metadata("id=fast.sprite-atlas-option-rejection", "timeout=900", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-sprite-atlas-option-rejection:
