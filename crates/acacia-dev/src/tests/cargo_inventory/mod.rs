@@ -4,6 +4,8 @@ use super::*;
 mod live_module_cfg;
 #[path = "live_source_cfg.rs"]
 mod live_source_cfg;
+#[path = "source_modules.rs"]
+mod source_modules;
 #[path = "test_layout.rs"]
 mod test_layout;
 

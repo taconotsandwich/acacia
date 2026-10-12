@@ -93,50 +93,71 @@ fn unit_tests_are_modules_under_src_tests() {
     .unwrap();
     let mut violations = Vec::new();
     for relative in &files {
+        if split_crate_source(relative).is_some_and(|(_, inside)| nests_tests_folder(inside)) {
+            violations.push(format!("{relative}: a tests/ folder inside src/tests/"));
+        }
+    }
+    let metadata = workspace_metadata(&root).unwrap();
+    let roots = metadata
+        .packages
+        .iter()
+        .filter(|package| metadata.workspace_members.contains(&package.id))
+        .flat_map(|package| &package.targets)
+        .map(|target| {
+            target
+                .src_path
+                .as_std_path()
+                .strip_prefix(&root)
+                .unwrap_or_else(|_| panic!("{} is outside the workspace", target.src_path))
+                .to_path_buf()
+        })
+        .collect::<Vec<_>>();
+    let tree = source_modules::walk(&roots, |path| std::fs::read_to_string(root.join(path)).ok());
+    violations.extend(tree.errors);
+    for wiring in &tree.wiring {
+        let relative = wiring.file.to_str().unwrap();
         let Some((crate_dir, inside)) = split_crate_source(relative) else {
             continue;
         };
-        if nests_tests_folder(inside) {
-            violations.push(format!("{relative}: a tests/ folder inside src/tests/"));
-        }
-        if !relative.ends_with(".rs") || !root.join(relative).is_file() {
-            continue;
-        }
-        let source = std::fs::read_to_string(root.join(relative)).unwrap();
-        if !source.contains("include!") && !source.contains("#[path") {
-            continue;
-        }
-        let syntax = syn::parse_file(&source).unwrap_or_else(|error| panic!("{relative}: {error}"));
-        let mut wiring = SourceWiring::default();
-        syn::visit::Visit::visit_file(&mut wiring, &syntax);
-        let directory = Path::new(relative).parent().unwrap();
-        let in_src_tests = inside.starts_with("tests/");
-        for (spliced, literal) in wiring.paths {
-            let resolved = normalize(&directory.join(&literal));
-            let form = if spliced {
-                format!("include!(\"{literal}\")")
-            } else {
-                format!("#[path = \"{literal}\"]")
-            };
-            if resolved.starts_with(Path::new(crate_dir).join("tests")) {
+        let (literal, resolved) = (&wiring.literal, &wiring.resolved);
+        let form = if wiring.spliced {
+            format!("include!(\"{literal}\")")
+        } else {
+            format!("#[path = \"{literal}\"]")
+        };
+        if resolved.starts_with(Path::new(crate_dir).join("tests")) {
+            violations.push(format!(
+                "{relative}: {form} compiles the integration test file {} into the library",
+                resolved.display()
+            ));
+        } else if resolved.starts_with(Path::new(crate_dir).join("src/tests")) {
+            if wiring.spliced && !inside.starts_with("tests/") {
                 violations.push(format!(
-                    "{relative}: {form} compiles the integration test file {} into the library",
-                    resolved.display()
-                ));
-            } else if resolved.starts_with(Path::new(crate_dir).join("src/tests")) {
-                if spliced && !in_src_tests {
-                    violations.push(format!(
-                        "{relative}: {form} splices unit tests; declare them as a \
-                         #[cfg(test)] #[path] module instead"
-                    ));
-                }
-            } else if spliced && holds_tests(&root.join(&resolved)) {
-                violations.push(format!(
-                    "{relative}: {form} splices the test module file {} from outside \
-                     src/tests; move it under src/tests as a #[cfg(test)] #[path] module",
-                    resolved.display()
+                    "{relative}: {form} splices unit tests; declare them as a \
+                     #[cfg(test)] #[path] module instead"
                 ));
             }
+        } else if wiring.spliced && holds_tests(&root.join(resolved)) {
+            violations.push(format!(
+                "{relative}: {form} splices the test module file {} from outside \
+                 src/tests; move it under src/tests as a #[cfg(test)] #[path] module",
+                resolved.display()
+            ));
+        }
+    }
+    // Wiring in a source no target's module tree loads goes unchecked.
+    for relative in &files {
+        let path = Path::new(relative);
+        if path.extension().is_none_or(|extension| extension != "rs") || tree.reached.contains(path)
+        {
+            continue;
+        }
+        let source = std::fs::read_to_string(root.join(path)).unwrap_or_default();
+        if source.contains("include!") || source.contains("#[path") {
+            violations.push(format!(
+                "{relative}: no target's module tree loads it, so its include! and \
+                 #[path] wiring goes unchecked"
+            ));
         }
     }
     assert!(violations.is_empty(), "{}", violations.join("\n"));
@@ -155,28 +176,16 @@ fn nests_tests_folder(inside: &str) -> bool {
     folders.first() == Some(&"tests") && folders[1..].contains(&"tests")
 }
 
-fn normalize(path: &Path) -> PathBuf {
-    let mut normalized = PathBuf::new();
-    for component in path.components() {
-        match component {
-            std::path::Component::CurDir => {}
-            std::path::Component::ParentDir => {
-                normalized.pop();
-            }
-            _ => normalized.push(component.as_os_str()),
-        }
-    }
-    normalized
-}
-
 // Whether a spliced file defines a test function or a module compiled only
 // under `cfg(test)`.
 fn holds_tests(path: &Path) -> bool {
     let Ok(source) = std::fs::read_to_string(path) else {
         return false;
     };
-    let syntax =
-        syn::parse_file(&source).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    // An expression splice holds no items.
+    let Ok(syntax) = syn::parse_file(&source) else {
+        return false;
+    };
     let mut tests = TestItems::default();
     syn::visit::Visit::visit_file(&mut tests, &syntax);
     tests.found
@@ -228,44 +237,5 @@ fn requires_test(meta: &syn::Meta) -> bool {
             }
         }
         syn::Meta::NameValue(_) => false,
-    }
-}
-
-// Every `include!` literal (true) and `#[path]` literal (false) in a file.
-// Both resolve from the file's folder; a `#[path]` inside an inline module
-// would resolve below it, which no crate does.
-#[derive(Default)]
-struct SourceWiring {
-    paths: Vec<(bool, String)>,
-}
-
-impl<'ast> syn::visit::Visit<'ast> for SourceWiring {
-    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
-        if mac.path.is_ident("include") {
-            if let Ok(literal) = mac.parse_body::<syn::LitStr>() {
-                self.paths.push((true, literal.value()));
-            }
-        }
-        syn::visit::visit_macro(self, mac);
-    }
-
-    fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
-        for attribute in &item.attrs {
-            if !attribute.path().is_ident("path") {
-                continue;
-            }
-            if let syn::Meta::NameValue(syn::MetaNameValue {
-                value:
-                    syn::Expr::Lit(syn::ExprLit {
-                        lit: syn::Lit::Str(literal),
-                        ..
-                    }),
-                ..
-            }) = &attribute.meta
-            {
-                self.paths.push((false, literal.value()));
-            }
-        }
-        syn::visit::visit_item_mod(self, item);
     }
 }

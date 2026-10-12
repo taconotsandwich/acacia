@@ -10,6 +10,9 @@ use crate::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
 
 #[path = "cargo_inventory/feature_gate.rs"]
 mod feature_gate;
+#[cfg(test)]
+#[path = "cargo_inventory/module_files.rs"]
+mod module_files;
 pub(crate) use feature_gate::FeaturePredicate;
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
