@@ -2,7 +2,7 @@ use crate::bench;
 
 /// The tasks `check` runs. The justfile sends tiers, `check tiers` and a bare
 /// `check` to the step runner.
-const CHECK_TASKS: &str = "actions|bindgen|complexity|nativeaot|toolchain";
+const CHECK_TASKS: &str = "actions|bindgen|complexity|toolchain";
 
 pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
     trim_separator(&mut args);
@@ -18,7 +18,6 @@ pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
             )
         },
         "complexity" => crate::complexity::complexity,
-        "nativeaot" => crate::nativeaot_link::nativeaot_link,
         "toolchain" => crate::toolchain::check,
         _ => {
             return Err(format!(
@@ -39,7 +38,6 @@ pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
 fn gate_description(command: &str) -> Option<&'static str> {
     match command {
         "complexity" => Some("Check function complexity against the workspace ceiling."),
-        "nativeaot" => Some("Compile and link the managed engine through NativeAOT."),
         "toolchain" => Some("Verify active toolchains and tools match repository pins."),
         _ => None,
     }

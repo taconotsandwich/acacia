@@ -76,6 +76,6 @@ quality-mutation-score:
 
 # NativeAOT compile-and-link of the managed boundary
 [group("quality"), group("general")]
-[metadata("id=quality.nativeaot-link", "timeout=1800", "host=unix-desktop")]
+[metadata("id=quality.nativeaot-link", "timeout=1800", "host=unix-desktop", "resource=dotnet-output", "kind=libtest")]
 quality-nativeaot-link:
-    cargo run -p acacia-dev -- check nativeaot
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-scripting-build --test integration nativeaot_engine::engine_publishes_through_nativeaot -- --ignored --exact

@@ -582,7 +582,6 @@ dependencies = [
  "acacia-gpu",
  "acacia-project",
  "acacia-rhi",
- "acacia-scripting-build",
  "acacia-shader",
  "acacia-validation",
  "cargo_metadata",

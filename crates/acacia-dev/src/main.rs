@@ -36,7 +36,6 @@ mod managed_artifacts;
 mod managed_contract;
 mod miri;
 mod mutants;
-mod nativeaot_link;
 mod nostd_host_probe;
 mod probe;
 mod process;

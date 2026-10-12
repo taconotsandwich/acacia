@@ -15,7 +15,6 @@ acacia-fs = { path = "../acacia-fs" }
 acacia-gpu = { path = "../acacia-gpu" }
 acacia-project = { path = "../acacia-project" }
 acacia-rhi = { path = "../acacia-rhi" }
-acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-shader = { path = "../acacia-shader", default-features = false }
 acacia-validation = { path = "../acacia-validation" }
 cargo_metadata = { workspace = true }

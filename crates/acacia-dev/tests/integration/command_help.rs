@@ -7,7 +7,6 @@ fn command_help_works_without_a_workspace_or_external_tools() {
         vec!["check", "actions"],
         vec!["check", "bindgen"],
         vec!["check", "complexity"],
-        vec!["check", "nativeaot"],
         vec!["check", "toolchain"],
         vec!["inspect"],
         vec!["inspect", "core"],
@@ -73,7 +72,6 @@ fn individual_checks_reject_extra_arguments_before_starting_tools() {
     for arguments in [
         vec!["check", "bindgen"],
         vec!["check", "complexity"],
-        vec!["check", "nativeaot"],
         vec!["check", "toolchain"],
         vec!["bench", "check"],
     ] {
@@ -106,8 +104,7 @@ fn check_names_its_tasks_when_given_none_of_them() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "{arguments:?} succeeded");
         assert!(
-            stderr
-                .contains("check requires one of <actions|bindgen|complexity|nativeaot|toolchain>"),
+            stderr.contains("check requires one of <actions|bindgen|complexity|toolchain>"),
             "{arguments:?}: {stderr}"
         );
     }
