@@ -335,6 +335,33 @@ help: run `rustup toolchain install nightly-2026-04-15-aarch64-apple-darwin` to 
     );
 }
 
+#[test]
+fn chrome_for_testing_must_be_the_pinned_build_its_variable_names() {
+    use acacia_chrome_for_testing::{version, Missing};
+
+    let version = version();
+    assert_eq!(
+        check_chrome_for_testing(Ok(std::path::PathBuf::from("/opt/chrome"))),
+        Ok(format!("Chrome for Testing {version}"))
+    );
+    assert_eq!(
+        check_chrome_for_testing(Err(Missing::NotConfigured)),
+        Err(format!(
+            "ACACIA_CHROME_FOR_TESTING_PATH is not set; install Chrome for Testing {version} \
+             and set it to the browser executable"
+        ))
+    );
+    assert_eq!(
+        check_chrome_for_testing(Err(Missing::Misconfigured(
+            "/opt/chrome is not a file".into()
+        ))),
+        Err(format!(
+            "ACACIA_CHROME_FOR_TESTING_PATH does not name Chrome for Testing {version}: \
+             /opt/chrome is not a file"
+        ))
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn probes_never_let_rustup_install_a_toolchain() {

@@ -1,7 +1,7 @@
 use std::{
     ffi::{OsStr, OsString},
     fmt, io,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Output},
 };
 
@@ -233,6 +233,9 @@ pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
         ),
     ));
     checks.push(check_node(probe(&root, command("node", &["--version"]))));
+    checks.push(check_chrome_for_testing(
+        acacia_chrome_for_testing::chrome_for_testing(),
+    ));
     println!("{}", report(checks)?);
     println!(
         "rust-toolchain.toml pins all {} required targets and {} required components",
@@ -398,6 +401,17 @@ fn check_node(output: Result<String, String>) -> Result<String, String> {
     output
         .map(|version| format!("node {}", version.trim()))
         .map_err(|error| format!("node: {error}"))
+}
+
+/// The browser tests' Chrome for Testing: `ACACIA_CHROME_FOR_TESTING_PATH`
+/// must name the pinned build. The failure names the variable and the version.
+fn check_chrome_for_testing(
+    located: Result<PathBuf, acacia_chrome_for_testing::Missing>,
+) -> Result<String, String> {
+    let version = acacia_chrome_for_testing::version();
+    located
+        .map(|_| format!("Chrome for Testing {version}"))
+        .map_err(|missing| missing.to_string())
 }
 
 /// Names every satisfied pin, or lists every failure followed by the install hint
