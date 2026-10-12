@@ -59,7 +59,8 @@ pub(super) fn feature_configurations(
                     continue;
                 }
                 let reachable = reaches.iter().any(|reach| {
-                    reach.reaches(package_name, target)
+                    reach.runs_tests()
+                        && reach.reaches(package_name, target)
                         && reaches_module(&reach.selection, &reach.enabled, module)
                 });
                 configurations.push(configuration(
@@ -104,6 +105,13 @@ struct StepReach<'a> {
 }
 
 impl StepReach<'_> {
+    /// Whether it runs the tests it builds: check, build and clippy steps
+    /// and `cargo test --no-run` only compile them.
+    fn runs_tests(&self) -> bool {
+        self.command == CargoSelectionCommand::Test
+            && !self.selection.cargo.execution_flags.contains(&"--no-run")
+    }
+
     fn reaches(&self, package_name: &str, target: &InventoryTarget) -> bool {
         self.package == package_name
             && selection_reaches_target(self.command, &self.selection, target)

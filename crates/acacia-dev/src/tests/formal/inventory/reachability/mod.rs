@@ -449,6 +449,10 @@ fn only_a_step_that_runs_a_module_test_reaches_the_module() {
             .is_reachable()
     };
     for command in [
+        &["cargo", "check", "-p", "fixture", "--tests"][..],
+        &["cargo", "build", "-p", "fixture", "--all-targets"],
+        &["cargo", "clippy", "-p", "fixture", "--all-targets"],
+        &["cargo", "test", "-p", "fixture", "--no-run"],
         &[
             "cargo",
             "test",
@@ -457,7 +461,7 @@ fn only_a_step_that_runs_a_module_test_reaches_the_module() {
             "--",
             "--exact",
             "gated_module::",
-        ][..],
+        ],
         &["cargo", "test", "-p", "fixture", "--", "--ignored"],
         &["cargo", "test", "-p", "fixture", "--", "--skip", "case"],
     ] {
