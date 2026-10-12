@@ -185,10 +185,16 @@ impl LineChannel {
                     if let Some(child) = &mut self.child {
                         match child.try_wait() {
                             Ok(Some(_)) => {
-                                return Err(self.retire(
-                                    "the process exited before answering".to_owned(),
-                                    true,
-                                ));
+                                let failure = self
+                                    .retire("the process exited before answering".to_owned(), true);
+                                // Cleanup ends the reader, which first passes on
+                                // what the child wrote just before it exited.
+                                if let Ok(Ok(frame)) = self.transport.receive(Duration::ZERO) {
+                                    if !frame.0.is_empty() {
+                                        return Ok(frame);
+                                    }
+                                }
+                                return Err(failure);
                             }
                             Ok(None) => {}
                             Err(error) => {
