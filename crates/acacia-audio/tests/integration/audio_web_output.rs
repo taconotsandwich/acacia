@@ -117,15 +117,9 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
     assert!(number(&playing["samples"]) > 0.0);
     assert!(number(&playing["peak"]) > 0.01);
     assert!(number(&playing["devicePeak"]) > 0.01);
+    // Observe the actual output path; startup no longer logs a cpal host.
     assert_eq!(playing["worklets"], host_workers);
     assert_eq!(playing["renderWorkers"], host_workers);
-    let host_line = format!("audio output host {}", host.name());
-    assert!(
-        browser
-            .console()
-            .iter()
-            .any(|line| line.contains(&host_line))
-    );
 
     // Suspend the context from outside the engine. A pointer click would also
     // reach the engine's activation listener, whose queued resume can run

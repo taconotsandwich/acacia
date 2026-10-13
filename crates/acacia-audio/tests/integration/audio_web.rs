@@ -16,7 +16,7 @@ pub(crate) enum Host {
 }
 
 impl Host {
-    /// The cpal host id the fixture logs.
+    /// The browser output path under test.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::AudioWorklet => "audioworklet",
