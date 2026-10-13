@@ -20,7 +20,7 @@ use super::{AssetError, AssetSeam, AssetState};
 ///
 /// # Why the handle carries the seam by value
 ///
-/// [`AssetSeam`] is [`Copy`] and thirteen `fn` pointers wide, and the handle
+/// [`AssetSeam`] is [`Copy`] and fourteen `fn` pointers wide, and the handle
 /// stores a copy rather than borrowing one from a
 /// [`ScriptCtx`](crate::ScriptCtx). That is deliberate: `Drop` runs wherever the
 /// handle happens to die - after the callback returned, inside a script struct's
@@ -51,6 +51,25 @@ pub struct AssetHandle<T: Asset> {
 }
 
 impl<T: Asset> AssetHandle<T> {
+    /// Borrow a loaded payload through the owning host. No loader handle or
+    /// payload ownership crosses the boundary; the borrow ends with `read`.
+    /// A key loaded as the wrong type answers `WrongType` before calling `read`.
+    /// This requires identical Rust type identity in the host and caller.
+    /// Separately built plugins with a different dependency graph can therefore
+    /// receive `WrongType` even for an asset with the same catalog type name.
+    pub fn with_loaded<R>(&self, read: impl FnOnce(&T) -> R) -> Result<R, AssetError> {
+        let mut read = Some(read);
+        let mut result = Err(AssetError::NotLoaded);
+        (self.seam.with_loaded)(self.raw, &mut |payload| {
+            if let Some(read) = read.take() {
+                result = payload
+                    .downcast_ref::<T>()
+                    .map(read)
+                    .ok_or(AssetError::WrongType);
+            }
+        })?;
+        result
+    }
     /// Adopt the reference `raw` already stands for.
     ///
     /// The caller must have just taken it - every load entry answers with a

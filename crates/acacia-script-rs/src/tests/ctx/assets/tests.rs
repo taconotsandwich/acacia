@@ -37,6 +37,7 @@ enum Asked {
     TypeName(AssetId),
     Path(AssetId),
     RawBytes(AssetId),
+    WithLoaded(u64),
 }
 
 thread_local! {
@@ -57,6 +58,13 @@ fn drain_asked() -> Vec<Asked> {
 fn sink_seam() -> AssetSeam {
     AssetSeam {
         spawn_node: |_, _, _| Err(acacia_scripting_core::StatusCode::NotReady),
+        with_loaded: |handle, visit| {
+            record(Asked::WithLoaded(handle));
+            visit(&acacia_loader::Text {
+                text: "borrowed payload".into(),
+            });
+            Ok(())
+        },
         load_key: |_, key| {
             record(Asked::LoadKey(key.to_string()));
             Ok(7)
@@ -184,6 +192,10 @@ fn an_unavailable_seam_fails_every_entry() {
     );
     assert_eq!(seam.text(1, &mut text), Err(AssetError::Unavailable));
     assert_eq!(
+        (seam.with_loaded)(1, &mut |_| panic!("unavailable payload")),
+        Err(AssetError::Unavailable)
+    );
+    assert_eq!(
         seam.type_name(&world, id, &mut text),
         Err(AssetError::Unavailable)
     );
@@ -200,7 +212,7 @@ fn an_unavailable_seam_fails_every_entry() {
     assert_eq!(bytes, vec![9, 9, 9]);
 }
 
-/// The proof of routing: every one of the twelve reaches the installed seam
+/// The proof of routing: every one of the thirteen reaches the installed seam
 /// with its arguments intact, and the six that answer with text or bytes fill
 /// the caller's own buffer rather than handing back one of their own.
 #[test]
@@ -230,6 +242,8 @@ fn every_entry_reaches_the_installed_seam() {
     assert_eq!(text, "assets/note.txt");
     assert_eq!(seam.raw_bytes(&world, id, &mut bytes), Ok(()));
     assert_eq!(bytes, b"type = \"Weapon\"");
+    let handle = AssetHandle::<acacia_loader::Text>::adopt(18, seam);
+    assert_eq!(handle.with_loaded(|value| value.text.len()), Ok(16));
 
     assert_eq!(
         drain_asked(),
@@ -246,6 +260,7 @@ fn every_entry_reaches_the_installed_seam() {
             Asked::TypeName(id),
             Asked::Path(id),
             Asked::RawBytes(id),
+            Asked::WithLoaded(18),
         ]
     );
 }
@@ -281,6 +296,36 @@ mod local_seam {
         let handle = Handle::<Text>::new(AssetId::new());
         prepare(&handle);
         alloc_asset_handle(UntypedHandle::from_typed(&handle))
+    }
+
+    #[test]
+    fn borrowed_payload_stays_alive_during_reload_and_checks_the_requested_type() {
+        let loader = Handle::<Text>::new(AssetId::new());
+        let raw = alloc_asset_handle(UntypedHandle::from_typed(&loader));
+        let script = AssetHandle::<Text>::adopt(raw, AssetSeam::local());
+        assert_eq!(script.with_loaded(|_| ()), Err(AssetError::NotLoaded));
+        assert!(loader.set_loading());
+        assert!(loader.set_loaded(Text {
+            text: "before".into()
+        }));
+        script
+            .with_loaded(|old| {
+                assert!(loader.reload_with(Text {
+                    text: "after".into()
+                }));
+                assert_eq!(old.text, "before");
+                assert_eq!(script.with_loaded(|new| new.text.len()), Ok(5));
+            })
+            .unwrap();
+        AssetSeam::local().add_ref(raw).unwrap();
+        let wrong = AssetHandle::<acacia_loader::Bytes>::adopt(raw, AssetSeam::local());
+        assert_eq!(
+            wrong.with_loaded(|_| panic!("wrong payload type")),
+            Err::<(), _>(AssetError::WrongType)
+        );
+        drop(wrong);
+        drop(script);
+        assert_eq!(loader.ref_count(), 1);
     }
 
     /// Every failure a script can reach through these entries arrives as its

@@ -38,7 +38,7 @@ pub use loading::{load_by_id, load_by_key, reload_from_bytes};
 pub use payload::{binary_asset, binary_asset_len, text_asset};
 pub use registry::{
     AssetHandleEntry, add_asset_ref, alloc_asset_handle, asset_handles, loaded_asset,
-    release_asset_handle, typed_asset_handle,
+    release_asset_handle, typed_asset_handle, with_loaded_asset,
 };
 
 #[cfg(test)]

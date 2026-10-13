@@ -121,6 +121,21 @@ pub fn loaded_asset<T: acacia_core::Asset>(handle: u64) -> Option<Arc<T>> {
     typed.get()
 }
 
+pub fn with_loaded_asset(
+    handle: u64,
+    visit: &mut dyn FnMut(&dyn std::any::Any),
+) -> Result<(), AssetOpError> {
+    let asset = asset_handles()
+        .get(&handle)
+        .ok_or(AssetOpError::InvalidHandle)?
+        .clone();
+    if asset.handle().with_loaded(visit) {
+        Ok(())
+    } else {
+        Err(AssetOpError::NotLoaded("asset"))
+    }
+}
+
 pub fn typed_asset_handle<T: acacia_core::Asset>(handle: u64) -> Option<acacia_loader::Handle<T>> {
     let asset = asset_handles().get(&handle)?;
     asset.handle().typed::<T>()

@@ -358,6 +358,7 @@ const _: () = {
 
 /// Type-erased interface for handles that can be downcast back to `Handle<T>`.
 pub trait UntypedHandleInner: Send + Sync {
+    fn with_loaded(&self, visit: &mut dyn FnMut(&dyn Any)) -> bool;
     fn id(&self) -> AssetId;
     fn state(&self) -> HandleState;
     fn error(&self) -> Option<Arc<AssetError>>;
@@ -383,6 +384,13 @@ pub trait UntypedHandleInner: Send + Sync {
 }
 
 impl<T: Asset> UntypedHandleInner for HandleInner<T> {
+    fn with_loaded(&self, visit: &mut dyn FnMut(&dyn Any)) -> bool {
+        let Some(data) = self.data.load_full() else {
+            return false;
+        };
+        visit(data.as_ref());
+        true
+    }
     fn id(&self) -> AssetId {
         self.id
     }
@@ -511,6 +519,10 @@ pub struct UntypedHandle {
 }
 
 impl UntypedHandle {
+    /// Borrow the resident payload for one synchronous visit, if it is loaded.
+    pub fn with_loaded(&self, visit: &mut dyn FnMut(&dyn Any)) -> bool {
+        self.inner.with_loaded(visit)
+    }
     /// Create an `UntypedHandle` from a typed `Handle<T>`.
     pub fn from_typed<T: Asset>(handle: &Handle<T>) -> UntypedHandle {
         UntypedHandle {
