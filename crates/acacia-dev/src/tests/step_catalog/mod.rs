@@ -5,6 +5,8 @@ use crate::cargo_inventory::{InventoryKind, InventoryPackage, InventoryTarget};
 
 #[path = "bin_uplift.rs"]
 mod bin_uplift;
+#[path = "browser.rs"]
+mod browser;
 #[path = "resources.rs"]
 mod resources;
 
