@@ -284,6 +284,8 @@ impl AudioDecodeStream {
             .is_ok()
         {
             let _ = worker.join();
+        } else {
+            crate::worker::detach(worker);
         }
     }
 
@@ -317,12 +319,14 @@ impl Drop for AudioDecodeStream {
                     std::thread::sleep(REFILL_INTERVAL);
                 }
             });
-        if spawned.is_ok() {
-            drop(failed_spawn_guard);
-        } else {
+        match spawned {
+            Ok(releaser) => {
+                drop(failed_spawn_guard);
+                crate::worker::detach(releaser);
+            }
             // A process unable to spawn the off-thread reclaimer must keep one
             // owner forever rather than make the audio thread free the ring.
-            std::mem::forget(failed_spawn_guard);
+            Err(_) => std::mem::forget(failed_spawn_guard),
         }
     }
 }

@@ -48,6 +48,7 @@ pub mod source;
 pub mod stream;
 #[cfg(feature = "ui")]
 pub mod ui;
+pub(crate) mod worker;
 
 #[cfg(feature = "authoring")]
 pub use authoring::{
