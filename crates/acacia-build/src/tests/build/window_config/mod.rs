@@ -35,7 +35,7 @@ fn linux_backends_and_decorations_follow_the_project_in_every_profile() {
                 ..Default::default()
             };
             validate_window_build_config(TargetPlatform::Linux, true, &features).unwrap();
-            let cargo = build_features_cargo_features(&features, profile);
+            let cargo = build_features_cargo_features(&features, profile, TargetPlatform::MacOS);
             for (name, enabled) in [
                 ("linux-x11", x11),
                 ("linux-wayland", wayland),

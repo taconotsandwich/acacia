@@ -171,3 +171,37 @@ fn interning_is_stable_across_calls() {
     assert_eq!(first, second);
     assert_ne!(first, input.interner.intern("Keyboard/ArrowUp"));
 }
+
+#[cfg(not(feature = "gilrs"))]
+#[test]
+fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
+    let mut app = acacia_app::App::new();
+    app.add_plugin(crate::InputPlugin);
+    let mut provider = MockProvider::new();
+    for (path, value) in [
+        ("Keyboard/Space", ActionValue::Bool(true)),
+        ("Mouse/LeftButton", ActionValue::Bool(true)),
+        (
+            "TouchScreen/Finger0/Position",
+            ActionValue::Vector2([120.0, 240.0]),
+        ),
+        ("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
+    ] {
+        provider.enqueue(RawInputEvent {
+            device_id: DeviceId(1),
+            control_path: path.to_owned(),
+            value,
+        });
+    }
+    app.world
+        .resource_mut::<InputResource>()
+        .add_provider(Box::new(provider));
+    app.update();
+    let input = app.world.resource::<InputResource>();
+    let space = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
+    let left = ControlId(input.interner.lookup("Mouse/LeftButton").unwrap());
+    assert!(input.raw_state.keyboard.is_down(space));
+    assert!(input.raw_state.mouse.is_down(left));
+    assert_eq!(input.raw_state.touch.touch_count, 1);
+    assert_eq!(input.raw_state.touch.primary_position(), [120.0, 240.0]);
+}
