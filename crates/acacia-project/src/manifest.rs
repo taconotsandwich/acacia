@@ -173,6 +173,13 @@ pub struct BundleAndroidSection {
     /// `<uses-permission>` names the generated `AndroidManifest.xml` declares.
     #[serde(default)]
     pub permissions: Vec<String>,
+
+    /// Fully qualified NativeActivity subclass used by the generated launcher.
+    pub activity: Option<String>,
+
+    /// Project-relative Java source files compiled into the generated app.
+    #[serde(default)]
+    pub java_sources: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -481,6 +488,9 @@ impl ProjectManifest {
     }
 
     fn validate_bundle_paths(&mut self) -> Result<(), ManifestError> {
+        for (index, source) in self.bundle.android.java_sources.iter().enumerate() {
+            validate_bundle_path(format!("bundle.android.java_sources[{index}]"), source)?;
+        }
         for (index, library) in self.bundle.native_libraries.iter().enumerate() {
             validate_bundle_path(
                 format!("bundle.native_library[{index}].source"),

@@ -71,6 +71,7 @@ pub(super) fn step_bundle(
                 &output_dir,
                 &product_name,
                 linked_dir,
+                &ctx.project_dir,
                 &ctx.manifest.bundle,
                 project_tests,
             )?;

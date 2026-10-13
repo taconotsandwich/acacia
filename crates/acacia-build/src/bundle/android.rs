@@ -6,6 +6,8 @@ use acacia_project::manifest::BundleSection;
 use super::apple::xml_escaped;
 use super::{find_named_or_ext, identifier_suffix};
 
+mod project;
+
 /// The project test harness reports results over the network.
 const TEST_TRANSPORT_PERMISSION: &str = "android.permission.INTERNET";
 
@@ -13,9 +15,12 @@ pub fn bundle_android(
     output_dir: &Path,
     app_name: &str,
     linked_dir: &Path,
+    source_project: &Path,
     bundle: &BundleSection,
     project_tests: bool,
 ) -> Result<(), std::io::Error> {
+    let activity = project::activity_name(&bundle.android)?;
+    let sources = project::source_files(source_project, &bundle.android)?;
     let project_dir = output_dir.join(format!("{app_name}-android"));
     let app_dir = project_dir.join("app");
     let main_dir = app_dir.join("src/main");
@@ -39,6 +44,7 @@ pub fn bundle_android(
             )
         })?;
 
+    project::stage_sources(&main_dir.join("project-java"), &sources)?;
     let java_dir = main_dir.join("java/com/acacia/audio");
     std::fs::create_dir_all(&java_dir)?;
     std::fs::write(
@@ -119,6 +125,7 @@ android {{
     compileSdkMinor = 2
     buildToolsVersion = "{build_tools}"
     enableKotlin = false
+    sourceSets.main.java.srcDirs += "src/main/project-java"
 
     defaultConfig {{
         applicationId = "com.acacia.{id}"
@@ -159,7 +166,7 @@ android {{
         android:hasCode="true"
         android:label="{app_name}">
         <activity
-            android:name="android.app.NativeActivity"
+            android:name="{activity}"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
             android:exported="true"
             android:screenOrientation="fullSensor">
