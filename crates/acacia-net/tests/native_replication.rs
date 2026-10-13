@@ -56,8 +56,11 @@ mod ownership;
 #[path = "native_replication/readiness.rs"]
 mod readiness;
 
-thread_local! {
-    static DESTROYED: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
+fn with_destroyed<R>(f: impl FnOnce(&RefCell<Vec<i32>>) -> R) -> R {
+    thread_local! {
+        static DESTROYED: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
+    }
+    DESTROYED.with(f)
 }
 
 #[script]
@@ -83,7 +86,7 @@ impl Awake for Player {
 
 impl OnDestroy for Player {
     fn on_destroy(&mut self, _cx: &mut ScriptCtx) {
-        DESTROYED.with(|values| values.borrow_mut().push(self.health));
+        with_destroyed(|values| values.borrow_mut().push(self.health));
     }
 }
 
@@ -347,7 +350,7 @@ fn typed_scripts_replicate_in_native_and_mixed_worlds() {
             .unwrap();
         assert_eq!(late.read(late.replica(network_id)).health, 80);
 
-        DESTROYED.with(|values| values.borrow_mut().clear());
+        with_destroyed(|values| values.borrow_mut().clear());
         source
             .world
             .resource_mut::<ManagedScriptStore>()
@@ -363,7 +366,7 @@ fn typed_scripts_replicate_in_native_and_mixed_worlds() {
             )
             .unwrap();
         assert!(!target.world.is_alive(replica), "mixed={mixed}");
-        DESTROYED.with(|values| assert_eq!(*values.borrow(), [80, 80]));
+        with_destroyed(|values| assert_eq!(*values.borrow(), [80, 80]));
         assert_eq!(late_client.clear_peer(&mut late.world, PEER).unwrap(), 1);
         assert!(late
             .world
@@ -436,7 +439,7 @@ fn removing_and_reattaching_a_native_script_preserves_its_managed_sibling() {
         .unwrap();
     let replica = target.replica(network_id);
     let type_id = source.registry.iter().next().unwrap().type_id();
-    DESTROYED.with(|values| values.borrow_mut().clear());
+    with_destroyed(|values| values.borrow_mut().clear());
     acacia_script_rs::detach_native_script(&mut source.world, &source.registry, entity, type_id)
         .unwrap();
     emit(&mut server, &mut source, &bridge);
@@ -457,7 +460,7 @@ fn removing_and_reattaching_a_native_script_preserves_its_managed_sibling() {
         .world
         .resource::<ManagedScriptStore>()
         .contains(replica, MANAGED));
-    DESTROYED.with(|values| assert_eq!(*values.borrow(), [120, 120]));
+    with_destroyed(|values| assert_eq!(*values.borrow(), [120, 120]));
     source.write(
         entity,
         Player {
