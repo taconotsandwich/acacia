@@ -57,6 +57,20 @@ fn native_target() -> Target {
 
 const SCRIPT_FEATURES: &[&str] = &["std", "plugin", "assets", "dimension-2d", "dimension-3d"];
 
+const RUNTIME_FEATURES: &[&str] = &[
+    "std",
+    "dimension-2d",
+    "dimension-3d",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "scripting-rs",
+    "native-plugin-dylib",
+    "native-plugin-embedded",
+    "linux-x11",
+    "linux-wayland",
+    "editor-host",
+];
+
 #[test]
 fn depth_two_really_checks_the_combined_dimensions() {
     let (root, features) = matrix_fixture("acacia-script-rs", SCRIPT_FEATURES,
@@ -148,10 +162,7 @@ fn bare_matrix_compiles_without_default_or_std_but_includes_plugin_and_both_dime
 
 #[test]
 fn only_powersets_receive_the_real_runtime_product_exclusion() {
-    let (root, features) = matrix_fixture("acacia-runtime", &[
-        "std", "dimension-2d", "dimension-3d", "acacia-rendering2d", "acacia-rendering3d",
-        "scripting-rs", "native-plugin-dylib", "native-plugin-embedded", "linux-x11", "linux-wayland", "editor-host",
-    ], "#![no_std]\n#[cfg(all(feature = \"native-plugin-dylib\", feature = \"native-plugin-embedded\"))]\ncompile_error!(\"incompatible runtime products\");\n");
+    let (root, features) = matrix_fixture("acacia-runtime", RUNTIME_FEATURES, "#![no_std]\n#[cfg(all(feature = \"native-plugin-dylib\", feature = \"native-plugin-embedded\"))]\ncompile_error!(\"incompatible runtime products\");\n");
     let package = Package {
         name: "acacia-runtime",
         features: &features,
@@ -173,6 +184,53 @@ fn only_powersets_receive_the_real_runtime_product_exclusion() {
                 output.status.success(),
                 "{}",
                 String::from_utf8_lossy(&output.stderr)
+            );
+        }
+    }
+}
+
+#[test]
+fn linux_window_crates_keep_a_display_backend_in_every_linux_run() {
+    for (name, backend, declared) in [
+        (
+            "acacia-winit",
+            "x11",
+            &["std", "x11", "wayland", "server"][..],
+        ),
+        ("acacia-runtime", "linux-x11", RUNTIME_FEATURES),
+    ] {
+        let (root, features) = matrix_fixture(name, declared, "#![no_std]\n");
+        let package = Package {
+            name,
+            features: &features,
+            library: true,
+        };
+        for check in package_checks(&package).unwrap() {
+            let linux = check.target == Target::Linux;
+            assert_eq!(
+                check
+                    .args
+                    .windows(2)
+                    .any(|pair| pair == ["--features", backend]),
+                linux,
+                "{name}"
+            );
+            if !linux {
+                continue;
+            }
+            let output = run_check(root.path(), &check, true);
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let commands = String::from_utf8_lossy(&output.stdout);
+            assert!(commands.contains("--no-default-features"), "{commands}");
+            assert!(
+                commands
+                    .lines()
+                    .all(|command| command.contains(&format!("--features {backend}"))),
+                "{commands}"
             );
         }
     }
