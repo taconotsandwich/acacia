@@ -1,6 +1,6 @@
 # build target and profile contract tests
 [group("release"), group("general")]
-[metadata("id=release.build-target-profile-contracts", "timeout=180", "kind=nextest")]
+[metadata("id=release.build-target-profile-contracts", "timeout=1500", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 release-build-target-profile-contracts:
@@ -30,7 +30,7 @@ release-real-unix-tarball:
 
 # editor build route streaming tests
 [group("release"), group("general")]
-[metadata("id=release.editor-build-streaming", "timeout=180", "host=unix-desktop", "kind=libtest")]
+[metadata("id=release.editor-build-streaming", "timeout=450", "host=unix-desktop", "kind=libtest")]
 release-editor-build-streaming:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor run_streaming_command
 

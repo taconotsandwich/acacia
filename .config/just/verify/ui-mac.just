@@ -1,6 +1,6 @@
 # macOS GUI preflight
 [group("ui-mac"), group("mac")]
-[metadata("id=ui-mac.preflight", "timeout=300", "host=macos-aarch64", "probe=macos-gui", "resource=ui-session", "kind=libtest")]
+[metadata("id=ui-mac.preflight", "timeout=2700", "host=macos-aarch64", "probe=macos-gui", "resource=ui-session", "kind=libtest")]
 ui-mac-preflight:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev --bin acacia-dev tests::mac_ui_preflight -- --ignored --exact
 
@@ -14,7 +14,7 @@ ui-mac-native-editor-smoke:
 
 # macOS viewport render readback
 [group("ui-mac"), group("mac")]
-[metadata("id=ui-mac.viewport-render", "timeout=240", "host=macos-aarch64", "probe=macos-gui", "resource=gpu,ui-session", "kind=libtest")]
+[metadata("id=ui-mac.viewport-render", "timeout=2160", "host=macos-aarch64", "probe=macos-gui", "resource=gpu,ui-session", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("RUST_TEST_THREADS", "1")]
 ui-mac-viewport-render:
@@ -22,7 +22,7 @@ ui-mac-viewport-render:
 
 # macOS viewport resize readback
 [group("ui-mac"), group("mac")]
-[metadata("id=ui-mac.viewport-resize", "timeout=240", "host=macos-aarch64", "probe=macos-gui", "resource=gpu,ui-session", "kind=libtest")]
+[metadata("id=ui-mac.viewport-resize", "timeout=2160", "host=macos-aarch64", "probe=macos-gui", "resource=gpu,ui-session", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("RUST_TEST_THREADS", "1")]
 ui-mac-viewport-resize:

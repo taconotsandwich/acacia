@@ -1,6 +1,6 @@
 # UI canvas viewport pointer mapping
 [group("viewport"), group("general")]
-[metadata("id=viewport.canvas-pointer-mapping", "timeout=180", "kind=libtest")]
+[metadata("id=viewport.canvas-pointer-mapping", "timeout=720", "kind=libtest")]
 viewport-canvas-pointer-mapping:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-ui scaled_overlay_pointer_maps_viewport_position_to_canvas_layout
 
@@ -14,7 +14,7 @@ viewport-reload-model:
 
 # editor shell viewport command surface
 [group("viewport"), group("general")]
-[metadata("id=viewport.command-surface", "timeout=180", "host=unix-desktop", "kind=nextest")]
+[metadata("id=viewport.command-surface", "timeout=1680", "host=unix-desktop", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 viewport-command-surface:

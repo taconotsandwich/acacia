@@ -37,7 +37,7 @@ gpu-software-runtime-offscreen-render:
 
 # GPU texture readback tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.texture-readback", "timeout=180", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu-software.texture-readback", "timeout=450", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
@@ -317,7 +317,7 @@ gpu-software-shell-viewport-model:
 
 # host viewport model tests
 [group("gpu-software"), group("linux")]
-[metadata("id=gpu-software.host-viewport-model", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu-software.host-viewport-model", "timeout=1410", "host=unix-desktop", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]

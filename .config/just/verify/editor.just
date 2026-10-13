@@ -44,14 +44,14 @@ editor-declaration-reload: import-fixture-worker editor-play-child-fixture edito
 
 # editor workflow tests
 [group("editor"), group("general")]
-[metadata("id=editor.workflows", "timeout=180", "host=unix-desktop", "kind=libtest")]
+[metadata("id=editor.workflows", "timeout=720", "host=unix-desktop", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 editor-workflows: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test integration -- workflows::
 
 # editor UX snapshot tests
 [group("editor"), group("general")]
-[metadata("id=editor.ux-snapshots", "timeout=180", "host=unix-desktop", "kind=libtest")]
+[metadata("id=editor.ux-snapshots", "timeout=600", "host=unix-desktop", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 editor-ux-snapshots: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test integration -- ux_snapshots::

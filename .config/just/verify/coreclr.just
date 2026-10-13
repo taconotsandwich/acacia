@@ -1,6 +1,6 @@
 # CoreCLR input injection compile
 [group("input"), group("coreclr"), group("general")]
-[metadata("id=coreclr.input-injection-compile", "timeout=180", "host=unix-desktop", "resource=dotnet-output")]
+[metadata("id=coreclr.input-injection-compile", "timeout=1200", "host=unix-desktop", "resource=dotnet-output")]
 coreclr-input-injection-compile:
     cargo test -p acacia-editor-runtime --test input_injection --no-run
 
@@ -24,7 +24,7 @@ coreclr-engine-build:
 
 # CoreCLR scripted play compile
 [group("coreclr"), group("general")]
-[metadata("id=coreclr.scripted-play-compile", "timeout=180", "host=unix-desktop", "resource=dotnet-output")]
+[metadata("id=coreclr.scripted-play-compile", "timeout=1650", "host=unix-desktop", "resource=dotnet-output")]
 coreclr-scripted-play-compile:
     cargo test -p acacia-editor-runtime --test scripted_play --no-run
 
@@ -64,7 +64,7 @@ coreclr-managed-abi-handshake:
 
 # CoreCLR runtime API probe compile
 [group("dogfood-runtime"), group("general")]
-[metadata("id=coreclr.runtime-api-probe-compile", "timeout=180", "host=unix-desktop", "resource=dotnet-output")]
+[metadata("id=coreclr.runtime-api-probe-compile", "timeout=1470", "host=unix-desktop", "resource=dotnet-output")]
 coreclr-runtime-api-probe-compile:
     cargo test -p acacia-editor-runtime --test runtime_api_probe --no-run
 

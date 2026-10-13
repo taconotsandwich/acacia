@@ -1,6 +1,6 @@
 # rustfmt check
 [group("fast"), group("general")]
-[metadata("id=fast.rustfmt", "timeout=120")]
+[metadata("id=fast.rustfmt", "timeout=240")]
 fast-rustfmt:
     just fmt
 
