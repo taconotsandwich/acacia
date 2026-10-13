@@ -1,6 +1,25 @@
 //! Scene ownership is independent of the process-wide application callbacks.
 //! A connection generation distinguishes a reconnect from a foreground resume.
 
+#[derive(Debug, PartialEq, Eq)]
+enum WindowAttachment {
+    Unchanged,
+    Visible,
+    KeyAndVisible,
+}
+
+impl WindowAttachment {
+    fn for_scene(already_attached: bool, make_key: bool) -> Self {
+        if already_attached {
+            Self::Unchanged
+        } else if make_key {
+            Self::KeyAndVisible
+        } else {
+            Self::Visible
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(super) struct SceneState {
     pub connection: Option<u64>,

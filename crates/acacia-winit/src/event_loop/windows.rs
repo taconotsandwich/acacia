@@ -86,7 +86,7 @@ impl AcaciaApp {
         };
 
         #[cfg(target_os = "ios")]
-        if let Err(error) = ios_scene::attach_window(&window, true) {
+        if let Err(error) = ios_scene::attach_window(&window, id == PRIMARY_WINDOW_ID) {
             tracing::error!(%error, "failed to attach window to UIKit scene");
             return false;
         }
@@ -129,6 +129,7 @@ impl AcaciaApp {
         };
         let _ = window.set_cursor_grab(grab);
 
+        #[cfg(not(target_os = "ios"))]
         if id == PRIMARY_WINDOW_ID {
             // Make the launch window active so keyboard/click input works
             // immediately on platforms that separate hover tracking from focus.
