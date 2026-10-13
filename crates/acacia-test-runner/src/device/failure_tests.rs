@@ -1,4 +1,4 @@
-use std::{os::unix::fs::PermissionsExt, path::Path};
+use std::path::Path;
 
 use super::*;
 
@@ -19,8 +19,7 @@ fn interrupted_device_operations_clean_up_effects_before_releasing_the_lease() {
             ("xcrun", include_str!("fixtures/xcrun.sh")),
         ] {
             let path = directory.path().join(name);
-            std::fs::write(&path, script).unwrap();
-            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            crate::tests::write_executable(&path, script);
         }
         std::fs::write(
             directory.path().join("forwards"),

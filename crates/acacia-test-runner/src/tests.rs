@@ -21,6 +21,35 @@ pub(super) fn descriptor() -> TestDescriptor {
     }
 }
 
+/// Writes `contents` to the executable `path` from a child process. Had this
+/// process opened the file for writing, a child another case forks meanwhile
+/// would keep that descriptor until it execs, and running the file in that
+/// window fails with "Text file busy" (ETXTBSY).
+#[cfg(unix)]
+pub(crate) fn write_executable(path: &std::path::Path, contents: &str) {
+    use std::{
+        io::Write,
+        os::unix::fs::PermissionsExt,
+        process::{Command, Stdio},
+    };
+
+    let mut writer = Command::new("tee")
+        .arg(path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    // The handle drops at the end of the statement, closing tee's input.
+    writer
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(contents.as_bytes())
+        .unwrap();
+    assert!(writer.wait().unwrap().success(), "tee {}", path.display());
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
 #[test]
 fn selection_combines_identity_substring_and_all_requested_tags() {
     let test = descriptor();

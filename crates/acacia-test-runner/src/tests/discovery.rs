@@ -1,7 +1,6 @@
 use super::*;
 use crate::{TestImage, TestRunner};
 use acacia_test::{TestSessionResponse, WorkerResponse, WorkerResponseEnvelope};
-use std::os::unix::fs::PermissionsExt;
 
 fn worker(responses: &[WorkerResponseEnvelope], exit: i32) -> (tempfile::TempDir, TestRunner) {
     let mut script = String::from("#!/bin/sh\n");
@@ -18,8 +17,7 @@ fn worker(responses: &[WorkerResponseEnvelope], exit: i32) -> (tempfile::TempDir
 pub(super) fn script_worker(script: String) -> (tempfile::TempDir, TestRunner) {
     let project = tempfile::tempdir().unwrap();
     let path = project.path().join("worker");
-    std::fs::write(&path, script).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
+    write_executable(&path, &script);
     let runner = TestRunner::with_builder(move |_, _, _| Ok(TestImage::native(path.clone())));
     (project, runner)
 }

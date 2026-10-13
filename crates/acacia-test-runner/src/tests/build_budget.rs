@@ -1,7 +1,6 @@
 use super::*;
 use crate::{TestBuildRequest, TestImage, TestRunner};
 use std::{
-    os::unix::fs::PermissionsExt,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -68,16 +67,14 @@ fn run_discovery_and_player_build_receive_the_same_configured_budget() {
         response: acacia_test::WorkerResponse::Stopped(Ok(())),
     };
     let executable = project.path().join("discovery-worker");
-    std::fs::write(
+    write_executable(
         &executable,
-        format!(
+        &format!(
         "#!/bin/sh\nread -r request\nprintf '%s\\n' '{}'\nread -r request\nprintf '%s\\n' '{}'\n",
         serde_json::to_string(&discover).unwrap(),
         serde_json::to_string(&shutdown).unwrap(),
     ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     let timeout = Duration::from_secs(2700);
     let requests = Arc::new(Mutex::new(Vec::new()));
     let observed = Arc::clone(&requests);
