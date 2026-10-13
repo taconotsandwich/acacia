@@ -68,4 +68,5 @@ fn acquire_in(
 }
 
 #[cfg(test)]
+#[path = "../tests/device/lease/mod.rs"]
 mod tests;

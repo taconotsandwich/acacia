@@ -9,7 +9,7 @@ editor-play-child-fixture:
 [group("fast"), group("general")]
 [metadata("id=editor.project-play", "timeout=3600", "host=unix-desktop", "resource=project-play-build", "kind=libtest")]
 editor-project-play:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test project_play multiple_scripts_rebuild_and_project_switch_run_the_selected_code -- --ignored --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration multiple_scripts_rebuild_and_project_switch_run_the_selected_code -- --ignored --exact --test-threads=1
 
 # managed editor declaration fixture
 [group("fast"), group("editor"), group("general")]

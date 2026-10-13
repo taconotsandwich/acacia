@@ -41,6 +41,5 @@ serde_json.workspace = true
 toml = { workspace = true, features = ["parse"] }
 
 [[test]]
-name = "ffi"
-path = "tests/ffi.rs"
+name = "integration"
 required-features = ["ffi"]

@@ -439,7 +439,7 @@ tempfile = { workspace = true }
 # and the verify harness reading Cargo's metadata -- know the target is off
 # without compiling it.
 [[test]]
-name = "video_presentation"
+name = "integration"
 required-features = [
     "editor-package-acacia-rendering",
     "editor-package-acacia-video",

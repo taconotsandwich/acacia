@@ -37,17 +37,5 @@ impl UploadSnapshot {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn update_reports_only_byte_changes() {
-        let mut snapshot = UploadSnapshot::default();
-
-        assert!(snapshot.update(&[]));
-        assert!(!snapshot.update(&[]));
-        assert!(snapshot.update(&[1, 2, 3]));
-        assert!(!snapshot.update(&[1, 2, 3]));
-        assert!(snapshot.update(&[1, 2, 4]));
-    }
-}
+#[path = "tests/upload_snapshot/mod.rs"]
+mod tests;

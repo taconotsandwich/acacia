@@ -50,7 +50,9 @@ fn target(
             .map(|feature| (*feature).to_owned())
             .collect(),
         source_feature_gate: None,
+        modules: BTreeMap::new(),
         module_feature_gates: BTreeMap::new(),
+        ungated_tests: Vec::new(),
         tested_by_default: true,
         benched_by_default: false,
         uses_libtest_harness: true,
@@ -73,7 +75,7 @@ fn packages(names: &[&str]) -> BTreeSet<String> {
 fn policy_contains_only_the_three_exception_shapes() {
     let root = crate::workspace_root().unwrap();
     let catalog = policy::load(&root).unwrap();
-    assert_eq!(catalog.explicit.len(), 38);
+    assert_eq!(catalog.explicit.len(), 44);
     assert_eq!(catalog.variants.len(), 11);
     let fresh_ids = catalog
         .explicit
@@ -89,13 +91,13 @@ fn policy_contains_only_the_three_exception_shapes() {
             "acacia-core",
             "--no-default-features",
             "--test",
-            "fresh_ids"
+            "integration"
         ]
     );
     assert_eq!(fresh_ids.targets.len(), 1);
     assert_eq!(
         fresh_ids.targets[0].target,
-        CargoTestTarget::IntegrationTest("fresh_ids")
+        CargoTestTarget::IntegrationTest("integration")
     );
     assert!(catalog
         .explicit

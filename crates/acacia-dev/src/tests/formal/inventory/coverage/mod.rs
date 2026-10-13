@@ -23,7 +23,9 @@ fn target(kind: InventoryKind, doctest: bool) -> InventoryTarget {
         kind,
         required_features: BTreeSet::new(),
         source_feature_gate: None,
+        modules: BTreeMap::new(),
         module_feature_gates: BTreeMap::new(),
+        ungated_tests: Vec::new(),
         tested_by_default: true,
         benched_by_default: false,
         uses_libtest_harness,
@@ -55,7 +57,7 @@ fn subjects_for_target(
         package: "fixture".to_owned(),
         custom: false,
         targets: BTreeSet::from([target]),
-        modules: BTreeSet::new(),
+        test_groups: BTreeSet::new(),
     };
     test_subjects("fixture.coverage", &test, targets)
 }

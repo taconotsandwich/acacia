@@ -74,6 +74,5 @@ proptest.workspace = true
 serde_json.workspace = true
 
 [[test]]
-name = "ffi"
-path = "tests/ffi.rs"
+name = "integration"
 required-features = ["ffi"]

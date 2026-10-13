@@ -13,6 +13,7 @@ acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capt
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-gpu = { path = "../acacia-gpu" }
+acacia-module-files = { path = "../acacia-module-files" }
 acacia-project = { path = "../acacia-project" }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-shader = { path = "../acacia-shader", default-features = false }

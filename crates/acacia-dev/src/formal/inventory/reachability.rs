@@ -2,10 +2,11 @@ use std::collections::BTreeSet;
 
 use acacia_validation::{ConfigurationIdentity, ConfigurationReachability};
 
-use crate::cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget};
+use crate::cargo_inventory::{CargoInventory, FeaturePredicate, InventoryKind, InventoryTarget};
 use crate::cargo_selection::{
-    cargo_command_selection, custom_harness_command_selection, enabled_features, reaches_module,
-    selects_custom_harness, target_selected_by, CargoSelectionCommand, CommandSelection,
+    cargo_command_selection, custom_harness_command_selection, enabled_features,
+    selects_custom_harness, target_selected_by, test_groups, CargoSelectionCommand,
+    CommandSelection,
 };
 use crate::step_catalog::CatalogStep;
 
@@ -49,20 +50,34 @@ pub(super) fn feature_configurations(
                     reachable,
                 )?);
             }
-            for (module, predicate) in &target.module_feature_gates {
-                if predicate.is_implied_by_required_features(&target.required_features) {
+            let implied = |predicate: &FeaturePredicate| {
+                predicate.is_implied_by_required_features(&target.required_features)
+            };
+            for group in test_groups(target) {
+                // The required features build a group whose gates they
+                // imply whenever they build the target.
+                if group
+                    .module
+                    .is_none_or(|(_, module)| implied(&module.predicate))
+                    && group.gate.is_none_or(implied)
+                {
                     continue;
                 }
                 let reachable = reaches.iter().any(|reach| {
-                    reach.reaches(package_name, target)
-                        && reaches_module(&reach.selection, &reach.enabled, module, predicate)
+                    reach.runs_tests()
+                        && reach.reaches(package_name, target)
+                        && group.runs(&reach.selection, &reach.enabled)
                 });
-                configurations.push(configuration(
-                    package_name,
-                    target,
-                    format!("module={module};source={}", predicate.canonical()),
-                    reachable,
-                )?);
+                let feature_set = group
+                    .module
+                    .map(|(name, module)| {
+                        format!("module={name};source={}", module.predicate.canonical())
+                    })
+                    .into_iter()
+                    .chain(group.gate.map(|gate| format!("test={}", gate.canonical())))
+                    .collect::<Vec<_>>()
+                    .join(";");
+                configurations.push(configuration(package_name, target, feature_set, reachable)?);
             }
         }
     }
@@ -99,6 +114,13 @@ struct StepReach<'a> {
 }
 
 impl StepReach<'_> {
+    /// Whether it runs the tests it builds: check, build and clippy steps
+    /// and `cargo test --no-run` only compile them.
+    fn runs_tests(&self) -> bool {
+        self.command == CargoSelectionCommand::Test
+            && !self.selection.cargo.execution_flags.contains(&"--no-run")
+    }
+
     fn reaches(&self, package_name: &str, target: &InventoryTarget) -> bool {
         self.package == package_name
             && selection_reaches_target(self.command, &self.selection, target)

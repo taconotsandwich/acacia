@@ -10,7 +10,7 @@ viewport-canvas-pointer-mapping:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 viewport-reload-model:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-shell --test viewport_render --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui reload_world_does_not_accumulate_entities
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-shell --test integration --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui reload_world_does_not_accumulate_entities
 
 # editor shell viewport command surface
 [group("viewport"), group("general")]
@@ -18,4 +18,4 @@ viewport-reload-model:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 viewport-command-surface:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-shell --test viewport_render --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui play_overlay::execute_command_runs_builtins_on_preview_world
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-shell --test integration --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui play_overlay::execute_command_runs_builtins_on_preview_world

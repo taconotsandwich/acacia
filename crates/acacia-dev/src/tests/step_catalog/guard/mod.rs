@@ -1,8 +1,10 @@
 use super::*;
-use crate::cargo_inventory::{FeaturePredicate, InventoryKind, InventoryPackage};
+use crate::cargo_inventory::{FeaturePredicate, InventoryKind, InventoryPackage, ModuleTest};
 use crate::step_catalog::live_catalog_steps;
 use crate::step_catalog::omissions::{target_omissions, validate_deferred_target_ledger_text};
-use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_target, fixture_test};
+use crate::step_catalog::tests::{
+    catalog_step, fixture_inventory, fixture_target, fixture_test, gated_module,
+};
 
 fn live_inventory() -> CargoInventory {
     CargoInventory::workspace(&crate::workspace_root().expect("workspace root"))
@@ -139,7 +141,7 @@ fn assert_inverse_module_gate(
         metadata_target
             .module_feature_gates
             .get(module)
-            .map(FeaturePredicate::canonical)
+            .map(|module| module.predicate.canonical())
             .as_deref(),
         Some(expected_gate)
     );
@@ -389,7 +391,10 @@ fn gated_module_inventory() -> CargoInventory {
     let mut suite = fixture_target("suite", "test", InventoryKind::IntegrationTest);
     suite.module_feature_gates = BTreeMap::from([(
         "gated_module".to_owned(),
-        FeaturePredicate::Feature("gated".to_owned()),
+        gated_module(
+            "gated_module",
+            FeaturePredicate::Feature("gated".to_owned()),
+        ),
     )]);
     fixture_inventory(vec![
         fixture_target("fixture", "lib", InventoryKind::Library),
@@ -400,7 +405,10 @@ fn gated_module_inventory() -> CargoInventory {
 /// The module check over one step per entry, each running
 /// `cargo test -p fixture` with those arguments.
 fn module_check(commands: &[&[&str]]) -> Result<(), String> {
-    let inventory = gated_module_inventory();
+    module_check_in(&gated_module_inventory(), commands)
+}
+
+fn module_check_in(inventory: &CargoInventory, commands: &[&[&str]]) -> Result<(), String> {
     let steps = commands
         .iter()
         .enumerate()
@@ -409,9 +417,9 @@ fn module_check(commands: &[&[&str]]) -> Result<(), String> {
             catalog_step(&format!("fixture.step-{index}"), None, &command)
         })
         .collect::<Vec<_>>();
-    module_coverage(
-        &inventory,
-        &cargo_tests(&inventory, &steps).expect("cargo test steps"),
+    group_coverage(
+        inventory,
+        &cargo_tests(inventory, &steps).expect("cargo test steps"),
     )
 }
 
@@ -422,16 +430,20 @@ fn every_gated_module_of_an_executed_suite_must_be_reached() {
         &[&[]],
         // A step that only builds the suite does not run it.
         &[&[], &["--features", "gated", "--no-run"]],
-        // A filter reaches the module only if it starts with `gated_module::`.
-        &[&["--features", "gated", "--", "gated_module"]],
+        // A filter selects the tests whose names contain it, and a test name
+        // does not hold its target's.
         &[&["--features", "gated", "--", "suite::gated_module::"]],
+        // With `--exact`, a filter selects the test it names.
+        &[&["--features", "gated", "--", "--exact", "gated_module::"]],
+        // `--ignored` runs only the ignored tests.
+        &[&["--features", "gated", "--", "--ignored"]],
         // Without `--exact`, a skip excludes every test path containing it.
         &[&["--features", "gated", "--", "--skip", "gated"]],
     ];
     for commands in unreached {
         assert_eq!(
             module_check(commands),
-            Err("feature-gated test modules that no test-bearing cargo test step reaches: [\"fixture test:suite module gated_module (+gated)\"]".to_owned()),
+            Err("feature-gated tests that no test-bearing cargo test step reaches: [\"fixture test:suite module gated_module (+gated)\"]".to_owned()),
             "{commands:?}"
         );
     }
@@ -443,10 +455,69 @@ fn every_gated_module_of_an_executed_suite_must_be_reached() {
             &["--features", "gated", "--", "other::", "gated_module::case"],
         ],
         &[&["--features", "gated", "--", "--skip", "gated", "--exact"]],
+        &[&["--features", "gated", "--", "gated_module"]],
+        &[&["--features", "gated", "--", "--exact", "gated_module::case"]],
+        &[&["--features", "gated", "--", "--include-ignored"]],
     ];
     for commands in reached {
         assert_eq!(module_check(commands), Ok(()), "{commands:?}");
     }
+}
+
+#[test]
+fn every_gate_of_a_suites_tests_must_be_reached() {
+    let mut inventory = gated_module_inventory();
+    let package = inventory.packages.get_mut("fixture").unwrap();
+    package.features.insert("quic".to_owned(), Vec::new());
+    let suite = package
+        .targets
+        .iter_mut()
+        .find(|target| target.name == "suite")
+        .unwrap();
+    let quic_test = |name: &str| ModuleTest {
+        name: name.to_owned(),
+        gate: Some(FeaturePredicate::Feature("quic".to_owned())),
+        ignored: false,
+    };
+    suite
+        .module_feature_gates
+        .get_mut("gated_module")
+        .unwrap()
+        .tests
+        .push(quic_test("gated_module::quic_case"));
+    suite.ungated_tests.push(quic_test("root_quic"));
+    let unreached = |labels: &[&str]| {
+        Err(format!(
+            "feature-gated tests that no test-bearing cargo test step reaches: {:?}",
+            labels
+                .iter()
+                .map(|label| format!("fixture test:suite {label}"))
+                .collect::<Vec<_>>()
+        ))
+    };
+    let check = |commands: &[&[&str]]| module_check_in(&inventory, commands);
+    let module_quic = "module gated_module (+gated) tests (+quic)";
+    let root_quic = "tests (+quic)";
+    assert_eq!(
+        check(&[&["--features", "gated"]]),
+        unreached(&[module_quic, root_quic])
+    );
+    assert_eq!(
+        check(&[&["--features", "gated,quic", "--", "quic_case"]]),
+        unreached(&["module gated_module (+gated)", root_quic])
+    );
+    assert_eq!(
+        check(&[&["--features", "quic"]]),
+        unreached(&["module gated_module (+gated)", module_quic])
+    );
+    assert_eq!(
+        check(&[
+            &["--features", "gated"],
+            &["--features", "gated,quic", "--", "quic"]
+        ]),
+        Ok(())
+    );
+    assert_eq!(check(&[&["--features", "gated,quic"]]), Ok(()));
 }
 
 #[test]
@@ -464,5 +535,5 @@ fn a_deferred_suite_is_exempt_from_the_module_check() {
         "fixture:test:suite\tDeferred until a step runs its gated module.\n",
     )
     .is_empty());
-    assert_eq!(module_coverage(&inventory, &tests), Ok(()));
+    assert_eq!(group_coverage(&inventory, &tests), Ok(()));
 }

@@ -135,4 +135,5 @@ pub mod __private {
 }
 
 #[cfg(test)]
+#[path = "../tests/native/mod.rs"]
 mod tests;

@@ -9,10 +9,10 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-editor-shell/src/tests/viewport/presentation_tests/mod.rs",
     "crates/acacia-editor-host/src/tests/viewport/world_loading/canonical_fragment_tests/mod.rs",
     "crates/acacia-editor-host/src/tests/viewport_world/app/mod.rs",
-    "crates/acacia-editor-shell/tests/viewport_render.rs",
-    "crates/acacia-editor-shell/tests/viewport_render/photometric_exposure.rs",
-    "crates/acacia-editor-shell/tests/viewport_render/play_overlay.rs",
-    "crates/acacia-gpu-test-support/tests/downlevel_storage_buffers.rs",
+    "crates/acacia-editor-shell/tests/integration/main.rs",
+    "crates/acacia-editor-shell/tests/integration/photometric_exposure.rs",
+    "crates/acacia-editor-shell/tests/integration/play_overlay.rs",
+    "crates/acacia-gpu-test-support/tests/integration/main.rs",
     "crates/acacia-gpu/src/tests/bind_group_store/mod.rs",
     "crates/acacia-gpu/src/tests/buffer_pool/mod.rs",
     "crates/acacia-gpu/src/tests/buffer_store/mod.rs",
@@ -73,10 +73,10 @@ const MAC_GPU_SOURCE_BINDINGS: &[(&str, &str)] = &[
     ("crates/acacia-editor-shell/src/tests/viewport/presentation_tests/mod.rs", "gpu.shell-viewport-presentation"),
     ("crates/acacia-editor-host/src/tests/viewport/world_loading/canonical_fragment_tests/mod.rs", "gpu.host-viewport-model"),
     ("crates/acacia-editor-host/src/tests/viewport_world/app/mod.rs", "gpu.host-viewport-model"),
-    ("crates/acacia-editor-shell/tests/viewport_render.rs", "gpu.shell-viewport-model"),
-    ("crates/acacia-editor-shell/tests/viewport_render/photometric_exposure.rs", "gpu.shell-viewport-model"),
-    ("crates/acacia-editor-shell/tests/viewport_render/play_overlay.rs", "gpu.shell-viewport-model"),
-    ("crates/acacia-gpu-test-support/tests/downlevel_storage_buffers.rs", "gpu.downlevel-storage-buffer-contract"),
+    ("crates/acacia-editor-shell/tests/integration/main.rs", "gpu.shell-viewport-model"),
+    ("crates/acacia-editor-shell/tests/integration/photometric_exposure.rs", "gpu.shell-viewport-model"),
+    ("crates/acacia-editor-shell/tests/integration/play_overlay.rs", "gpu.shell-viewport-model"),
+    ("crates/acacia-gpu-test-support/tests/integration/main.rs", "gpu.downlevel-storage-buffer-contract"),
     ("crates/acacia-gpu/src/tests/bind_group_store/mod.rs", "gpu.acacia-gpu-library"),
     ("crates/acacia-gpu/src/tests/buffer_pool/mod.rs", "gpu.acacia-gpu-library"),
     ("crates/acacia-gpu/src/tests/buffer_store/mod.rs", "gpu.acacia-gpu-library"),
@@ -131,7 +131,7 @@ fn gpu_probe_test_source_inventory_is_derived_and_exact() {
     let root = gpu_workspace_root();
     let mut rust_sources = Vec::new();
     collect_rust_sources(&root.join("crates"), &mut rust_sources);
-    let companions = redirect_companions(&rust_sources);
+    let companions = redirect_companions(&root);
     let discovered = rust_sources
         .iter()
         .filter(|path| source_contains_gpu_probe_test(path, &companions))
@@ -221,12 +221,8 @@ fn every_discovered_gpu_source_has_one_required_step() {
         );
         // One integration test binary holds all of a package's integration
         // tests, so the target alone does not pin the source: the step must
-        // also filter to the source's module and reach it.
-        if let Some(module) = integration_test_module(source) {
-            assert!(
-                !selection.filters.is_empty(),
-                "{source} maps to {id}, which names no test filter"
-            );
+        // also run a test of the source's part of that binary.
+        if let Some(part) = integration_test_part(source) {
             let metadata = inventory
                 .packages
                 .get(package)
@@ -234,32 +230,70 @@ fn every_discovered_gpu_source_has_one_required_step() {
             let enabled =
                 crate::cargo_selection::enabled_features(package, metadata, &selection.cargo)
                     .expect("a classified cargo test command's features resolve");
-            let ungated = crate::cargo_inventory::FeaturePredicate::All(Vec::new());
-            let gate = metadata
+            let integration = metadata
                 .targets
                 .iter()
                 .find(|target| target.name == "integration")
-                .and_then(|target| target.module_feature_gates.get(module))
-                .unwrap_or(&ungated);
+                .expect("a source under tests/integration has an integration target");
+            // Whether the step runs a test of the binary that the source
+            // part holds: one at the crate root for the root, one whose
+            // path starts with the module's name for a module.
+            let reached = integration
+                .ungated_tests
+                .iter()
+                .map(|test| (None, test))
+                .chain(
+                    integration
+                        .module_feature_gates
+                        .values()
+                        .flat_map(|module| {
+                            module
+                                .tests
+                                .iter()
+                                .map(|test| (Some(&module.predicate), test))
+                        }),
+                )
+                .any(|(gate, test)| {
+                    gate.is_none_or(|gate| gate.matches(&enabled))
+                        && crate::cargo_selection::runs_test(&selection, &enabled, test)
+                        && match part {
+                            BinaryPart::Root => !test.name.contains("::"),
+                            BinaryPart::Module(module) => test
+                                .name
+                                .strip_prefix(module)
+                                .is_some_and(|rest| rest.starts_with("::")),
+                        }
+                });
             assert!(
-                crate::cargo_selection::reaches_module(&selection, &enabled, module, gate),
-                "{source} maps to {id}, which does not reach module {module}"
+                reached,
+                "{source} maps to {id}, which runs none of its tests"
             );
         }
         assert!(gpu_host_gate_holds(step), "{source} maps to {id}");
     }
 }
 
-/// The module of its package's integration test binary that a source belongs
-/// to: `<m>` for `crates/<package>/tests/integration/<m>.rs` and for every
-/// file under `crates/<package>/tests/integration/<m>/`.
-fn integration_test_module(source: &str) -> Option<&str> {
+/// The part of its package's integration test binary that a source is.
+enum BinaryPart<'a> {
+    /// `crates/<package>/tests/integration/main.rs`, the crate root.
+    Root,
+    /// `<m>` for `crates/<package>/tests/integration/<m>.rs` and for every
+    /// file under `crates/<package>/tests/integration/<m>/`.
+    Module(&'a str),
+}
+
+fn integration_test_part(source: &str) -> Option<BinaryPart<'_>> {
     let (_, path) = source.strip_prefix("crates/")?.split_once('/')?;
     let file = path.strip_prefix("tests/integration/")?;
+    if file == "main.rs" {
+        return Some(BinaryPart::Root);
+    }
     let module = file
         .split_once('/')
         .map_or(file, |(directory, _)| directory);
-    Some(module.strip_suffix(".rs").unwrap_or(module))
+    Some(BinaryPart::Module(
+        module.strip_suffix(".rs").unwrap_or(module),
+    ))
 }
 
 /// Whether a step's host gate admits the current host.
@@ -315,17 +349,28 @@ type RedirectCompanions =
 
 // A `#[cfg(test)] #[path = "..."] mod tests;` redirect splits what used to be one file in two:
 // the `#[cfg(test)]` probe helpers stay beside the engine code while the tests move under
-// `src/tests/`. Probe propagation is per file, so pair the halves back up before propagating.
-fn redirect_companions(sources: &[std::path::PathBuf]) -> RedirectCompanions {
+// `src/tests/`. Probe propagation is per file, so pair the halves back up before propagating,
+// with each `#[path]` resolved where rustc resolves it.
+fn redirect_companions(root: &std::path::Path) -> RedirectCompanions {
+    let roots = crate::source_modules::workspace_roots(root).expect("workspace crate roots");
+    let tree =
+        crate::source_modules::walk(&roots, |path| std::fs::read_to_string(root.join(path)).ok());
+    assert!(
+        tree.errors.is_empty(),
+        "module wiring the walk cannot place: {:?}",
+        tree.errors
+    );
     let mut companions = RedirectCompanions::new();
-    for source in sources {
-        for target in redirected_module_files(source) {
-            companions
-                .entry(source.clone())
-                .or_default()
-                .insert(target.clone());
-            companions.entry(target).or_default().insert(source.clone());
+    for wiring in tree.wiring.iter().filter(|wiring| !wiring.spliced) {
+        let (source, target) = (root.join(&wiring.file), root.join(&wiring.resolved));
+        if !target.is_file() {
+            continue;
         }
+        companions
+            .entry(source.clone())
+            .or_default()
+            .insert(target.clone());
+        companions.entry(target).or_default().insert(source);
     }
     companions
 }
@@ -340,75 +385,6 @@ fn probe_names_across_redirect(
         unit.extend(gpu_probe_functions(companion));
     }
     propagated_probe_functions(&unit)
-}
-
-fn redirected_module_files(path: &std::path::Path) -> Vec<std::path::PathBuf> {
-    let Ok(source) = std::fs::read_to_string(path) else {
-        return Vec::new();
-    };
-    if !source.contains("#[path") {
-        return Vec::new();
-    }
-    let Ok(syntax) = syn::parse_file(&source) else {
-        return Vec::new();
-    };
-    let parent = path.parent().unwrap_or_else(|| std::path::Path::new(""));
-    let mut targets = Vec::new();
-    collect_redirected_module_files(parent, &syntax.items, &mut targets);
-    targets
-}
-
-fn collect_redirected_module_files(
-    parent: &std::path::Path,
-    items: &[syn::Item],
-    targets: &mut Vec<std::path::PathBuf>,
-) {
-    for item in items {
-        let syn::Item::Mod(item_mod) = item else {
-            continue;
-        };
-        if let Some((_, nested)) = item_mod.content.as_ref() {
-            collect_redirected_module_files(parent, nested, targets);
-            continue;
-        }
-        let Some(relative) = item_mod.attrs.iter().find_map(module_path_attribute) else {
-            continue;
-        };
-        let target = normalize_module_path(parent.join(relative));
-        if target.is_file() {
-            targets.push(target);
-        }
-    }
-}
-
-fn module_path_attribute(attribute: &syn::Attribute) -> Option<String> {
-    if !attribute.path().is_ident("path") {
-        return None;
-    }
-    let syn::Meta::NameValue(value) = &attribute.meta else {
-        return None;
-    };
-    let syn::Expr::Lit(expression) = &value.value else {
-        return None;
-    };
-    let syn::Lit::Str(literal) = &expression.lit else {
-        return None;
-    };
-    Some(literal.value())
-}
-
-fn normalize_module_path(path: std::path::PathBuf) -> std::path::PathBuf {
-    let mut normalized = std::path::PathBuf::new();
-    for component in path.components() {
-        match component {
-            std::path::Component::CurDir => {}
-            std::path::Component::ParentDir => {
-                normalized.pop();
-            }
-            _ => normalized.push(component.as_os_str()),
-        }
-    }
-    normalized
 }
 
 fn gpu_probe_functions(path: &std::path::Path) -> Vec<GpuProbeFunction> {

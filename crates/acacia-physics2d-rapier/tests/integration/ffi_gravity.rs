@@ -1,12 +1,12 @@
 //! The 2D gravity FFI case, which needs a live physics world.
 //!
 //! `acacia-physics2d` owns this entry point and tests the rest of its FFI in
-//! its own `tests/ffi.rs`, but `acacia_physics_2d_set_gravity` creates world 0
-//! on demand and therefore mints a backend. The backend crate already depends
-//! on `acacia-physics2d` normally, so hosting the case here costs no new
-//! dependency edge -- the reverse (a dev-dependency from the API crate onto its
-//! backend) would reintroduce exactly the cycle shape the physics API crates
-//! were split to remove.
+//! its own `tests/integration/main.rs`, but `acacia_physics_2d_set_gravity`
+//! creates world 0 on demand and therefore mints a backend. The backend crate
+//! already depends on `acacia-physics2d` normally, so hosting the case here
+//! costs no new dependency edge -- the reverse (a dev-dependency from the API
+//! crate onto its backend) would reintroduce exactly the cycle shape the
+//! physics API crates were split to remove.
 
 use acacia_ecs::World;
 use acacia_physics2d::ffi::gravity::{

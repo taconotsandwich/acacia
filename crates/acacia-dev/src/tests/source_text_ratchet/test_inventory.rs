@@ -1,19 +1,19 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     path::{Component, Path, PathBuf},
 };
 
-use syn::Item;
+use super::source_scope;
 
-use super::{source_scope, ParsedSource};
-
-// Seven levels need propagation plus a stability check; failure to converge means redirects cycle.
-const MAX_OVERRIDE_PASSES: usize = 16;
+// The module paths each file a crate root reaches is declared at: its module
+// path under the root, after the root's own path-derived module. A file no
+// root reaches keeps its path-derived module.
+pub(super) type DeclaredModules = BTreeMap<PathBuf, Vec<Vec<String>>>;
 
 pub(super) fn source_modules(
     path: &Path,
     default_module: &[String],
-    overrides: &BTreeMap<PathBuf, Vec<Vec<String>>>,
+    overrides: &DeclaredModules,
 ) -> Vec<Vec<String>> {
     overrides
         .get(path)
@@ -21,128 +21,46 @@ pub(super) fn source_modules(
         .unwrap_or_else(|| vec![default_module.to_vec()])
 }
 
-pub(super) fn include_module_overrides(
-    sources: &[ParsedSource],
-) -> BTreeMap<PathBuf, Vec<Vec<String>>> {
-    let source_paths = sources
-        .iter()
-        .map(|source| source.path.clone())
-        .collect::<BTreeSet<_>>();
-    let mut overrides = BTreeMap::new();
-    for _ in 0..MAX_OVERRIDE_PASSES {
-        let mut next = BTreeMap::new();
-        for source in sources {
-            let (_, default_module) = source_scope(&source.path);
-            for module in source_modules(&source.path, &default_module, &overrides) {
-                collect_include_modules(
-                    &source.path,
-                    &module,
-                    &source.syntax.items,
-                    &source_paths,
-                    &mut next,
-                );
-            }
-        }
-        if next == overrides {
-            return next;
-        }
-        overrides = next;
+// Places every file `roots` reach the way rustc does, through the walk the
+// test-layout guard runs. Wiring the walk cannot place is an error.
+pub(super) fn declared_modules(
+    roots: &[PathBuf],
+    read: impl Fn(&Path) -> Option<String>,
+) -> Result<DeclaredModules, String> {
+    let tree = crate::source_modules::walk(roots, read);
+    if !tree.errors.is_empty() {
+        return Err(tree.errors.into_iter().collect::<Vec<_>>().join("\n"));
     }
-    overrides
-}
-
-fn collect_include_modules(
-    source_path: &Path,
-    module: &[String],
-    items: &[Item],
-    source_paths: &BTreeSet<PathBuf>,
-    overrides: &mut BTreeMap<PathBuf, Vec<Vec<String>>>,
-) {
-    for item in items {
-        match item {
-            Item::Macro(item_macro) if item_macro.mac.path.is_ident("include") => {
-                let Ok(included) = syn::parse2::<syn::LitStr>(item_macro.mac.tokens.clone()) else {
-                    continue;
-                };
-                let path = normalized_path(
-                    source_path
-                        .parent()
-                        .unwrap_or_else(|| Path::new(""))
-                        .join(included.value()),
-                );
-                let modules = overrides.entry(path).or_default();
-                if !modules.iter().any(|seen| seen == module) {
-                    modules.push(module.to_vec());
-                }
-            }
-            Item::Mod(item_mod) if item_mod.content.is_some() => {
-                let (_, nested_items) = item_mod.content.as_ref().expect("checked inline module");
-                let mut nested = module.to_vec();
-                nested.push(item_mod.ident.to_string());
-                collect_include_modules(
-                    source_path,
-                    &nested,
-                    nested_items,
-                    source_paths,
-                    overrides,
-                );
-            }
-            Item::Mod(item_mod) => {
-                let Some(path) = external_module_path(source_path, item_mod, source_paths) else {
-                    continue;
-                };
-                let mut nested = module.to_vec();
-                nested.push(item_mod.ident.to_string());
-                let modules = overrides.entry(path).or_default();
-                if !modules.iter().any(|seen| seen == &nested) {
-                    modules.push(nested);
-                }
-            }
-            _ => {}
+    let mut modules = DeclaredModules::new();
+    for placement in tree.placements {
+        let (_, mut module) = source_scope(&placement.root);
+        module.extend(placement.module);
+        let declared = modules.entry(placement.file).or_default();
+        if !declared.contains(&module) {
+            declared.push(module);
         }
     }
+    Ok(modules)
 }
 
-fn external_module_path(
-    source_path: &Path,
-    module: &syn::ItemMod,
-    source_paths: &BTreeSet<PathBuf>,
-) -> Option<PathBuf> {
-    if let Some(path) = module.attrs.iter().find_map(path_attribute) {
-        return Some(normalized_path(
-            source_path
-                .parent()
-                .unwrap_or_else(|| Path::new(""))
-                .join(path),
-        ));
-    }
-    let parent = source_path.parent().unwrap_or_else(|| Path::new(""));
-    let stem = source_path.file_stem()?.to_str()?;
-    let name = module.ident.to_string();
-    [
-        parent.join(stem).join(format!("{name}.rs")),
-        parent.join(stem).join(&name).join("mod.rs"),
-        parent.join(format!("{name}.rs")),
-        parent.join(name).join("mod.rs"),
-    ]
-    .into_iter()
-    .find(|candidate| source_paths.contains(candidate))
-}
-
-fn path_attribute(attribute: &syn::Attribute) -> Option<String> {
-    if !attribute.path().is_ident("path") {
-        return None;
-    }
-    let syn::Meta::NameValue(value) = &attribute.meta else {
-        return None;
-    };
-    let syn::Expr::Lit(expression) = &value.value else {
-        return None;
-    };
-    let syn::Lit::Str(path) = &expression.lit else {
-        return None;
-    };
-    Some(path.value())
+// The crate roots Cargo infers among `paths`: each `src/lib.rs` and
+// `src/main.rs`, and each file directly in a `tests` folder outside `src`.
+pub(super) fn conventional_roots<'a>(paths: impl IntoIterator<Item = &'a Path>) -> Vec<PathBuf> {
+    paths
+        .into_iter()
+        .filter(|path| {
+            let folder = path.parent().and_then(Path::file_name);
+            let name = path.file_name().and_then(|name| name.to_str());
+            if folder.is_some_and(|folder| folder == "src") {
+                matches!(name, Some("lib.rs" | "main.rs"))
+            } else {
+                folder.is_some_and(|folder| folder == "tests")
+                    && path.extension().is_some_and(|extension| extension == "rs")
+                    && !path.components().any(|part| part.as_os_str() == "src")
+            }
+        })
+        .map(Path::to_path_buf)
+        .collect()
 }
 
 pub(super) fn normalized_path(path: PathBuf) -> PathBuf {
@@ -163,12 +81,12 @@ pub(super) fn normalized_path(path: PathBuf) -> PathBuf {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{include_module_overrides, source_modules};
-    use crate::source_text_ratchet::{parse_owned_sources, source_scope, ParsedSource};
+    use super::{conventional_roots, declared_modules, source_modules, DeclaredModules};
+    use crate::source_text_ratchet::source_scope;
 
     #[test]
     fn redirects_descendant_modules_from_the_declared_module() {
-        let sources = parsed_sources(&[
+        let overrides = modules_of(&[
             (
                 "crates/example/src/lib.rs",
                 r#"#[path = "tests/a/mod.rs"]
@@ -177,8 +95,6 @@ mod a;"#,
             ("crates/example/src/tests/a/mod.rs", "mod b;"),
             ("crates/example/src/tests/a/b.rs", ""),
         ]);
-
-        let overrides = include_module_overrides(&sources);
         let modules = modules_at("crates/example/src/tests/a/b.rs", &overrides);
 
         assert_eq!(modules, vec![module(&["a", "b"])]);
@@ -187,7 +103,7 @@ mod a;"#,
 
     #[test]
     fn redirects_descendants_through_three_external_modules() {
-        let sources = parsed_sources(&[
+        let overrides = modules_of(&[
             (
                 "crates/example/src/lib.rs",
                 r#"#[path = "tests/a/mod.rs"]
@@ -198,8 +114,6 @@ mod a;"#,
             ("crates/example/src/tests/a/b/c.rs", ""),
         ]);
 
-        let overrides = include_module_overrides(&sources);
-
         assert_eq!(
             modules_at("crates/example/src/tests/a/b/c.rs", &overrides),
             vec![module(&["a", "b", "c"])]
@@ -208,7 +122,7 @@ mod a;"#,
 
     #[test]
     fn redirects_included_files_from_the_declared_module() {
-        let sources = parsed_sources(&[
+        let overrides = modules_of(&[
             (
                 "crates/example/src/lib.rs",
                 r#"#[path = "tests/backend/mod.rs"]
@@ -223,8 +137,6 @@ mod backend;"#,
             ("crates/example/src/tests/backend/core.rs", ""),
         ]);
 
-        let overrides = include_module_overrides(&sources);
-
         assert_eq!(
             modules_at("crates/example/src/tests/backend/core.rs", &overrides),
             vec![module(&["backend", "tests"])]
@@ -233,9 +145,7 @@ mod backend;"#,
 
     #[test]
     fn keeps_path_derived_module_without_an_override() {
-        let sources = parsed_sources(&[("crates/example/src/plain/nested.rs", "")]);
-
-        let overrides = include_module_overrides(&sources);
+        let overrides = modules_of(&[("crates/example/src/plain/nested.rs", "")]);
 
         assert_eq!(
             modules_at("crates/example/src/plain/nested.rs", &overrides),
@@ -245,7 +155,7 @@ mod backend;"#,
 
     #[test]
     fn keeps_every_module_that_splices_the_same_file() {
-        let sources = parsed_sources(&[
+        let overrides = modules_of(&[
             (
                 "crates/example/src/lib.rs",
                 r#"#[path = "shared.rs"]
@@ -257,26 +167,23 @@ mod second;"#,
             ("crates/example/src/shared.rs", ""),
         ]);
 
-        let overrides = include_module_overrides(&sources);
-
         assert_eq!(
             modules_at("crates/example/src/shared.rs", &overrides),
             vec![module(&["first"]), module(&["second"])]
         );
     }
 
-    fn parsed_sources(sources: &[(&str, &str)]) -> Vec<ParsedSource> {
-        let owned = sources
+    fn modules_of(sources: &[(&str, &str)]) -> DeclaredModules {
+        let sources = sources
             .iter()
             .map(|(path, source)| (PathBuf::from(path), (*source).to_string()))
-            .collect::<Vec<_>>();
-        parse_owned_sources(&owned).expect("parse synthetic Rust sources")
+            .collect::<std::collections::BTreeMap<_, _>>();
+        let roots = conventional_roots(sources.keys().map(PathBuf::as_path));
+        declared_modules(&roots, |path| sources.get(path).cloned())
+            .expect("place synthetic Rust sources")
     }
 
-    fn modules_at(
-        path: &str,
-        overrides: &std::collections::BTreeMap<PathBuf, Vec<Vec<String>>>,
-    ) -> Vec<Vec<String>> {
+    fn modules_at(path: &str, overrides: &DeclaredModules) -> Vec<Vec<String>> {
         let path = Path::new(path);
         let (_, default_module) = source_scope(path);
         source_modules(path, &default_module, overrides)

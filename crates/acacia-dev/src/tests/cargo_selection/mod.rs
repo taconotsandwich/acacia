@@ -57,7 +57,9 @@ fn selection_target(
         kind,
         required_features: BTreeSet::new(),
         source_feature_gate: None,
+        modules: BTreeMap::new(),
         module_feature_gates: BTreeMap::new(),
+        ungated_tests: Vec::new(),
         tested_by_default,
         benched_by_default,
         uses_libtest_harness,
@@ -294,5 +296,115 @@ fn a_custom_harness_is_selected_by_its_exact_test_target() {
         ],
     ] {
         assert!(!selects_custom_harness(&inventory, args), "{args:?}");
+    }
+}
+
+/// An integration target with the feature-gated module `gated` holding
+/// `tests`, and the other tests `ungated`.
+fn grouped_target(tests: Vec<ModuleTest>, ungated: Vec<ModuleTest>) -> InventoryTarget {
+    let mut target = selection_target(InventoryKind::IntegrationTest, true, false);
+    target.module_feature_gates = BTreeMap::from([(
+        "gated".to_owned(),
+        GatedModule {
+            predicate: FeaturePredicate::Feature("mesh".to_owned()),
+            tests,
+        },
+    )]);
+    target.ungated_tests = ungated;
+    target
+}
+
+fn module_test(name: &str, gate: Option<&str>, ignored: bool) -> ModuleTest {
+    ModuleTest {
+        name: name.to_owned(),
+        gate: gate.map(|feature| FeaturePredicate::Feature(feature.to_owned())),
+        ignored,
+    }
+}
+
+#[test]
+fn a_gated_module_is_reached_only_through_a_test_the_step_runs() {
+    let target = grouped_target(
+        vec![
+            module_test("gated::plain", None, false),
+            module_test("gated::slow", None, true),
+            module_test("gated::obj_only", Some("obj"), false),
+        ],
+        Vec::new(),
+    );
+    let groups = test_groups(&target);
+    let group = groups.iter().find(|group| group.gate.is_none()).unwrap();
+    let enabled = BTreeSet::from(["mesh".to_owned()]);
+    for (args, reached) in [
+        (&["test"][..], true),
+        (&["test", "gated::plain"], true),
+        (&["test", "--", "--exact", "gated::plain"], true),
+        (&["test", "--", "--exact", "gated::"], false),
+        (&["test", "--", "--exact", "gated::slow"], false),
+        (&["test", "--", "--ignored"], true),
+        (&["test", "--", "--ignored", "gated::plain"], false),
+        (
+            &["test", "--", "--include-ignored", "--exact", "gated::slow"],
+            true,
+        ),
+        (&["test", "--", "obj_only"], false),
+        (&["test", "--", "gated", "--skip", "plain"], false),
+        (&["test", "--", "--exact", "--skip", "gated::"], true),
+        (&["test", "--", "other"], false),
+    ] {
+        let selection = command_selection(args).unwrap();
+        assert_eq!(group.runs(&selection, &enabled), reached, "{args:?}");
+    }
+    let selection = command_selection(&["test"]).unwrap();
+    assert!(!group.runs(&selection, &BTreeSet::new()));
+}
+
+#[test]
+fn each_gate_of_a_targets_tests_is_a_group_of_its_own() {
+    let target = grouped_target(
+        vec![
+            module_test("gated::plain", None, false),
+            module_test("gated::obj_only", Some("obj"), false),
+            module_test("gated::obj_too", Some("obj"), false),
+        ],
+        vec![
+            module_test("root_plain", None, false),
+            module_test("root_obj", Some("obj"), false),
+        ],
+    );
+    let groups = test_groups(&target);
+    let key = |module: Option<&str>, gate: Option<&str>| {
+        (module.map(str::to_owned), gate.map(str::to_owned))
+    };
+    let plain = key(Some("gated"), None);
+    let obj = key(Some("gated"), Some("+obj"));
+    let root_obj = key(None, Some("+obj"));
+    assert_eq!(
+        groups.iter().map(TestGroup::key).collect::<Vec<_>>(),
+        [plain.clone(), obj.clone(), root_obj.clone()]
+    );
+    let mesh = BTreeSet::from(["mesh".to_owned()]);
+    let both = BTreeSet::from(["mesh".to_owned(), "obj".to_owned()]);
+    let obj_only = BTreeSet::from(["obj".to_owned()]);
+    for (args, enabled, group, reached) in [
+        (&["test"][..], &mesh, &obj, false),
+        (&["test"], &both, &obj, true),
+        (&["test"], &both, &plain, true),
+        (&["test"], &obj_only, &obj, false),
+        (&["test", "--", "plain"], &both, &obj, false),
+        (&["test", "--", "obj_too"], &both, &obj, true),
+        (&["test", "--", "obj_too"], &both, &plain, false),
+        (&["test"], &mesh, &root_obj, false),
+        (&["test"], &obj_only, &root_obj, true),
+        (&["test", "--", "gated::"], &both, &root_obj, false),
+        (&["test", "--", "root_obj"], &obj_only, &root_obj, true),
+    ] {
+        let selection = command_selection(args).unwrap();
+        let runs = groups
+            .iter()
+            .find(|candidate| candidate.key() == *group)
+            .unwrap()
+            .runs(&selection, enabled);
+        assert_eq!(runs, reached, "{args:?} {enabled:?} {group:?}");
     }
 }

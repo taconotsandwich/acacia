@@ -82,36 +82,8 @@ fn open_offscreen_gpu() -> Option<acacia_gpu::GpuDevice> {
 // keeps for the linked backend. The exit teardown it registers drops this one
 // ahead of the driver's own handlers.
 #[cfg(all(test, feature = "editor-package-acacia-rendering"))]
-mod shared_offscreen_gpu {
-    use std::sync::{Mutex, OnceLock};
-
-    static DEVICE: OnceLock<Mutex<Option<acacia_gpu::GpuDevice>>> = OnceLock::new();
-
-    pub(super) fn get() -> Option<acacia_gpu::GpuDevice> {
-        let cell = DEVICE.get_or_init(|| {
-            let device = super::open_offscreen_gpu();
-            if device.is_some() {
-                acacia_gpu::test_helpers::register_exit_teardown(release);
-            }
-            Mutex::new(device)
-        });
-        // A panicking test leaves the master intact, so read through poison.
-        cell.lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone()
-    }
-
-    fn release() {
-        let Some(cell) = DEVICE.get() else {
-            return;
-        };
-        let taken = cell
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .take();
-        drop(taken);
-    }
-}
+#[path = "../tests/full/app_stack/shared_offscreen_gpu/mod.rs"]
+mod shared_offscreen_gpu;
 
 #[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn build_render_app() -> App {

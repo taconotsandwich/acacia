@@ -239,4 +239,5 @@ fn capability(error: impl Into<String>) -> TestFailure {
 }
 
 #[cfg(test)]
+#[path = "tests/player/mod.rs"]
 mod tests;

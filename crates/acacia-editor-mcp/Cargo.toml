@@ -8,10 +8,6 @@ publish = false
 name = "acacia-editor-mcp"
 path = "src/main.rs"
 
-[[test]]
-name = "transports"
-path = "tests/transports.rs"
-
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }

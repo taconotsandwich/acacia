@@ -21,6 +21,7 @@ mod play;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 mod retry;
 #[cfg(all(test, feature = "scripting"))]
+#[path = "tests/managed_scripts/test_support/mod.rs"]
 pub(crate) mod test_support;
 #[cfg(feature = "scripting")]
 pub use play::teardown_managed_play;

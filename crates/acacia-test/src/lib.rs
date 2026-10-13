@@ -17,6 +17,7 @@ pub use recording::{InputRecording, RecordedInput};
 pub use result::{FailureKind, TestEvent, TestFailure, TestLog, TestResult, TestStatus};
 
 #[cfg(test)]
+#[path = "tests/mod.rs"]
 mod tests;
 
 pub use aliases::fixture_aliases;
@@ -29,6 +30,7 @@ pub use worker::{
 };
 
 #[cfg(test)]
+#[path = "tests/protocol_tests/mod.rs"]
 mod protocol_tests;
 
 #[cfg(feature = "native")]

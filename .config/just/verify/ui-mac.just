@@ -18,7 +18,7 @@ ui-mac-native-editor-smoke:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("RUST_TEST_THREADS", "1")]
 ui-mac-viewport-render:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --test viewport_render reload_world_preserves_editor_camera -- --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --test integration reload_world_preserves_editor_camera -- --exact --test-threads=1
 
 # macOS viewport resize readback
 [group("ui-mac"), group("mac")]
@@ -26,4 +26,4 @@ ui-mac-viewport-render:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("RUST_TEST_THREADS", "1")]
 ui-mac-viewport-resize:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --test viewport_render play_overlay::resize_changes_readback_dimensions -- --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --test integration play_overlay::resize_changes_readback_dimensions -- --exact --test-threads=1

@@ -1,4 +1,5 @@
 use super::*;
+use source_modules::TestKind;
 
 // Integration test targets that keep their own binary. Every other libtest
 // integration target of a package is a module of its one `integration` binary.
@@ -41,6 +42,7 @@ fn each_package_builds_at_most_one_libtest_integration_binary() {
         CargoInventory::workspace(&crate::workspace_root().unwrap()).expect("live inventory");
     let mut separate = BTreeSet::new();
     let mut crowded = Vec::new();
+    let mut misnamed = Vec::new();
     for (package, metadata) in &inventory.packages {
         let mut merged = Vec::new();
         for target in &metadata.targets {
@@ -57,8 +59,10 @@ fn each_package_builds_at_most_one_libtest_integration_binary() {
                 merged.push(entry.1);
             }
         }
-        if merged.len() > 1 {
-            crowded.push(format!("{package}: {}", merged.join(", ")));
+        match merged.as_slice() {
+            [] | ["integration"] => {}
+            [name] => misnamed.push(format!("{package}: {name}")),
+            _ => crowded.push(format!("{package}: {}", merged.join(", "))),
         }
     }
     assert!(
@@ -67,6 +71,13 @@ fn each_package_builds_at_most_one_libtest_integration_binary() {
          tests/integration/main.rs, or list a target that needs its own process in \
          SEPARATE_BINARIES with the reason:\n{}",
         crowded.join("\n")
+    );
+    assert!(
+        misnamed.is_empty(),
+        "libtest integration binaries not named `integration`; move the target to \
+         tests/integration/main.rs and name it `integration`, or list a target that \
+         needs its own process in SEPARATE_BINARIES with the reason:\n{}",
+        misnamed.join("\n")
     );
     let stale = SEPARATE_BINARIES
         .iter()
@@ -93,45 +104,85 @@ fn unit_tests_are_modules_under_src_tests() {
     .unwrap();
     let mut violations = Vec::new();
     for relative in &files {
+        if split_crate_source(relative).is_some_and(|(_, inside)| nests_tests_folder(inside)) {
+            violations.push(format!("{relative}: a tests/ folder inside src/tests/"));
+        }
+    }
+    let roots = source_modules::workspace_roots(&root).unwrap();
+    let tree = source_modules::walk(&roots, |path| std::fs::read_to_string(root.join(path)).ok());
+    violations.extend(tree.errors);
+    for wiring in &tree.wiring {
+        let relative = wiring.file.to_str().unwrap();
         let Some((crate_dir, inside)) = split_crate_source(relative) else {
             continue;
         };
-        if nests_tests_folder(inside) {
-            violations.push(format!("{relative}: a tests/ folder inside src/tests/"));
-        }
-        if !relative.ends_with(".rs") || !root.join(relative).is_file() {
-            continue;
-        }
-        let source = std::fs::read_to_string(root.join(relative)).unwrap();
-        if !source.contains("include!") && !source.contains("#[path") {
-            continue;
-        }
-        let syntax = syn::parse_file(&source).unwrap_or_else(|error| panic!("{relative}: {error}"));
-        let mut wiring = SourceWiring::default();
-        syn::visit::Visit::visit_file(&mut wiring, &syntax);
-        let directory = Path::new(relative).parent().unwrap();
-        let in_src_tests = inside.starts_with("tests/");
-        for (spliced, literal) in wiring.paths {
-            let resolved = normalize(&directory.join(&literal));
-            let form = if spliced {
-                format!("include!(\"{literal}\")")
-            } else {
-                format!("#[path = \"{literal}\"]")
-            };
-            if resolved.starts_with(Path::new(crate_dir).join("tests")) {
-                violations.push(format!(
-                    "{relative}: {form} compiles the integration test file {} into the library",
-                    resolved.display()
-                ));
-            } else if spliced
-                && !in_src_tests
-                && resolved.starts_with(Path::new(crate_dir).join("src/tests"))
-            {
+        let (literal, resolved) = (&wiring.literal, &wiring.resolved);
+        let form = if wiring.spliced {
+            format!("include!(\"{literal}\")")
+        } else {
+            format!("#[path = \"{literal}\"]")
+        };
+        if resolved.starts_with(Path::new(crate_dir).join("tests")) {
+            violations.push(format!(
+                "{relative}: {form} compiles the integration test file {} into the library",
+                resolved.display()
+            ));
+        } else if resolved.starts_with(Path::new(crate_dir).join("src/tests")) {
+            if wiring.spliced && !inside.starts_with("tests/") {
                 violations.push(format!(
                     "{relative}: {form} splices unit tests; declare them as a \
                      #[cfg(test)] #[path] module instead"
                 ));
             }
+        } else if wiring.spliced && holds_tests(&root.join(resolved)) {
+            violations.push(format!(
+                "{relative}: {form} splices the test module file {} from outside \
+                 src/tests; move it under src/tests as a #[cfg(test)] #[path] module",
+                resolved.display()
+            ));
+        }
+    }
+    for site in &tree.tests {
+        let relative = site.file.to_str().unwrap();
+        let Some((_, inside)) = split_crate_source(relative) else {
+            continue;
+        };
+        let path = &site.path;
+        match &site.kind {
+            TestKind::FileModule(resolved) if !in_src_tests(resolved) => violations.push(format!(
+                "{relative}: #[cfg(test)] mod {path} loads {} from outside src/tests; \
+                 move it under src/tests as a #[cfg(test)] #[path] module",
+                resolved.display()
+            )),
+            TestKind::FileModule(_) => {}
+            _ if inside.starts_with("tests/") => {}
+            TestKind::InlineModule => violations.push(format!(
+                "{relative}: #[cfg(test)] module `{path}` has its body outside src/tests; \
+                 move it under src/tests as a #[cfg(test)] #[path] module"
+            )),
+            TestKind::Function => violations.push(format!(
+                "{relative}: test function `{path}` is outside src/tests; move it under \
+                 src/tests as part of a #[cfg(test)] #[path] module"
+            )),
+            TestKind::Macro => violations.push(format!(
+                "{relative}: macro `{path}` carries a test attribute or a test-only cfg \
+                 outside src/tests, which only its expansion places; move it under src/tests"
+            )),
+        }
+    }
+    // Wiring in a source no target's module tree loads goes unchecked.
+    for relative in &files {
+        let path = Path::new(relative);
+        if path.extension().is_none_or(|extension| extension != "rs") || tree.reached.contains(path)
+        {
+            continue;
+        }
+        let source = std::fs::read_to_string(root.join(path)).unwrap_or_default();
+        if source.contains("include!") || source.contains("#[path") {
+            violations.push(format!(
+                "{relative}: no target's module tree loads it, so its include! and \
+                 #[path] wiring goes unchecked"
+            ));
         }
     }
     assert!(violations.is_empty(), "{}", violations.join("\n"));
@@ -144,61 +195,52 @@ fn split_crate_source(relative: &str) -> Option<(&str, &str)> {
     (!name.contains('/')).then(|| (&relative[..("crates/".len() + name.len())], inside))
 }
 
+// Whether a file lies under some crate's `src/tests/`.
+fn in_src_tests(path: &Path) -> bool {
+    path.to_str()
+        .and_then(split_crate_source)
+        .is_some_and(|(_, inside)| inside.starts_with("tests/"))
+}
+
 fn nests_tests_folder(inside: &str) -> bool {
     let mut folders = inside.split('/').rev().skip(1).collect::<Vec<_>>();
     folders.reverse();
     folders.first() == Some(&"tests") && folders[1..].contains(&"tests")
 }
 
-fn normalize(path: &Path) -> PathBuf {
-    let mut normalized = PathBuf::new();
-    for component in path.components() {
-        match component {
-            std::path::Component::CurDir => {}
-            std::path::Component::ParentDir => {
-                normalized.pop();
-            }
-            _ => normalized.push(component.as_os_str()),
-        }
-    }
-    normalized
+// Whether a spliced file defines a test function or a module compiled only
+// under `cfg(test)`, or holds a macro that carries either.
+fn holds_tests(path: &Path) -> bool {
+    let Ok(source) = std::fs::read_to_string(path) else {
+        return false;
+    };
+    // An expression splice holds no items.
+    let Ok(syntax) = syn::parse_file(&source) else {
+        return false;
+    };
+    let mut tests = TestItems::default();
+    syn::visit::Visit::visit_file(&mut tests, &syntax);
+    tests.found
 }
 
-// Every `include!` literal (true) and `#[path]` literal (false) in a file.
-// Both resolve from the file's folder; a `#[path]` inside an inline module
-// would resolve below it, which no crate does.
 #[derive(Default)]
-struct SourceWiring {
-    paths: Vec<(bool, String)>,
+struct TestItems {
+    found: bool,
 }
 
-impl<'ast> syn::visit::Visit<'ast> for SourceWiring {
-    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
-        if mac.path.is_ident("include") {
-            if let Ok(literal) = mac.parse_body::<syn::LitStr>() {
-                self.paths.push((true, literal.value()));
-            }
-        }
-        syn::visit::visit_macro(self, mac);
+impl<'ast> syn::visit::Visit<'ast> for TestItems {
+    fn visit_item_fn(&mut self, item: &'ast syn::ItemFn) {
+        self.found |= item.attrs.iter().any(source_modules::is_test_attribute);
+        syn::visit::visit_item_fn(self, item);
     }
 
     fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
-        for attribute in &item.attrs {
-            if !attribute.path().is_ident("path") {
-                continue;
-            }
-            if let syn::Meta::NameValue(syn::MetaNameValue {
-                value:
-                    syn::Expr::Lit(syn::ExprLit {
-                        lit: syn::Lit::Str(literal),
-                        ..
-                    }),
-                ..
-            }) = &attribute.meta
-            {
-                self.paths.push((false, literal.value()));
-            }
-        }
+        self.found |=
+            item.content.is_some() && item.attrs.iter().any(source_modules::requires_test);
         syn::visit::visit_item_mod(self, item);
+    }
+
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        self.found |= source_modules::carries_test(mac);
     }
 }

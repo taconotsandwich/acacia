@@ -1,6 +1,8 @@
 use super::*;
 use crate::cargo_inventory::{FeaturePredicate, InventoryKind};
-use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_target, fixture_test};
+use crate::step_catalog::tests::{
+    catalog_step, fixture_inventory, fixture_target, fixture_test, gated_module,
+};
 
 /// Package `fixture`: a library, an example, and a custom-harness test gated
 /// on feature `gated`.
@@ -28,7 +30,7 @@ fn runs(custom: bool, targets: &[ExecutingTarget]) -> Option<Result<CargoTest, V
         package: "fixture".to_owned(),
         custom,
         targets: targets.iter().cloned().collect(),
-        modules: BTreeSet::new(),
+        test_groups: BTreeSet::new(),
     }))
 }
 
@@ -242,7 +244,10 @@ fn a_filter_cannot_select_a_module_the_enabled_features_compile_out() {
     let mut suite = fixture_target("suite", "test", InventoryKind::IntegrationTest);
     suite.module_feature_gates = BTreeMap::from([(
         "gated_module".to_owned(),
-        FeaturePredicate::Feature("gated".to_owned()),
+        gated_module(
+            "gated_module",
+            FeaturePredicate::Feature("gated".to_owned()),
+        ),
     )]);
     let inventory = fixture_inventory(vec![suite]);
     let classified = |features: &[&str]| {
@@ -268,7 +273,60 @@ fn a_filter_cannot_select_a_module_the_enabled_features_compile_out() {
             package: "fixture".to_owned(),
             custom: false,
             targets: BTreeSet::from([ExecutingTarget::IntegrationTest("suite".to_owned())]),
-            modules: BTreeSet::from([("suite".to_owned(), "gated_module".to_owned())]),
+            test_groups: BTreeSet::from([(
+                "suite".to_owned(),
+                Some("gated_module".to_owned()),
+                None
+            )]),
         }))
+    );
+}
+
+#[test]
+fn a_filter_may_select_a_module_another_executed_target_builds() {
+    let gate = FeaturePredicate::Feature("gated".to_owned());
+    let mut suite = fixture_target("suite", "test", InventoryKind::IntegrationTest);
+    suite.modules = BTreeMap::from([("gated_module".to_owned(), Some(gate.clone()))]);
+    suite.module_feature_gates = BTreeMap::from([(
+        "gated_module".to_owned(),
+        gated_module("gated_module", gate.clone()),
+    )]);
+    let mut gated_twice = suite.clone();
+    gated_twice.name = "gated_twice".to_owned();
+    let classified = |library_gate: Option<FeaturePredicate>, targets: &[&str]| {
+        let mut library = fixture_target("fixture", "lib", InventoryKind::Library);
+        library.modules = BTreeMap::from([("gated_module".to_owned(), library_gate)]);
+        let inventory = fixture_inventory(vec![suite.clone(), library, gated_twice.clone()]);
+        let command = [
+            &["cargo", "test", "-p", "fixture"][..],
+            targets,
+            &["--", "gated_module::case"],
+        ]
+        .concat();
+        cargo_test(&inventory, &catalog_step("fixture.step", None, &command))
+            .expect("a cargo test step")
+            .map(|test| test.targets)
+    };
+
+    // The library builds an ungated `gated_module`, whose tests the filter
+    // may select.
+    assert_eq!(
+        classified(None, &["--lib", "--test", "suite"]),
+        Ok(BTreeSet::from([
+            ExecutingTarget::Library,
+            ExecutingTarget::IntegrationTest("suite".to_owned()),
+        ]))
+    );
+    assert_eq!(
+        classified(Some(gate), &["--lib", "--test", "suite"])
+            .unwrap_err()
+            .len(),
+        1
+    );
+    assert_eq!(
+        classified(None, &["--test", "suite", "--test", "gated_twice"])
+            .unwrap_err()
+            .len(),
+        2
     );
 }

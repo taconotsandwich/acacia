@@ -234,4 +234,5 @@ fn identity(file_name: &str, bytes: &[u8]) -> TargetRuntimeFileIdentity {
 }
 
 #[cfg(test)]
+#[path = "tests/launch/mod.rs"]
 mod tests;

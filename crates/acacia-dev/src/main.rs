@@ -43,6 +43,9 @@ mod process;
 mod process_helpers;
 mod rows;
 #[cfg(test)]
+#[path = "tests/source_modules/mod.rs"]
+mod source_modules;
+#[cfg(test)]
 #[path = "tests/source_text_ratchet/mod.rs"]
 mod source_text_ratchet;
 mod step_catalog;

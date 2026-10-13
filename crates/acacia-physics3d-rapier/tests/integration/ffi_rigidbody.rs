@@ -1,11 +1,11 @@
 //! The rigidbody FFI cases that need a live physics body.
 //!
 //! `acacia-physics3d` owns these entry points and tests the rest of them in its
-//! own `tests/ffi.rs`, but a body only exists once a backend is installed. The
-//! backend crate already depends on `acacia-physics3d` normally, so hosting
-//! them here costs no new dependency edge -- the reverse (a dev-dependency from
-//! the API crate onto its backend) would reintroduce exactly the cycle shape
-//! the physics API crates were split to remove.
+//! own `tests/integration/main.rs`, but a body only exists once a backend is
+//! installed. The backend crate already depends on `acacia-physics3d` normally,
+//! so hosting them here costs no new dependency edge -- the reverse (a
+//! dev-dependency from the API crate onto its backend) would reintroduce
+//! exactly the cycle shape the physics API crates were split to remove.
 
 use acacia_ecs::world::World;
 use acacia_ecs::GlobalTransform3D;

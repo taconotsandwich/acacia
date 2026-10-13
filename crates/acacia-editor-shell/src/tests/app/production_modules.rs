@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
+use acacia_module_files::{
+    aliases_include, hidden_wiring, included_file, is_include, DeclaredModule, ModuleContext,
+};
 use syn::ext::IdentExt;
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
@@ -160,97 +163,14 @@ fn collect_cfg_constraints(meta: &Meta, activation: CfgExpr, constraints: &mut V
     }
 }
 
-fn explicit_path(attributes: &[Attribute]) -> Option<PathBuf> {
-    attributes.iter().find_map(|attribute| {
-        if path_key(attribute.path()) != "path" {
-            return None;
-        }
-        let Meta::NameValue(value) = &attribute.meta else {
-            panic!("path attribute must use a string value");
-        };
-        let syn::Expr::Lit(literal) = &value.value else {
-            panic!("path attribute must use a string literal");
-        };
-        let Lit::Str(path) = &literal.lit else {
-            panic!("path attribute must use a string literal");
-        };
-        Some(PathBuf::from(path.value()))
-    })
-}
-
-fn reject_conditional_path(attributes: &[Attribute], source: &Path) {
-    let reachability = CfgExpr::All(attribute_cfg_constraints(attributes));
-    for attribute in attributes {
-        if path_key(attribute.path()) != "cfg_attr" {
-            continue;
-        }
-        if meta_sets_production_path(&attribute.meta, CfgExpr::All(Vec::new()), &reachability) {
-            panic!(
-                "{} uses cfg_attr(path = ...), which production source discovery cannot omit safely",
-                source.display()
-            );
-        }
-    }
-}
-
-fn meta_path(meta: &Meta) -> &syn::Path {
-    match meta {
-        Meta::Path(path) => path,
-        Meta::NameValue(value) => &value.path,
-        Meta::List(list) => &list.path,
-    }
-}
-
-fn meta_sets_production_path(meta: &Meta, activation: CfgExpr, reachability: &CfgExpr) -> bool {
-    if path_key(meta_path(meta)) == "path" {
-        return CfgExpr::All(vec![reachability.clone(), activation]).can_be_true_in_production();
-    }
-    let Meta::List(list) = meta else {
-        return false;
-    };
-    if path_key(&list.path) != "cfg_attr" {
-        return false;
-    }
-    let attributes = Punctuated::<Meta, Token![,]>::parse_terminated
-        .parse2(list.tokens.clone())
-        .expect("parse nested cfg_attr");
-    let mut attributes = attributes.iter();
-    let condition = attributes.next().expect("cfg_attr predicate");
-    let activation = CfgExpr::All(vec![activation, CfgExpr::from_meta(condition)]);
-    attributes
-        .any(|attribute| meta_sets_production_path(attribute, activation.clone(), reachability))
-}
-
-fn is_include(mac: &syn::Macro) -> bool {
-    mac.path
-        .segments
-        .last()
-        .is_some_and(|segment| segment.ident.unraw() == "include")
-}
-
+/// Item macros whose expansion loads no source file: the generated Slint
+/// modules, and `macro_rules` definitions, whose bodies `hidden_wiring`
+/// checks.
 fn allowed_item_macro(mac: &syn::Macro) -> bool {
-    let path = path_key(&mac.path);
-    path == "slint::include_modules"
-        || (path == "macro_rules"
-            && !mac
-                .tokens
-                .to_string()
-                .split_whitespace()
-                .any(|token| matches!(token, "mod" | "include")))
-}
-
-fn use_tree_aliases_include(tree: &syn::UseTree) -> bool {
-    match tree {
-        syn::UseTree::Path(path) => use_tree_aliases_include(&path.tree),
-        syn::UseTree::Rename(rename) => rename.ident.unraw() == "include",
-        syn::UseTree::Group(group) => group.items.iter().any(use_tree_aliases_include),
-        syn::UseTree::Name(_) | syn::UseTree::Glob(_) => false,
-    }
-}
-
-struct ModuleGraph {
-    visited: HashSet<PathBuf>,
-    sources: Vec<PathBuf>,
+    matches!(
+        path_key(&mac.path).as_str(),
+        "slint::include_modules" | "macro_rules"
+    )
 }
 
 fn item_attributes(item: &Item) -> &[Attribute] {
@@ -274,25 +194,40 @@ fn item_attributes(item: &Item) -> &[Attribute] {
     }
 }
 
-struct UnsupportedNestedSource<'a> {
+/// A file a production item loads: its path, the context its items resolve
+/// in, and whether an `include!` splices it, in which case it may hold an
+/// expression rather than items.
+type Load = (PathBuf, ModuleContext, bool);
+
+/// The walk of one file's production items, tracking the module and block
+/// contexts rustc resolves `mod`, `#[path]` and `include!` in.
+struct FileWalk<'a> {
     source: &'a Path,
+    contexts: Vec<ModuleContext>,
+    loads: Vec<Load>,
 }
 
-impl<'ast> Visit<'ast> for UnsupportedNestedSource<'_> {
+impl FileWalk<'_> {
+    fn context(&self) -> &ModuleContext {
+        self.contexts.last().expect("a module context")
+    }
+}
+
+impl<'ast> Visit<'ast> for FileWalk<'_> {
     fn visit_item(&mut self, item: &'ast Item) {
         if attributes_require_test(item_attributes(item)) {
             return;
         }
         if let Item::Use(item) = item {
             assert!(
-                !use_tree_aliases_include(&item.tree),
+                !aliases_include(&item.tree),
                 "{} aliases include!, which production source discovery cannot follow",
                 self.source.display()
             );
         }
         if let Item::Macro(item) = item {
             assert!(
-                allowed_item_macro(&item.mac),
+                is_include(&item.mac) || allowed_item_macro(&item.mac),
                 "{} uses an opaque production item macro `{}`",
                 self.source.display(),
                 path_key(&item.mac.path)
@@ -302,23 +237,42 @@ impl<'ast> Visit<'ast> for UnsupportedNestedSource<'_> {
     }
 
     fn visit_item_mod(&mut self, module: &'ast syn::ItemMod) {
-        if !attributes_require_test(&module.attrs) && module.content.is_none() {
-            panic!(
-                "{} contains block-local file module `{}`, which must be audited",
-                self.source.display(),
-                module.ident
-            );
-        }
-        if !attributes_require_test(&module.attrs) {
-            visit::visit_item_mod(self, module);
+        let declaration = self
+            .context()
+            .declare(module, Path::is_file)
+            .unwrap_or_else(|error| panic!("{}: {error}", self.source.display()));
+        match declaration.module {
+            DeclaredModule::Inline(context) => {
+                self.contexts.push(context);
+                visit::visit_item_mod(self, module);
+                self.contexts.pop();
+            }
+            DeclaredModule::File(file, context) => self.loads.push((file, context, false)),
         }
     }
 
+    fn visit_block(&mut self, block: &'ast syn::Block) {
+        self.contexts.push(self.context().block());
+        visit::visit_block(self, block);
+        self.contexts.pop();
+    }
+
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
-        if is_include(mac) {
+        if let Some((_, file)) = included_file(self.source, mac) {
+            let context = ModuleContext::mod_rs(&file);
+            self.loads.push((file, context, true));
+            return;
+        }
+        assert!(
+            !is_include(mac),
+            "{} uses an include! of a computed path, which production source discovery cannot follow",
+            self.source.display()
+        );
+        if let Some(wiring) = hidden_wiring(mac) {
             panic!(
-                "{} uses nested production include!, which must be audited",
-                self.source.display()
+                "{} hides {wiring} inside `{}!`, which production source discovery cannot follow",
+                self.source.display(),
+                path_key(&mac.path)
             );
         }
         visit::visit_macro(self, mac);
@@ -343,101 +297,45 @@ impl<'ast> Visit<'ast> for UnsupportedNestedSource<'_> {
     }
 }
 
-impl ModuleGraph {
-    fn visit_file(&mut self, source: PathBuf) {
+/// Every file a non-test build of the binary at `root/main.rs` compiles.
+pub(super) fn rust_sources(root: &Path) -> Vec<PathBuf> {
+    let main = root
+        .join("main.rs")
+        .canonicalize()
+        .unwrap_or_else(|error| panic!("resolve {}/main.rs: {error}", root.display()));
+    let mut visited = HashSet::new();
+    let mut sources = Vec::new();
+    let mut pending = vec![(main.clone(), ModuleContext::mod_rs(&main), false)];
+    while let Some((source, context, spliced)) = pending.pop() {
         let source = source
             .canonicalize()
             .unwrap_or_else(|error| panic!("resolve Rust module {}: {error}", source.display()));
         assert!(
-            self.visited.insert(source.clone()),
+            visited.insert(source.clone()),
             "production Rust module {} is reached more than once",
             source.display()
         );
         let text = std::fs::read_to_string(&source)
             .unwrap_or_else(|error| panic!("read Rust module {}: {error}", source.display()));
-        let file = syn::parse_file(&text)
-            .unwrap_or_else(|error| panic!("parse Rust module {}: {error}", source.display()));
-        if attributes_require_test(&file.attrs) {
-            return;
-        }
-        self.sources.push(source.clone());
-        let module_dir = if matches!(
-            source.file_name().and_then(|name| name.to_str()),
-            Some("main.rs" | "lib.rs" | "mod.rs")
-        ) {
-            source.parent().expect("module parent").to_path_buf()
-        } else {
-            source.with_extension("")
+        let mut walk = FileWalk {
+            source: &source,
+            contexts: vec![context],
+            loads: Vec::new(),
         };
-        self.visit_items(
-            &file.items,
-            &source,
-            &module_dir,
-            source.parent().expect("module parent"),
-        );
-    }
-
-    fn visit_items(&mut self, items: &[Item], source: &Path, module_dir: &Path, path_base: &Path) {
-        for item in items {
-            if attributes_require_test(item_attributes(item)) {
-                continue;
-            }
-            if let Item::Macro(item) = item {
-                if is_include(&item.mac) {
-                    panic!(
-                        "{} uses production include!, which must be audited",
-                        source.display()
-                    );
-                }
-                assert!(
-                    allowed_item_macro(&item.mac),
-                    "{} uses an opaque production item macro `{}`",
-                    source.display(),
-                    path_key(&item.mac.path)
-                );
-            }
-            let Item::Mod(module) = item else {
-                UnsupportedNestedSource { source }.visit_item(item);
-                continue;
-            };
-            reject_conditional_path(&module.attrs, source);
-            let name = module.ident.unraw().to_string();
-            if let Some((_, items)) = &module.content {
-                let nested_dir = explicit_path(&module.attrs)
-                    .map(|path| path_base.join(path))
-                    .unwrap_or_else(|| module_dir.join(&name));
-                self.visit_items(items, source, &nested_dir, &nested_dir);
-                continue;
-            }
-            let resolved = if let Some(path) = explicit_path(&module.attrs) {
-                path_base.join(path)
-            } else {
-                let flat = module_dir.join(format!("{name}.rs"));
-                let nested = module_dir.join(&name).join("mod.rs");
-                match (flat.exists(), nested.exists()) {
-                    (true, false) => flat,
-                    (false, true) => nested,
-                    (true, true) => {
-                        panic!("ambiguous Rust module `{name}` from {}", source.display())
-                    }
-                    (false, false) => {
-                        panic!("unresolved Rust module `{name}` from {}", source.display())
-                    }
-                }
-            };
-            self.visit_file(resolved);
+        match syn::parse_file(&text) {
+            Ok(file) if attributes_require_test(&file.attrs) => continue,
+            Ok(file) => walk.visit_file(&file),
+            Err(_) if spliced => walk.visit_expr(
+                &syn::parse_str(&text)
+                    .unwrap_or_else(|error| panic!("parse {}: {error}", source.display())),
+            ),
+            Err(error) => panic!("parse Rust module {}: {error}", source.display()),
         }
+        pending.extend(walk.loads);
+        sources.push(source);
     }
-}
-
-pub(super) fn rust_sources(root: &Path) -> Vec<PathBuf> {
-    let mut graph = ModuleGraph {
-        visited: HashSet::new(),
-        sources: Vec::new(),
-    };
-    graph.visit_file(root.join("main.rs"));
-    graph.sources.sort();
-    graph.sources
+    sources.sort();
+    sources
 }
 
 pub(super) fn normalized_relative(path: &Path, root: &Path) -> String {
@@ -465,15 +363,17 @@ fn source_graph_follows_reachable_non_test_modules_regardless_of_filename() {
                 #[cfg(any(test, all(feature = "x", not(feature = "x"))))] mod impossible;
                 #[cfg(any(test, feature = "x"))] mod possible;
                 #[cfg_attr(path, allow(dead_code))] mod predicate_named_path;
-                #[cfg_attr(test, path = "odd_tests.rs")] mod inactive_conditional_path;
-                #[r#path = "raw_path.rs"] mod raw_path;
+                #[cfg(test)] #[cfg_attr(test, path = "fixture.rs")] mod test_only_path;
+                #[r#path = "raw_named.rs"] mod raw_path;
                 mod r#type;
-                #[cfg(feature = "paired")]
-                #[cfg_attr(not(feature = "paired"), path = "odd_tests.rs")]
-                mod paired;
                 mod inner_test;
                 mod inline {
                     #[path = "renamed.rs"] mod child;
+                }
+                std::include!("spliced/items.rs");
+                const TABLE: [u8; 2] = r#include!("table.rs");
+                fn block() {
+                    #[path = "block_path.rs"] mod block_path;
                 }
                 fn cfg_test_include() {
                     #[cfg(test)] include!("missing.rs");
@@ -489,15 +389,18 @@ fn source_graph_follows_reachable_non_test_modules_regardless_of_filename() {
         ("impossible.rs", "compile_error!(\"test only\");"),
         ("possible.rs", "pub fn production() {}"),
         ("predicate_named_path.rs", "pub fn production() {}"),
-        ("inactive_conditional_path.rs", "pub fn production() {}"),
-        ("raw_path.rs", "pub fn production() {}"),
+        ("raw_named.rs", "pub fn production() {}"),
         ("type.rs", "pub fn production() {}"),
-        ("paired.rs", "pub fn production() {}"),
         (
             "inner_test.rs",
             "#![cfg(test)]\ncompile_error!(\"test only\");",
         ),
         ("inline/renamed.rs", "pub fn nested() {}"),
+        // An included file's `mod` items resolve against its own directory.
+        ("spliced/items.rs", "mod deeper;"),
+        ("spliced/deeper.rs", "pub fn deeper() {}"),
+        ("table.rs", "[1, 2]"),
+        ("block_path.rs", "pub fn in_block() {}"),
     ] {
         if let Some(parent) = root.join(path).parent() {
             std::fs::create_dir_all(parent).expect("create module fixture directory");
@@ -511,39 +414,83 @@ fn source_graph_follows_reachable_non_test_modules_regardless_of_filename() {
     assert_eq!(
         sources,
         [
+            "block_path.rs",
             "cfg_attr_live.rs",
-            "inactive_conditional_path.rs",
             "inline/renamed.rs",
             "live.rs",
             "main.rs",
             "odd_tests.rs",
-            "paired.rs",
             "possible.rs",
             "predicate_named_path.rs",
-            "raw_path.rs",
+            "raw_named.rs",
+            "spliced/deeper.rs",
+            "spliced/items.rs",
+            "table.rs",
             "type.rs",
         ]
     );
 }
 
 #[test]
-fn source_graph_rejects_duplicate_paths_qualified_includes_and_conditional_paths() {
-    for source in [
-        "#[path = \"same.rs\"] mod one; #[path = \"same.rs\"] mod two;",
-        "std::include!(\"same.rs\");",
-        "r#include!(\"same.rs\");",
-        "use std::include as inject; inject!(\"same.rs\");",
-        "macro_rules! hidden { () => { mod hidden; } } hidden!();",
-        "#[cfg_attr(feature = \"alternate\", path = \"same.rs\")] mod live;",
-        "#[cfg_attr(feature = \"outer\", cfg_attr(feature = \"inner\", path = \"same.rs\"))] mod live;",
+fn source_graph_fails_closed_on_wiring_it_cannot_resolve() {
+    for (source, expected) in [
+        (
+            "#[path = \"same.rs\"] mod one; #[path = \"same.rs\"] mod two;",
+            "is reached more than once",
+        ),
+        (
+            "use std::include as inject; inject!(\"same.rs\");",
+            "aliases include!",
+        ),
+        (
+            "include!(concat!(\"same\", \".rs\"));",
+            "include! of a computed path",
+        ),
+        (
+            "macro_rules! hidden { () => { mod hidden; } } hidden!();",
+            "hides an out-of-line module inside `macro_rules!`",
+        ),
+        (
+            "fn f() { wrapped!(#[path = \"same.rs\"] mod m;); }",
+            "hides a #[path] attribute inside `wrapped!`",
+        ),
+        (
+            "wrapped! { fn f() {} }",
+            "opaque production item macro `wrapped`",
+        ),
+        (
+            "fn f() { mod same; }",
+            "`mod same;` inside a block loads no file without #[path]",
+        ),
+        (
+            "#[cfg_attr(feature = \"alternate\", path = \"same.rs\")] mod live;",
+            "takes its path from cfg_attr",
+        ),
+        (
+            "#[cfg_attr(test, path = \"same.rs\")] mod live;",
+            "takes its path from cfg_attr",
+        ),
+        (
+            "#[cfg(feature = \"paired\")] \
+             #[cfg_attr(not(feature = \"paired\"), path = \"same.rs\")] mod live;",
+            "takes its path from cfg_attr",
+        ),
+        (
+            "#[cfg_attr(feature = \"outer\", cfg_attr(feature = \"inner\", path = \"same.rs\"))] mod live;",
+            "takes its path from cfg_attr",
+        ),
     ] {
         let directory = tempfile::tempdir().expect("temporary module graph");
         std::fs::write(directory.path().join("main.rs"), source).expect("write root module");
-        std::fs::write(directory.path().join("same.rs"), "pub fn live() {}")
-            .expect("write child module");
-        assert!(
-            std::panic::catch_unwind(|| rust_sources(directory.path())).is_err(),
-            "unsupported production source topology must fail closed: {source}"
-        );
+        for child in ["same.rs", "live.rs"] {
+            std::fs::write(directory.path().join(child), "pub fn live() {}")
+                .expect("write child module");
+        }
+        let panic = std::panic::catch_unwind(|| rust_sources(directory.path()))
+            .expect_err("unsupported production source topology must fail closed");
+        let message = panic
+            .downcast_ref::<String>()
+            .expect("a formatted panic message");
+        assert!(message.contains(expected), "{source}: {message}");
     }
 }

@@ -25,10 +25,14 @@ include!("binary/write.rs");
 include!("binary/read_layout.rs");
 include!("binary/read.rs");
 #[cfg(all(test, feature = "std"))]
+#[path = "tests/binary/packed_entry_tests/mod.rs"]
+mod packed_entry_tests;
+#[cfg(all(test, feature = "std"))]
+#[path = "tests/binary/reference_capability_tests/mod.rs"]
+mod reference_capability_tests;
+#[cfg(all(test, feature = "std"))]
 #[path = "tests/binary/mod.rs"]
 mod tests;
-#[cfg(all(test, feature = "std"))]
-include!("binary/tests.rs");
 
 #[doc(hidden)]
 pub mod test_layout {

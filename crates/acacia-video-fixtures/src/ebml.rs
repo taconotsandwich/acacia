@@ -556,11 +556,11 @@ fn read_vint(bytes: &[u8], offset: usize, keep_marker: bool) -> Option<(u64, usi
 }
 
 #[cfg(test)]
-#[path = "ebml_tests.rs"]
+#[path = "tests/ebml/mod.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "ebml_truncated.rs"]
+#[path = "tests/ebml/truncated/mod.rs"]
 mod truncated;
 
 #[cfg(test)]

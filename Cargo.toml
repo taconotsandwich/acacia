@@ -88,6 +88,7 @@ members = [
     "crates/acacia-editor-shell",
     "crates/acacia-launcher",
     "crates/acacia-dev",
+    "crates/acacia-module-files",
     "crates/acacia-dev-bundle",
     "crates/acacia-chrome-for-testing",
     "crates/acacia-browser-test-support",

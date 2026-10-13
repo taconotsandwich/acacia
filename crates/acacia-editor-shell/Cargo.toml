@@ -12,8 +12,7 @@ name = "acacia-editor-shell"
 path = "src/main.rs"
 
 [[test]]
-name = "viewport_render"
-path = "tests/viewport_render.rs"
+name = "integration"
 required-features = [
     "editor-package-acacia-editor",
     "editor-package-acacia-rendering2d",
@@ -88,6 +87,7 @@ acacia-editor-host = { path = "../acacia-editor-host", default-features = false,
 acacia-editor-test-support = { path = "../acacia-editor-test-support" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
+acacia-module-files = { path = "../acacia-module-files" }
 # Tests stage UI documents the way a project does: markup compiled to the bytes
 # an import writes.
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }

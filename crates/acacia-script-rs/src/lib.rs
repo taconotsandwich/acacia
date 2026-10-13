@@ -67,12 +67,8 @@ extern crate alloc;
 extern crate std;
 
 #[cfg(all(test, not(feature = "std")))]
-mod test_prelude {
-    pub(crate) use alloc::borrow::ToOwned;
-    pub(crate) use alloc::boxed::Box;
-    pub(crate) use alloc::string::{String, ToString};
-    pub(crate) use alloc::vec::Vec;
-}
+#[path = "tests/test_prelude/mod.rs"]
+mod test_prelude;
 
 pub mod access;
 pub mod application;

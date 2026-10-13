@@ -2,7 +2,7 @@
 //
 // HARDWARE-VALIDATED: the production registry composes both entry points and
 // builds them on a real four-storage-buffer device in
-// `crates/acacia-gpu-test-support/tests/downlevel_storage_buffers.rs`. That
+// `crates/acacia-gpu-test-support/tests/integration/main.rs`. That
 // checks pipeline shape, not the stronger live-particle result. The base WGSL
 // is also validated by the naga parse test (no device needed).
 //

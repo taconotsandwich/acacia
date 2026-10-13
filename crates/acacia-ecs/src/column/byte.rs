@@ -371,5 +371,5 @@ fn padding_for(pointer: *const u8, align: usize) -> usize {
 }
 
 #[cfg(test)]
-#[path = "byte/tests.rs"]
+#[path = "../tests/column/byte/split_tests/mod.rs"]
 mod split_tests;

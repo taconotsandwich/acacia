@@ -11,7 +11,7 @@
 //!
 //! The production compact kernels are built on a real device at the four-storage-
 //! buffer downlevel limit by
-//! `acacia-gpu-test-support/tests/downlevel_storage_buffers.rs`. That contract
+//! `acacia-gpu-test-support/tests/integration/main.rs`. That contract
 //! proves the shaped pipeline remains valid, but it does not claim the stronger
 //! alive-count result. Indirect draw and full per-frame orchestration remain
 //! outside the current runtime evidence; the CPU-testable parts are isolated:

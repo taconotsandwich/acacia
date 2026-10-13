@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
-use crate::cargo_inventory::{FeaturePredicate, InventoryPackage};
-use crate::step_catalog::tests::catalog_step;
+use crate::cargo_inventory::{FeaturePredicate, InventoryPackage, ModuleTest};
+use crate::step_catalog::tests::{catalog_step, gated_module};
 
 fn target(kind: InventoryKind) -> InventoryTarget {
     let uses_libtest_harness = !matches!(
@@ -24,7 +24,9 @@ fn target(kind: InventoryKind) -> InventoryTarget {
         kind,
         required_features: BTreeSet::from(["gated".to_owned()]),
         source_feature_gate: None,
+        modules: BTreeMap::new(),
         module_feature_gates: BTreeMap::new(),
+        ungated_tests: Vec::new(),
         tested_by_default: true,
         benched_by_default: false,
         uses_libtest_harness,
@@ -297,7 +299,7 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
         identities,
         [
             "acacia-net:integration-test:test:managed_play_admission:source=+managed-replication",
-            "acacia-play-child:integration-test:test:project_play:source=+play-backend",
+            "acacia-play-child:integration-test:test:integration:source=+play-backend",
             "acacia-script-cs:integration-test:test:dotnet_hosting:source=+dotnet",
             "acacia-script-cs:integration-test:test:script_lifecycle:source=+dotnet",
         ],
@@ -355,10 +357,13 @@ fn module_gates_are_reachable_through_their_features_and_filters() {
     suite.required_features.clear();
     let gated = FeaturePredicate::Feature("gated".to_owned());
     suite.module_feature_gates = BTreeMap::from([
-        ("gated_module".to_owned(), gated.clone()),
+        (
+            "gated_module".to_owned(),
+            gated_module("gated_module", gated.clone()),
+        ),
         (
             "inverse_module".to_owned(),
-            FeaturePredicate::Not(Box::new(gated)),
+            gated_module("inverse_module", FeaturePredicate::Not(Box::new(gated))),
         ),
     ]);
     let inventory = workspace(package(suite));
@@ -396,10 +401,10 @@ fn module_gates_are_reachable_through_their_features_and_filters() {
             false,
             true,
         ),
-        // A filter without `::` only might match the module's tests.
+        // A filter selects the tests whose names contain it.
         (
             &["cargo", "test", "-p", "fixture", "--", "gated_module"],
-            false,
+            true,
             false,
         ),
     ] {
@@ -421,12 +426,144 @@ fn module_gates_are_reachable_through_their_features_and_filters() {
 }
 
 #[test]
+fn each_gate_of_a_suites_tests_is_a_configuration() {
+    let gated_test = |name: &str, feature: &str| ModuleTest {
+        name: name.to_owned(),
+        gate: Some(FeaturePredicate::Feature(feature.to_owned())),
+        ignored: false,
+    };
+    let mut suite = target(InventoryKind::IntegrationTest);
+    let mut module = gated_module(
+        "gated_module",
+        FeaturePredicate::Feature("gated".to_owned()),
+    );
+    module
+        .tests
+        .push(gated_test("gated_module::with_dep", "optional-dep"));
+    suite.module_feature_gates = BTreeMap::from([("gated_module".to_owned(), module)]);
+    suite.ungated_tests = vec![
+        gated_test("root_gated", "gated"),
+        gated_test("root_dep", "optional-dep"),
+    ];
+    let groups = |suite: &InventoryTarget, args: &[&str]| {
+        let inventory = workspace(package(suite.clone()));
+        let command = [&["cargo", "test", "-p", "fixture"][..], args].concat();
+        feature_configurations(&[catalog_step("fixture.step", None, &command)], &inventory)
+            .unwrap()
+            .into_iter()
+            .filter(|configuration| {
+                let identity = configuration.identity().configuration();
+                identity.starts_with("module=") || identity.starts_with("test=")
+            })
+            .map(|configuration| {
+                (
+                    configuration.identity().configuration().to_owned(),
+                    configuration.is_reachable(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let module = "module=gated_module;source=+gated";
+    let module_dep = "module=gated_module;source=+gated;test=+optional-dep";
+    let reach = |reached: &[(&str, bool)]| {
+        reached
+            .iter()
+            .map(|(identity, reachable)| ((*identity).to_owned(), *reachable))
+            .collect::<Vec<_>>()
+    };
+    // The suite requires `gated`, which leaves the tests with a gate of
+    // their own other than it.
+    assert_eq!(
+        groups(&suite, &[]),
+        reach(&[(module_dep, false), ("test=+optional-dep", false)])
+    );
+    assert_eq!(
+        groups(&suite, &["--features", "optional-dep"]),
+        reach(&[(module_dep, true), ("test=+optional-dep", true)])
+    );
+    suite.required_features.clear();
+    assert_eq!(
+        groups(&suite, &["--", "--exact", "gated_module::case"]),
+        reach(&[
+            (module, true),
+            (module_dep, false),
+            ("test=+gated", false),
+            ("test=+optional-dep", false)
+        ])
+    );
+}
+
+#[test]
+fn only_a_step_that_runs_a_module_test_reaches_the_module() {
+    let mut suite = target(InventoryKind::IntegrationTest);
+    suite.required_features.clear();
+    suite.module_feature_gates = BTreeMap::from([(
+        "gated_module".to_owned(),
+        gated_module(
+            "gated_module",
+            FeaturePredicate::Feature("gated".to_owned()),
+        ),
+    )]);
+    let inventory = workspace(package(suite));
+    let reachable = |command: &[&str]| {
+        feature_configurations(&[catalog_step("fixture.step", None, command)], &inventory)
+            .unwrap()
+            .into_iter()
+            .find(|configuration| {
+                configuration
+                    .identity()
+                    .configuration()
+                    .starts_with("module=")
+            })
+            .expect("the module configuration")
+            .is_reachable()
+    };
+    for command in [
+        &["cargo", "check", "-p", "fixture", "--tests"][..],
+        &["cargo", "build", "-p", "fixture", "--all-targets"],
+        &["cargo", "clippy", "-p", "fixture", "--all-targets"],
+        &["cargo", "test", "-p", "fixture", "--no-run"],
+        &[
+            "cargo",
+            "test",
+            "-p",
+            "fixture",
+            "--",
+            "--exact",
+            "gated_module::",
+        ],
+        &["cargo", "test", "-p", "fixture", "--", "--ignored"],
+        &["cargo", "test", "-p", "fixture", "--", "--skip", "case"],
+    ] {
+        assert!(!reachable(command), "{command:?}");
+    }
+    for command in [
+        &[
+            "cargo",
+            "test",
+            "-p",
+            "fixture",
+            "--",
+            "--exact",
+            "gated_module::case",
+        ][..],
+        &["cargo", "test", "-p", "fixture", "--", "--include-ignored"],
+        &["cargo", "nextest", "run", "-p", "fixture"],
+    ] {
+        assert!(reachable(command), "{command:?}");
+    }
+}
+
+#[test]
 fn module_gates_the_required_features_imply_are_not_configurations() {
     // The suite requires `gated`.
     let mut suite = target(InventoryKind::IntegrationTest);
     suite.module_feature_gates = BTreeMap::from([(
         "gated_module".to_owned(),
-        FeaturePredicate::Feature("gated".to_owned()),
+        gated_module(
+            "gated_module",
+            FeaturePredicate::Feature("gated".to_owned()),
+        ),
     )]);
     let inventory = workspace(package(suite));
     let configurations = feature_configurations(&[], &inventory).unwrap();

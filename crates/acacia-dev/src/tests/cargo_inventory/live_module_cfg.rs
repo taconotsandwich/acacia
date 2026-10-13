@@ -12,12 +12,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 target
                     .module_feature_gates
                     .iter()
-                    .map(move |(module, predicate)| {
+                    .map(move |(name, module)| {
                         (
                             package.as_str(),
                             target.name.as_str(),
-                            module.as_str(),
-                            predicate.canonical(),
+                            name.as_str(),
+                            module.predicate.canonical(),
                         )
                     })
             })
@@ -42,7 +42,7 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
             ("acacia-cli", "integration", "project_test_process", "+test"),
             (
                 "acacia-dylib",
-                "phase_gate",
+                "integration",
                 "native_importer_provenance",
                 "+native-importer",
             ),
@@ -65,8 +65,8 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "workflows",
                 "+import-worker-fixtures",
             ),
-            ("acacia-fbx", "import", "mesh_feature", "+mesh"),
-            ("acacia-fbx", "import", "no_mesh_feature", "-mesh"),
+            ("acacia-fbx", "integration", "mesh_feature", "+mesh"),
+            ("acacia-fbx", "integration", "no_mesh_feature", "-mesh"),
             ("acacia-http", "integration", "ffi", "+ffi"),
             (
                 "acacia-import",
@@ -218,7 +218,7 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "transform_2d_node",
                 "+authoring",
             ),
-            ("acacia-obj", "import", "mesh_feature", "+mesh"),
+            ("acacia-obj", "integration", "mesh_feature", "+mesh"),
             (
                 "acacia-post",
                 "integration",
@@ -475,7 +475,8 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
         .iter()
         .find(|target| target.name == "integration")
         .expect("acacia-import integration target")
-        .module_feature_gates["model_dirty_tracking"];
+        .module_feature_gates["model_dirty_tracking"]
+        .predicate;
     assert_eq!(
         model_dirty.canonical(),
         "all(+import-worker-fixtures,any(+acacia-import-obj,all(+acacia-animation3d,+acacia-import-gltf)))"

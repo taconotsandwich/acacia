@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 
 use crate::cargo_inventory::{
-    CargoInventory, FeaturePredicate, InventoryKind, InventoryPackage, InventoryTarget,
+    CargoInventory, FeaturePredicate, GatedModule, InventoryKind, InventoryPackage,
+    InventoryTarget, ModuleTest,
 };
 
 #[path = "cargo_selection/command.rs"]
@@ -156,25 +157,107 @@ pub(crate) fn default_executing_targets(
     selected
 }
 
+/// Tests of an integration target that a step runs only with features
+/// that build them all: the tests of a feature-gated module with the same
+/// gate of their own, or the target's other tests with the same gate of
+/// their own.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct TestGroup<'a> {
+    /// The feature-gated module that holds them, by name.
+    pub(crate) module: Option<(&'a str, &'a GatedModule)>,
+    /// Their own gate, `None` only for a module's tests with none.
+    pub(crate) gate: Option<&'a FeaturePredicate>,
+    tests: &'a [ModuleTest],
+}
+
+impl TestGroup<'_> {
+    /// Whether a step that executes the group's target, with `selection`
+    /// and the `enabled` features, runs a test of it: the features build
+    /// its module, and the step runs the test.
+    pub(crate) fn runs(
+        &self,
+        selection: &CommandSelection<'_>,
+        enabled: &BTreeSet<String>,
+    ) -> bool {
+        self.module
+            .is_none_or(|(_, module)| module.predicate.matches(enabled))
+            && self
+                .tests
+                .iter()
+                .filter(|test| test.gate.as_ref() == self.gate)
+                .any(|test| runs_test(selection, enabled, test))
+    }
+
+    /// Its module's name and its gate, in canonical form.
+    pub(crate) fn key(&self) -> (Option<String>, Option<String>) {
+        (
+            self.module.map(|(name, _)| name.to_owned()),
+            self.gate.map(FeaturePredicate::canonical),
+        )
+    }
+}
+
+/// The test groups of an integration target. Its tests outside
+/// feature-gated modules with no gate of their own run whenever it does,
+/// and form none.
+pub(crate) fn test_groups(target: &InventoryTarget) -> Vec<TestGroup<'_>> {
+    fn gates(tests: &[ModuleTest]) -> BTreeSet<Option<&FeaturePredicate>> {
+        tests.iter().map(|test| test.gate.as_ref()).collect()
+    }
+    let mut groups = Vec::new();
+    for (name, module) in &target.module_feature_gates {
+        for gate in gates(&module.tests) {
+            groups.push(TestGroup {
+                module: Some((name, module)),
+                gate,
+                tests: &module.tests,
+            });
+        }
+    }
+    let tests = &target.ungated_tests;
+    for gate in gates(tests).into_iter().flatten() {
+        groups.push(TestGroup {
+            module: None,
+            gate: Some(gate),
+            tests,
+        });
+    }
+    groups
+}
+
 /// Whether a step that executes an integration target, with `selection`
-/// and the `enabled` features, runs that target's module `module` gated on
-/// `predicate`: the features build it, the step has no filter or one that
-/// starts with `module::`, and, unless `--exact`, no skip is a substring of
-/// `module::`. A filter that only might match the module does not count.
-pub(crate) fn reaches_module(
+/// and the `enabled` features, runs its test `test` once the module that
+/// holds it is built: the features build the test, the step's ignored mode
+/// runs it, and its filters select it as libtest does.
+pub(crate) fn runs_test(
     selection: &CommandSelection<'_>,
     enabled: &BTreeSet<String>,
-    module: &str,
-    predicate: &FeaturePredicate,
+    test: &ModuleTest,
 ) -> bool {
-    let prefix = format!("{module}::");
-    predicate.matches(enabled)
-        && (selection.filters.is_empty()
-            || selection
-                .filters
-                .iter()
-                .any(|filter| filter.starts_with(&prefix)))
-        && (selection.exact || !selection.skips.iter().any(|skip| prefix.contains(skip)))
+    test.gate
+        .as_ref()
+        .is_none_or(|predicate| predicate.matches(enabled))
+        && if selection.ignored_only {
+            test.ignored
+        } else {
+            selection.include_ignored || !test.ignored
+        }
+        && selects_test(selection, &test.name)
+}
+
+/// Whether libtest runs the test `name` under the filters and skips of
+/// `selection`: a filter or skip matches a name it is a substring of, or,
+/// with `--exact`, the name it equals.
+pub(crate) fn selects_test(selection: &CommandSelection<'_>, name: &str) -> bool {
+    let matches = |pattern: &&str| {
+        if selection.exact {
+            name == *pattern
+        } else {
+            name.contains(*pattern)
+        }
+    };
+    (selection.filters.is_empty() || selection.filters.iter().any(matches))
+        && !selection.skips.iter().any(matches)
 }
 
 pub(crate) fn explicitly_selected_targets(

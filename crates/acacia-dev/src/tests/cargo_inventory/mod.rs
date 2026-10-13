@@ -1,4 +1,5 @@
 use super::*;
+use crate::source_modules;
 
 #[path = "live_module_cfg.rs"]
 mod live_module_cfg;

@@ -18,11 +18,11 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
     assert_eq!(projected, [
         "acacia-cli:backend_conformance:none",
         "acacia-cli:net_impairment:none",
-        "acacia-editor-runtime:video_presentation:all(+editor-package-acacia-rendering,+editor-package-acacia-video)",
-        "acacia-light3d:shader_registry:+shader-authoring",
+        "acacia-editor-runtime:integration:all(+editor-package-acacia-rendering,+editor-package-acacia-video)",
+        "acacia-light3d:integration:+shader-authoring",
         "acacia-net:managed_play_admission:+managed-replication",
-        "acacia-play-child:project_play:+play-backend",
-        "acacia-process-supervisor:process_tree:none",
+        "acacia-play-child:integration:+play-backend",
+        "acacia-process-supervisor:integration:none",
         "acacia-script-cs:dotnet_hosting:+dotnet",
         "acacia-script-cs:script_lifecycle:+dotnet",
     ]);
@@ -44,9 +44,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
     );
     let video_presentation = roots
         .iter()
-        .find(|(package, target, _)| {
-            package == "acacia-editor-runtime" && target == "video_presentation"
-        })
+        .find(|(package, target, _)| package == "acacia-editor-runtime" && target == "integration")
         .and_then(|(_, _, predicate)| predicate.as_ref())
         .expect("video presentation source predicate");
     assert_eq!(

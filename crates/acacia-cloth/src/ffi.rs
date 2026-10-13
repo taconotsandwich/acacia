@@ -14,8 +14,9 @@
 //! The descriptors these are generated from live beside them in
 //! `api/cloth.toml`, registered with acacia-bindgen through `API_SOURCE_DIRS`.
 //! The table below is this crate's side of the
-//! [`acacia_scripting_core::domain_ffi`] contract: `tests/ffi.rs` asserts it
-//! names every export this crate declares.
+//! [`acacia_scripting_core::domain_ffi`] contract:
+//! `tests/integration/main.rs` asserts it names every export this crate
+//! declares.
 
 mod common;
 

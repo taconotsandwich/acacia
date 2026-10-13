@@ -6,9 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::cargo_inventory::{CargoInventory, InventoryPackage};
 use crate::cargo_selection::{
     command_selection, custom_harness_command_selection, default_executing_targets,
-    enabled_features, explicitly_selected_targets, reaches_module, resolved_target,
-    selects_custom_harness, CargoCommandSelection, CargoTargetSelector, CommandSelection,
-    ExecutingTarget, ResolvedTargetSelection,
+    enabled_features, explicitly_selected_targets, resolved_target, selects_custom_harness,
+    test_groups, CargoCommandSelection, CargoTargetSelector, CommandSelection, ExecutingTarget,
+    ResolvedTargetSelection,
 };
 
 use super::{
@@ -25,10 +25,13 @@ pub(crate) struct CargoTest {
     /// after `--` itself.
     pub(crate) custom: bool,
     pub(crate) targets: BTreeSet<ExecutingTarget>,
-    /// The feature-gated modules of its integration targets that it runs, as
-    /// (target, module).
-    pub(crate) modules: BTreeSet<(String, String)>,
+    /// The test groups of its integration targets that it runs a test of.
+    pub(crate) test_groups: BTreeSet<GroupKey>,
 }
+
+/// A test group as (target, module, gate), the latter two as
+/// [`TestGroup::key`](crate::cargo_selection::TestGroup::key) has them.
+pub(crate) type GroupKey = (String, Option<String>, Option<String>);
 
 /// What a cargo test step runs, or why the workspace cannot run it as
 /// written; `None` for any other step.
@@ -146,53 +149,72 @@ fn classify(
             return Err(errors);
         }
     }
-    let modules = reached_modules(package, &targets, &selection, &enabled)?;
+    let test_groups = reached_groups(package, &targets, &selection, &enabled)?;
     Ok(CargoTest {
         package: (*package_name).to_owned(),
         custom,
         targets,
-        modules,
+        test_groups,
     })
 }
 
-/// The gated modules of the integration targets a step executes that it
-/// runs, as (target, module). A filter that selects a module the enabled
-/// features compile out is an error.
-fn reached_modules(
+/// The test groups of the integration targets a step executes that it runs,
+/// as [`CargoTest::test_groups`] has them. A filter that names a module by
+/// its path, `m::...`, is an error when the enabled features compile out a
+/// target's gated module `m` and no other executed target builds one.
+fn reached_groups(
     package: &InventoryPackage,
     targets: &BTreeSet<ExecutingTarget>,
     selection: &CommandSelection<'_>,
     enabled: &BTreeSet<String>,
-) -> Result<BTreeSet<(String, String)>, Vec<String>> {
-    let executed = package.targets.iter().filter(|metadata| {
-        targets
-            .iter()
-            .any(|target| target_matches(target, metadata))
-    });
-    let mut modules = BTreeSet::new();
+) -> Result<BTreeSet<GroupKey>, Vec<String>> {
+    let executed = package
+        .targets
+        .iter()
+        .filter(|metadata| {
+            targets
+                .iter()
+                .any(|target| target_matches(target, metadata))
+        })
+        .collect::<Vec<_>>();
+    let built = |name: &str| {
+        executed.iter().any(|target| {
+            target
+                .modules
+                .get(name)
+                .is_some_and(|gate| gate.as_ref().is_none_or(|gate| gate.matches(enabled)))
+        })
+    };
+    let mut groups = BTreeSet::new();
+    for target in &executed {
+        for group in test_groups(target) {
+            if group.runs(selection, enabled) {
+                let (module, gate) = group.key();
+                groups.insert((target.name.clone(), module, gate));
+            }
+        }
+    }
     let mut errors = Vec::new();
-    for target in executed {
-        for (module, predicate) in &target.module_feature_gates {
-            if reaches_module(selection, enabled, module, predicate) {
-                modules.insert((target.name.clone(), module.clone()));
-            } else if !predicate.matches(enabled) {
-                let prefix = format!("{module}::");
+    for target in &executed {
+        for (name, module) in &target.module_feature_gates {
+            if !module.predicate.matches(enabled) && !built(name) {
+                let prefix = format!("{name}::");
                 for filter in selection
                     .filters
                     .iter()
                     .filter(|filter| filter.starts_with(&prefix))
                 {
                     errors.push(format!(
-                        "suite test:{} module `{module}` selected by filter `{filter}` is disabled by source feature cfg `{}`, enabled features are {enabled:?}",
+                        "suite test:{} module `{name}` selected by filter `{filter}` is disabled by source feature cfg `{}`, enabled features are {enabled:?}",
                         target.name,
-                        predicate.canonical()
+                        module.predicate.canonical()
                     ));
                 }
             }
         }
     }
     if errors.is_empty() {
-        Ok(modules)
+        Ok(groups)
     } else {
         Err(errors)
     }

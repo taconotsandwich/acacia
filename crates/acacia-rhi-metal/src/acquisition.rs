@@ -8,6 +8,7 @@ use acacia_rhi::{RhiError, RhiResult};
 use parking_lot::{Condvar, Mutex};
 
 #[cfg(test)]
+#[path = "tests/acquisition/mod.rs"]
 mod tests;
 
 struct State<Q, T> {

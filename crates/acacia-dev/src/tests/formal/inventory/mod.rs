@@ -58,7 +58,7 @@ fn live_inventory_contains_exact_custom_and_standard_harness_classes() {
     let ordinary = targets.packages["acacia-import-cli"]
         .targets
         .iter()
-        .find(|target| target.name == "import_model")
+        .find(|target| target.name == "integration")
         .unwrap();
     assert_eq!(ordinary.kind, InventoryKind::IntegrationTest);
 }

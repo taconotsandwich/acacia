@@ -118,7 +118,7 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
                     .iter()
                     .flat_map(|target| target.module_feature_gates.values())
                 {
-                    enabling_features(gate, &mut features);
+                    enabling_features(&gate.predicate, &mut features);
                 }
                 module_gated.extend(features.iter().map(|feature| format!("{name}/{feature}")));
             }

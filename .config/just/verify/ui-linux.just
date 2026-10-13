@@ -10,7 +10,7 @@ ui-linux-preflight:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("RUST_TEST_THREADS", "1")]
 ui-linux-viewport-render:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --test viewport_render reload_world_preserves_editor_camera -- --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --test integration reload_world_preserves_editor_camera -- --exact --test-threads=1
 
 # Linux KDE viewport resize readback
 [group("ui-linux"), group("linux")]
@@ -18,4 +18,4 @@ ui-linux-viewport-render:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("RUST_TEST_THREADS", "1")]
 ui-linux-viewport-resize:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --test viewport_render play_overlay::resize_changes_readback_dimensions -- --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-shell --test integration play_overlay::resize_changes_readback_dimensions -- --exact --test-threads=1

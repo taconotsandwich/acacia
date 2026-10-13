@@ -10,7 +10,7 @@ use crate::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
 
 #[path = "cargo_inventory/feature_gate.rs"]
 mod feature_gate;
-pub(crate) use feature_gate::FeaturePredicate;
+pub(crate) use feature_gate::{FeaturePredicate, GatedModule, ModuleTest};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum InventoryKind {
@@ -31,9 +31,16 @@ pub(crate) struct InventoryTarget {
     pub(crate) kind: InventoryKind,
     pub(crate) required_features: BTreeSet<String>,
     pub(crate) source_feature_gate: Option<FeaturePredicate>,
-    /// The feature gates of a libtest integration test's top-level modules,
-    /// by module name; empty for every other kind.
-    pub(crate) module_feature_gates: BTreeMap<String, FeaturePredicate>,
+    /// The top-level modules its crate root declares, by name, with the
+    /// feature predicate of their outer `cfg`s; a module whose `cfg`s cannot
+    /// be projected is absent.
+    pub(crate) modules: BTreeMap<String, Option<FeaturePredicate>>,
+    /// The feature-gated top-level modules of a libtest integration test,
+    /// with their tests, by module name; empty for every other kind.
+    pub(crate) module_feature_gates: BTreeMap<String, GatedModule>,
+    /// The tests of a libtest integration test outside its feature-gated
+    /// top-level modules; empty for every other kind.
+    pub(crate) ungated_tests: Vec<ModuleTest>,
     pub(crate) tested_by_default: bool,
     pub(crate) benched_by_default: bool,
     pub(crate) uses_libtest_harness: bool,
@@ -194,7 +201,7 @@ impl CargoInventory {
     }
 }
 
-fn workspace_metadata(root: &Path) -> Result<Metadata, String> {
+pub(crate) fn workspace_metadata(root: &Path) -> Result<Metadata, String> {
     let mut metadata_command = MetadataCommand::new();
     metadata_command.manifest_path(root.join("Cargo.toml"));
     metadata_command.no_deps();
@@ -472,10 +479,10 @@ fn inventory_target(
     let benched_by_default = settings.benched_by_default(&kind, &target.name);
     let uses_libtest_harness = settings.uses_libtest_harness(&kind, &target.name);
     let source_gate = FeaturePredicate::load(target.src_path.as_std_path(), package_features)?;
-    let module_feature_gates = if kind == InventoryKind::IntegrationTest {
+    let (module_feature_gates, ungated_tests) = if kind == InventoryKind::IntegrationTest {
         FeaturePredicate::load_module_gates(target.src_path.as_std_path(), package_features)?
     } else {
-        BTreeMap::new()
+        (BTreeMap::new(), Vec::new())
     };
     Ok(InventoryTarget {
         name: target.name.clone(),
@@ -483,7 +490,9 @@ fn inventory_target(
         kind,
         required_features: target.required_features.iter().cloned().collect(),
         source_feature_gate: source_gate.predicate,
+        modules: source_gate.modules,
         module_feature_gates,
+        ungated_tests,
         tested_by_default: target.test,
         benched_by_default,
         uses_libtest_harness,
