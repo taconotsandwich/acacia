@@ -224,3 +224,7 @@ fn invalid(reason: &'static str) -> AudioError {
 #[cfg(test)]
 #[path = "../tests/file_recording.rs"]
 mod tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "../tests/pcm/file_recording/crash.rs"]
+mod crash_tests;
