@@ -83,10 +83,24 @@ impl BrowserLease {
         if let Err(error) = self.server.close() {
             failures.push(error);
         }
-        match self.containment.is_empty() {
-            Ok(true) => {}
-            Ok(false) => failures.push("browser process containment remained populated".into()),
-            Err(error) => failures.push(error.to_string()),
+        // The kill reaches every process in the containment at once, but only
+        // the browser is reaped here: its helpers pass to the init process,
+        // which reaps them in its own time, so one can outlast the browser.
+        loop {
+            match self.containment.is_empty() {
+                Ok(true) => break,
+                Ok(false) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(5))
+                }
+                Ok(false) => {
+                    failures.push("browser process containment remained populated".into());
+                    break;
+                }
+                Err(error) => {
+                    failures.push(error.to_string());
+                    break;
+                }
+            }
         }
         if failures.is_empty() {
             Ok(())

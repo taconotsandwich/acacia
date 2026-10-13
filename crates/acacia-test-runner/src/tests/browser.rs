@@ -43,3 +43,35 @@ fn the_bridge_outlives_a_connection_the_browser_drops_unused() {
     );
     server.close().unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn closing_waits_for_the_containment_to_drain() {
+    use std::os::unix::process::CommandExt;
+
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("index.html"), "<canvas></canvas>").unwrap();
+    let (server, _control, _url) = BrowserServer::start(root.path()).unwrap();
+    let (child, containment) = ProcessContainment::spawn(Command::new("sleep").arg("30")).unwrap();
+    // A helper the kill reaches with the browser, whose exit its new parent
+    // collects only later, as the container's init does.
+    let mut helper = Command::new("sleep")
+        .arg("30")
+        .process_group(i32::try_from(child.id()).unwrap())
+        .spawn()
+        .unwrap();
+    let reaper = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        helper.wait().unwrap();
+    });
+    let mut lease = BrowserLease {
+        child,
+        containment,
+        server,
+        _profile: tempfile::tempdir().unwrap(),
+        closed: false,
+    };
+    let closed = lease.close();
+    reaper.join().unwrap();
+    closed.unwrap();
+}
