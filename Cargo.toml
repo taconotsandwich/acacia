@@ -60,6 +60,7 @@ members = [
     "crates/acacia-bindgen",
     "crates/acacia-engine-packages",
     "crates/acacia-fs",
+    "crates/acacia-file-lock",
     "crates/acacia-paths",
     "crates/acacia-project",
     "crates/acacia-cli",

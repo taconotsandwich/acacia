@@ -1048,6 +1048,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-file-lock"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "acacia-fs"
 version = "0.1.0"
 dependencies = [

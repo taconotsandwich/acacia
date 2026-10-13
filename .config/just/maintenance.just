@@ -87,6 +87,7 @@ warnings-runtime:
         -p acacia-engine-identity \
         -p acacia-engine-packages \
         -p acacia-fbx \
+        -p acacia-file-lock \
         -p acacia-gizmos \
         -p acacia-gltf \
         -p acacia-gpu \
