@@ -78,20 +78,10 @@ async function transferScenario() {
   }
 }
 
-const processor = Bun.file(new URL("../../../src/input/web/processor.js", import.meta.url));
-const server = Bun.serve({
-  port: 0, hostname: "127.0.0.1",
-  fetch(request) {
-    if (new URL(request.url).pathname === "/processor.js")
-      return new Response(processor, { headers: { "content-type": "text/javascript" } });
-    return new Response("<!doctype html><title>Capture transfer pool acceptance</title>", {
-      headers: { "content-type": "text/html" },
-    });
-  },
-});
+const url = process.argv[2] ?? "http://127.0.0.1:4180";
 const browser = new Browser(`acacia-capture-pool-${process.pid}`, ["--autoplay-policy=no-user-gesture-required"]);
 try {
-  await browser.command(["open", `http://127.0.0.1:${server.port}`]);
+  await browser.command(["open", `${url}/capture-pool.html`]);
   const result = record(await browser.evaluate(`(${transferScenario.toString()})()`));
   assert.equal(result.boundedPackets, 3);
   assert.equal(result.recycledBuffers, 4);
@@ -101,5 +91,4 @@ try {
   console.log(JSON.stringify(result));
 } finally {
   await browser.close();
-  server.stop(true);
 }

@@ -9,8 +9,8 @@ const worklets = [];
 const renderWorkers = new Set();
 /** The newest render worker; it messages once its wasm thread has started. */
 let newestRenderWorker = { started: false };
-/** AudioContexts created before the newest render worker started. */
-let contextsBeforeWorkerStart = 0;
+/** AudioWorklet nodes created before the newest render worker started. */
+let workletsBeforeWorkerStart = 0;
 const NativeWorker = globalThis.Worker;
 const nativeConnect = AudioNode.prototype.connect;
 const muteGains = new WeakMap();
@@ -36,7 +36,9 @@ globalThis.Worker = class extends NativeWorker {
     renderWorkers.add(this);
     const worker = { started: false };
     newestRenderWorker = worker;
-    this.addEventListener('message', () => { worker.started = true; }, { once: true });
+    this.addEventListener('message', event => {
+      if (event.data?.acaciaAudio === 'thread') worker.started = true;
+    });
   }
   terminate() { super.terminate(); renderWorkers.delete(this); }
 };
@@ -81,7 +83,6 @@ globalThis.AudioContext = class extends NativeAudioContext {
   constructor(options) {
     super(options);
     contexts.push(this);
-    if (!newestRenderWorker.started) contextsBeforeWorkerStart += 1;
     this.audioWorklet.addModule('./signal-meter.js').then(() => {
       if (this.state === 'closed') return;
       const node = new NativeAudioWorkletNode(this, 'acacia-signal-meter');
@@ -102,6 +103,7 @@ globalThis.AudioContext = class extends NativeAudioContext {
 globalThis.AudioWorkletNode = class extends NativeAudioWorkletNode {
   constructor(context, name, options) {
     super(context, name, options);
+    if (!newestRenderWorker.started) workletsBeforeWorkerStart += 1;
     worklets.push(this);
     meterOutput(this);
   }
@@ -125,7 +127,7 @@ const read = () => ({
   contexts: contexts.map(context => ({ state: context.state, time: context.currentTime })),
   worklets: worklets.filter(node => node.context.state !== 'closed').length,
   renderWorkers: renderWorkers.size,
-  contextsBeforeWorkerStart,
+  workletsBeforeWorkerStart,
   devicePeak: devicePeak(),
   visibility: document.visibilityState,
   focused: document.hasFocus(),

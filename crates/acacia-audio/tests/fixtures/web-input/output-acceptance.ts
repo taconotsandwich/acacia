@@ -86,9 +86,9 @@ try {
         return new Promise(resolve => { globalThis.releaseModule = () => resolve(add.call(this, url, options)); });
       };
       ${api}.start();
-      ${api}.end();
     })()`);
     await browser.waitFor("typeof globalThis.releaseModule === 'function'");
+    await browser.evaluate(`${api}.end()`);
     await browser.evaluate("globalThis.releaseModule()");
     await browser.waitFor(`${context}.state === 'closed'`);
 

@@ -1,10 +1,7 @@
 // Drives the served fixture through agent-browser (0.10 or later) with
 // Chromium's fake microphone playing a known tone, then once more with the
-// permission refused. Build and serve first:
-//   cargo build --target wasm32-unknown-unknown
-//   wasm-bindgen --target web --out-dir target/pkg target/wasm32-unknown-unknown/debug/acacia_audio_web_input.wasm
-//   bun serve.ts 4180
-//   bun acceptance.ts http://127.0.0.1:4180
+// permission refused. The integration harness builds and serves both hosts:
+//   just verify::web-audio-input
 import assert from "node:assert/strict";
 import { Browser, number, record } from "./browser";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

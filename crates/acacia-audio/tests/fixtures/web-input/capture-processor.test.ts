@@ -19,6 +19,7 @@ type Constructor = new (options: { processorOptions: { channels: number; chunkFr
 
 function fixture(channels = 2, chunkFrames = 4, bufferCount = 3) {
   let allocations = 0;
+  let closed = false;
   const packets: Packet[] = [];
   const registration: { value?: Constructor } = {};
   const scope = {
@@ -29,6 +30,7 @@ function fixture(channels = 2, chunkFrames = 4, bufferCount = 3) {
     },
     AudioWorkletProcessor: class {
       port = {
+        close() { closed = true; },
         postMessage(packet: Packet, transfer: ArrayBuffer[]) {
           expect(transfer).toEqual([packet.block.buffer]);
           packets.push(packet);
@@ -47,6 +49,7 @@ function fixture(channels = 2, chunkFrames = 4, bufferCount = 3) {
   return {
     processor, packets,
     allocations: () => allocations,
+    closed: () => closed,
     run(input: number[][]) {
       const result = processor.process([input.map(values => Float32Array.from(values))]);
       scope.currentFrame += input[0]?.length ?? 0;
@@ -72,6 +75,7 @@ test("a stalled receiver has bounded storage and receives an exact gap after rec
   expect(f.packets[3].time).toBe(40 / 48_000);
   expect(Array.from(f.packets[3].block)).toEqual([99, 99, 98, 98, 97, 97, 96, 96]);
   f.processor.port.onmessage({ data: "stop" });
+  expect(f.closed()).toBe(true);
   expect(f.run([[1, 1, 1, 1]])).toBe(false);
   expect(f.packets).toHaveLength(4);
 });

@@ -15,7 +15,7 @@ export class Browser {
 
   async command(args: string[]): Promise<unknown> {
     const child = Bun.spawn([
-      "agent-browser", "--session", this.session, "--json", "--args", this.args.join(","), ...args,
+      "agent-browser", "--session", this.session, "--json", "--args", ["--use-mock-keychain", "--password-store=basic", ...this.args].join(","), ...args,
     ], { stdout: "pipe", stderr: "pipe" });
     const [output, error, code] = await Promise.all([
       new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited,
