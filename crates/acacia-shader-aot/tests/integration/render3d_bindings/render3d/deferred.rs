@@ -227,6 +227,15 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
             {
                 let mut pass = encoder.begin_render_pass(&api::RenderPassDescriptor {
                     color_attachments: &attachments,
+                    // A surface in front of the far plane, where lighting runs.
+                    depth_stencil_attachment: Some(api::RenderPassDepthStencilAttachment {
+                        view: &target.depth,
+                        depth_ops: Some(api::Operations {
+                            load: api::LoadOp::Clear(0.5),
+                            store: api::StoreOp::Store,
+                        }),
+                        stencil_ops: None,
+                    }),
                     ..Default::default()
                 });
                 pass.set_pipeline(selected);

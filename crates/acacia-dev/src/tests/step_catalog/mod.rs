@@ -7,6 +7,8 @@ use crate::cargo_inventory::{
 
 #[path = "bin_uplift/mod.rs"]
 mod bin_uplift;
+#[path = "browser.rs"]
+mod browser;
 #[path = "resources.rs"]
 mod resources;
 

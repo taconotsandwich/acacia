@@ -1,5 +1,4 @@
 use std::{
-    os::unix::fs::PermissionsExt,
     path::Path,
     process::Command,
     sync::{atomic::AtomicBool, Arc},
@@ -28,8 +27,7 @@ fn an_image_case_requires_a_device_target() {
 fn a_failed_device_install_becomes_a_failed_result_that_names_adb() {
     let directory = tempfile::tempdir().unwrap();
     let adb = directory.path().join("adb");
-    std::fs::write(&adb, include_str!("../device/fixtures/adb.sh")).unwrap();
-    std::fs::set_permissions(&adb, std::fs::Permissions::from_mode(0o755)).unwrap();
+    write_executable(&adb, include_str!("../device/fixtures/adb.sh"));
     let mut paths = vec![directory.path().to_path_buf()];
     paths.extend(std::env::split_paths(
         &std::env::var_os("PATH").unwrap_or_default(),

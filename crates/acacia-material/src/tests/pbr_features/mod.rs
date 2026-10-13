@@ -24,6 +24,7 @@ fn deferred_lighting_requires_gbuffer() {
     assert!(requires.contains(&PipelineSlot::Color("normal".into())));
     assert!(requires.contains(&PipelineSlot::Color("metallic_roughness".into())));
     assert!(requires.contains(&PipelineSlot::Color("emissive".into())));
+    assert!(requires.contains(&PipelineSlot::Depth("depth".into())));
     assert!(requires.contains(&PipelineSlot::Buffer("light_buffer".into())));
 }
 

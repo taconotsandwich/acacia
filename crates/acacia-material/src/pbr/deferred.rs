@@ -40,6 +40,7 @@ impl DeferredLightingPipelineRes {
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let hdr_format = target_settings.hdr_format;
+        let depth_format = target_settings.depth_format;
         // The `HAS_SHADOWS` lighting variants sample a `texture_depth_cube_array`
         // with a comparison sampler. On devices that lack those downlevel
         // capabilities (iOS Simulator, some low-end GPUs) the shadow shader
@@ -360,6 +361,7 @@ impl DeferredLightingPipelineRes {
             &pipeline_layout,
             &shader_module,
             hdr_format,
+            depth_format,
         )?;
         let ibl_pipeline = Self::create_pipeline(
             gpu,
@@ -367,6 +369,7 @@ impl DeferredLightingPipelineRes {
             &ibl_pipeline_layout,
             &ibl_shader_module,
             hdr_format,
+            depth_format,
         )?;
 
         // The two `HAS_SHADOWS` variants (shadow + shadow_ibl) are only built
@@ -431,6 +434,7 @@ impl DeferredLightingPipelineRes {
                 &shadow_pipeline_layout,
                 &shadow_shader_module,
                 hdr_format,
+                depth_format,
             )?;
             let shadow_ibl_pipeline = Self::create_pipeline(
                 gpu,
@@ -438,6 +442,7 @@ impl DeferredLightingPipelineRes {
                 &shadow_ibl_pipeline_layout,
                 &shadow_ibl_shader_module,
                 hdr_format,
+                depth_format,
             )?;
             (Some(shadow_pipeline), Some(shadow_ibl_pipeline))
         } else {
@@ -464,6 +469,7 @@ impl DeferredLightingPipelineRes {
         layout: &acacia_gpu::api::PipelineLayout,
         shader_module: &acacia_gpu::api::ShaderModule,
         hdr_format: acacia_gpu::api::TextureFormat,
+        depth_format: acacia_gpu::api::TextureFormat,
     ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
         gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
             label: Some(label),
@@ -488,11 +494,26 @@ impl DeferredLightingPipelineRes {
                 topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
                 ..Default::default()
             },
-            depth_stencil: None,
+            depth_stencil: Some(lighting_depth_stencil(depth_format)),
             multisample: acacia_gpu::api::MultisampleState::default(),
             multiview_mask: None,
             cache: None,
         })
+    }
+}
+
+/// Depth state for the lighting pipelines. The fullscreen triangle lies on the
+/// far plane, so Greater passes only where the gbuffer pass wrote a closer
+/// depth; elsewhere the gbuffer holds the camera's clear, which is no surface.
+pub(super) fn lighting_depth_stencil(
+    depth_format: acacia_gpu::api::TextureFormat,
+) -> acacia_gpu::api::DepthStencilState {
+    acacia_gpu::api::DepthStencilState {
+        format: depth_format,
+        depth_write_enabled: Some(false),
+        depth_compare: Some(acacia_gpu::api::CompareFunction::Greater),
+        stencil: acacia_gpu::api::StencilState::default(),
+        bias: acacia_gpu::api::DepthBiasState::default(),
     }
 }
 

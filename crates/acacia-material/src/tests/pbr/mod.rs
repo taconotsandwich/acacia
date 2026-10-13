@@ -125,3 +125,13 @@ fn lighting_shader_ibl_variant_contains_bindings() {
     assert!(source.contains("@group(3)"));
     assert!(source.contains("fresnel_schlick"));
 }
+
+#[test]
+fn lighting_depth_test_keeps_to_drawn_surfaces() {
+    let state = deferred::lighting_depth_stencil(acacia_gpu::api::TextureFormat::Depth32Float);
+    assert_eq!(
+        state.depth_compare,
+        Some(acacia_gpu::api::CompareFunction::Greater)
+    );
+    assert_eq!(state.depth_write_enabled, Some(false));
+}
