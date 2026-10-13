@@ -75,13 +75,17 @@ fn step(id: &str, host: Option<&str>, command: &[&str]) -> CatalogStep {
 }
 
 impl Fixture {
-    fn effects(&self, steps: &[CatalogStep]) -> Vec<Effects> {
-        let reader = Reader {
+    fn reader(&self) -> Reader<'_> {
+        Reader {
             root: Path::new("/nonexistent"),
             inventory: &self.inventory,
             dump: None,
             analysis: &self.analysis,
-        };
+        }
+    }
+
+    fn effects(&self, steps: &[CatalogStep]) -> Vec<Effects> {
+        let reader = self.reader();
         let effects = steps
             .iter()
             .map(|step| reader.step(step))
@@ -374,6 +378,39 @@ fn builds_ours() {
     assert_eq!(
         fixture.findings(&steps, true),
         ["run and ours: target/debug/tool"]
+    );
+}
+
+#[test]
+fn a_library_build_of_another_workspace_leaves_no_bin() {
+    let fixture = fixture("", "fn main() {}", &[], None);
+    let library = [
+        "cargo",
+        "build",
+        "--manifest-path",
+        "other/Cargo.toml",
+        "--lib",
+    ];
+    let effects = fixture.effects(&[step("library", LINUX, &library)]);
+    assert!(effects[0].writes.is_empty());
+}
+
+#[test]
+fn a_bin_build_of_another_workspace_is_unread() {
+    let fixture = fixture("", "fn main() {}", &[], None);
+    let bin = [
+        "cargo",
+        "build",
+        "--manifest-path",
+        "other/Cargo.toml",
+        "--bin",
+        "tool",
+    ];
+    let effects = fixture.reader().step(&step("bin", LINUX, &bin));
+    assert!(effects.writes.is_empty());
+    assert_eq!(
+        effects.errors,
+        ["`cargo build --manifest-path other/Cargo.toml --bin tool`: no workspace package at `other/Cargo.toml`"]
     );
 }
 

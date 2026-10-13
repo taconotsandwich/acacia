@@ -286,7 +286,6 @@ impl Reader<'_> {
     ) -> Result<(), String> {
         let selection = cargo_command_selection(CargoSelectionCommand::Build, line)?;
         let cargo = &selection.cargo;
-        let packages = self.packages(cargo)?;
         let mut every = cargo.targets.is_empty();
         let mut named = BTreeSet::new();
         let mut test = false;
@@ -308,6 +307,12 @@ impl Reader<'_> {
                 CargoTargetSelector::Lib | CargoTargetSelector::Doc => {}
             }
         }
+        // A build that selects no bin leaves none, whatever packages it
+        // builds, such as a library of another workspace.
+        if !every && named.is_empty() {
+            return Ok(());
+        }
+        let packages = self.packages(cargo)?;
         let Some(folder) = folder(cargo, call.env) else {
             return Ok(());
         };
