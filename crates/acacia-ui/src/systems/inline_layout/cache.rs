@@ -40,6 +40,7 @@ pub(super) struct Entry {
 #[derive(PartialEq)]
 struct Key {
     width: u32,
+    hidden: bool,
     reads: Vec<crate::canvas_state::TextMeasureKey>,
     owners: Vec<(u32, [acacia_ui_style::LengthPercentage; 8])>,
     alignment: acacia_ui_style::TextAlign,
@@ -48,7 +49,13 @@ struct Key {
 }
 
 impl Key {
-    fn of(state: &MountedUiInstance, root: u32, width: f32, items: &[InlineItem]) -> Self {
+    fn of(
+        state: &MountedUiInstance,
+        root: u32,
+        width: f32,
+        items: &[InlineItem],
+        hidden: bool,
+    ) -> Self {
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::record(crate::test_support::Work::InlineKey(root));
         let root_style = state.style(root);
@@ -64,6 +71,7 @@ impl Key {
         };
         let mut key = Self {
             width: width.to_bits(),
+            hidden,
             reads: vec![read(root)],
             owners: Vec::new(),
             alignment: root_style.text_align,
@@ -118,6 +126,17 @@ pub(super) fn formatted<'a>(
     width: f32,
     font_system: &mut FontSystem,
 ) -> &'a Entry {
+    // An ancestor can hide this context without changing the text or style
+    // the context reads. Keep that visibility in the cache key as well.
+    let mut hidden = false;
+    let mut ancestor = Some(root);
+    while let Some(node) = ancestor {
+        if state.style(node).display == acacia_ui_style::Display::None {
+            hidden = true;
+            break;
+        }
+        ancestor = state.view().parent(node);
+    }
     let slot = (root, width.is_finite());
     let input_revision = state.inline_layout.contexts[&root].input_revision;
     let kept = state
@@ -128,13 +147,18 @@ pub(super) fn formatted<'a>(
         .is_some_and(|entry| {
             entry.input_revision == input_revision
                 && entry.key.width == width.to_bits()
+                && entry.key.hidden == hidden
                 && entry.boxes.iter().all(|&(node, size, intrinsic)| {
                     box_revisions(state, node, width.is_finite()) == (size, intrinsic)
                 })
         });
     if !kept {
-        let items = format::collect_context(state, root, width);
-        let key = Key::of(state, root, width, &items);
+        let items = if hidden {
+            Vec::new()
+        } else {
+            format::collect_context(state, root, width)
+        };
+        let key = Key::of(state, root, width, &items, hidden);
         let boxes = key
             .boxes
             .iter()
@@ -154,7 +178,11 @@ pub(super) fn formatted<'a>(
             entry.boxes = boxes;
             return &state.inline_layout.formatted.entries[&slot];
         }
-        let formatted = format::format_context(state, root, width, items, font_system);
+        let formatted = if hidden {
+            FormattedContext::default()
+        } else {
+            format::format_context(state, root, width, items, font_system)
+        };
         let cache = &mut state.inline_layout.formatted;
         cache.revision = cache
             .revision

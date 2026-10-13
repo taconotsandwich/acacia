@@ -1,4 +1,64 @@
 #[test]
+fn inline_text_under_hidden_page_is_not_shaped_and_returns_when_shown() {
+    let html = r#"
+        <style>
+            #page { display: none; }
+            #page.shown { display: block; }
+            #text { display: block; width: 180px; }
+        </style>
+        <section id="page"><p id="text">A hidden practice page</p></section>
+    "#;
+    let (mut world, entity) = input_canvas(html, 640, 480);
+    let page = node_index(&world, entity, "#page");
+    let paragraph = node_index(&world, entity, "#text");
+    let text = canvas(&world, entity).dom().node(paragraph).children[0];
+    assert!(!canvas(&world, entity).shaped_text.contains_key(&text));
+    {
+        let state = world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(entity)
+            .unwrap();
+        let element = state.element_handle("page").unwrap();
+        crate::set_presentation_class(state, element, "shown", true).unwrap();
+    }
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    assert!(canvas(&world, entity).shaped_text[&text].width > 0.0);
+    {
+        let state = world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(entity)
+            .unwrap();
+        state.set_visible_at(page, false);
+    }
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    assert!(!canvas(&world, entity).shaped_text.contains_key(&text));
+}
+
+#[test]
+fn hidden_inline_span_does_not_take_space_but_visibility_hidden_does() {
+    let html = r#"
+        <style>
+            p { display: block; width: 400px; }
+            #removed { display: none; }
+            #invisible { visibility: hidden; }
+        </style>
+        <p id="actual">before<span id="removed">THIS MUST NOT TAKE SPACE</span>after</p>
+        <p id="expected">beforeafter</p>
+        <p id="retained">before<span id="invisible">retained</span>after</p>
+    "#;
+    let (world, entity) = input_canvas(html, 640, 480);
+    let state = canvas(&world, entity);
+    let width = |selector| {
+        let node = node_index(&world, entity, selector);
+        state.inline_layout.contexts[&node].max_content_size[0]
+    };
+    assert_close(width("#actual"), width("#expected"), "hidden span width");
+    assert!(width("#retained") > width("#expected"));
+}
+
+#[test]
 fn intrinsic_inline_text_sizes_and_centers_its_flex_item() {
     let html = r#"
         <style>
