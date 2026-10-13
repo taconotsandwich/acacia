@@ -1,0 +1,77 @@
+use super::*;
+
+#[test]
+fn unsupported_pointer_requests_do_not_queue_or_change_window_state() {
+    let mut world = setup_world();
+    world.insert_resource(PointerCapabilities::default());
+    set_world_ptr(&mut world);
+    assert_eq!(
+        acacia_window_set_cursor_visible_by_id(0, 0),
+        StatusCode::Unsupported
+    );
+    for mode in [1, 2] {
+        assert_eq!(
+            acacia_window_set_cursor_lock_mode_by_id(0, mode),
+            StatusCode::Unsupported
+        );
+    }
+    assert!(world.resource::<WindowCommands>().queue.is_empty());
+    assert!(world.resource::<WindowState>().cursor_visible);
+    assert_eq!(
+        world.resource::<WindowState>().cursor_grab,
+        CursorLockMode::None
+    );
+    assert_eq!(acacia_window_set_cursor_visible_by_id(0, 1), StatusCode::Ok);
+    assert_eq!(
+        acacia_window_set_cursor_lock_mode_by_id(0, 0),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_window_set_cursor_lock_mode_by_id(999, 1),
+        StatusCode::InvalidHandle
+    );
+    clear_world_ptr();
+}
+
+#[test]
+fn unsupported_creation_does_not_publish_a_window_id_or_command() {
+    let mut world = setup_world();
+    world.insert_resource(PointerCapabilities::default());
+    set_world_ptr(&mut world);
+    let mut descriptor = FfiWindowDescriptor {
+        title_ptr: b"Tool".as_ptr(),
+        title_len: 4,
+        width: 320,
+        height: 240,
+        resizable: 1,
+        transparent: 0,
+        decorations: 1,
+        click_through: 0,
+        fit_primary_monitor: 0,
+        always_on_top: 0,
+        mode: 0,
+        vsync: 1,
+        cursor_visible: 1,
+        cursor_lock_mode: 0,
+    };
+    let mut id = u64::MAX;
+    for (click_through, visible, lock) in [(1, 1, 0), (0, 0, 0), (0, 1, 1), (0, 1, 2)] {
+        descriptor.click_through = click_through;
+        descriptor.cursor_visible = visible;
+        descriptor.cursor_lock_mode = lock;
+        assert_eq!(
+            unsafe { acacia_window_create(&descriptor, &mut id) },
+            StatusCode::Unsupported
+        );
+        assert_eq!(id, u64::MAX);
+        assert!(world.resource::<WindowCommands>().queue.is_empty());
+        assert_eq!(acacia_windows_count(), 1);
+    }
+    descriptor.cursor_lock_mode = 0;
+    assert_eq!(
+        unsafe { acacia_window_create(&descriptor, &mut id) },
+        StatusCode::Ok
+    );
+    assert_eq!(acacia_windows_count(), 2);
+    clear_world_ptr();
+}

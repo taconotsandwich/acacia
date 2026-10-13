@@ -137,7 +137,7 @@ fields = [
 [[types]]
 name = "StatusCode"
 kind = "enum"
-variants = ["Ok", "EntityDead", "ComponentNotFound", "ScriptNotFound", "InvalidArgument", "InternalError", "AlreadyExists", "MissingRequiredComponent", "PoolFull", "InvalidHandle", "DimensionMismatch", "ReferenceNotFound", "ReferenceOwnerMismatch", "ReferenceContractMismatch", "ReferenceTypeMismatch", "ReferenceLayoutMismatch", "NotReady"]
+variants = ["Ok", "EntityDead", "ComponentNotFound", "ScriptNotFound", "InvalidArgument", "InternalError", "AlreadyExists", "MissingRequiredComponent", "PoolFull", "InvalidHandle", "DimensionMismatch", "ReferenceNotFound", "ReferenceOwnerMismatch", "ReferenceContractMismatch", "ReferenceTypeMismatch", "ReferenceLayoutMismatch", "NotReady", "Unsupported"]
 
 [[types]]
 name = "FfiColor"

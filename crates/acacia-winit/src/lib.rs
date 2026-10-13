@@ -6,6 +6,7 @@ mod accessibility;
 mod capture;
 pub mod event_loop;
 pub mod plugin;
+mod pointer;
 mod window_input;
 
 #[cfg(target_os = "android")]

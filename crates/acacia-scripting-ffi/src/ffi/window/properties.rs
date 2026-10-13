@@ -203,7 +203,7 @@ pub extern "C" fn acacia_window_set_cursor_visible_by_id(
     };
     update_state_and_queue_by_id(
         window_id,
-        |state| state.cursor_visible = visible,
+        |_| {},
         WindowCommand::SetCursorVisible {
             id: WindowId(window_id),
             visible,
@@ -226,7 +226,7 @@ pub extern "C" fn acacia_window_set_cursor_lock_mode_by_id(window_id: u64, mode:
 
     update_state_and_queue_by_id(
         window_id,
-        |state| state.cursor_grab = cursor_lock,
+        |_| {},
         WindowCommand::SetCursorGrab {
             id: WindowId(window_id),
             mode: cursor_lock,

@@ -919,6 +919,7 @@ internal enum StatusCode : int
     ReferenceTypeMismatch = 14,
     ReferenceLayoutMismatch = 15,
     NotReady = 16,
+    Unsupported = 17,
 }
 
 [StructLayout(LayoutKind.Sequential)]

@@ -28,7 +28,7 @@ pub mod rebind;
 #[cfg(feature = "action-maps")]
 pub mod snapshot;
 
-pub use acacia_input_core::{control_path, cursor, hash, provider, raw, types};
+pub use acacia_input_core::{control_path, cursor, hash, pointer, provider, raw, types};
 
 #[cfg(feature = "action-maps")]
 pub use context::{ContextStack, InputContext, InputContextDescriptor};

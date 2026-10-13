@@ -2,6 +2,14 @@ namespace Acacia.Engine;
 
 internal static class NativeErrors
 {
+    internal static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status == StatusCode.Unsupported)
+            throw new PlatformNotSupportedException(Describe(message, status));
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(Describe(message, status));
+    }
+
     internal static string Describe(string message, StatusCode status)
     {
         var detail = TakeLastError();

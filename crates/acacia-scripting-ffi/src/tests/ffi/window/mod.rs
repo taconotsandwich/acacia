@@ -10,6 +10,14 @@ use acacia_window::{
 
 fn setup_world() -> World {
     let mut world = World::new();
+    world.insert_resource(PointerCapabilities {
+        visibility: true,
+        icons: true,
+        locked: true,
+        confined: true,
+        click_through: true,
+        custom_images: false,
+    });
     world.insert_resource(WindowState {
         id: PRIMARY_WINDOW_ID,
         title: "Initial".to_string(),
@@ -137,8 +145,9 @@ fn window_setters_update_state_and_queue_backend_commands() {
     assert_eq!(state.fullscreen, FullscreenMode::Borderless);
     assert!(!state.resizable);
     assert!(!state.vsync);
-    assert!(!state.cursor_visible);
-    assert_eq!(state.cursor_grab, CursorLockMode::Locked);
+    // Queue acceptance is not evidence that the OS applied the request.
+    assert!(state.cursor_visible);
+    assert_eq!(state.cursor_grab, CursorLockMode::None);
     assert!(state.text_input_enabled);
     assert_eq!(
         acacia_window_is_text_input_enabled_by_id(PRIMARY_WINDOW_ID.0),
@@ -150,6 +159,8 @@ fn window_setters_update_state_and_queue_backend_commands() {
     assert_eq!(primary.title, "Game");
     assert_eq!(primary.width, 800);
     assert!(primary.close_requested);
+    assert!(primary.cursor_visible);
+    assert_eq!(primary.cursor_grab, CursorLockMode::None);
     assert_eq!(world.resource::<WindowCommands>().queue.len(), 9);
 
     clear_world_ptr();
@@ -287,3 +298,5 @@ fn invalid_window_values_return_errors() {
         StatusCode::InvalidArgument
     );
 }
+
+mod pointer;
