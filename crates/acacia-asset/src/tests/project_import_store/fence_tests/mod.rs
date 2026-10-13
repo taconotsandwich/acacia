@@ -6,6 +6,8 @@ use std::sync::mpsc::{self, TryRecvError};
 use std::sync::Barrier;
 use std::thread;
 
+use acacia_file_lock::FileLock;
+
 use super::fence::ProjectImportFenceGuard;
 use super::layout::StoreLayout;
 use super::process_gate::{wait_for_waiter, WaiterKind};
@@ -236,14 +238,16 @@ fn file_lock_held_outside_process_gate_still_fails_fast() {
     let layout = StoreLayout::resolve(project.path()).expect("resolved store layout");
     layout.create_root().expect("create import store root");
     let lock_path = layout.lock();
-    let lease = OpenOptions::new()
-        .create(true)
-        .read(true)
-        .write(true)
-        .truncate(false)
-        .open(&lock_path)
-        .expect("open writer lock directly");
-    lease.try_lock().expect("hold writer lock directly");
+    let _lease = FileLock::try_lock(
+        OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(&lock_path)
+            .expect("open writer lock directly"),
+    )
+    .expect("hold writer lock directly");
 
     assert!(matches!(
         ProjectImportStore::begin_write(project.path()),

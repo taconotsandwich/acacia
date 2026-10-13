@@ -1,0 +1,6 @@
+disallowed-methods = [
+    { path = "std::fs::File::lock", reason = "use acacia_file_lock::FileLock: a flock lock outlives a dropped File while a forked child inherits its descriptor" },
+    { path = "std::fs::File::try_lock", reason = "use acacia_file_lock::FileLock: a flock lock outlives a dropped File while a forked child inherits its descriptor" },
+    { path = "std::fs::File::lock_shared", reason = "use acacia_file_lock::FileLock: a flock lock outlives a dropped File while a forked child inherits its descriptor" },
+    { path = "std::fs::File::try_lock_shared", reason = "use acacia_file_lock::FileLock: a flock lock outlives a dropped File while a forked child inherits its descriptor" },
+]

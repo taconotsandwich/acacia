@@ -1,6 +1,7 @@
 use super::*;
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
+use acacia_file_lock::{FileLock, TryLockError};
 use std::fs::File;
 
 const EDITOR_DEPENDENCY_PACKAGE: &str = "acacia-test-import-editor-dependency";
@@ -14,14 +15,13 @@ fn assert_writer_lease_is_held(project: &Path) -> File {
         .write(true)
         .open(&lock_path)
         .expect("open writer lock probe");
-    match probe.try_lock() {
-        Err(std::fs::TryLockError::WouldBlock) => {}
-        Err(std::fs::TryLockError::Error(error)) => {
+    match FileLock::try_lock(probe) {
+        Err(TryLockError::WouldBlock(probe)) => probe,
+        Err(TryLockError::Error(error)) => {
             panic!("writer lock probe failed: {error}")
         }
-        Ok(()) => panic!("writer lock probe unexpectedly acquired the retained lease"),
+        Ok(_) => panic!("writer lock probe unexpectedly acquired the retained lease"),
     }
-    probe
 }
 
 fn fixture_worker_service(project_root: &Path, packages: &[&str]) -> ProjectImportService {

@@ -22,24 +22,28 @@ pub enum TryLockError {
 
 impl FileLock {
     /// Block until `file` holds an exclusive lock.
+    #[expect(clippy::disallowed_methods, reason = "only this guard locks files")]
     pub fn lock(file: File) -> io::Result<Self> {
         file.lock()?;
         Ok(Self { file })
     }
 
     /// Take an exclusive lock on `file` if no other holder has one.
+    #[expect(clippy::disallowed_methods, reason = "only this guard locks files")]
     pub fn try_lock(file: File) -> Result<Self, TryLockError> {
         let locked = file.try_lock();
         Self::locked(file, locked)
     }
 
     /// Block until `file` holds a shared lock.
+    #[expect(clippy::disallowed_methods, reason = "only this guard locks files")]
     pub fn lock_shared(file: File) -> io::Result<Self> {
         file.lock_shared()?;
         Ok(Self { file })
     }
 
     /// Take a shared lock on `file` if no holder has an exclusive one.
+    #[expect(clippy::disallowed_methods, reason = "only this guard locks files")]
     pub fn try_lock_shared(file: File) -> Result<Self, TryLockError> {
         let locked = file.try_lock_shared();
         Self::locked(file, locked)

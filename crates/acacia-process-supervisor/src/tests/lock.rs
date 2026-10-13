@@ -9,6 +9,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use acacia_file_lock::FileLock;
+
 use super::{check_cancellation, lock_file, run_captured, ProcessRunErrorKind};
 
 fn open(path: &Path) -> File {
@@ -88,8 +90,7 @@ fn a_cross_process_lock_wait_uses_the_same_cancel_and_deadline_contract_as_comma
 fn a_released_lock_can_be_acquired_by_an_existing_waiter_without_reopening_it() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("build.lock");
-    let held = open(&path);
-    held.lock().unwrap();
+    let held = FileLock::lock(open(&path)).unwrap();
     let ready = Arc::new(AtomicBool::new(false));
     let entered = Arc::clone(&ready);
     std::thread::scope(|scope| {
@@ -129,9 +130,8 @@ fn cancellation_is_classified_before_an_available_lock_or_expired_deadline() {
 fn lock_holder() {
     use std::io::Write;
     let path = std::env::var_os("ACACIA_TEST_BUILD_LOCK").expect("parent supplies lock");
-    let mut file = open(Path::new(&path));
-    file.lock().unwrap();
-    file.write_all(b"holder data").unwrap();
+    let lock = FileLock::lock(open(Path::new(&path))).unwrap();
+    lock.file().write_all(b"holder data").unwrap();
     std::fs::write(
         std::env::var_os("ACACIA_TEST_BUILD_LOCK_READY").unwrap(),
         b"ready",
