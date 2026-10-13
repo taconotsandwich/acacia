@@ -16,7 +16,14 @@ use wait_timeout::ChildExt;
 // are still drawing on, and they die with `X connection to :N broken`. Hand
 // every child a number of its own instead. The process id seeds the base so
 // two test binaries on one machine start in different ranges, and the lock
-// file check skips a number some other process already holds.
+// file check skips a number some other process already holds. The lock file
+// lies in this container's /tmp, but Xvfb also listens on an abstract socket
+// named after the display, which belongs to the network namespace, and
+// containers can share one (containers/fedora/run joins the Android
+// device's): on a number another container's Xvfb holds, a second server
+// fails to start ("server already running") and the child reaches the other
+// container's server instead. `-nolisten local` drops the abstract socket, so
+// each server listens in its own container's /tmp only.
 const DISPLAY_FIRST: u32 = 100;
 const DISPLAY_RANGE: u32 = 300;
 
@@ -73,7 +80,7 @@ impl ProcessGuard {
         command
             .arg("-n")
             .arg(reserve_display_number().to_string())
-            .arg("--server-args=-screen 0 1280x720x24 -nolisten tcp")
+            .arg("--server-args=-screen 0 1280x720x24 -nolisten tcp -nolisten local")
             .arg(executable);
         Self::spawn_command(
             command,
