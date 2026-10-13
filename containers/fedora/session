@@ -10,7 +10,7 @@ set -euo pipefail
 # - PipeWire and WirePlumber, with a null sink as the default audio device.
 #   PipeWire's ALSA plugin makes it ALSA's default device too;
 # - KWin on a virtual output, with Xwayland, so Wayland and X11 clients both
-#   have a display. KWin creates the X11 socket at once and starts Xwayland
+#   have a display. The X11 socket is made at once, and KWin starts Xwayland
 #   when the first X11 client connects;
 # - the sccache server, when RUSTC_WRAPPER is sccache. It starts here, before
 #   the command, so it never inherits the environment of a step the command
@@ -54,11 +54,6 @@ default_sink_is_null() {
     [[ "$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null)" == *'node.name = "acacia-null-sink"'* ]]
 }
 
-x11_socket() {
-    local sockets=(/tmp/.X11-unix/X*)
-    [[ -S "${sockets[0]}" ]]
-}
-
 # dbus-daemon forks once it listens, so the bus is up when it returns.
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 dbus-daemon --session --fork --nopidfile --address="$DBUS_SESSION_BUS_ADDRESS" \
@@ -70,18 +65,29 @@ wait_for pipewire $! test -S "$XDG_RUNTIME_DIR/pipewire-0"
 wireplumber >"$logs/wireplumber.log" 2>&1 &
 wait_for wireplumber $! default_sink_is_null
 
-# KWin creates the X11 socket only in an existing, sticky /tmp/.X11-unix, which
-# systemd-tmpfiles creates on a host. With no journal in the container, Qt
-# must be told to log to stderr, or KWin's warnings are lost.
+# KWin is handed its X11 socket, /tmp/.X11-unix/X0, made here with the
+# display's lock file: a socket KWin made itself would come with an abstract
+# socket of the same name, which X11 clients try first. Abstract sockets belong
+# to the network namespace, and containers that share one (the Android
+# device's, see containers/fedora/run) would reach each other's display
+# through it. Display 0 is free, as /tmp is this container's. With no journal
+# in the container, Qt must be told to log to stderr, or KWin's warnings are
+# lost.
 mkdir -p -m 1777 /tmp/.X11-unix
-QT_FORCE_STDERR_LOGGING=1 kwin_wayland --virtual --xwayland --socket wayland-0 \
+QT_FORCE_STDERR_LOGGING=1 python3 -c '
+import os, socket, sys
+with open("/tmp/.X0-lock", "x") as lock:
+    lock.write(f"{os.getpid():10}\n")
+x11 = socket.socket(socket.AF_UNIX)
+x11.bind("/tmp/.X11-unix/X0")
+x11.listen()
+x11.set_inheritable(True)
+os.execvp(sys.argv[1], sys.argv[1:] + ["--xwayland-fd", str(x11.fileno())])
+' kwin_wayland --virtual --xwayland --xwayland-display :0 --socket wayland-0 \
     --width 1920 --height 1080 --no-lockscreen --no-global-shortcuts >"$logs/kwin.log" 2>&1 &
 kwin=$!
 wait_for kwin "$kwin" test -S "$XDG_RUNTIME_DIR/wayland-0"
-wait_for kwin "$kwin" x11_socket
-sockets=(/tmp/.X11-unix/X*)
-export DISPLAY=":${sockets[0]##*/X}"
-export WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland
+export DISPLAY=:0 WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland
 
 if [[ "${RUSTC_WRAPPER:-}" == sccache ]]; then
     export SCCACHE_SERVER_UDS="$XDG_RUNTIME_DIR/sccache.sock"
