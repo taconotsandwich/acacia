@@ -183,7 +183,7 @@ acacia-navigation-core = { path = "../acacia-navigation-core", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", features = ["authoring"], optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
-acacia-node = { path = "../acacia-node" }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }

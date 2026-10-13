@@ -8,7 +8,7 @@
 
 use alloc::format;
 use alloc::string::ToString;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "typed-payload-encoding", test))]
 use alloc::vec::Vec;
 
 use crate::binary_io::{read_str32, read_u16};
