@@ -11,6 +11,8 @@ const CHUNK: usize = 256;
 /// Conversion storage belongs to one device. The capture ring keeps its format
 /// and frame coordinates when a replacement device has a different format.
 pub(crate) struct CaptureAdapter {
+    device_channels: u16,
+    source_channel: Option<u16>,
     source: AudioPcmFormat,
     destination: AudioPcmFormat,
     staged: Vec<f32>,
@@ -60,6 +62,7 @@ impl CaptureAdapter {
     pub(crate) fn new(
         source: AudioPcmFormat,
         destination: AudioPcmFormat,
+        source_channel: Option<u16>,
         memory: Option<&AudioMemory>,
     ) -> Result<Self, AudioError> {
         if source.sample_rate == 0
@@ -72,6 +75,21 @@ impl CaptureAdapter {
                 reason: "requires a nonzero rate and 1..=64 channels",
             });
         }
+        let device_channels = source.channels;
+        if source_channel.is_some_and(|channel| channel >= device_channels) {
+            return Err(AudioError::InvalidParameter {
+                name: "source_channel",
+                reason: "selected channel is unavailable on the input device",
+            });
+        }
+        let source = AudioPcmFormat {
+            channels: if source_channel.is_some() {
+                1
+            } else {
+                device_channels
+            },
+            ..source
+        };
         let capacity_frames = resample::streaming_input_frames(
             CHUNK,
             1.0,
@@ -123,6 +141,8 @@ impl CaptureAdapter {
             PreparedResampleHistory::default()
         };
         Ok(Self {
+            device_channels,
+            source_channel,
             source,
             destination,
             capacity_frames,
@@ -154,6 +174,32 @@ impl CaptureAdapter {
         time: CaptureTimestamp,
         mut write: impl FnMut(&[f32], CaptureTimestamp),
     ) {
+        if let Some(channel) = self.source_channel {
+            let channels = usize::from(self.device_channels);
+            let input = &input[..input.len() / channels * channels];
+            let mut mono = [0.0; CHUNK];
+            for (index, block) in input.chunks(CHUNK * channels).enumerate() {
+                let frames = block.len() / channels;
+                for (sample, frame) in mono.iter_mut().zip(block.chunks_exact(channels)) {
+                    *sample = frame[usize::from(channel)];
+                }
+                self.push_converted(
+                    &mono[..frames],
+                    time.advance(index * CHUNK, self.source.sample_rate),
+                    &mut write,
+                );
+            }
+        } else {
+            self.push_converted(input, time, &mut write);
+        }
+    }
+
+    fn push_converted(
+        &mut self,
+        input: &[f32],
+        time: CaptureTimestamp,
+        write: &mut impl FnMut(&[f32], CaptureTimestamp),
+    ) {
         let channels = usize::from(self.source.channels);
         let mut input = &input[..input.len() / channels * channels];
         if input.is_empty() {
@@ -182,7 +228,7 @@ impl CaptureAdapter {
             let take = room.min(input.len());
             self.staged.extend_from_slice(&input[..take]);
             input = &input[take..];
-            while self.convert(callback_time, &mut write) {}
+            while self.convert(callback_time, write) {}
             debug_assert!(self.staged.len() < self.capacity_frames * channels);
         }
     }

@@ -15,9 +15,9 @@ interface Processor {
   process(inputs: Float32Array[][]): boolean;
 }
 
-type Constructor = new (options: { processorOptions: { channels: number; chunkFrames: number; bufferCount: number } }) => Processor;
+type Constructor = new (options: { processorOptions: { channels: number; chunkFrames: number; bufferCount: number; sourceChannel: number | null } }) => Processor;
 
-function fixture(channels = 2, chunkFrames = 4, bufferCount = 3) {
+function fixture(channels = 2, chunkFrames = 4, bufferCount = 3, sourceChannel: number | null = null) {
   let allocations = 0;
   let closed = false;
   const packets: Packet[] = [];
@@ -45,7 +45,7 @@ function fixture(channels = 2, chunkFrames = 4, bufferCount = 3) {
   runInNewContext(source, scope);
   const constructor = registration.value;
   if (!constructor) throw new Error("Capture processor was not registered");
-  const processor = new constructor({ processorOptions: { channels, chunkFrames, bufferCount } });
+  const processor = new constructor({ processorOptions: { channels, chunkFrames, bufferCount, sourceChannel } });
   return {
     processor, packets,
     allocations: () => allocations,
@@ -112,4 +112,15 @@ test("exhaustion within a quantum counts the tail and reports each gap once", ()
   expect(f.packets[3].time).toBe(17 / 48_000);
   expect(Array.from(f.packets[3].block)).toEqual([18, 19, 20]);
   expect(f.allocations()).toBe(2);
+});
+
+test("channel selection emits mono without averaging or substituting a missing channel", () => {
+  const f = fixture(1, 4, 2, 1);
+  f.run([[1, 2, 3], [-1, -2, -3]]);
+  f.run([[4, 5], [-4, -5]]);
+  expect(Array.from(f.packets[0].block)).toEqual([-1, -2, -3, -4]);
+  expect(f.packets[0].time).toBe(0);
+  expect(f.allocations()).toBe(2);
+  expect(() => f.run([[6, 7, 8]])).toThrow("Selected capture channel is unavailable");
+  expect(f.packets).toHaveLength(1);
 });

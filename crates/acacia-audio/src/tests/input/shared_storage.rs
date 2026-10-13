@@ -6,6 +6,56 @@ const FORMAT: AudioPcmFormat = AudioPcmFormat {
     sample_rate: 48_000,
 };
 
+#[test]
+fn shared_unit_selects_each_capture_before_channel_conversion() {
+    let memory = AudioMemory::default();
+    let callback = callback();
+    let destinations = [Some(0), Some(1), None].map(|source_channel| Destination {
+        format: AudioPcmFormat {
+            channels: 1,
+            ..FORMAT
+        },
+        source_channel,
+        callback: &callback,
+        memory: &memory,
+    });
+    let mut buffers = CaptureBuffers::new(512, FORMAT, destinations.into_iter(), 0).unwrap();
+    let mut observed = [0.0; 3];
+    for (index, sink) in buffers.sinks.iter_mut().enumerate() {
+        sink.adapter.push(
+            &[0.5, -0.5].repeat(128),
+            CaptureTimestamp {
+                host_time_nanos: 1_000_000_000,
+                callback_delay_nanos: 0,
+                source: AudioTimestampSource::Host,
+            },
+            |block, _| observed[index] = block[0],
+        );
+    }
+    assert_eq!(observed, [0.5, -0.5, 0.0]);
+    drop(buffers);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    assert!(
+        CaptureBuffers::new(
+            512,
+            FORMAT,
+            [Destination {
+                format: AudioPcmFormat {
+                    channels: 1,
+                    ..FORMAT
+                },
+                source_channel: Some(2),
+                callback: &callback,
+                memory: &memory,
+            }]
+            .into_iter(),
+            0
+        )
+        .is_err()
+    );
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+}
+
 fn callback() -> Input {
     Arc::new(Mutex::new(Box::new(|_, _| {})))
 }
@@ -24,6 +74,7 @@ fn shared_capture_admits_storage_before_allocating_and_releases_on_drop() {
                 4096,
                 FORMAT,
                 [Destination {
+                    source_channel: None,
                     format: FORMAT,
                     callback: &callback,
                     memory: &memory,
@@ -48,6 +99,7 @@ fn shared_capture_admits_storage_before_allocating_and_releases_on_drop() {
         4096,
         FORMAT,
         [Destination {
+            source_channel: None,
             format: FORMAT,
             callback: &callback,
             memory: &memory,
@@ -78,11 +130,13 @@ fn shared_capture_rolls_back_when_another_input_cannot_afford_conversion() {
     let destinations = || {
         [
             Destination {
+                source_channel: None,
                 format: FORMAT,
                 callback: &callback,
                 memory: &first,
             },
             Destination {
+                source_channel: None,
                 format: different,
                 callback: &callback,
                 memory: &second,
@@ -125,6 +179,7 @@ fn shared_capture_dispatches_without_allocating_and_changes_owner_on_rebuild() {
             512,
             FORMAT,
             [Destination {
+                source_channel: None,
                 format: FORMAT,
                 callback: &callback,
                 memory,

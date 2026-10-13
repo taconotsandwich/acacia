@@ -234,12 +234,12 @@ fn open_stream(
     let session = clock.session.clone();
     let (writer, reader) = capture_ring(
         capacity_frames,
-        usize::from(stream_config.channels),
+        usize::from(options.capture_channels(stream_config.channels)?),
         stream_config.sample_rate,
         clock,
         memory,
     )?;
-    let capture = port::CapturePort::new(writer, session, wake)?;
+    let capture = port::CapturePort::new(writer, options.source_channel, session, wake)?;
     let stream = device::open(
         &device,
         &mut stream_config,
@@ -290,6 +290,7 @@ fn select_device(
         })?;
     let supported_buffer = *selected.buffer_size();
     let mut stream_config = selected.config();
+    options.capture_channels(stream_config.channels)?;
     stream_config.buffer_size = if options.buffer_size == 0 {
         cpal::BufferSize::Default
     } else {

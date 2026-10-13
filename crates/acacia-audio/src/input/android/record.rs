@@ -41,7 +41,14 @@ impl Record {
         rate: u32,
         exact: bool,
     ) -> Result<Self, String> {
-        let preferred_channels = if options.channels >= 2 { 2 } else { 1 };
+        if options.source_channel.is_some_and(|channel| channel >= 2) {
+            return Err("Android capture supports selecting channel 0 or 1".into());
+        }
+        let preferred_channels = if options.channels >= 2 || options.source_channel == Some(1) {
+            2
+        } else {
+            1
+        };
         let chunk = if options.buffer_size == 0 {
             256
         } else {
@@ -54,6 +61,12 @@ impl Record {
             i32::try_from(rate).map_err(|_| "input sample rate exceeds Android's range")?;
         let mut selected = None;
         'format: for channels in (1..=preferred_channels).rev() {
+            if options
+                .source_channel
+                .is_some_and(|channel| channel >= channels)
+            {
+                continue;
+            }
             if exact && channels != preferred_channels {
                 continue;
             }

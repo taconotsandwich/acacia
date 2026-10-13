@@ -130,6 +130,7 @@ fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
                 std::ptr::null(),
                 0,
                 1,
+                -1,
                 0,
                 500,
                 0,

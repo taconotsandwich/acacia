@@ -3274,6 +3274,7 @@ params = [
     { name = "device", type = "*const u8" },
     { name = "device_len", type = "i32" },
     { name = "channels", type = "u16" },
+    { name = "source_channel", type = "i32" },
     { name = "sample_rate", type = "u32" },
     { name = "latency_ms", type = "u32" },
     { name = "buffer_size", type = "u32" },

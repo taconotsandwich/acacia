@@ -110,6 +110,7 @@ pub fn start_capture(
     echo: u8,
     noise: u8,
     gain: u8,
+    source_channel: Option<u16>,
 ) -> Result<(), JsValue> {
     SESSION.with_borrow_mut(|slot| {
         let session = slot
@@ -124,6 +125,7 @@ pub fn start_capture(
         let options = AudioInputOptions {
             device: None,
             channels,
+            source_channel,
             sample_rate: (sample_rate > 0).then_some(sample_rate),
             latency_ms,
             buffer_size,

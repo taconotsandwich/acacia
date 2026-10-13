@@ -82,9 +82,18 @@ fn build(
     let mut adapter = super::convert::CaptureAdapter::new(
         crate::AudioPcmFormat {
             sample_rate: config.sample_rate,
-            channels: config.channels,
+            channels: if cfg!(target_os = "ios") && capture.source_channel.is_some() {
+                1
+            } else {
+                config.channels
+            },
         },
         capture.format,
+        if cfg!(target_os = "ios") {
+            None
+        } else {
+            capture.source_channel
+        },
         capture.shared.memory(),
     )?;
     let mut resume_epoch = capture.session.capture_epoch();
@@ -151,6 +160,7 @@ fn build(
             config,
             crate::apple_io::Processing {
                 options: processing,
+                source_channel: capture.source_channel,
                 shared: capture.shared.clone(),
             },
             move |block, time| receive(block, time),

@@ -1,8 +1,9 @@
 class AcaciaCapture extends AudioWorkletProcessor {
   constructor(options) {
     super();
-    const { channels, chunkFrames, bufferCount } = options.processorOptions;
+    const { channels, chunkFrames, bufferCount, sourceChannel = null } = options.processorOptions;
     this.channels = channels;
+    this.sourceChannel = sourceChannel;
     this.chunkFrames = chunkFrames;
     this.bufferCount = bufferCount;
     this.free = Array.from({ length: bufferCount }, () => new Float32Array(chunkFrames * channels));
@@ -35,6 +36,9 @@ class AcaciaCapture extends AudioWorkletProcessor {
     if (!this.running) return false;
     const input = inputs[0];
     if (!input || input.length === 0) return true;
+    if (this.sourceChannel !== null && this.sourceChannel >= input.length) {
+      throw new Error('Selected capture channel is unavailable');
+    }
     const channels = this.channels;
     const frames = input[0].length;
     for (let frame = 0; frame < frames; frame++) {
@@ -46,7 +50,7 @@ class AcaciaCapture extends AudioWorkletProcessor {
       if (this.filled === 0) this.startFrame = currentFrame + frame;
       const base = this.filled * channels;
       for (let channel = 0; channel < channels; channel++) {
-        this.block[base + channel] = input[Math.min(channel, input.length - 1)][frame];
+        this.block[base + channel] = input[this.sourceChannel ?? Math.min(channel, input.length - 1)][frame];
       }
       if (++this.filled === this.chunkFrames) {
         this.port.postMessage({

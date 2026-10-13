@@ -25,9 +25,9 @@ fn replacement_formats_convert_without_allocation_or_callback_size_dependence() 
                 std::iter::repeat_n((frame as f32 * 0.03).sin() * 0.25, usize::from(channels))
             })
             .collect();
-        let mut whole = CaptureAdapter::new(source, destination, None).unwrap();
+        let mut whole = CaptureAdapter::new(source, destination, None, None).unwrap();
         let mut expected = Vec::with_capacity(32_768);
-        let mut split = CaptureAdapter::new(source, destination, None).unwrap();
+        let mut split = CaptureAdapter::new(source, destination, None, None).unwrap();
         let mut actual = Vec::with_capacity(32_768);
         let mut stamps = Vec::with_capacity(8192);
         let operations = measure_memory_operations(|| {
@@ -69,7 +69,7 @@ fn a_discontinuity_discards_filter_history_and_uses_the_new_host_time() {
         sample_rate: 44_100,
         channels: 1,
     };
-    let mut adapter = CaptureAdapter::new(source, format, None).unwrap();
+    let mut adapter = CaptureAdapter::new(source, format, None, None).unwrap();
     adapter.push(&[1.0; 512], timestamp(0, 44_100), |_, _| {});
     adapter.reset();
     let mut seen = false;
@@ -96,10 +96,11 @@ fn overlapping_host_blocks_keep_delivered_frame_timestamps_monotonic() {
                 channels: 1,
             },
             None,
+            None,
         )
         .unwrap();
         let mut continuous =
-            CaptureAdapter::new(adapter.source, adapter.destination, None).unwrap();
+            CaptureAdapter::new(adapter.source, adapter.destination, None, None).unwrap();
         let mut expected_frames = 0;
         continuous.push(&[0.25; 2048], timestamp(0, rate), |samples, _| {
             expected_frames += samples.len();
@@ -169,8 +170,8 @@ fn wide_replacement_capture_preserves_channels_without_callback_allocation() {
                     })
                 })
                 .collect();
-            let mut whole = CaptureAdapter::new(source, destination, None).unwrap();
-            let mut split = CaptureAdapter::new(source, destination, None).unwrap();
+            let mut whole = CaptureAdapter::new(source, destination, None, None).unwrap();
+            let mut split = CaptureAdapter::new(source, destination, None, None).unwrap();
             let mut expected = Vec::with_capacity(4096 * width);
             let mut actual = Vec::with_capacity(4096 * width);
             let mut stamps = Vec::with_capacity(4096);
@@ -234,7 +235,7 @@ fn device_capture_conversion_admits_storage_before_allocating() {
         };
         let mut bytes = 0;
         let operations = crate::test_allocation::measure_memory_operations(|| {
-            match CaptureAdapter::new(source, destination, Some(&memory)) {
+            match CaptureAdapter::new(source, destination, None, Some(&memory)) {
                 Err(crate::AudioError::MemoryBudget {
                     category: Some(crate::AudioMemoryCategory::Streams),
                     requested,
@@ -248,7 +249,7 @@ fn device_capture_conversion_admits_storage_before_allocating() {
         memory
             .set_limit(Some(crate::AudioMemoryCategory::Streams), bytes)
             .unwrap();
-        let adapter = CaptureAdapter::new(source, destination, Some(&memory)).unwrap();
+        let adapter = CaptureAdapter::new(source, destination, None, Some(&memory)).unwrap();
         assert_eq!(
             memory
                 .usage(Some(crate::AudioMemoryCategory::Streams))
@@ -260,7 +261,7 @@ fn device_capture_conversion_admits_storage_before_allocating() {
             bytes + crate::resample::PreparedBank::storage_bytes()
         );
         assert!(matches!(
-            CaptureAdapter::new(source, destination, Some(&memory)),
+            CaptureAdapter::new(source, destination, None, Some(&memory)),
             Err(crate::AudioError::MemoryBudget { .. })
         ));
         drop(adapter);
@@ -281,7 +282,7 @@ fn matching_device_capture_format_passes_through_without_storage() {
             sample_rate: 48_000,
             channels: 64,
         };
-        let mut adapter = CaptureAdapter::new(format, format, Some(&memory)).unwrap();
+        let mut adapter = CaptureAdapter::new(format, format, None, Some(&memory)).unwrap();
         adapter.push(
             &samples,
             CaptureTimestamp {
@@ -300,4 +301,87 @@ fn matching_device_capture_format_passes_through_without_storage() {
     assert_eq!(captured, samples.len());
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     assert_eq!(memory.usage(None).rejected_allocations, 0);
+}
+
+#[test]
+fn selecting_a_device_channel_preserves_samples_timestamps_and_callback_bounds() {
+    for rate in [44_100, 48_000, 96_000] {
+        let source = AudioPcmFormat {
+            sample_rate: rate,
+            channels: 4,
+        };
+        let destination = AudioPcmFormat {
+            sample_rate: 48_000,
+            channels: 1,
+        };
+        let mono: Vec<_> = (0..4096)
+            .map(|frame| (frame as f32 * 0.03).sin() * 0.25)
+            .collect();
+        let device: Vec<_> = mono
+            .iter()
+            .flat_map(|sample| [1.0, -1.0, *sample, -*sample])
+            .collect();
+        let mut selected = CaptureAdapter::new(source, destination, Some(2), None).unwrap();
+        let mut reference = CaptureAdapter::new(
+            AudioPcmFormat {
+                channels: 1,
+                ..source
+            },
+            destination,
+            None,
+            None,
+        )
+        .unwrap();
+        let mut expected = Vec::with_capacity(8192);
+        let mut actual = Vec::with_capacity(8192);
+        let mut stamps = Vec::with_capacity(8192);
+        let operations = measure_memory_operations(|| {
+            reference.push(&mono, timestamp(0, rate), |block, _| {
+                expected.extend_from_slice(block)
+            });
+            for (index, block) in device.chunks(37 * 4).enumerate() {
+                selected.push(block, timestamp(index * 37, rate), |block, time| {
+                    stamps.push((actual.len(), time.host_time_nanos));
+                    actual.extend_from_slice(block);
+                });
+            }
+        });
+        assert_eq!((operations.allocations, operations.deallocations), (0, 0));
+        assert_eq!(actual.len(), expected.len());
+        assert!(
+            actual
+                .iter()
+                .zip(expected)
+                .all(|(a, b)| (a - b).abs() < 1e-5)
+        );
+        for (frame, time) in stamps {
+            assert!(time.abs_diff(1_000_000_000 + frame as u64 * 1_000_000_000 / 48_000) <= 2);
+        }
+        assert!(
+            CaptureAdapter::new(
+                AudioPcmFormat {
+                    channels: 2,
+                    ..source
+                },
+                destination,
+                Some(2),
+                None
+            )
+            .is_err()
+        );
+        selected.reset();
+        let mut samples = 0;
+        selected.push(
+            &[1.0, 1.0, 0.0, 1.0].repeat(1024),
+            timestamp(rate as usize, rate),
+            |block, time| {
+                if samples == 0 {
+                    assert_eq!(time.host_time_nanos, 2_000_000_000);
+                }
+                assert!(block.iter().all(|sample| *sample == 0.0));
+                samples += block.len();
+            },
+        );
+        assert!(samples > 0);
+    }
 }

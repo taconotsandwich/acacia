@@ -208,10 +208,11 @@ impl AudioInput {
         let sample_rate = options.sample_rate.unwrap_or_else(|| clock.0.sample_rate());
         let opened = backend::open(options, Arc::clone(&clock.0), sample_rate, memory)?;
         let device = opened.device;
+        let capture_channels = options.capture_channels(device.channels)?;
         let format = AudioInputFormat {
             buffering: device.buffering,
             channels: if options.channels == 0 {
-                device.channels
+                capture_channels
             } else {
                 options.channels
             },
@@ -221,7 +222,7 @@ impl AudioInput {
             device_sample_rate: device.sample_rate,
             device_channels: device.channels,
             capture_sample_rate: device.sample_rate,
-            capture_channels: device.channels,
+            capture_channels,
         };
         let session = AudioInputSession::new(
             SessionState::from_capture(Some(opened.owner), opened.reader, format)?,

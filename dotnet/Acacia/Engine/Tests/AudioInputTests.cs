@@ -58,6 +58,7 @@ public class AudioInputTests
         var input = new AudioInputOptions();
         Assert.Null(input.Device);
         Assert.Equal((ushort)1, input.Channels);
+        Assert.Null(input.SourceChannel);
         Assert.Null(input.SampleRate);
         Assert.Equal(500u, input.LatencyMs);
         Assert.Equal(0u, input.BufferSize);
@@ -75,6 +76,7 @@ public class AudioInputTests
     public void Start_BadOptions_ThrowBeforeNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { Channels = 65 }, null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { SourceChannel = 64 }, null!));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { SampleRate = 0 }, null!));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { LatencyMs = 0 }, null!));
         Assert.Throws<ArgumentException>(() => AudioInput.Open(new AudioInputOptions { Device = "" }, null!));

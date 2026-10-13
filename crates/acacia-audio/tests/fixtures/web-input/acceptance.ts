@@ -222,6 +222,16 @@ try {
   assert.equal(ended.alive, false);
   assert.deepEqual(await granted.pageErrors(), []);
 
+  await granted.run(["open", `${url}/?sourceChannel=0&channels=0`]);
+  await granted.waitFor(ready);
+  await granted.run(["click", "#start"]);
+  await granted.waitFor(reading);
+  await granted.run(["wait", "1000"]);
+  const selectedChannel = await granted.read();
+  assertTone(selectedChannel, rate, 1);
+  await granted.run(["click", "#end"]);
+  assert.equal((await granted.read()).alive, false);
+
   await granted.run(["open", `${url}/?echo=2&noise=2&gain=2`]);
   await granted.waitFor(ready);
   await granted.run(["click", "#start"]);

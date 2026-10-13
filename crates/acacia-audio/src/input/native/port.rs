@@ -12,6 +12,7 @@ pub(super) struct CapturePort {
     writer: Mutex<(CaptureWriter, u64)>,
     pub(super) shared: Arc<CaptureShared>,
     pub(super) format: crate::AudioPcmFormat,
+    pub(super) source_channel: Option<u16>,
     pub(super) session: Arc<crate::session::Session>,
     active: AtomicU64,
     route_changed: AtomicU64,
@@ -26,6 +27,7 @@ pub(super) struct CapturePort {
 impl CapturePort {
     pub(super) fn new(
         writer: CaptureWriter,
+        source_channel: Option<u16>,
         session: Arc<crate::session::Session>,
         wake: crossbeam_channel::Sender<()>,
     ) -> Result<Arc<Self>, AudioError> {
@@ -43,6 +45,7 @@ impl CapturePort {
         Ok(Arc::new(Self {
             shared,
             format: writer.format(),
+            source_channel,
             writer: Mutex::new((writer, session.capture_epoch())),
             device_epoch: AtomicU64::new(session.device_epoch()),
             session,

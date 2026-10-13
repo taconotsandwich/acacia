@@ -2972,7 +2972,7 @@ acacia_status_code acacia_audio_switch_output_device(const uint8_t* device, int3
 int32_t acacia_audio_backends_list(acacia_audio_backend_info* out, uint32_t capacity);
 uint8_t acacia_audio_input_get_permission(void);
 acacia_status_code acacia_audio_input_request_permission(void);
-acacia_status_code acacia_audio_input_open(uint64_t memory, const uint8_t* device, int32_t device_len, uint16_t channels, uint32_t sample_rate, uint32_t latency_ms, uint32_t buffer_size, uint8_t echo_cancellation, uint8_t noise_suppression, uint8_t automatic_gain_control, uint64_t* out);
+acacia_status_code acacia_audio_input_open(uint64_t memory, const uint8_t* device, int32_t device_len, uint16_t channels, int32_t source_channel, uint32_t sample_rate, uint32_t latency_ms, uint32_t buffer_size, uint8_t echo_cancellation, uint8_t noise_suppression, uint8_t automatic_gain_control, uint64_t* out);
 acacia_status_code acacia_audio_input_stop(uint64_t session);
 uint8_t acacia_audio_input_is_capturing(uint64_t session);
 uint8_t acacia_audio_input_is_suspended(uint64_t session);

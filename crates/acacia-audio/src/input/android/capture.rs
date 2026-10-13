@@ -42,7 +42,7 @@ pub(super) fn run(
     let ring = options.capacity_frames(record.rate).and_then(|capacity| {
         capture_ring(
             capacity,
-            usize::from(record.channels),
+            usize::from(options.capture_channels(record.channels)?),
             record.rate,
             clock,
             memory,
@@ -224,7 +224,15 @@ pub(super) fn run(
             if session.suspended() || session.capture_epoch() != epoch {
                 continue;
             }
-            writer.write_at(&block[..count], time);
+            let delivered = if let Some(channel) = options.source_channel {
+                for frame in 0..block_frames {
+                    block[frame] = block[frame * channels + usize::from(channel)];
+                }
+                block_frames
+            } else {
+                count
+            };
+            writer.write_at(&block[..delivered], time);
             recovery.captured(Instant::now());
             frames = frames.saturating_add(block_frames as u64);
         }

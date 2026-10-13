@@ -36,6 +36,7 @@ struct Port {
 
 pub(crate) struct Processing {
     pub(crate) options: AudioInputProcessingOptions,
+    pub(crate) source_channel: Option<u16>,
     pub(crate) shared: Arc<crate::input::ring::CaptureShared>,
 }
 

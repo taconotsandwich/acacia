@@ -84,6 +84,7 @@ struct Connected {
 struct StreamRequest {
     device: Option<String>,
     channels: u16,
+    source_channel: Option<u16>,
     chunk_frames: u32,
     buffer_count: u32,
     processing: super::AudioInputProcessingOptions,
@@ -116,11 +117,14 @@ pub(super) fn open(
         storage: None,
     };
     let device_rate = context.sample_rate().round() as u32;
-    let channels = if options.channels == 0 {
+    let device_channels = if let Some(channel) = options.source_channel {
+        channel + 1
+    } else if options.channels == 0 {
         1
     } else {
         options.channels
     };
+    let channels = options.capture_channels(device_channels)?;
     let capacity_frames = options.capacity_frames(device_rate)?;
     let chunk_frames = if options.buffer_size == 0 {
         DEFAULT_CHUNK_FRAMES
@@ -161,6 +165,7 @@ pub(super) fn open(
     let request = StreamRequest {
         device: options.device.clone(),
         channels,
+        source_channel: options.source_channel,
         chunk_frames,
         buffer_count,
         processing: options.processing,
@@ -176,7 +181,7 @@ pub(super) fn open(
                 .clone()
                 .unwrap_or_else(|| "webaudio:default".to_string()),
             name: String::new(),
-            channels,
+            channels: device_channels,
             sample_rate: device_rate,
         },
     })
@@ -350,7 +355,15 @@ async fn open_stream(
 ) -> Result<web_sys::MediaStream, String> {
     let audio = web_sys::MediaTrackConstraints::new();
     processing::apply(&audio, request.processing);
-    audio.set_channel_count_i32(i32::from(request.channels));
+    if let Some(channel) = request.source_channel {
+        let count = js_sys::Object::new();
+        js_sys::Reflect::set(&count, &"min".into(), &u32::from(channel + 1).into())
+            .map_err(|error| describe(&error))?;
+        js_sys::Reflect::set(&audio, &"channelCount".into(), &count)
+            .map_err(|error| describe(&error))?;
+    } else {
+        audio.set_channel_count_i32(i32::from(request.channels));
+    }
     if let Some(device) = &request.device {
         let exact = web_sys::ConstrainDomStringParameters::new();
         exact.set_exact_str(
@@ -403,7 +416,11 @@ fn build_graph(
     let shared = writer.shared();
     let options = web_sys::AudioWorkletNodeOptions::new();
     options.set_channel_count(u32::from(request.channels));
-    options.set_channel_count_mode(web_sys::ChannelCountMode::Explicit);
+    options.set_channel_count_mode(if request.source_channel.is_some() {
+        web_sys::ChannelCountMode::Max
+    } else {
+        web_sys::ChannelCountMode::Explicit
+    });
     let processor_options = js_sys::Object::new();
     for (key, value) in [
         ("channels", u32::from(request.channels)),
@@ -413,6 +430,14 @@ fn build_graph(
         js_sys::Reflect::set(&processor_options, &key.into(), &value.into())
             .map_err(|error| format!("capture processor options: {}", describe(&error)))?;
     }
+    js_sys::Reflect::set(
+        &processor_options,
+        &"sourceChannel".into(),
+        &request
+            .source_channel
+            .map_or(JsValue::NULL, |channel| u32::from(channel).into()),
+    )
+    .map_err(|error| format!("capture channel selection: {}", describe(&error)))?;
     options.set_processor_options(Some(&processor_options));
     let node = web_sys::AudioWorkletNode::new_with_options(context, "acacia-capture", &options)
         .map_err(|error| format!("capture node: {}", describe(&error)))?;

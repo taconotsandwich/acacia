@@ -32,6 +32,8 @@ public static unsafe partial class AudioInput
     {
         if (options.Channels > MaxChannels)
             throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.Channels)}", options.Channels, "Channels must be at most 64.");
+        if (options.SourceChannel >= MaxChannels)
+            throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.SourceChannel)}", options.SourceChannel, "SourceChannel must be below 64.");
         if (options.SampleRate == 0)
             throw new ArgumentOutOfRangeException($"{nameof(options)}.{nameof(AudioInputOptions.SampleRate)}", options.SampleRate, "SampleRate must be above zero.");
         if (options.LatencyMs == 0)
@@ -50,7 +52,7 @@ public static unsafe partial class AudioInput
         fixed (byte* data = device)
         {
             AudioInterop.Check(
-                NativeMethods.acacia_audio_input_open(memoryHandle, (IntPtr)data, device?.Length ?? 0, options.Channels, sampleRate, options.LatencyMs, options.BufferSize, (byte)options.Processing.EchoCancellation, (byte)options.Processing.NoiseSuppression, (byte)options.Processing.AutomaticGainControl, (IntPtr)(&session)),
+                NativeMethods.acacia_audio_input_open(memoryHandle, (IntPtr)data, device?.Length ?? 0, options.Channels, options.SourceChannel is ushort channel ? channel : -1, sampleRate, options.LatencyMs, options.BufferSize, (byte)options.Processing.EchoCancellation, (byte)options.Processing.NoiseSuppression, (byte)options.Processing.AutomaticGainControl, (IntPtr)(&session)),
                 "Audio input open failed");
         }
         return new AudioInputSession(session);

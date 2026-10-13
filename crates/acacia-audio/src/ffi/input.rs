@@ -106,7 +106,8 @@ pub extern "C" fn acacia_audio_input_request_permission() -> StatusCode {
 
 /// Open `device`, or the host default when `device_len` is 0, start
 /// capturing, and write the new session to `out`. A `sample_rate` of 0
-/// follows the output clock.
+/// follows the output clock. `source_channel` is -1 to retain all channels,
+/// otherwise a zero-based device channel captured as mono for every consumer.
 ///
 /// # Safety
 /// `device` must be null or point to `device_len` readable bytes.
@@ -116,6 +117,7 @@ pub unsafe extern "C" fn acacia_audio_input_open(
     device: *const u8,
     device_len: i32,
     channels: u16,
+    source_channel: i32,
     sample_rate: u32,
     latency_ms: u32,
     buffer_size: u32,
@@ -128,6 +130,9 @@ pub unsafe extern "C" fn acacia_audio_input_open(
         Ok(out) => out,
         Err(status) => return status,
     };
+    if !(-1..64).contains(&source_channel) {
+        return value::invalid("source channel must be -1 for all channels or 0..63");
+    }
     // SAFETY: the caller passes `device` as null or readable for `device_len`
     // bytes, as this export's contract states.
     let device = match value::optional_name("device", unsafe { abi::utf8(device, device_len) }) {
@@ -145,6 +150,7 @@ pub unsafe extern "C" fn acacia_audio_input_open(
     let options = AudioInputOptions {
         device: device.map(str::to_owned),
         channels,
+        source_channel: u16::try_from(source_channel).ok(),
         sample_rate: (sample_rate != 0).then_some(sample_rate),
         latency_ms,
         buffer_size,

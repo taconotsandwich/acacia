@@ -67,7 +67,15 @@ impl Capture {
                     unreachable!()
                 };
                 Destination {
-                    format: super::format(port.config),
+                    format: crate::AudioPcmFormat {
+                        channels: if port.processing.as_ref().unwrap().source_channel.is_some() {
+                            1
+                        } else {
+                            port.config.channels
+                        },
+                        ..super::format(port.config)
+                    },
+                    source_channel: port.processing.as_ref().unwrap().source_channel,
                     callback,
                     memory: port
                         .processing

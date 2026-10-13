@@ -54,10 +54,7 @@ pub(crate) struct CaptureTimestamp {
 }
 
 impl CaptureTimestamp {
-    #[cfg(all(
-        not(any(target_os = "ios", target_arch = "wasm32")),
-        any(not(target_os = "android"), test)
-    ))]
+    #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
     pub(crate) fn advance(self, frames: usize, sample_rate: u32) -> Self {
         let nanos = (frames as u128 * 1_000_000_000 / u128::from(sample_rate))
             .min(u128::from(u64::MAX)) as u64;

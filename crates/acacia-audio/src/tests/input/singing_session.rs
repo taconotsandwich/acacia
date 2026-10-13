@@ -220,3 +220,110 @@ fn a_minute_of_recording_and_monitoring_survives_backing_edits_and_interruption(
     drop((session, clip, position, take));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
+
+#[test]
+fn selected_input_channel_is_shared_by_reads_subscribers_recordings_and_monitoring() {
+    let mut session = Session::new();
+    let options = AudioInputOptions {
+        source_channel: Some(1),
+        ..Default::default()
+    };
+    assert_eq!(options.capture_channels(2).unwrap(), 1);
+    assert!(options.capture_channels(1).is_err());
+    assert!(
+        AudioInputOptions {
+            source_channel: Some(64),
+            ..Default::default()
+        }
+        .validate()
+        .is_err()
+    );
+    let mut adapter = crate::input::native::convert::CaptureAdapter::new(
+        crate::AudioPcmFormat {
+            sample_rate: RATE,
+            channels: 2,
+        },
+        crate::AudioPcmFormat {
+            sample_rate: RATE,
+            channels: 1,
+        },
+        options.source_channel,
+        Some(&session.memory),
+    )
+    .unwrap();
+    let mut subscription = session.input.subscribe_pcm(Default::default()).unwrap();
+    assert_eq!(subscription.format().channels, 1);
+    let recording = session
+        .input
+        .start_recording(AudioRecordingOptions {
+            max_frames: BLOCK as u32 * 8,
+        })
+        .unwrap();
+    let monitor = session
+        .input
+        .monitor(
+            &mut session.audio,
+            &AudioInputMonitorOptions {
+                latency_ms: 10,
+                drift: None,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    session.audio.set_pan(monitor, 1.0).unwrap();
+    session.apply_commands();
+    let mut expected = Vec::new();
+    for block in 0..8 {
+        let start = block * BLOCK;
+        let input: Vec<_> = (start..start + BLOCK)
+            .flat_map(|frame| [1.0, microphone(frame)])
+            .collect();
+        adapter.push(
+            &input,
+            super::super::timestamp::CaptureTimestamp {
+                host_time_nanos: start as u64 * 1_000_000_000 / u64::from(RATE),
+                callback_delay_nanos: 0,
+                source: AudioTimestampSource::Host,
+            },
+            |selected, time| session.writer.write_at(selected, time),
+        );
+        let mut read = [0.0; BLOCK];
+        let span = session.input.read(&mut read).unwrap();
+        assert_eq!(span.frames, BLOCK);
+        assert_eq!(span.source_frame, start as u64);
+        let mut observed = [0.0; BLOCK];
+        let subscribed = subscription.read(&mut observed).unwrap();
+        assert_eq!(subscribed.frames, BLOCK);
+        assert_eq!(subscribed.source_frame, span.source_frame);
+        assert_eq!(observed, read);
+        assert!(
+            read.iter()
+                .enumerate()
+                .all(|(offset, sample)| *sample == microphone(start + offset))
+        );
+        expected.extend_from_slice(&read);
+        let mut output = [0.0; BLOCK * 2];
+        session.mixer.render(&mut output, BLOCK, 2, RATE);
+        session.audio.clock_handle().advance(BLOCK as u64);
+        if block > 4 {
+            assert!(
+                output
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .enumerate()
+                    .all(|(offset, frame)| {
+                        (frame[1] - microphone(start - BLOCK + offset)).abs() < 1e-6
+                            && frame[0].abs() < 1e-6
+                    })
+            );
+        }
+    }
+    let take = recording.finish();
+    assert_eq!(take.clip.channels, 1);
+    assert_eq!(take.status.frames, expected.len() as u64);
+    let AudioClipData::Buffer(samples) = take.clip.data else {
+        panic!("buffered recording")
+    };
+    assert_eq!(samples.as_ref(), expected);
+}

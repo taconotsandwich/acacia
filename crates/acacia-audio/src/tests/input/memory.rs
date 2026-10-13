@@ -158,6 +158,7 @@ fn input_open_rejects_unknown_and_released_memory_without_writing_a_session() {
                 std::ptr::null(),
                 0,
                 1,
+                -1,
                 48_000,
                 500,
                 0,

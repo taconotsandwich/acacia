@@ -27,6 +27,32 @@ use crate::ffi::{
 pub(super) const RATE: u32 = 48_000;
 const RING_FRAMES: usize = 4_800;
 
+#[test]
+fn invalid_source_channels_fail_without_touching_the_output_handle() {
+    for channel in [-2, 64, i32::MAX] {
+        let mut session = 77;
+        // SAFETY: a null device with length 0 reads nothing.
+        let status = unsafe {
+            acacia_audio_input_open(
+                0,
+                null(),
+                0,
+                1,
+                channel,
+                0,
+                500,
+                0,
+                0,
+                0,
+                0,
+                Out::from(&mut session),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(session, 77);
+    }
+}
+
 fn read_sentinel() -> FfiAudioPcmRead {
     FfiAudioPcmRead {
         source_frame: 7,
@@ -75,6 +101,7 @@ fn start_with(channels: u16, latency_ms: u32) -> StatusCode {
             null(),
             0,
             channels,
+            -1,
             0,
             latency_ms,
             0,
@@ -98,6 +125,7 @@ fn open_device(device: &[u8], device_len: i32) -> StatusCode {
             device.as_ptr(),
             device_len,
             1,
+            -1,
             0,
             500,
             0,

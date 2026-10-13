@@ -7,10 +7,14 @@ pub struct AudioInputOptions {
     /// The `AudioDeviceInfo::id` of an input device; `None` takes the host
     /// default.
     pub device: Option<String>,
-    /// Channels that `read` delivers; 0 keeps the device's own count (mono
+    /// Channels that `read` delivers; 0 keeps the capture count (mono
     /// on Android and on the web, where the browser mixes the track to the
     /// count asked for).
     pub channels: u16,
+    /// Zero-based device channel to capture as mono before reads, subscriptions,
+    /// recording and monitoring. None retains all capture channels. Opening or
+    /// recovering a device without this channel fails instead of selecting another.
+    pub source_channel: Option<u16>,
     /// Sample rate that `read` delivers; `None` follows the output clock,
     /// which needs no resampling when the device runs at the same rate.
     pub sample_rate: Option<u32>,
@@ -27,6 +31,7 @@ impl Default for AudioInputOptions {
         Self {
             device: None,
             channels: 1,
+            source_channel: None,
             sample_rate: None,
             latency_ms: 500,
             buffer_size: 0,
@@ -57,6 +62,15 @@ impl AudioInputOptions {
                 reason: "must be at most 64",
             });
         }
+        if self
+            .source_channel
+            .is_some_and(|channel| channel >= MAX_CHANNELS)
+        {
+            return Err(AudioError::InvalidParameter {
+                name: "source_channel",
+                reason: "must be below 64",
+            });
+        }
         if self.sample_rate == Some(0) {
             return Err(AudioError::InvalidParameter {
                 name: "sample_rate",
@@ -70,6 +84,17 @@ impl AudioInputOptions {
             });
         }
         Ok(())
+    }
+
+    pub(super) fn capture_channels(&self, device_channels: u16) -> Result<u16, AudioError> {
+        match self.source_channel {
+            Some(channel) if channel >= device_channels => Err(AudioError::InvalidParameter {
+                name: "source_channel",
+                reason: "selected channel is unavailable on the input device",
+            }),
+            Some(_) => Ok(1),
+            None => Ok(device_channels),
+        }
     }
 }
 

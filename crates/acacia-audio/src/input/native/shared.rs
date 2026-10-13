@@ -10,6 +10,7 @@ pub(crate) type Input = Arc<Mutex<Box<dyn FnMut(&[f32], CaptureTimestamp) + Send
 
 pub(crate) struct Destination<'a> {
     pub(crate) format: AudioPcmFormat,
+    pub(crate) source_channel: Option<u16>,
     pub(crate) callback: &'a Input,
     pub(crate) memory: &'a AudioMemory,
 }
@@ -64,7 +65,12 @@ impl CaptureBuffers {
             drop(destination.callback.try_lock());
             sinks.push(Sink {
                 callback: destination.callback.clone(),
-                adapter: CaptureAdapter::new(source, destination.format, Some(destination.memory))?,
+                adapter: CaptureAdapter::new(
+                    source,
+                    destination.format,
+                    destination.source_channel,
+                    Some(destination.memory),
+                )?,
             });
         }
         Ok(Self {
