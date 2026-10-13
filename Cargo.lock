@@ -466,6 +466,7 @@ name = "acacia-cli"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-browser-test-support",
  "acacia-build",
  "acacia-editor-cli",
  "acacia-engine-identity",

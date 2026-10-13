@@ -1,13 +1,11 @@
 use super::{browser, fs, json, output, run, staging, Command, Duration, Path, ProcessGuard};
+use acacia_browser_test_support::{serve_isolated, IsolatedServer};
 use serde_json::Value;
-use std::{ffi::OsString, net::TcpListener, path::PathBuf, time::Instant};
+use std::{ffi::OsString, path::PathBuf, time::Instant};
 
 pub(super) struct Gameplay {
     bundle: PathBuf,
-    init: PathBuf,
-    sockets: PathBuf,
-    port: u16,
-    _server: ProcessGuard,
+    server: IsolatedServer,
     browser_version: String,
     wasm: Vec<String>,
 }
@@ -50,50 +48,10 @@ impl Gameplay {
             wasm.len() >= 2,
             "browser must contain engine and .NET WebAssembly"
         );
-        let git_dir = output(
-            workspace,
-            "git",
-            &["rev-parse", "--path-format=absolute", "--git-common-dir"],
-        );
-        // Unix-domain socket paths are short even when the worktree path is long.
-        let sockets = Path::new(&git_dir)
-            .parent()
-            .unwrap()
-            .join("target/ab")
-            .join(std::process::id().to_string());
-        let init = logs.join("browser-init.js");
-        fs::write(&init, browser::INIT).unwrap();
-        let port = TcpListener::bind(("127.0.0.1", 0))
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
-        let arguments = vec![
-            "serve-web".into(),
-            bundle.clone().into_os_string(),
-            "--port".into(),
-            port.to_string().into(),
-        ];
-        let server = ProcessGuard::spawn_with_args(
-            Path::new(env!("CARGO_BIN_EXE_acacia-dev")),
-            &arguments,
-            workspace,
-            logs,
-            "browser-http",
-            &[],
-        );
-        wait_status(
-            workspace,
-            &format!("http://127.0.0.1:{port}/"),
-            "200",
-            Duration::from_secs(15),
-        );
+        let server = serve_isolated(&bundle);
         Self {
             bundle,
-            init,
-            sockets,
-            port,
-            _server: server,
+            server,
             browser_version,
             wasm,
         }
@@ -114,7 +72,7 @@ impl Gameplay {
             format!("acacia-gameplay-{}-{variant}", std::process::id()),
             &logs,
         );
-        let origin = format!("http://127.0.0.1:{}", self.port);
+        let origin = self.server.url().trim_end_matches('/');
         output(
             workspace,
             engine,
@@ -175,20 +133,10 @@ impl Gameplay {
         );
 
         let url = format!("{origin}/?ticket={endpoint}/ticket&socket=wss://{socket}/acacia");
-        let mut observer = browser::Browser::open(
-            &logs,
-            &self.sockets,
-            "observer",
-            &format!("{url}&observer=true"),
-            &self.init,
-        );
-        let mut primary = browser::Browser::open(
-            &logs,
-            &self.sockets,
-            "primary",
-            &format!("{url}&observer=false"),
-            &self.init,
-        );
+        let mut observer =
+            browser::Browser::open(&logs, "observer", &format!("{url}&observer=true"));
+        let mut primary =
+            browser::Browser::open(&logs, "primary", &format!("{url}&observer=false"));
         let quic = Container::new(engine, format!("{}-quic", server.name), &logs);
         let role = if variant == "rust" {
             "runtime-native-client"
@@ -276,14 +224,6 @@ impl Gameplay {
             "primary": primary_result, "observer": observer_result, "concurrent_quic": true,
             "sigterm_exit": 0,
         })
-    }
-}
-
-impl Drop for Gameplay {
-    fn drop(&mut self) {
-        if self.sockets.exists() {
-            let _ = fs::remove_dir_all(&self.sockets);
-        }
     }
 }
 
