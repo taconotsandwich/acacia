@@ -1,5 +1,10 @@
 # The step catalog crates/acacia-dev/tests/integration/run_steps.rs runs. Steps
 # leave what they did in $RUN_STEPS_STATE.
+#
+# A step that must start its work within a short timeout has sh read its script
+# with [script("sh")]: just runs a shebang recipe by executing the file it has
+# just written, and the first exec of a new file can take seconds on a loaded
+# macOS host.
 
 mod nested "nested/steps.just"
 mod probe
@@ -36,8 +41,8 @@ optional:
 # Outlives its timeout
 [group("slow")]
 [metadata("id=slow.sleep", "timeout=2")]
+[script("sh")]
 sleep:
-    #!/bin/sh
     sleep 60 &
     echo $! > "$RUN_STEPS_STATE/child.pid"
     echo $$ > "$RUN_STEPS_STATE/shell.pid"
@@ -260,8 +265,8 @@ exclusive-last:
 # Outlives its timeout beside a child that outlives TERM
 [group("stubborn")]
 [metadata("id=stubborn.timeout", "timeout=5")]
+[script("sh")]
 stubborn-timeout:
-    #!/bin/sh
     sh stubborn.sh timeout &
     wait
 
