@@ -1,8 +1,9 @@
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, OpenOptions},
     path::{Path, PathBuf},
 };
 
+use acacia_file_lock::FileLock;
 use serde_json::json;
 
 use crate::dev_install::path_entry_exists as entry_exists;
@@ -81,7 +82,7 @@ impl Layout {
         Ok(())
     }
 
-    pub(super) fn lock(&self) -> Result<File, String> {
+    pub(super) fn lock(&self) -> Result<FileLock, String> {
         self.validate()?;
         fs::create_dir_all(self.lock.parent().unwrap())
             .map_err(|err| format!("create application directory: {err}"))?;
@@ -99,13 +100,12 @@ impl Layout {
             .open(&self.lock)
             .map_err(|err| format!("open {}: {err}", self.lock.display()))?;
         regular_file(&self.lock)?;
-        file.try_lock().map_err(|err| {
+        FileLock::try_lock(file).map_err(|err| {
             format!(
                 "another application operation owns {}: {err}",
                 self.lock.display()
             )
-        })?;
-        Ok(file)
+        })
     }
 
     pub(super) fn installed(&self) -> Result<Option<Receipt>, String> {

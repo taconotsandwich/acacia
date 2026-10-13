@@ -54,9 +54,8 @@ pub fn build_runtime_plugins(
             }
         })?;
         let build_lock_path = plugin_cache_dir.join("build.lock");
-        let build_lock = open_build_lock(&plugin.key, &build_lock_path)?;
-        acacia_process_supervisor::lock_file(
-            &build_lock,
+        let _build_lock = acacia_process_supervisor::lock_file(
+            open_build_lock(&plugin.key, &build_lock_path)?,
             &format!("lock native plugin {}", plugin.key),
             None,
             should_cancel,

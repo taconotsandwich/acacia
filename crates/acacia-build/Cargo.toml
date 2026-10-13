@@ -17,6 +17,7 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-core = { path = "../acacia-core" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-import = { path = "../acacia-import" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "lz4", "zstd", "authoring"] }

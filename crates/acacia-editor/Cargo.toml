@@ -208,6 +208,7 @@ libc = "=0.2.189"
 [dev-dependencies]
 acacia-editor-manifest = { path = "../acacia-editor-manifest" }
 acacia-editor-test-support = { path = "../acacia-editor-test-support" }
+acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
 acacia-import-protocol = { path = "../acacia-import-protocol" }
 insta.workspace = true

@@ -22,7 +22,7 @@ pub(crate) fn ensure_wasm_tools(
         .truncate(false)
         .open(&lock_path)
         .map_err(|source| DotnetSdkError::io("open workload install lock", &lock_path, source))?;
-    control.lock(&lock, &lock_path)?;
+    let _lock = control.lock(lock, &lock_path)?;
 
     let marker_path = sdk.root().join(WASM_TOOLS_MARKER);
     let marker = format!(

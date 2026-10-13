@@ -1,5 +1,5 @@
 use std::{
-    fs::{File, OpenOptions},
+    fs::OpenOptions,
     path::Path,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -7,6 +7,8 @@ use std::{
     },
     time::Instant,
 };
+
+use acacia_file_lock::FileLock;
 
 use crate::TestTarget;
 
@@ -16,7 +18,7 @@ pub(super) fn acquire(
     bundle: &str,
     canceled: &Arc<AtomicBool>,
     deadline: Instant,
-) -> Result<File, String> {
+) -> Result<FileLock, String> {
     acquire_in(
         &std::env::temp_dir().join("acacia-test-device-leases"),
         target,
@@ -34,7 +36,7 @@ fn acquire_in(
     bundle: &str,
     canceled: &Arc<AtomicBool>,
     deadline: Instant,
-) -> Result<File, String> {
+) -> Result<FileLock, String> {
     let platform = match target {
         TestTarget::Android => "android",
         TestTarget::IosSimulator => "ios-simulator",
@@ -55,16 +57,15 @@ fn acquire_in(
         .truncate(false)
         .open(root.join(format!("{platform}-{device_key}.lock")))
         .map_err(super::error)?;
+    // Keep the persistent lock file in place. Unlinking it while another
+    // process waits would let a third caller lock a different inode.
     acacia_process_supervisor::lock_file(
-        &file,
+        file,
         &format!("reserve {platform} device {device} for {bundle}"),
         Some(deadline),
         &|| canceled.load(Ordering::Acquire),
     )
-    .map_err(super::error)?;
-    // Keep the persistent lock file in place. Unlinking it while another
-    // process waits would let a third caller lock a different inode.
-    Ok(file)
+    .map_err(super::error)
 }
 
 #[cfg(test)]

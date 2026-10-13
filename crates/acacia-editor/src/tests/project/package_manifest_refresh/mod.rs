@@ -1,5 +1,6 @@
 use super::*;
 
+use acacia_file_lock::{FileLock, TryLockError};
 use std::fs::File;
 
 #[path = "recovery_boundaries.rs"]
@@ -98,23 +99,22 @@ pub(super) fn assert_writer_lease_is_held(project: &Path) -> File {
         .write(true)
         .open(&lock_path)
         .expect("open writer lock probe");
-    match probe.try_lock() {
-        Err(std::fs::TryLockError::WouldBlock) => {}
-        Err(std::fs::TryLockError::Error(error)) => {
+    match FileLock::try_lock(probe) {
+        Err(TryLockError::WouldBlock(probe)) => probe,
+        Err(TryLockError::Error(error)) => {
             panic!("writer lock probe failed: {error}")
         }
-        Ok(()) => panic!("writer lock probe unexpectedly acquired the retained lease"),
+        Ok(_) => panic!("writer lock probe unexpectedly acquired the retained lease"),
     }
-    probe
 }
 
-fn assert_writer_lease_is_released(probe: &File) {
-    match probe.try_lock() {
-        Ok(()) => File::unlock(probe).expect("release writer lock probe"),
-        Err(std::fs::TryLockError::WouldBlock) => {
+fn assert_writer_lease_is_released(probe: File) {
+    match FileLock::try_lock(probe) {
+        Ok(probe) => drop(probe),
+        Err(TryLockError::WouldBlock(_)) => {
             panic!("writer lock remained held after recovery")
         }
-        Err(std::fs::TryLockError::Error(error)) => {
+        Err(TryLockError::Error(error)) => {
             panic!("writer lock release probe failed: {error}")
         }
     }
@@ -266,7 +266,7 @@ fn failed_rollback_retains_both_leases_until_retry_completes() {
         drop(pending);
         panic!("recovery retry failed: {message}");
     }
-    assert_writer_lease_is_released(&writer_probe);
+    assert_writer_lease_is_released(writer_probe);
     assert_eq!(
         ProjectImportStore::open(project.path())
             .expect("restored store after retry")
@@ -312,7 +312,7 @@ fn failed_committed_retirement_blocks_writers_until_retry() {
         drop(pending);
         panic!("committed cleanup retry failed: {message}");
     }
-    assert_writer_lease_is_released(&writer_probe);
+    assert_writer_lease_is_released(writer_probe);
     assert_eq!(
         ProjectImportStore::open(project.path())
             .expect("candidate store after retry")
@@ -433,12 +433,14 @@ fn live_project_fence_blocks_recovery_and_a_second_refresh() {
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
     drop(refresh);
-    let writer_lease = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(project.path().join("caches/imports/.writer.lock"))
-        .expect("open writer lock directly");
-    writer_lease.try_lock().expect("hold writer lock directly");
+    let writer_lease = FileLock::try_lock(
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(project.path().join("caches/imports/.writer.lock"))
+            .expect("open writer lock directly"),
+    )
+    .expect("hold writer lock directly");
 
     let recovery_error = recover_interrupted_package_refresh(project.path())
         .expect_err("live refresh must not be recovered");
@@ -451,7 +453,6 @@ fn live_project_fence_blocks_recovery_and_a_second_refresh() {
     assert!(second_error.contains("active project fence"));
     assert!(journal_directory(project.path()).is_dir());
 
-    File::unlock(&writer_lease).expect("release writer lock directly");
     drop(writer_lease);
     recover_interrupted_package_refresh(project.path()).expect("recover after lease release");
     assert_eq!(

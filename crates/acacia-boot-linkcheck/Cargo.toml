@@ -19,6 +19,7 @@ acacia-boot = { path = "../acacia-boot", default-features = false }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin"] }
 
 [dev-dependencies]
+acacia-file-lock = { path = "../acacia-file-lock" }
 tempfile.workspace = true
 wait-timeout = "=0.2.1"
 

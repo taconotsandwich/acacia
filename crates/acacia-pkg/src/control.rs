@@ -9,6 +9,8 @@ use std::{
     time::Instant,
 };
 
+use acacia_file_lock::FileLock;
+
 use crate::error::PkgError;
 
 /// One operation budget shared by package resolution, installation and publication.
@@ -44,7 +46,7 @@ impl PackageControl {
         )?)
     }
 
-    pub(crate) fn lock(&self, path: &Path) -> Result<File, PkgError> {
+    pub(crate) fn lock(&self, path: &Path) -> Result<FileLock, PkgError> {
         self.check()?;
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -55,12 +57,11 @@ impl PackageControl {
             .read(true)
             .write(true)
             .open(path)?;
-        acacia_process_supervisor::lock_file(
-            &file,
+        Ok(acacia_process_supervisor::lock_file(
+            file,
             "lock package installation",
             self.deadline,
             &|| self.canceled(),
-        )?;
-        Ok(file)
+        )?)
     }
 }

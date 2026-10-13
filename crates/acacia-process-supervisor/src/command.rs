@@ -1,9 +1,12 @@
 use std::{
     fmt,
+    fs::File,
     process::{Child, Command, Output},
     thread,
     time::{Duration, Instant},
 };
+
+use acacia_file_lock::{FileLock, TryLockError};
 
 use crate::{
     abort_attached_child, bounded_containment_empty, display_output, BoundedPipeCapture,
@@ -26,17 +29,20 @@ pub fn check_cancellation(
 
 /// Acquire a build/publication lock within the same budget as its subprocesses.
 pub fn lock_file(
-    file: &std::fs::File,
+    mut file: File,
     description: &str,
     deadline: Option<Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
-) -> Result<(), ProcessRunError> {
+) -> Result<FileLock, ProcessRunError> {
     loop {
         check_cancellation(description, deadline, should_cancel)?;
-        match file.try_lock() {
-            Ok(()) => return Ok(()),
-            Err(std::fs::TryLockError::WouldBlock) => thread::sleep(POLL_INTERVAL),
-            Err(std::fs::TryLockError::Error(error)) => {
+        match FileLock::try_lock(file) {
+            Ok(lock) => return Ok(lock),
+            Err(TryLockError::WouldBlock(waiting)) => {
+                file = waiting;
+                thread::sleep(POLL_INTERVAL);
+            }
+            Err(TryLockError::Error(error)) => {
                 return Err(failure(
                     ProcessRunErrorKind::Wait,
                     &format!("{description}: {error}"),

@@ -1,10 +1,11 @@
 use std::{
-    fs::{File, Metadata, OpenOptions, TryLockError},
+    fs::{File, Metadata, OpenOptions},
     io::{Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
 };
 
 use acacia_asset::{hash_bytes, hash_file, Sha256Digest};
+use acacia_file_lock::{FileLock, TryLockError};
 
 use super::{existing_targets_error, CliError};
 
@@ -14,7 +15,7 @@ use super::{existing_targets_error, CliError};
 pub(crate) struct InjectedTargets {
     pub(crate) path: Option<PathBuf>,
     digest: Option<Sha256Digest>,
-    lease: Option<File>,
+    _lease: Option<FileLock>,
 }
 
 impl InjectedTargets {
@@ -22,7 +23,7 @@ impl InjectedTargets {
         Self {
             path: None,
             digest: None,
-            lease: None,
+            _lease: None,
         }
     }
 
@@ -42,20 +43,19 @@ impl InjectedTargets {
             )));
         }
         let lease_path = state.join("managed-targets.lock");
-        let mut lease = open_lease(&lease_path)?;
-        match lease.try_lock() {
-            Ok(()) => {}
-            Err(TryLockError::WouldBlock) => {
+        let lease = match FileLock::try_lock(open_lease(&lease_path)?) {
+            Ok(lease) => lease,
+            Err(TryLockError::WouldBlock(_)) => {
                 return Err(CliError::Other(format!(
                     "another Acacia script build owns {}",
                     path.display()
                 )))
             }
             Err(TryLockError::Error(error)) => return Err(error.into()),
-        }
-        validate_lease(&state, &state_identity, &lease_path, &lease)?;
+        };
+        validate_lease(&state, &state_identity, &lease_path, lease.file())?;
         let mut receipt = String::new();
-        lease.read_to_string(&mut receipt)?;
+        lease.file().read_to_string(&mut receipt)?;
         match std::fs::symlink_metadata(&path) {
             Ok(metadata) => {
                 if !metadata.file_type().is_file() || hash_file(&path)?.as_str() != receipt {
@@ -71,11 +71,11 @@ impl InjectedTargets {
         let mut staged = tempfile::NamedTempFile::new_in(parent)?;
         staged.write_all(body)?;
         staged.as_file().sync_all()?;
-        validate_lease(&state, &state_identity, &lease_path, &lease)?;
-        lease.seek(SeekFrom::Start(0))?;
-        lease.set_len(0)?;
-        lease.write_all(digest.as_str().as_bytes())?;
-        lease.sync_all()?;
+        validate_lease(&state, &state_identity, &lease_path, lease.file())?;
+        lease.file().seek(SeekFrom::Start(0))?;
+        lease.file().set_len(0)?;
+        lease.file().write_all(digest.as_str().as_bytes())?;
+        lease.file().sync_all()?;
         staged.persist_noclobber(&path).map_err(|error| {
             if error.error.kind() == std::io::ErrorKind::AlreadyExists {
                 existing_targets_error(&path)
@@ -86,7 +86,7 @@ impl InjectedTargets {
         Ok(Self {
             path: Some(path),
             digest: Some(digest),
-            lease: Some(lease),
+            _lease: Some(lease),
         })
     }
 
@@ -102,16 +102,6 @@ impl InjectedTargets {
             std::fs::remove_file(path)?;
         }
         Ok(())
-    }
-}
-
-impl Drop for InjectedTargets {
-    fn drop(&mut self) {
-        // Closing the lease alone keeps it locked while a child that another
-        // thread is spawning still shares the descriptor before its exec.
-        if let Some(lease) = &self.lease {
-            let _ = lease.unlock();
-        }
     }
 }
 

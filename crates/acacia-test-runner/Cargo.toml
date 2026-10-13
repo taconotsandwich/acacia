@@ -12,6 +12,7 @@ build = ["dep:acacia-build", "dep:acacia-project"]
 acacia-build = { path = "../acacia-build", optional = true }
 acacia-project = { path = "../acacia-project", optional = true }
 acacia-chrome-for-testing = { path = "../acacia-chrome-for-testing" }
+acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 uuid.workspace = true
 tempfile.workspace = true

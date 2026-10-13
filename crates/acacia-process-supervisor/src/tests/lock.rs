@@ -9,6 +9,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use acacia_file_lock::FileLock;
+
 use super::{check_cancellation, lock_file, run_captured, ProcessRunErrorKind};
 
 fn open(path: &Path) -> File {
@@ -52,9 +54,8 @@ fn a_cross_process_lock_wait_uses_the_same_cancel_and_deadline_contract_as_comma
             assert!(Instant::now() < ready_deadline, "lock holder did not start");
             std::thread::sleep(Duration::from_millis(10));
         }
-        let file = open(&path);
         let failure = lock_file(
-            &file,
+            open(&path),
             "publish image",
             Some(Instant::now() + Duration::from_millis(50)),
             &|| false,
@@ -64,7 +65,7 @@ fn a_cross_process_lock_wait_uses_the_same_cancel_and_deadline_contract_as_comma
         assert!(failure.cleanup_complete);
         assert!(failure.stdout.is_empty() && failure.stderr.is_empty());
         let cancellation_deadline = Instant::now() + Duration::from_millis(50);
-        let failure = lock_file(&file, "publish image", None, &|| {
+        let failure = lock_file(open(&path), "publish image", None, &|| {
             Instant::now() >= cancellation_deadline
         })
         .unwrap_err();
@@ -74,8 +75,8 @@ fn a_cross_process_lock_wait_uses_the_same_cancel_and_deadline_contract_as_comma
         let failure = child.join().unwrap().unwrap_err();
         assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
         assert!(failure.cleanup_complete, "{failure}");
-        lock_file(
-            &file,
+        let _lock = lock_file(
+            open(&path),
             "publish after cleanup",
             Some(Instant::now() + Duration::from_secs(1)),
             &|| false,
@@ -89,8 +90,7 @@ fn a_cross_process_lock_wait_uses_the_same_cancel_and_deadline_contract_as_comma
 fn a_released_lock_can_be_acquired_by_an_existing_waiter_without_reopening_it() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("build.lock");
-    let held = open(&path);
-    held.lock().unwrap();
+    let held = FileLock::lock(open(&path)).unwrap();
     let ready = Arc::new(AtomicBool::new(false));
     let entered = Arc::clone(&ready);
     std::thread::scope(|scope| {
@@ -98,13 +98,12 @@ fn a_released_lock_can_be_acquired_by_an_existing_waiter_without_reopening_it() 
             let file = open(&path);
             entered.store(true, Ordering::Release);
             lock_file(
-                &file,
+                file,
                 "waiting build",
                 Some(Instant::now() + Duration::from_secs(2)),
                 &|| false,
             )
-            .unwrap();
-            file
+            .unwrap()
         });
         let deadline = Instant::now() + Duration::from_secs(1);
         while !ready.load(Ordering::Acquire) {
@@ -119,12 +118,11 @@ fn a_released_lock_can_be_acquired_by_an_existing_waiter_without_reopening_it() 
 #[test]
 fn cancellation_is_classified_before_an_available_lock_or_expired_deadline() {
     let file = tempfile::tempfile().unwrap();
-    let failure = lock_file(&file, "canceled build", Some(Instant::now()), &|| true).unwrap_err();
+    let failure = lock_file(file, "canceled build", Some(Instant::now()), &|| true).unwrap_err();
     assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
     let failure = check_cancellation("expired build", Some(Instant::now()), &|| false).unwrap_err();
     assert_eq!(failure.kind, ProcessRunErrorKind::Deadline);
     check_cancellation("ordinary build", None, &|| false).unwrap();
-    file.try_lock().unwrap();
 }
 
 #[test]
@@ -132,9 +130,8 @@ fn cancellation_is_classified_before_an_available_lock_or_expired_deadline() {
 fn lock_holder() {
     use std::io::Write;
     let path = std::env::var_os("ACACIA_TEST_BUILD_LOCK").expect("parent supplies lock");
-    let mut file = open(Path::new(&path));
-    file.lock().unwrap();
-    file.write_all(b"holder data").unwrap();
+    let lock = FileLock::lock(open(Path::new(&path))).unwrap();
+    lock.file().write_all(b"holder data").unwrap();
     std::fs::write(
         std::env::var_os("ACACIA_TEST_BUILD_LOCK_READY").unwrap(),
         b"ready",

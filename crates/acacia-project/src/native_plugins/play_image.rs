@@ -109,7 +109,7 @@ pub struct ProjectImageBuildOptions<'a> {
 
 /// The generated crate and output paths shared by editor and build commands.
 pub struct ProjectImageBuild {
-    _lock: std::fs::File,
+    _lock: acacia_file_lock::FileLock,
     mode: ScriptImageMode,
     engine_root: PathBuf,
     engine_identity: EngineBuildIdentity,
@@ -154,8 +154,8 @@ impl ProjectImageBuild {
         std::fs::create_dir_all(&source).map_err(|error| error.to_string())?;
         let lock = super::open_build_lock("project-play", &root.join("build.lock"))
             .map_err(|error| error.to_string())?;
-        acacia_process_supervisor::lock_file(
-            &lock,
+        let lock = acacia_process_supervisor::lock_file(
+            lock,
             "lock project Play build",
             deadline,
             should_cancel,

@@ -1,6 +1,6 @@
 use std::{
     collections::HashSet,
-    fs::{File, OpenOptions},
+    fs::OpenOptions,
     path::{Path, PathBuf},
 };
 
@@ -8,6 +8,7 @@ use acacia_engine_packages::{
     runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
     ResolvedEnginePackages,
 };
+use acacia_file_lock::FileLock;
 use acacia_project::manifest::{BuildFeaturesSection, TracingLevel};
 
 use crate::platform::{BuildProfile, TargetPlatform};
@@ -281,7 +282,7 @@ fn host_rust_target_environment() -> &'static str {
 pub(super) fn acquire_host_runtime_build_lock(
     target_dir: &Path,
     profile_dir: &str,
-) -> Result<File, CliError> {
+) -> Result<FileLock, CliError> {
     let lock_path = target_dir.join(format!(".acacia-runtime-{profile_dir}.lock"));
     let lock_file = OpenOptions::new()
         .create(true)
@@ -289,13 +290,12 @@ pub(super) fn acquire_host_runtime_build_lock(
         .read(true)
         .write(true)
         .open(&lock_path)?;
-    lock_file.lock().map_err(|error| {
+    FileLock::lock(lock_file).map_err(|error| {
         CliError::Other(format!(
             "failed to lock host runtime build at {}: {error}",
             lock_path.display()
         ))
-    })?;
-    Ok(lock_file)
+    })
 }
 
 pub(super) fn snapshot_host_runtime_artifact(

@@ -7,6 +7,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use acacia_file_lock::FileLock;
+
 use super::{fixture_resolved, install, seed_complete_install, DotnetSdkError};
 use crate::DotnetSdkControl;
 
@@ -15,13 +17,15 @@ fn sdk_install_lock_obeys_the_callers_deadline_without_touching_the_cache() {
     let directory = tempfile::tempdir().unwrap();
     let manifest = fixture_resolved();
     let (root, _) = seed_complete_install(directory.path(), &manifest, "10.0.401");
-    let lock = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(root.parent().unwrap().join("install.lock"))
-        .unwrap();
-    lock.lock().unwrap();
+    let _lock = FileLock::lock(
+        OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(root.parent().unwrap().join("install.lock"))
+            .unwrap(),
+    )
+    .unwrap();
     let start = Instant::now();
     let error = install::ensure(
         directory.path(),
@@ -88,13 +92,15 @@ fn workload_lock_can_be_canceled_before_starting_an_installer() {
     let manifest = fixture_resolved();
     let (root, _) = seed_complete_install(directory.path(), &manifest, "10.0.401");
     let sdk = install::ensure(directory.path(), manifest, &Default::default()).unwrap();
-    let lock = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(root.parent().unwrap().join("install.lock"))
-        .unwrap();
-    lock.lock().unwrap();
+    let _lock = FileLock::lock(
+        OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(root.parent().unwrap().join("install.lock"))
+            .unwrap(),
+    )
+    .unwrap();
     let error = sdk
         .ensure_wasm_tools(&DotnetSdkControl {
             deadline: None,

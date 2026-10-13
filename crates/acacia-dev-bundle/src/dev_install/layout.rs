@@ -4,6 +4,8 @@ use std::{
     path::PathBuf,
 };
 
+use acacia_file_lock::FileLock;
+
 use super::{
     bundle_id::BundleId, canonicalize_available_path, validate_managed_directory,
     validate_metadata_entry, validate_stable_prefix,
@@ -81,13 +83,7 @@ pub(super) struct SlotLocations {
 
 #[derive(Debug)]
 pub(super) struct NamedBundleLock {
-    file: fs::File,
-}
-
-impl Drop for NamedBundleLock {
-    fn drop(&mut self) {
-        let _ = self.file.unlock();
-    }
+    _lock: FileLock,
 }
 
 impl NamedBundleLock {
@@ -133,13 +129,13 @@ impl NamedBundleLock {
                 layout.lock_path.display()
             ));
         }
-        file.try_lock().map_err(|err| {
+        let lock = FileLock::try_lock(file).map_err(|err| {
             format!(
                 "another development bundle operation owns {}: {err}",
                 layout.lock_path.display()
             )
         })?;
-        Ok(Self { file })
+        Ok(Self { _lock: lock })
     }
 }
 

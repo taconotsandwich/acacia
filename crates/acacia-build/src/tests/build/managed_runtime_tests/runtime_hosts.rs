@@ -298,9 +298,11 @@ fn host_runtime_build_lock_covers_the_shared_profile_artifact() {
         .open(dir.path().join(".acacia-runtime-debug.lock"))
         .unwrap();
 
-    assert!(second.try_lock().is_err());
+    let Err(TryLockError::WouldBlock(second)) = FileLock::try_lock(second) else {
+        panic!("the first build must hold the lock");
+    };
     drop(first);
-    second.try_lock().unwrap();
+    FileLock::try_lock(second).unwrap();
 }
 
 #[test]

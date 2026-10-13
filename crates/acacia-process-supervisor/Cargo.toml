@@ -5,6 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
+acacia-file-lock = { path = "../acacia-file-lock" }
 serde.workspace = true
 
 [target.'cfg(unix)'.dependencies]
