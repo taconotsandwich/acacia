@@ -9,11 +9,17 @@ const observer = "globalThis.outputAcceptance";
 const context = `${api}.outputContext()`;
 const read = `${api}.read()`;
 
-async function stopAndCheck(): Promise<void> {
+async function stopAndCheck(scenario: string): Promise<void> {
+  console.log(`Stopping output after ${scenario}`);
+  const wasClosed = await browser.evaluate(`${context}.state === 'closed'`);
+  const observed = `${observer}.worklets.filter(entry => entry.node.context === ${context})`;
   await browser.evaluate(`${api}.end()`);
   await browser.waitFor(`${context}.state === 'closed'`);
   if (worklet) {
-    await browser.waitFor(`${observer}.worklets.every(entry => entry.messages.includes('stopped'))`);
+    await browser.waitFor(`${observed}.every(entry => entry.portClosed)`);
+    if (!wasClosed) {
+      await browser.waitFor(`${observed}.every(entry => entry.messages.includes('stopped'))`);
+    }
   }
   const after = await browser.evaluate(`${context}.currentTime`);
   await browser.run(["wait", "150"]);
@@ -41,7 +47,7 @@ try {
   assert.equal((await browser.read()).clockSamples, paused.clockSamples);
   await browser.evaluate(`${api}.resumeOutput()`);
   await browser.waitFor(`${read}.clockSamples > ${number(paused.clockSamples)}`);
-  await stopAndCheck();
+  await stopAndCheck("playback");
 
   // Repeat shutdown while suspended and after the host has closed the context.
   for (const action of ["suspend", "close"]) {
@@ -49,7 +55,7 @@ try {
     await browser.run(["click", "#stop"]);
     await browser.waitFor(`${read}.clockSamples > 2048`);
     await browser.evaluate(`${context}.${action}()`);
-    await stopAndCheck();
+    await stopAndCheck(action);
   }
 
   if (worklet) {

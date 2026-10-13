@@ -199,7 +199,8 @@ try {
   await browser.evaluate(`${api}.end()`);
   await browser.waitFor(`${api}.contexts().every(context => context.state === 'closed')`);
   if (worklet) {
-    await browser.waitFor(`${observer}.worklets.every(entry => entry.messages.includes('stopped'))`);
+    await browser.waitFor(`${observer}.worklets.every(entry => entry.portClosed)`);
+    await browser.waitFor(`${observer}.worklets.at(-1).messages.includes('stopped')`);
     await retiredWorkerFailure(browser);
   }
   assert.deepEqual(await browser.pageErrors(), []);

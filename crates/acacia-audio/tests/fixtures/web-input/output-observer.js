@@ -9,7 +9,9 @@ globalThis.AudioWorkletNode = class extends NativeWorkletNode {
   constructor(context, name, options) {
     super(context, name, options);
     if (name === 'acacia-output') {
-      const entry = { node: this, messages: [] };
+      const entry = { node: this, messages: [], portClosed: false };
+      const close = this.port.close.bind(this.port);
+      this.port.close = () => { entry.portClosed = true; close(); };
       worklets.push(entry);
       this.port.addEventListener('message', event => entry.messages.push(event.data));
       this.port.start();

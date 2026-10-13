@@ -98,6 +98,23 @@ export function open_audio_worklet(context, url, module, memory, address, channe
             URL.revokeObjectURL(workletUrl);
         }
     })();
+    async function waitForStop() {
+        // A closed context has already stopped its rendering thread. It may
+        // discard worklet messages, including our stop acknowledgement.
+        if (context.state === "closed") return;
+        /** @type {() => void} */
+        let acknowledgeClose;
+        const closed = new Promise(resolve => { acknowledgeClose = resolve; });
+        const onStateChange = () => {
+            if (context.state === "closed") acknowledgeClose();
+        };
+        context.addEventListener("statechange", onStateChange);
+        try {
+            await Promise.race([stopped, closed]);
+        } finally {
+            context.removeEventListener("statechange", onStateChange);
+        }
+    }
     /** @param {unknown} [error] */
     function finish(error) {
         if (closing) return;
@@ -110,7 +127,7 @@ export function open_audio_worklet(context, url, module, memory, address, channe
                 // Once initialized, the port remains usable even after a
                 // process exception. Wait for its last callback in that case
                 // too. A failed constructor never borrowed the PCM callback.
-                if (!constructorFailed) await stopped;
+                if (!constructorFailed) await waitForStop();
                 node.disconnect();
                 node.port.close();
                 node.onprocessorerror = null;
