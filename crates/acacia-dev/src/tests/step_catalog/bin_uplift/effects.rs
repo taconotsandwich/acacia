@@ -159,17 +159,25 @@ impl Reader<'_> {
         for name in &step.unset {
             env.insert(name.clone(), None);
         }
-        let mut lines = step.lines.clone();
-        // The step runner runs a step's probes in the step's own slot.
-        for kind in step.probe.iter().flat_map(|probe| probe.split(',')) {
-            lines.push(vec!["just".to_owned(), format!("probe::{kind}")]);
-        }
         let mut effects = Effects::default();
-        for words in lines {
+        for words in &step.lines {
             self.command(
                 &Command {
                     env: env.clone(),
-                    words,
+                    words: words.clone(),
+                },
+                &mut effects,
+                0,
+            );
+        }
+        // The step runner runs a step's probes in the step's own slot, but
+        // with its own environment: a probe runs once a run, and its result
+        // serves every step that names it.
+        for kind in step.probe.iter().flat_map(|probe| probe.split(',')) {
+            self.command(
+                &Command {
+                    env: Env::new(),
+                    words: vec!["just".to_owned(), format!("probe::{kind}")],
                 },
                 &mut effects,
                 0,

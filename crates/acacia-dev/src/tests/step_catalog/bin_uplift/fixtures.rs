@@ -449,6 +449,37 @@ fn a_variable_that_changes_the_build_makes_another_bin() {
 }
 
 #[test]
+fn a_probe_builds_without_the_steps_environment() {
+    let fixture = fixture("", "fn main() {}", &[], None);
+    let probe = json!({ "recipes": { "tool": recipe(json!([]), &["cargo run -p fixture"]) }, "modules": {} });
+    let dump = serde_json::from_value::<crate::step_catalog::dump::Dump>(
+        json!({ "modules": { "probe": probe }, "recipes": {} }),
+    )
+    .unwrap();
+    let mut probed = step("probed", LINUX, &["true"]);
+    probed.probe = Some("tool".to_owned());
+    probed.env.insert(
+        "CARGO_INCREMENTAL".to_owned(),
+        crate::step_catalog::EnvValue::Literal("0".to_owned()),
+    );
+    let steps = [
+        step("run", LINUX, &["cargo", "run", "-p", "fixture"]),
+        probed,
+    ];
+    let reader = Reader {
+        dump: Some(&dump),
+        ..fixture.reader()
+    };
+    let effects = steps
+        .iter()
+        .map(|step| reader.step(step))
+        .collect::<Vec<_>>();
+    assert!(effects[1].errors.is_empty(), "{:?}", effects[1].errors);
+    assert!(!effects[1].uses.is_empty(), "the probe runs the tool");
+    assert_eq!(findings(&steps, &effects, true), Vec::<String>::new());
+}
+
+#[test]
 fn a_step_that_builds_a_bin_two_ways_may_run_either() {
     let fixture = fixture(
         "",
