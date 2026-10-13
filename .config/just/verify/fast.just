@@ -48,8 +48,9 @@ fast-editor-clippy:
 
 # dev runner unit tests
 [group("fast"), group("general")]
-[metadata("id=fast.dev-tests", "timeout=1200", "host=unix-desktop", "kind=libtest")]
+[metadata("id=fast.dev-tests", "timeout=1200", "host=unix-desktop", "resource=acacia-dev-test-bin", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev
 
@@ -226,7 +227,7 @@ fast-managed-package-contract:
 
 # C# Editor tests
 [group("fast"), group("general")]
-[metadata("id=fast.dotnet-editor-tests", "timeout=900", "host=unix-desktop", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=fast.dotnet-editor-tests", "timeout=900", "host=unix-desktop", "resource=dotnet-output,acacia-cli-bin", "kind=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]
@@ -256,7 +257,7 @@ fast-dotnet-weaver-tests: fast-dotnet-tool-restore
 
 # generated FFI binding consistency
 [group("fast"), group("general")]
-[metadata("id=fast.bindgen-consistency", "timeout=1200", "host=unix-desktop")]
+[metadata("id=fast.bindgen-consistency", "timeout=1200", "host=unix-desktop", "resource=acacia-bindgen-bin")]
 fast-bindgen-consistency:
     cargo run -p acacia-bindgen -- --check
 

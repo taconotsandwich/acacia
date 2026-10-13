@@ -134,6 +134,18 @@ impl CargoInventory {
         Ok(roots)
     }
 
+    /// The workspace's member packages, as Cargo metadata describes them.
+    #[cfg(test)]
+    pub(crate) fn workspace_members(root: &Path) -> Result<Vec<Package>, String> {
+        let metadata = workspace_metadata(root)?;
+        let members = metadata.workspace_members;
+        Ok(metadata
+            .packages
+            .into_iter()
+            .filter(|package| members.contains(&package.id))
+            .collect())
+    }
+
     fn insert_package(
         &mut self,
         package: &Package,

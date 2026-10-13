@@ -78,3 +78,31 @@ fn executable_publication_rejects_empty_sources() {
 
     assert!(publish_executable("fixture", &source, &directory.path().join("destination")).is_err());
 }
+
+#[test]
+fn executable_publication_never_leaves_the_destination_missing() {
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("source");
+    let destination = directory.path().join("destination");
+    fs::write(&source, b"fixture executable").unwrap();
+    publish_executable("fixture", &source, &destination).unwrap();
+    let done = std::sync::atomic::AtomicBool::new(false);
+    let missing = std::thread::scope(|scope| {
+        let watcher = scope.spawn(|| {
+            let mut missing = 0;
+            while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                missing += usize::from(fs::symlink_metadata(&destination).is_err());
+            }
+            missing
+        });
+        for _ in 0..200 {
+            publish_executable("fixture", &source, &destination).unwrap();
+        }
+        done.store(true, std::sync::atomic::Ordering::Relaxed);
+        watcher.join().unwrap()
+    });
+    assert_eq!(
+        missing, 0,
+        "a reader beside the publisher found no executable"
+    );
+}

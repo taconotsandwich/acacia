@@ -2,6 +2,8 @@
 //! the one tool line, and an optional line that checks what the tool wrote.
 
 pub(super) struct Body {
+    /// Every line, one word per entry.
+    pub(super) lines: Vec<Vec<String>>,
     /// The names `env -u` removes from the tool's environment.
     pub(super) unset: Vec<String>,
     pub(super) command: Vec<String>,
@@ -26,10 +28,11 @@ pub(super) fn split(what: &str, lines: &[&str]) -> Result<Body, String> {
     if lines.is_empty() || lines.len() > 3 {
         return Err(format!("{what}: a step body has one to three lines"));
     }
-    let mut lines = lines
+    let all = lines
         .iter()
         .map(|line| words(what, line))
         .collect::<Result<Vec<_>, _>>()?;
+    let mut lines = all.clone();
     if lines.len() > 1 && has_prefix(&lines[0], &["rm", "-f"]) {
         lines.remove(0);
     }
@@ -59,6 +62,7 @@ pub(super) fn split(what: &str, lines: &[&str]) -> Result<Body, String> {
             "{what}: `{program}`: a step sets its environment with env attributes and only unsets names with `env -u`"
         )),
         Some(_) => Ok(Body {
+            lines: all,
             unset,
             command: unwrap_feature_check(tool).to_vec(),
         }),

@@ -1,6 +1,6 @@
 # video playback core tests
 [group("general")]
-[metadata("id=video.playback-core", "timeout=900", "kind=libtest")]
+[metadata("id=video.playback-core", "timeout=900", "resource=acacia-video-fixtures-bin", "kind=libtest")]
 video-playback-core:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-video
 

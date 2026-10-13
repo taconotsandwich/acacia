@@ -1,0 +1,268 @@
+//! The workspace as one program: every member target's items, read from the
+//! root file Cargo metadata names for it, and the member libraries each target
+//! can name. Build scripts run while Cargo builds, never under a step's tests,
+//! so only the variables they watch are kept.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use cargo_metadata::{DependencyKind, TargetKind};
+
+use super::program::{Crate, Program};
+use super::source;
+use crate::cargo_inventory::CargoInventory;
+
+pub(super) struct Workspace {
+    pub(super) program: Program,
+    /// Each member bin's package, by bin name.
+    pub(super) bins: BTreeMap<String, String>,
+    /// Each member package, by name.
+    pub(super) members: BTreeMap<String, Member>,
+    /// The variables whose value Cargo builds into a member: those a build
+    /// script watches and those `env!` or `option_env!` reads.
+    pub(super) watched: BTreeSet<String>,
+}
+
+/// A member package: its manifest, relative to the root, its bins, and the
+/// one `cargo run` picks when it names none.
+#[derive(Debug, Default)]
+pub(super) struct Member {
+    pub(super) manifest: String,
+    pub(super) bins: Vec<String>,
+    pub(super) default_run: Option<String>,
+}
+
+fn library(kinds: &[TargetKind]) -> bool {
+    kinds.iter().any(|kind| {
+        matches!(
+            kind,
+            TargetKind::Lib
+                | TargetKind::RLib
+                | TargetKind::DyLib
+                | TargetKind::CDyLib
+                | TargetKind::StaticLib
+                | TargetKind::ProcMacro
+        )
+    })
+}
+
+/// Each file's items, parsed on every core: the workspace's sources take
+/// most of the guard's time.
+fn units(files: &[&Path]) -> Result<Vec<source::Unit>, String> {
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let chunk = files.len().div_ceil(threads).max(1);
+    std::thread::scope(|scope| {
+        let workers = files
+            .chunks(chunk)
+            .map(|files| {
+                scope.spawn(move || {
+                    files
+                        .iter()
+                        .map(|file| source::unit(file))
+                        .collect::<Result<Vec<_>, _>>()
+                })
+            })
+            .collect::<Vec<_>>();
+        let mut units = Vec::new();
+        for worker in workers {
+            units.extend(
+                worker
+                    .join()
+                    .map_err(|_| "a parsing thread panicked".to_owned())??,
+            );
+        }
+        Ok(units)
+    })
+}
+
+impl Workspace {
+    pub(super) fn load(root: &Path) -> Result<Workspace, String> {
+        let packages = CargoInventory::workspace_members(root)?;
+        let mut members = BTreeMap::new();
+        // Each member library: its crate's index and the identifier its
+        // dependents name it by when they do not rename it.
+        let mut libraries = BTreeMap::new();
+        let mut targets = Vec::new();
+        let mut scripts = Vec::new();
+        for package in &packages {
+            let member = members
+                .entry(package.name.to_string())
+                .or_insert_with(|| Member {
+                    manifest: package
+                        .manifest_path
+                        .as_std_path()
+                        .strip_prefix(root)
+                        .map_or_else(
+                            |_| package.manifest_path.to_string(),
+                            |path| path.to_string_lossy().into_owned(),
+                        ),
+                    bins: Vec::new(),
+                    default_run: package.default_run.clone(),
+                });
+            for target in &package.targets {
+                if target.kind.contains(&TargetKind::CustomBuild) {
+                    scripts.push(target.src_path.as_std_path());
+                    continue;
+                }
+                if target.kind.contains(&TargetKind::Bin) {
+                    member.bins.push(target.name.clone());
+                }
+                if library(&target.kind) {
+                    libraries.insert(
+                        package.name.to_string(),
+                        (targets.len(), target.name.replace('-', "_")),
+                    );
+                }
+                targets.push((package, target));
+            }
+        }
+        let files = targets
+            .iter()
+            .map(|(_, target)| target.src_path.as_std_path())
+            .chain(scripts.iter().copied())
+            .collect::<Vec<_>>();
+        let mut parsed = units(&files)?;
+        let script_units = parsed.split_off(targets.len());
+        let mut crates = targets
+            .iter()
+            .zip(parsed)
+            .map(|((package, target), unit)| {
+                let mut kinds = target
+                    .kind
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>();
+                kinds.sort();
+                kinds.dedup();
+                Crate {
+                    package: package.name.to_string(),
+                    target: target.name.clone(),
+                    kind: kinds.join("+"),
+                    unit,
+                    deps: BTreeMap::new(),
+                    normal: BTreeSet::new(),
+                }
+            })
+            .collect::<Vec<_>>();
+        for package in &packages {
+            let own = libraries.get(package.name.as_str());
+            for (index, krate) in crates
+                .iter_mut()
+                .enumerate()
+                .filter(|(_, krate)| krate.package == package.name.as_str())
+            {
+                if let Some((at, ident)) = own.filter(|(at, _)| *at != index) {
+                    krate.deps.insert(ident.clone(), *at);
+                    krate.normal.insert(*at);
+                }
+                // Every target's `#[cfg(test)]` code names the development
+                // dependencies, and its test binary links them.
+                for dependency in &package.dependencies {
+                    let normal = match dependency.kind {
+                        DependencyKind::Normal => true,
+                        DependencyKind::Development => false,
+                        _ => continue,
+                    };
+                    let Some((at, ident)) = libraries.get(&dependency.name) else {
+                        continue;
+                    };
+                    let ident = dependency
+                        .rename
+                        .as_ref()
+                        .map_or_else(|| ident.clone(), |name| name.replace('-', "_"));
+                    krate.deps.insert(ident, *at);
+                    if normal {
+                        krate.normal.insert(*at);
+                    }
+                }
+            }
+        }
+        let scripts = scripts
+            .iter()
+            .map(|script| script.display().to_string())
+            .zip(script_units)
+            .collect::<Vec<_>>();
+        Workspace::new(crates, members, &scripts)
+    }
+
+    /// The workspace of `crates`, the targets of `members`, whose build
+    /// scripts are `scripts`, each with the name its errors carry.
+    pub(super) fn new(
+        crates: Vec<Crate>,
+        members: BTreeMap<String, Member>,
+        scripts: &[(String, source::Unit)],
+    ) -> Result<Workspace, String> {
+        let bins = members
+            .iter()
+            .flat_map(|(package, member)| {
+                member
+                    .bins
+                    .iter()
+                    .map(move |bin| (bin.clone(), package.clone()))
+            })
+            .collect();
+        let mut watched = BTreeSet::new();
+        for (script, unit) in scripts {
+            watched.extend(rerun_variables(unit).map_err(|error| format!("{script}: {error}"))?);
+        }
+        let units = crates
+            .iter()
+            .map(|krate| &krate.unit)
+            .chain(scripts.iter().map(|(_, unit)| unit));
+        for unit in units {
+            for item in &unit.items {
+                for names in item.names.selected(&[]) {
+                    watched.extend(names.envs.iter().cloned());
+                }
+            }
+        }
+        Ok(Workspace {
+            program: Program::new(crates),
+            bins,
+            members,
+            watched,
+        })
+    }
+}
+
+/// The variables a build script tells Cargo to rerun it for: each
+/// `cargo:rerun-if-env-changed=NAME` literal, with a `{NAME}` argument read
+/// from the string constant it names.
+fn rerun_variables(unit: &source::Unit) -> Result<BTreeSet<String>, String> {
+    let selected = unit
+        .items
+        .iter()
+        .flat_map(|item| item.names.selected(&[]))
+        .collect::<Vec<_>>();
+    let constant = |name: &str| {
+        unit.items
+            .iter()
+            .filter(|item| item.kind == source::Kind::Value && item.name == name)
+            .find_map(|item| item.names.literals.first().cloned())
+            .or_else(|| {
+                selected
+                    .iter()
+                    .find_map(|names| names.consts.get(name).cloned())
+            })
+    };
+    let mut found = BTreeSet::new();
+    for literal in selected.iter().flat_map(|names| &names.literals) {
+        let Some(variable) = literal
+            .strip_prefix("cargo::rerun-if-env-changed=")
+            .or_else(|| literal.strip_prefix("cargo:rerun-if-env-changed="))
+        else {
+            continue;
+        };
+        if !variable.contains(['{', '}']) {
+            found.insert(variable.to_owned());
+            continue;
+        }
+        let resolved = variable
+            .strip_prefix('{')
+            .and_then(|rest| rest.strip_suffix('}'))
+            .and_then(constant)
+            .ok_or_else(|| format!("cannot read the variable `{literal}` watches"))?;
+        found.insert(resolved);
+    }
+    Ok(found)
+}

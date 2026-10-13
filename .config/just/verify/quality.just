@@ -18,15 +18,16 @@ quality-toolchain-pins:
 
 # workspace dependency boundary contract
 [group("quality"), group("general")]
-[metadata("id=quality.dependency-contract", "timeout=1200", "host=unix-desktop", "kind=nextest")]
+[metadata("id=quality.dependency-contract", "timeout=1200", "host=unix-desktop", "resource=acacia-dev-test-bin", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 quality-dependency-contract:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-dev --test integration -- dependency_contract::
 
 # managed ABI generated-artifact parity
 [group("quality"), group("general")]
-[metadata("id=quality.managed-abi-contract", "timeout=300", "kind=nextest")]
+[metadata("id=quality.managed-abi-contract", "timeout=300", "resource=acacia-bindgen-bin", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 quality-managed-abi-contract:
@@ -64,7 +65,7 @@ quality-cargo-deny:
 
 # ratcheted workspace line-coverage floor
 [group("quality"), group("general")]
-[metadata("id=quality.coverage-floor", "timeout=2880", "host=unix-desktop")]
+[metadata("id=quality.coverage-floor", "timeout=2880", "host=unix-desktop", "resource=acacia-dev-test-bin")]
 quality-coverage-floor:
     just coverage-check
 

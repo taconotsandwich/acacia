@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use super::*;
 use crate::cargo_inventory::{InventoryKind, InventoryPackage, InventoryTarget};
 
-#[path = "bin_uplift.rs"]
+#[path = "bin_uplift/mod.rs"]
 mod bin_uplift;
 #[path = "resources.rs"]
 mod resources;
@@ -76,6 +76,7 @@ pub(crate) fn catalog_step(id: &str, kind: Option<&str>, command: &[&str]) -> Ca
         env: BTreeMap::new(),
         unset: Vec::new(),
         command: owned(command),
+        lines: vec![owned(command)],
         dependencies: Vec::new(),
     }
 }
@@ -109,8 +110,10 @@ fn with(mut recipe: Value, key: &str, value: Value) -> Value {
 }
 
 fn load_verify(verify: Value) -> Result<Vec<CatalogStep>, String> {
-    let dump = serde_json::from_value::<dump::Dump>(json!({ "modules": { "verify": verify } }))
-        .expect("a dump");
+    let dump = serde_json::from_value::<dump::Dump>(
+        json!({ "modules": { "verify": verify }, "recipes": {} }),
+    )
+    .expect("a dump");
     // Only a rows recipe reads the workspace, and none of these has one.
     parse(Path::new("/nonexistent"), &dump)
 }
@@ -186,6 +189,23 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 ]),
                 unset: owned(&["CARGO_BUILD_TARGET", "OTHER"]),
                 command: owned(&["cargo", "test", "-p", "fixture", "--test", "two words"]),
+                lines: vec![
+                    owned(&["rm", "-f", "target/out.json"]),
+                    owned(&[
+                        "env",
+                        "-u",
+                        "CARGO_BUILD_TARGET",
+                        "-u",
+                        "OTHER",
+                        "cargo",
+                        "test",
+                        "-p",
+                        "fixture",
+                        "--test",
+                        "two words",
+                    ]),
+                    owned(&[".config/just/require-produced", "target/out.json"]),
+                ],
                 dependencies: owned(&["fixture.producer"]),
             },
             CatalogStep {
@@ -375,7 +395,7 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
     assert!(error.contains("submodule `nested`"), "{error}");
     let error = parse(
         Path::new("/nonexistent"),
-        &serde_json::from_value(json!({ "modules": {} })).unwrap(),
+        &serde_json::from_value(json!({ "modules": {}, "recipes": {} })).unwrap(),
     )
     .unwrap_err();
     assert!(error.contains("no `verify` module"), "{error}");

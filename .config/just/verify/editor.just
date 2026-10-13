@@ -1,6 +1,6 @@
 # compiled Play child fixture
 [group("fast"), group("editor"), group("general")]
-[metadata("id=editor.play-child-fixture", "timeout=1200", "host=unix-desktop")]
+[metadata("id=editor.play-child-fixture", "timeout=1200", "host=unix-desktop", "resource=acacia-dev-test-bin")]
 editor-play-child-fixture:
     rm -f target/acacia-dev/play-child-fixture/debug/acacia-play-child
     env -u CARGO_BUILD_TARGET cargo run -p acacia-dev -- fixture play-child
