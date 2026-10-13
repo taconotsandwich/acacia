@@ -111,6 +111,9 @@ fn browser_executable(path: Option<OsString>) -> Result<PathBuf, String> {
 fn arguments(profile: &Path, url: String) -> Vec<String> {
     let mut arguments = [
         "--headless=new",
+        // The page is the project's own build, served from loopback; Chrome
+        // refuses to start as root, or without user namespaces, sandboxed.
+        "--no-sandbox",
         "--no-first-run",
         "--no-default-browser-check",
         "--enable-unsafe-webgpu",
