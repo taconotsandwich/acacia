@@ -6,7 +6,6 @@ fn reused_browser_worker_recreates_wasm_and_releases_memory_views() {
 import assert from 'node:assert/strict';
 let wasmModule, wasmInstance, wasm;
 let cachedUint8ArrayMemory0 = null;
-let destroyed = 0;
 function __wbg_finalize_init(instance, module) {
     wasmInstance = instance;
     wasm = instance.exports;
@@ -15,11 +14,11 @@ function __wbg_finalize_init(instance, module) {
     wasm.__wbindgen_start();
     return wasm;
 }
-function initSync(fail) {
+function initSync() {
     if (wasm !== undefined) return wasm;
     const exports = {
         __wbindgen_start() { cachedUint8ArrayMemory0 = new Uint8Array(16); },
-        __wbindgen_thread_destroy() { destroyed++; if (fail) throw new Error('TLS failure'); }
+        __wbindgen_thread_destroy() { throw new Error('TLS must be released on the document thread'); }
     };
     return __wbg_finalize_init({exports}, {});
 }
@@ -28,23 +27,21 @@ function initSync(fail) {
     source.push_str(
         r#"
 let previous;
-for (const fail of [false, true, false]) {
-    const instance = initSync(fail);
+for (let cycle = 0; cycle < 3; cycle++) {
+    const instance = initSync();
     assert.notEqual(instance, previous);
     assert.equal(initSync(), instance);
     assert.ok(cachedUint8ArrayMemory0);
-    assert.throws(() => destroy_audio_thread({}), /does not own/);
+    assert.throws(() => release_audio_thread({}), /does not own/);
     assert.equal(wasm, instance);
-    if (fail) assert.throws(() => destroy_audio_thread(instance), /TLS failure/);
-    else destroy_audio_thread(instance);
+    release_audio_thread(instance);
     assert.equal(wasm, undefined);
     assert.equal(wasmInstance, undefined);
     assert.equal(wasmModule, undefined);
     assert.equal(cachedUint8ArrayMemory0, null);
-    assert.throws(() => destroy_audio_thread(instance), /does not own/);
+    assert.throws(() => release_audio_thread(instance), /does not own/);
     previous = instance;
 }
-assert.equal(destroyed, 3);
 "#,
     );
     let directory = tempfile::tempdir().unwrap();

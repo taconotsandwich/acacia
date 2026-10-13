@@ -17,9 +17,9 @@ unsafe extern "C" {
 unsafe extern "C" {
     type AudioProducer;
     #[wasm_bindgen(method, getter)]
-    fn ready(this: &AudioProducer) -> js_sys::Promise;
-    #[wasm_bindgen(method, getter)]
     fn done(this: &AudioProducer) -> js_sys::Promise;
+
+    fn render_workers_started() -> js_sys::Promise;
 
     #[wasm_bindgen(catch)]
     fn run_audio_producer(
@@ -70,7 +70,6 @@ fn release(slot: usize) {
 }
 
 pub(crate) struct RenderWorker {
-    producer: AudioProducer,
     wake: super::RenderWake,
     control: Arc<WorkerControl>,
 }
@@ -145,19 +144,19 @@ impl RenderWorker {
                 web_sys::console::error_1(&format!("audio producer stopped: {error:?}").into());
             }
         });
-        Ok(Self {
-            producer: worker,
-            control,
-            wake,
-        })
+        Ok(Self { wake, control })
     }
 
     pub(in crate::output) fn has_failed(&self) -> bool {
         self.control.failed.load(Ordering::Acquire)
     }
 
-    pub(in crate::output) fn startup_ready(&self) -> js_sys::Promise {
-        self.producer.ready()
+    /// Settles once every render worker started by the end of the current
+    /// task has finished its thread start. An AudioWorklet start cannot wait
+    /// on the temporary stack lock such a start may hold, and a stream opens
+    /// before the renderer it goes with starts.
+    pub(in crate::output) fn startup_ready() -> js_sys::Promise {
+        render_workers_started()
     }
 
     pub(in crate::output) fn shutdown(&mut self) {

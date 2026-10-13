@@ -25,6 +25,8 @@ unsafe extern "C" {
         memory: JsValue,
         address: usize,
         channels: u16,
+        startup_ready: js_sys::Promise,
+        exports: JsValue,
     ) -> Result<Bridge, JsValue>;
     #[wasm_bindgen(method, getter)]
     fn ready(this: &Bridge) -> js_sys::Promise;
@@ -80,6 +82,8 @@ impl Worklet {
             wasm_bindgen::memory(),
             address,
             config.channels,
+            crate::output::RenderWorker::startup_ready(),
+            wasm_bindgen::exports(),
         ) {
             Ok(bridge) => bridge,
             Err(error) => {

@@ -30,7 +30,8 @@ let previousUrl;
 for (mode of ['normal', 'clone-error', 'native-throw', 'normal']) {
   let settled = false;
   const failures = [];
-  const promise = globalThis.__acaciaAudioProducerHost(payload, error => failures.push(error.message));
+  const threads = [];
+  const promise = globalThis.__acaciaAudioProducerHost(payload, error => failures.push(error.message), allocation => threads.push(allocation));
   const observed = promise.then(() => { settled = true; }, error => { settled = true; return error; });
   await tick();
   const sent = worker.sent.find(item => item.acaciaAudio === 'start');
@@ -41,6 +42,11 @@ for (mode of ['normal', 'clone-error', 'native-throw', 'normal']) {
     previousUrl = sent.url;
     worker.send({ acaciaAudio: 'failure', generation: generation - 1, message: 'stale' });
     assert.deepEqual(failures, []);
+    worker.send({ acaciaAudio: 'thread', generation: generation - 1, tls: 9, stack: 99 });
+    assert.deepEqual(threads, []);
+    worker.send({ acaciaAudio: 'thread', generation, tls: 16, stack: 1024 });
+    assert.equal(threads.length, 1);
+    assert.equal(threads[0].tls, 16);
   } else {
     assert.equal(sent, undefined);
     assert(worker.sent.some(item => item.acaciaAudio === 'cancel'));

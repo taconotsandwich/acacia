@@ -5,8 +5,10 @@
  * @param {WebAssembly.Memory} memory
  * @param {number} address
  * @param {number} channels
+ * @param {Promise<void>} startupReady
+ * @param {{__wbindgen_thread_destroy(tls: number, stack: number, size: number): void}} exports
  */
-export function open_audio_worklet(context, url, module, memory, address, channels) {
+export function open_audio_worklet(context, url, module, memory, address, channels, startupReady, exports) {
     const source = `
         import { initSync, render_audio_device } from ${JSON.stringify(url)};
         registerProcessor("acacia-output", class extends AudioWorkletProcessor {
@@ -20,10 +22,10 @@ export function open_audio_worklet(context, url, module, memory, address, channe
                 this.port.onmessage = () => {
                     if (this.address === 0) return;
                     this.address = 0;
-                    try { this.instance.__wbindgen_thread_destroy(); }
-                    finally { this.port.postMessage("stopped"); }
+                    this.port.postMessage("stopped");
                 };
-                this.port.postMessage("ready");
+                this.port.postMessage({ ready: true, tls: this.instance.__tls_base.value,
+                    stack: this.instance.__stack_alloc.value });
             }
             process(_inputs, outputs) {
                 if (this.address === 0) return false;
@@ -51,6 +53,8 @@ export function open_audio_worklet(context, url, module, memory, address, channe
     let closing = false;
     let initialized = false;
     let constructorFailed = false;
+    /** @type {{tls: number, stack: number} | undefined} */
+    let thread;
     /** @type {() => void} */
     let acknowledgeStop;
     const stopped = new Promise(resolve => { acknowledgeStop = resolve; });
@@ -68,6 +72,10 @@ export function open_audio_worklet(context, url, module, memory, address, channe
     const completed = new Promise((resolve, reject) => { complete = resolve; fail = reject; });
     const setup = (async () => {
         try {
+            // initSync may take the shared temporary stack lock. Worklets
+            // cannot block on it, so finish render-worker startup first.
+            await startupReady;
+            if (closing) return;
             await context.audioWorklet.addModule(workletUrl);
             if (closing) return;
             node = new AudioWorkletNode(context, "acacia-output", {
@@ -75,7 +83,7 @@ export function open_audio_worklet(context, url, module, memory, address, channe
                 processorOptions: { module, memory, address },
             });
             node.port.onmessage = ({ data }) => {
-                if (data === "ready") { initialized = true; announceReady(); }
+                if (data?.ready === true) { thread = data; initialized = true; announceReady(); }
                 else if (data === "stopped") acknowledgeStop();
                 else if (data === "capacity") finish(new Error("audio callback exceeded prepared capacity"));
             };
@@ -100,7 +108,7 @@ export function open_audio_worklet(context, url, module, memory, address, channe
             if (node) {
                 node.port.postMessage("stop");
                 // Once initialized, the port remains usable even after a
-                // process exception. Wait for stack/TLS release in that case
+                // process exception. Wait for its last callback in that case
                 // too. A failed constructor never borrowed the PCM callback.
                 if (!constructorFailed) await stopped;
                 node.disconnect();
@@ -108,6 +116,10 @@ export function open_audio_worklet(context, url, module, memory, address, channe
                 node.onprocessorerror = null;
             }
             if (context.state !== "closed") await context.close();
+            if (thread) {
+                exports.__wbindgen_thread_destroy(thread.tls, thread.stack, 0);
+                thread = undefined;
+            }
         })().then(() => error === undefined ? complete() : fail(error), fail);
     }
     setup.catch(finish);

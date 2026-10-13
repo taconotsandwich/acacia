@@ -3,6 +3,16 @@
 let started = Promise.resolve();
 
 /**
+ * Settles once every render worker started by the end of the current task has
+ * finished its thread start. A stream opens its worklet before the renderer it
+ * goes with starts in the same task, so the chain is read after that task.
+ * @returns {Promise<void>}
+ */
+export function render_workers_started() {
+    return Promise.resolve().then(() => started);
+}
+
+/**
  * @typedef {{url: string, module: WebAssembly.Module,
  * memory: WebAssembly.Memory, slot: number, generation?: number, bridge?: string}} AudioThreadPayload
  * @typedef {{tls: number, stack: number}} AudioThreadAllocation
@@ -26,7 +36,7 @@ export async function run_audio_thread(data, managed) {
         }
         glue.run_audio_producer_thread(data.slot);
     } finally {
-        try { glue.release_audio_thread(instance); }
+        try { if (managed) glue.release_audio_thread(instance); }
         finally { releaseHost?.(); }
     }
 }
@@ -63,7 +73,10 @@ export function run_audio_producer(url, module, memory, exports, slot) {
     };
     const lifecycle = completion => ({
         ready,
-        done: completion.then(() => { release(); }, error => {
+        done: completion.then(() => {
+            if (!thread) markFailed(new Error("Audio worker stopped before thread startup"));
+            release();
+        }, error => {
             release();
             markFailed(error);
             throw error;
@@ -95,6 +108,8 @@ export function run_audio_producer(url, module, memory, exports, slot) {
     let worker;
     try {
         worker = new Worker(workerUrl, { type: "module", name: "acacia-audio-render" });
+    } catch (error) {
+        return lifecycle(Promise.reject(error));
     } finally {
         URL.revokeObjectURL(workerUrl);
     }
