@@ -10,6 +10,10 @@ xvfb_display_range=300
 
 # Concurrent `xvfb-run -a` clients can settle on the same display before its
 # lock exists, so the first client to exit tears down the server another uses.
+# The lock lies in this container's /tmp, while Xvfb's abstract socket belongs
+# to the network namespace, which containers can share: a second server on a
+# number another container holds fails to start, so start_client's
+# `-nolisten local` drops that socket.
 reserve_display_number() {
     local result_name="$1" base candidate attempts
     base=$(( $$ % xvfb_display_range ))
@@ -40,7 +44,7 @@ start_client() {
         client_process_groups=1
         client_command=(
             setsid xvfb-run -n "$display_number"
-            '--server-args=-screen 0 1280x720x24 -nolisten tcp'
+            '--server-args=-screen 0 1280x720x24 -nolisten tcp -nolisten local'
             "$client_executable"
         )
     else
