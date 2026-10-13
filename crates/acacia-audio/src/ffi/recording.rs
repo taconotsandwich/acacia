@@ -7,7 +7,7 @@ use super::{pcm, status_from_audio_error, value};
 use crate::pcm::ManagedSubscriptions;
 use crate::{AudioError, AudioRecording, AudioRecordingOptions, AudioRecordingStatus};
 
-fn change<T>(
+pub(super) fn change_recordings<T>(
     operation: impl FnOnce(&mut ManagedSubscriptions) -> Result<T, AudioError>,
 ) -> Result<T, StatusCode> {
     write_resource_optional::<ManagedSubscriptions, _>(operation)
@@ -30,7 +30,7 @@ fn with_recording<T>(
     id: u64,
     operation: impl FnOnce(&mut AudioRecording) -> Result<T, AudioError>,
 ) -> Result<T, StatusCode> {
-    change(|registry| {
+    change_recordings(|registry| {
         operation(
             registry
                 .recordings
@@ -164,7 +164,7 @@ pub extern "C" fn acacia_audio_recording_finish(
     if out_status.is_null() {
         return report("out_status", ArgError::Null { len: None });
     }
-    let result = change(|registry| {
+    let result = change_recordings(|registry| {
         let recording = registry
             .recordings
             .remove(&id)
@@ -187,7 +187,7 @@ pub extern "C" fn acacia_audio_recording_finish(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_release(id: u64) -> StatusCode {
-    change(|registry| {
+    change_recordings(|registry| {
         registry
             .recordings
             .remove(&id)

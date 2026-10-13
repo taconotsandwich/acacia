@@ -1,4 +1,4 @@
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
 pub enum AudioTimestampSource {
     #[default]
@@ -11,7 +11,7 @@ pub enum AudioTimestampSource {
 /// Metadata for the first delivered PCM frame. Source and DSP positions
 /// round down after rate conversion. Microphone DSP positions are estimates
 /// because host and output callbacks are independent; mixer taps are exact.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioPcmRead {
     pub frames: usize,
     pub source_frame: u64,

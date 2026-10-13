@@ -105,6 +105,22 @@ public sealed unsafe class AudioInputSession : IDisposable
         return new AudioRecording(handle);
     }
 
+    /// <summary>Record stable-format input into new WAV and timing files without per-frame reads. Requires audio_wav.</summary>
+    public AudioFileRecording StartFileRecording(string path, AudioFileRecordingOptions? options = null)
+    {
+        AudioFileRecordingOptions resolved = options ?? new AudioFileRecordingOptions();
+        resolved.Validate();
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(path, nameof(path));
+        fixed (byte* data = bytes)
+        {
+            ulong handle;
+            AudioInterop.Check(NativeMethods.acacia_audio_input_start_file_recording(RequireSession(),
+                (IntPtr)data, bytes.Length, (byte)resolved.Format, resolved.BufferMs, resolved.MaxFrames,
+                (IntPtr)(&handle)), "Input file recording failed");
+            return new AudioFileRecording(handle);
+        }
+    }
+
     /// <summary>Subscribe to device-format capture PCM before the main reader's conversion. Reads and overflow are independent.</summary>
     public AudioPcmSubscription SubscribePcm(AudioPcmOptions? options = null)
     {

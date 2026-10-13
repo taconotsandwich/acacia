@@ -924,6 +924,19 @@ internal struct FfiAudioCommandReplayProgress
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioFileRecordingStatus
+{
+    public ulong Frames;
+    public ulong MaxFrames;
+    public ulong DroppedFrames;
+    public ulong QueueDroppedFrames;
+    public ulong Discontinuities;
+    public byte Finished;
+    public byte LimitReached;
+    public byte HasError;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiMidiDecoderStatus
 {
     public ulong Messages;

@@ -6,6 +6,8 @@ use crate::mixer::analysis::AudioAnalyzer;
 use crate::{AudioError, AudioPcmRead, AudioTimestampSource, DspClock};
 
 pub(crate) const MAX_SUBSCRIPTIONS: usize = 8;
+#[cfg(feature = "wav")]
+pub(crate) mod file_recording;
 pub(crate) mod input;
 pub(crate) mod push;
 pub(crate) mod recording;
@@ -330,6 +332,9 @@ pub(crate) struct ManagedSubscriptions {
     pub(crate) entries: std::collections::BTreeMap<u64, std::sync::Mutex<AudioPcmSubscription>>,
     pub(crate) recordings:
         std::collections::BTreeMap<u64, std::sync::Mutex<recording::AudioRecording>>,
+    #[cfg(feature = "wav")]
+    pub(crate) file_recordings:
+        std::collections::BTreeMap<u64, std::sync::Mutex<file_recording::AudioFileRecording>>,
 }
 #[cfg(feature = "ffi")]
 impl acacia_ecs::Resource for ManagedSubscriptions {}
@@ -349,6 +354,16 @@ impl ManagedSubscriptions {
     pub(crate) fn insert_recording(&mut self, recording: recording::AudioRecording) -> u64 {
         let id = Self::next_id();
         self.recordings.insert(id, std::sync::Mutex::new(recording));
+        id
+    }
+    #[cfg(feature = "wav")]
+    pub(crate) fn insert_file_recording(
+        &mut self,
+        recording: file_recording::AudioFileRecording,
+    ) -> u64 {
+        let id = Self::next_id();
+        self.file_recordings
+            .insert(id, std::sync::Mutex::new(recording));
         id
     }
     fn next_id() -> u64 {

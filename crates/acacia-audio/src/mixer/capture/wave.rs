@@ -5,12 +5,33 @@ use std::path::Path;
 use super::{AudioCaptureFormat, wav_error};
 use crate::{AudioError, SpeakerLayout};
 
-pub(super) fn create(
+pub(crate) fn create(
     path: &Path,
     layout: &SpeakerLayout,
     rate: u32,
     format: AudioCaptureFormat,
     reservation: Option<crate::memory::MemoryReservation>,
+) -> Result<(Writer, Vec<usize>), AudioError> {
+    open(path, layout, rate, format, reservation, false)
+}
+
+pub(crate) fn create_new(
+    path: &Path,
+    layout: &SpeakerLayout,
+    rate: u32,
+    format: AudioCaptureFormat,
+    reservation: Option<crate::memory::MemoryReservation>,
+) -> Result<(Writer, Vec<usize>), AudioError> {
+    open(path, layout, rate, format, reservation, true)
+}
+
+fn open(
+    path: &Path,
+    layout: &SpeakerLayout,
+    rate: u32,
+    format: AudioCaptureFormat,
+    reservation: Option<crate::memory::MemoryReservation>,
+    exclusive: bool,
 ) -> Result<(Writer, Vec<usize>), AudioError> {
     let channels = layout.channels() as u16;
     let (bits, encoding) = match format {
@@ -49,13 +70,15 @@ pub(super) fn create(
     let mut file = OpenOptions::new()
         .read(true)
         .write(true)
-        .create(true)
-        .truncate(true)
+        .create(!exclusive)
+        .truncate(!exclusive)
+        .create_new(exclusive)
         .open(path)?;
     file.write_all(&header)?;
     file.seek(SeekFrom::Start(0))?;
     let stream = Stream {
         writer: BufWriter::with_capacity(BUFFER_BYTES, file),
+        sync: exclusive,
         _reservation: reservation,
     };
     Ok((
@@ -64,10 +87,10 @@ pub(super) fn create(
     ))
 }
 
-pub(super) const BUFFER_BYTES: usize = 8192;
-pub(super) type Writer = hound::WavWriter<Stream>;
+pub(crate) const BUFFER_BYTES: usize = 8192;
+pub(crate) type Writer = hound::WavWriter<Stream>;
 
-pub(super) fn byte_rate(
+pub(crate) fn byte_rate(
     layout: &SpeakerLayout,
     rate: u32,
     format: AudioCaptureFormat,
@@ -84,8 +107,9 @@ pub(super) fn byte_rate(
         })
 }
 
-pub(super) struct Stream {
+pub(crate) struct Stream {
     writer: BufWriter<File>,
+    sync: bool,
     _reservation: Option<crate::memory::MemoryReservation>,
 }
 
@@ -101,7 +125,11 @@ impl Write for Stream {
         self.writer.write(input)
     }
     fn flush(&mut self) -> std::io::Result<()> {
-        self.writer.flush()
+        self.writer.flush()?;
+        if self.sync {
+            self.writer.get_ref().sync_data()?;
+        }
+        Ok(())
     }
 }
 

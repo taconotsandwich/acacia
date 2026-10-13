@@ -20,7 +20,7 @@ mod manual;
 mod memory;
 mod replay;
 mod snapshot;
-mod wave;
+pub(crate) mod wave;
 pub(crate) use replay::ReplayCapture;
 
 /// How long the writer sleeps when the ring is empty.
@@ -398,7 +398,7 @@ fn write_all(
     shared.finished.store(true, Ordering::Release);
 }
 
-fn write_samples(
+pub(crate) fn write_samples(
     writer: &mut wave::Writer,
     samples: &[f32],
     format: AudioCaptureFormat,

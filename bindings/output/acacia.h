@@ -92,6 +92,7 @@ typedef struct acacia_audio_ambisonic_options acacia_audio_ambisonic_options;
 typedef struct acacia_audio_attenuation_point acacia_audio_attenuation_point;
 typedef struct acacia_audio_command_capture_options acacia_audio_command_capture_options;
 typedef struct acacia_audio_command_replay_progress acacia_audio_command_replay_progress;
+typedef struct acacia_audio_file_recording_status acacia_audio_file_recording_status;
 typedef struct acacia_midi_decoder_status acacia_midi_decoder_status;
 typedef struct acacia_midi_decode_result acacia_midi_decode_result;
 typedef struct acacia_midi_queue_status acacia_midi_queue_status;
@@ -1380,6 +1381,17 @@ struct acacia_audio_command_replay_progress {
     uint32_t sample_rate;
     uint16_t channels;
     uint8_t finished;
+};
+
+struct acacia_audio_file_recording_status {
+    uint64_t frames;
+    uint64_t max_frames;
+    uint64_t dropped_frames;
+    uint64_t queue_dropped_frames;
+    uint64_t discontinuities;
+    uint8_t finished;
+    uint8_t limit_reached;
+    uint8_t has_error;
 };
 
 struct acacia_midi_decoder_status {
@@ -3176,6 +3188,13 @@ int32_t acacia_audio_command_replay_read_loudness_histogram(uint64_t id, uint64_
 acacia_status_code acacia_audio_command_replay_read_pcm(uint64_t id, uint64_t analyzer, float* samples, uint32_t sample_count, acacia_audio_pcm_read_t* out);
 acacia_status_code acacia_audio_command_replay_take_recording(uint64_t id, uint64_t analyzer, uint8_t* out_id, uint64_t* out_handle, acacia_audio_recording_status* out_status);
 acacia_status_code acacia_audio_command_replay_export_capture(uint64_t id, uint64_t analyzer, const uint8_t* path, int32_t length, acacia_audio_capture_status* out);
+acacia_status_code acacia_audio_input_start_file_recording(uint64_t session, const uint8_t* path, int32_t len, uint8_t format, uint32_t buffer_ms, uint64_t max_frames, uint64_t* out);
+acacia_status_code acacia_audio_file_recording_get_format(uint64_t id, acacia_audio_pcm_format* out);
+acacia_status_code acacia_audio_file_recording_get_status(uint64_t id, acacia_audio_file_recording_status* out);
+int32_t acacia_audio_file_recording_get_error(uint64_t id, uint8_t* out, int32_t capacity);
+acacia_status_code acacia_audio_file_recording_stop(uint64_t id);
+acacia_status_code acacia_audio_file_recording_finish(uint64_t id, acacia_audio_file_recording_status* out);
+acacia_status_code acacia_audio_file_recording_release(uint64_t id);
 acacia_status_code acacia_audio_midi_message_validate(const uint8_t* data, int32_t length);
 acacia_status_code acacia_audio_midi_release(uint64_t id);
 acacia_status_code acacia_audio_midi_decoder_create(uint32_t max_message_bytes, uint64_t* out);

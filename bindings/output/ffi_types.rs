@@ -906,6 +906,19 @@ pub struct FfiAudioCommandReplayProgress {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioFileRecordingStatus {
+    pub frames: u64,
+    pub max_frames: u64,
+    pub dropped_frames: u64,
+    pub queue_dropped_frames: u64,
+    pub discontinuities: u64,
+    pub finished: u8,
+    pub limit_reached: u8,
+    pub has_error: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiMidiDecoderStatus {
     pub messages: u64,
     pub malformed: u64,

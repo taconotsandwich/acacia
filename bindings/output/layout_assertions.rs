@@ -553,6 +553,15 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioCommandReplayProgress, sample_rate) == 16);
     assert!(std::mem::offset_of!(FfiAudioCommandReplayProgress, channels) == 20);
     assert!(std::mem::offset_of!(FfiAudioCommandReplayProgress, finished) == 22);
+    assert!(std::mem::size_of::<FfiAudioFileRecordingStatus>() == 48);
+    assert!(std::mem::offset_of!(FfiAudioFileRecordingStatus, frames) == 0);
+    assert!(std::mem::offset_of!(FfiAudioFileRecordingStatus, max_frames) == 8);
+    assert!(std::mem::offset_of!(FfiAudioFileRecordingStatus, dropped_frames) == 16);
+    assert!(std::mem::offset_of!(FfiAudioFileRecordingStatus, queue_dropped_frames) == 24);
+    assert!(std::mem::offset_of!(FfiAudioFileRecordingStatus, discontinuities) == 32);
+    assert!(std::mem::offset_of!(FfiAudioFileRecordingStatus, finished) == 40);
+    assert!(std::mem::offset_of!(FfiAudioFileRecordingStatus, limit_reached) == 41);
+    assert!(std::mem::offset_of!(FfiAudioFileRecordingStatus, has_error) == 42);
     assert!(std::mem::size_of::<FfiMidiDecoderStatus>() == 32);
     assert!(std::mem::offset_of!(FfiMidiDecoderStatus, messages) == 0);
     assert!(std::mem::offset_of!(FfiMidiDecoderStatus, malformed) == 8);

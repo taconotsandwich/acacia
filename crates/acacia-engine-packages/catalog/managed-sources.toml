@@ -377,6 +377,8 @@ files = [
   "AudioGraphLayout.cs",
   "AudioStreamBuffers.cs",
   "AudioRecording.cs",
+  "AudioFileRecording.cs",
+  "AudioFileRecordingEvent.cs",
   "AudioInterop.cs",
   "AudioListener2D.cs",
   "Enablement/AudioListener2D.g.cs",

@@ -90,6 +90,19 @@ impl AudioInputSession {
         })
     }
 
+    /// Record stable-format input into a new WAV and timestamp sidecar.
+    /// Disk work is independent of game-frame pumping, reads and monitoring.
+    #[cfg(feature = "wav")]
+    pub fn start_file_recording(
+        &self,
+        path: impl AsRef<std::path::Path>,
+        options: crate::AudioFileRecordingOptions,
+    ) -> Result<crate::AudioFileRecording, AudioError> {
+        self.attach_pcm(|format, clock, memory| {
+            crate::pcm::file_recording::start(path.as_ref(), format, clock, options, memory)
+        })
+    }
+
     fn attach_pcm<T>(
         &self,
         create: impl FnOnce(

@@ -552,6 +552,9 @@ fn every_export_fails_without_the_input() {
     assert_eq!(voice, u32::MAX, "no voice was written");
 }
 
+#[cfg(feature = "wav")]
+#[path = "exports_file_recording.rs"]
+mod file_recording;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "exports_format.rs"]
 mod format_changes;
