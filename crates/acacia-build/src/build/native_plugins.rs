@@ -1,8 +1,9 @@
 use std::{
-    fs::{File, OpenOptions},
+    fs::OpenOptions,
     path::{Path, PathBuf},
 };
 
+use acacia_file_lock::FileLock;
 use acacia_project::native_plugins::{
     configure_native_plugin_server_build, resolve_native_plugins_for_target,
 };
@@ -297,7 +298,7 @@ pub(super) fn acquire_native_plugin_build_lock(
     target_dir: &Path,
     target_triple: &str,
     profile: &str,
-) -> Result<File, CliError> {
+) -> Result<FileLock, CliError> {
     std::fs::create_dir_all(target_dir)?;
     let lock_path = target_dir.join(format!(
         ".acacia-native-plugin-{}-{profile}.lock",
@@ -309,13 +310,12 @@ pub(super) fn acquire_native_plugin_build_lock(
         .read(true)
         .write(true)
         .open(&lock_path)?;
-    lock_file.lock().map_err(|error| {
+    FileLock::lock(lock_file).map_err(|error| {
         CliError::Other(format!(
             "failed to lock native plugin build at {}: {error}",
             lock_path.display()
         ))
-    })?;
-    Ok(lock_file)
+    })
 }
 
 pub(super) fn snapshot_native_plugin_artifact(

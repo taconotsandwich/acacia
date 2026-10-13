@@ -404,6 +404,7 @@ dependencies = [
  "acacia-core",
  "acacia-engine-identity",
  "acacia-engine-packages",
+ "acacia-file-lock",
  "acacia-fs",
  "acacia-graph-view-ui",
  "acacia-import",
