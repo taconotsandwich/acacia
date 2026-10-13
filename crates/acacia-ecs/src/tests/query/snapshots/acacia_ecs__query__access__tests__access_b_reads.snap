@@ -1,6 +1,5 @@
 ---
-source: crates/acacia-ecs/src/query/access.rs
-assertion_line: 255
+source: crates/acacia-ecs/src/query/../tests/query/access/mod.rs
 expression: reads_b
 ---
 []

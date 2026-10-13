@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-terrain/src/clipmap.rs
+source: crates/acacia-terrain/src/tests/clipmap/mod.rs
 expression: rows
 ---
 [

@@ -1,6 +1,5 @@
 ---
 source: crates/acacia-physics2d-rapier/tests/integration/physics2d_phase_gate_cases/snapshots.rs
-assertion_line: 181
 expression: sequence
 ---
 [

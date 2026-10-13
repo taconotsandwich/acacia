@@ -50,9 +50,9 @@ pub(super) fn render_frame(
     #[cfg(not(feature = "editor-package-acacia-rendering"))]
     {
         let _ = (node_file, project_root, width, height, output);
-        return Err(PlayError::backend(
+        Err(PlayError::backend(
             "headless rendering is not available in this editor build profile",
-        ));
+        ))
     }
 
     #[cfg(feature = "editor-package-acacia-rendering")]

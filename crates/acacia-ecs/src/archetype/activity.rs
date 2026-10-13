@@ -5,7 +5,9 @@ use crate::change_detection::{ChangeCursor, ChangeRead, CHANGE_CHUNK_ROWS};
 const WORD_BITS: usize = u64::BITS as usize;
 
 // One bit word per change chunk, so chunk skips line up across both.
-const _: () = assert!(CHANGE_CHUNK_ROWS == WORD_BITS);
+const _: () = {
+    assert!(CHANGE_CHUNK_ROWS == WORD_BITS);
+};
 
 /// Cursors at which a row, or a component on it, last became active or
 /// inactive.

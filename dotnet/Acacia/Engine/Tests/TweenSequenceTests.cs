@@ -2,7 +2,9 @@
 // To avoid the native bridge, these tests swap a fake ITweenLifeProbe onto
 // TweenSequenceRunner that drives liveness from an in-memory tick counter.
 // End-to-end coverage with a live bridge belongs to the editor harness once
-// it lands; the Rust tween_ffi suite does not cover sequencing (managed concern).
+// it lands; the Rust tween FFI suite in
+// crates/acacia-tween/tests/integration/ffi.rs does not cover sequencing
+// (managed concern).
 
 using Acacia.Engine.Tweening;
 using Xunit;
