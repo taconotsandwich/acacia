@@ -221,12 +221,12 @@ impl StreamState {
             .name("acacia-video-decode".to_string())
             .spawn(move || {
                 decode_worker(
+                    lease,
                     decoder,
                     request_rx,
                     response_tx,
                     #[cfg(test)]
                     worker_completed_sequence,
-                    lease,
                 )
             })
             .map_err(|error| VideoError::Decode(format!("spawn decoder worker: {error}")))?;
@@ -494,16 +494,20 @@ fn worker_finished(responses: &Mutex<mpsc::Receiver<DecodeResponse>>, budget: Du
 }
 
 fn decode_worker(
-    mut decoder: DecoderPosition,
-    requests: mpsc::Receiver<FrameRequest>,
-    responses: mpsc::SyncSender<DecodeResponse>,
-    #[cfg(test)] completed_sequence: Arc<AtomicU64>,
     // The stream's room in its world's decode budget. Held here rather than by
     // the stream because dropping it is what returns the room, and what the
     // room paid for is this thread's decoder and the threads it runs -- which
     // outlive the stream whenever teardown detaches. Never read: what the
     // decoder was opened with cannot change under it.
+    //
+    // First because parameters drop in reverse order, on return and on unwind
+    // alike: declared first, it drops last, so the room comes back only once
+    // the decoder is gone.
     _lease: DecodeLease,
+    mut decoder: DecoderPosition,
+    requests: mpsc::Receiver<FrameRequest>,
+    responses: mpsc::SyncSender<DecodeResponse>,
+    #[cfg(test)] completed_sequence: Arc<AtomicU64>,
 ) {
     for request in requests {
         let update = decoder.frame_at(request.clock, request.seek);

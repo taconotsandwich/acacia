@@ -64,10 +64,16 @@ struct BlockingDecoder {
     failure_count: Option<Arc<AtomicUsize>>,
     frame_after_release: Option<VideoFrame>,
     returned_frame: Arc<AtomicBool>,
+    /// Where to report how many decoders the budget still counts as this one
+    /// drops -- which has to include this one.
+    live_at_drop: Option<(Arc<DecodeBudget>, mpsc::Sender<u32>)>,
 }
 
 impl Drop for BlockingDecoder {
     fn drop(&mut self) {
+        if let Some((budget, report)) = &self.live_at_drop {
+            let _ = report.send(budget.live_decoders());
+        }
         self.dropped.store(true, Ordering::Release);
     }
 }
@@ -129,6 +135,7 @@ fn blocking_stream_over(
     budget: &Arc<DecodeBudget>,
     interruptible: bool,
     frame_after_release: Option<VideoFrame>,
+    live_at_drop: Option<mpsc::Sender<u32>>,
 ) -> (StreamState, Arc<Gate>, Arc<AtomicBool>, Arc<AtomicBool>) {
     let gate = Arc::new(Gate::default());
     let dropped = Arc::new(AtomicBool::new(false));
@@ -141,6 +148,7 @@ fn blocking_stream_over(
         failure_count: None,
         frame_after_release,
         returned_frame: Arc::clone(&returned_frame),
+        live_at_drop: live_at_drop.map(|report| (Arc::clone(budget), report)),
     };
     let stream = StreamState::over_decoder(
         clip,
@@ -163,7 +171,7 @@ pub(crate) fn gated_stream_for_clip(
 ) -> (StreamState, Arc<Gate>, Arc<AtomicBool>, Arc<AtomicBool>) {
     let decoder_frame = stale_frame.clone();
     let (mut stream, gate, dropped, returned_frame) =
-        blocking_stream_over(clip, budget, true, Some(decoder_frame));
+        blocking_stream_over(clip, budget, true, Some(decoder_frame), None);
     stream.current = Some(stale_frame);
     stream.revision = 1;
     (stream, gate, dropped, returned_frame)
@@ -174,8 +182,17 @@ fn blocking_stream(
 ) -> (StreamState, Arc<Gate>, Arc<AtomicBool>, Arc<DecodeBudget>) {
     let budget = budget();
     let (stream, gate, dropped, _returned_frame) =
-        blocking_stream_over(clip(), &budget, interruptible, None);
+        blocking_stream_over(clip(), &budget, interruptible, None, None);
     (stream, gate, dropped, budget)
+}
+
+/// A blocking stream whose decoder reports, as it drops, how many decoders its
+/// budget still counts.
+fn witnessed_stream(interruptible: bool) -> (StreamState, Arc<Gate>, mpsc::Receiver<u32>) {
+    let (report, live_at_drop) = mpsc::channel();
+    let (stream, gate, _dropped, _returned_frame) =
+        blocking_stream_over(clip(), &budget(), interruptible, None, Some(report));
+    (stream, gate, live_at_drop)
 }
 
 fn enter_blocked_decode(stream: &mut StreamState, gate: &Gate) {
@@ -256,6 +273,36 @@ fn a_detached_worker_keeps_its_decode_budget_lease() {
     assert_eq!(budget.live_decoders(), 0, "worker did not return its lease");
 }
 
+/// A joined worker drops its decoder while its lease still counts it.
+#[test]
+fn a_joined_worker_returns_its_lease_after_its_decoder() {
+    let (stream, _gate, live_at_drop) = witnessed_stream(true);
+
+    drop(stream);
+
+    assert_eq!(
+        live_at_drop.recv_timeout(Duration::from_secs(5)),
+        Ok(1),
+        "lease returned before the decoder dropped"
+    );
+}
+
+/// A detached worker, too, drops its decoder while its lease still counts it.
+#[test]
+fn a_detached_worker_returns_its_lease_after_its_decoder() {
+    let (mut stream, gate, live_at_drop) = witnessed_stream(false);
+    enter_blocked_decode(&mut stream, &gate);
+
+    drop(stream);
+    gate.release();
+
+    assert_eq!(
+        live_at_drop.recv_timeout(Duration::from_secs(5)),
+        Ok(1),
+        "lease returned before the decoder dropped"
+    );
+}
+
 /// One hundred drops alternate a failure produced by the shutdown interrupt
 /// with a failure already returning as shutdown begins.
 #[test]
@@ -280,6 +327,7 @@ fn decoder_failure_during_shutdown_is_bounded_across_100_races() {
             failure_count: Some(Arc::clone(&failures)),
             frame_after_release: None,
             returned_frame: Arc::new(AtomicBool::new(false)),
+            live_at_drop: None,
         };
         let mut stream = StreamState::over_decoder(
             clip(),

@@ -79,8 +79,8 @@ impl Default for DecodeThreads {
 /// them.
 ///
 /// Held behind an [`Arc`] because a [`DecodeLease`] outlives the call that took
-/// it: a lease lives on the stream it opened, and returns its reservation when
-/// that stream drops.
+/// it: a lease rides with the decoder it paid for, and returns its reservation
+/// only once that decoder is gone.
 #[derive(Debug)]
 pub struct DecodeBudget {
     threads_per_decoder: DecodeThreads,
