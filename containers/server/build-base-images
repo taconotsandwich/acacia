@@ -76,8 +76,16 @@ for variant in "${variants[@]}"; do
     fi
     probe_name="acacia-base-probe-$$-$variant"
     if [[ "$variant" == builder ]]; then
-        "$container_engine" run --rm --name "$probe_name" --security-opt seccomp=unconfined \
-            --entrypoint image-smoke-test "$image_id"
+        probe_arguments=(run --rm --init --name "$probe_name" --pids-limit=-1
+            --cap-add SYS_NICE --security-opt label=disable --security-opt seccomp=unconfined
+            --read-only --tmpfs /run:rw,nosuid,nodev,exec
+            --tmpfs /dev/shm:rw,nosuid,nodev,noexec,size=64m
+            --volume /root --volume /tmp --volume /var/tmp)
+        if [[ -e /dev/dri ]]; then
+            probe_arguments+=(--device /dev/dri --group-add keep-groups)
+        fi
+        "$container_engine" "${probe_arguments[@]}" --entrypoint acacia-session \
+            "$image_id" image-smoke-test
     else
         "$container_engine" run --rm --name "$probe_name" --entrypoint /bin/bash "$image_id" -ec \
             'test "$(id -u)" = 10001; test -w /opt/acacia; command -v ldd'
