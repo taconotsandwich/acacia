@@ -141,6 +141,8 @@ check kani "Kani Rust Verifier $ACACIA_IMAGE_KANI (cargo plugin)" cargo kani --v
 check_file kani-bundle "/opt/kani/kani-$ACACIA_IMAGE_KANI"
 check miri "" cargo +"$ACACIA_IMAGE_MIRI" miri --version
 check miri-src rust-src rustup component list --installed --toolchain "$ACACIA_IMAGE_MIRI"
+# Clippy for the web worklet build, which only the miri nightly compiles.
+check miri-clippy clippy cargo +"$ACACIA_IMAGE_MIRI" clippy --version
 check mold "" ld.mold --version
 check clang "" clang --version
 check cmake "" cmake --version

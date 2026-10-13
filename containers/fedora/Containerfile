@@ -378,7 +378,8 @@ RUN --mount=type=cache,id=acacia-rustup-rust,target=/var/cache/acacia-rustup,sha
 # and copied out into /out/rustup. Its sysroot is built at run time, into the
 # acacia-miri volume containers/fedora/run mounts: an image layer keeps file
 # times only to the second, so a sysroot built here would never match the
-# source hash `cargo miri` computes at run time.
+# source hash `cargo miri` computes at run time. Its clippy lints the web
+# worklet build, which only this nightly compiles.
 FROM rustup AS miri
 COPY --from=pins /pins/miri.env /tmp/acacia/miri.env
 RUN --mount=type=cache,id=acacia-rustup-miri,target=/var/cache/acacia-rustup,sharing=locked \
@@ -388,7 +389,7 @@ RUN --mount=type=cache,id=acacia-rustup-miri,target=/var/cache/acacia-rustup,sha
     && export RUSTUP_HOME=/var/cache/acacia-rustup \
     && rustup set auto-self-update disable \
     && rustup set profile minimal \
-    && rustup toolchain install "$miri" --profile minimal --component miri --component rust-src \
+    && rustup toolchain install "$miri" --profile minimal --component miri --component rust-src --component clippy \
     && find "$RUSTUP_HOME/toolchains" "$RUSTUP_HOME/update-hashes" -mindepth 1 -maxdepth 1 ! -name "$name" -exec rm -rf {} + \
     && mkdir -p /out/rustup/toolchains /out/rustup/update-hashes \
     && cp -a "$RUSTUP_HOME/toolchains/$name" /out/rustup/toolchains/ \

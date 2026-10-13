@@ -15,6 +15,8 @@ thread_local! {
 }
 static NEXT_OUTPUT: AtomicU64 = AtomicU64::new(1);
 
+type EventListener = Closure<dyn FnMut(web_sys::Event)>;
+
 pub(crate) struct OutputLifetime {
     id: u64,
     closed: Arc<AtomicBool>,
@@ -23,7 +25,7 @@ pub(crate) struct OutputLifetime {
 struct WebOutput {
     output: Rc<AudioOutputStream>,
     window: web_sys::Window,
-    listeners: Vec<(&'static str, Closure<dyn FnMut(web_sys::Event)>)>,
+    listeners: Vec<(&'static str, EventListener)>,
     observer: Option<Closure<dyn FnMut()>>,
     interval: Option<i32>,
 }
@@ -49,7 +51,7 @@ impl OutputLifetime {
         };
         for event in ["pointerdown", "keydown"] {
             let output = Rc::clone(&output);
-            let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
+            let listener = EventListener::new(move |_| {
                 // Resume is asynchronous; the clock observer confirms activation.
                 if let Err(error) = output._stream.play() {
                     web_sys::console::error_1(
