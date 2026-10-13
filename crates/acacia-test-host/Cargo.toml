@@ -20,7 +20,9 @@ ui = ["input", "window", "dep:acacia-ui"]
 pollster = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
-acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["project-tests"], optional = true }
+# winit needs a display backend on Linux; the backends reach the runtime's
+# window only when `web` turns it on.
+acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["project-tests", "linux-x11", "linux-wayland"], optional = true }
 image.workspace = true
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
