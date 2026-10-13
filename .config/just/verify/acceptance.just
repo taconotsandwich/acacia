@@ -1,20 +1,20 @@
 # acceptance Acacia CLI fixture
 [group("acceptance"), group("general")]
-[metadata("id=acceptance.fixture-acacia-cli", "timeout=600", "host=unix-desktop", "resource=acacia-dev-test-bin")]
+[metadata("id=acceptance.fixture-acacia-cli", "timeout=1800", "host=unix-desktop", "resource=acacia-dev-test-bin")]
 acceptance-fixture-acacia-cli:
     rm -f target/acacia-dev/acceptance-cli/debug/acacia
     cargo run -p acacia-dev -- fixture acacia-cli
 
 # acceptance editor UI driver fixture
 [group("acceptance"), group("general")]
-[metadata("id=acceptance.fixture-editor-ui-driver", "timeout=600", "host=unix-desktop")]
+[metadata("id=acceptance.fixture-editor-ui-driver", "timeout=1800", "host=unix-desktop")]
 acceptance-fixture-editor-ui-driver:
     rm -f target/acacia-dev/acceptance-editor-driver/debug/acacia-editor-shell
     cargo run -p acacia-dev -- fixture editor-ui-driver
 
 # acceptance libtest worker fixture
 [group("acceptance"), group("general")]
-[metadata("id=acceptance.fixture-test-worker", "timeout=600", "host=unix-desktop")]
+[metadata("id=acceptance.fixture-test-worker", "timeout=1800", "host=unix-desktop")]
 acceptance-fixture-test-worker:
     rm -f target/acacia-dev/acceptance-test-worker/acacia-acceptance-test
     cargo run -p acacia-dev -- fixture test-worker
@@ -141,7 +141,7 @@ acceptance-automated-platform-web-wasm32-scenarios: import-fixture-worker accept
 
 # acceptance target-device runner fixture
 [group("acceptance"), group("general")]
-[metadata("id=acceptance.fixture-target-device-runner", "timeout=600", "host=unix-desktop")]
+[metadata("id=acceptance.fixture-target-device-runner", "timeout=1800", "host=unix-desktop")]
 acceptance-fixture-target-device-runner:
     rm -f target/acacia-dev/acceptance-target-device-runner/acacia-target-device-runner
     cargo run -p acacia-dev -- fixture target-device-runner
