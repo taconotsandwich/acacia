@@ -145,19 +145,31 @@ fn windows_runtime_lookup_deadline_stops_child_processes() {
 
     let temp = tempfile::tempdir().unwrap();
     let gcc = temp.path().join("gcc");
+    let running = temp.path().join("running");
     std::fs::write(
         &gcc,
-        "#!/bin/sh\nprintf 'tool entered\\n'\nsleep 30 &\nwait\n",
+        format!(
+            "#!/bin/sh\nprintf 'tool entered\\n'\nsleep 30 &\n: > '{}'\nwait\n",
+            running.display()
+        ),
     )
     .unwrap();
     std::fs::set_permissions(&gcc, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let start = Instant::now();
-    let error = runtime_dll_path(
-        &gcc,
-        "libstdc++-6.dll",
-        Some(start + Duration::from_secs(1)),
-        &|| false,
-    )
+    let deadline = Instant::now() + Duration::from_secs(1);
+    let enforced = std::sync::Mutex::new(deadline);
+    let error = runtime_dll_path(&gcc, "libstdc++-6.dll", Some(deadline), &|| {
+        // The first exec of a new script can stall past the deadline under
+        // load. Hold a due deadline until the tool has printed and started its
+        // background child, so the deadline always stops a running tree.
+        while Instant::now() >= deadline
+            && !running.exists()
+            && Instant::now() < deadline + Duration::from_secs(10)
+        {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        *enforced.lock().unwrap() = Instant::now();
+        false
+    })
     .unwrap_err();
     let BuildError::Process(error) = error else {
         panic!("expected process error");
@@ -168,7 +180,8 @@ fn windows_runtime_lookup_deadline_stops_child_processes() {
     );
     assert!(error.cleanup_complete);
     assert!(String::from_utf8_lossy(&error.stdout).contains("tool entered"));
-    assert!(start.elapsed() < Duration::from_secs(10));
+    // Promptness counts from enforcement, not from a startup the test held.
+    assert!(enforced.lock().unwrap().elapsed() < Duration::from_secs(10));
 }
 
 #[test]

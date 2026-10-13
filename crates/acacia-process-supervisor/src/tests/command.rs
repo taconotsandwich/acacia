@@ -71,6 +71,29 @@ fn cancellation_interrupts_a_hung_command_and_its_descendant() {
     assert!(String::from_utf8_lossy(&failure.stdout).contains("bounded-child-stdout"));
 }
 
+#[cfg(unix)]
+#[test]
+fn cancellation_stops_a_child_forked_while_the_group_is_killed() {
+    // A child forked while its group is signaled can miss that signal. A
+    // shell that forks back to back puts the kill inside that window.
+    let directory = tempfile::tempdir().unwrap();
+    let forking = directory.path().join("forking");
+    for _ in 0..5 {
+        let mut command = Command::new("sh");
+        command.env("ACACIA_FORKING", &forking).args([
+            "-c",
+            ": > \"$ACACIA_FORKING\"; while :; do sleep 30 & kill $!; wait; done",
+        ]);
+        let started = Instant::now();
+        let failure = run_captured(&mut command, "forking tool", None, &|| forking.exists())
+            .expect_err("cancellation must stop the forking tool");
+        std::fs::remove_file(&forking).unwrap();
+        assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
+        assert!(failure.cleanup_complete, "{failure}");
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
+}
+
 #[test]
 fn expired_deadline_or_prior_cancellation_does_not_spawn() {
     let mut command = Command::new("acacia-command-that-does-not-exist");

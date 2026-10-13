@@ -347,7 +347,13 @@ fn bounded_containment_empty(containment: &ProcessContainment) -> bool {
     loop {
         match containment.is_empty() {
             Ok(true) => return true,
-            Ok(false) if Instant::now() < deadline => thread::sleep(SPAWN_ABORT_POLL),
+            Ok(false) if Instant::now() < deadline => {
+                // A child forked while its group was being killed can miss
+                // the signal (macOS lets that fork complete), so terminate
+                // again until nothing is left.
+                let _ = containment.terminate();
+                thread::sleep(SPAWN_ABORT_POLL);
+            }
             Ok(false) | Err(_) => return false,
         }
     }
