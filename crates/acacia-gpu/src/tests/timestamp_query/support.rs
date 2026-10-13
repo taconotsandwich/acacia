@@ -45,6 +45,7 @@ impl Fixture {
                 vendor_id: None,
                 device_id: None,
                 driver: None,
+                physical_device_id: None,
                 device_class: DeviceClass::Software,
                 address_space: Fact::exact(AddressSpace::Unknown),
                 power_class: Fact::unavailable(),

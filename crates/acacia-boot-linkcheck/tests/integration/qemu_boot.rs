@@ -28,6 +28,10 @@ fn qemu_elf() -> Option<PathBuf> {
 }
 
 fn build_qemu_elf() -> Result<Option<PathBuf>, String> {
+    if cfg!(coverage) {
+        eprintln!("skipping QEMU boot test: {BARE_TARGET} has no profiler runtime for coverage");
+        return Ok(None);
+    }
     if !qemu_is_available()? {
         eprintln!("skipping QEMU boot test: {QEMU} is not on PATH");
         return Ok(None);

@@ -30,8 +30,9 @@ pub use access::{
 pub use adapter::{
     first_graphics_feature_name, AdapterInfo, AdapterSelection, AddressSpace, BackendId,
     DeviceClass, DevicePreference, Fact, FactQuality, GraphicsCapabilities, GraphicsFeatures,
-    GraphicsLimits, MemoryHeapInfo, MemoryPropertyFlags, PowerClass, QueueCapabilities, QueueInfo,
-    SoftwareAdapterPolicy, VideoDecodeProfile, GRAPHICS_FEATURE_NAMES,
+    GraphicsLimits, MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId, PowerClass,
+    QueueCapabilities, QueueInfo, SoftwareAdapterPolicy, VideoDecodeProfile,
+    GRAPHICS_FEATURE_NAMES,
 };
 pub use backend::{
     AdapterRequest, BufferReadback, DeviceDescriptor, OpenedDevice, PollMode, RhiBackendFactory,

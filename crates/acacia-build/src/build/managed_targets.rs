@@ -14,7 +14,7 @@ use super::{existing_targets_error, CliError};
 pub(crate) struct InjectedTargets {
     pub(crate) path: Option<PathBuf>,
     digest: Option<Sha256Digest>,
-    _lease: Option<File>,
+    lease: Option<File>,
 }
 
 impl InjectedTargets {
@@ -22,7 +22,7 @@ impl InjectedTargets {
         Self {
             path: None,
             digest: None,
-            _lease: None,
+            lease: None,
         }
     }
 
@@ -86,7 +86,7 @@ impl InjectedTargets {
         Ok(Self {
             path: Some(path),
             digest: Some(digest),
-            _lease: Some(lease),
+            lease: Some(lease),
         })
     }
 
@@ -102,6 +102,16 @@ impl InjectedTargets {
             std::fs::remove_file(path)?;
         }
         Ok(())
+    }
+}
+
+impl Drop for InjectedTargets {
+    fn drop(&mut self) {
+        // Closing the lease alone keeps it locked while a child that another
+        // thread is spawning still shares the descriptor before its exec.
+        if let Some(lease) = &self.lease {
+            let _ = lease.unlock();
+        }
     }
 }
 
@@ -204,3 +214,7 @@ fn same_identity(_first: &Metadata, _second: &Metadata) -> bool {
 fn has_single_link(_metadata: &Metadata) -> bool {
     false
 }
+
+#[cfg(test)]
+#[path = "../tests/build/managed_targets.rs"]
+mod tests;

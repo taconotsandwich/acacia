@@ -1,4 +1,4 @@
-use acacia_rhi::DeviceClass;
+use acacia_rhi::{DeviceClass, PhysicalDeviceId};
 
 pub(super) fn device_class(value: wgpu::DeviceType) -> DeviceClass {
     match value {
@@ -8,6 +8,11 @@ pub(super) fn device_class(value: wgpu::DeviceType) -> DeviceClass {
         wgpu::DeviceType::Cpu => DeviceClass::Software,
         wgpu::DeviceType::Other => DeviceClass::Other,
     }
+}
+
+pub(super) fn physical_device_id(info: &wgpu::AdapterInfo) -> Option<PhysicalDeviceId> {
+    (!info.device_pci_bus_id.is_empty())
+        .then(|| PhysicalDeviceId::Pci(info.device_pci_bus_id.clone()))
 }
 
 pub(super) fn driver_description(info: &wgpu::AdapterInfo) -> Option<String> {

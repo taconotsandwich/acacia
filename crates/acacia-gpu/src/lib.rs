@@ -30,9 +30,9 @@ pub mod timestamp_query;
 
 pub use acacia_rhi::{
     AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact,
-    FactQuality, GraphicsCapabilities, MemoryHeapInfo, MemoryPropertyFlags, PowerClass,
-    QueueCapabilities, QueueInfo, SoftwareAdapterPolicy, SubmissionId, TimestampResults,
-    VideoDecodeProfile,
+    FactQuality, GraphicsCapabilities, MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId,
+    PowerClass, QueueCapabilities, QueueInfo, SoftwareAdapterPolicy, SubmissionId,
+    TimestampResults, VideoDecodeProfile,
 };
 
 #[cfg(any(

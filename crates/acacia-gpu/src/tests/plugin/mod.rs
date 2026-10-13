@@ -1,6 +1,35 @@
 use super::*;
 use crate::test_helpers::try_init_gpu;
 
+// The plugin opens its own backend instance in the two tests that build it
+// without a device, while the rest of this binary names objects on the shared
+// test device. The first physical device enumeration of a fresh Vulkan instance
+// unloads the drivers that found no device, and the loader faults in
+// `loader_get_icd_and_device` when another device names an object meanwhile, so
+// each of those tests runs alone in a child process.
+const OWN_PROCESS_ENV: &str = "ACACIA_GPU_PLUGIN_TEST_OWN_PROCESS";
+
+// True in the child, which runs the test body; the parent runs the child and
+// checks that it passed exactly this test.
+fn in_child_process(test: &str) -> bool {
+    if std::env::var_os(OWN_PROCESS_ENV).is_some() {
+        return true;
+    }
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", &format!("plugin::tests::{test}")])
+        .env(OWN_PROCESS_ENV, "1")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && stdout.contains(" 1 passed;"),
+        "{test} failed in its own process ({}):\n{stdout}{}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    false
+}
+
 #[test]
 fn plugin_inserts_only_rendering_resources() {
     let Some(gpu) = try_init_gpu() else {
@@ -60,6 +89,9 @@ fn evict_system_runs_without_panic() {
 
 #[test]
 fn try_build_reports_failure_or_inserts_resources() {
+    if !in_child_process("try_build_reports_failure_or_inserts_resources") {
+        return;
+    }
     if try_init_gpu().is_none() {
         return;
     }
@@ -97,6 +129,9 @@ fn plugin_preserves_an_injected_device_and_stores() {
 
 #[test]
 fn plugin_build_panics_when_gpu_requirements_cannot_be_met() {
+    if !in_child_process("plugin_build_panics_when_gpu_requirements_cannot_be_met") {
+        return;
+    }
     let mut app = App::new();
     let mut config = GraphicsConfig::default();
     config.requirements.required.limits.max_buffer_size = u64::MAX;

@@ -59,6 +59,7 @@ fn adapter(backend: BackendId, index: u32, name: &str, class: DeviceClass) -> Ad
         vendor_id: None,
         device_id: None,
         driver: None,
+        physical_device_id: None,
         device_class: class,
         address_space: Fact::exact(AddressSpace::Unknown),
         power_class: Fact::unavailable(),

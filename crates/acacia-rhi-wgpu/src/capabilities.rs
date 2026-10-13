@@ -8,7 +8,7 @@ use crate::formats::{all_texture_formats, format_features, rhi_texture_usages, t
 
 mod adapter;
 
-use adapter::{device_class, driver_description};
+use adapter::{device_class, driver_description, physical_device_id};
 
 pub(crate) fn adapter_info(
     adapter: &wgpu::Adapter,
@@ -49,6 +49,7 @@ pub(crate) fn adapter_info(
         queue_capabilities |= QueueCapabilities::PRESENT;
     }
     let driver = driver_description(&native);
+    let physical_device_id = physical_device_id(&native);
     AdapterInfo {
         backend: BackendId::WGPU,
         backend_adapter_index: index,
@@ -56,6 +57,7 @@ pub(crate) fn adapter_info(
         vendor_id: (native.vendor != 0).then_some(native.vendor),
         device_id: (native.device != 0).then_some(native.device),
         driver,
+        physical_device_id,
         device_class: device_class(native.device_type),
         address_space: Fact::<AddressSpace>::unavailable(),
         power_class: Fact::<PowerClass>::unavailable(),

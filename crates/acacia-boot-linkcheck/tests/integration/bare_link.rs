@@ -20,6 +20,10 @@ fn bare_image() -> Option<PathBuf> {
 }
 
 fn build_bare_image() -> Result<Option<PathBuf>, String> {
+    if cfg!(coverage) {
+        eprintln!("skipping bare linkcheck: {BARE_TARGET} has no profiler runtime for coverage");
+        return Ok(None);
+    }
     if !target_is_installed()? {
         eprintln!("skipping bare linkcheck: rustup target {BARE_TARGET} is not installed");
         return Ok(None);
