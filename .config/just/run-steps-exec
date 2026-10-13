@@ -300,7 +300,10 @@ start() {
         marker=$tmp/timed-out-$1
         waits=$tmp/lock-waits-$1
         : >"$waits"
-        deadline=$((SECONDS + timeouts[$1]))
+        # SECONDS counts whole seconds, and its next tick may come a moment
+        # after the step starts, so the step's time counts from that tick: it
+        # is never stopped before its timeout is up.
+        deadline=$((SECONDS + 1 + timeouts[$1]))
         run_step "$1"
         waited=$(lock_waits)
         [ "$waited" = 0 ] || printf 'run-steps: %ss waiting for a cargo file lock did not count toward the %ss timeout\n' \
