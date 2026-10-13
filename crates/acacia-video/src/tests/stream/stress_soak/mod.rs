@@ -149,6 +149,29 @@ fn wait_for_process(
     }
 }
 
+/// Wait until the kernel counts no more threads than `idle` did.
+///
+/// A joined thread can stay in that count for a moment after the join returns,
+/// and a baseline taken in that moment would excuse one leaked thread.
+fn wait_for_threads(idle: resources::ProcessMetrics) -> resources::ProcessMetrics {
+    let timeout = Duration::from_secs(5);
+    let deadline = Instant::now() + timeout;
+    loop {
+        let current = resources::capture().expect("repeat process resource measurement");
+        if current.threads <= idle.threads {
+            return current;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "threads did not return to idle: idle={} observed={}; timeout_ms={}",
+            idle.threads,
+            current.threads,
+            timeout.as_millis(),
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
 fn churn_probe() {
     let fixture = TemporaryFixtureFile::create("churn", WEBM);
     let path = fixture.path();
@@ -157,13 +180,19 @@ fn churn_probe() {
         .metadata();
     let budget = budget();
     let mut live_samples = Vec::with_capacity(5);
+    let idle_process = resources::capture();
 
     for _ in 0..CHURN_WARMUP {
         player_cycle(path, &metadata, &budget);
     }
+    // Teardown may have walked away from a worker that is still exiting, and
+    // what it frees on the way out would land in whichever sample follows.
+    // This process runs only this probe, whose workers all finish, so joining
+    // every detached one cannot hang.
     wait_for_budget(&budget);
-    let baseline_process = match resources::capture() {
-        Ok(metrics) => Some(metrics),
+    crate::worker::join_detached();
+    let baseline_process = match idle_process {
+        Ok(idle) => Some(wait_for_threads(idle)),
         Err(reason) => {
             println!("process resource measurement unavailable: {reason}");
             None
@@ -179,6 +208,7 @@ fn churn_probe() {
         }
     }
     wait_for_budget(&budget);
+    crate::worker::join_detached();
     let after_process = baseline_process.map(|baseline| wait_for_process(baseline, &budget));
     let after_live = crate::test_allocation::live_allocated_bytes();
     let live_growth = after_live.saturating_sub(baseline_live);

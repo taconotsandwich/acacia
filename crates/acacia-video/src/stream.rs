@@ -459,11 +459,12 @@ impl Drop for StreamState {
         };
         if worker_finished(&responses, SHUTDOWN_BUDGET) {
             let _ = worker.join();
+        } else {
+            // Detached rather than joined. The thread owns everything it still
+            // needs -- the decoder, the source, and the budget lease -- so it
+            // finishes its call, finds its request channel gone, and returns.
+            crate::worker::detach(worker);
         }
-        // Otherwise the handle is dropped rather than joined, which detaches
-        // the thread. It owns everything it still needs -- the decoder, the
-        // source, and the budget lease -- so it finishes its call, finds its
-        // request channel gone, and returns.
     }
 }
 
