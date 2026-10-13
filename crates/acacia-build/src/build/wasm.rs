@@ -214,7 +214,10 @@ fn wasm_bindgen_binary_name() -> &'static str {
     }
 }
 
-fn lock_wasm_bindgen_install(ctx: &BuildContext, root: &Path) -> Result<std::fs::File, CliError> {
+fn lock_wasm_bindgen_install(
+    ctx: &BuildContext,
+    root: &Path,
+) -> Result<acacia_file_lock::FileLock, CliError> {
     let should_cancel = || {
         ctx.process_cancellation
             .as_ref()
@@ -232,13 +235,12 @@ fn lock_wasm_bindgen_install(ctx: &BuildContext, root: &Path) -> Result<std::fs:
         .read(true)
         .write(true)
         .open(root.join("install.lock"))?;
-    acacia_process_supervisor::lock_file(
-        &lock,
+    Ok(acacia_process_supervisor::lock_file(
+        lock,
         "lock wasm-bindgen installation",
         ctx.process_deadline,
         &should_cancel,
-    )?;
-    Ok(lock)
+    )?)
 }
 
 fn wasm_bindgen_binary_matches(

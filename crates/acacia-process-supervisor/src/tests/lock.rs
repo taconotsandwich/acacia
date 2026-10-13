@@ -52,9 +52,8 @@ fn a_cross_process_lock_wait_uses_the_same_cancel_and_deadline_contract_as_comma
             assert!(Instant::now() < ready_deadline, "lock holder did not start");
             std::thread::sleep(Duration::from_millis(10));
         }
-        let file = open(&path);
         let failure = lock_file(
-            &file,
+            open(&path),
             "publish image",
             Some(Instant::now() + Duration::from_millis(50)),
             &|| false,
@@ -64,7 +63,7 @@ fn a_cross_process_lock_wait_uses_the_same_cancel_and_deadline_contract_as_comma
         assert!(failure.cleanup_complete);
         assert!(failure.stdout.is_empty() && failure.stderr.is_empty());
         let cancellation_deadline = Instant::now() + Duration::from_millis(50);
-        let failure = lock_file(&file, "publish image", None, &|| {
+        let failure = lock_file(open(&path), "publish image", None, &|| {
             Instant::now() >= cancellation_deadline
         })
         .unwrap_err();
@@ -74,8 +73,8 @@ fn a_cross_process_lock_wait_uses_the_same_cancel_and_deadline_contract_as_comma
         let failure = child.join().unwrap().unwrap_err();
         assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
         assert!(failure.cleanup_complete, "{failure}");
-        lock_file(
-            &file,
+        let _lock = lock_file(
+            open(&path),
             "publish after cleanup",
             Some(Instant::now() + Duration::from_secs(1)),
             &|| false,
@@ -98,13 +97,12 @@ fn a_released_lock_can_be_acquired_by_an_existing_waiter_without_reopening_it() 
             let file = open(&path);
             entered.store(true, Ordering::Release);
             lock_file(
-                &file,
+                file,
                 "waiting build",
                 Some(Instant::now() + Duration::from_secs(2)),
                 &|| false,
             )
-            .unwrap();
-            file
+            .unwrap()
         });
         let deadline = Instant::now() + Duration::from_secs(1);
         while !ready.load(Ordering::Acquire) {
@@ -119,12 +117,11 @@ fn a_released_lock_can_be_acquired_by_an_existing_waiter_without_reopening_it() 
 #[test]
 fn cancellation_is_classified_before_an_available_lock_or_expired_deadline() {
     let file = tempfile::tempfile().unwrap();
-    let failure = lock_file(&file, "canceled build", Some(Instant::now()), &|| true).unwrap_err();
+    let failure = lock_file(file, "canceled build", Some(Instant::now()), &|| true).unwrap_err();
     assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
     let failure = check_cancellation("expired build", Some(Instant::now()), &|| false).unwrap_err();
     assert_eq!(failure.kind, ProcessRunErrorKind::Deadline);
     check_cancellation("ordinary build", None, &|| false).unwrap();
-    file.try_lock().unwrap();
 }
 
 #[test]

@@ -201,16 +201,13 @@ fn snapshots_of_one_checkout_take_turns_on_one_path_and_copy_dirty_bytes() {
         .write(true)
         .open(root.path().join(LOCK_FILE))
         .unwrap();
-    assert!(matches!(
-        contender.try_lock(),
-        Err(fs::TryLockError::WouldBlock)
-    ));
+    let Err(acacia_file_lock::TryLockError::WouldBlock(contender)) = FileLock::try_lock(contender)
+    else {
+        panic!("the first snapshot must hold the feature-coverage lock");
+    };
     first.close().unwrap();
     assert!(!source.exists());
-    // Another test's child can hold the lock between its fork and exec, so
-    // wait for it rather than try once.
-    contender.lock().unwrap();
-    contender.unlock().unwrap();
+    drop(FileLock::try_lock(contender).unwrap());
 
     write(root.path(), "subject/src/lib.rs", "pub fn changed() {}\n");
     let second = snapshot(root.path());

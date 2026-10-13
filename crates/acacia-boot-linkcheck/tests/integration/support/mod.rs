@@ -2,6 +2,8 @@ use std::env;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
+use acacia_file_lock::FileLock;
+
 pub(crate) fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -24,12 +26,10 @@ pub(crate) fn target_dir() -> PathBuf {
     }
 }
 
-pub(crate) fn lock_cargo() -> File {
+pub(crate) fn lock_cargo() -> FileLock {
     let target = target_dir();
     fs::create_dir_all(&target).expect("workspace target directory should be creatable");
     let lock_path = target.join("acacia-boot-linkcheck-cargo.lock");
     let lock = File::create(lock_path).expect("cargo build lock file should be creatable");
-    lock.lock()
-        .expect("cargo build lock should support exclusive locking");
-    lock
+    FileLock::lock(lock).expect("cargo build lock should support exclusive locking")
 }

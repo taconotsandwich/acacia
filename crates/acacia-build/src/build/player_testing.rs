@@ -132,7 +132,7 @@ fn lock_build(
     directory: &Path,
     deadline: Instant,
     canceled: &Arc<AtomicBool>,
-) -> Result<std::fs::File, CliError> {
+) -> Result<acacia_file_lock::FileLock, CliError> {
     acacia_process_supervisor::check_cancellation(
         "lock Player test build",
         Some(deadline),
@@ -145,10 +145,12 @@ fn lock_build(
         .read(true)
         .write(true)
         .open(directory.join("build.lock"))?;
-    acacia_process_supervisor::lock_file(&file, "lock Player test build", Some(deadline), &|| {
-        canceled.load(std::sync::atomic::Ordering::Acquire)
-    })?;
-    Ok(file)
+    Ok(acacia_process_supervisor::lock_file(
+        file,
+        "lock Player test build",
+        Some(deadline),
+        &|| canceled.load(std::sync::atomic::Ordering::Acquire),
+    )?)
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-fs = { path = "../acacia-fs" }
 clap = { workspace = true }
 acacia-scripting-build = { path = "../acacia-scripting-build" }

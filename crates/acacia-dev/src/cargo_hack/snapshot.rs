@@ -5,6 +5,7 @@ use std::{
 };
 
 use acacia_engine_identity::{capture, ENGINE_IDENTITY_ENV, ENGINE_IDENTITY_FILE};
+use acacia_file_lock::FileLock;
 use cargo_metadata::Metadata;
 use sha2::{Digest, Sha256};
 
@@ -22,7 +23,7 @@ pub(crate) struct SourceSnapshot {
     lockfile: Lockfile,
     identity: Option<String>,
     // Released after `drop` has removed the source copy.
-    _lock: fs::File,
+    _lock: FileLock,
 }
 
 impl SourceSnapshot {
@@ -52,7 +53,7 @@ impl SourceSnapshot {
                     .write(true)
                     .open(&lock)
             })
-            .and_then(|file| file.lock().map(|()| file))
+            .and_then(FileLock::lock)
             .map_err(|error| format!("lock {}: {error}", lock.display()))?;
         // A check that was killed leaves its copy behind.
         remove(&source)?;

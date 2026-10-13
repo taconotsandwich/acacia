@@ -36,7 +36,7 @@ pub(crate) fn ensure(
         .truncate(false)
         .open(&lock_path)
         .map_err(|source| DotnetSdkError::io("open .NET SDK install lock", &lock_path, source))?;
-    control.lock(&lock_file, &lock_path)?;
+    let _lock = control.lock(lock_file, &lock_path)?;
 
     let root = identity_dir.join("root");
     let marker = completion_marker(&manifest);

@@ -8,6 +8,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-binary",
  "acacia-core",
+ "acacia-file-lock",
  "libc",
  "serde",
  "serde_json",
@@ -58,6 +59,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-file-lock"
+version = "0.1.0"
+
+[[package]]
 name = "acacia-import-protocol"
 version = "0.1.0"
 dependencies = [
@@ -73,6 +78,7 @@ dependencies = [
 name = "acacia-process-supervisor"
 version = "0.1.0"
 dependencies = [
+ "acacia-file-lock",
  "rustix",
  "serde",
  "windows-sys",

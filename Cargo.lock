@@ -249,6 +249,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-binary",
  "acacia-core",
+ "acacia-file-lock",
  "insta",
  "libc",
  "serde",
@@ -371,6 +372,7 @@ name = "acacia-boot-linkcheck"
 version = "0.1.0"
 dependencies = [
  "acacia-boot",
+ "acacia-file-lock",
  "acacia-script-rs",
  "tempfile",
  "wait-timeout",
@@ -579,6 +581,7 @@ dependencies = [
  "acacia-editor-cli",
  "acacia-engine-identity",
  "acacia-engine-packages",
+ "acacia-file-lock",
  "acacia-fs",
  "acacia-gpu",
  "acacia-module-files",
@@ -606,6 +609,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-engine-identity",
  "acacia-engine-packages",
+ "acacia-file-lock",
  "acacia-fs",
  "acacia-scripting-build",
  "acacia-scripting-core",
@@ -1813,6 +1817,7 @@ dependencies = [
  "acacia-asset",
  "acacia-benchmark-support",
  "acacia-binary",
+ "acacia-file-lock",
  "acacia-paths",
  "acacia-process-supervisor",
  "criterion",
@@ -1871,6 +1876,7 @@ dependencies = [
 name = "acacia-process-supervisor"
 version = "0.1.0"
 dependencies = [
+ "acacia-file-lock",
  "rustix 1.1.4",
  "serde",
  "tempfile",
@@ -1899,6 +1905,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-engine-identity",
  "acacia-engine-packages",
+ "acacia-file-lock",
  "acacia-fs",
  "acacia-paths",
  "acacia-process-supervisor",
@@ -2228,6 +2235,7 @@ dependencies = [
 name = "acacia-scripting-build"
 version = "0.1.0"
 dependencies = [
+ "acacia-file-lock",
  "acacia-fs",
  "acacia-paths",
  "acacia-process-supervisor",
@@ -2535,6 +2543,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-build",
  "acacia-chrome-for-testing",
+ "acacia-file-lock",
  "acacia-process-supervisor",
  "acacia-project",
  "acacia-scripting-build",

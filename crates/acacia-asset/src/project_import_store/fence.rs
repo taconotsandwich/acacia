@@ -1,6 +1,8 @@
 use alloc::sync::Arc;
-use std::fs::{File, OpenOptions, TryLockError};
+use std::fs::{File, OpenOptions};
 use std::path::Path;
+
+use acacia_file_lock::{FileLock, TryLockError};
 
 use crate::AssetRegistryError;
 
@@ -16,39 +18,22 @@ pub struct ProjectImportWriteFence {
 
 pub(super) struct ExclusiveFenceInner {
     pub(super) layout: StoreLayout,
-    _lease: File,
+    _lease: FileLock,
     _process_gate: GateWriteGuard,
 }
 
 pub(super) enum ProjectImportFenceGuard {
     Shared {
-        _lease: File,
+        _lease: FileLock,
         _process_gate: GateReadGuard,
     },
     Writer {
-        _lease: File,
+        _lease: FileLock,
         _process_gate: GateWriteGuard,
     },
     Fenced {
         _lease: Arc<ExclusiveFenceInner>,
     },
-}
-
-impl Drop for ExclusiveFenceInner {
-    fn drop(&mut self) {
-        let _ = self._lease.unlock();
-    }
-}
-
-impl Drop for ProjectImportFenceGuard {
-    fn drop(&mut self) {
-        match self {
-            Self::Shared { _lease, .. } | Self::Writer { _lease, .. } => {
-                let _ = _lease.unlock();
-            }
-            Self::Fenced { .. } => {}
-        }
-    }
 }
 
 impl ProjectImportWriteFence {
@@ -57,10 +42,9 @@ impl ProjectImportWriteFence {
         layout.create_root()?;
         let lock_path = layout.lock();
         let process_gate = gate_for_root(&layout.live_root).write(&lock_path)?;
-        let lease = open_lock_file(&lock_path)?;
-        match lease.try_lock() {
-            Ok(()) => {}
-            Err(TryLockError::WouldBlock) => {
+        let lease = match FileLock::try_lock(open_lock_file(&lock_path)?) {
+            Ok(lease) => lease,
+            Err(TryLockError::WouldBlock(_)) => {
                 return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path })
             }
             Err(TryLockError::Error(source)) => {
@@ -69,8 +53,8 @@ impl ProjectImportWriteFence {
                     source,
                 })
             }
-        }
-        validate_open_lock_identity(&lock_path, &lease)?;
+        };
+        validate_open_lock_identity(&lock_path, lease.file())?;
         let pending = marker_exists(&layout)?;
         Ok(Self {
             inner: Arc::new(ExclusiveFenceInner {
@@ -171,10 +155,9 @@ impl ProjectImportFenceGuard {
             return Ok(None);
         }
         let lock_path = layout.lock();
-        let lease = open_lock_file(&lock_path)?;
-        match lease.try_lock_shared() {
-            Ok(()) => {}
-            Err(TryLockError::WouldBlock) => {
+        let lease = match FileLock::try_lock_shared(open_lock_file(&lock_path)?) {
+            Ok(lease) => lease,
+            Err(TryLockError::WouldBlock(_)) => {
                 return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path })
             }
             Err(TryLockError::Error(source)) => {
@@ -183,8 +166,8 @@ impl ProjectImportFenceGuard {
                     source,
                 })
             }
-        }
-        validate_open_lock_identity(&lock_path, &lease)?;
+        };
+        validate_open_lock_identity(&lock_path, lease.file())?;
         let marker = layout.write_fence_marker();
         match std::fs::symlink_metadata(&marker) {
             Ok(metadata) if metadata.file_type().is_file() => {
@@ -208,10 +191,9 @@ impl ProjectImportFenceGuard {
     pub(super) fn acquire_writer(layout: &StoreLayout) -> Result<Self, AssetRegistryError> {
         let process_gate = gate_for_root(&layout.live_root).write(&layout.lock())?;
         let lock_path = layout.lock();
-        let lease = open_lock_file(&lock_path)?;
-        match lease.try_lock() {
-            Ok(()) => {}
-            Err(TryLockError::WouldBlock) => {
+        let lease = match FileLock::try_lock(open_lock_file(&lock_path)?) {
+            Ok(lease) => lease,
+            Err(TryLockError::WouldBlock(_)) => {
                 return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path })
             }
             Err(TryLockError::Error(source)) => {
@@ -220,8 +202,8 @@ impl ProjectImportFenceGuard {
                     source,
                 })
             }
-        }
-        validate_open_lock_identity(&lock_path, &lease)?;
+        };
+        validate_open_lock_identity(&lock_path, lease.file())?;
         reject_pending_marker(layout)?;
         Ok(Self::Writer {
             _lease: lease,

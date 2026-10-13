@@ -5,6 +5,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_file_lock::FileLock;
+
 #[path = "dev_bundle/cargo.rs"]
 mod cargo;
 #[path = "dev_bundle/dotnet.rs"]
@@ -77,13 +79,7 @@ pub struct BuildBundleOutput {
 
 #[derive(Debug)]
 struct BundleStageLock {
-    file: fs::File,
-}
-
-impl Drop for BundleStageLock {
-    fn drop(&mut self) {
-        let _ = self.file.unlock();
-    }
+    _lock: FileLock,
 }
 
 impl BundleStageLock {
@@ -124,13 +120,13 @@ impl BundleStageLock {
                 lock_path.display()
             ));
         }
-        file.try_lock().map_err(|err| {
+        let lock = FileLock::try_lock(file).map_err(|err| {
             format!(
                 "another Acacia bundle build owns {}: {err}",
                 lock_path.display()
             )
         })?;
-        Ok(Self { file })
+        Ok(Self { _lock: lock })
     }
 }
 

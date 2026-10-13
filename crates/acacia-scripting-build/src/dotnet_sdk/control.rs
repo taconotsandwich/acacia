@@ -8,6 +8,8 @@ use std::{
     time::Instant,
 };
 
+use acacia_file_lock::FileLock;
+
 use super::DotnetSdkError;
 
 /// One caller budget shared by SDK validation, installation, and workloads.
@@ -33,14 +35,13 @@ impl DotnetSdkControl {
         Ok(())
     }
 
-    pub(crate) fn lock(&self, file: &File, path: &Path) -> Result<(), DotnetSdkError> {
+    pub(crate) fn lock(&self, file: File, path: &Path) -> Result<FileLock, DotnetSdkError> {
         self.check()?;
-        acacia_process_supervisor::lock_file(
+        Ok(acacia_process_supervisor::lock_file(
             file,
             &format!("lock .NET SDK installation at {}", path.display()),
             self.deadline,
             &|| self.canceled(),
-        )?;
-        Ok(())
+        )?)
     }
 }

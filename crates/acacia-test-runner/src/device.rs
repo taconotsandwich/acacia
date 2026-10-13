@@ -22,7 +22,7 @@ pub(crate) struct DeviceLease {
     boot_requested: bool,
     forward_baseline: Option<std::collections::BTreeSet<u16>>,
     closed: bool,
-    device_lock: Option<std::fs::File>,
+    device_lock: Option<acacia_file_lock::FileLock>,
 }
 
 impl DeviceLease {
