@@ -34,6 +34,7 @@ impl RenderFeature for DeferredLightingFeature {
             PipelineSlot::Color("normal".into()),
             PipelineSlot::Color("metallic_roughness".into()),
             PipelineSlot::Color("emissive".into()),
+            PipelineSlot::Depth("depth".into()),
             PipelineSlot::Buffer("light_buffer".into()),
             // Optional: PipelineSlot::Color("ao_blurred") -- from SSAO
             // Optional: PipelineSlot::Color("volumetric_result") -- from Volumetrics
@@ -56,6 +57,10 @@ impl RenderFeature for DeferredLightingFeature {
             b.read("normal");
             b.read("metallic_roughness");
             b.read("emissive");
+            // Shade only the pixels the gbuffer pass drew. The rest of `hdr`
+            // keeps this pass's clear, the camera's clear colour: the gbuffer
+            // holds that same clear there, not a surface to light.
+            b.read_depth("depth");
 
             // Optional: SSAO ambient occlusion
             let has_ssao = b.has_resource("ao_blurred");

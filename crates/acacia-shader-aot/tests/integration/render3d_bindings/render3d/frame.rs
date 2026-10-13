@@ -32,30 +32,46 @@ pub fn camera_clear_reaches_the_frame_target(fixture: &Fixture) {
     app.world.add_component(camera, Camera3D::default());
     app.world
         .add_component(camera, GlobalTransform3D::default());
+    // Daylight, the default, and a lit interior: the clear colour is
+    // display-referred, so the camera's exposure must leave it as it is.
+    let exposures = [15.0, 3.0];
     for channel in [0, 1] {
-        let camera = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-        camera.clear_mode = CameraClearMode::SolidColor;
-        camera.clear_color = [0.0, 0.0, 0.0, 1.0];
-        camera.clear_color[channel] = 1.0;
-        app.run_frame(FrameExecution::UpdateAndRender);
-        let textures = app.world.resource::<TextureStore>();
-        let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
-            gpu,
-            textures.texture(target.texture).unwrap(),
-            target.width,
-            target.height,
-        ));
+        let frames = exposures.map(|ev100| {
+            let camera = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+            camera.clear_mode = CameraClearMode::SolidColor;
+            camera.clear_color = [0.0, 0.0, 0.0, 1.0];
+            camera.clear_color[channel] = 1.0;
+            camera.exposure.ev100 = ev100;
+            app.run_frame(FrameExecution::UpdateAndRender);
+            let textures = app.world.resource::<TextureStore>();
+            pollster::block_on(acacia_gpu::read_texture_rgba8(
+                gpu,
+                textures.texture(target.texture).unwrap(),
+                target.width,
+                target.height,
+            ))
+        });
+        for (ev100, pixels) in exposures.iter().zip(&frames) {
+            assert!(
+                pixels.as_chunks::<4>().0.iter().all(|pixel| {
+                    pixel[3] == 255
+                        && pixel[channel] >= 96
+                        && (0..3).all(|other| {
+                            other == channel
+                                || u16::from(pixel[channel]) >= u16::from(pixel[other]) + 64
+                        })
+                }),
+                "camera clear did not reach the frame target at EV100 {ev100}: {:?}",
+                &pixels[..4]
+            );
+        }
         assert!(
-            pixels.as_chunks::<4>().0.iter().all(|pixel| {
-                pixel[3] == 255
-                    && pixel[channel] >= 96
-                    && (0..3).all(|other| {
-                        other == channel
-                            || u16::from(pixel[channel]) >= u16::from(pixel[other]) + 64
-                    })
-            }),
-            "camera clear did not reach the frame target: {:?}",
-            &pixels[..4]
+            frames[0] == frames[1],
+            "the camera clear changed with the exposure: {:?} at EV100 {}, {:?} at EV100 {}",
+            &frames[0][..4],
+            exposures[0],
+            &frames[1][..4],
+            exposures[1]
         );
     }
 }

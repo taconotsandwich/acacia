@@ -12,7 +12,7 @@ pub const SIZE: u32 = 32;
 pub struct Target {
     pub color: api::Texture,
     view: api::TextureView,
-    depth: api::TextureView,
+    pub depth: api::TextureView,
 }
 
 impl Target {
