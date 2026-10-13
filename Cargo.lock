@@ -2517,6 +2517,7 @@ name = "acacia-test-runner"
 version = "0.1.0"
 dependencies = [
  "acacia-build",
+ "acacia-chrome-for-testing",
  "acacia-process-supervisor",
  "acacia-project",
  "acacia-scripting-build",

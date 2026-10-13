@@ -1,10 +1,12 @@
 use std::{
+    ffi::OsString,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 
+use acacia_chrome_for_testing::{CREDENTIAL_ISOLATION_ARGS, PATH_ENV};
 use acacia_process_supervisor::ProcessContainment;
 
 mod server;
@@ -30,19 +32,12 @@ impl BrowserLease {
         if Instant::now() >= deadline {
             return Err("browser startup deadline expired".into());
         }
-        let executable = browser_executable()?;
+        let executable = browser_executable(std::env::var_os(PATH_ENV))?;
         let profile = tempfile::tempdir().map_err(error)?;
         let (server, stream, url) = BrowserServer::start(root)?;
         let mut command = Command::new(executable);
         command
-            .args([
-                "--headless=new",
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--enable-unsafe-webgpu",
-            ])
-            .arg(format!("--user-data-dir={}", profile.path().display()))
-            .arg(url)
+            .args(arguments(profile.path(), url))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
@@ -106,40 +101,33 @@ impl Drop for BrowserLease {
     }
 }
 
-fn browser_executable() -> Result<PathBuf, String> {
-    if let Some(path) = std::env::var_os("ACACIA_TEST_BROWSER") {
-        let path = PathBuf::from(path);
-        if path.is_file() {
-            return Ok(path);
-        }
-        return Err("ACACIA_TEST_BROWSER must name a Chrome or Chromium executable".into());
-    }
-    for path in [
-        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-        "/Applications/Chromium.app/Contents/MacOS/Chromium",
-    ] {
-        if Path::new(path).is_file() {
-            return Ok(path.into());
-        }
-    }
-    if let Some(paths) = std::env::var_os("PATH") {
-        for directory in std::env::split_paths(&paths) {
-            for name in [
-                "chromium",
-                "chromium-browser",
-                "google-chrome",
-                "chrome.exe",
-            ] {
-                let path = directory.join(name);
-                if path.is_file() {
-                    return Ok(path);
-                }
-            }
-        }
-    }
-    Err("browser test target requires Chrome or Chromium; set ACACIA_TEST_BROWSER to its executable".into())
+/// The pinned Chrome for Testing that `path`, a value of [`PATH_ENV`], names.
+fn browser_executable(path: Option<OsString>) -> Result<PathBuf, String> {
+    acacia_chrome_for_testing::locate(path).map_err(|missing| missing.to_string())
+}
+
+/// The browser's command line: headless, kept off the host's keychain and
+/// password store, with `profile` as its profile, opening `url`.
+fn arguments(profile: &Path, url: String) -> Vec<String> {
+    let mut arguments = [
+        "--headless=new",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--enable-unsafe-webgpu",
+    ]
+    .iter()
+    .chain(CREDENTIAL_ISOLATION_ARGS)
+    .map(|flag| (*flag).to_owned())
+    .collect::<Vec<_>>();
+    arguments.push(format!("--user-data-dir={}", profile.display()));
+    arguments.push(url);
+    arguments
 }
 
 fn error(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
+
+#[cfg(test)]
+#[path = "tests/browser.rs"]
+mod tests;

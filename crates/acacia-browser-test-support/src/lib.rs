@@ -63,6 +63,44 @@ pub struct Launch<'a> {
     pub evidence: Option<&'a Path>,
 }
 
+/// How chromiumoxide starts `chrome` for `launch`, with `profile` as its
+/// profile.
+fn config(chrome: &Path, profile: &Path, launch: &Launch<'_>) -> BrowserConfig {
+    let mut config = BrowserConfig::builder()
+        .chrome_executable(chrome)
+        .user_data_dir(profile)
+        .new_headless_mode()
+        .no_sandbox()
+        .launch_timeout(LAUNCH_TIMEOUT)
+        .request_timeout(REQUEST_TIMEOUT)
+        .surface_invalid_messages();
+    if !launch.ignore_certificate_errors {
+        config = config.respect_https_errors();
+    }
+    // Whole, unlike a test's flags below: chromiumoxide's defaults pass these
+    // too, and it joins a repeated name's values into one flag, which would
+    // make `--password-store=basic,basic`.
+    for flag in CREDENTIAL_ISOLATION_ARGS {
+        config = config.arg(flag_name(flag));
+    }
+    for flag in launch.args {
+        let flag = flag_name(flag);
+        config = match flag.split_once('=') {
+            Some((name, value)) => config.arg((name, value)),
+            None => config.arg(flag),
+        };
+    }
+    config
+        .build()
+        .unwrap_or_else(|error| panic!("browser configuration: {error}"))
+}
+
+/// `flag` without its `--`, as chromiumoxide takes it.
+fn flag_name(flag: &str) -> &str {
+    flag.strip_prefix("--")
+        .unwrap_or_else(|| panic!("browser flag {flag:?} does not start with --"))
+}
+
 /// One headless pinned browser and the page a test drives.
 pub struct Browser {
     chrome: chromiumoxide::Browser,
@@ -85,29 +123,7 @@ impl Browser {
             .prefix("acacia-chrome-profile-")
             .tempdir()
             .expect("create a browser profile folder");
-        let mut config = BrowserConfig::builder()
-            .chrome_executable(chrome)
-            .user_data_dir(profile.path())
-            .new_headless_mode()
-            .no_sandbox()
-            .launch_timeout(LAUNCH_TIMEOUT)
-            .request_timeout(REQUEST_TIMEOUT)
-            .surface_invalid_messages();
-        if !launch.ignore_certificate_errors {
-            config = config.respect_https_errors();
-        }
-        for flag in launch.args {
-            let flag = flag
-                .strip_prefix("--")
-                .unwrap_or_else(|| panic!("browser flag {flag:?} does not start with --"));
-            config = match flag.split_once('=') {
-                Some((name, value)) => config.arg((name, value)),
-                None => config.arg(flag),
-            };
-        }
-        let config = config
-            .build()
-            .unwrap_or_else(|error| panic!("browser configuration: {error}"));
+        let config = config(chrome, profile.path(), &launch);
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
             .enable_all()
@@ -445,3 +461,7 @@ fn truthy(value: &Value) -> bool {
         Value::Array(_) | Value::Object(_) => true,
     }
 }
+
+#[cfg(test)]
+#[path = "tests/lib.rs"]
+mod tests;

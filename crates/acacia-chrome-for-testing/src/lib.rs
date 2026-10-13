@@ -17,6 +17,12 @@ use std::{
 /// The variable naming the browser executable.
 pub const PATH_ENV: &str = "ACACIA_CHROME_FOR_TESTING_PATH";
 
+/// The flags every launch of the browser passes, so it keeps what it stores
+/// in its own profile: without them, Chrome on macOS asks the user for the
+/// "Chrome Safe Storage" keychain item, and on Linux it opens the desktop
+/// keyring.
+pub const CREDENTIAL_ISOLATION_ARGS: &[&str] = &["--use-mock-keychain", "--password-store=basic"];
+
 const PIN_KEY: &str = "chrome-for-testing";
 const PINS: &str = include_str!("../../../.config/dev-tools.toml");
 
