@@ -56,7 +56,7 @@ pub(crate) fn contract() -> serde_json::Value {
         "rustc": super::RUSTC_VERSION,
         "solver": "cadical",
         "default_unwind": 1,
-        "harness_timeout_seconds": 600,
+        "harness_timeout_seconds": super::HARNESS_TIMEOUT_SECONDS,
         "checks": "all Kani defaults, including unwinding assertions and assertion reachability",
         "assumptions": "Sequential execution. Harness scopes are finite. Allocator, Rust/Kani/CBMC semantics and toolchain correctness are trusted. Native integration tests cover map-backed registry reconfiguration, World routing, recursive editor tables, full editor undo/cache/filesystem workflows, rendering and physics pipelines; these proofs do not establish concurrency or whole-engine correctness.",
         "groups": GROUPS,

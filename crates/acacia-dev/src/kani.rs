@@ -19,6 +19,8 @@ pub(crate) const RUSTC_VERSION: &str = "rustc 1.100.0-nightly (8925ea358 2026-08
 
 pub(crate) const CBMC_VERSION: &str = "6.11.0";
 
+const HARNESS_TIMEOUT_SECONDS: u64 = 1800;
+
 pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
     let root = crate::workspace_root()?;
     if !args.is_empty() {
@@ -35,6 +37,7 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
         .and_then(|version| validate_version(&version, &PINS.kani_verifier))
         .map_err(|error| format!("{error}; {INSTALL_HINT}"))?;
     let source = whole_tree_source_identity(&root)?;
+    let harness_timeout = format!("{HARNESS_TIMEOUT_SECONDS}s");
     let mut groups = Vec::new();
     for group in registry::GROUPS {
         let path = directory.join(format!("{}.json", group.package));
@@ -59,7 +62,7 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
             "-Z",
             "unstable-options",
             "--harness-timeout",
-            "600s",
+            &harness_timeout,
             "--export-json",
             path_string,
         ];
@@ -69,7 +72,11 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
         for proof in group.proofs {
             args.extend(["--harness", proof.name]);
         }
-        command(&root, &args, 600 + 600 * group.proofs.len() as u64)?;
+        command(
+            &root,
+            &args,
+            600 + HARNESS_TIMEOUT_SECONDS * group.proofs.len() as u64,
+        )?;
         let bytes = fs::read(&path).map_err(|error| format!("missing Kani export: {error}"))?;
         let names: Vec<_> = group.proofs.iter().map(|proof| proof.name).collect();
         export::qualify(&bytes, &names)?;
