@@ -28,7 +28,7 @@ const LOOP_ITERATIONS: usize = 500;
 const LOOP_WARMUP: usize = 16;
 const LOOP_SAMPLE_INTERVAL: usize = 100;
 const LIVE_GROWTH_LIMIT: usize = 0;
-const RESIDENT_GROWTH_LIMIT: u64 = 1024 * 1024;
+const FOOTPRINT_GROWTH_LIMIT: u64 = 1024 * 1024;
 const SEEK_BURST: usize = 256;
 // Both probes normally finish in seconds; 30 seconds leaves CI headroom while bounding a hang.
 const RESOURCE_PROBE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -135,13 +135,13 @@ fn wait_for_process(
         }
         assert!(
             Instant::now() < deadline,
-            "process resources did not quiesce: threads baseline={} observed={}; handles baseline={} observed={}; resident_bytes baseline={} observed={}; live_decoders expected=0 observed={live_decoders}; timeout_ms={}",
+            "process resources did not quiesce: threads baseline={} observed={}; handles baseline={} observed={}; footprint_bytes baseline={} observed={}; live_decoders expected=0 observed={live_decoders}; timeout_ms={}",
             baseline.threads,
             current.threads,
             baseline.handles,
             current.handles,
-            baseline.resident_bytes,
-            current.resident_bytes,
+            baseline.footprint_bytes,
+            current.footprint_bytes,
             timeout.as_millis(),
         );
         std::thread::sleep(Duration::from_millis(1));
@@ -221,22 +221,24 @@ fn churn_probe() {
         "live allocation grew {live_growth} bytes; threshold is {LIVE_GROWTH_LIMIT}"
     );
     if let (Some(baseline), Some(after)) = (baseline_process, after_process) {
-        let resident_growth = after.resident_bytes.saturating_sub(baseline.resident_bytes);
+        let footprint_growth = after
+            .footprint_bytes
+            .saturating_sub(baseline.footprint_bytes);
         println!(
-            "create_destroy threads baseline={} after={} threshold=0; handles baseline={} after={} threshold=0; resident_bytes baseline={} after={} growth={} threshold={RESIDENT_GROWTH_LIMIT}",
+            "create_destroy threads baseline={} after={} threshold=0; handles baseline={} after={} threshold=0; footprint_bytes baseline={} after={} growth={} threshold={FOOTPRINT_GROWTH_LIMIT}",
             baseline.threads,
             after.threads,
             baseline.handles,
             after.handles,
-            baseline.resident_bytes,
-            after.resident_bytes,
-            resident_growth
+            baseline.footprint_bytes,
+            after.footprint_bytes,
+            footprint_growth
         );
         assert!(after.threads <= baseline.threads, "worker thread leaked");
         assert!(after.handles <= baseline.handles, "file handle leaked");
         assert!(
-            resident_growth <= RESIDENT_GROWTH_LIMIT,
-            "resident memory grew {resident_growth} bytes; threshold is {RESIDENT_GROWTH_LIMIT}"
+            footprint_growth <= FOOTPRINT_GROWTH_LIMIT,
+            "memory footprint grew {footprint_growth} bytes; threshold is {FOOTPRINT_GROWTH_LIMIT}"
         );
     }
 }
@@ -273,14 +275,14 @@ fn loop_probe() {
 
     let sample_count = LOOP_ITERATIONS / LOOP_SAMPLE_INTERVAL + 1;
     let mut live_samples = Vec::with_capacity(sample_count);
-    let mut resident_samples = Vec::with_capacity(sample_count);
+    let mut footprint_samples = Vec::with_capacity(sample_count);
     let baseline_process = match resources::capture() {
         Ok(metrics) => {
-            resident_samples.push(metrics.resident_bytes);
+            footprint_samples.push(metrics.footprint_bytes);
             Some(metrics)
         }
         Err(reason) => {
-            println!("resident memory measurement unavailable: {reason}");
+            println!("memory footprint measurement unavailable: {reason}");
             None
         }
     };
@@ -291,10 +293,10 @@ fn loop_probe() {
         if iteration % LOOP_SAMPLE_INTERVAL == 0 {
             live_samples.push(crate::test_allocation::live_allocated_bytes());
             if baseline_process.is_some() {
-                resident_samples.push(
+                footprint_samples.push(
                     resources::capture()
-                        .expect("sample loop resident memory")
-                        .resident_bytes,
+                        .expect("sample loop memory footprint")
+                        .footprint_bytes,
                 );
             }
         }
@@ -314,28 +316,28 @@ fn loop_probe() {
     assert_eq!(live_growth, LIVE_GROWTH_LIMIT, "live allocation grew");
 
     if let Some(baseline) = baseline_process {
-        let resident_min = *resident_samples.iter().min().expect("resident samples");
-        let resident_max = *resident_samples.iter().max().expect("resident samples");
-        let resident_range = resident_max - resident_min;
-        let resident_growth = resident_samples
+        let footprint_min = *footprint_samples.iter().min().expect("footprint samples");
+        let footprint_max = *footprint_samples.iter().max().expect("footprint samples");
+        let footprint_range = footprint_max - footprint_min;
+        let footprint_growth = footprint_samples
             .last()
-            .expect("final resident sample")
-            .saturating_sub(resident_samples[0]);
+            .expect("final footprint sample")
+            .saturating_sub(footprint_samples[0]);
         let after = resources::capture().expect("final process resources");
         println!(
-            "long_loop resident_samples={resident_samples:?} range={resident_range} growth={resident_growth} threshold={RESIDENT_GROWTH_LIMIT}"
+            "long_loop footprint_samples={footprint_samples:?} range={footprint_range} growth={footprint_growth} threshold={FOOTPRINT_GROWTH_LIMIT}"
         );
         println!(
             "long_loop threads baseline={} observed={} threshold=0; handles baseline={} observed={} threshold=0",
             baseline.threads, after.threads, baseline.handles, after.handles
         );
         assert!(
-            resident_range <= RESIDENT_GROWTH_LIMIT,
-            "resident memory trended"
+            footprint_range <= FOOTPRINT_GROWTH_LIMIT,
+            "memory footprint trended"
         );
         assert!(
-            resident_growth <= RESIDENT_GROWTH_LIMIT,
-            "resident memory grew"
+            footprint_growth <= FOOTPRINT_GROWTH_LIMIT,
+            "memory footprint grew"
         );
         assert!(
             after.threads <= baseline.threads,
