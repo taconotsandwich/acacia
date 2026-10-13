@@ -81,9 +81,6 @@ for variant in "${variants[@]}"; do
             --read-only --tmpfs /run:rw,nosuid,nodev,exec
             --tmpfs /dev/shm:rw,nosuid,nodev,noexec,size=64m
             --volume /root --volume /tmp --volume /var/tmp)
-        if [[ -e /dev/dri ]]; then
-            probe_arguments+=(--device /dev/dri --group-add keep-groups)
-        fi
         "$container_engine" "${probe_arguments[@]}" --entrypoint acacia-session \
             "$image_id" image-smoke-test
     else
