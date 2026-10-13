@@ -3,9 +3,14 @@ use acacia_editor::session::EditorJobId;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::{SessionHandle, SESSION_THREAD_CLOSED};
 use acacia_ui::script::{arena_slice, arena_str, UiActionEvent, UiPresentationCommands};
-use acacia_ui::script::{UiCollectionRow, UiCollectionRows};
-use acacia_ui_api::{UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiValueData};
+use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationSnapshot};
+use acacia_ui_api::{
+    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,
+    UiStyleValue, UiStyleValueData, UiValueData,
+};
+use std::collections::BTreeMap;
 
+use crate::collection_elements::CollectionElements;
 use crate::elements::Elements;
 use crate::presentation::{flag, text};
 
@@ -16,16 +21,45 @@ pub struct Activity {
     command: String,
     clear_command: bool,
     follow: follow::LogFollow,
+    /// Each task row's progress fill.
+    fills: CollectionElements,
+    /// Whether the Log tab was showing when last presented.
+    shown: bool,
 }
 
 impl Activity {
-    pub fn observe(
-        &mut self,
-        snapshot: &acacia_ui::script::UiPresentationSnapshot,
-        elements: &Elements,
-    ) -> bool {
+    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, elements: &Elements) -> bool {
         self.follow.observe(snapshot, elements)
     }
+
+    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+        self.fills.poll(snapshot)
+    }
+
+    /// Forgets the elements of a document that was replaced.
+    pub fn clear(&mut self, commands: &mut UiPresentationCommands) {
+        self.fills.clear(commands);
+        self.shown = false;
+    }
+
+    /// Gives the command field the keyboard as the Log tab comes into view,
+    /// as Slint's field takes focus when the tab builds it.
+    pub fn reveal(
+        &mut self,
+        commands: &mut UiPresentationCommands,
+        shown: bool,
+        elements: &Elements,
+    ) {
+        if !shown {
+            self.shown = false;
+        } else if !self.shown {
+            if let Some(input) = elements.get("console-command") {
+                commands.focus(input);
+                self.shown = true;
+            }
+        }
+    }
+
     pub fn handle(
         &mut self,
         event: &UiActionEvent,
@@ -162,7 +196,6 @@ impl Activity {
                 .iter()
                 .map(|row| {
                     UiCollectionRow::new(row.index.to_string())
-                        .text("level", &row.level)
                         .text("summary", &row.summary)
                         .text("source", &row.source)
                         .text("class", &row.level)
@@ -170,18 +203,21 @@ impl Activity {
                 .collect(),
         );
         if let Some(logs) = elements.get("logs") {
-            let selected: Vec<_> = panel
+            let selected = panel
                 .selected
-                .iter()
-                .map(|row| commands.text_key(&row.index.to_string()))
-                .collect();
-            commands.set_selected_keys(logs, &selected);
+                .as_ref()
+                .map(|row| commands.text_key(&row.index.to_string()));
+            commands.set_selected_key(logs, selected);
         }
         let selected = panel.selected.as_ref();
         for (name, value) in [
             (
                 "log-selected-level",
                 selected.map_or("No log selected", |row| row.level.as_str()),
+            ),
+            (
+                "log-selected-class",
+                selected.map_or("", |row| row.level.as_str()),
             ),
             (
                 "log-selected-summary",
@@ -219,6 +255,19 @@ impl Activity {
         let tasks = task_rows(snapshot);
         flag(commands, document, "has-tasks", !tasks.is_empty());
         flag(commands, document, "no-tasks", tasks.is_empty());
+        // A running task fills its share of the track; any other leaves it
+        // empty.
+        let progress: BTreeMap<String, f32> = tasks
+            .iter()
+            .map(|row| {
+                let share = if row.is_running {
+                    row.progress.clamp(0, 100) as f32
+                } else {
+                    0.0
+                };
+                (row.id.to_string(), share)
+            })
+            .collect();
         collections.publish(
             commands,
             document,
@@ -229,24 +278,38 @@ impl Activity {
                     UiCollectionRow::new(row.id.to_string())
                         .text("label", row.label)
                         .text("class", row.status)
-                        .number(
-                            "progress",
-                            if row.is_running {
-                                f64::from(row.progress)
-                            } else {
-                                0.0
-                            },
-                        )
                         .text("message", row.message)
                         .flag("running", row.is_running)
                 })
                 .collect(),
         );
+        if let Some(view) = elements.get("tasks") {
+            for key in progress.keys() {
+                self.fills
+                    .request(commands, view, key.clone(), key, "task-fill", false);
+            }
+        }
+        self.fills.retain(commands, |key, fill, commands| {
+            let Some(share) = progress.get(key) else {
+                return false;
+            };
+            commands.set_style(
+                fill,
+                acacia_ui::longhand_id("width").unwrap(),
+                UiStyleValue::new(UiStyleValueData::LengthPercentage(
+                    UiLengthPercentage::percent(*share),
+                )),
+            );
+            true
+        });
+        let debugger = debugger_rows(snapshot);
+        flag(commands, document, "has-debugger", !debugger.is_empty());
+        flag(commands, document, "no-debugger", debugger.is_empty());
         collections.publish(
             commands,
             document,
             "debugger",
-            debugger_rows(snapshot)
+            debugger
                 .into_iter()
                 .enumerate()
                 .map(|(index, row)| {

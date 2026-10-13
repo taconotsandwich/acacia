@@ -115,6 +115,8 @@ impl EditorShell {
             self.collections.clear();
             self.menus = menus::Menus::default();
             self.rename = rename::Rename::default();
+            self.build = build::Build::default();
+            self.activity.clear(&mut commands);
             self.presented = false;
         }
         if let Some(window) = window {
@@ -225,12 +227,13 @@ impl EditorShell {
         );
         presentation::publish_workflow(&mut commands, document, &workflow);
         presentation::publish_transport(&mut commands, document, &snapshot.snapshot, &workflow);
-        build::publish(
+        self.build.publish(
             &mut commands,
             document,
             &snapshot.snapshot,
             &workflow,
             &mut self.collections,
+            &self.elements,
         );
         self.activity.publish(
             &mut commands,
@@ -259,6 +262,12 @@ impl EditorShell {
                 &mut self.collections,
             );
         }
+        // Showing the log focuses its command field, as Slint does.
+        let log_shown = dock_frame
+            .as_ref()
+            .is_some_and(|frame| frame.leaves.iter().any(|leaf| leaf.selected_panel == "log"));
+        self.activity
+            .reveal(&mut commands, log_shown, &self.elements);
         if settled && !self.presented {
             presentation::text(&mut commands, document, "editor-class", "presented");
             self.presented = true;

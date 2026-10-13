@@ -1,0 +1,128 @@
+<html><head><link rel="ui-component" href="tooltip.html"><style>
+.log-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 4px; background-color: #111111; }
+.log-toolbar .flat-button, .tasks-footer .flat-button { height: 22px; padding: 0 6px; flex-shrink: 0; cursor: pointer; }
+.log-toolbar .flat-button:active, .tasks-footer .flat-button:active { background-color: #2b2b2b; }
+.log-levels { flex-shrink: 0; color: #9a9a9a; font-size: 10px; font-weight: 700; }
+.mono-check { position: relative; display: flex; flex-direction: row; align-items: center; min-width: 86px; height: 22px; padding: 0 0 0 22px; border-radius: 2px; background-color: transparent; flex-shrink: 0; cursor: pointer; }
+.mono-check:hover { background-color: #181818; }
+.mono-check::before, .mono-check::after { display: none; }
+.mono-box { position: absolute; left: 4px; top: 7px; width: 8px; height: 8px; border-width: 1px; border-color: #eeeeee; pointer-events: none; }
+.mono-dot { position: absolute; left: 2px; top: 2px; width: 2px; height: 2px; background-color: #eeeeee; display: none; }
+.mono-check:checked .mono-dot { display: block; }
+.mono-check label { white-space: nowrap; pointer-events: none; }
+#console-command { flex-grow: 1; min-width: 0; height: 22px; padding: 2px 2px 0; background-color: #0c0c0c; border-color: #202020; border-radius: 2px; font-size: 12px; }
+#console-command:focus { border-color: #ffffff; }
+#logs, #tasks, #debugger { flex-grow: 1; min-height: 0; }
+.log-row, .task-row, .debugger-row { display: flex; flex-direction: row; align-items: center; height: 20px; padding: 0 8px; gap: 6px; overflow: hidden; }
+.log-row { cursor: pointer; }
+.log-row:selected { background-color: #202020; }
+.row-icon { width: 14px; height: 20px; flex-shrink: 0; background-image: url(project://assets/ui/icons/information-circle.png); background-size: 12px 12px; background-repeat: no-repeat; background-position: 1px 3px; }
+.Warn .row-icon { background-image: url(project://assets/ui/icons/exclamation-triangle.png); }
+.Error .row-icon { background-image: url(project://assets/ui/icons/x-circle.png); }
+.log-summary { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.log-row.Warn .log-summary, .log-detail-heading.Warn .log-level { color: #e8b339; }
+.log-row.Error .log-summary, .log-detail-heading.Error .log-level { color: #ff6b6b; }
+.log-source { width: 120px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: #9a9a9a; }
+.log-detail { display: flex; flex-direction: column; height: 33.333%; min-height: 96px; max-height: 240px; flex-shrink: 0; padding: 3px 8px 4px; gap: 4px; border-top-width: 1px; border-color: #343434; background-color: #111111; overflow: hidden; }
+.log-detail-heading { display: flex; flex-direction: row; align-items: flex-start; height: 40px; flex-shrink: 0; gap: 6px; }
+.log-level { min-width: 56px; flex-shrink: 0; white-space: nowrap; font-weight: 700; }
+.log-detail-summary { flex-grow: 1; min-width: 0; max-height: 32px; overflow: hidden; line-height: 16px; }
+.log-detail-source { width: 140px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: #9a9a9a; }
+.log-detail-message { flex-grow: 1; min-height: 0; overflow: hidden; white-space: pre-wrap; color: #9a9a9a; font-size: 11px; }
+.activity-empty { padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.task-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 4px; background-color: #9a9a9a; }
+.task-row.running .task-dot { background-color: #ffffff; }
+.task-row.failed .task-dot { background-color: #ff6b6b; }
+.task-label { width: 120px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.task-row.failed .task-label { color: #ff6b6b; }
+.task-track { position: relative; width: 60px; height: 4px; flex-shrink: 0; border-radius: 2px; background-color: #0c0c0c; }
+.task-fill { position: absolute; left: 0; top: 0; width: 0; height: 4px; border-radius: 2px; background-color: #ffffff; }
+.task-message { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #9a9a9a; }
+.task-cancel { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border-radius: 2px; background-color: transparent; cursor: pointer; }
+.task-cancel:hover { background-color: #181818; }
+.task-cancel:active { background-color: #2b2b2b; }
+.task-cancel img { width: 12px; height: 12px; pointer-events: none; }
+.tasks-footer { display: flex; flex-direction: row; justify-content: flex-end; align-items: flex-start; height: 26px; flex-shrink: 0; padding: 1px 8px 0; border-top-width: 1px; border-color: #343434; background-color: #111111; }
+.debugger-columns { position: relative; display: flex; flex-direction: row; align-items: center; height: 20px; flex-shrink: 0; padding: 0 8px; gap: 6px; color: #9a9a9a; font-size: 10px; font-weight: 700; }
+.debugger-columns::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background-color: #343434; }
+.debugger-columns label, .debugger-row label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.debugger-icon { width: 14px; flex-shrink: 0; }
+.debugger-scope { width: 96px; flex-shrink: 0; }
+.debugger-row .debugger-scope { color: #9a9a9a; }
+.debugger-signal { width: 160px; flex-shrink: 0; }
+.debugger-row.Error .debugger-signal { color: #ff6b6b; }
+.debugger-state { width: 140px; flex-shrink: 0; }
+.debugger-row .debugger-state { height: 20px; padding: 0 5px; border-width: 1px; border-color: #202020; border-radius: 2px; background-color: #0c0c0c; align-content: center; }
+.debugger-detail { flex-grow: 1; min-width: 0; }
+.debugger-row .debugger-detail { color: #9a9a9a; }
+</style></head><body>
+<ui-template name="log-row">
+  <div id="log-row" class="log-row" data-item-key="$key" data-bind-class="$item.class" focusable="false">
+    <div class="row-icon"></div>
+    <label class="log-summary" data-bind-text="$item.summary"></label>
+    <label class="log-source" data-bind-text="$item.source"></label>
+    <ui-use component="bound-tooltip" text="$item.summary" align="start" variant="inset-tip"></ui-use>
+  </div>
+</ui-template>
+<ui-template name="task-row">
+  <div class="task-row" data-item-key="$key" data-bind-class="$item.class">
+    <div class="task-dot"></div>
+    <label class="task-label" data-bind-text="$item.label"></label>
+    <div id="task-track" class="task-track"><div id="task-fill" class="task-fill"></div></div>
+    <label class="task-message" data-bind-text="$item.message"></label>
+    <button id="task-cancel" class="task-cancel" data-action="task-cancel" data-bind-visible="$item.running" focusable="false" accessibility-label="Cancel task"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" text="Cancel task"></ui-use></button>
+  </div>
+</ui-template>
+<ui-template name="debugger-row">
+  <div class="debugger-row" data-item-key="$key" data-bind-class="$item.class">
+    <div class="row-icon"></div>
+    <label class="debugger-scope" data-bind-text="$item.scope"></label>
+    <label class="debugger-signal" data-bind-text="$item.label"></label>
+    <label class="debugger-state" data-bind-text="$item.value"></label>
+    <label class="debugger-detail" data-bind-text="$item.detail"></label>
+  </div>
+</ui-template>
+<!-- Slint's LogPanel: a toolbar of icon buttons and the command field, the
+     entries, and the selected entry's detail pane. -->
+<ui-component name="log-panel">
+  <div id="log-panel" class="panel">
+    <div class="log-toolbar">
+      <button id="log-clear" class="flat-button" data-action="log-clear" focusable="false" accessibility-label="Clear log"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Clear log"></ui-use></button>
+      <button id="log-help" class="flat-button" data-action="log-help" focusable="false" accessibility-label="List available commands"><img src="project://assets/ui/icons/question-mark-circle.png"><ui-use component="tooltip" text="List available commands"></ui-use></button>
+      <label class="log-levels">Levels</label>
+      <toggle id="log-info" class="flat-toggle" data-bind-checked="log-info" focusable="false" accessibility-label="Show info messages"><img src="project://assets/ui/icons/information-circle.png"><ui-use component="tooltip" text="Show info messages"></ui-use></toggle>
+      <toggle id="log-warn" class="flat-toggle" data-bind-checked="log-warn" focusable="false" accessibility-label="Show warning messages"><img src="project://assets/ui/icons/exclamation-triangle.png"><ui-use component="tooltip" text="Show warning messages"></ui-use></toggle>
+      <toggle id="log-error" class="flat-toggle" data-bind-checked="log-error" focusable="false" accessibility-label="Show error messages"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" text="Show error messages"></ui-use></toggle>
+      <toggle id="log-collapse" class="mono-check" data-bind-checked="log-collapse" focusable="false"><div class="mono-box"><div class="mono-dot"></div></div><label>Collapse</label><ui-use component="tooltip" text="Collapse duplicate entries" align="start"></ui-use></toggle>
+      <input id="console-command" placeholder="command (e.g. help, spawn-empty)">
+    </div>
+    <list-view id="logs" data-items="logs" data-item-template="log-row" selection-mode="single" item-height="20" overscan="3"></list-view>
+    <div class="log-detail">
+      <div class="log-detail-heading" data-bind-class="log-selected-class">
+        <label class="log-level" data-bind-text="log-selected-level"></label>
+        <label class="log-detail-summary" data-bind-text="log-selected-summary"></label>
+        <label class="log-detail-source" data-bind-text="log-selected-source"></label>
+      </div>
+      <label class="log-detail-message" data-bind-text="log-selected-detail"></label>
+    </div>
+  </div>
+</ui-component>
+<ui-component name="tasks-panel">
+  <div id="tasks-panel" class="panel">
+    <div class="panel-scope preview-scope"><label>Tasks</label><label>Imports, builds, and saves</label></div>
+    <label class="empty-state activity-empty" data-bind-visible="no-tasks">No queued tasks</label>
+    <list-view id="tasks" data-items="tasks" data-item-template="task-row" item-height="20" overscan="3" data-bind-visible="has-tasks"></list-view>
+    <div class="tasks-footer" data-bind-visible="has-tasks">
+      <button id="tasks-clear" class="flat-button" data-action="tasks-clear" focusable="false" accessibility-label="Clear finished tasks"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove completed, failed, and cancelled tasks"></ui-use></button>
+    </div>
+  </div>
+</ui-component>
+<ui-component name="debugger-panel">
+  <div id="debugger-panel" class="panel">
+    <div class="panel-scope preview-scope"><label>Debugger</label><label data-bind-text="debugger-session"></label></div>
+    <label class="empty-state activity-empty" data-bind-visible="no-debugger">No runtime diagnostics</label>
+    <div class="debugger-columns" data-bind-visible="has-debugger"><div class="debugger-icon"></div><label class="debugger-scope">Scope</label><label class="debugger-signal">Signal</label><label class="debugger-state">State</label><label class="debugger-detail">Detail</label></div>
+    <list-view id="debugger" data-items="debugger" data-item-template="debugger-row" item-height="20" overscan="3" data-bind-visible="has-debugger"></list-view>
+  </div>
+</ui-component>
+</body></html>

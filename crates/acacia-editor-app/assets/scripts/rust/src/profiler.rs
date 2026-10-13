@@ -120,56 +120,62 @@ impl Profiler {
             })
             .unwrap_or_default();
         flag(commands, document, "profiler-empty", bars.is_empty());
-        let mut geometry = BTreeMap::new();
-        let changed = collections.publish(
+        // A bar's height comes with its row, so the newest frames stand at
+        // theirs on the update they arrive however many arrive together.
+        collections.publish(
             commands,
             document,
             "profiler-frames",
             bars.iter()
                 .map(|bar| {
-                    let key = bar.frame.to_string();
-                    geometry.insert(format!("frame:{key}"), ("height", 50.0 * bar.height_frac));
-                    UiCollectionRow::new(key).text(
-                        "class",
-                        if bar.selected {
-                            "selected"
-                        } else if bar.over_budget {
-                            "over-budget"
-                        } else {
-                            ""
-                        },
-                    )
+                    UiCollectionRow::new(bar.frame.to_string())
+                        .text(
+                            "class",
+                            if bar.selected {
+                                "selected"
+                            } else if bar.over_budget {
+                                "over-budget"
+                            } else {
+                                ""
+                            },
+                        )
+                        .text("height", bar_height(bar.height_frac))
                 })
                 .collect(),
         );
-        if let Some(element) = elements.get("profiler-frames") {
-            for bar in &bars {
-                let key = bar.frame.to_string();
-                self.items.request(
-                    commands,
-                    element,
-                    format!("frame:{key}"),
-                    &key,
-                    "profiler-bar",
-                    changed,
-                );
-            }
-        }
+        // Each phase fill and span keeps its element while its row stays, so
+        // a streamed frame only restyles them.
+        let mut geometry = BTreeMap::new();
         let phases = detail.map(rows::phase_rows).unwrap_or_default();
         collections.publish(
             commands,
             document,
             "profiler-phases",
             phases
-                .into_iter()
+                .iter()
                 .map(|row| {
+                    geometry.insert(
+                        format!("phase:{}", row.name),
+                        ("width", UiLengthPercentage::percent(100.0 * row.frac)),
+                    );
                     UiCollectionRow::new(&row.name)
-                        .text("name", row.name)
-                        .text("duration", row.ms_text)
-                        .number("progress", f64::from(row.frac))
+                        .text("name", &row.name)
+                        .text("duration", &row.ms_text)
                 })
                 .collect(),
         );
+        if let Some(element) = elements.get("profiler-phases") {
+            for row in &phases {
+                self.items.request(
+                    commands,
+                    element,
+                    format!("phase:{}", row.name),
+                    &row.name,
+                    "profiler-phase-fill",
+                    false,
+                );
+            }
+        }
         let systems = detail.map(rows::system_rows).unwrap_or_default();
         collections.publish(
             commands,
@@ -188,7 +194,7 @@ impl Profiler {
         );
         let spans = detail.map(rows::span_rows).unwrap_or_default();
         flag(commands, document, "profiler-no-spans", spans.is_empty());
-        let changed = collections.publish(
+        collections.publish(
             commands,
             document,
             "profiler-spans",
@@ -200,7 +206,9 @@ impl Profiler {
                         format!("span:{index}"),
                         (
                             "padding-left",
-                            4.0 + row.depth.max(0) as f32 * acacia_editor_theme::INDENT_STEP,
+                            UiLengthPercentage::px(
+                                4.0 + row.depth.max(0) as f32 * acacia_editor_theme::INDENT_STEP,
+                            ),
                         ),
                     );
                     UiCollectionRow::new(index.to_string())
@@ -218,12 +226,19 @@ impl Profiler {
                     format!("span:{key}"),
                     &key,
                     "profiler-span",
-                    changed,
+                    false,
                 );
             }
         }
         let gpu = detail.map(rows::gpu_pass_rows).unwrap_or_default();
         flag(commands, document, "profiler-no-gpu", gpu.is_empty());
+        // The caption widens the column while it shows, as in Slint.
+        text(
+            commands,
+            document,
+            "profiler-gpu-class",
+            if gpu.is_empty() { "uncaptured" } else { "" },
+        );
         collections.publish(
             commands,
             document,
@@ -244,12 +259,19 @@ impl Profiler {
             commands.set_style(
                 element,
                 acacia_ui::longhand_id(property).unwrap(),
-                UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
-                    *value,
-                ))),
+                UiStyleValue::new(UiStyleValueData::LengthPercentage(*value)),
             );
             true
         });
         self.revision = data.revision;
+    }
+}
+
+/// The class that stands a bar at its share of the sparkline's 50 px, to the
+/// whole pixel; a bar too short to show wears none.
+fn bar_height(frac: f32) -> String {
+    match (50.0 * frac).round() as u32 {
+        0 => String::new(),
+        px => format!("h{px}"),
     }
 }

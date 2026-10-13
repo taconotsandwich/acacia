@@ -1,40 +1,72 @@
-<html><head><style>
-.build-heading { display: flex; align-items: center; height: 20px; flex-shrink: 0; padding: 0 8px; background-color: #111111; gap: 8px; }
-.build-heading-detail { flex-grow: 1; text-align: right; color: #9a9a9a; font-size: 11px; }
-.build-body { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; padding: 8px; overflow-y: auto; }
-.build-label { height: 22px; color: #9a9a9a; }
-#build-target { height: 22px; flex-shrink: 0; }
-.build-profile-label { margin-top: 12px; }
-.build-profiles { display: flex; gap: 6px; height: 40px; flex-shrink: 0; }
-.build-profile { display: flex; flex-direction: column; align-items: flex-start; flex-grow: 1; width: 0; min-width: 0; padding: 4px 8px; border-width: 1px; border-color: #343434; border-radius: 2px; }
-.build-profile.selected { border-color: #eeeeee; background-color: #181818; }
-.build-profile-detail { color: #9a9a9a; font-size: 10px; }
-.build-error { margin-top: 34px; padding: 8px; border-width: 1px; border-color: #ff6b6b; border-radius: 2px; background-color: #0c0c0c; color: #ff6b6b; white-space: pre-wrap; font-size: 11px; }
-.build-footer { display: flex; align-items: center; gap: 6px; height: 26px; flex-shrink: 0; padding: 0 8px; border-top-width: 1px; border-color: #343434; background-color: #111111; }
-.build-status { flex-grow: 1; min-width: 0; color: #9a9a9a; overflow: hidden; white-space: nowrap; font-size: 11px; }
-.build-footer button { height: 22px; padding: 2px 8px; }
-.build-footer .build-primary { background-color: #eeeeee; color: #050505; }
-.build-footer .build-primary:disabled { background-color: #181818; color: #838383; }
+<html><head><link rel="ui-component" href="tooltip.html"><style>
+.build-body { position: relative; flex-grow: 1; min-height: 0; overflow: hidden; }
+.build-label { position: absolute; left: 8px; color: #9a9a9a; font-size: 12px; white-space: nowrap; }
+.build-platform-label { top: 8px; }
+.build-profile-label { top: 60px; }
+.build-combo { position: absolute; left: 8px; right: 8px; top: 30px; display: flex; flex-direction: row; align-items: center; height: 22px; padding: 0 5px 0 2px; gap: 6px; border-width: 1px; border-color: #343434; border-radius: 2px; background-color: #0c0c0c; color: #eeeeee; font-size: 12px; text-align: left; cursor: pointer; pointer-events: box-only; }
+.build-combo label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.build-combo img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; pointer-events: none; }
+.build-combo:hover { border-color: #ffffff; background-color: #0c0c0c; }
+.build-combo:active { background-color: #2b2b2b; }
+.build-combo:disabled { background-color: #0a0a0a; color: #9a9a9a; cursor: default; }
+.build-combo.picker-open { border-color: #343434; }
+.build-combo.picker-open .tooltip { visibility: hidden; }
+.build-chips { position: absolute; left: 8px; right: 8px; top: 82px; display: flex; flex-direction: row; height: 40px; gap: 6px; }
+.build-chip { display: flex; flex-direction: column; align-items: center; justify-content: center; flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; height: 40px; padding: 3px 9px; gap: 1px; border-width: 1px; border-color: #202020; border-radius: 2px; background-color: #0c0c0c; color: #eeeeee; cursor: pointer; }
+.build-chip label { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 12px; font-weight: 500; pointer-events: none; }
+.build-chip .build-chip-detail { color: #9a9a9a; font-size: 10px; font-weight: 400; }
+.build-chip:hover { background-color: #181818; }
+.build-chip.active { border-color: #ffffff; background-color: #2b2b2b; }
+.build-chip.active label { font-weight: 700; }
+.build-chip.active .build-chip-detail { font-weight: 400; }
+.build-chip:disabled { background-color: #0a0a0a; cursor: default; }
+.build-chip:disabled label { color: #9a9a9a; }
+.build-error { position: absolute; left: 8px; right: 8px; top: 152px; padding: 7px; border-width: 1px; border-color: #ff6b6b; border-radius: 2px; background-color: #0c0c0c; color: #ff6b6b; font-size: 11px; white-space: pre-wrap; }
+.build-footer { display: flex; flex-direction: row; justify-content: flex-end; align-items: flex-start; height: 26px; flex-shrink: 0; padding: 0 7px; gap: 6px; border-width: 1px; border-color: #343434; background-color: #111111; }
+.build-status { flex-grow: 1; min-width: 0; align-self: stretch; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #9a9a9a; font-size: 11px; }
+.build-footer .flat-button { position: relative; top: -1px; flex-shrink: 0; cursor: pointer; }
+.build-footer .flat-button.prominent { padding: 0 7px; }
+.build-footer .flat-button:active { background-color: #2b2b2b; }
+.build-footer .flat-button:disabled { color: #838383; cursor: default; }
+.build-footer .flat-button img { position: relative; top: -1px; }
+.build-target-popup { position: relative; padding: 0; border-width: 1px; border-color: #505050; background-color: #070707; overflow: hidden; }
+#build-target-options { position: absolute; left: -1px; top: -1px; right: -1px; bottom: -1px; display: flex; flex-direction: column; }
+.build-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px 0 3px; background-color: transparent; color: #eeeeee; font-size: 12px; text-align: left; cursor: pointer; pointer-events: box-only; }
+.build-option label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.build-option.current { background-color: #202020; font-weight: 700; }
+.build-option:hover { background-color: #181818; }
+.build-option:active { background-color: #2b2b2b; }
 </style></head><body>
-<ui-template name="build-target-option"><option id="build-target-option" data-item-key="$key" data-bind-text="$item.label"></option></ui-template>
+<ui-template name="build-target-option">
+  <button id="build-target-option" class="build-option" data-action="build-target-option" data-item-key="$key" data-bind-class="$item.state" focusable="false"><label data-bind-text="$item.label"></label></button>
+</ui-template>
+<!-- Slint's BuildPanel: the platform combo, the profile chips, the last
+     error, and the footer that starts a build. -->
 <ui-component name="build-panel">
   <div id="build-panel" class="panel">
-    <div class="build-heading"><label>Build</label><label class="build-heading-detail" data-bind-text="build-detail"></label></div>
+    <div class="panel-scope preview-scope"><label>Build</label><label data-bind-text="build-detail"></label></div>
     <div class="build-body">
-      <label class="build-label">Platform</label>
-      <select id="build-target" data-items="build-targets" data-item-template="build-target-option" data-bind-selected-key="build-target" data-bind-enabled="build-enabled" placeholder="No platform targets enabled" title="Choose the platform to build for"></select>
+      <label class="build-label build-platform-label">Platform</label>
+      <button id="build-target" class="build-combo" data-action="build-target" data-bind-enabled="build-enabled" focusable="false"><label id="build-target-value" data-bind-text="build-target-label"></label><img src="project://assets/ui/icons/chevron-down.png"><ui-use component="tooltip" text="Choose the platform to build for"></ui-use></button>
       <label class="build-label build-profile-label">Profile</label>
-      <div class="build-profiles">
-        <button id="build-dev" class="build-profile" data-action="build-dev" data-bind-class="build-dev" data-bind-enabled="build-configure"><label>Dev</label><label class="build-profile-detail">Debug, fast iteration</label></button>
-        <button id="build-release" class="build-profile" data-action="build-release" data-bind-class="build-release" data-bind-enabled="build-configure"><label>Release</label><label class="build-profile-detail">Optimized shipping build</label></button>
+      <div class="build-chips">
+        <button id="build-dev" class="build-chip" data-action="build-dev" data-bind-class="build-dev" data-bind-enabled="build-configure" focusable="false"><label>Dev</label><label class="build-chip-detail">Debug, fast iteration</label></button>
+        <button id="build-release" class="build-chip" data-action="build-release" data-bind-class="build-release" data-bind-enabled="build-configure" focusable="false"><label>Release</label><label class="build-chip-detail">Optimized shipping build</label></button>
       </div>
       <label id="build-error" class="build-error" data-bind-text="build-error" data-bind-visible="build-error-visible"></label>
     </div>
     <div class="build-footer">
-      <div class="build-status"><label data-bind-visible="build-running">Build running in Tasks</label></div>
-      <button id="build-player-run" class="build-primary" data-action="build-player-run" data-bind-enabled="build-run-enabled" title="Build and launch the selected target when supported">Build &amp; Run</button>
-      <button id="build-player" data-action="build-player" data-bind-enabled="build-enabled" title="Build for the selected target without launching">Build</button>
+      <label class="build-status" data-bind-visible="build-running">Build running in Tasks</label>
+      <button id="build-player-run" class="flat-button prominent" data-action="build-player-run" data-bind-enabled="build-run-enabled" focusable="false"><img src="project://assets/ui/icons/rocket-launch.png"><label>Build &amp; Run</label><ui-use component="bound-tooltip" text="build-run-tooltip"></ui-use></button>
+      <button id="build-player" class="flat-button" data-action="build-player" data-bind-enabled="build-enabled" focusable="false"><img src="project://assets/ui/icons/wrench-screwdriver.png"><label>Build</label><ui-use component="tooltip" text="Build for the selected target without launching"></ui-use></button>
     </div>
   </div>
+</ui-component>
+<!-- The combo's option list: under the field, at least 120px wide, and as
+     tall as its options up to 260px; the script sizes and opens it. -->
+<ui-component name="build-target-popup">
+  <context-menu id="build-target-popup" class="build-target-popup" popup-placement="bottom" popup-alignment="start" popup-offset="4" popup-flip="false">
+    <div id="build-target-options" data-items="build-targets" data-item-template="build-target-option"></div>
+  </context-menu>
 </ui-component>
 </body></html>

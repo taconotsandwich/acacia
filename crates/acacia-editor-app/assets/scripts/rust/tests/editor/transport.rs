@@ -7,7 +7,7 @@ use acacia_editor::{
 use acacia_editor_ui::workflow::EditorWorkflow;
 use acacia_node::NodeFile;
 use std::sync::{
-    atomic::{AtomicUsize, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
     Arc,
 };
 
@@ -15,6 +15,8 @@ use std::sync::{
 pub(super) struct Backend {
     world: Option<NodeFile>,
     steps: Arc<AtomicUsize>,
+    /// Whether a step fails.
+    broken: Arc<AtomicBool>,
 }
 
 impl PlayModeBackend for Backend {
@@ -32,6 +34,9 @@ impl PlayModeBackend for Backend {
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
+        if self.broken.load(Ordering::SeqCst) {
+            return Err(PlayError::backend("the step broke"));
+        }
         self.steps.fetch_add(frames as usize, Ordering::SeqCst);
         Ok(PlayStepResult::default())
     }
@@ -78,8 +83,8 @@ fn play_state(thread: &SessionThread) -> PlaySessionState {
     thread.handle().read().snapshot.play_session_state
 }
 
-#[test]
-fn transport_pill_floats_over_both_views_and_drives_play_mode() {
+/// A project with one world, playing on `backend`.
+fn project(backend: Backend) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(
         temp.path().join("acacia.toml"),
@@ -90,14 +95,43 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
     editor.set_project("Transport", temp.path().display().to_string(), "Loaded");
     editor.new_world("assets/worlds/main.acacia");
     let (mut app, thread, entity) = service_fixture_with(EditorSession::from_state(editor));
-    let backend = Backend::default();
-    let steps = backend.steps.clone();
     thread
         .handle()
         .with_session(move |session| session.install_play_backend(backend))
         .unwrap()
         .unwrap();
     settle(&mut app);
+    (temp, app, thread, entity)
+}
+
+/// Press play and wait out the build check until play mode runs.
+fn enter(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity) {
+    press(app, entity, "world-transport-play");
+    for _ in 0..200 {
+        if play_state(thread) == PlaySessionState::Playing {
+            break;
+        }
+        thread
+            .handle()
+            .with_services(|services| {
+                services
+                    .play_presentation()
+                    .advance_build_check(services.background(), None)
+                    .map(|_| ())
+                    .map_err(|error| error.to_string())
+            })
+            .unwrap()
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(play_state(thread), PlaySessionState::Playing);
+}
+
+#[test]
+fn transport_pill_floats_over_both_views_and_drives_play_mode() {
+    let backend = Backend::default();
+    let steps = backend.steps.clone();
+    let (_temp, mut app, thread, entity) = project(backend);
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -139,25 +173,7 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
     app.world.resource_mut::<EditorWorkflow>().is_building = false;
     settle(&mut app);
 
-    press(&mut app, entity, "world-transport-play");
-    for _ in 0..200 {
-        if play_state(&thread) == PlaySessionState::Playing {
-            break;
-        }
-        thread
-            .handle()
-            .with_services(|services| {
-                services
-                    .play_presentation()
-                    .advance_build_check(services.background(), None)
-                    .map(|_| ())
-                    .map_err(|error| error.to_string())
-            })
-            .unwrap()
-            .unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    assert_eq!(play_state(&thread), PlaySessionState::Playing);
+    enter(&mut app, &thread, entity);
     settle(&mut app);
     assert!(!state(&app, entity, "world-transport-play").0);
     assert_eq!(
@@ -196,6 +212,47 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
         (true, true, false)
     );
     assert!(!state(&app, entity, "world-transport-stop").0);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// A play action that fails is reported in the console as a `play` error,
+/// where the Log and the Debugger's Errors rows read it, as Slint reports
+/// every failed transport action; no toast tells it.
+#[test]
+fn a_failed_play_action_is_reported_in_the_console() {
+    let backend = Backend::default();
+    let broken = backend.broken.clone();
+    let (_temp, mut app, thread, entity) = project(backend);
+    enter(&mut app, &thread, entity);
+    settle(&mut app);
+    press(&mut app, entity, "world-transport-pause");
+    assert_eq!(play_state(&thread), PlaySessionState::Paused);
+    broken.store(true, Ordering::SeqCst);
+    press(&mut app, entity, "world-transport-step");
+    settle(&mut app);
+    let error = thread
+        .handle()
+        .read()
+        .snapshot
+        .console_entries
+        .iter()
+        .rev()
+        .find(|entry| entry.level == acacia_editor::state::ConsoleLevel::Error)
+        .map(|entry| (entry.source.clone(), entry.message.clone()));
+    let (source, message) = error.expect("the failure is in the console");
+    assert_eq!(source, "play");
+    assert!(message.contains("the step broke"), "{message}");
+    let debugger = activity::rows(&app, entity, "debugger");
+    assert_eq!(debugger.len(), 3, "the Debugger lists the play error");
+    let store = app.world.resource::<UiDocumentStore>();
+    let toasts = acacia_ui::presentation_collection(
+        store.get(entity).unwrap(),
+        acacia_ui_api::UiCollectionId::from_name("notifications"),
+    )
+    .unwrap_or_default();
+    assert!(toasts.is_empty(), "no toast tells it");
+    drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

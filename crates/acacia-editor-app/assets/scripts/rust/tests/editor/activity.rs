@@ -3,7 +3,16 @@ use acacia_editor::state::ConsoleEntry;
 use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::{UiActionKind, UiActionPayload, UiActionPayloadData, UiCollectionId, UiValue};
 
+#[path = "activity/follow.rs"]
+mod follow;
+
 pub(super) fn show(app: &mut App, panel: &str) {
+    select(app, panel);
+    settle(app);
+}
+
+/// Selects the tab `panel` for the next frame to lay out.
+fn select(app: &mut App, panel: &str) {
     let dock = app
         .world
         .resource_mut::<acacia_editor_ui::dock::EditorDock>();
@@ -14,7 +23,6 @@ pub(super) fn show(app: &mut App, panel: &str) {
         .find(|leaf| leaf.tabs.iter().any(|tab| tab.panel_id == panel))
         .unwrap();
     leaf.selected_panel = panel.to_owned();
-    settle(app);
 }
 
 pub(super) fn source(
@@ -175,6 +183,8 @@ fn a_log_row_takes_no_fill_under_the_pointer() {
         .with_session(|session| {
             session.clear_console();
             session.push_console_entry(ConsoleEntry::info("Entry", "test"));
+            // The log selects its newest entry, which leaves the first unlit.
+            session.push_console_entry(ConsoleEntry::info("Newest", "test"));
         })
         .unwrap();
     settle(&mut app);
@@ -201,6 +211,135 @@ fn a_log_row_takes_no_fill_under_the_pointer() {
     assert_ne!(on, row, "the pointer rests on one of the row's labels");
     assert_eq!(document.style(row).background_color.a, 0.0);
     drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// The Log tab gives its command field the keyboard each time it is shown, as
+/// Slint's field takes focus when the tab builds it.
+#[test]
+fn showing_the_log_focuses_its_command_field() {
+    let (mut app, thread, canvas) = fixture();
+    let focused = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(canvas).unwrap();
+        let input = document.element_handle("console-command").unwrap();
+        document.focused_node == Some(document.resolve(input).unwrap())
+    };
+    assert!(!focused(&app));
+    show(&mut app, "log");
+    assert!(focused(&app));
+    show(&mut app, "assets");
+    let editor = source(&app, canvas, "editor").element;
+    app.world
+        .resource_mut::<UiPresentationCommands>()
+        .focus(editor);
+    settle(&mut app);
+    assert!(!focused(&app));
+    show(&mut app, "log");
+    assert!(focused(&app));
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// A running task's bar fills its share of the 60 pixel track, as Slint's
+/// task row draws the job's percent.
+#[test]
+fn a_running_task_fills_its_share_of_the_track() {
+    let (mut app, thread, canvas) = fixture();
+    let running = thread
+        .handle()
+        .with_session(|session| {
+            let running = session.enqueue_job(
+                acacia_editor::session::EditorJobKind::BuildScripts,
+                "Building",
+            );
+            session.start_job(running);
+            session.update_job_progress(running, 40, "Compiling");
+            running
+        })
+        .unwrap();
+    show(&mut app, "tasks");
+    settle(&mut app);
+    let key = running.as_u64().to_string();
+    let rect = |local: &str| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(canvas).unwrap();
+        let element = document
+            .collection_item_handle(
+                document.element_handle("tasks").unwrap(),
+                &acacia_ui::UiSelectionKey::Text(key.clone()),
+                local,
+            )
+            .unwrap();
+        acacia_ui::presentation_element_rect(&app.world, document, element).unwrap()
+    };
+    let track = rect("task-track");
+    let fill = rect("task-fill");
+    assert_eq!(track.width.get(), 60.0);
+    assert_eq!(track.height.get(), 4.0);
+    assert_eq!(fill.width.get(), 24.0);
+    assert_eq!([fill.x, fill.y], [track.x, track.y]);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Whether the log row `key` paints its selection fill.
+fn lit(app: &App, canvas: acacia_core::Entity, key: &str) -> bool {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(canvas).unwrap();
+    let row = document
+        .collection_item_handle(
+            document.element_handle("logs").unwrap(),
+            &acacia_ui::UiSelectionKey::Text(key.into()),
+            "log-row",
+        )
+        .unwrap();
+    document
+        .style(document.resolve(row).unwrap())
+        .background_color
+        .a
+        > 0.0
+}
+
+/// The entry the log selects on its own, its newest at first and the one
+/// left after a clear, is lit, as Slint's list paints the row its
+/// `selected-index` names however it came to name it.
+#[test]
+fn the_entry_the_log_selects_on_its_own_is_lit() {
+    let (mut app, thread, canvas) = fixture();
+    show(&mut app, "log");
+    thread
+        .handle()
+        .with_session(|session| {
+            session.clear_console();
+            session.push_console_entry(ConsoleEntry::info("First", "test"));
+            session.push_console_entry(ConsoleEntry::warn("Second", "test"));
+        })
+        .unwrap();
+    settle(&mut app);
+    settle(&mut app);
+    assert!(!lit(&app, canvas, "0"));
+    assert!(
+        lit(&app, canvas, "1"),
+        "the newest entry is selected and lit"
+    );
+    let clear = source(&app, canvas, "log-clear");
+    finish_field(&mut app, canvas, clear, UiActionKind::Command);
+    thread
+        .handle()
+        .with_session(|session| {
+            session.push_console_entry(ConsoleEntry::warn("After", "test"));
+        })
+        .unwrap();
+    settle(&mut app);
+    settle(&mut app);
+    let selected = thread.handle().read().snapshot.log_panel.selected.clone();
+    assert_eq!(selected.map(|row| row.summary).as_deref(), Some("After"));
+    assert!(
+        lit(&app, canvas, "0"),
+        "the entry left after a clear is lit"
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

@@ -50,6 +50,67 @@ fn click(app: &mut App, entity: acacia_core::Entity, id: &str) {
     click_at(app, point);
 }
 
+fn rect(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementRect {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    acacia_ui::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap())
+        .unwrap()
+}
+
+fn popup_open(app: &App, entity: acacia_core::Entity) -> bool {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    document.view().is_open_popup(
+        document
+            .resolve(document.element_handle("build-target-popup").unwrap())
+            .unwrap(),
+    )
+}
+
+/// The words the platform field shows.
+fn platform(app: &App, entity: acacia_core::Entity) -> String {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    acacia_ui::presentation_text(
+        document,
+        document.element_handle("build-target-value").unwrap(),
+    )
+    .unwrap()
+}
+
+/// Picks `token` from the platform field's list, as Slint's combo list is
+/// clicked: it opens under the field, as wide as the field and at least 120
+/// pixels, with a 24 pixel row per target, and closes on the choice.
+fn choose_platform(app: &mut App, entity: acacia_core::Entity, token: &str, count: usize) {
+    click(app, entity, "build-target");
+    assert!(popup_open(app, entity));
+    let field = rect(app, entity, "build-target");
+    let popup = rect(app, entity, "build-target-popup");
+    assert_eq!(popup.x, field.x);
+    assert_eq!(popup.y, field.y + field.height.get() + 4.0);
+    assert_eq!(popup.width.get(), field.width.get().max(120.0));
+    assert_eq!(popup.height.get(), (count as f32 * 24.0 + 2.0).min(260.0));
+    let option = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        document
+            .collection_item_handle(
+                document.element_handle("build-target-options").unwrap(),
+                &acacia_ui::UiSelectionKey::Text(token.into()),
+                "build-target-option",
+            )
+            .unwrap()
+    };
+    let point = hierarchy::center(app, entity, option);
+    click_at(app, point);
+    assert!(!popup_open(app, entity));
+}
+
+fn run_hint(app: &mut App, entity: acacia_core::Entity) -> Option<String> {
+    let run = activity::source(app, entity, "build-player-run").element;
+    tooltips::hint(app, entity, run)
+}
+
 #[test]
 fn platform_choices_and_profiles_update_the_shared_build_settings() {
     let (temp, mut app, thread, entity) =
@@ -61,12 +122,27 @@ fn platform_choices_and_profiles_update_the_shared_build_settings() {
         BuildPanel::from_snapshot(&thread.handle().read().snapshot).error
     );
     assert!(!enabled(&app, entity, "build-player-run"));
-    click(&mut app, entity, "build-target");
-    viewport::keys(&mut app, &[("End", true), ("End", false)]);
-    viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
+    let panel = BuildPanel::from_snapshot(&thread.handle().read().snapshot);
+    assert_eq!(
+        platform(&app, entity),
+        panel.targets[panel.selected_index as usize].label
+    );
+    assert_eq!(
+        run_hint(&mut app, entity).as_deref(),
+        Some("Build & Run is unavailable for this target")
+    );
+    choose_platform(&mut app, entity, "web", panel.targets.len());
     let panel = BuildPanel::from_snapshot(&thread.handle().read().snapshot);
     assert_eq!(panel.targets[panel.selected_index as usize].token, "web");
+    assert_eq!(
+        platform(&app, entity),
+        panel.targets[panel.selected_index as usize].label
+    );
     assert!(enabled(&app, entity, "build-player-run"));
+    assert_eq!(
+        run_hint(&mut app, entity).as_deref(),
+        Some("Build and launch the selected target")
+    );
     click(&mut app, entity, "build-release");
     assert!(thread.handle().read().snapshot.presentation.build.release);
     app.world.resource_mut::<EditorWorkflow>().is_building = true;
@@ -144,6 +220,7 @@ fn missing_platform_packages_leave_an_explanation_and_disable_build_actions() {
     for id in ["build-target", "build-player", "build-player-run"] {
         assert!(!enabled(&app, entity, id), "{id} without targets");
     }
+    assert_eq!(platform(&app, entity), "No platform targets enabled");
     assert!(!app.world.resource_mut::<WindowMenus>().activate(
         PRIMARY_WINDOW_ID,
         "open-build",

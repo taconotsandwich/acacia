@@ -1,7 +1,7 @@
 //! Where a press leaves keyboard focus. Slint's dock tabs, split handles,
-//! hierarchy rows, timeline playhead, asset preview and asset tiles take a
-//! press in a touch area of their own, so the press reaches no focus scope:
-//! focus stays where it was.
+//! hierarchy rows, log rows, timeline playhead, asset preview and asset
+//! tiles take a press in a touch area of their own, so the press reaches no
+//! focus scope: focus stays where it was.
 
 use super::*;
 use acacia_ui_api::UiElementId;
@@ -68,6 +68,51 @@ fn a_press_on_a_dock_tab_a_split_handle_or_a_hierarchy_row_leaves_focus_where_it
         Some(filter),
         "a hierarchy row takes no focus"
     );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Slint's log row is a touch area too: a press selects the entry and the
+/// command field keeps the keyboard.
+#[test]
+fn a_press_on_a_log_row_selects_it_and_leaves_the_command_field_focused() {
+    let (mut app, thread, entity) = fixture();
+    thread
+        .handle()
+        .with_session(|session| {
+            session.clear_console();
+            session.push_console_entry(acacia_editor::state::ConsoleEntry::info("First", "test"));
+            session.push_console_entry(acacia_editor::state::ConsoleEntry::info("Second", "test"));
+        })
+        .unwrap();
+    activity::show(&mut app, "log");
+    settle(&mut app);
+    let field = {
+        let store = app.world.resource::<UiDocumentStore>();
+        store
+            .get(entity)
+            .unwrap()
+            .element_handle("console-command")
+            .unwrap()
+    };
+    assert_eq!(
+        focused(&app),
+        Some(field),
+        "showing the log focuses its field"
+    );
+    let row = item(&app, entity, "logs", "0", "log-row");
+    let at = hierarchy::center(&app, entity, row);
+    click_at(&mut app, at);
+    let summary = thread
+        .handle()
+        .read()
+        .snapshot
+        .log_panel
+        .selected
+        .as_ref()
+        .map(|row| row.summary.clone());
+    assert_eq!(summary.as_deref(), Some("First"));
+    assert_eq!(focused(&app), Some(field), "a log row takes no focus");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

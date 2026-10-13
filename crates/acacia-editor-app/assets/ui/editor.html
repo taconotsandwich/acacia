@@ -1,5 +1,5 @@
 <html>
-<head><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"></head>
+<head><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="activity.html"><link rel="ui-component" href="profiler.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"></head>
 <body>
   <ui-template name="notification">
     <button id="notification" class="notification" data-bind-class="$item.severity" data-item-key="$key" data-action="dismiss-notification" data-bind-text="$item.message"></button>
@@ -170,30 +170,6 @@
       <label class="component-option-badge">Add</label>
     </button>
   </ui-template>
-  <ui-template name="log-row">
-    <div class="log-row" data-item-key="$key" data-bind-class="$item.class">
-      <label class="log-level" data-bind-text="$item.level"></label>
-      <label class="log-summary" data-bind-text="$item.summary"></label>
-      <label class="log-source" data-bind-text="$item.source"></label>
-    </div>
-  </ui-template>
-  <ui-template name="task-row">
-    <div class="task-row" data-item-key="$key" data-bind-class="$item.class">
-      <div class="task-dot"></div>
-      <label class="task-label" data-bind-text="$item.label"></label>
-      <progress class="task-progress" min="0" max="100" data-bind-value="$item.progress"></progress>
-      <label class="task-message" data-bind-text="$item.message"></label>
-      <button id="task-cancel" data-action="task-cancel" data-bind-visible="$item.running" title="Cancel task">Cancel</button>
-    </div>
-  </ui-template>
-  <ui-template name="debugger-row">
-    <div class="debugger-row" data-item-key="$key" data-bind-class="$item.class">
-      <label class="debugger-scope" data-bind-text="$item.scope"></label>
-      <label class="debugger-signal" data-bind-text="$item.label"></label>
-      <label class="debugger-state" data-bind-text="$item.value"></label>
-      <label class="debugger-detail" data-bind-text="$item.detail"></label>
-    </div>
-  </ui-template>
   <ui-template name="dock-tab">
     <div id="dock-tab" class="dock-tab" data-item-key="$key" data-bind-class="$item.class" data-action="dock-select" focusable="false">
       <label id="dock-tab-title" data-bind-class="$item.size" data-bind-text="$item.title"></label>
@@ -209,37 +185,6 @@
     <div id="dock-extension" class="dock-extension" data-item-key="$key">
       <label data-bind-text="$item.id"></label>
       <label id="dock-extension-error" class="dock-extension-error" data-bind-text="$item.error" data-bind-visible="$item.failed"></label>
-    </div>
-  </ui-template>
-  <ui-template name="profiler-frame">
-    <button id="profiler-frame" class="profiler-frame" data-item-key="$key" data-action="profiler-frame" data-bind-class="$item.class">
-      <div id="profiler-bar" class="profiler-bar"></div>
-    </button>
-  </ui-template>
-  <ui-template name="profiler-phase">
-    <div class="profiler-row" data-item-key="$key">
-      <label class="profiler-phase-name" data-bind-text="$item.name"></label>
-      <progress class="profiler-phase-bar" min="0" max="1" data-bind-value="$item.progress"></progress>
-      <label class="profiler-duration" data-bind-text="$item.duration"></label>
-    </div>
-  </ui-template>
-  <ui-template name="profiler-system">
-    <div class="profiler-row" data-item-key="$key">
-      <label class="profiler-name" data-bind-text="$item.name"></label>
-      <label class="profiler-scope" data-bind-text="$item.scope"></label>
-      <label class="profiler-duration" data-bind-text="$item.duration"></label>
-    </div>
-  </ui-template>
-  <ui-template name="profiler-span">
-    <div id="profiler-span" class="profiler-row" data-item-key="$key">
-      <label class="profiler-name" data-bind-text="$item.name"></label>
-      <label class="profiler-duration" data-bind-text="$item.duration"></label>
-    </div>
-  </ui-template>
-  <ui-template name="profiler-gpu">
-    <div class="profiler-row" data-item-key="$key">
-      <label class="profiler-name" data-bind-text="$item.name"></label>
-      <label class="profiler-duration" data-bind-text="$item.duration"></label>
     </div>
   </ui-template>
   <ui-template name="dock-splitter">
@@ -374,60 +319,10 @@
         <list-view id="inspector-fields" data-items="inspector-fields" data-item-template="inspector-row" data-bind-visible="inspector-has-selection" estimated-item-height="26" overscan="3"></list-view>
         <label class="error" data-bind-visible="inspector-has-error" data-bind-text="inspector-error"></label>
       </div>
-      <div id="log-panel" class="panel">
-        <div class="activity-toolbar">
-          <button id="log-clear" data-action="log-clear" title="Clear log">Clear</button>
-          <button id="log-help" data-action="log-help" title="List available commands">Help</button>
-          <label>Levels</label>
-          <toggle id="log-info" data-bind-checked="log-info">Info</toggle>
-          <toggle id="log-warn" data-bind-checked="log-warn">Warn</toggle>
-          <toggle id="log-error" data-bind-checked="log-error">Error</toggle>
-          <toggle id="log-collapse" data-bind-checked="log-collapse">Collapse</toggle>
-          <input id="console-command" placeholder="command (e.g. help, spawn-empty)">
-        </div>
-        <list-view id="logs" data-items="logs" data-item-template="log-row" selection-mode="single" item-height="24" overscan="3"></list-view>
-        <div class="log-detail">
-          <div class="log-detail-heading">
-            <label class="log-level" data-bind-text="log-selected-level"></label>
-            <label class="log-summary" data-bind-text="log-selected-summary"></label>
-            <label class="log-source" data-bind-text="log-selected-source"></label>
-          </div>
-          <label class="log-detail-message" data-bind-text="log-selected-detail"></label>
-        </div>
-      </div>
-      <div id="tasks-panel" class="panel">
-        <div class="panel-scope"><label>Tasks</label><label>Imports, builds, and saves</label></div>
-        <label class="empty-state" data-bind-visible="no-tasks">No queued tasks</label>
-        <list-view id="tasks" data-items="tasks" data-item-template="task-row" item-height="24" overscan="3" data-bind-visible="has-tasks"></list-view>
-        <div class="activity-footer" data-bind-visible="has-tasks">
-          <button id="tasks-clear" data-action="tasks-clear" title="Remove completed, failed, and cancelled tasks">Clear finished</button>
-        </div>
-      </div>
-      <div id="debugger-panel" class="panel">
-        <div class="panel-scope"><label>Debugger</label><label data-bind-text="debugger-session"></label></div>
-        <div class="debugger-columns"><label class="debugger-scope">Scope</label><label class="debugger-signal">Signal</label><label class="debugger-state">State</label><label class="debugger-detail">Detail</label></div>
-        <list-view id="debugger" data-items="debugger" data-item-template="debugger-row" item-height="24" overscan="3"></list-view>
-      </div>
-      <div id="profiler-panel" class="panel">
-        <div class="panel-scope"><label>Profiler</label><label id="profiler-status" data-bind-text="profiler-status"></label></div>
-        <div class="activity-toolbar">
-          <toggle id="profiler-enabled" data-bind-checked="profiler-enabled" title="Record profiling samples">Profiling</toggle>
-          <toggle id="profiler-live" data-bind-checked="profiler-live" title="Follow live frames">Live</toggle>
-          <button id="profiler-export" data-action="profiler-export" title="Export profiler trace">Export Trace</button>
-        </div>
-        <div class="profiler-chart">
-          <div id="profiler-frames" data-items="profiler-frames" data-item-template="profiler-frame"></div>
-          <label class="profiler-empty" data-bind-visible="profiler-empty">No frames captured. Enable Profiling and run or render a frame.</label>
-        </div>
-        <div class="profiler-scroll">
-          <div class="profiler-columns">
-            <div class="profiler-column profiler-phases"><label class="profiler-heading">Phases</label><list-view id="profiler-phases" data-items="profiler-phases" data-item-template="profiler-phase" item-height="24" overscan="3"></list-view></div>
-            <div class="profiler-column profiler-systems"><label class="profiler-heading">Systems</label><list-view id="profiler-systems" data-items="profiler-systems" data-item-template="profiler-system" item-height="24" overscan="3"></list-view></div>
-            <div class="profiler-column"><label class="profiler-heading">Spans</label><list-view id="profiler-spans" data-items="profiler-spans" data-item-template="profiler-span" item-height="24" overscan="3"></list-view><label class="profiler-caption" data-bind-visible="profiler-no-spans">No spans recorded</label></div>
-            <div class="profiler-column"><label class="profiler-heading">GPU</label><list-view id="profiler-gpu" data-items="profiler-gpu" data-item-template="profiler-gpu" item-height="24" overscan="3"></list-view><label class="profiler-caption" data-bind-visible="profiler-no-gpu">No GPU timing captured</label></div>
-          </div>
-        </div>
-      </div>
+      <ui-use component="log-panel"></ui-use>
+      <ui-use component="tasks-panel"></ui-use>
+      <ui-use component="debugger-panel"></ui-use>
+      <ui-use component="profiler-panel"></ui-use>
       <div id="timeline-panel" class="panel">
         <div class="panel-scope"><label data-bind-text="timeline-title"></label><label data-bind-text="timeline-context"></label></div>
         <div class="timeline-toolbar">
@@ -517,6 +412,7 @@
         <button id="component-build" class="flat-button" data-action="build-scripts" data-bind-visible="picker-can-build" focusable="false"><label>Build Scripts</label></button>
       </div>
     </context-menu>
+    <ui-use component="build-target-popup"></ui-use>
     <div class="modal-backdrop" data-bind-visible="new-project-open">
       <div class="dialog new-project-dialog" focus-scope="modal">
         <label class="panel-title">New Project</label>

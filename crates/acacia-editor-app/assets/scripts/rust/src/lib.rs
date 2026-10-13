@@ -87,6 +87,7 @@ pub struct EditorShell {
     inspector: inspector::Inspector,
     dock: dock::view::DockView,
     activity: activity::Activity,
+    build: build::Build,
     profiler: profiler::Profiler,
     notifications: notifications::Notifications,
     menus: menus::Menus,
@@ -123,6 +124,7 @@ impl Update for EditorShell {
         if let Some(snapshot) = cx.resource::<UiPresentationSnapshot>() {
             found.extend(self.dock.poll(&snapshot));
             found.extend(self.profiler.poll(&snapshot));
+            found.extend(self.activity.poll(&snapshot));
             found.extend(self.assets.poll(&snapshot));
             found.extend(self.inspector.fields.poll(&snapshot));
             found.extend(self.timeline.poll(&snapshot));
@@ -502,10 +504,14 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some(result) = cx
-                .resource::<EditorWorkflow>()
-                .and_then(|workflow| build::handle(event, &session, &workflow))
-            {
+            let build = {
+                let snapshot = cx.resource::<UiPresentationSnapshot>();
+                cx.resource::<EditorWorkflow>().and_then(|workflow| {
+                    self.build
+                        .handle(event, &session, &workflow, snapshot.as_deref())
+                })
+            };
+            if let Some(result) = build {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
