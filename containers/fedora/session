@@ -14,7 +14,10 @@ set -euo pipefail
 #   when the first X11 client connects;
 # - the sccache server, when RUSTC_WRAPPER is sccache. It starts here, before
 #   the command, so it never inherits the environment of a step the command
-#   runs.
+#   runs. It listens on a socket in XDG_RUNTIME_DIR, not on sccache's default
+#   127.0.0.1:4226: containers that share a network namespace (the Android
+#   device's, see containers/fedora/run) would otherwise share that port, and
+#   a second run's server would fail to start.
 # It also copies the Gradle distribution the image holds into the Gradle home.
 # The command gets XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS, WAYLAND_DISPLAY,
 # DISPLAY, XDG_CURRENT_DESKTOP=KDE and XDG_SESSION_TYPE=wayland. Each service
@@ -81,6 +84,7 @@ export DISPLAY=":${sockets[0]##*/X}"
 export WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland
 
 if [[ "${RUSTC_WRAPPER:-}" == sccache ]]; then
+    export SCCACHE_SERVER_UDS="$XDG_RUNTIME_DIR/sccache.sock"
     sccache --start-server >"$logs/sccache.log" 2>&1 || fail sccache "the sccache server did not start"
 fi
 
