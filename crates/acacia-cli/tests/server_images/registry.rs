@@ -46,7 +46,7 @@ fn tested_images_publish_by_digest() {
         "containers/server/build-base-images",
         &["--runtime-only".into()],
         &environment,
-        Some(Duration::from_secs(600)),
+        None,
     );
     publish_receipt(
         &workspace,

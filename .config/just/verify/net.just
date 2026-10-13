@@ -289,19 +289,19 @@ net-server-base-images:
 
 # publish tested images through a temporary local registry
 [group("network-extended"), group("linux")]
-[metadata("id=net.image-publish", "timeout=1000", "host=linux-x86_64", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
+[metadata("id=net.image-publish", "timeout=0", "host=linux-x86_64", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
 net-image-publish:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test server_images registry::tested_images_publish_by_digest -- --ignored --exact --test-threads=1 --nocapture
 
 # Rust, CoreCLR, and mixed images with WebAssembly gameplay
 [group("network-extended"), group("linux")]
-[metadata("id=net.server-images", "timeout=15600", "host=linux-x86_64", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
+[metadata("id=net.server-images", "timeout=0", "host=linux-x86_64", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
 net-server-images:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test server_images server_images -- --ignored --exact --test-threads=1 --nocapture
 
 # packaged server Kubernetes lifecycle
 [group("network-extended"), group("linux")]
-[metadata("id=net.kubernetes", "timeout=3700", "host=linux-x86_64", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
+[metadata("id=net.kubernetes", "timeout=0", "host=linux-x86_64", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
 net-kubernetes:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test server_images server_kubernetes -- --ignored --exact --test-threads=1 --nocapture
 

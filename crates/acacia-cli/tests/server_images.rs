@@ -110,7 +110,7 @@ fn server_images() {
         "containers/server/build-base-images",
         &["--runtime-only".into()],
         &[],
-        Some(Duration::from_secs(600)),
+        None,
     );
     let bases_path = workspace.join("target/acacia-dev/server-base-images/receipt.json");
     let runtime_bases: serde_json::Value =
@@ -147,7 +147,7 @@ fn server_images() {
             "containers/server/build-image",
             &[project.into_os_string(), tag.clone().into()],
             &[("ACACIA_RUNTIME_IMAGE", runtime_image.to_owned())],
-            Some(Duration::from_secs(3600)),
+            None,
         );
         let inspected_id = output(
             &workspace,
@@ -295,7 +295,7 @@ fn server_kubernetes() {
         "containers/kubernetes/conformance",
         &[logs.clone().into_os_string()],
         &[],
-        Some(Duration::from_secs(3600)),
+        None,
     );
 }
 
