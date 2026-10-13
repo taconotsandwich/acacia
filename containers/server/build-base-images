@@ -59,6 +59,9 @@ for variant in "${variants[@]}"; do
     arguments=(build --platform linux/amd64 --label "org.opencontainers.image.revision=$revision"
         --label "acacia.image-kind=$variant" --iidfile "$scratch/$variant.id" -t "$run_tag")
     if [[ "$variant" == builder ]]; then
+        if [[ "$("$container_engine" --version)" == *podman* ]]; then
+            arguments+=(--format docker)
+        fi
         arguments+=(-f "$workspace_root/containers/fedora/Containerfile" "$workspace_root")
     else
         arguments+=(-f "$workspace_root/containers/server/Containerfile" --target "$variant"
