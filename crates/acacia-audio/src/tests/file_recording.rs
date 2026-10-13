@@ -74,7 +74,7 @@ fn file_recording_retains_exact_stamped_spans_and_finalizes_without_frame_pumpin
         [0.25, -0.25, 0.5, -0.5, 0.75, -0.75]
     );
     let spans = events(&path);
-    let managed_fixture: serde_json::Value = serde_json::from_str(include_str!(
+    let managed_fixture: serde_json::Value = serde_json::from_slice(include_bytes!(
         "../../../../dotnet/Acacia/Engine/Tests/Fixtures/audio-file-recording-events.json"
     ))
     .unwrap();

@@ -190,7 +190,9 @@ fn unit_tests_are_modules_under_src_tests() {
     // Wiring in a source no target's module tree loads goes unchecked.
     for relative in &files {
         let path = Path::new(relative);
-        if path.extension().is_none_or(|extension| extension != "rs") || tree.reached.contains(path)
+        if split_crate_source(relative).is_none()
+            || path.extension().is_none_or(|extension| extension != "rs")
+            || tree.reached.contains(path)
         {
             continue;
         }
