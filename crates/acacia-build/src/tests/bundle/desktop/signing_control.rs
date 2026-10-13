@@ -68,9 +68,13 @@ fn signing_control_child() {
     let tools = directory.path().join("tools");
     std::fs::create_dir(&tools).unwrap();
     let binary = tools.join(&tool);
+    let running = directory.path().join("tool-running");
     std::fs::write(
         &binary,
-        "#!/bin/sh\nprintf 'tool entered'\nsleep 30 &\nwait\n",
+        format!(
+            "#!/bin/sh\nprintf 'tool entered'\nsleep 30 &\n: > '{}'\nwait\n",
+            running.display()
+        ),
     )
     .unwrap();
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -86,13 +90,25 @@ fn signing_control_child() {
     let previous = output.join("TestGame.app/previous.txt");
     std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
     std::fs::write(&previous, "last good bundle").unwrap();
+    let deadline = Instant::now() + Duration::from_secs(2);
     let error = bundle_macos(
         &output,
         "TestGame",
         &executable,
         None,
-        Some(Instant::now() + Duration::from_secs(2)),
-        &|| false,
+        Some(deadline),
+        &|| {
+            // The first exec of a new script can stall past the deadline under
+            // load. Hold a due deadline until the tool has printed and started its
+            // background child, so the deadline always stops a running tree.
+            while Instant::now() >= deadline
+                && !running.exists()
+                && Instant::now() < deadline + Duration::from_secs(10)
+            {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            false
+        },
     )
     .unwrap_err();
     let crate::BuildError::Process(error) = error else {
