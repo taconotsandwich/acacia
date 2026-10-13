@@ -11,15 +11,7 @@ pub(super) struct Body {
 
 /// The lines that check what the tool wrote: each starts with one of these.
 const CHECKS: &[&[&str]] = &[
-    &[
-        "cargo",
-        "run",
-        "--quiet",
-        "-p",
-        "acacia-acceptance",
-        "--",
-        "partition",
-    ],
+    &["cargo", "run", "-p", "acacia-acceptance", "--", "partition"],
     &[".config/just/require-produced"],
 ];
 const FEATURE_CHECK: &[&str] = &["cargo", "run", "-p", "acacia-dev", "--", "feature-check"];

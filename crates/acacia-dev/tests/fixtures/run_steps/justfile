@@ -256,3 +256,80 @@ exclusive-alone:
 exclusive-last:
     @echo "start last" >> "$RUN_STEPS_STATE/order"
     @echo "end last" >> "$RUN_STEPS_STATE/order"
+
+# Outlives its timeout beside a child that outlives TERM
+[group("stubborn")]
+[metadata("id=stubborn.timeout", "timeout=5")]
+stubborn-timeout:
+    #!/bin/sh
+    sh stubborn.sh timeout &
+    wait
+
+# Waits beside a child that outlives TERM until the runner is stopped
+[group("stubborn")]
+[metadata("id=stubborn.wait", "timeout=60")]
+stubborn-wait:
+    #!/bin/sh
+    sh stubborn.sh wait &
+    wait
+
+# Stands for a build that holds cargo's lock for 14s after another step
+# starts waiting for it
+[group("lock")]
+[metadata("id=lock.holder", "timeout=60")]
+lock-holder:
+    #!/bin/sh
+    until [ -e "$RUN_STEPS_STATE/blocked" ]; do sleep 0.1; done
+    sleep 14
+    touch "$RUN_STEPS_STATE/released"
+
+# Waits for cargo's lock longer than its timeout
+[group("lock")]
+[metadata("id=lock.waiter", "timeout=10")]
+lock-waiter:
+    #!/bin/sh
+    echo "    Blocking waiting for file lock on build directory"
+    touch "$RUN_STEPS_STATE/blocked"
+    until [ -e "$RUN_STEPS_STATE/released" ]; do sleep 0.1; done
+    echo "   Compiling waiter v0.1.0"
+    echo "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 14.02s"
+
+# Waits for cargo's lock, then works longer than its timeout
+[group("lock")]
+[metadata("id=lock.worker", "timeout=10")]
+lock-worker:
+    #!/bin/sh
+    echo "    Blocking waiting for file lock on build directory"
+    touch "$RUN_STEPS_STATE/blocked"
+    until [ -e "$RUN_STEPS_STATE/released" ]; do sleep 0.1; done
+    echo "   Compiling worker v0.1.0"
+    sleep 60
+
+# Fails after its probe waited for cargo's lock longer than its timeout
+[group("lock")]
+[metadata("id=lock.probed", "timeout=10", "probe=cargo")]
+lock-probed:
+    @exit 3
+
+# Fails on the fake GPU adapter
+[group("adapter")]
+[metadata("id=adapter.fail", "timeout=30", "probe=adapter")]
+adapter-fail:
+    @exit 3
+
+# Runs no test on the fake GPU adapter
+[group("adapter")]
+[metadata("id=adapter.empty", "timeout=30", "probe=adapter", "kind=libtest")]
+adapter-empty:
+    @echo "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s"
+
+# Outlives its timeout on the fake GPU adapter
+[group("adapter")]
+[metadata("id=adapter.slow", "timeout=1", "probe=adapter")]
+adapter-slow:
+    @sleep 30
+
+# Passes on the fake GPU adapter
+[group("adapter")]
+[metadata("id=adapter.pass", "timeout=30", "probe=adapter")]
+adapter-pass:

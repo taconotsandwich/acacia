@@ -5,6 +5,10 @@ namespace Acacia.Engine.Tests;
 
 internal static class NativePluginFixture
 {
+    // Names the directory the verifier's fast.managed-native-ffi step staged
+    // the plugin fixtures into; see Acacia.Engine.Tests.csproj.
+    private const string StagedDirectoryOption = "Acacia.Engine.Tests.NativePluginDirectory";
+
     internal static bool TryPrepare(
         string capability,
         string fixtureName,
@@ -35,6 +39,20 @@ internal static class NativePluginFixture
         string fixtureName,
         string libraryName)
     {
+        if (AppContext.GetData(StagedDirectoryOption) is string stagedDirectory)
+        {
+            string stagedPath = Path.Combine(
+                stagedDirectory,
+                PlatformLibraryFileName(libraryName));
+            if (!File.Exists(stagedPath))
+            {
+                throw new InvalidOperationException(
+                    $"ACACIA_NATIVE_PLUGIN_ARTIFACT_MISSING: {Quote(stagedPath)} " +
+                    "does not exist; the fast.managed-native-ffi step stages it");
+            }
+            return Available(capability, stagedPath);
+        }
+
         NativePluginLocation location = LocateFixture(fixtureName);
         if (location.SelectedDirectory is null)
         {
@@ -107,13 +125,18 @@ internal static class NativePluginFixture
                 $"but {Quote(libraryPath)} does not exist");
         }
 
-        return new NativePluginPreparation(
+        return Available(capability, libraryPath);
+    }
+
+    private static NativePluginPreparation Available(
+        string capability,
+        string libraryPath) =>
+        new(
             NativeFfiProbeResult.Available(
                 capability,
                 libraryPath,
                 [libraryPath]),
             libraryPath);
-    }
 
     private static NativePluginPreparation Unavailable(
         string capability,
