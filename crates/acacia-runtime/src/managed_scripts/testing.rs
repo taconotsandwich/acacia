@@ -80,7 +80,6 @@ fn dispatch_native(dispatch: ManagedTestDispatchFn, request: &str) -> Result<Str
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-
 fn resolve_dispatch(world: &World) -> Result<ManagedTestDispatchFn, String> {
     if let Some(runtime) = world.get_resource::<ManagedCoreClrRuntimeResource>() {
         let (assembly, type_name, method) = match runtime.host.host_kind() {

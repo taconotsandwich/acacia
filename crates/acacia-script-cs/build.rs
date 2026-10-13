@@ -6,7 +6,7 @@
 // symbols by default, so the callback fails with
 // `EntryPointNotFoundException: Unable to find an entry point named 'acacia_*'
 // in shared library 'acacia_ffi'`. Mirror `acacia-runtime/build.rs` and export
-// the dynamic symbol table for our test binaries. macOS and Windows export
+// the `acacia_*` symbols from our test binaries. macOS and Windows export
 // differently and do not need this flag.
 //
 // Keyed on `CARGO_CFG_TARGET_OS` (the build *target*), not `cfg!(target_os)`:
@@ -15,6 +15,6 @@
 fn main() {
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
-        println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic");
+        println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic-symbol=acacia_*");
     }
 }

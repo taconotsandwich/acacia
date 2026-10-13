@@ -1,6 +1,6 @@
-// Export `acacia_*` extern "C" symbols in the dynamic symbol table of this
-// crate's test binaries on Linux. The scripted-play integration test boots the
-// managed (CoreCLR) runtime in-process; managed C# resolves
+// Export `acacia_*` extern "C" symbols, and only those, in the dynamic symbol
+// table of this crate's test binaries on Linux. The scripted-play integration
+// test boots the managed (CoreCLR) runtime in-process; managed C# resolves
 // `[DllImport("acacia_ffi")]` via `NativeLibrary.GetMainProgramHandle()`, which
 // only sees symbols visible to `dlsym(RTLD_DEFAULT, ...)`. Without this the test
 // process aborts with `EntryPointNotFoundException`. The shipping host (the
@@ -16,7 +16,7 @@ fn main() {
     bake_shader_library();
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
-        println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic");
+        println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic-symbol=acacia_*");
     }
 }
 
