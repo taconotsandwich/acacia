@@ -117,7 +117,10 @@ fn serve(
             break;
         }
         let request = read_request(&stream);
-        let outcome = match request {
+        // A reply that cannot be written fails only its own connection: Chrome
+        // closes sockets it opened ahead and never used, and its next request
+        // comes on a new connection.
+        let _ = match request {
             Ok(request) if request.path == "/__acacia_test/next" && request.method == "GET" => {
                 match next_frame(&mut requests, &mut pending) {
                     Ok(Some(frame)) => response(&mut stream, 200, "application/json", &frame),
@@ -159,11 +162,6 @@ fn serve(
             ),
         };
         connection.lock().map_err(error)?.take();
-        if let Err(error) = outcome {
-            if !canceled.load(Ordering::Acquire) {
-                return Err(error);
-            }
-        }
     }
     Ok(())
 }
