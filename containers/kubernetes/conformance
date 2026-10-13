@@ -473,7 +473,12 @@ else
     fail node-architecture "expected amd64 Kind node, got ${node_architecture:-unknown}"
     finish
 fi
-if kind load docker-image "$image_tag" --name "$cluster_name"; then
+image_archive="$temporary_dir/server-image.tar"
+if ! "$container_engine" save --output "$image_archive" "$image_tag"; then
+    fail image-save "could not save $image_tag from $container_engine"
+    finish
+fi
+if kind load image-archive "$image_archive" --name "$cluster_name"; then
     pass image-load "$image_tag"
 else
     fail image-load "could not load $image_tag into $cluster_name"
