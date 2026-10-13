@@ -20,6 +20,10 @@ fn bare_image() -> Option<PathBuf> {
 }
 
 fn build_bare_image() -> Result<Option<PathBuf>, String> {
+    if cfg!(coverage) {
+        eprintln!("skipping bare linkcheck: {BARE_TARGET} has no profiler runtime for coverage");
+        return Ok(None);
+    }
     if !target_is_installed()? {
         eprintln!("skipping bare linkcheck: rustup target {BARE_TARGET} is not installed");
         return Ok(None);
@@ -132,10 +136,6 @@ fn format_command_failure(description: &str, output: &Output) -> String {
 }
 
 #[test]
-#[cfg_attr(
-    coverage,
-    ignore = "the bare no_std target has no profiler runtime for coverage instrumentation"
-)]
 fn bare_image_links_with_rust_lld() {
     let Some(image) = bare_image() else {
         return;
@@ -148,10 +148,6 @@ fn bare_image_links_with_rust_lld() {
 }
 
 #[test]
-#[cfg_attr(
-    coverage,
-    ignore = "the bare no_std target has no profiler runtime for coverage instrumentation"
-)]
 fn bare_image_keeps_linkme_section() {
     let Some(image) = bare_image() else {
         return;
@@ -179,10 +175,6 @@ fn bare_image_keeps_linkme_section() {
 }
 
 #[test]
-#[cfg_attr(
-    coverage,
-    ignore = "the bare no_std target has no profiler runtime for coverage instrumentation"
-)]
 fn bare_image_exports_host_entry_points() {
     let Some(image) = bare_image() else {
         return;
@@ -207,10 +199,6 @@ fn bare_image_exports_host_entry_points() {
 }
 
 #[test]
-#[cfg_attr(
-    coverage,
-    ignore = "the bare no_std target has no profiler runtime for coverage instrumentation"
-)]
 fn bare_image_has_no_undefined_symbols() {
     let Some(image) = bare_image() else {
         return;

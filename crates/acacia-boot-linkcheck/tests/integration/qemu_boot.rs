@@ -28,6 +28,10 @@ fn qemu_elf() -> Option<PathBuf> {
 }
 
 fn build_qemu_elf() -> Result<Option<PathBuf>, String> {
+    if cfg!(coverage) {
+        eprintln!("skipping QEMU boot test: {BARE_TARGET} has no profiler runtime for coverage");
+        return Ok(None);
+    }
     if !qemu_is_available()? {
         eprintln!("skipping QEMU boot test: {QEMU} is not on PATH");
         return Ok(None);
@@ -273,10 +277,6 @@ fn format_command_failure(description: &str, output: &Output) -> String {
 }
 
 #[test]
-#[cfg_attr(
-    coverage,
-    ignore = "the bare no_std target has no profiler runtime for coverage instrumentation"
-)]
 fn qemu_runs_the_behavior_sequence_and_returns_its_exit_code() {
     let Some(output) = run_fixture(&fixture_image()) else {
         return;
@@ -295,10 +295,6 @@ fn qemu_runs_the_behavior_sequence_and_returns_its_exit_code() {
 }
 
 #[test]
-#[cfg_attr(
-    coverage,
-    ignore = "the bare no_std target has no profiler runtime for coverage instrumentation"
-)]
 fn qemu_reports_bad_image_magic() {
     let mut image = fixture_image();
     image[0] ^= 0xff;
