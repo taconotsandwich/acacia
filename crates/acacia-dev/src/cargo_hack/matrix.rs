@@ -126,7 +126,7 @@ fn each_feature(package: &Package<'_>, target: Target) -> Check {
 }
 
 fn base_args(package: &Package<'_>, target: Target) -> Vec<String> {
-    [
+    let mut args: Vec<String> = [
         "hack",
         "check",
         "--no-dev-deps",
@@ -137,7 +137,22 @@ fn base_args(package: &Package<'_>, target: Target) -> Vec<String> {
         target.triple(),
     ]
     .map(str::to_owned)
-    .into()
+    .into();
+    // cargo-hack adds a fixed feature to every run, the baseline included.
+    if let Some(backend) = linux_backend(package.name).filter(|_| target == Target::Linux) {
+        args.extend(["--features".to_owned(), backend.to_owned()]);
+    }
+    args
+}
+
+// winit refuses to build on Linux without a display backend, so the crates
+// that reach it with default features off keep one on in every Linux check.
+fn linux_backend(package: &str) -> Option<&'static str> {
+    match package {
+        "acacia-winit" => Some("x11"),
+        "acacia-runtime" => Some("linux-x11"),
+        _ => None,
+    }
 }
 
 fn windows_unsupported(package: &Package<'_>, feature: &str, seen: &mut BTreeSet<String>) -> bool {

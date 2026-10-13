@@ -44,9 +44,9 @@ use acacia_loader::{AssetServer, HandleState};
 use acacia_physics2d::{
     PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, WorldId2D,
 };
-#[cfg(feature = "physics-3d")]
+#[cfg(all(feature = "particles3d", feature = "physics-3d"))]
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
-#[cfg(feature = "physics-3d")]
+#[cfg(all(feature = "particles3d", feature = "physics-3d"))]
 use acacia_physics3d::PhysicsWorld3D;
 #[cfg(feature = "particles2d")]
 use acacia_render2d::{

@@ -98,12 +98,12 @@ where
     pub collision_provider: Option<&'a dyn CollisionProvider>,
 }
 
-#[cfg(feature = "physics-3d")]
+#[cfg(all(feature = "particles3d", feature = "physics-3d"))]
 struct PhysicsCollisionProvider3D<'a> {
     world: &'a PhysicsWorld3D,
 }
 
-#[cfg(feature = "physics-3d")]
+#[cfg(all(feature = "particles3d", feature = "physics-3d"))]
 impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
     fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
         let delta = curr - prev;
