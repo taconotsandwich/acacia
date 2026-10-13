@@ -1,5 +1,7 @@
 //! The pinned browser drives a page this test serves on loopback, and no
 //! Chrome process outlives its `Browser`, whether the test passes or panics.
+//! The page loads its script as a subresource, whose network events the
+//! protocol client must not be handed: it cannot parse every one of them.
 
 use std::{
     fs,
@@ -22,7 +24,12 @@ const PAGE: &str = r#"<!doctype html>
 <head><meta charset="utf-8"><title>browser smoke</title></head>
 <body>
 <button id="target" style="position: absolute; left: 200px; top: 150px; width: 120px; height: 60px">target</button>
-<script>
+<script src="smoke.js"></script>
+</body>
+</html>
+"#;
+
+const SCRIPT: &str = r#"
 globalThis.smokeOrder = (globalThis.smokeOrder ?? []).concat('page');
 globalThis.smokeActivationAtLoad = navigator.userActivation.hasBeenActive;
 console.log('smoke console', 42);
@@ -31,9 +38,6 @@ document.getElementById('target').addEventListener('click', (event) => {
 });
 setTimeout(() => { throw new Error('smoke exception'); });
 setTimeout(() => { globalThis.smokeThrown = true; });
-</script>
-</body>
-</html>
 "#;
 
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -60,6 +64,7 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
     let site = evidence.join("site");
     fs::create_dir_all(&site).unwrap();
     fs::write(site.join("index.html"), PAGE).unwrap();
+    fs::write(site.join("smoke.js"), SCRIPT).unwrap();
     let server = serve_isolated(&site);
 
     let mut browser = Browser::launch(
@@ -147,7 +152,7 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
     let logged = |name: &str| fs::read_to_string(failing.join(name)).unwrap();
     assert!(logged("console.log").contains("log: smoke console 42\n"));
     assert!(logged("errors.log").contains("smoke exception"));
-    assert!(failing.join("protocol.log").is_file());
+    assert_eq!(logged("protocol.log"), "");
     assert!(fs::read(failing.join("failed.png"))
         .unwrap()
         .starts_with(PNG_SIGNATURE));
