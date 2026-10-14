@@ -109,7 +109,7 @@ globalThis.AudioWorkletNode = class extends NativeAudioWorkletNode {
   }
 };
 
-const { default: init, boot, tick, status, end_session, delay_producer } = await import(new URLSearchParams(location.search).has('worklet') ? './pkg-worklet/acacia_audio_web_output.js' : './pkg/acacia_audio_web_output.js');
+const { default: init, boot, tick, status, end_session, delay_producer, start_processing, change_processing } = await import(new URLSearchParams(location.search).has('worklet') ? './pkg-worklet/acacia_audio_web_output.js' : './pkg/acacia_audio_web_output.js');
 await init();
 function start() {
   boot();
@@ -198,6 +198,6 @@ document.querySelector('#measure').addEventListener('click', async () => {
   }
 });
 Object.defineProperty(globalThis, 'audioAcceptance', {
-  value: { read, getStall: () => stallResult },
+  value: { read, getStall: () => stallResult, startProcessing: start_processing, changeProcessing: change_processing },
 });
 render();

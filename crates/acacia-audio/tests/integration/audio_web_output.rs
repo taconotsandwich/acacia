@@ -23,6 +23,9 @@ use serde_json::{Value, json};
 
 use super::audio_web::{Host, build, locked_wasm_bindgen, run};
 
+#[path = "audio_web_output/processing.rs"]
+mod processing;
+
 const FIXTURE: &str = "crates/acacia-audio/tests/fixtures/web-output";
 /// The fixture files the page loads, besides the two wasm-bindgen packages.
 const PAGE_FILES: [&str; 4] = ["index.html", "fixture.js", "load.js", "signal-meter.js"];
@@ -254,6 +257,7 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
             "{name}: discontinuous output"
         );
     }
+    let processing = processing::check(&mut browser);
     browser.click("#end");
     let ended_again = read_until(&mut browser, "the restarted session ends", session_ended);
     assert_eq!(context_state(&ended_again), "closed");
@@ -271,6 +275,7 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
             "ended": ended,
             "restarted": restarted,
             "measurement": measurement,
+            "processing": processing,
             "stallSamples": advance,
             "missingFrames": missing_frames,
         })

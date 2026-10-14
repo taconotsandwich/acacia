@@ -11,6 +11,7 @@ use acacia_loader::plugin::AssetLoaderPlugin;
 use wasm_bindgen::prelude::*;
 
 mod deadline;
+mod processing;
 
 thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
@@ -33,7 +34,8 @@ pub fn boot() -> Result<(), JsValue> {
             .map(|frame| (std::f32::consts::TAU * 440.0 * frame as f32 / 44_100.0).sin() * 0.05)
             .collect();
         let clip = AudioClip::buffered(data, 44_100, 1, 44_100, 1.0);
-        app.world
+        let voice = app
+            .world
             .resource_mut::<AudioState>()
             .play(
                 &clip,
@@ -43,6 +45,7 @@ pub fn boot() -> Result<(), JsValue> {
                 },
             )
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        processing::remember(voice);
         *slot = Some(app);
         Ok(())
     })
@@ -69,10 +72,11 @@ pub fn status() -> String {
         let diagnostics = state.diagnostics();
         let meter = app.world.resource::<AudioMixer>().bus_meter(BusId(0)).expect("master meter");
         format!(
-            "{{\"alive\":true,\"resumed\":{},\"samples\":{},\"rate\":{},\"peak\":{},\"callbackDeadlineMisses\":{},\"outputStarvations\":{},\"outputUnderrunFrames\":{},\"starvations\":{},\"producerDelays\":{}}}",
+            "{{\"alive\":true,\"resumed\":{},\"samples\":{},\"rate\":{},\"peak\":{},\"callbackDeadlineMisses\":{},\"outputStarvations\":{},\"outputUnderrunFrames\":{},\"starvations\":{},\"producerDelays\":{},\"position\":{}}}",
             state.web_autoplay_resumed(), clock.current_samples(), clock.sample_rate(),
             meter.peak_level(), diagnostics.callback_deadline_misses, diagnostics.output_starvations, diagnostics.output_underrun_frames, diagnostics.stream_starvations,
             deadline::DELAYS.load(std::sync::atomic::Ordering::Relaxed),
+            processing::position(&state),
         )
     })
 }
