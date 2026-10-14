@@ -2,6 +2,23 @@ use super::AnimationCommand;
 
 pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
     match cmd {
+        AnimationCommand::StreamingBudget(value) => {
+            if let Some(budget) =
+                world.get_resource_mut::<acacia_animation3d::ClipStreamingBudget>()
+            {
+                *budget = value;
+            }
+        }
+        AnimationCommand::EvaluationCadence(value) => {
+            if let Some(cadence) =
+                world.get_resource_mut::<acacia_animation3d::AnimationEvaluationCadence>()
+            {
+                cadence.frame_intervals = value;
+            }
+        }
+        AnimationCommand::Diagnostics { entity, candidates } => {
+            crate::ffi::animation::runtime::configure_diagnostics(world, entity, candidates);
+        }
         AnimationCommand::ConfigureRagdoll {
             entity,
             root,

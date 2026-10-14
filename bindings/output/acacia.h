@@ -15,6 +15,8 @@ typedef struct acacia_asset_ref {
 extern "C" {
 #endif
 
+typedef struct acacia_clip_streaming_budget acacia_clip_streaming_budget;
+typedef struct acacia_clip_streaming_stats acacia_clip_streaming_stats;
 typedef struct acacia_ragdoll_bone acacia_ragdoll_bone;
 typedef struct acacia_root_motion_delta acacia_root_motion_delta;
 typedef struct acacia_montage_handle acacia_montage_handle;
@@ -389,6 +391,11 @@ struct acacia_billboard_renderer {
     uint8_t sort_layer;
 };
 
+struct acacia_clip_streaming_budget {
+    float lookahead_seconds;
+    uint32_t max_prefetch_segments;
+};
+
 struct acacia_audio_source {
     uint32_t bus_id;
     float volume;
@@ -531,6 +538,15 @@ struct acacia_terrain_settings {
     uint32_t memory_budget_mb;
     uint32_t max_concurrent_loads;
     uint8_t mip_streaming;
+};
+
+struct acacia_clip_streaming_stats {
+    uint64_t referenced_bytes;
+    uint64_t evicted_segments;
+    uint32_t referenced_segments;
+    uint32_t prefetch_segments;
+    uint32_t refused_prefetches;
+    uint32_t loading_segments;
 };
 
 struct acacia_montage_handle {
@@ -1542,6 +1558,13 @@ acacia_status_code acacia_entity_set_active(acacia_entity entity, uint8_t active
 acacia_status_code acacia_entity_set_active_batch(const acacia_entity* entities, const uint8_t* active_values, acacia_status_code* statuses, size_t count);
 uint8_t acacia_entity_get_active_in_hierarchy(acacia_entity entity);
 acacia_status_code acacia_entity_get_active_in_hierarchy_batch(const acacia_entity* entities, uint8_t* out_values, size_t count);
+acacia_status_code acacia_animation_get_streaming_budget(acacia_clip_streaming_budget* out);
+acacia_status_code acacia_animation_set_streaming_budget(float seconds, uint32_t segments);
+acacia_status_code acacia_animation_streaming_stats(acacia_clip_streaming_stats* out);
+acacia_status_code acacia_animation_get_cadence(uint8_t* out, int32_t capacity, int32_t* count);
+acacia_status_code acacia_animation_set_cadence(const uint8_t* values, int32_t count);
+acacia_status_code acacia_animator3d_configure_diagnostics(acacia_entity entity, int32_t candidates);
+int32_t acacia_animator3d_diagnostics(acacia_entity entity, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_animator3d_configure_ragdoll(acacia_entity entity, uint32_t root_bone, const acacia_ragdoll_bone* bones, int32_t count);
 acacia_status_code acacia_animator3d_ragdoll_transition(acacia_entity entity, uint8_t simulate, float seconds);
 acacia_status_code acacia_animator3d_ragdoll_state(acacia_entity entity, uint8_t* phase, float* weight, uint8_t* owns_root_motion);

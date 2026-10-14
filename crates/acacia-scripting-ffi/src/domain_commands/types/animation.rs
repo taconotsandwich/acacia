@@ -3,6 +3,12 @@ use acacia_core::{AssetId, Entity};
 
 #[derive(Debug)]
 pub enum AnimationCommand {
+    StreamingBudget(acacia_animation3d::ClipStreamingBudget),
+    EvaluationCadence(Vec<u8>),
+    Diagnostics {
+        entity: Entity,
+        candidates: Option<usize>,
+    },
     ConfigureRagdoll {
         entity: Entity,
         root: u16,

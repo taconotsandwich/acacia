@@ -13,6 +13,16 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animation_clip_sample_rate();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_clip_track_count();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_get_cadence();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_get_streaming_budget();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_set_cadence();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_set_streaming_budget();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animation_streaming_stats();
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_current_frame();
         #[cfg(feature = "acacia-animation2d")]
@@ -26,7 +36,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_set_speed();
         #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_configure_diagnostics();
+        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_configure_ragdoll();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_diagnostics();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_bool();
         #[cfg(feature = "acacia-animation3d")]
@@ -2313,6 +2327,16 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animation_clip_sample_rate as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_clip_track_count as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_get_cadence as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_get_streaming_budget as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_set_cadence as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_set_streaming_budget as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animation_streaming_stats as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_current_frame as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
@@ -2326,7 +2350,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_set_speed as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_configure_diagnostics as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_configure_ragdoll as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_diagnostics as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_bool as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]

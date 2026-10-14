@@ -149,6 +149,167 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_get_streaming_budget")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animation_get_streaming_budget_native(IntPtr @out);
+
+    internal static StatusCode acacia_animation_get_streaming_budget(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_get_streaming_budget_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_get_streaming_budget_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_get_streaming_budget", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_set_streaming_budget")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animation_set_streaming_budget_native(float seconds, uint segments);
+
+    internal static StatusCode acacia_animation_set_streaming_budget(float seconds, uint segments)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_set_streaming_budget_native(seconds, segments);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_set_streaming_budget_native(seconds, segments);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_set_streaming_budget", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_streaming_stats")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animation_streaming_stats_native(IntPtr @out);
+
+    internal static StatusCode acacia_animation_streaming_stats(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_streaming_stats_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_streaming_stats_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_streaming_stats", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_get_cadence")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animation_get_cadence_native(IntPtr @out, int capacity, IntPtr count);
+
+    internal static StatusCode acacia_animation_get_cadence(IntPtr @out, int capacity, IntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_get_cadence_native(@out, capacity, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_get_cadence_native(@out, capacity, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_get_cadence", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_set_cadence")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animation_set_cadence_native(IntPtr values, int count);
+
+    internal static StatusCode acacia_animation_set_cadence(IntPtr values, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_set_cadence_native(values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_set_cadence_native(values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_set_cadence", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_configure_diagnostics")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_configure_diagnostics_native(Entity entity, int candidates);
+
+    internal static StatusCode acacia_animator3d_configure_diagnostics(Entity entity, int candidates)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_configure_diagnostics_native(entity, candidates);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_configure_diagnostics_native(entity, candidates);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_configure_diagnostics", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_diagnostics")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_animator3d_diagnostics_native(Entity entity, IntPtr @out, int capacity);
+
+    internal static int acacia_animator3d_diagnostics(Entity entity, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_diagnostics_native(entity, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_diagnostics_native(entity, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_diagnostics", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Configure rigid-body bindings and the recovery root on a fixed animator.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_configure_ragdoll")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

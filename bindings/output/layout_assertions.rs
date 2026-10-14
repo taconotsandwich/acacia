@@ -3,6 +3,16 @@
 use crate::types::*;
 
 const _: () = {
+    assert!(std::mem::size_of::<FfiClipStreamingBudget>() == 8);
+    assert!(std::mem::offset_of!(FfiClipStreamingBudget, lookahead_seconds) == 0);
+    assert!(std::mem::offset_of!(FfiClipStreamingBudget, max_prefetch_segments) == 4);
+    assert!(std::mem::size_of::<FfiClipStreamingStats>() == 32);
+    assert!(std::mem::offset_of!(FfiClipStreamingStats, referenced_bytes) == 0);
+    assert!(std::mem::offset_of!(FfiClipStreamingStats, evicted_segments) == 8);
+    assert!(std::mem::offset_of!(FfiClipStreamingStats, referenced_segments) == 16);
+    assert!(std::mem::offset_of!(FfiClipStreamingStats, prefetch_segments) == 20);
+    assert!(std::mem::offset_of!(FfiClipStreamingStats, refused_prefetches) == 24);
+    assert!(std::mem::offset_of!(FfiClipStreamingStats, loading_segments) == 28);
     assert!(std::mem::size_of::<FfiRagdollBone>() == 48);
     assert!(std::mem::offset_of!(FfiRagdollBone, body) == 0);
     assert!(std::mem::offset_of!(FfiRagdollBone, bone_index) == 8);

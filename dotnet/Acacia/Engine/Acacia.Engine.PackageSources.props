@@ -259,6 +259,9 @@
     <Compile Include="Animation3D/AnimationGraph.Runtime.cs" />
     <Compile Include="Animation3D/AnimationGraph.cs" />
     <Compile Include="Animation3D/Animator3D.Graph.cs" />
+    <Compile Include="Animation3D/AnimationRuntime.cs" />
+    <Compile Include="Animation3D/Animator3D.Diagnostics.cs" />
+    <Compile Include="Animation3D/AnimatorDiagnosticsSnapshot.cs" />
     <Compile Include="Animation3D/Animator3D.Lod.cs" />
     <Compile Include="Animation3D/Animator3D.Ragdoll.cs" />
     <Compile Include="Animation3D/Animator3D.Timing.cs" />

@@ -1,4 +1,65 @@
 [[types]]
+name = "ClipStreamingBudget"
+namespace = "Acacia.Engine.Animation3D"
+csharp_name = "FfiClipStreamingBudget"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "lookahead_seconds", type = "f32" },
+    { name = "max_prefetch_segments", type = "u32" },
+]
+
+[[types]]
+name = "ClipStreamingStats"
+namespace = "Acacia.Engine.Animation3D"
+csharp_name = "FfiClipStreamingStats"
+kind = "struct"
+generate_ffi = true
+fields = [
+    { name = "referenced_bytes", type = "u64" },
+    { name = "evicted_segments", type = "u64" },
+    { name = "referenced_segments", type = "u32" },
+    { name = "prefetch_segments", type = "u32" },
+    { name = "refused_prefetches", type = "u32" },
+    { name = "loading_segments", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_animation_get_streaming_budget"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut ClipStreamingBudget" }]
+
+[[functions]]
+name = "acacia_animation_set_streaming_budget"
+returns = "StatusCode"
+params = [{ name = "seconds", type = "f32" }, { name = "segments", type = "u32" }]
+
+[[functions]]
+name = "acacia_animation_streaming_stats"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut ClipStreamingStats" }]
+
+[[functions]]
+name = "acacia_animation_get_cadence"
+returns = "StatusCode"
+params = [{ name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }, { name = "count", type = "*mut i32" }]
+
+[[functions]]
+name = "acacia_animation_set_cadence"
+returns = "StatusCode"
+params = [{ name = "values", type = "*const u8" }, { name = "count", type = "i32" }]
+
+[[functions]]
+name = "acacia_animator3d_configure_diagnostics"
+returns = "StatusCode"
+params = [{ name = "entity", type = "Entity" }, { name = "candidates", type = "i32" }]
+
+[[functions]]
+name = "acacia_animator3d_diagnostics"
+returns = "i32"
+params = [{ name = "entity", type = "Entity" }, { name = "out", type = "*mut u8" }, { name = "capacity", type = "i32" }]
+
+[[types]]
 name = "AnimationUpdateMode"
 namespace = "Acacia.Engine"
 kind = "enum"

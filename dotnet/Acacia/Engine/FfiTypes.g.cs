@@ -4,6 +4,24 @@ using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiClipStreamingBudget
+{
+    public float LookaheadSeconds;
+    public uint MaxPrefetchSegments;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiClipStreamingStats
+{
+    public ulong ReferencedBytes;
+    public ulong EvictedSegments;
+    public uint ReferencedSegments;
+    public uint PrefetchSegments;
+    public uint RefusedPrefetches;
+    public uint LoadingSegments;
+}
+
 public enum AnimationUpdateMode : byte
 {
     Frame = 0,
