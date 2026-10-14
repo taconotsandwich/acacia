@@ -101,11 +101,10 @@ impl Vocoder {
     pub(super) fn render(&mut self, ratio: f64, output: &mut Vec<f32>) {
         let length = self.window.len();
         for (i, bin) in self.spectrum.iter_mut().enumerate() {
-            let (sin, cos) = self.locked_phase[i].sin_cos();
-            *bin = Complex::new(
-                self.magnitudes[i] * cos as f32,
-                self.magnitudes[i] * sin as f32,
-            );
+            // Keep accumulated phase in f64; only the final PCM rotation needs
+            // f32 precision. Double-precision sin/cos dominated the profile.
+            let (sin, cos) = (self.locked_phase[i] as f32).sin_cos();
+            *bin = Complex::new(self.magnitudes[i] * cos, self.magnitudes[i] * sin);
         }
         // RealFFT requires real DC and Nyquist bins.
         self.spectrum[0].im = 0.0;
@@ -156,7 +155,11 @@ impl Vocoder {
     fn propagate_phase(&mut self) {
         let bin_frequency = TAU / self.window.len() as f64;
         for (i, bin) in self.spectrum.iter().enumerate() {
-            let magnitude = bin.norm();
+            // f64 products cover the full f32 range without overflow or
+            // underflow and avoid the general-purpose hypot call per bin.
+            let real = f64::from(bin.re);
+            let imaginary = f64::from(bin.im);
+            let magnitude = (real * real + imaginary * imaginary).sqrt() as f32;
             let phase = if magnitude.is_finite() && magnitude > 1e-20 {
                 f64::from(bin.im.atan2(bin.re))
             } else {
