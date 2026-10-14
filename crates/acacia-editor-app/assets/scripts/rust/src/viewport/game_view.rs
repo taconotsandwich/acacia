@@ -1,0 +1,211 @@
+use acacia_editor::state::EditorPanelSnapshot;
+use acacia_editor_host::{
+    game_view_metrics::{game_view_profile, game_view_profile_labels},
+    session_thread::SessionHandle,
+};
+use acacia_ui::script::{
+    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
+    UiPresentationSnapshot,
+};
+use acacia_ui_api::{
+    UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiLengthPercentage, UiStyleValue,
+    UiStyleValueData, UiValueData,
+};
+
+use crate::{
+    combo::ComboList,
+    elements::Elements,
+    presentation::{flag, text},
+};
+
+/// Slint's Game View toolbar: the preview profile combo, whose list opens
+/// under it as Slint's combo list does, and the camera stats toggle.
+#[derive(Clone, Default)]
+pub(crate) struct GameView {
+    list: ComboList,
+    /// Whether the camera stats show over the frame.
+    stats: bool,
+    /// The stage size the frame was last fitted to.
+    stage: Option<[f32; 2]>,
+}
+
+impl GameView {
+    pub fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        snapshot: &UiPresentationSnapshot,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        match (event.authored_id(), event.kind(), event.payload()) {
+            ("game-profile", UiActionKind::Command, _) => self.list.ask(event, Some(snapshot)),
+            ("game-profile-popup", UiActionKind::PopupClosed, _) => self.list.close(),
+            ("game-profile-option", UiActionKind::Command, _) => {
+                self.list.close();
+                let index = event
+                    .item_text_key()
+                    .and_then(|key| key.parse::<i32>().ok());
+                let Some(index) = index else {
+                    return Some(Ok(()));
+                };
+                return Some(
+                    session
+                        .with_services(move |services| {
+                            if services
+                                .render()
+                                .set_game_view_profile(&mut services.session().borrow_mut(), index)
+                            {
+                                Ok(())
+                            } else {
+                                Err("Unknown Game View profile".into())
+                            }
+                        })
+                        .unwrap_or_else(|| Err("Editor viewport services are unavailable".into())),
+                );
+            }
+            ("game-stats", _, Some(UiActionPayloadData::Value(value))) => {
+                let UiValueData::Boolean(value) = value.data().ok()? else {
+                    return None;
+                };
+                self.stats = value.get();
+            }
+            _ => return None,
+        }
+        Some(Ok(()))
+    }
+
+    /// Publish the toolbar and what the frame shows.
+    /// `camera` is the status the Game View camera last reported, empty
+    /// until it renders.
+    pub fn publish(
+        &mut self,
+        commands: &mut UiPresentationCommands,
+        document: UiDocumentInstanceId,
+        snapshot: &EditorPanelSnapshot,
+        camera: &str,
+        rows: &mut UiCollectionRows,
+        elements: &Elements,
+    ) {
+        let index = snapshot.presentation.game_view.profile_index;
+        let labels = game_view_profile_labels();
+        rows.publish(
+            commands,
+            document,
+            "game-profiles",
+            labels
+                .iter()
+                .enumerate()
+                .map(|(row, label)| {
+                    let current = i32::try_from(row).is_ok_and(|row| row == index);
+                    UiCollectionRow::new(row.to_string())
+                        .text("label", label)
+                        .text("state", if current { "current" } else { "" })
+                })
+                .collect(),
+        );
+        let label = usize::try_from(index)
+            .ok()
+            .and_then(|index| labels.get(index));
+        text(
+            commands,
+            document,
+            "game-profile-label",
+            label.map_or("", String::as_str),
+        );
+        let playing = snapshot.play_session_state.is_active();
+        let status = match (camera.is_empty(), playing) {
+            (false, _) => camera,
+            (true, true) => "Play preview waiting for a frame",
+            (true, false) => "Edit preview waiting for a frame",
+        };
+        text(commands, document, "game-camera-status", status);
+        flag(commands, document, "game-empty-shown", camera.is_empty());
+        text(
+            commands,
+            document,
+            "game-empty",
+            if playing {
+                "Waiting for a game frame."
+            } else {
+                "No game frame yet. Enter Play or build runtime assets."
+            },
+        );
+        flag(commands, document, "game-stats", self.stats);
+        text(commands, document, "game-stats-status", camera);
+        text(
+            commands,
+            document,
+            "game-stats-input",
+            if playing {
+                "Runtime input active"
+            } else {
+                "Runtime input idle"
+            },
+        );
+        self.list.show(
+            commands,
+            elements.get("game-profile"),
+            elements.get("game-profile-popup"),
+            labels.len(),
+        );
+    }
+
+    /// The size of the stage the frame is fitted into, once laid out.
+    pub fn stage(
+        snapshot: Option<&UiPresentationSnapshot>,
+        elements: &Elements,
+    ) -> Option<[f32; 2]> {
+        let rect = snapshot?.element(elements.get("game-stage")?)?.rect.get()?;
+        Some([rect.width.get(), rect.height.get()])
+    }
+
+    /// Whether the frame was last fitted to a stage of this size.
+    pub fn fitted(&self, stage: Option<[f32; 2]>) -> bool {
+        self.stage == stage
+    }
+
+    /// Size the frame as Slint's stage does: the largest box at the
+    /// profile's aspect that fits the stage, or the whole stage for a free
+    /// profile. Whole pixels keep the image the host renders at the frame's
+    /// size covering it row for row.
+    pub fn fit(
+        &mut self,
+        commands: &mut UiPresentationCommands,
+        snapshot: &EditorPanelSnapshot,
+        stage: Option<[f32; 2]>,
+        elements: &Elements,
+    ) {
+        self.stage = stage;
+        let Some(frame) = elements.get("game-input") else {
+            return;
+        };
+        let index = snapshot.presentation.game_view.profile_index;
+        let aspect = game_view_profile(index).map_or(0.0, |profile| profile.target.aspect());
+        let size = stage
+            .filter(|_| aspect > 0.0)
+            .map(|stage| letterbox(stage, aspect));
+        for (axis, name) in ["width", "height"].into_iter().enumerate() {
+            let property = acacia_ui::longhand_id(name).unwrap();
+            if let Some(size) = size {
+                commands.set_style(
+                    frame,
+                    property,
+                    UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
+                        size[axis],
+                    ))),
+                );
+            } else {
+                commands.clear_style(frame, property);
+            }
+        }
+    }
+}
+
+/// The largest box at `aspect` that fits `stage`, in whole pixels.
+fn letterbox([width, height]: [f32; 2], aspect: f32) -> [f32; 2] {
+    let size = if width > height * aspect {
+        [height * aspect, height]
+    } else {
+        [width, width / aspect]
+    };
+    size.map(f32::round)
+}

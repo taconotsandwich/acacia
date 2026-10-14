@@ -40,6 +40,9 @@ pub struct SurfaceTarget {
 pub struct EditorSurfaces {
     pub targets: Vec<SurfaceTarget>,
     pub viewport_view: (i32, bool),
+    /// What the Game View camera reported when it last rendered, empty
+    /// until it has.
+    pub camera_status: String,
     pub metrics: acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics,
 }
 impl Resource for EditorSurfaces {}
@@ -49,6 +52,7 @@ impl Default for EditorSurfaces {
         Self {
             targets: Vec::new(),
             viewport_view: (0, false),
+            camera_status: String::new(),
             metrics: acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics {
                 world: None,
                 asset_preview: None,

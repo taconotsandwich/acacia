@@ -47,6 +47,19 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
         thread.handle().read().snapshot.active_tool,
         EditorTool::Rotate
     );
+    let tool = menus::point(&app, entity, "viewport-tool-move", None);
+    click_at(&mut app, tool);
+    assert_eq!(
+        thread.handle().read().snapshot.active_tool,
+        EditorTool::Move
+    );
+    keys(&mut app, &[("R", true), ("R", false)]);
+    assert_eq!(
+        thread.handle().read().snapshot.active_tool,
+        EditorTool::Scale,
+        "the tool pill takes no focus from the World View"
+    );
+    keys(&mut app, &[("E", true), ("E", false)]);
     let filter = menus::point(&app, entity, "hierarchy-filter", None);
     click_at(&mut app, filter);
     keys(&mut app, &[("R", true), ("R", false)]);
@@ -146,7 +159,6 @@ fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
         .iter()
         .any(|target| target.kind == acacia_editor_ui::surfaces::SurfaceKind::GameView));
     drop(surface);
-    let profile = menus::point(&app, entity, "game-profile", None);
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -154,12 +166,7 @@ fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
         let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
         assert!(rect.height.get() > 0.0 && rect.width.get() > 0.0);
     }
-    click_at(&mut app, profile);
-    keys(&mut app, &[("Home", true), ("Home", false)]);
-    for _ in 0..3 {
-        keys(&mut app, &[("ArrowDown", true), ("ArrowDown", false)]);
-    }
-    keys(&mut app, &[("Enter", true), ("Enter", false)]);
+    viewport_chrome::choose_profile(&mut app, entity, "3");
     assert_eq!(
         thread
             .handle()

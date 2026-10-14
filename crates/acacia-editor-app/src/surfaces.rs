@@ -44,8 +44,11 @@ fn receive(world: &mut World) {
     let Some(frame) = world.resource::<SessionHandle>().take_frame() else {
         return;
     };
-    world.resource_mut::<EditorSurfaces>().viewport_view =
-        (frame.viewport_view.0.index(), frame.viewport_view.1);
+    let surfaces = world.resource_mut::<EditorSurfaces>();
+    surfaces.viewport_view = (frame.viewport_view.0.index(), frame.viewport_view.1);
+    if let Some(status) = frame.game_view_camera_status {
+        surfaces.camera_status = status;
+    }
     world
         .resource_mut::<acacia_editor_ui::authoring::EditorAuthoring>()
         .declarations = frame.declarations;
@@ -179,7 +182,7 @@ impl SurfaceFrames {
         let height = frame.surface.height;
         self.replace(kind, width, height, Some(frame.pixels));
         if let Some(kind) = overlay {
-            self.replace(kind, width, height, frame.overlay);
+            self.replace(kind, width, height, frame.overlay.map(straight_alpha));
         }
     }
 
@@ -205,6 +208,22 @@ impl SurfaceFrames {
     }
 }
 
+/// The renderer draws its overlay premultiplied, as Slint shows it; an
+/// image source takes straight alpha.
+fn straight_alpha(mut pixels: Vec<u8>) -> Vec<u8> {
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        let alpha = u32::from(pixel[3]);
+        if alpha == 0 || alpha == 255 {
+            continue;
+        }
+        for channel in &mut pixel[..3] {
+            let straight = (u32::from(*channel) * 255 + alpha / 2) / alpha;
+            *channel = u8::try_from(straight).unwrap_or(u8::MAX);
+        }
+    }
+    pixels
+}
+
 fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
     let frames = world.resource::<SurfaceFrames>();
     for (kind, source) in &frames.active {
@@ -225,5 +244,24 @@ fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
         ) {
             tracing::error!(%error, "editor surface upload failed");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::straight_alpha;
+
+    #[test]
+    fn overlays_reach_the_image_source_with_straight_alpha() {
+        let premultiplied = vec![
+            24, 87, 77, 168, 37, 131, 118, 255, 9, 9, 9, 0, 200, 0, 0, 100,
+        ];
+
+        let straight = straight_alpha(premultiplied);
+
+        assert_eq!(
+            straight,
+            [36, 132, 117, 168, 37, 131, 118, 255, 9, 9, 9, 0, 255, 0, 0, 100]
+        );
     }
 }

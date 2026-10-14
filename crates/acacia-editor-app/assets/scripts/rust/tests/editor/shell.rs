@@ -172,8 +172,9 @@ fn panel_text_follows_the_editor_type_scale() {
         for (selector, size) in [
             ("#menu-file-open", 18.667),
             ("#hierarchy-filter", 12.0),
-            ("#world-panel > .panel-title", 12.0),
             ("#game-profile", 11.0),
+            ("#game-camera-status", 11.0),
+            ("#game-empty", 12.0),
             ("#asset-filter", 12.0),
             ("#structure-filter", 12.0),
             ("#preview-source", 11.0),

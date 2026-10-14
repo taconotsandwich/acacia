@@ -27,6 +27,8 @@ pub struct SessionFrame {
     pub world_frame: Option<ViewportReadbackFrame>,
     pub asset_preview: Option<AssetPreviewPicture>,
     pub game_view_frame: Option<ViewportReadbackFrame>,
+    /// What the Game View camera reported when the Game View last rendered.
+    pub game_view_camera_status: Option<String>,
     pub profiler: Option<ProfilerPanelUpdate>,
     pub is_building: bool,
     /// Play is waiting on the user to decide whether to rebuild first.
@@ -58,6 +60,9 @@ impl SessionFrame {
             world_frame: self.world_frame.or(older.world_frame),
             asset_preview: self.asset_preview.or(older.asset_preview),
             game_view_frame: self.game_view_frame.or(older.game_view_frame),
+            game_view_camera_status: self
+                .game_view_camera_status
+                .or(older.game_view_camera_status),
             profiler: self.profiler.or(older.profiler),
             rebuild_prompt: self.rebuild_prompt.or(older.rebuild_prompt),
             ..self
@@ -218,6 +223,7 @@ impl SessionState {
                 world_frame: surfaces.world_frame,
                 asset_preview,
                 game_view_frame: surfaces.game_view_frame,
+                game_view_camera_status: surfaces.game_view_camera_status,
                 profiler: render.profiler,
                 is_building: background.is_building,
                 rebuild_prompt: match play_build {

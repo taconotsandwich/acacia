@@ -7,12 +7,10 @@ use acacia_ui::script::{
     UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
     UiPresentationSnapshot,
 };
-use acacia_ui_api::{
-    UiActionId, UiActionKind, UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiStyleValue,
-    UiStyleValueData,
-};
+use acacia_ui_api::{UiActionId, UiActionKind, UiDocumentInstanceId};
 
 use crate::{
+    combo::ComboList,
     elements::Elements,
     presentation::{flag, text},
     workflow::EditorWorkflow,
@@ -22,10 +20,7 @@ use crate::{
 /// combo list does.
 #[derive(Clone, Default)]
 pub struct Build {
-    /// The field's width while its list is asked open.
-    open: Option<f32>,
-    /// The list's popup while it is shown.
-    shown: Option<UiElementId>,
+    list: ComboList,
 }
 
 impl Build {
@@ -40,19 +35,15 @@ impl Build {
             ("build-dev", UiActionKind::Command) => Some(false),
             ("build-release", UiActionKind::Command) => Some(true),
             ("build-target", UiActionKind::Command) => {
-                let width = snapshot
-                    .and_then(|snapshot| snapshot.element(event.source()))
-                    .and_then(|record| record.rect.get())
-                    .map_or(0.0, |rect| rect.width.get());
-                self.open = Some(width);
+                self.list.ask(event, snapshot);
                 return Some(Ok(()));
             }
             ("build-target-popup", UiActionKind::PopupClosed) => {
-                self.open = None;
+                self.list.close();
                 return Some(Ok(()));
             }
             ("build-target-option", UiActionKind::Command) => {
-                self.open = None;
+                self.list.close();
                 None
             }
             _ => return None,
@@ -158,43 +149,14 @@ impl Build {
         flag(commands, document, "build-run-enabled", actions.run);
         flag(commands, document, "build-running", workflow.is_building);
         if !actions.build {
-            self.open = None;
+            self.list.close();
         }
-        self.show(commands, elements, panel.targets.len());
-    }
-
-    /// Opens the list under the field, at least 120 pixels wide and a 24
-    /// pixel row per target up to 260, or closes it.
-    fn show(&mut self, commands: &mut UiPresentationCommands, elements: &Elements, count: usize) {
-        let (Some(field), Some(popup)) = (
+        self.list.show(
+            commands,
             elements.get("build-target"),
             elements.get("build-target-popup"),
-        ) else {
-            return;
-        };
-        let Some(width) = self.open else {
-            if self.shown.take().is_some() {
-                commands.close_popup(popup);
-                commands.set_class(field, "picker-open", false);
-            }
-            return;
-        };
-        if self.shown.is_some() {
-            return;
-        }
-        let height = (count as f32 * 24.0 + 2.0).min(260.0);
-        for (name, value) in [("width", width.max(120.0)), ("height", height)] {
-            commands.set_style(
-                popup,
-                acacia_ui::longhand_id(name).unwrap(),
-                UiStyleValue::new(UiStyleValueData::LengthPercentage(UiLengthPercentage::px(
-                    value,
-                ))),
-            );
-        }
-        commands.set_class(field, "picker-open", true);
-        commands.open_popup(popup, Some(field));
-        self.shown = Some(popup);
+            panel.targets.len(),
+        );
     }
 }
 

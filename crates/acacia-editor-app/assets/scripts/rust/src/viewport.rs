@@ -5,6 +5,7 @@ use acacia_ui_api::{UiActionKind, UiElementId};
 
 use crate::elements::Elements;
 
+pub(crate) mod game_view;
 mod keyboard;
 mod pointer;
 pub(crate) mod toolbar;
@@ -45,6 +46,7 @@ struct Focus {
 pub(crate) struct Viewport {
     focus: Option<Focus>,
     hovered: Option<(View, u64, UiElementId)>,
+    pub game: game_view::GameView,
 }
 
 impl Viewport {
@@ -102,13 +104,17 @@ impl Viewport {
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
         let view = View::named(event.authored_id());
+        // The tool pill floats in the World View and takes no focus, so a
+        // press on it leaves the view its keys.
+        let on_pill = event.authored_id().starts_with("viewport-");
         if matches!(
             event.kind(),
             UiActionKind::PointerDown | UiActionKind::Focus
-        ) && self
-            .focus
-            .as_ref()
-            .is_some_and(|focus| focus.element != event.source())
+        ) && !on_pill
+            && self
+                .focus
+                .as_ref()
+                .is_some_and(|focus| focus.element != event.source())
         {
             self.release(session);
         }
@@ -122,6 +128,9 @@ impl Viewport {
         {
             self.release(session);
             return Some(Ok(()));
+        }
+        if let Some(result) = self.game.handle(event, snapshot, session) {
+            return Some(result);
         }
         let view = view?;
         if Some(event.source()) != elements.get(view.input()) {

@@ -402,6 +402,8 @@ mod modal;
 
 #[path = "editor/viewport.rs"]
 mod viewport;
+#[path = "editor/viewport_chrome.rs"]
+mod viewport_chrome;
 
 #[path = "editor/asset_preview.rs"]
 mod asset_preview;

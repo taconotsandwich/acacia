@@ -57,11 +57,16 @@ impl EditorShell {
         let revision = session.revision();
         let viewport_view = cx
             .resource::<EditorSurfaces>()
-            .map(|surfaces| surfaces.viewport_view)
+            .map(|surfaces| (surfaces.viewport_view, surfaces.camera_status.clone()))
             .unwrap_or_default();
+        let game_stage = viewport::game_view::GameView::stage(
+            cx.resource::<UiPresentationSnapshot>().as_deref(),
+            &self.elements,
+        );
         if self.document == Some((document, generation))
             && self.revision == revision
             && self.viewport_view == viewport_view
+            && self.viewport.game.fitted(game_stage)
             && !changed
             && found.is_empty()
             && self.workflow == workflow
@@ -116,6 +121,7 @@ impl EditorShell {
             self.menus = menus::Menus::default();
             self.rename = rename::Rename::default();
             self.build = build::Build::default();
+            self.viewport.game = Default::default();
             self.activity.clear(&mut commands);
             self.presented = false;
         }
@@ -128,7 +134,21 @@ impl EditorShell {
             commands.declare_access(element);
         }
         presentation::publish(&mut commands, document, &snapshot.snapshot);
-        viewport::toolbar::publish(&mut commands, document, &snapshot.snapshot, viewport_view);
+        viewport::toolbar::publish(&mut commands, document, &snapshot.snapshot, viewport_view.0);
+        self.viewport.game.publish(
+            &mut commands,
+            document,
+            &snapshot.snapshot,
+            &viewport_view.1,
+            &mut self.collections,
+            &self.elements,
+        );
+        self.viewport.game.fit(
+            &mut commands,
+            &snapshot.snapshot,
+            game_stage,
+            &self.elements,
+        );
         // A floating panel window keeps its menus, so their shortcuts still
         // work there, but only the main window shows a menu bar.
         let floating = dock_frame.as_ref().is_some_and(|frame| {

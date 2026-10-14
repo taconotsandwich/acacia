@@ -23,6 +23,7 @@ mod asset_structure;
 mod browser;
 mod build;
 mod collection_elements;
+mod combo;
 pub mod dock;
 mod elements;
 mod graph;
@@ -77,9 +78,10 @@ pub struct EditorShell {
     /// Whether the document is shown: it stays hidden until it is laid out
     /// for its window, so a window never opens on the unfilled markup.
     presented: bool,
-    /// The session revision and viewport view last presented.
+    /// The session revision, viewport view and Game View camera status last
+    /// presented.
     revision: u64,
-    viewport_view: (i32, bool),
+    viewport_view: ((i32, bool), String),
     last_action: u64,
     elements: elements::Elements,
     workflow: EditorWorkflow,

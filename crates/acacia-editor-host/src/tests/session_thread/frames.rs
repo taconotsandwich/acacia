@@ -115,6 +115,7 @@ fn frame() -> SessionFrame {
         world_frame: None,
         asset_preview: None,
         game_view_frame: None,
+        game_view_camera_status: None,
         profiler: None,
         is_building: false,
         rebuild_prompt: None,
@@ -288,6 +289,7 @@ fn a_frame_not_yet_taken_keeps_what_happened_once_and_the_newest_state() {
                 title: "Rebuild Scripts",
                 reason: "A script changed.".into(),
             }),
+            game_view_camera_status: Some("Camera2D".into()),
             ..frame()
         }),
         None,
@@ -307,6 +309,11 @@ fn a_frame_not_yet_taken_keeps_what_happened_once_and_the_newest_state() {
         taken.rebuild_prompt.map(|prompt| prompt.reason),
         Some("A script changed.".to_owned()),
         "the prompt shown once is not lost to a later tick"
+    );
+    assert_eq!(
+        taken.game_view_camera_status.as_deref(),
+        Some("Camera2D"),
+        "the camera status the Game View last reported is kept"
     );
     assert!(feed.take().is_none());
 }
