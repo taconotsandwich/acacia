@@ -32,13 +32,13 @@ public readonly struct TweenTarget<T> where T : unmanaged
 
     public static TweenTarget<T> Field(EntityRef entity, TweenBinding field)
     {
-        TweenTarget.RequireEntityIdentity(entity);
+        TweenTargets.RequireEntityIdentity(entity);
         field.Validate(nameof(field));
         return new(new(entity, Field: field));
     }
 }
 
-public static class TweenTarget
+public static class TweenTargets
 {
     public static TweenTarget<Vector2> LocalPosition2D(EntityRef entity) => Transform<Vector2>(entity, TweenTransformProperty.LocalPosition2D);
     public static TweenTarget<Vector3> LocalPosition3D(EntityRef entity) => Transform<Vector3>(entity, TweenTransformProperty.LocalPosition3D);

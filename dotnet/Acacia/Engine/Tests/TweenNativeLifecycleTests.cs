@@ -21,7 +21,7 @@ public sealed class TweenNativeLifecycleTests
             int invoked = 0;
             var handle = Tween.Position(entity, Vector3.One, 1).OnComplete(() => invoked++);
             TweenPlugin.Initialize(4);
-            Assert.True(handle.IsActive());
+            Assert.True(handle.IsActive);
             handle.Complete();
             TweenPlugin.DrainCompletions();
             Assert.Equal(1, invoked);
@@ -68,9 +68,9 @@ public sealed class TweenNativeLifecycleTests
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
             Assert.Equal(0u, Tween.ActiveCount);
             var fresh = Tween.Position(entity, Vector3.One, 1).OnComplete(() => invoked++);
-            Assert.False(active.IsActive());
+            Assert.False(active.IsActive);
             active.Kill();
-            Assert.True(fresh.IsActive());
+            Assert.True(fresh.IsActive);
             fresh.Complete();
             TweenPlugin.DrainCompletions();
             Assert.Equal(1, invoked);

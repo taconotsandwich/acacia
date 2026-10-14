@@ -343,7 +343,7 @@ internal sealed class NativeTweenLifeProbe : ITweenLifeProbe
     {
         if (handle == TweenHandle.Invalid)
             return false;
-        return handle.IsActive();
+        return handle.IsActive;
     }
 
     public void Kill(TweenHandle handle)

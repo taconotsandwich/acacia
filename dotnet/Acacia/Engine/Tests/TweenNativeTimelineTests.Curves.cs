@@ -17,7 +17,7 @@ public sealed partial class TweenNativeTimelineTests
             Assert.Equal(0.15625f, curve.Evaluate(0.375f));
             var ease = TweenEase.Curve(curve);
             var entity = Entity();
-            var clip = TweenClip.To(TweenTarget.LocalPosition3D(entity), Vector3.UnitX * 10, 1,
+            var clip = TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.UnitX * 10, 1,
                 Manual with { Ease = ease, Cycles = 2, CycleMode = TweenCycleMode.Yoyo });
             curve.Dispose();
             Assert.Throws<ObjectDisposedException>(() => curve.Evaluate(0.5f));
@@ -47,7 +47,7 @@ public sealed partial class TweenNativeTimelineTests
             Assert.Equal(0.015625f, curve.Evaluate(0.125f));
             var entity = Entity();
             var ease = TweenEase.OutBack(2);
-            TweenClip.To(TweenTarget.LocalPosition3D(entity), Vector3.UnitX * 10, 1,
+            TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.UnitX * 10, 1,
                 Manual with { Ease = ease }).Play();
             TweenPlugin.Advance(0.75);
             Assert.Equal(10 * ease.Evaluate(0.75f), X(entity), 5);

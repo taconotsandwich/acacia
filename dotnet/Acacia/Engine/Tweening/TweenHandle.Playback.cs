@@ -4,7 +4,7 @@ public readonly partial struct TweenHandle
 {
     private TweenPlayback Playback => _playback ?? throw new InvalidOperationException("This handle has no retained playback.");
 
-    public TweenSnapshot GetSnapshot() => Playback.Snapshot();
+    public TweenSnapshot? GetSnapshot() => _playback?.Snapshot();
 
     public void Cancel() => Playback.Lease.Control(3);
 
@@ -18,12 +18,12 @@ public readonly partial struct TweenHandle
     {
         if (!double.IsFinite(progress) || progress < 0 || progress > 1)
             throw new ArgumentOutOfRangeException(nameof(progress));
-        double duration = GetSnapshot().Duration;
+        double duration = Playback.Snapshot().Duration;
         if (!double.IsFinite(duration)) throw new InvalidOperationException("Infinite playback has no normalized progress.");
         Seek(duration * progress);
     }
 
-    public void SetTimeScale(double scale)
+    public void SetTimeScale(float scale)
     {
         TweenSettings.RequireTime(scale, nameof(scale));
         Playback.Lease.Control(6, scale);

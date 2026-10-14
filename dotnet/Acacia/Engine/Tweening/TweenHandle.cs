@@ -22,15 +22,18 @@ public readonly partial struct TweenHandle : IEquatable<TweenHandle>
 
     public static TweenHandle Invalid => new(uint.MaxValue, uint.MaxValue);
 
-    public bool IsActive()
+    public bool IsActive
     {
-        if (_playback is not null) return _playback.Snapshot().Result is null;
-        unsafe
+        get
         {
-            byte active = 0;
-            StatusCode status = NativeMethods.acacia_tween_is_active(Index, Generation, (IntPtr)(&active));
-            ThrowIfFatal(status, "Tween IsActive failed");
-            return ReadBoolByte(active, nameof(IsActive));
+            if (_playback is not null) return _playback.Snapshot().Result is null;
+            unsafe
+            {
+                byte active = 0;
+                StatusCode status = NativeMethods.acacia_tween_is_active(Index, Generation, (IntPtr)(&active));
+                ThrowIfFatal(status, "Tween IsActive failed");
+                return ReadBoolByte(active, nameof(IsActive));
+            }
         }
     }
 

@@ -13,7 +13,7 @@ public sealed partial class TweenNativeTimelineTests
         {
             var entity = Entity();
             int markers = 0, completions = 0;
-            var handle = TweenClip.To(TweenTarget.LocalPosition3D(entity), Vector3.UnitX * 20, 2)
+            var handle = TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.UnitX * 20, 2)
                 .Insert(0.5, TweenClip.Callback(() => markers++)).With(Manual).Play()
                 .OnComplete(() => completions++);
             TweenPlugin.Advance(0.75);
@@ -25,7 +25,7 @@ public sealed partial class TweenNativeTimelineTests
             handle.Pause();
             handle.SetProgress(1);
             Assert.Equal(20, X(entity));
-            Assert.True(handle.IsActive());
+            Assert.True(handle.IsActive);
             TweenPlugin.DrainCompletions();
             Assert.Equal(0, completions);
             handle.Seek(0);
