@@ -25,7 +25,9 @@ pub use bindings::TweenBindings;
 pub use clip::TweenClip;
 pub use completion::{CompletionQueueFfi, CompletionTable, TweenCompleted, TweenCompletedFfiEntry};
 pub use error::TweenError;
-pub use handle::{TweenHandle, TweenPlaybackState, TweenResult, TweenSnapshot};
+pub use handle::{
+    TweenCancellationToken, TweenHandle, TweenPlaybackState, TweenResult, TweenSnapshot,
+};
 pub use lifecycle::{TweenOutcome, TweenTerminated};
 pub use pool::{LoopMode, TweenData, TweenId, TweenPool, TweenState, TweenValue};
 pub use property::TweenProperty;

@@ -278,7 +278,7 @@ fn retirement_notifies_waiters_before_dispatch_and_isolates_observer_panics() {
             *observed.lock().unwrap() += 1;
         })
         .unwrap();
-    let mut wait = pin!(handle.wait_async().unwrap());
+    let mut wait = pin!(handle.wait_async(None).unwrap());
     let mut context = Context::from_waker(Waker::noop());
     assert!(wait.as_mut().poll(&mut context).is_pending());
     runtime::advance(

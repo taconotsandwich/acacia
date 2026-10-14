@@ -17,31 +17,60 @@ pub(crate) struct Observers {
     pub complete: Option<NativeCallback>,
     pub terminated: Option<TerminatedCallback>,
     pub delivered: bool,
-    pub waiters: Vec<Waker>,
+    pub waiters: Vec<(u64, Waker)>,
+    pub next_waiter: u64,
+    pub(super) cancellations: Vec<super::cancellation::Subscription>,
+    pub failures: Vec<Box<dyn core::any::Any + Send>>,
 }
 
 /// Resolves on retirement, independently of callback dispatch.
 pub struct TweenWait {
     pub(super) lease: Arc<PlaybackLease>,
+    pub(super) id: u64,
 }
 
 impl Future for TweenWait {
     type Output = TweenResult;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        let this = self.get_mut();
         // Serialize registration with retirement's wake pass, then check the
         // snapshot. Retirement releases its snapshot lock before taking this.
-        let mut observers = self
+        let mut observers = this
             .lease
             .observers
             .lock()
             .unwrap_or_else(|p| p.into_inner());
-        if let Some(result) = self.lease.snapshot().result {
+        if let Some(result) = this.lease.snapshot().result {
+            drop(observers);
             return Poll::Ready(result);
         }
-        if !observers.waiters.iter().any(|w| w.will_wake(cx.waker())) {
-            observers.waiters.push(cx.waker().clone());
+        if let Some((_, waker)) = observers.waiters.iter_mut().find(|(id, _)| *id == this.id) {
+            if !waker.will_wake(cx.waker()) {
+                *waker = cx.waker().clone();
+            }
+        } else {
+            observers.waiters.push((this.id, cx.waker().clone()));
         }
         Poll::Pending
+    }
+}
+
+impl Drop for TweenWait {
+    fn drop(&mut self) {
+        let waiter = {
+            let mut observers = self
+                .lease
+                .observers
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            observers
+                .waiters
+                .iter()
+                .position(|(id, _)| *id == self.id)
+                .map(|index| observers.waiters.swap_remove(index))
+        };
+        // Release the executor's waker after unlocking the lease.
+        drop(waiter);
     }
 }

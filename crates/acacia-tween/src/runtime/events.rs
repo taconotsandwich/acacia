@@ -86,6 +86,7 @@ impl Notification {
                 let (complete, terminated) = {
                     let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
                     observers.delivered = true;
+                    failures.append(&mut observers.failures);
                     (observers.complete.take(), observers.terminated.take())
                 };
                 let result = lease.snapshot().result.expect("retired lease has a result");

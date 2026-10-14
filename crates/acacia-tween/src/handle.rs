@@ -3,7 +3,9 @@ use std::sync::{
     atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
+mod cancellation;
 mod observers;
+pub use cancellation::TweenCancellationToken;
 pub(crate) use observers::Observers;
 pub use observers::TweenWait;
 
@@ -98,12 +100,24 @@ impl PlaybackLease {
             snapshot.progress = 1.0;
         }
         drop(snapshot);
-        let waiters = {
+        let (waiters, cancellations) = {
             let mut observers = self.observers.lock().unwrap_or_else(|p| p.into_inner());
-            core::mem::take(&mut observers.waiters)
+            (
+                core::mem::take(&mut observers.waiters),
+                core::mem::take(&mut observers.cancellations),
+            )
         };
-        for waiter in waiters {
-            waiter.wake();
+        drop(cancellations);
+        for (_, waiter) in waiters {
+            if let Err(error) =
+                std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| waiter.wake()))
+            {
+                self.observers
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .failures
+                    .push(error);
+            }
         }
         result
     }
@@ -122,10 +136,34 @@ impl TweenHandle {
         }
     }
 
-    pub fn wait_async(&self) -> Result<TweenWait, TweenError> {
-        Ok(TweenWait {
-            lease: self.lease.clone().ok_or(TweenError::InvalidHandle)?,
-        })
+    pub fn wait_async(
+        &self,
+        cancellation: Option<&TweenCancellationToken>,
+    ) -> Result<TweenWait, TweenError> {
+        let lease = self.lease.clone().ok_or(TweenError::InvalidHandle)?;
+        let id = {
+            let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
+            observers.next_waiter = observers
+                .next_waiter
+                .checked_add(1)
+                .ok_or(TweenError::CapacityExceeded)?;
+            observers.next_waiter
+        };
+        let subscription = if lease.snapshot().result.is_none() {
+            cancellation
+                .map(|token| token.register(&lease))
+                .transpose()?
+                .flatten()
+        } else {
+            None
+        };
+        if let Some(subscription) = subscription {
+            let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
+            if lease.snapshot().result.is_none() {
+                observers.cancellations.push(subscription);
+            }
+        }
+        Ok(TweenWait { lease, id })
     }
 
     pub fn on_complete(
