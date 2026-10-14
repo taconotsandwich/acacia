@@ -2274,6 +2274,15 @@ pub struct FfiTweenSnapshotFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenCurveKey {
+    pub time: f32,
+    pub value: f32,
+    pub in_tangent: f32,
+    pub out_tangent: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNodeSpawnOptions {
     pub parent: FfiEntity,
     pub placement: u8,

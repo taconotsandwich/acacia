@@ -915,6 +915,8 @@
     <Compile Include="Tweening/TweenPlugin.cs" />
     <Compile Include="Tweening/TweenSequence.cs" />
     <Compile Include="Tweening/TweenSettings.cs" />
+    <Compile Include="Tweening/TweenEase.cs" />
+    <Compile Include="Tweening/TweenCurve.cs" />
     <Compile Include="Tweening/TweenTarget.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">

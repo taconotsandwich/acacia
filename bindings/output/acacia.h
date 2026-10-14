@@ -215,6 +215,7 @@ typedef struct acacia_ffi_shape_point acacia_ffi_shape_point;
 typedef struct acacia_tween_completed_ffi acacia_tween_completed_ffi;
 typedef struct acacia_tween_debug_info_ffi acacia_tween_debug_info_ffi;
 typedef struct acacia_tween_snapshot_ffi acacia_tween_snapshot_ffi;
+typedef struct acacia_tween_curve_key acacia_tween_curve_key;
 typedef struct acacia_entity acacia_entity;
 typedef struct acacia_vec2 acacia_vec2;
 typedef struct acacia_vec3 acacia_vec3;
@@ -563,6 +564,13 @@ typedef uint8_t (ACACIA_CALL *acacia_audio_spatializer_direction)(uint8_t* insta
 typedef uint8_t (ACACIA_CALL *acacia_audio_plugin_create_dsp)(acacia_audio_dsp_descriptor* descriptor);
 
 typedef uint8_t (ACACIA_CALL *acacia_audio_plugin_create_spatializer)(acacia_audio_spatializer_descriptor* descriptor);
+
+struct acacia_tween_curve_key {
+    float time;
+    float value;
+    float in_tangent;
+    float out_tangent;
+};
 
 struct acacia_b_vec3 {
     uint8_t x;
@@ -4383,6 +4391,10 @@ acacia_status_code acacia_tween_lease_snapshot(const uint8_t* lease, acacia_twee
 acacia_status_code acacia_tween_lease_control(const uint8_t* lease, uint8_t operation, double value);
 acacia_status_code acacia_tween_advance(double delta, uint8_t clock, uint8_t phase);
 acacia_status_code acacia_tween_dispatch(void);
+acacia_status_code acacia_tween_curve_create(const acacia_tween_curve_key* keys, uint32_t count, uint8_t interpolation, uint8_t** output);
+acacia_status_code acacia_tween_curve_release(uint8_t* curve);
+acacia_status_code acacia_tween_curve_evaluate(const uint8_t* curve, float time, float* output);
+acacia_status_code acacia_tween_ease_evaluate(const uint8_t* bytes, uint32_t length, float time, float* output);
 acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canvas* out_data);
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);

@@ -216,7 +216,7 @@ fn yoyo_and_rewind_have_distinct_asymmetric_easing() {
             .with(TweenSettings {
                 cycles: 2,
                 cycle_mode: mode,
-                ease: EaseKind::InQuad,
+                ease: EaseKind::InQuad.into(),
                 ..Default::default()
             })
             .unwrap();

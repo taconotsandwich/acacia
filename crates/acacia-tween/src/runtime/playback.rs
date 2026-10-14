@@ -340,7 +340,7 @@ impl Playback {
                 ..
             } = &node.content
             {
-                let ease = node.settings.ease.func();
+                let ease = |t| node.settings.ease.sample(t);
                 let progress = if time.mirror_ease {
                     1.0 - ease(1.0 - time.fraction)
                 } else {

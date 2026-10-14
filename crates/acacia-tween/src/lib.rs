@@ -4,6 +4,7 @@ mod arena;
 pub mod bindings;
 pub mod clip;
 pub mod completion;
+pub mod curve;
 pub mod ease;
 pub mod error;
 #[cfg(feature = "ffi")]
@@ -18,12 +19,14 @@ pub mod settings;
 pub mod system;
 pub mod target;
 mod time;
+pub mod tween_ease;
 pub mod value;
 
 // Re-exports (only types that exist so far; expanded as batches complete)
 pub use bindings::TweenBindings;
 pub use clip::TweenClip;
 pub use completion::{CompletionQueueFfi, CompletionTable, TweenCompleted, TweenCompletedFfiEntry};
+pub use curve::{TweenCurve, TweenCurveInterpolation, TweenCurveKey};
 pub use error::TweenError;
 pub use handle::{
     TweenCancellationToken, TweenHandle, TweenPlaybackState, TweenResult, TweenSnapshot,
@@ -37,6 +40,7 @@ pub use settings::{
 };
 pub use system::{tween_system_exclusive, tween_system_tick};
 pub use target::{TweenTarget, TweenType};
+pub use tween_ease::TweenEase;
 pub use value::TweenValueKind;
 
 use acacia_app::{App, Plugin};

@@ -1,6 +1,6 @@
 use crate::{
-    ease::EaseKind,
     error::{TweenError, validate_time},
+    tween_ease::TweenEase,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -38,7 +38,7 @@ pub enum TweenConflictPolicy {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TweenSettings {
-    pub ease: EaseKind,
+    pub ease: TweenEase,
     /// Directional legs for every cycle mode; zero means infinite.
     pub cycles: u64,
     pub cycle_mode: TweenCycleMode,
@@ -52,7 +52,7 @@ pub struct TweenSettings {
 impl Default for TweenSettings {
     fn default() -> Self {
         Self {
-            ease: EaseKind::Linear,
+            ease: TweenEase::default(),
             cycles: 1,
             cycle_mode: TweenCycleMode::Restart,
             delay: 0.0,

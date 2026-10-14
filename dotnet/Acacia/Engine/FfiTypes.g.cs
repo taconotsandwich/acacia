@@ -2528,6 +2528,15 @@ internal struct FfiTweenSnapshot
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenCurveKey
+{
+    public float Time;
+    public float Value;
+    public float InTangent;
+    public float OutTangent;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct Entity
 {
     public ulong Bits;

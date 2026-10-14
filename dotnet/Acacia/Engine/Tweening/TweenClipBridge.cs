@@ -84,7 +84,8 @@ internal static class TweenClipBridge
     private static void WriteSettings(Utf8JsonWriter writer, TweenSettings settings)
     {
         writer.WriteStartObject("settings");
-        writer.WriteNumber("ease", (byte)settings.Ease);
+        writer.WritePropertyName("ease");
+        settings.Ease.Write(writer);
         writer.WriteNumber("cycles", settings.Cycles);
         writer.WriteNumber("cycle_mode", (byte)settings.CycleMode);
         writer.WriteNumber("delay", settings.Delay);

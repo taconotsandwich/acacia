@@ -107,7 +107,12 @@ fn entity_to_bits(entity: Entity) -> u64 {
     (entity.generation() as u64) << 32 | entity.index() as u64
 }
 
+mod curve;
 mod playback;
+pub use curve::{
+    acacia_tween_curve_create, acacia_tween_curve_evaluate, acacia_tween_curve_release,
+    acacia_tween_ease_evaluate,
+};
 mod wire;
 pub use playback::{
     TweenSnapshotFfi, acacia_tween_advance, acacia_tween_clip_play, acacia_tween_dispatch,
@@ -144,6 +149,10 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tween_lease_control,
         acacia_tween_advance,
         acacia_tween_dispatch,
+        acacia_tween_curve_create,
+        acacia_tween_curve_release,
+        acacia_tween_curve_evaluate,
+        acacia_tween_ease_evaluate,
         acacia_tween_active_count,
         acacia_tween_complete,
         acacia_tween_create_color,

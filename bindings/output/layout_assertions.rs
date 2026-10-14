@@ -1361,6 +1361,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, session) == 40);
     assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, state) == 48);
     assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, outcome) == 49);
+    assert!(std::mem::size_of::<FfiTweenCurveKey>() == 16);
+    assert!(std::mem::offset_of!(FfiTweenCurveKey, time) == 0);
+    assert!(std::mem::offset_of!(FfiTweenCurveKey, value) == 4);
+    assert!(std::mem::offset_of!(FfiTweenCurveKey, in_tangent) == 8);
+    assert!(std::mem::offset_of!(FfiTweenCurveKey, out_tangent) == 12);
     assert!(std::mem::size_of::<FfiEntity>() == 8);
     assert!(std::mem::offset_of!(FfiEntity, bits) == 0);
     assert!(std::mem::size_of::<FfiVec2>() == 8);

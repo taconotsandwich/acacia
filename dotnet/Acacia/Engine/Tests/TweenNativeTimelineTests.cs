@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public sealed class TweenNativeTimelineTests
+public sealed partial class TweenNativeTimelineTests
 {
     private static readonly TweenSettings Manual = new() { Clock = TweenClock.Manual };
 

@@ -3243,11 +3243,19 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_create_uniform_scale();
         #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_curve_create();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_curve_evaluate();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_curve_release();
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_debug_list();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_dispatch();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_drain_completions();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_ease_evaluate();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_init();
         #[cfg(feature = "acacia-tweening")]
@@ -6669,11 +6677,19 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_create_uniform_scale as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_curve_create as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_curve_evaluate as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_curve_release as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_debug_list as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_dispatch as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_drain_completions as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_ease_evaluate as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_init as *const () as usize);
     #[cfg(feature = "acacia-tweening")]

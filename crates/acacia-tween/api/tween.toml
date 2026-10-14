@@ -352,3 +352,49 @@ name = "acacia_tween_dispatch"
 returns = "StatusCode"
 params = [
 ]
+
+[[types]]
+name = "TweenCurveKey"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenCurveKey"
+fields = [
+    { name = "time", type = "f32" },
+    { name = "value", type = "f32" },
+    { name = "in_tangent", type = "f32" },
+    { name = "out_tangent", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_tween_curve_create"
+returns = "StatusCode"
+params = [
+    { name = "keys", type = "*const TweenCurveKey" },
+    { name = "count", type = "u32" },
+    { name = "interpolation", type = "u8" },
+    { name = "output", type = "*mut *mut u8" },
+]
+
+[[functions]]
+name = "acacia_tween_curve_release"
+returns = "StatusCode"
+params = [{ name = "curve", type = "*mut u8" }]
+
+[[functions]]
+name = "acacia_tween_curve_evaluate"
+returns = "StatusCode"
+params = [
+    { name = "curve", type = "*const u8" },
+    { name = "time", type = "f32" },
+    { name = "output", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_tween_ease_evaluate"
+returns = "StatusCode"
+params = [
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "time", type = "f32" },
+    { name = "output", type = "*mut f32" },
+]

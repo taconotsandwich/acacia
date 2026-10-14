@@ -8,7 +8,7 @@ public enum TweenConflictPolicy : byte { Replace, Reject, Coexist }
 public sealed record TweenSettings
 {
     public static TweenSettings Default { get; } = new();
-    public Ease Ease { get; init; } = Ease.Linear;
+    public TweenEase Ease { get; init; }
     /// <summary>Directional legs for every cycle mode; zero means infinite.</summary>
     public ulong Cycles { get; init; } = 1;
     public TweenCycleMode CycleMode { get; init; }
@@ -22,7 +22,6 @@ public sealed record TweenSettings
     {
         RequireTime(Delay, nameof(Delay));
         RequireTime(TimeScale, nameof(TimeScale));
-        TweenGuards.RequireEase(Ease, nameof(Ease));
         EnumGuards.ThrowIfUndefined(CycleMode, nameof(CycleMode));
         EnumGuards.ThrowIfUndefined(Clock, nameof(Clock));
         EnumGuards.ThrowIfUndefined(UpdatePhase, nameof(UpdatePhase));

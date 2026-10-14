@@ -45,7 +45,7 @@ struct WireTarget {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireSettings {
-    ease: u8,
+    ease: super::curve::WireEase,
     cycles: u64,
     cycle_mode: u8,
     delay: f64,
@@ -58,7 +58,7 @@ struct WireSettings {
 impl WireSettings {
     fn decode(&self) -> Result<TweenSettings, TweenError> {
         Ok(TweenSettings {
-            ease: super::ease_from_u8(self.ease).ok_or(TweenError::InvalidValue)?,
+            ease: self.ease.decode()?,
             cycles: self.cycles,
             cycle_mode: match self.cycle_mode {
                 0 => TweenCycleMode::Restart,
