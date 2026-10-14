@@ -68,6 +68,12 @@ fn loaded_file_player(
 /// debug build records each concurrent borrow of a shared buffer, and the
 /// record keeps the capacity of the busiest moment so far, which with several
 /// threads can come at any wrap.
+///
+/// Overlapping decoders do the same to what the whole process shares:
+/// parking_lot grows its table of parked threads when more have parked at
+/// once than ever before and never frees the one it replaced, and glibc gives
+/// threads that allocate at once arenas of their own, which it keeps for reuse
+/// rather than freeing.
 fn single_thread_budget() -> Arc<DecodeBudget> {
     Arc::new(DecodeBudget::with_threads(1, 1))
 }
@@ -194,7 +200,7 @@ fn churn_probe() {
     let metadata = VideoClip::from_bytes(WEBM)
         .expect("inspect churn fixture")
         .metadata();
-    let budget = budget();
+    let budget = single_thread_budget();
     let mut live_samples = Vec::with_capacity(5);
     let idle_process = resources::capture();
 
