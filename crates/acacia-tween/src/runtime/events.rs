@@ -52,6 +52,11 @@ impl TweenRuntime {
             return;
         };
         self.live_nodes -= playback.nodes.len();
+        self.live_callback_nodes -= playback
+            .nodes
+            .iter()
+            .filter(|node| matches!(node.content, NodeContent::Callback(_)))
+            .count();
         playback.lease.terminate(outcome);
         let entity = playback
             .nodes

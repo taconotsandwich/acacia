@@ -86,6 +86,23 @@ impl TweenPlugin {
         }
         world.register_event::<TweenCompleted>();
         world.register_event::<TweenTerminated>();
+        let capacity = world
+            .get_resource::<runtime::TweenRuntime>()
+            .expect("initialized runtime")
+            .capacity();
+        world
+            .events()
+            .send_queue::<TweenCompleted>()
+            .reserve(capacity);
+        world
+            .events()
+            .send_queue::<TweenTerminated>()
+            .reserve(capacity);
+        world
+            .get_resource_mut::<CompletionQueueFfi>()
+            .expect("initialized queue")
+            .pending
+            .reserve(capacity);
         Ok(())
     }
 }

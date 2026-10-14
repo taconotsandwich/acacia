@@ -23,6 +23,13 @@ impl<E: Event> EventQueue<E> {
         }
     }
 
+    /// Provision both buffers so writers can append this many additional
+    /// events before or after the next swap without growing their storage.
+    pub fn reserve(&mut self, additional: usize) {
+        self.front.reserve(additional);
+        self.back.reserve(additional);
+    }
+
     /// Push an event to the back buffer.
     pub fn send(&mut self, event: E) {
         self.back.push(event);

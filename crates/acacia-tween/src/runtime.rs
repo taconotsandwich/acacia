@@ -49,6 +49,7 @@ pub struct TweenRuntime {
     writes: Vec<WriteRecord>,
     retiring: Vec<(TweenId, TweenOutcome, f64)>,
     live_nodes: usize,
+    live_callback_nodes: usize,
     scheduled: Vec<ScheduledNotification>,
 }
 
@@ -88,6 +89,7 @@ impl TweenRuntime {
             writes: Vec::with_capacity(capacity as usize),
             retiring: Vec::with_capacity(capacity as usize),
             live_nodes: 0,
+            live_callback_nodes: 0,
         }
     }
 
@@ -153,7 +155,12 @@ pub(crate) fn play(
                 .id = id;
             let lease = playback.lease.clone();
             runtime.live_nodes += playback.nodes.len();
-            runtime.writes.reserve(runtime.live_nodes);
+            runtime.live_callback_nodes += playback
+                .nodes
+                .iter()
+                .filter(|node| matches!(node.content, playback::NodeContent::Callback(_)))
+                .count();
+            runtime.provision(world);
             let allocated = runtime
                 .playbacks
                 .insert(playback)
@@ -163,6 +170,23 @@ pub(crate) fn play(
             Ok(TweenHandle { lease: Some(lease) })
         })
         .ok_or(TweenError::MissingBinding)?
+}
+
+impl TweenRuntime {
+    fn provision(&mut self, world: &mut World) {
+        // Creation owns buffer growth. Provision an ordinary full retirement,
+        // including marker delivery and managed delegate-release records.
+        let roots = self.playbacks.len() + 1;
+        let notifications = roots + self.live_callback_nodes * 2;
+        self.writes.reserve(self.live_nodes);
+        self.retiring.reserve(self.live_nodes + roots);
+        self.scheduled.reserve(notifications);
+        self.endings.reserve(notifications);
+        self.callbacks.reserve(notifications);
+        if let Some(queue) = world.get_resource_mut::<crate::CompletionQueueFfi>() {
+            queue.pending.reserve(self.callbacks.len() + notifications);
+        }
+    }
 }
 
 /// Advance one time domain and update phase. User callbacks remain queued until

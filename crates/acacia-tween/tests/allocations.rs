@@ -5,6 +5,75 @@ use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
 #[global_allocator]
 static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
+#[cfg(all(feature = "ffi", feature = "dimension-3d"))]
+#[path = "allocations/ffi.rs"]
+mod ffi_allocations;
+
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
+    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_tween::{TweenClip, TweenConflictPolicy, TweenSettings, TweenTarget};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    for kill in [false, true] {
+        let mut world = World::new();
+        world.register_component::<LocalTransform3D>("Transform");
+        TweenPlugin::initialize(&mut world, 1024).unwrap();
+        let entity = world.spawn();
+        world.add_component(entity, LocalTransform3D::default());
+        let markers = Arc::new(AtomicUsize::new(0));
+        let terminations = Arc::new(AtomicUsize::new(0));
+        let marker = markers.clone();
+        let clip = TweenClip::to(
+            TweenTarget::local_position_3d(entity).unwrap(),
+            glam::Vec3::ONE,
+            1.,
+            TweenSettings::default(),
+        )
+        .unwrap()
+        .append(TweenClip::callback(move |_| {
+            marker.fetch_add(1, Ordering::Relaxed);
+        }))
+        .unwrap()
+        .with(TweenSettings {
+            conflict: TweenConflictPolicy::Coexist,
+            ..Default::default()
+        })
+        .unwrap();
+        for wave in 1..=2 {
+            for _ in 0..1024 {
+                let ended = terminations.clone();
+                clip.play(&mut world)
+                    .unwrap()
+                    .on_terminated(move |_, _| {
+                        ended.fetch_add(1, Ordering::Relaxed);
+                    })
+                    .unwrap();
+            }
+            let (_, allocations) = allocations_during(|| {
+                if kill {
+                    runtime::kill_all(&mut world, entity);
+                } else {
+                    runtime::advance(&mut world, 1., TweenClock::Scaled, TweenUpdatePhase::Update)
+                        .unwrap();
+                }
+                assert!(runtime::dispatch(&mut world).is_empty());
+            });
+            assert_eq!(allocations, 0, "kill={kill}, wave={wave}");
+            assert_eq!(terminations.load(Ordering::Relaxed), 1024 * wave);
+            assert_eq!(
+                markers.load(Ordering::Relaxed),
+                if kill { 0 } else { 1024 * wave }
+            );
+            assert_eq!(runtime::active_count(&world), 0);
+            world.swap_events();
+        }
+    }
+}
+
 #[test]
 fn empty_ticks_preserve_resource_allocations() {
     #[cfg(feature = "profiler")]
