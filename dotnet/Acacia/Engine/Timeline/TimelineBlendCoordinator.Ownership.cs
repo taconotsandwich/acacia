@@ -17,13 +17,14 @@ public static partial class TimelineBlendCoordinator
     /// The players that drive one property, its value type, and how to write back the value the
     /// first of them found; null when the binder could not read it.
     /// </summary>
-    private sealed class Ownership(Type valueType, Action? restore)
+    private sealed class Ownership(Type valueType, Action? restore, Func<Action?> captureCurrent)
     {
         public readonly HashSet<TimelinePlayer> Owners = new(ReferenceEqualityComparer.Instance);
 
         public Type ValueType => valueType;
 
         public Action? Restore => restore;
+        public Func<Action?> CaptureCurrent => captureCurrent;
     }
 
     /// <summary>
@@ -62,7 +63,11 @@ public static partial class TimelineBlendCoordinator
                 if (binder.TryRead(entity, out _)) binder.Apply(entity, original);
             };
         }
-        record = new Ownership(typeof(T), restore);
+        record = new Ownership(typeof(T), restore, () =>
+        {
+            if (!binder.TryRead(entity, out var value)) return null;
+            return () => binder.Apply(entity, value);
+        });
         record.Owners.Add(owner);
         Owned[key] = record;
         return true;

@@ -13,8 +13,9 @@ namespace Acacia.Engine.Timeline;
 /// Drives <c>Transform3D.LocalPosition</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class TransformPositionBinder : ITrackBinder<Vector3>
+public sealed class TransformPositionBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
 {
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalPosition</c>
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform3D.LocalPosition";
@@ -53,8 +54,9 @@ public sealed class TransformPositionBinder : ITrackBinder<Vector3>
 /// Drives <c>Transform3D.LocalRotation</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Quaternion&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class TransformRotationBinder : ITrackBinder<Quaternion>
+public sealed class TransformRotationBinder : ITrackBinder<Quaternion>, ITimelineCheckpointBinder
 {
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalRotation</c>
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform3D.LocalRotation";
@@ -93,8 +95,9 @@ public sealed class TransformRotationBinder : ITrackBinder<Quaternion>
 /// Drives <c>Transform3D.LocalScale</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class TransformScaleBinder : ITrackBinder<Vector3>
+public sealed class TransformScaleBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
 {
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalScale</c>
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform3D.LocalScale";

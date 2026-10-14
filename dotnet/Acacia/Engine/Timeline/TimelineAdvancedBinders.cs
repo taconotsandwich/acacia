@@ -153,8 +153,9 @@ public sealed class ControlTrackBinder : ITimelineContextTrackBinder
 }
 
 /// <summary>Binder for <see cref="TimelineNestedTimelineClip"/>.</summary>
-public sealed class NestedTimelineTrackBinder : ITimelineContextTrackBinder
+public sealed class NestedTimelineTrackBinder : ITimelineContextTrackBinder, ITimelineCheckpointBinder
 {
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
     public void Evaluate(

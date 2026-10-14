@@ -118,7 +118,8 @@ namespace Acacia.SourceGenerator
                 source.Append("namespace ").Append(track.ContainingNamespace.ToDisplayString()).AppendLine(" {");
             source.Append(track.DeclaredAccessibility == Accessibility.Public ? "public " : "internal ")
                 .Append("partial class ").Append(name)
-                .Append(" : global::Acacia.Engine.Timeline.ITrackBinder<").Append(value).AppendLine("> {");
+                .Append(" : global::Acacia.Engine.Timeline.ITrackBinder<").Append(value).AppendLine(">, global::Acacia.Engine.Timeline.ITimelineCheckpointBinder {");
+            source.AppendLine("    public global::Acacia.Engine.Timeline.ITimelineTrackCheckpoint CaptureCheckpoint(global::Acacia.Engine.Timeline.TimelineEvaluationContext context) => global::Acacia.Engine.Timeline.TimelineTrackCheckpoint.Stateless;");
             source.Append("public const string AcaciaTrackTypeName = ").Append(SymbolDisplay.FormatLiteral(typeName, true)).AppendLine(";");
             source.Append("public static global::Acacia.Engine.Timeline.TrackTypeId AcaciaTrackTypeId => new global::Acacia.Engine.Timeline.TrackTypeId(0x")
                 .Append(TrackTypeId(typeName).ToString("X8")).AppendLine("u);");

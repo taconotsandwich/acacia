@@ -49,6 +49,7 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
     /// </summary>
     public void OnDestroy()
     {
+        _destroyed = true;
         var failures = new CallbackFailures();
         ExitAllClips(ref failures);
         ReleaseAllProperties(ref failures);

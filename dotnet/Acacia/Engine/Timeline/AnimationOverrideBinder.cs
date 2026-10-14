@@ -20,7 +20,7 @@ namespace Acacia.Engine.Timeline;
 /// and back-to-back clips on one track never overwrite each other's snapshot.
 /// </para>
 /// </remarks>
-public sealed class AnimationOverrideBinder : ITrackBinder<float>
+public sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITimelineCheckpointBinder
 {
     private readonly Func<EntityRef, string, float> _read;
     private readonly Action<EntityRef, string, float> _write;

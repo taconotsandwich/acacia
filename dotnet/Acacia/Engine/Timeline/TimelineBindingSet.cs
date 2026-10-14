@@ -19,6 +19,7 @@ public readonly record struct TimelineBindingSlot(
 /// <summary>Runtime values assigned to a timeline asset's binding slots.</summary>
 public sealed class TimelineBindingSet
 {
+    internal ulong Revision { get; private set; }
     private readonly Dictionary<TimelineBindingId, EntityRef> _entities = new();
     private readonly Dictionary<TimelineBindingId, TimelineDefinition> _timelines = new();
     private readonly Dictionary<TimelineBindingId, object> _assets = new();
@@ -29,6 +30,7 @@ public sealed class TimelineBindingSet
     public TimelineBindingSet BindEntity(TimelineBindingId id, EntityRef entity)
     {
         _entities[id] = entity;
+        Revision++;
         return this;
     }
 
@@ -41,6 +43,7 @@ public sealed class TimelineBindingSet
     {
         ArgumentNullException.ThrowIfNull(timeline);
         _timelines[id] = timeline;
+        Revision++;
         return this;
     }
 
@@ -56,6 +59,7 @@ public sealed class TimelineBindingSet
         where TAsset : Asset
     {
         _assets[id] = asset;
+        Revision++;
         return this;
     }
 
@@ -79,6 +83,7 @@ public sealed class TimelineBindingSet
     public TimelineBindingSet BindCameraRig(TimelineBindingId id, TimelineCameraRigRef rig)
     {
         _cameraRigs[id] = rig;
+        Revision++;
         return this;
     }
 
@@ -94,6 +99,7 @@ public sealed class TimelineBindingSet
     {
         ArgumentNullException.ThrowIfNull(timeControl);
         _timeControls[id] = timeControl;
+        Revision++;
         return this;
     }
 

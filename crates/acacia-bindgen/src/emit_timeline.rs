@@ -136,8 +136,9 @@ fn transform_value_binder(class_name: &str, value_type: &str, property: &str) ->
          /// Drives <c>Transform3D.{property}</c> on the resolved target. Sampled from the\n\
          /// active clip's <c>TimelineCurveClip&lt;{value_type}&gt;</c> in <c>Evaluate</c>.\n\
          /// </summary>\n\
-         public sealed class {class_name} : ITrackBinder<{value_type}>\n\
+         public sealed class {class_name} : ITrackBinder<{value_type}>, ITimelineCheckpointBinder\n\
          {{\n\
+         \x20   public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;\n\
          \x20   /// <summary>Blend pool key: any binder targeting <c>Transform3D.{property}</c>\n\
          \x20   /// participates in the same weighted blend.</summary>\n\
          \x20   public string PropertyPath => \"Transform3D.{property}\";\n\

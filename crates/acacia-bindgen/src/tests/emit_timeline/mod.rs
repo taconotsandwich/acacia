@@ -116,6 +116,10 @@ fn transform_binder_reads_the_property_it_writes() {
     assert!(binders.contains("value = transform.LocalPosition;"));
     // A dead entity or a missing component reads as absent instead of throwing.
     assert!(binders.contains("value = default;\n        return false;"));
+    assert!(binders.contains("ITimelineCheckpointBinder"));
+    assert!(binders.contains(
+        "CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless"
+    ));
 }
 
 #[test]

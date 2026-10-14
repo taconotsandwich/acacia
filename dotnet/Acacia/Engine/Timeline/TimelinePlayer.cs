@@ -239,6 +239,14 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// </summary>
     internal void Tick(float deltaTime)
     {
+        if (_ticking) throw new InvalidOperationException("Timeline tick cannot reenter.");
+        _ticking = true;
+        try { TickCore(deltaTime); }
+        finally { _ticking = false; }
+    }
+
+    private void TickCore(float deltaTime)
+    {
         RefreshAuthoredTimeline();
         if (State != PlaybackState.Playing) return;
 

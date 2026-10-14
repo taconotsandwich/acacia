@@ -751,6 +751,10 @@
     <Compile Include="Timeline/TimelineDefinition.cs" />
     <Compile Include="Timeline/TimelineAudioClip.cs" />
     <Compile Include="Timeline/TimelineBindingSet.cs" />
+    <Compile Include="Timeline/TimelineCheckpoint.cs" />
+    <Compile Include="Timeline/AnimationOverrideBinder.Checkpoints.cs" />
+    <Compile Include="Timeline/TimelinePlayer.Checkpoints.cs" />
+    <Compile Include="Timeline/TimelineBlendCoordinator.Checkpoints.cs" />
     <Compile Include="Timeline/TimelineBlendCoordinator.Ownership.cs" />
     <Compile Include="Timeline/TimelineBlendCoordinator.cs" />
     <Compile Include="Timeline/TimelineClip.cs" />
