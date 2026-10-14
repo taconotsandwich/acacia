@@ -52,6 +52,7 @@ impl TweenRuntime {
             return;
         };
         self.live_nodes -= playback.nodes.len();
+        self.live_writes -= playback.write_capacity();
         self.live_callback_nodes -= playback
             .nodes
             .iter()

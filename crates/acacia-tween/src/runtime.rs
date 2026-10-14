@@ -15,6 +15,8 @@ use crate::{
 };
 
 mod advancement;
+mod capture;
+mod sampling;
 mod writes;
 use writes::WriteRecord;
 mod callbacks;
@@ -51,6 +53,7 @@ pub struct TweenRuntime {
     writes: Vec<WriteRecord>,
     retiring: Vec<(TweenId, TweenOutcome, f64)>,
     live_nodes: usize,
+    live_writes: usize,
     live_callback_nodes: usize,
     scheduled: Vec<ScheduledNotification>,
 }
@@ -91,6 +94,7 @@ impl TweenRuntime {
             writes: Vec::with_capacity(capacity as usize),
             retiring: Vec::with_capacity(capacity as usize),
             live_nodes: 0,
+            live_writes: 0,
             live_callback_nodes: 0,
         }
     }
@@ -159,6 +163,7 @@ pub(crate) fn play(
                 .id = id;
             let lease = playback.lease.clone();
             runtime.live_nodes += playback.nodes.len();
+            runtime.live_writes += playback.write_capacity();
             runtime.live_callback_nodes += playback
                 .nodes
                 .iter()
@@ -182,7 +187,7 @@ impl TweenRuntime {
         // including marker delivery and managed delegate-release records.
         let roots = self.playbacks.len() + 1;
         let notifications = roots + self.live_callback_nodes * 2;
-        self.writes.reserve(self.live_nodes);
+        self.writes.reserve(self.live_writes);
         self.retiring.reserve(self.live_nodes + roots);
         self.scheduled.reserve(notifications);
         self.endings.reserve(notifications);

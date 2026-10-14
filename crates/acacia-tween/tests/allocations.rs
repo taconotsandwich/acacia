@@ -5,6 +5,79 @@ use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
 #[global_allocator]
 static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
+    use acacia_ecs::{hierarchy::Parent, transform3d::LocalTransform3D};
+    use acacia_tween::{TweenClip, TweenRepeat, TweenSettings, TweenTarget};
+    let mut world = World::new();
+    world.register_component::<Parent>("Parent");
+    world.register_component::<LocalTransform3D>("Transform");
+    let parent = world.spawn();
+    world.add_component(parent, LocalTransform3D::default());
+    let child = world.spawn();
+    world.add_component(child, Parent(parent));
+    world.add_component(child, LocalTransform3D::default());
+    let mut clip = TweenClip::to(
+        TweenTarget::world_position_3d(child).unwrap(),
+        glam::Vec3::X * 2.,
+        1.,
+        Default::default(),
+    )
+    .unwrap()
+    .join(
+        TweenClip::to(
+            TweenTarget::local_position_3d(parent).unwrap(),
+            glam::Vec3::X,
+            1.,
+            Default::default(),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for _ in 0..3 {
+        clip = TweenClip::sequence()
+            .append(clip)
+            .unwrap()
+            .with(TweenSettings {
+                repeat: TweenRepeat::incremental(2).unwrap(),
+                ..Default::default()
+            })
+            .unwrap();
+    }
+    let handle = clip.play(&mut world).unwrap();
+    let (_, allocations) = allocations_during(|| {
+        for _ in 0..32 {
+            runtime::advance(
+                &mut world,
+                0.25,
+                TweenClock::Scaled,
+                TweenUpdatePhase::Update,
+            )
+            .unwrap();
+        }
+        runtime::dispatch(&mut world);
+    });
+    assert_eq!(allocations, 0);
+    assert!(!handle.is_active());
+    assert_eq!(
+        world
+            .get_component::<LocalTransform3D>(parent)
+            .unwrap()
+            .position
+            .x,
+        8.
+    );
+    assert_eq!(
+        world
+            .get_component::<LocalTransform3D>(child)
+            .unwrap()
+            .position
+            .x,
+        8.
+    );
+}
+
 #[cfg(all(feature = "ffi", feature = "dimension-3d"))]
 #[path = "allocations/ffi.rs"]
 mod ffi_allocations;
