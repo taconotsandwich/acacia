@@ -7,6 +7,8 @@ static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
 #[test]
 fn empty_ticks_preserve_resource_allocations() {
+    #[cfg(feature = "profiler")]
+    acacia_profiler::scope::reserve(4, 300);
     let mut world = World::new();
     world.insert_resource(TweenPool::new(4096));
     let (_, allocations) = allocations_during(|| {
@@ -15,4 +17,126 @@ fn empty_ticks_preserve_resource_allocations() {
         }
     });
     assert_eq!(allocations, 0, "empty updates must not re-box resources");
+}
+
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn native_timeline_steady_updates_allocate_nothing_at_sparse_and_dense_occupancy() {
+    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_tween::{
+        TweenClip, TweenClock, TweenSettings, TweenTarget, TweenUpdatePhase,
+        runtime::{self, TweenRuntime},
+    };
+    use glam::Vec3;
+    for capacity in [64, 65_536] {
+        for live in [0, 1, 32, 33] {
+            let mut world = World::new();
+            world.register_component::<LocalTransform3D>("LocalTransform3D");
+            world.insert_resource(TweenRuntime::new(capacity));
+            for _ in 0..live {
+                let entity = world.spawn();
+                world.add_component(entity, LocalTransform3D::identity());
+                TweenClip::to(
+                    TweenTarget::local_position_3d(entity).unwrap(),
+                    Vec3::ONE,
+                    1000.0,
+                    TweenSettings::default(),
+                )
+                .unwrap()
+                .play(&mut world)
+                .unwrap();
+            }
+            // Includes first activation/start capture, rather than warming it away.
+            let (_, allocations) = allocations_during(|| {
+                for _ in 0..100 {
+                    runtime::advance(
+                        &mut world,
+                        0.016,
+                        TweenClock::Scaled,
+                        TweenUpdatePhase::Update,
+                    )
+                    .unwrap();
+                    assert!(runtime::dispatch(&mut world).is_empty());
+                }
+            });
+            assert_eq!(allocations, 0, "capacity={capacity}, live={live}");
+        }
+    }
+}
+
+#[cfg(feature = "ffi")]
+#[test]
+fn bridge_batch_draining_preserves_fifo_without_allocating_or_moving_the_tail() {
+    use acacia_scripting_core::{
+        StatusCode,
+        ffi::world_ptr::{clear_world_ptr, set_world_ptr},
+    };
+    use acacia_tween::{
+        CompletionQueueFfi, TweenCompletedFfiEntry,
+        ffi::{TweenCompletedFfi, acacia_tween_drain_completions},
+    };
+    let mut world = World::new();
+    let mut queue = CompletionQueueFfi::default();
+    for callback_id in 0..1024 {
+        queue.pending.push_back(TweenCompletedFfiEntry {
+            tween_id_index: 0,
+            tween_id_generation: 0,
+            entity_bits: 0,
+            callback_id,
+            invoke: 1,
+        });
+    }
+    let tail_address = &queue.pending[1023] as *const _;
+    world.insert_resource(queue);
+    // The world stays uniquely owned on this thread, and is cleared by
+    // the guard before its storage can be destroyed, including on test panic.
+    set_world_ptr(&mut world);
+    struct ClearWorld;
+    impl Drop for ClearWorld {
+        fn drop(&mut self) {
+            clear_world_ptr();
+        }
+    }
+    let _guard = ClearWorld;
+    let mut queued = 0;
+    // Initialize bridge world-borrow bookkeeping without consuming queue entries.
+    // SAFETY: zero capacity permits a null buffer; queued is writable/aligned.
+    assert_eq!(
+        unsafe { acacia_tween_drain_completions(std::ptr::null_mut(), 0, &mut queued) },
+        StatusCode::Ok
+    );
+    assert_eq!(queued, 1024);
+    let mut records = [TweenCompletedFfi {
+        tween_id_index: 0,
+        tween_id_generation: 0,
+        entity: 0,
+        callback_id: 0,
+        invoke: 0,
+    }; 64];
+    let (_, allocations) = allocations_during(|| {
+        for batch in 0..16 {
+            let mut count = 0;
+            // SAFETY: array and count provide the advertised writable, aligned storage.
+            assert_eq!(
+                unsafe { acacia_tween_drain_completions(records.as_mut_ptr(), 64, &mut count) },
+                StatusCode::Ok
+            );
+            assert_eq!(count, 64);
+            for (index, record) in records.iter().enumerate() {
+                assert_eq!(record.callback_id, batch * 64 + index as u64);
+            }
+            if batch < 15 {
+                assert_eq!(
+                    world
+                        .resource::<CompletionQueueFfi>()
+                        .pending
+                        .back()
+                        .unwrap() as *const _,
+                    tail_address
+                );
+            }
+        }
+    });
+    assert_eq!(allocations, 0);
+    assert!(world.resource::<CompletionQueueFfi>().pending.is_empty());
 }

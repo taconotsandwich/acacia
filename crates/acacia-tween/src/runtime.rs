@@ -56,6 +56,8 @@ impl Resource for TweenRuntime {}
 
 impl TweenRuntime {
     pub fn new(capacity: u32) -> Self {
+        #[cfg(feature = "profiler")]
+        acacia_profiler::scope::reserve(8, 1024);
         Self {
             session: NEXT_SESSION.fetch_add(1, Ordering::Relaxed),
             sequence: 0,

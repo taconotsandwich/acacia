@@ -123,7 +123,7 @@ pub struct TweenCompletedFfiEntry {
 /// `drain_completions` entry point copies entries out in FIFO order.
 #[derive(Default)]
 pub struct CompletionQueueFfi {
-    pub pending: Vec<TweenCompletedFfiEntry>,
+    pub pending: std::collections::VecDeque<TweenCompletedFfiEntry>,
 }
 
 impl Resource for CompletionQueueFfi {}

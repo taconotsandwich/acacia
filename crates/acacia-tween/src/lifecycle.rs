@@ -102,7 +102,7 @@ pub(crate) fn release_or_invoke(
     invoke: bool,
 ) {
     if let Some(queue) = world.get_resource_mut::<CompletionQueueFfi>() {
-        queue.pending.push(TweenCompletedFfiEntry {
+        queue.pending.push_back(TweenCompletedFfiEntry {
             tween_id_index: id.index,
             tween_id_generation: id.generation,
             entity_bits: (entity.generation() as u64) << 32 | entity.index() as u64,

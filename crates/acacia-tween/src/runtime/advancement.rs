@@ -21,7 +21,13 @@ pub(super) fn run(
     phase: TweenUpdatePhase,
 ) -> Result<(), TweenError> {
     crate::error::validate_time(delta)?;
+    #[cfg(feature = "profiler")]
+    let _scope = acacia_profiler::scope::ScopeGuard::new_static("tween_timeline");
+    #[cfg(feature = "profiler")]
+    let mut counts = (0, 0);
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+        #[cfg(feature = "profiler")]
+        let initial = runtime.playbacks.len();
         runtime.ordered.clear();
         runtime.ordered.extend_from_slice(runtime.playbacks.ids());
         runtime
@@ -81,7 +87,19 @@ pub(super) fn run(
                 .map(|event| Notification::Marker(event.callback)),
         );
         runtime.flush_endings();
+        #[cfg(feature = "profiler")]
+        {
+            counts = (
+                runtime.playbacks.len() as u64,
+                (initial - runtime.playbacks.len()) as u64,
+            );
+        }
     });
+    #[cfg(feature = "profiler")]
+    {
+        acacia_profiler::scope::counter("tween_playbacks", counts.0);
+        acacia_profiler::scope::counter("tween_retirements", counts.1);
+    }
     Ok(())
 }
 

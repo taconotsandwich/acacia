@@ -37,7 +37,7 @@ pub fn tween_system_tick(world: &mut World, delta_time: f32) {
     // including the resource-restore at the end, so the timeline captures
     // total wall time per tick.
     #[cfg(feature = "profiler")]
-    let _tick_guard = acacia_profiler::scope::ScopeGuard::new("tween_system");
+    let _tick_guard = acacia_profiler::scope::ScopeGuard::new_static("tween_system");
 
     // Scope the existing box while accessing targets through the world.
     world.resource_scope::<TweenPool, _>(|world, pool| {
@@ -123,19 +123,12 @@ pub fn tween_system_tick(world: &mut World, delta_time: f32) {
             retire(world, pool, id, outcome);
         }
 
-        // Emit pseudo-counters as zero-duration spans whose name carries the
-        // count. acacia-profiler currently exposes only timing spans, so we
-        // encode the value in the name until a real counter API lands. Spans
-        // are emitted once per tick (never inside the iteration loop) and
-        // always emit, even at zero, so the trace shows the current frame's
-        // state. See spec 7f §8.4.
+        // Numeric capture defers trace-name formatting to profiler collection.
         #[cfg(feature = "profiler")]
         {
             let live = pool.live_count();
-            acacia_profiler::scope::begin(&format!("tween_count={}", live));
-            acacia_profiler::scope::end();
-            acacia_profiler::scope::begin(&format!("tween_completions={}", completed_this_frame));
-            acacia_profiler::scope::end();
+            acacia_profiler::scope::counter("tween_count", u64::from(live));
+            acacia_profiler::scope::counter("tween_completions", u64::from(completed_this_frame));
         }
     });
 }

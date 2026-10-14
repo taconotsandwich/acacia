@@ -118,7 +118,7 @@ fn managed(world: &mut World, callback_id: u64, invoke: u8) {
         world.insert_resource(CompletionQueueFfi::default());
     }
     if let Some(queue) = world.get_resource_mut::<CompletionQueueFfi>() {
-        queue.pending.push(TweenCompletedFfiEntry {
+        queue.pending.push_back(TweenCompletedFfiEntry {
             tween_id_index: u32::MAX,
             tween_id_generation: 0,
             entity_bits: 0,
