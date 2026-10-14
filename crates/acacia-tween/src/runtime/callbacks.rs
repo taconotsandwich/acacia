@@ -9,19 +9,37 @@ pub(super) struct ScheduledCallback {
 }
 
 impl Playback {
+    // The notification cursor never moves backward within one playback. Seek
+    // samples values silently and skips crossed markers without rearming them.
+    pub fn skip_callbacks_through(&mut self, position: f64) {
+        self.callback_position = self.callback_position.max(position);
+        self.callbacks_started = true;
+    }
+
     pub fn collect_callbacks(
-        &self,
+        &mut self,
         from: f64,
         to: f64,
         include_from: bool,
         output: &mut Vec<ScheduledCallback>,
     ) {
-        if !self.nodes[0].has_callbacks {
+        if !self.nodes[0].has_callbacks || to < self.callback_position {
             return;
         }
+        let cursor = self.callback_position;
+        let include_from = include_from && !self.callbacks_started;
+        self.skip_callbacks_through(to);
         let span = to - from;
         let factor = if span > 0.0 { 1.0 / span } else { 1.0 };
-        self.collect_node(0, from, to, include_from, factor, -from * factor, output);
+        self.collect_node(
+            0,
+            from.max(cursor),
+            to,
+            include_from,
+            factor,
+            -from * factor,
+            output,
+        );
     }
 
     #[allow(clippy::too_many_arguments)]

@@ -237,7 +237,10 @@ pub(crate) fn control(
                 }
                 Control::Terminate(outcome) => Some(outcome),
                 Control::Seek(seconds) => match playback.evaluate(world, seconds, true) {
-                    Ok(completed) => completed.then_some(TweenOutcome::Completed),
+                    Ok(_) => {
+                        playback.skip_callbacks_through(playback.elapsed);
+                        None
+                    }
                     Err(outcome) => Some(outcome),
                 },
                 Control::Complete => {
