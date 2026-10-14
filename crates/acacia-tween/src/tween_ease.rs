@@ -83,6 +83,9 @@ impl TweenEase {
             EaseDefinition::BuiltIn(ease) => ease.func()(time),
             EaseDefinition::Curve(curve) => curve.sample(time),
             EaseDefinition::Back(direction, overshoot) => {
+                if time == 0.0 || time == 1.0 {
+                    return time;
+                }
                 let s = f64::from(*overshoot);
                 let back = |t: f64, s: f64| t * t * ((s + 1.0) * t - s);
                 (match direction {

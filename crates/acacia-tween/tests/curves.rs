@@ -68,6 +68,14 @@ fn malformed_curves_and_nonfinite_extrema_are_rejected() {
 
 #[test]
 fn parameterized_defaults_match_the_existing_penner_functions() {
+    for ease in [
+        TweenEase::in_back(f32::MAX).unwrap(),
+        TweenEase::out_back(f32::MAX).unwrap(),
+        TweenEase::in_out_back(f32::MAX).unwrap(),
+    ] {
+        assert_eq!(ease.evaluate(0.0).unwrap(), 0.0);
+        assert_eq!(ease.evaluate(1.0).unwrap(), 1.0);
+    }
     for (ease, kind) in [
         (TweenEase::in_back(1.70158).unwrap(), EaseKind::InBack),
         (TweenEase::out_back(1.70158).unwrap(), EaseKind::OutBack),
